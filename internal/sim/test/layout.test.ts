@@ -156,6 +156,25 @@ describe('a layout', () => {
 		expect(listed).toBeLessThanOrEqual(2 * room + rules);
 	});
 
+	// a layout kept up to 2 million live matches per document, about 450 MB on /bench-cms/kit; a
+	// run with that page open in a tab and a fresh load of it to judge against ran a 1.7 GB worker
+	// heap out (#2169, #2170, #2171)
+	it('of a large page keeps its stylesheet matches to a few megabytes by default', () => {
+		const rules = 100;
+		const items = 3000;
+		const { w } = page(
+			`<style>${Array.from({ length: rules }, (_, i) => `.c${i} { margin: 1px }`).join('\n')}</style><ul>${Array.from(
+				{ length: items },
+				(_, i) => `<li class="c${i % rules}">${i}</li>`
+			).join('')}</ul>`
+		);
+		boxes(w.document as unknown as Document);
+		const live = (w.document as unknown as Record<symbol, { result: unknown }[]>)[
+			PropertySymbol.affectsCache
+		].filter((item) => item.result !== null).length;
+		expect(live).toBeLessThan(150_000);
+	});
+
 	it('of a page of ordinary size keeps every cache, which the next frame’s layout reuses', () => {
 		const { w } = page('<ul><li class="a">a</li><li>b</li></ul>');
 		boxes(w.document as unknown as Document);
