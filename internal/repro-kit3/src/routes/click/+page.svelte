@@ -6,4 +6,4 @@
 
 <h1 data-page="click">a prerendered page nothing reads the env on</h1>
 <EnvOnClick />
-<a href="/plain" data-to-plain>to the page with no env</a>
+<a href="plain"data-to-plain>to the page with no env</a>

@@ -27,8 +27,8 @@ it_with_network_routes(
 		const on = (e: PromiseRejectionEvent) => void unhandled.push(e.reason);
 		window.addEventListener('unhandledrejection', on);
 		try {
-			const { kit_env } = await import('../../src/runtime/kit-env.ts');
-			expect(kit_env('a-build')).toEqual({});
+			const { reader_of } = await import('../_stubs/boot.kit-env.ts');
+			expect(reader_of('a-build').kit_env()).toEqual({});
 			// (the same module, asked for again: it settles once the reader's own ask failed)
 			await expect(import('../../src/messages/lazy.ts')).rejects.toBeTruthy();
 			await new Promise((r) => setTimeout(r, 50));

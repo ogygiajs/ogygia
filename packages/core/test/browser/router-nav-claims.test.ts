@@ -891,7 +891,7 @@ test('a navigation called off while it waits for the page’s restorer swaps not
 });
 
 test("a page's marked side channel in the head is that page's, after a page that carried the same text", async () => {
-	const { kit_env } = await import('../../src/runtime/kit-env.ts');
+	const { reader_of } = await import('../_stubs/boot.kit-env.ts');
 	const src = `${location.origin}/_app/og-runtime-env.js`;
 	const marked = (mark: string) =>
 		`<script type="text/plain" data-ogygia-runtime src="${src}" data-og-mark="${mark}"></script>`;
@@ -906,7 +906,7 @@ test("a page's marked side channel in the head is that page's, after a page that
 	await go('/rn-env-c');
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		expect(kit_env('nav-build')).toEqual({ PUBLIC_REGION: 'eu' });
+		expect(reader_of('nav-build').kit_env()).toEqual({ PUBLIC_REGION: 'eu' });
 		expect(said.mock.calls.flat().join(' ')).not.toContain('kit_env_missing');
 	} finally {
 		said.mockRestore();

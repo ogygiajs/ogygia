@@ -159,17 +159,17 @@ it("a hole's facts come from the server's holes record, not one the page markup 
 });
 
 it("Kit's public env reads the server's channel, not one the page markup carries before it", async () => {
-	const { kit_env } = await import('../../src/runtime/kit-env.ts');
+	const { reader_of } = await import('../_stubs/boot.kit-env.ts');
 	const ENV = { type: 'application/ogygia-env' };
 	runtime_script(document, MARK);
 	script(markup_block(), ENV, env_text({ PUBLIC_REGION: 'markup' }), null);
 	script(document.body, ENV, env_text({ PUBLIC_REGION: 'server' }), MARK);
 
-	expect(kit_env(BUILD)).toEqual({ PUBLIC_REGION: 'server' });
+	expect(reader_of(BUILD).kit_env()).toEqual({ PUBLIC_REGION: 'server' });
 });
 
 it("Kit's public env with no server channel reads empty, and says kit_env_missing", async () => {
-	const { kit_env } = await import('../../src/runtime/kit-env.ts');
+	const { reader_of } = await import('../_stubs/boot.kit-env.ts');
 	runtime_script(document, MARK);
 	script(
 		markup_block(),
@@ -179,7 +179,7 @@ it("Kit's public env with no server channel reads empty, and says kit_env_missin
 	);
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		expect(kit_env(BUILD)).toEqual({});
+		expect(reader_of(BUILD).kit_env()).toEqual({});
 		await expect.poll(() => said.mock.calls.flat().join(' ')).toContain('kit_env_missing');
 	} finally {
 		said.mockRestore();
@@ -239,12 +239,12 @@ it("Kit's env reader finds the channel the runtime's door finds, in every docume
 });
 
 it("Kit's public env whose text does not read back reads empty, and says kit_env_missing", async () => {
-	const { kit_env } = await import('../../src/runtime/kit-env.ts');
+	const { reader_of } = await import('../_stubs/boot.kit-env.ts');
 	runtime_script(document, MARK);
 	script(document.body, { type: 'application/ogygia-env' }, '{not devalue', MARK);
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	try {
-		expect(kit_env(BUILD)).toEqual({});
+		expect(reader_of(BUILD).kit_env()).toEqual({});
 		await expect.poll(() => said.mock.calls.flat().join(' ')).toContain('kit_env_missing');
 	} finally {
 		said.mockRestore();

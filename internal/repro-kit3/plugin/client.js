@@ -4,6 +4,6 @@ import { defineClient } from 'ogygia/plugin/client';
 
 export default defineClient({
 	boot() {
-		import('./reads.js');
+		void import('./reads.js');
 	}
 });

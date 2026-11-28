@@ -13,7 +13,6 @@ import { link_boot } from '../../src/runtime/boot-link.ts';
 import { L_PAGE_ENV, L_VOUCH_PAGE_ANSWER } from '../../src/runtime/boot-link-index.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
-import { kit_env_slot } from '../../src/kit-env-served.ts';
 import * as nav from '../../src/runtime/router-nav.ts';
 import { FIXTURE_BUILD } from '../_stubs/server.kit-env.ts';
 
@@ -117,7 +116,8 @@ test("a fetched page's own preload of env.js never reaches the document, where n
 
 test('a navigation to a prerendered page swaps it in once its env is in, and no sooner', async () => {
 	let let_in: (served: boolean) => void = () => {};
-	link[L_PAGE_ENV] = () => new Promise<boolean>((resolve) => (let_in = resolve));
+	const waiting = new Promise<boolean>((resolve) => (let_in = resolve));
+	link[L_PAGE_ENV] = () => waiting;
 	document.body.innerHTML = '<p>first</p>';
 	runtime_session.adopt_document_head();
 	served = next_page(MARK);
@@ -143,15 +143,13 @@ test('a navigation that is taken over while it waits for an env that never comes
 	expect(document.body.textContent).toContain('newer');
 });
 
-test("a page whose document's env module ran with no env goes to the browser whole", async () => {
+test('a navigation whose document turns out, as its wait ends, to have read another env goes to the browser whole', async () => {
+	const answers: (Promise<boolean> | false)[] = [Promise.resolve(true), false];
+	link[L_PAGE_ENV] = () => answers.shift()!;
 	const r = new SpaRouter();
 	const handed = vi.spyOn(r, 'hand_off').mockImplementation(() => {});
-	served = next_page(MARK);
-	kit_env_slot(FIXTURE_BUILD).read = false;
-	try {
-		await r.navigate(new URL('/served-lost', location.href));
-		expect(handed).toHaveBeenCalled();
-	} finally {
-		kit_env_slot(FIXTURE_BUILD).read = true;
-	}
+	served = next_page(MARK, '<p>other env</p>');
+	await r.navigate(new URL('/served-lost', location.href));
+	expect(handed).toHaveBeenCalledOnce();
+	expect(document.body.textContent).not.toContain('other env');
 });

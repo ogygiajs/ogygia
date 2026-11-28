@@ -40,7 +40,7 @@ it_with_network_routes(
 		await commands.hold_downloads(ENV);
 		init(link_boot());
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] });
+		vi.useFakeTimers();
 		const first = Promise.resolve(page_env(asks(), true));
 		await vi.advanceTimersByTimeAsync(10_000);
 		expect(await first).toBe(false);

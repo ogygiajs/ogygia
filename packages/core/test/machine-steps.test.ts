@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import * as fsm from '@ogygia/machine';
 import type { MachineGraph } from '@ogygia/machine';
 import { batch_stream_graph } from '../src/runtime/frame-nav.ts';
+import { kit_env_graph } from '../src/runtime/kit-env-first.ts';
 import { hole_graph, wake_graph } from '../src/runtime/region-machines.ts';
 import { drain_graph } from '../src/runtime/schedule.ts';
 import { region_request } from '../src/server/region-request.ts';
@@ -72,6 +73,21 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'idle -> waiting': 'drain_after, from drain (which moved to idle first)',
 			'queued -> idle': 'drain: its task came',
 			'waiting -> queued': "schedule_drain: the wait's timer, or a turn asked for meanwhile"
+		}
+	},
+	{
+		// runtime/kit-env-first.ts: the document's one wait for a prerendered page's env.js
+		graph: kit_env_graph,
+		taken: {
+			'unasked -> loading': 'page_env: the first page that asks',
+			'loading -> holding': 'hold_open_page: the open page asked',
+			'loading -> served': 'load: env.js is in',
+			'loading -> late': 'load: env.js failed; after: its time passed',
+			'holding -> loading': 'hold_open_page: the held page was left',
+			'holding -> served': 'load: env.js is in',
+			'holding -> late': 'load: env.js failed; after: its time passed',
+			'late -> late': 'say_unserved: said once',
+			'late -> served': 'load: env.js came after all'
 		}
 	},
 	{

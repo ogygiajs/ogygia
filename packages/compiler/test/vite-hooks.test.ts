@@ -1126,7 +1126,7 @@ describe('transform', () => {
 			p.configResolved.call(hook_this('client'), { ...resolved });
 			await begin(p, 'client');
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)})`
+				`env_reader(${JSON.stringify(id)}, `
 			);
 		});
 
@@ -1137,7 +1137,7 @@ describe('transform', () => {
 			await begin(p, 'ssr');
 			expect(await load(p, 'ogygia:server/kit-env', 'ssr')).toContain('return "/shop/_app/env.js"');
 			await begin(p, 'client');
-			expect(await load(p, 'ogygia:boot/kit-env-at', 'client')).toContain(
+			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
 				JSON.stringify({ base: '/shop', app_dir: '_app', assets })
 			);
 		});
@@ -1177,6 +1177,14 @@ describe('transform', () => {
 					'src/lib/unreached.ts': reads
 				})
 			).toBe('1');
+			expect(
+				await bits({
+					'src/lib/Counter.svelte': island("import x from 'a-package';\nx;"),
+					'src/lib/reached.ts': 'export {};\n',
+					'src/lib/unreached.ts': '// not `$app/env/public`\n'
+				}),
+				'a module that only speaks of it'
+			).toBe('0');
 		});
 
 		it("the app's transport, its client hooks and a plain island: each reached module that imports Kit's public env turns the wait on", async () => {
@@ -1315,7 +1323,7 @@ describe('transform', () => {
 				const { p } = await setup('build');
 				await begin(p, 'ssr', 'client');
 				expect(await load(p, 'ogygia:server/kit-env', 'ssr')).toContain('return "";');
-				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('read("")');
+				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('env_reader("", ');
 				expect(warned).not.toHaveBeenCalled();
 			} finally {
 				warned.mockRestore();
@@ -1330,7 +1338,7 @@ describe('transform', () => {
 			expect(id, server ?? '').toBeDefined();
 			expect(server).not.toContain('Symbol.for');
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
-				`read(${JSON.stringify(id)})`
+				`env_reader(${JSON.stringify(id)}, `
 			);
 		});
 	});
