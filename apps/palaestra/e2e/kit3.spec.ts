@@ -27,6 +27,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { test, expect, check, sleep, stamp_document, document_stamp } from '@ogygia/tooling/e2e';
 import { pack_ogygia, use_packed } from '@ogygia/tooling/e2e/packed.ts';
 import { spawn_server, port, type SpawnedServer } from '@ogygia/tooling/e2e/servers.ts';
+import { boot_code } from './_boot-code.ts';
+import { PROGRAMS } from './_programs.ts';
 
 const REPO = fileURLToPath(new URL('../../..', import.meta.url));
 const FIXTURE = join(REPO, 'internal', 'repro-kit3');
@@ -195,6 +197,32 @@ function spawn_dev(base: string): Promise<SpawnedServer> {
  *  first ran. */
 const DEPLOYED = 'read: region deployed';
 const TOP = `top: region deployed, ${DEPLOYED}`;
+/** The same of a region that read the value of the build (src/env.js's default). */
+const BUILT = 'read: region from env';
+const BUILT_TOP = `top: region from env, ${BUILT}`;
+/** `env.js` waits for nobody for as long as this, said and done. */
+const WAIT_MS = 10_000;
+
+/** Builds the app again, with `more` in its environment: what the build said. */
+function build_again(what: string, more: Record<string, string> = {}): string {
+	const built = spawnSync('pnpm', ['run', 'build'], {
+		cwd: APP,
+		encoding: 'utf8',
+		env: { ...process.env, OGYGIA_SECRET: SECRET, OGYGIA_RULES: '1', ...more }
+	});
+	const said = `${built.stdout}${built.stderr}`;
+	expect(built.status, `${what}:\n${said}`).toBe(0);
+	return said;
+}
+
+/** The build's boot holds each program only a Kit 3 app can select, or none of them. */
+function check_kit3_programs(holds: boolean): void {
+	const code = boot_code(join(APP, 'build/client/_app/immutable'));
+	const strings = PROGRAMS.filter((p) => p.since_kit === 3).flatMap((p) => p.strings ?? []);
+	expect(strings).not.toEqual([]);
+	for (const text of strings)
+		expect(code.includes(text), `the boot ${holds ? 'lacks' : 'holds'} '${text}'`).toBe(holds);
+}
 
 /** The built app, served with a value of PUBLIC_REGION_NAME the build never had. */
 async function deployed_app(ready = '/'): Promise<{ base: string; kill: () => Promise<void> }> {
@@ -383,8 +411,8 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 			await dropped.click('[data-env-load]');
 			expect(
 				await dropped.textContent('[data-env-load-value]'),
-				'an env that never comes is said, and the value of the build never stands in for it'
-			).toBe('top: undefined, read: undefined');
+				"an env that never comes is said, and the page reads the build's values"
+			).toBe(BUILT_TOP);
 			await context.close();
 		} finally {
 			await srv?.kill();
@@ -407,8 +435,13 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 					await page.hover('[data-to-fixed]');
 				}
 				await sleep(1000);
+				const clicked = Date.now();
 				await page.locator('[data-to-env]').click();
 				await page.waitForSelector('[data-page="env"]');
+				expect(
+					Date.now() - clicked,
+					`/${from} → /env, env.js hanging: the click waits for nothing`
+				).toBeLessThan(WAIT_MS / 2);
 				await reads(page, `/${from} → /env, env.js hanging:`, 'env-click', DEPLOYED);
 				await page.close();
 			}
@@ -433,12 +466,125 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 			await page.waitForSelector('ogygia-region[data-hydrated]', { timeout: 20_000 });
 			expect(said.join(' | ')).toContain('kit_env_missing');
 			const from = Date.now();
-			await reads(page, '/fixed, env.js hung:', 'env-click', 'read: undefined');
+			await reads(page, '/fixed, env.js hung:', 'env-click', BUILT);
 			expect(Date.now() - from, 'the wait is spent once').toBeLessThan(5_000);
 		} finally {
 			await context.close();
 			await kill();
 		}
+	});
+
+	test('production build: an env.js that hangs is waited for once in a document: later navigations to prerendered pages, back and forward too, wait for nothing', async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			await page.route('**/_app/env.js*', () => new Promise(() => {}));
+			await page.goto(`${base}/plain`);
+			await page.waitForSelector('ogygia-region[data-hydrated]');
+			const stamp = await stamp_document(page);
+			const goes = async (name: string, step: () => Promise<unknown>, within: number) => {
+				const from = Date.now();
+				await step();
+				await page.waitForSelector(`[data-page="${name}"]`, { timeout: 20_000 });
+				expect(Date.now() - from, `to /${name}`).toBeLessThan(within);
+			};
+			const click = (name: string) => () => page.locator(`[data-to-${name}]`).click();
+			await goes('click', click('click'), WAIT_MS + 5_000);
+			for (let round = 0; round < 2; round++) {
+				await goes('plain', click('plain'), WAIT_MS / 2);
+				await goes('click', click('click'), WAIT_MS / 2);
+			}
+			await goes('plain', () => page.goBack({ waitUntil: 'commit' }), WAIT_MS / 2);
+			await goes('click', () => page.goForward({ waitUntil: 'commit' }), WAIT_MS / 2);
+			expect(await document_stamp(page), 'all by the router').toBe(stamp);
+			await reads(page, '/click, env.js hanging:', 'env-click', BUILT);
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test("production build: an app chunk another script imports before env.js is in reads the build's values, and so does the page: never undefined", async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			const said: string[] = [];
+			page.on('console', (m) => said.push(m.text()));
+			let let_env_through = () => {};
+			const gate = new Promise<void>((resolve) => (let_env_through = resolve));
+			await page.route('**/_app/env.js*', async (route) => {
+				await gate;
+				await route.continue();
+			});
+			await page.goto(`${base}/fixed`, { waitUntil: 'commit' });
+			await page.waitForSelector('[data-page="fixed"]');
+			const island = await page.getAttribute('ogygia-region:has([data-env-load])', 'src');
+			const entry = await page.getAttribute('ogygia-region:has([data-env-load])', 'entry');
+			await page.evaluate((file) => import(new URL(file, document.baseURI).href), island ?? entry!);
+			let_env_through();
+			await reads(page, '/fixed, another script first:', 'env-load', BUILT_TOP);
+			expect(said.join(' | ')).toContain('kit_env_missing');
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test("production build: an app whose plugin loads a module that reads the env says the build's values stay (kit_env_prerendered), and every region reads them, however late env.js comes", async ({
+		browser
+	}) => {
+		test.setTimeout(5 * 60_000);
+		const said = build_again('Kit 3 build with the plugin', { REPRO_PLUGIN: '1' });
+		expect(said).toContain('kit_env_prerendered');
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			await page.route('**/_app/env.js*', async (route) => {
+				await sleep(600);
+				await route.continue();
+			});
+			await page.goto(`${base}/fixed`);
+			await reads(page, '/fixed, the plugin reads the env:', 'env-load', BUILT_TOP);
+			await reads(page, '/fixed, the plugin reads the env:', 'env-click', BUILT);
+			const plugin = () =>
+				page.evaluate(() => (globalThis as { __plugin_env?: string }).__plugin_env);
+			await expect.poll(plugin).toBe('top: region from env');
+			await page.goto(`${base}/env`);
+			await reads(page, '/env, the plugin reads the env:', 'env-click', DEPLOYED);
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test('production build: an app that reads no public env carries no wait for it in its boot, and asks for none', async () => {
+		test.setTimeout(5 * 60_000);
+		cpSync(join(FIXTURE, 'variant-no-env'), join(APP, 'src'), { recursive: true });
+		try {
+			build_again('Kit 3 build that reads no public env');
+			check_kit3_programs(false);
+			const { base, kill } = await deployed_app();
+			try {
+				const html = await (await fetch(`${base}/fixed`, { headers: PROTO })).text();
+				expect(html).not.toContain('ogygia-env');
+				expect(html).not.toContain('env.js');
+			} finally {
+				await kill();
+			}
+		} finally {
+			cpSync(join(FIXTURE, 'src'), join(APP, 'src'), { recursive: true });
+			build_again('Kit 3 build');
+		}
+		check_kit3_programs(true);
 	});
 
 	test("production build: a page whose env.js failed is left by a full load, so the next page reads the server's own env, at its modules' top too", async ({
@@ -452,7 +598,7 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 			await page.route('**/_app/env.js*', (route) => route.abort());
 			await page.goto(`${base}/fixed`);
 			await page.waitForSelector('ogygia-region[data-hydrated]');
-			await reads(page, '/fixed, env.js failed:', 'env-load', 'top: undefined, read: undefined');
+			await reads(page, '/fixed, env.js failed:', 'env-load', BUILT_TOP);
 			await page.unroute('**/_app/env.js*');
 			await page.click('[data-to-env]');
 			await page.waitForSelector('[data-page="env"]');

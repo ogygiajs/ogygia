@@ -9,6 +9,9 @@ export type Program = {
 	/** Held exactly in an app that lists this plugin's browser realm (a file the profile names,
 	 *  ending so), not by a feature. */
 	client?: string;
+	/** The first Kit major whose apps can select the program's feature (absent: every one). An app of
+	 *  an earlier Kit never holds it; kit3.spec.ts reads `strings` in a Kit 3 app's boot. */
+	since_kit?: 3;
 	modules: string[];
 	strings?: string[];
 	/** `hydrate`: the program rides the hydrate core (a hydrate-phase feature), so its modules are
@@ -86,6 +89,7 @@ export const PROGRAMS: readonly Program[] = [
 	{
 		name: 'env wait',
 		feature: 'kit-env',
+		since_kit: 3,
 		modules: ['packages/core/dist/runtime/kit-env-first.js'],
 		strings: ['ogygia-env-served']
 	},

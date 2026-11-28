@@ -8,3 +8,4 @@
 <Hello />
 <a href="/env" data-to-env>to the env page</a>
 <a href="/fixed" data-to-fixed data-sveltekit-preload-data="hover">to the prerendered env page</a>
+<a href="/click" data-to-click>to the prerendered page nothing reads the env on</a>

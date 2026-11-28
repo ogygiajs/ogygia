@@ -12,7 +12,8 @@
 		"build": "vite build"
 	},
 	"dependencies": {
-		"ogygia": "OGYGIA_TARBALL"
+		"ogygia": "OGYGIA_TARBALL",
+		"repro-late-reader": "link:./plugin"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "6.0.0",

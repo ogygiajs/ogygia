@@ -8,13 +8,13 @@
 //
 //   pnpm exec playwright test plain-islands
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Page } from '@playwright/test';
 import { test, expect } from '@ogygia/tooling/e2e';
 import { build_app, e2e_output } from '@ogygia/tooling/e2e/build.ts';
 import { spawn_server, port, type SpawnedServer } from '@ogygia/tooling/e2e/servers.ts';
+import { boot_code } from './_boot-code.ts';
 import { PROGRAMS } from './_programs.ts';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
@@ -22,28 +22,9 @@ const app = path.join(repo, 'apps/plain-islands');
 const immutable_of = (dir: string): string => e2e_output(dir, 'client/_app/immutable');
 const PORT = port(3062);
 const BASE = `http://localhost:${PORT}`;
-const RUNTIME_RE = /^og-runtime[.-][^/]*\.js$/;
 
 let server: SpawnedServer | undefined;
 let boot_error = '';
-
-/** The runtime file of the app built in `dir`, and every chunk it imports statically: what every
- *  page of it downloads to boot. */
-function boot_code(dir: string): string {
-	const immutable = immutable_of(dir);
-	const runtime = fs.readdirSync(immutable).find((f) => RUNTIME_RE.test(f));
-	if (runtime === undefined) throw new Error(`no og-runtime file in ${immutable}`);
-	const seen = new Set<string>();
-	const walk = (file: string): void => {
-		if (seen.has(file)) return;
-		seen.add(file);
-		const code = fs.readFileSync(file, 'utf8');
-		for (const m of code.matchAll(/(?:import|from)\s*"(\.{1,2}\/[^"]+\.js)"/g))
-			walk(path.resolve(path.dirname(file), m[1]));
-	};
-	walk(path.join(immutable, runtime));
-	return [...seen].map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-}
 
 /** The region element around the counter named `name`. */
 const region_of = (page: Page, name: string) =>
@@ -79,18 +60,23 @@ test.describe('the plainest app: islands only, a boot without frames', () => {
 	test.afterAll(() => server?.kill());
 
 	test('its boot holds the region element and no program its marks never run', () => {
-		const code = boot_code(app);
+		const code = boot_code(immutable_of(app));
 		expect(code, 'the boot defines the region element').toContain('ogygia-region');
 		for (const p of PROGRAMS)
 			for (const text of p.strings ?? [])
 				expect(code.includes(text), `the boot holds the ${p.name} ('${text}')`).toBe(false);
 	});
 
-	test("the palaestra's boot, which every feature's marks select, holds every program", () => {
-		const code = boot_code(path.join(repo, 'apps/palaestra'));
-		for (const p of PROGRAMS.filter((row) => row.feature !== null || row.kit))
+	test("the palaestra's boot, which every feature's marks select, holds every program its Kit can select, and none only a later Kit can", () => {
+		const code = boot_code(immutable_of(path.join(repo, 'apps/palaestra')));
+		for (const p of PROGRAMS.filter((row) => row.feature !== null || row.kit)) {
+			const can = (p.since_kit ?? 2) <= 2;
 			for (const text of p.strings ?? [])
-				expect(code.includes(text), `the boot lacks the ${p.name} ('${text}')`).toBe(true);
+				expect(
+					code.includes(text),
+					`the boot ${can ? 'lacks' : 'of a Kit 2 app holds'} the ${p.name} ('${text}')`
+				).toBe(can);
+		}
 	});
 
 	test('a load, an idle, an interaction and a visible island each wake and count', async ({

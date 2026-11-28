@@ -213,12 +213,16 @@ describe("Kit's public env (KIT-PUBLIC-ENV)", () => {
 		});
 	});
 
-	it("a prerendered page carries no value of the build's: its region's browser asks the server for them, where Kit's prerendered page does", async () => {
+	it("a prerendered page asks the deployed server for its env, where Kit's prerendered page does, and carries the build's for code nothing can hold", async () => {
+		set_kit_env_build(FIXTURE_BUILD);
 		set_kit_public_env({ PUBLIC_REGION: 'the build value' });
 		set_building(true);
 		try {
 			const html = await page(reads_env);
-			expect(html).not.toContain('the build value');
+			expect(await channel(html)).toEqual({
+				build: FIXTURE_BUILD,
+				env: { PUBLIC_REGION: 'the build value' }
+			});
 			const served =
 				/<link rel="modulepreload" href="[^"]*\/_app\/env\.js"><script type="application\/ogygia-env-served" data-og-mark="([^"]+)">fixture-build<\/script>/.exec(
 					html
@@ -322,6 +326,32 @@ describe("Kit's public env (KIT-PUBLIC-ENV)", () => {
 		const env = /<script type="application\/ogygia-env" data-og-mark="([^"]+)">/.exec(html);
 		expect(env, html).not.toBeNull();
 		expect(env![1]).toBe(runtime?.[1]);
+	});
+
+	it("where the runtime's own imports reach it, a router page's document() carries it too, whatever its regions read", async () => {
+		set_kit_public_env({ PUBLIC_REGION: 'eu' });
+		const { document } = await import('../src/document.ts');
+		const { region } = await import('../src/region.ts');
+		const { default: Tiny } = await import('./_fixtures/Tiny.svelte');
+		const html = async () => {
+			const u = new URL('https://app.test/r');
+			const request = new Request(u);
+			const event = { url: u, request, route: { id: null }, params: {}, locals: {} };
+			return with_request_store({ event, state: {} } as never, async () =>
+				(
+					await document(region(Tiny as never, { n: 1 } as never), {
+						pageState: { url: { href: u.href }, params: {}, route: { id: '/r' } }
+					})
+				).text()
+			);
+		};
+		expect(await html()).not.toContain('application/ogygia-env');
+		set_runtime_reads_env('lazy');
+		try {
+			expect(await html()).toContain('application/ogygia-env"');
+		} finally {
+			set_runtime_reads_env(null);
+		}
 	});
 
 	it('a region rendered for a page (a server hole, a remote call) carries no env channel in its answer, even when an island in it imports it (#2219)', async () => {

@@ -1199,6 +1199,52 @@ describe('transform', () => {
 			expect(await bit('src/hooks.server.js', reads)).toBe('0');
 		});
 
+		it("a wire class and a plugin's browser half, each alone, that imports Kit's public env turns the wait on", async () => {
+			const bit = async (plugins: unknown[] = []) => {
+				const kit = kit_setup('1700000000000');
+				const { p } = await setup('build', {
+					plugins: [...plugins, Promise.resolve([kit])],
+					resolved: { plugins: [...plugins, kit], base: './' }
+				});
+				await begin(p, 'client');
+				const bits = await load(p, 'ogygia:boot/hook-bits', 'client');
+				return /export const kit_env = (\d)/.exec(bits ?? '')?.[1];
+			};
+			kit3_app();
+			write('src/lib/Counter.svelte', '<button>x</button>\n');
+			write(
+				'src/lib/reads.ts',
+				`${dedent`
+					import { PUBLIC_A } from '$app/env/public';
+					export const a = PUBLIC_A;
+				`}\n`
+			);
+			expect(await bit()).toBe('0');
+
+			write('node_modules/x-tool/package.json', JSON.stringify({ name: 'x-tool' }));
+			write(
+				'plugin/client.js',
+				`${dedent`
+					import { defineClient } from 'ogygia/plugin/client';
+					export default defineClient({ boot() { import('../src/lib/reads.ts'); } });
+				`}\n`
+			);
+			const half = definePlugin({ name: 'x-tool', client: path.join(root, 'plugin/client.js') });
+			expect(await bit([half])).toBe('1');
+			expect(await bit()).toBe('0');
+
+			write(
+				'src/lib/money.ts',
+				`${dedent`
+					import { a } from './reads.ts';
+					export class Money {
+						static [Symbol.for('ogygia.wire')] = { encode: () => [a], decode: () => new Money() };
+					}
+				`}\n`
+			);
+			expect(await bit()).toBe('1');
+		});
+
 		it("the identity is made of Kit's version.name as Kit's own plugin resolved it: another name, another identity; one pinned name, one identity", async () => {
 			kit3_app();
 			const built = async (name: string) => {

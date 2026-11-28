@@ -865,6 +865,35 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 		expect(island_deps_module(false, null)).toContain('runtime_reads_env() { return null; }');
 	});
 
+	test("a module the runtime's own file holds that imports it later itself (a plugin's browser half and what it loads) is 'boot': nothing holds that import; the runtime's own later imports are held", () => {
+		const RT = '_app/immutable/og-runtime.abcdef123456.js';
+		const LATER = '_app/immutable/chunks/later.js';
+		const PLUGIN = '/app/plugin/client.js';
+		const CORE = '/pkg/core/dist/runtime/core.js';
+		const ENTRY = '\0ogygia:boot/runtime-entry';
+		const later = (importer: string, to: string, moduleIds = [to, KIT_ENV]) =>
+			(collectIslandDepModulepreloads as (...a: unknown[]) => { runtime_env: string | null })(
+				bundle([chunk(RT, [CORE, ENTRY, PLUGIN], [LATER]), chunk(LATER, moduleIds)]),
+				[],
+				null,
+				null,
+				null,
+				RT,
+				null,
+				'/pkg/core/dist/runtime/hydrate-core.js',
+				(id: string) => (id === importer ? [to] : [])
+			).runtime_env;
+		expect(later(PLUGIN, '/app/plugin/reads.js')).toBe('boot');
+		expect(later(PLUGIN, '/app/src/hooks.client.js'), 'app code a plugin loads').toBe('boot');
+		expect(later(CORE, '/pkg/core/dist/runtime/hydrate-core.js')).toBe('lazy');
+		expect(later(CORE, '/pkg/core/dist/runtime/router-nav.js')).toBe('lazy');
+		expect(later(ENTRY, '/app/src/hooks.client.js'), 'the client hooks').toBe('lazy');
+		expect(later(CORE, '/nm/devalue/index.js'), 'a group that puts it beside devalue').toBe('boot');
+		expect(later(CORE, '/pkg/core/dist/runtime/interaction-replay.js')).toBe('boot');
+		expect(later(CORE, '\0ogygia:boot/kit-env'), "beside the env's own reader").toBe('boot');
+		expect(later(PLUGIN, '/app/plugin/other.js', ['/app/plugin/other.js'])).toBe(null);
+	});
+
 	test('an island without it reads none, and the server answers so; an unknown entry fails open', () => {
 		const r = collectIslandDepModulepreloads(bundle([facade(['/app/src/lib/A.svelte'])]));
 		expect(r.env[FACADE]).toBe(false);
