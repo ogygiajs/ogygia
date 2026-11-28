@@ -16,6 +16,7 @@ import {
 	hasAnyCsrTrueRoute,
 	clean_stale_ogygia_dirs,
 	is_route_component,
+	kit_major,
 	type FileEvent
 } from './kit.ts';
 import { kit_env_build, package_name } from './kit-patches.ts';
@@ -196,6 +197,11 @@ const ASSET_EXTS =
 const ASSET_EXT_RE = new RegExp(`\\.(?:${ASSET_EXTS})$`, 'i');
 const PAGE_FREE_UNRESOLVED_RE = new RegExp(
 	`^svelte(?:\\/[\\w/-]+)?$|\\.(?:${ASSET_EXTS})(?:\\?[^/]*)?$`,
+	'i'
+);
+const KIT_PUBLIC_ENV = '$app/env/public';
+const ENV_FREE_SPEC_RE = new RegExp(
+	`^(?:\\0|\\$app/|\\$env/)|${PAGE_FREE_UNRESOLVED_RE.source}`,
 	'i'
 );
 const ISLAND_DEP_EXTS: readonly string[] = [
@@ -926,11 +932,51 @@ export class Compiler implements CoreApp {
 		const { runtime_marks } = this.program;
 		runtime_marks.foreign = ctx.foreign_hydrate;
 		runtime_marks.page = this.program.island_reads_page || runtime_marks.foreign;
+		runtime_marks.env = this.#client_reads_env();
 		runtime_marks.complete = true;
 		return createHash('sha256')
 			.update(resolveFeatures(runtime_marks).join(','))
 			.digest('hex')
 			.slice(0, 8);
+	}
+
+	/**
+	 * Whether client code can import Kit 3's `$app/env/public`: a build's islands, and the app's own
+	 * code the runtime imports (its transport, its client hooks, its wire classes, its plugins' browser
+	 * halves), walked through relative paths and the app's aliases. No module the scan read names it:
+	 * none can. An import the walk cannot follow may reach one that does.
+	 */
+	#client_reads_env(): boolean {
+		const ctx = this.#ctx;
+		const { program } = this;
+		const major = ctx.is_build ? kit_major(ctx.root) : null;
+		if (major === null || major < 3) return false;
+		let named = false;
+		for (const file of program.module_specs.keys())
+			if ((named ||= ctx.read_file(file)?.includes(KIT_PUBLIC_ENV) ?? false)) break;
+		if (!named) return false;
+		const queue = [...program.transportable_modules];
+		for (const { componentPath } of program.registry.values())
+			if (componentPath) queue.push(strip_id(componentPath));
+		for (const realm of ctx.client_plugins) queue.push(realm.module);
+		if (ctx.client_hooks) queue.push(ctx.client_hooks);
+		if (ctx.universal_hooks) queue.push(ctx.universal_hooks);
+		const seen = new Set<string>();
+		for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+			if (seen.has(file)) continue;
+			seen.add(file);
+			const src = CLOSURE_SOURCE_RE.test(file) ? ctx.read_file(file) : null;
+			if (src === null) continue;
+			for (const spec of this.#imports_of(file, src)) {
+				if (spec === KIT_PUBLIC_ENV) return true;
+				if (ENV_FREE_SPEC_RE.test(spec) || is_generated_specifier(spec) || is_island_path(spec))
+					continue;
+				const next = this.#app_resolve({ spec, importer: file });
+				if (next === null) return true;
+				queue.push(next);
+			}
+		}
+		return false;
 	}
 
 	/**

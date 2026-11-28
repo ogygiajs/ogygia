@@ -15,14 +15,7 @@ import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-markup.ts';
-import {
-	import_again,
-	is_failed_import,
-	KIT_ENV,
-	on_file_load,
-	on_reload_needed
-} from './import-again.ts';
-import { hold_code_for_env } from './kit-env-first.ts';
+import { import_again, is_failed_import, on_file_load, on_reload_needed } from './import-again.ts';
 import { browser_offline, no_response } from './network.ts';
 import { HAS } from 'ogygia:boot';
 import {
@@ -44,6 +37,7 @@ import {
 	F_GRAPH,
 	F_IDLE,
 	F_INTERACTION,
+	F_KIT_ENV,
 	F_LAKES,
 	F_LIVE,
 	F_MEDIA,
@@ -97,6 +91,7 @@ import type { WakeLink } from './hydrate-core.ts';
 import {
 	frames,
 	interaction,
+	kit_env,
 	lakes,
 	morph,
 	mpa_nav,
@@ -222,7 +217,7 @@ const hydrate_core = plainFlights({
 	name: 'hydrate core',
 	run: () =>
 		yield_task()
-			.then(import_core)
+			.then(HAS & F_KIT_ENV ? () => kit_env.app_code(import_core) : import_core)
 			.then((m) => (loaded_core = linked(m))),
 	retry: download
 });
@@ -297,7 +292,9 @@ function arm_on_demand(region: Element, fire: () => void, owner: Life): void {
 
 const load_island = (entry: string, cls: LoadClass = 'visible') => {
 	if (HAS & F_GRAPH) preload_island_graph(entry, undefined, fetch_priority_of(cls));
-	return import_entry<IslandModule>(entry, island_module_url(entry));
+	return HAS & F_KIT_ENV
+		? kit_env.app_code(() => import_entry<IslandModule>(entry, island_module_url(entry)))
+		: import_entry<IslandModule>(entry, island_module_url(entry));
 };
 
 function dom_ready() {
@@ -1538,6 +1535,7 @@ export function boot(client_plugins: readonly ClientRealm[] = []): void {
 		warn,
 		line
 	};
+	if (HAS & F_KIT_ENV) kit_env.hold_open_page();
 	if (HAS & F_FRAMES) frames.install();
 	if (HAS & F_MPA_NAV) mpa_nav.install();
 	if (HAS & F_ROUTER) router.install();
@@ -1553,7 +1551,6 @@ export function boot(client_plugins: readonly ClientRealm[] = []): void {
 	// import-again.ts imports nothing)
 	on_reload_needed(say_reload_needed);
 	on_file_load(note_code_sheets);
-	if (KIT_ENV) hold_code_for_env();
 
 	apply_dev_head_region_css();
 

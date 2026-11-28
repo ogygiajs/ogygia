@@ -85,64 +85,68 @@
 			"reason": "constant: the browser's stand-in answers false"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > code_waits_for",
-			"reason": "constant: answers null until the boot of a Kit 3 app hands over what an island's code waits for"
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > kit_env_prerendered > details",
+			"reason": "a message's text, built when it is said: at most once per build"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > on_code_load",
-			"reason": "browser only, once per boot of a Kit 3 app: one assignment; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > kit_env_prerendered > text",
+			"reason": "a message's text, built when it is said: at most once per build"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > asked_by",
-			"reason": "browser only, Kit 3 apps: one head querySelector, one querySelectorAll of a script type and one mark compare, beside an island file's download; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/server/env-seed.ts > env_seed_script > once:1~2df2f4",
+			"reason": "build only, at most once: says kit_env_prerendered; proven in packages/core/test/server-seed-word.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > env_first",
-			"reason": "browser only, Kit 3 apps, once per island file load: one peek of a map, then asked_by; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > hold_open_page > task:0~d4ab2e",
+			"reason": "browser only, on a prerendered page whose code reads Kit's env: hands the scope its one promise; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > env_served",
-			"reason": "browser only, on a prerendered page whose region reads Kit's env: joins one flight, kept once it lands; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > hold_open_page > then:0~014f56",
+			"reason": "browser only, once per held page: one assignment; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > env_served > catch:0~ae0427",
-			"reason": "constant: a failed env.js holds no region back; proven in packages/core/test/browser/kit-env-unserved.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > holding",
+			"reason": "browser only, once per navigation: one compare; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > env_served_to",
-			"reason": "browser only, Kit 3 apps, once per page the router reads: asked_by on the fetched document; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > kit_env_url",
+			"reason": "browser only, once per document that asks: one startsWith, one indexOf and one string build; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > hold_code_for_env",
-			"reason": "browser only, once per boot of a Kit 3 app: one call; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > page_env > then:0~8b94d4",
+			"reason": "constant: the served env is in; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > import_again:0~35c00e",
-			"reason": "browser only, once per document with a prerendered page's ask: starts the env reader's import; proven in packages/core/test/browser/kit-env-reader-lost.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > page_env > then:1~af73e0",
+			"reason": "browser only, once per env.js that failed: one flag and at most one warning; proven in packages/core/test/browser/kit-env-unserved.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~e4157c > run",
-			"reason": "browser only, once per document with a prerendered page's ask: one chunk and one module load; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~276c4a > run",
+			"reason": "browser only, once per document that asks: one URL, one origin check and one import; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~e4157c > run > then:0~0b9a70",
-			"reason": "browser only, as the flight's run: one call of serve_kit_env; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~276c4a > run > then:0~fae3a3",
+			"reason": "browser only, as the flight's run: one type check and one property write; proven in packages/core/test/browser/kit-env-late.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~e4157c > run > then:0~0b9a70 > serve_kit_env:0~262246",
-			"reason": "browser only, as the flight's run: one origin check and one import; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/router-nav.ts > page_env",
+			"reason": "browser only, apps whose client code reads Kit's env, once per page the router reads: one read of the boot's link and a call; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/router-nav.ts > env_served_to",
-			"reason": "browser only, Kit 3 apps, once per page the router reads: one read of the boot's link and a call; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
+			"id": "packages/core/src/runtime/router-nav.ts > warms_after_env",
+			"reason": "browser only, once per prefetched page that asks for the env: one vouch and one parse; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env.ts > kit_env_url",
-			"reason": "browser only, once per document with a prerendered page's ask: one startsWith, one indexOf and one string build; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/router-nav.ts > warms_after_env > then:0~22c65a",
+			"reason": "browser only, as warms_after_env: the page's warms, once its env is in; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env.ts > serve_kit_env",
-			"reason": "browser only, once per document with a prerendered page's ask: one module load and two type checks; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/client-hooks.ts > run_app_client_hooks > then:0~3ba48f",
+			"reason": "browser only, once per boot of an app with client hooks: one call of the door; proven in apps/palaestra/e2e/kit3.spec.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > slot_of",
+			"reason": "browser only, once per evaluation of Kit's env module: two property reads; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
 			"id": "packages/core/src/runtime/kit-env.ts > kit_env",
@@ -745,11 +749,11 @@
 			"reason": "browser only: the dynamic import of the hydrate core chunk; its download, failure and retry are proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > trustedPlainFlights:0~47dacd > run",
+			"id": "packages/core/src/runtime/core.ts > trustedPlainFlights:0~b9afe8 > run",
 			"reason": "browser only: loads the hydrate core chunk (yield, import, keep); proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > trustedPlainFlights:0~47dacd > run > then:0~48bc46",
+			"id": "packages/core/src/runtime/core.ts > trustedPlainFlights:0~b9afe8 > run > then:0~48bc46",
 			"reason": "browser only: keeps the loaded hydrate core; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
@@ -797,7 +801,7 @@
 			"reason": "browser only: an interaction island's first gesture warms its module, one attribute read and one warm call, constant work; proven in packages/core/test/browser/interaction-delegated.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/router.ts > trustedPlainFlights:0~80d6fd > run",
+			"id": "packages/core/src/runtime/router.ts > trustedPlainFlights:0~40beb8 > run",
 			"reason": "browser only, once per page: the router's navigation chunk's import, handed the boot's link; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
@@ -4205,7 +4209,7 @@
 			"reason": "test seam: the number of observers, constant work"
 		},
 		{
-			"id": "packages/core/src/runtime/island-warm.ts > make_warms > trustedPlainFlights:0~54cae6 > run > onRaise:0~1a69dd",
+			"id": "packages/core/src/runtime/island-warm.ts > make_warms > trustedPlainFlights:0~874f22 > run > onRaise:0~1a69dd",
 			"reason": "browser only: a more urgent warm joins one whose import is already on the wire, and its graph links are raised (one preload_island_graph call, measured by its own bench)"
 		},
 		{
@@ -9413,7 +9417,7 @@
 			"reason": "browser only: a region's lifetime ends and stops its viewport snapshot if it is still the same one (an Element and an IntersectionObserver release, not cloneable), constant work; proven in packages/core/test/browser/region-orderings.test.ts and hole-lifecycle.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/wire-on-use.ts > trustedPlainFlights:0~fb35cc > run",
+			"id": "packages/core/src/runtime/wire-on-use.ts > trustedPlainFlights:0~461678 > run",
 			"reason": "browser only: the wire feature's chunk, loaded on first use (a dynamic import, not recorded); its download, failure and retry are proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
@@ -9845,7 +9849,7 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6eca69 > CompileCtx:0~e46cdc > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		}
 	]

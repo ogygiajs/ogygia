@@ -11,6 +11,7 @@ export const kit_env_build_asks = (): number => asks;
 export function set_kit_env_build(v: string) {
 	build = v;
 }
+export const kit_env_href = (asset: (path: string) => string): string => asset('/_app/env.js');
 let env: Record<string, unknown> | null = null;
 export const kit_public_env = (): Record<string, unknown> | null => env;
 export function set_kit_public_env(v: Record<string, unknown> | null) {

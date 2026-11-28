@@ -85,3 +85,13 @@ export const region_other_build: Policy = /* @__PURE__ */ policy({
 	jitter: 0,
 	deadline: Infinity
 });
+
+/** Kit's `env.js`, which a prerendered page's app code waits for (KIT-PUBLIC-ENV): one ask within
+ *  10 s (`import_file` asks a dropped download again itself). Past it the page's code runs without
+ *  the env, said: a server that hangs costs a page its env, never its islands. */
+export const kit_env_load: Policy = /* @__PURE__ */ policy({
+	attempts: 1,
+	backoff: 0,
+	jitter: 0,
+	deadline: 10_000
+});

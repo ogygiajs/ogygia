@@ -69,12 +69,16 @@ import {
 	L_STALE,
 	L_VOUCH_PAGE_ANSWER,
 	L_WARM_ISLAND_MODULE,
-	L_ENV_SERVED_TO,
+	L_PAGE_ENV,
 	L_HOOKS,
 	L_YIELD_TASK
 } from './boot-link-index.ts';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
-import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
+import {
+	kit_env as ENV_WAITS,
+	navigated as HOOK_NAVIGATED,
+	navStarted as HOOK_NAV_STARTED
+} from 'ogygia:boot/hook-bits';
 
 (globalThis as PageGlobals).__og_head_deny?.(is_dangerous_head_node);
 
@@ -99,11 +103,7 @@ const note_entry_location = (entry: string, src: string | null, base?: string) =
 const register_island_graph = (text: string, base: string) =>
 	boot_link()[L_REGISTER_ISLAND_GRAPH](text, base);
 const yield_task = () => boot_link()[L_YIELD_TASK]();
-const KIT_MAJOR = typeof __OGYGIA_KIT_MAJOR__ !== 'undefined' ? __OGYGIA_KIT_MAJOR__ : null;
-const KIT_ENV = KIT_MAJOR !== null && KIT_MAJOR >= 3;
-const env_served_to = (doc: Document) => boot_link()[L_ENV_SERVED_TO]?.(doc);
-// oxlint-disable-next-line ogygia/markup-from-vocabulary -- KIT_ENV_SERVED_TYPE, spelled here: a lazy chunk shares no module with the boot; test/browser/kit-env-served.test.ts holds the spelling
-export const ENV_SERVED_TYPE = 'application/ogygia-env-served';
+const page_env = (doc: Document, say: boolean) => boot_link()[L_PAGE_ENV]!(doc, say);
 const is_stale = (v: unknown): v is Stale => v === boot_link()[L_STALE];
 const jump_to_hash = (hash: string) => boot_link()[L_JUMP_TO_HASH]!(hash);
 
@@ -532,13 +532,20 @@ async function run_page_fetch(
 	}
 }
 
+function warms_after_env(href: string, html: string): boolean {
+	const own = boot_link()[L_VOUCH_PAGE_ANSWER](new URL(href, location.href), html);
+	const env = own === null ? false : page_env(boot_link()[L_PARSE_PAGE_DOCUMENT](own), false);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- it never rejects (kit-env-first.ts `page_env`)
+	if (env) void env.then((served) => served && warm_modules(href, html));
+	return env !== null;
+}
+
 function warm_modules(href: string, html: string) {
 	if (warmed_pages().has(href)) return;
+	// oxlint-disable-next-line ogygia/markup-from-vocabulary -- KIT_ENV_SERVED_TYPE, spelled here: a lazy chunk shares no module with the boot; test/browser/kit-env-served-router.test.ts holds the spelling
+	if (ENV_WAITS && html.includes('application/ogygia-env-served') && warms_after_env(href, html))
+		return;
 	warmed_pages().set(href, true);
-	if (KIT_ENV && html.includes(ENV_SERVED_TYPE)) {
-		const own = boot_link()[L_VOUCH_PAGE_ANSWER](new URL(href, location.href), html);
-		if (own !== null) env_served_to(boot_link()[L_PARSE_PAGE_DOCUMENT](own));
-	}
 	for (const t of tags(html, 'script')) {
 		if (t.attrs.get('type') !== 'application/json' || !t.attrs.has(OGYGIA_GRAPH)) continue;
 		const json = text_of(html, t, 'script');
@@ -553,7 +560,6 @@ function warm_modules(href: string, html: string) {
 }
 
 function preflight(doc: Document, dest: URL) {
-	if (KIT_ENV) env_served_to(doc);
 	for (const l of Array.from(doc.querySelectorAll('link[rel="modulepreload"]'))) {
 		const href = l.getAttribute('href');
 		if (href && is_warmed_module(href, dest.href)) l.remove();
@@ -687,8 +693,13 @@ export async function navigate(
 
 		for (const el of doc.querySelectorAll('ogygia-region')) pin_region_urls(el, dest.href);
 
+		const env = ENV_WAITS ? page_env(doc, true) : null;
+		if (env === false) return null;
+
 		batch_regions(doc, next.scope, dest);
 		await devalue_for(doc);
+		const env_in = env && attempt.task(() => env);
+		if (env_in && is_stale(await env_in)) return null;
 		if (signal.aborted) return null;
 		preflight(doc, dest);
 

@@ -4,6 +4,9 @@ import type { Life } from '@ogygia/machine';
 import { fragment_is_top, fragment_target } from './fragment.ts';
 
 export { fragment_target };
+import { HAS } from 'ogygia:boot';
+import { kit_env } from 'ogygia:boot/feature-code';
+import { F_KIT_ENV } from '../contract/features.ts';
 import { import_again } from './import-again.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
 import { document_address } from './document-address.ts';
@@ -274,7 +277,7 @@ let loaded_nav: Nav | null = null;
 const import_nav = import_again(() => import('./router-nav.ts'));
 const load_nav = plainFlights({
 	name: 'navigation',
-	run: () => import_nav().then(linked),
+	run: () => (HAS & F_KIT_ENV ? kit_env.app_code(import_nav) : import_nav()).then(linked),
 	retry: download
 });
 function nav(): Promise<Nav | Stale> {
@@ -436,6 +439,7 @@ export class SpaRouter {
 
 		this.nav.go('claimed', { href: url.href });
 		const mine = this.nav.epoch;
+		if (HAS & F_KIT_ENV && kit_env.holding()) return this.hand_off(url, mine, move);
 		let n: Nav | null;
 		try {
 			n = $await(this.nav.visit().task(() => nav().then((c) => (c === STALE ? null : c))));

@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { with_request_store } from '@sveltejs/kit/internal/server';
 import { HAS, set_server_word } from './_stubs/server.runtime-flags.ts';
 import { set_building } from './_stubs/app-env.ts';
-import { F_CONTEXT, F_PAGE, F_REMOTE_SEEDS } from '../src/contract/features.ts';
+import { set_runtime_reads_env } from './_stubs/server.region-deps.ts';
+import { F_CONTEXT, F_KIT_ENV, F_PAGE, F_REMOTE_SEEDS } from '../src/contract/features.ts';
 import {
 	FIXTURE_BUILD,
 	kit_env_build_asks,
@@ -219,7 +220,7 @@ describe("Kit's public env (KIT-PUBLIC-ENV)", () => {
 			const html = await page(reads_env);
 			expect(html).not.toContain('the build value');
 			const served =
-				/<script type="application\/ogygia-env-served" data-og-mark="([^"]+)"><\/script>/.exec(
+				/<link rel="modulepreload" href="[^"]*\/_app\/env\.js"><script type="application\/ogygia-env-served" data-og-mark="([^"]+)">fixture-build<\/script>/.exec(
 					html
 				);
 			const runtime = /<script data-og-mark="([^"]+)"[^>]*data-ogygia-runtime/.exec(html);
@@ -231,6 +232,39 @@ describe("Kit's public env (KIT-PUBLIC-ENV)", () => {
 		} finally {
 			set_building(false);
 		}
+	});
+
+	it("a prerendered page of a build that can wait for no env.js carries the build's values, as before the ask, and says kit_env_prerendered", async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		set_kit_env_build(FIXTURE_BUILD);
+		set_kit_public_env({ PUBLIC_REGION: 'the build value' });
+		set_building(true);
+		const carries = { build: FIXTURE_BUILD, env: { PUBLIC_REGION: 'the build value' } };
+		try {
+			set_runtime_reads_env('boot');
+			expect(await channel(await page(reads_env))).toEqual(carries);
+			set_runtime_reads_env(null);
+			without(F_KIT_ENV);
+			expect(await channel(await page(reads_env))).toEqual(carries);
+			const times = said.mock.calls.filter((c) => c.join(' ').includes('kit_env_prerendered'));
+			expect(times).toHaveLength(1);
+		} finally {
+			set_building(false);
+			set_runtime_reads_env(null);
+			said.mockRestore();
+		}
+	});
+
+	it("where the runtime's own imports reach it (the app's transport, its client hooks), every page carries it, one with no such region and one with no region too", async () => {
+		set_kit_public_env({ PUBLIC_REGION: 'eu' });
+		set_runtime_reads_env('lazy');
+		try {
+			expect(await page(reads_none)).toContain('application/ogygia-env"');
+			expect(await page(() => {})).toContain('application/ogygia-env"');
+		} finally {
+			set_runtime_reads_env(null);
+		}
+		expect(await page(() => {})).not.toContain('application/ogygia-env');
 	});
 
 	it('a page whose regions never import it carries none', async () => {

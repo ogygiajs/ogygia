@@ -195,6 +195,24 @@
 	],
 	"covered": [
 		{
+			"step": "kit env: flying -> kept",
+			"reason": "only a page SvelteKit 3 prerendered asks for its env.js: every sweep app is a Kit 2 build, whose runtime leaves the wait out",
+			"test": "packages/core/test/browser/kit-env-served.test.ts",
+			"name": "a prerendered page's region reads Kit's env module as its own module first runs"
+		},
+		{
+			"step": "kit env: flying -> gone",
+			"reason": "as the step above: the env.js that failed, or never answered within its deadline",
+			"test": "packages/core/test/browser/kit-env-late.test.ts",
+			"name": "an env module that never answers holds its page's code until the deadline, then is said"
+		},
+		{
+			"step": "kit env: kept -> gone",
+			"reason": "nothing lets a served env go: no drop, no expiry, and one key per build, so no max; a page whose env is in its slot never asks the flights again",
+			"test": "packages/core/test/browser/kit-env-served.test.ts",
+			"name": "a page whose build already read its env waits for nothing"
+		},
+		{
 			"step": "lake: waited -> settling",
 			"reason": "new with the lake machine (it replaced two WeakSets): the next sweep's --write moves it to reached if the fake browser takes it",
 			"test": "packages/core/test/lake-settle.test.ts",

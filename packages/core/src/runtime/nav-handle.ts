@@ -1,5 +1,8 @@
 import { STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
+import { HAS } from 'ogygia:boot';
+import { kit_env } from 'ogygia:boot/feature-code';
+import { F_KIT_ENV } from '../contract/features.ts';
 import { import_again } from './import-again.ts';
 import { code_url_or_refuse, import_code } from './code-origins.ts';
 import { speculate_url } from './speculate-hint.ts';
@@ -34,7 +37,9 @@ const load_refresh = plainFlights({
 	retry: download
 });
 const invalidate_all = (): Promise<void> =>
-	load_refresh.get().then((n) => (n === STALE ? undefined : n.invalidate_all()));
+	(HAS & F_KIT_ENV ? kit_env.app_code(() => load_refresh.get()) : load_refresh.get()).then((n) =>
+		n === STALE ? undefined : n.invalidate_all()
+	);
 
 export type NavHandle = {
 	goto(url: string | URL, opts?: { replaceState?: boolean; external?: boolean }): Promise<void>;

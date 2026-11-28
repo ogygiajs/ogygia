@@ -122,6 +122,9 @@ export function collectIslandDepModulepreloads(
 	remotes: Record<string, string[]>;
 	/** whether an island's chunk closure holds Kit's browser `$app/env/public` (KIT-PUBLIC-ENV) */
 	env: Record<string, boolean>;
+	/** whether the runtime's own chunks hold it: in its static imports (`boot`), or only in what it
+	 *  imports later (`lazy`: the app's transport, its client hooks, a wire class) */
+	runtime_env: 'boot' | 'lazy' | null;
 	interactivity: Record<string, IslandInteractivityFacts>;
 	/** each island's components' lines that draw differently in the browser (hydration-hazards.ts),
 	 *  by entry — the app's own and the site kit's (ogygia's content components); not other packages */
@@ -141,6 +144,7 @@ export function collectIslandDepModulepreloads(
 	const page_keys: Record<string, string[] | null> = {};
 	const remotes: Record<string, string[]> = {};
 	const env: Record<string, boolean> = {};
+	let runtime_env: 'boot' | 'lazy' | null = null;
 	const interactivity: Record<string, IslandInteractivityFacts> = {};
 	const hazards: Record<string, IslandHazard[]> = {};
 	const hazards_cache = new Map<string, IslandHazard[]>();
@@ -325,6 +329,9 @@ export function collectIslandDepModulepreloads(
 			js[entries?.runtime ?? `/${runtime_key}`] = [
 				...new Set(walk(runtime_key, new Set([runtime_key]), []))
 			];
+			if ([...closure_all(runtime_key)].some(reads_env)) runtime_env = 'lazy';
+			for (const f of [runtime_key, ...walk(runtime_key, new Set([runtime_key]), [])])
+				if (reads_env(f.replace(LEADING_SLASH, ''))) runtime_env = 'boot';
 		}
 	}
 	const wake: string[] = [];
@@ -388,6 +395,7 @@ export function collectIslandDepModulepreloads(
 		page_keys,
 		remotes,
 		env,
+		runtime_env,
 		interactivity,
 		hazards,
 		contents,
@@ -708,6 +716,7 @@ export function island_deps_module(
 			export function region_page_why(_entry) { return null; }
 			export function region_remotes(_entry) { return null; }
 			export function region_reads_env(_entry) { return false; }
+			export function runtime_reads_env() { return null; }
 			export function region_interactivity(_entry) { return null; }
 			export function region_hazards(_entry) { return null; }
 			export function chunk_contents(_href) { return null; }
@@ -731,6 +740,7 @@ export function island_deps_module(
 			export function region_page_why(_entry) { return null; }
 			export function region_remotes(_entry) { return null; }
 			export function region_reads_env(_entry) { return true; }
+			export function runtime_reads_env() { return 'lazy'; }
 			export function region_interactivity(_entry) { return null; }
 			export function region_hazards(_entry) { return null; }
 			export function chunk_contents(_href) { return null; }
@@ -911,6 +921,11 @@ export function island_deps_module(
 		export function region_reads_env(entry) {
 			const v = lookup('env', entry, (x) => typeof x === 'boolean');
 			return v === null ? true : v;
+		}
+
+		export function runtime_reads_env() {
+			const v = load().runtime_env;
+			return v === 'boot' || v === 'lazy' ? v : null;
 		}
 
 		// WAKE ADVISOR facts per entry (handlers / $state / bind: counts over the island's own

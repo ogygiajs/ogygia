@@ -9,4 +9,5 @@ export * as morph from '../../src/runtime/morph.ts';
 export * as interaction from '../../src/runtime/interaction.ts';
 export * as forms from '../../src/runtime/form-continuity.ts';
 export * as mpa_nav from '../../src/runtime/nav-handle.ts';
+export * as kit_env from '../../src/runtime/kit-env-first.ts';
 export * as router from '../../src/runtime/router.ts';

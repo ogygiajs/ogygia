@@ -12,7 +12,8 @@ const ALL: Readonly<Record<string, string>> = {
 	interaction: 'interaction.ts',
 	forms: 'form-continuity.ts',
 	mpa_nav: 'nav-handle.ts',
-	router: 'router.ts'
+	router: 'router.ts',
+	kit_env: 'kit-env-first.ts'
 };
 
 /** The boot's feature modules for `features` (their names as feature-code exports them). */

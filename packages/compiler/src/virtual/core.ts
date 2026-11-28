@@ -16,6 +16,7 @@ import {
 	generateRuntimeFlagsSource,
 	generateServerFlagsSource,
 	generateProgramsSource,
+	resolveFeatures,
 	server_feature_word
 } from '../link/runtime-entry.ts';
 import { generateHookBitsSource, generateHooksSource } from '../link/hooks.ts';
@@ -60,6 +61,7 @@ import {
 	type KitTransportModule,
 	type KitWireModule,
 	type KitEnvModule,
+	type KitEnvAtModule,
 	type KitEnvReaderModule,
 	type RegionDepsModule,
 	type RouteConfigModule,
@@ -310,7 +312,21 @@ export const hooks: Family<HooksModule> = virtual.family({
 export const hook_bits: Family<HookBitsModule> = virtual.family({
 	realm: 'boot',
 	id: 'hook-bits',
-	load: (app: CoreApp) => generateHookBitsSource(app.plugins().client)
+	load(app: CoreApp) {
+		const { ctx, program } = app;
+		if (ctx.is_build) app.prescan();
+		const env = !ctx.is_build || resolveFeatures(program.runtime_marks).includes('kit-env');
+		return generateHookBitsSource(app.plugins().client, env);
+	}
+});
+
+/** Where the app's `env.js` is, for the runtime that loads it (core runtime/kit-env-first.ts). */
+export const kit_env_at: Family<KitEnvAtModule> = virtual.family({
+	realm: 'boot',
+	id: 'kit-env-at',
+	load({ ctx: { base, app_dir, kit_assets: assets } }: CoreApp) {
+		return `export const env_at = ${JSON.stringify({ base, app_dir, assets })};\n`;
+	}
 });
 
 export const devtools_meta: Value<DevtoolsMetaModule> = virtual.value({
@@ -411,6 +427,7 @@ export const region_deps: Family<RegionDepsModule> = virtual.family({
 		region_page_why: 'region_page_why',
 		region_remotes: 'region_remotes',
 		region_reads_env: 'region_reads_env',
+		runtime_reads_env: 'runtime_reads_env',
 		fn_manifest: 'fn_manifest',
 		entry_location: 'entry_location',
 		location_map: 'location_map',
@@ -490,11 +507,17 @@ export const kit_wire: Family<KitWireModule> = virtual.family({
 export const kit_env: Family<KitEnvModule> = virtual.family({
 	realm: 'server',
 	id: 'kit-env',
-	exports: { kit_public_env: 'kit_public_env', kit_env_build: 'kit_env_build' },
+	exports: {
+		kit_public_env: 'kit_public_env',
+		kit_env_build: 'kit_env_build',
+		kit_env_href: 'kit_env_href'
+	},
 	load(app: CoreApp, { ssr }) {
 		const { ctx } = app;
 		const major = ssr ? kit_major_of(ctx.root) : null;
-		return kit_public_env_module(major, major === null || major < 3 ? '' : app.kit_env_build());
+		const build = major === null || major < 3 ? '' : app.kit_env_build();
+		const { base, app_dir, kit_assets: assets } = ctx;
+		return kit_public_env_module(major, build, { base, app_dir, assets });
 	}
 });
 
@@ -507,9 +530,7 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
 		const major = kit_major_of(ctx.root);
-		const build = major === null || major < 3 ? '' : app.kit_env_build();
-		const { base, app_dir, kit_assets: assets } = ctx;
-		return kit_env_reader_module(file, build, { base, app_dir, assets });
+		return kit_env_reader_module(file, major === null || major < 3 ? '' : app.kit_env_build());
 	}
 });
 
@@ -773,6 +794,7 @@ export const CORE_VIRTUALS: readonly Entry<CoreApp>[] = [
 	feature_code,
 	hooks,
 	hook_bits,
+	kit_env_at,
 	hmr,
 	devtools_boot,
 	runtime_url,

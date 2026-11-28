@@ -8,7 +8,8 @@
 import { HAS } from 'ogygia:boot';
 import { STALE, type Flights } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import { F_GRAPH } from '../contract/features.ts';
+import { kit_env } from 'ogygia:boot/feature-code';
+import { F_GRAPH, F_KIT_ENV } from '../contract/features.ts';
 import { LoadSlot } from './load-scheduler.ts';
 import { class_at, fetch_priority_of, PRIORITY, type LoadClass } from './load-class.ts';
 import { entry_location } from './entry-locations.ts';
@@ -42,7 +43,9 @@ const make_warms = () =>
 					preload_island_graph(entry, base, fetch_priority_of(slot.cls()));
 					flight.onRaise((p) => preload_island_graph(entry, base, fetch_priority_of(class_at(p))));
 				}
-				return await import_file(url);
+				return await (HAS & F_KIT_ENV
+					? kit_env.app_code(() => import_file(url))
+					: import_file(url));
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a warm that failed is not kept (STALE); the island's own load asks again and says its failure
 			} catch {
 				return STALE;

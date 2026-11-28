@@ -60,6 +60,11 @@ export const region_reads_env = (_entry: string): boolean => reads_env;
 export function set_reads_env(v: boolean) {
 	reads_env = v;
 }
+let runtime_env: 'boot' | 'lazy' | null = null;
+export const runtime_reads_env = (): 'boot' | 'lazy' | null => runtime_env;
+export function set_runtime_reads_env(v: 'boot' | 'lazy' | null) {
+	runtime_env = v;
+}
 type Interactivity = {
 	handlers: number;
 	state: number;

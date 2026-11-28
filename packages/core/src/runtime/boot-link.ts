@@ -16,12 +16,21 @@ import { kit_hydrates_page } from './kit-boot.ts';
 import { KitBoot, kit_meta_of } from '../wire-markup.ts';
 import { HAS } from 'ogygia:boot';
 import { lazy_hooks } from 'ogygia:boot/hooks';
-import { forms, frames, interaction, lakes, morph, router } from 'ogygia:boot/feature-code';
+import {
+	forms,
+	frames,
+	interaction,
+	kit_env,
+	lakes,
+	morph,
+	router
+} from 'ogygia:boot/feature-code';
 import {
 	F_FORMS,
 	F_FRAMES,
 	F_GRAPH,
 	F_INTERACTION,
+	F_KIT_ENV,
 	F_LAKES,
 	F_MORPH,
 	F_ROUTER
@@ -58,8 +67,6 @@ import {
 } from './ownership.ts';
 import { LoadSlot } from './load-scheduler.ts';
 import { adopt_response, server_channel } from './response-mark.ts';
-import { env_served_to } from './kit-env-first.ts';
-import { KIT_ENV } from './import-again.ts';
 import { fetch_priority_of, PRIORITY } from './load-class.ts';
 import { load_devalue, devalue, with_devalue, needs_devalue } from './devalue-lane.ts';
 import { OgygiaError, warn } from '../messages/core.ts';
@@ -139,7 +146,7 @@ export type BootLink = [
 	resolve_address: typeof import('./interaction.ts').resolve_address | null,
 	wire_codec: typeof import('./wire-on-use.ts').wire_codec,
 	srcset_candidates: typeof import('../srcset.ts').srcset_candidates,
-	env_served_to: typeof import('./kit-env-first.ts').env_served_to | null
+	page_env?: typeof import('./kit-env-first.ts').page_env
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -169,7 +176,7 @@ export function link_boot(): BootLink {
 /** A boot link, made from the build's word as it stands (its soft refresh a new machine): the boot
  *  makes one ({@link link_boot}). */
 export function make_boot_link(): BootLink {
-	return [
+	const link: BootLink = [
 		KIT_PAGES ? kit_hydrates_page : no_kit,
 		KIT_PAGES ? KitBoot : KIT_META,
 		ABSOLUTE_URL_SCHEME,
@@ -227,7 +234,8 @@ export function make_boot_link(): BootLink {
 		HAS & F_ROUTER ? router.fragment_target : null,
 		HAS & F_INTERACTION ? interaction.resolve_address : null,
 		wire_codec,
-		srcset_candidates,
-		KIT_ENV ? env_served_to : null
+		srcset_candidates
 	];
+	if (HAS & F_KIT_ENV) link.push(kit_env.page_env);
+	return link;
 }

@@ -198,6 +198,13 @@ const PROFILES: Array<{
 		clients: [REWRITE_CLIENT]
 	},
 	{
+		name: 'Kit 3 public env',
+		blurb:
+			'SPA router, regions that read $app/env/public (a Kit 3 app that reads none is the SPA router profile)',
+		marks: { complete: true, hydrate: ['load'], router: true, forms: true, env: true },
+		budget: 31_700
+	},
+	{
 		name: 'Everything',
 		blurb: 'kitchen sink, with the profiler beacon and a client plugin',
 		budget: 39_700,
@@ -256,7 +263,7 @@ function boot_realm(marks: RuntimeMarks, realms: readonly ClientRealmFile[]): Pl
 	// (a checkout that folds its hooks by a module: the hooks the realms subscribe to, and the
 	// lazy chunks' bits, as the plugin serves them)
 	const hooks = () => hooks_gen?.generateHooksSource(realms, RUNTIME_DIR) ?? '';
-	const bits = () => hooks_gen?.generateHookBitsSource(realms) ?? '';
+	const bits = () => hooks_gen?.generateHookBitsSource(realms, marks.env === true) ?? '';
 	const hydrate = () => generateHydrateFeaturesSource(marks, RUNTIME_DIR).code;
 	// (a checkout whose hydrate core installs its features through the realm module's re-export)
 	const installs = () =>
@@ -275,6 +282,8 @@ function boot_realm(marks: RuntimeMarks, realms: readonly ClientRealmFile[]): Pl
 		'ogygia:boot/remote-seeds': () => generateRemoteSeedsSource?.(marks, RUNTIME_DIR) ?? '',
 		'ogygia:boot/hooks': hooks,
 		'ogygia:boot/hook-bits': bits,
+		'ogygia:boot/kit-env-at': () =>
+			"export const env_at = { base: '', app_dir: '_app', assets: '' };",
 		// (a checkout whose element calls its features' modules directly)
 		'ogygia:boot/feature-code': () => generateFeatureCodeSource?.(marks, RUNTIME_DIR) ?? ''
 	};
@@ -333,7 +342,6 @@ async function measure(
 				__OGYGIA_CONTINUITY_FORMS__: 'true', // form continuity on by default (gated by the profile's marks)
 				__OGYGIA_SERVER_DELTA__: 'false', // server-delta nav is opt-in
 				__OGYGIA_KIT_PAGES__: String(kit), // the app has pages Kit hydrates (the kitchen sink)
-				__OGYGIA_KIT_MAJOR__: '2',
 				// the profiler's browser half and plugin hooks: on only for an app that configured the
 				// profiler or devtools, or installs a client plugin (the kitchen-sink profile does)
 				__OGYGIA_BEACON__: String(extras),

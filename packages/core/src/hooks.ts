@@ -27,6 +27,7 @@ import { transport as app_transport } from 'ogygia:region';
 import {
 	HAS,
 	region_reads_page_data,
+	runtime_reads_env,
 	fn_manifest,
 	rate_limit,
 	router_enabled,
@@ -987,7 +988,10 @@ class OgygiaHandle {
 		const rendered = !!bag && bag.page !== null;
 		// (the app's transform: the dev check and the restorer go first before `</body>`)
 		const scripts: string[] = bag?.transform_body ? [bag.transform_body] : [];
+		const env_script =
+			bag && (bag.ask.env || runtime_reads_env() !== null) ? env_seed_script(bag.request) : null;
 		if (!rendered) {
+			if (env_script) scripts.push(env_script);
 			this.append_devtools_seed(scripts, bag);
 			return assemble(html, spans, head_out, head_inject, rope(scripts));
 		}
@@ -1033,10 +1037,7 @@ class OgygiaHandle {
 				});
 		}
 
-		if (bag!.ask.env) {
-			const env_script = env_seed_script(bag!.request);
-			if (env_script) scripts.push(env_script);
-		}
+		if (env_script) scripts.push(env_script);
 
 		if (HAS & F_REMOTE_SEEDS && state?.remote?.implicit) {
 			const remote_script = await remote_seed_script(state, bag!.remotes_wanted, bag!.request);

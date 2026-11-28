@@ -82,6 +82,13 @@ export const PROGRAMS: readonly Program[] = [
 	{ name: 'media arm', feature: 'media', modules: ['packages/core/dist/runtime/arm-media.js'] },
 	// the island graph's reader: only where some island's code can load
 	{ name: 'island graph', feature: 'graph', modules: ['packages/core/dist/island-graph-read.js'] },
+	// a prerendered page's wait for Kit's env.js: only where client code can read the public env
+	{
+		name: 'env wait',
+		feature: 'kit-env',
+		modules: ['packages/core/dist/runtime/kit-env-first.js'],
+		strings: ['ogygia-env-served']
+	},
 	// the probe for a page Kit hydrates (its boot script), with ogygia's regions on it: mixed mode
 	{ name: 'kit probe', feature: null, kit: true, modules: [], strings: ['__sveltekit_'] },
 	// @ogygia/rewrite's browser realm: only where the app lists the plugin

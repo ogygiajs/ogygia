@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { rolldown } from 'rolldown';
 import { dedent } from '../src/contract/dedent.ts';
 import { core_macros } from '../macros.config.ts';
+import { feature_code } from './_boot-bundle.ts';
 import { REF_WIRE_KEY } from '../src/ref-key.ts';
 
 const SRC = fileURLToPath(new URL('../src/', import.meta.url));
@@ -30,8 +31,11 @@ async function build(load_wire_codec: string): Promise<string> {
 				name: 'boot-flags',
 				resolveId: (id) => (id === 'ogygia:boot' ? '\0ogygia:boot' : null),
 				load: (id) =>
-					id === '\0ogygia:boot' ? `export const load_wire_codec = ${load_wire_codec};` : null
-			}
+					id === '\0ogygia:boot'
+						? `export const HAS = 0, load_wire_codec = ${load_wire_codec};`
+						: null
+			},
+			feature_code(SRC, [])
 		],
 		transform: {
 			define: {

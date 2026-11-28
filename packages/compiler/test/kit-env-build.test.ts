@@ -114,16 +114,18 @@ describe("the build's identity on Kit's env channel (KIT-PUBLIC-ENV)", () => {
 		expect(build).toMatch(ID_RE);
 		expect(server_build(kit_public_env_module(3, build))).toBe(build);
 		expect(server_build(kit_public_env_module(null, build))).toBe(build);
-		expect(
-			kit_env_reader_module('/rt/kit-env.js', build, { base: '', app_dir: '_app', assets: '' })
-		).toContain(`read(${JSON.stringify(build)})`);
+		expect(kit_env_reader_module('/rt/kit-env.js', build)).toContain(
+			`read(${JSON.stringify(build)})`
+		);
 	});
 
-	it("the browser reader is bound to where Kit serves the app's env.js: its resolved paths, never a page's", () => {
-		const at = { base: '/shop', app_dir: 'assets/app', assets: 'https://cdn.example.com' };
-		expect(kit_env_reader_module('/rt/kit-env.js', 'b', at)).toContain(
-			`serve(${JSON.stringify(at)}, load)`
-		);
+	it("a prerendered page preloads the app's env.js where the runtime loads it: beside its assets, or under paths.base when they are on another host", () => {
+		const href = (assets: string) =>
+			/kit_env_href\(asset\) \{ return (.*); \}/.exec(
+				kit_public_env_module(3, 'b', { base: '/shop', app_dir: 'app', assets })
+			)?.[1];
+		expect(href('')).toBe('asset("/app/env.js")');
+		expect(href('https://cdn.example.com')).toBe('"/shop/app/env.js"');
 	});
 
 	it('differs for another app: another package name, base or app dir', () => {

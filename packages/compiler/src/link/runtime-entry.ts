@@ -46,6 +46,9 @@ export type RuntimeMarks = {
 	 *  cannot follow (a package, an unresolvable import), or federation, which hands the runtime
 	 *  islands the walk never saw. Gates the page seed and the MPA navigation handle. */
 	page?: boolean;
+	/** Client code can import Kit 3's `$app/env/public` (driver.ts `#client_reads_env`): a prerendered
+	 *  page's app code waits for Kit's `env.js`. Never on in an app that reads no public env. */
+	env?: boolean;
 	/** The page can carry regions this build never compiled (federation: a peer's fragment brings its
 	 *  own islands, holes and lakes, at run time). Their kinds are unknown here, so every feature a
 	 *  region in the HTML can need is in: test/page-mark.test.ts › "foreign regions" (#909, #1931).
@@ -194,6 +197,11 @@ export const FEATURES: Record<FeatureId, FeatureDef> = {
 		phase: 'element',
 		detect: (m) => schedules_unseen(m) || (m.hydrate || []).some((w) => w !== 'none')
 	},
+	'kit-env': {
+		module: 'kit-env-first.js',
+		deps: [],
+		detect: (m) => m.env === true
+	},
 	media: {
 		deps: [],
 		phase: 'element',
@@ -219,7 +227,8 @@ export const FEATURE_ORDER: FeatureId[] = [
 	'idle',
 	'visible',
 	'media',
-	'graph'
+	'graph',
+	'kit-env'
 ];
 
 /** Resolve the closed feature set for a marks manifest. */

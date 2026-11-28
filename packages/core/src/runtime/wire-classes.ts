@@ -1,5 +1,8 @@
 import { plainFlights } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
+import { HAS } from 'ogygia:boot';
+import { kit_env } from 'ogygia:boot/feature-code';
+import { F_KIT_ENV } from '../contract/features.ts';
 import { import_again } from './import-again.ts';
 import { props_sidecar_of } from './sidecar.ts';
 import { yield_task } from './schedule.ts';
@@ -19,7 +22,8 @@ const loads = plainFlights({
 			const [load, file, base] = loaders[path]!;
 			slot.load = import_again(load, undefined, file, base);
 		}
-		return yield_task().then(slot.load);
+		const load_class = slot.load;
+		return yield_task().then(HAS & F_KIT_ENV ? () => kit_env.app_code(load_class) : load_class);
 	},
 	retry: download
 });

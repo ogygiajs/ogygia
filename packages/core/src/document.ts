@@ -30,7 +30,13 @@ import { page_seed_reducers } from './server/page-stream.ts';
 import { analyze } from './seed-refs.ts';
 import { WIRE_FORMAT_JSON } from './server/props-wire.ts';
 import { OG_FORMAT, OGYGIA_DEV_HMR, OGYGIA_PAGE } from './wire-markup.ts';
-import { HAS, runtime_url, router_enabled, view_transitions } from 'ogygia:server';
+import {
+	HAS,
+	runtime_reads_env,
+	runtime_url,
+	router_enabled,
+	view_transitions
+} from 'ogygia:server';
 import { F_PAGE } from './contract/features.ts';
 import { dev_hmr_url } from './dev-hmr-url.ts';
 import { runtime_bootstrap } from './server/entry-location.ts';
@@ -207,7 +213,7 @@ export async function document(
 		}
 	}
 	const request = live_event()?.request;
-	if (request && read_seed_ask()?.env) {
+	if (request && (read_seed_ask()?.env || runtime_reads_env() !== null)) {
 		const env_script = env_seed_script(request);
 		if (env_script) head.push(env_script);
 	}

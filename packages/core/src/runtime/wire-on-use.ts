@@ -1,5 +1,7 @@
 import { plainFlights } from '@ogygia/machine';
-import { load_wire_codec } from 'ogygia:boot';
+import { HAS, load_wire_codec } from 'ogygia:boot';
+import { kit_env } from 'ogygia:boot/feature-code';
+import { F_KIT_ENV } from '../contract/features.ts';
 import { import_again } from './import-again.ts';
 import { props_sidecar_of } from './sidecar.ts';
 import { download } from '../policies.ts';
@@ -14,7 +16,7 @@ let installed: Codec | null = null;
 const codec_load = /* @__PURE__ */ plainFlights({
 	name: 'wire codec',
 	run: () =>
-		import_codec!().then((m) => {
+		(HAS & F_KIT_ENV ? kit_env.app_code(import_codec!) : import_codec!()).then((m) => {
 			m.install();
 			installed = m as Codec;
 		}),

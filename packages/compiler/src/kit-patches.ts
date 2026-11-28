@@ -8,7 +8,7 @@
  * @packageDocumentation
  */
 import { createHash } from 'node:crypto';
-import { dedent, OGYGIA_VERSION } from '@ogygia/core/contract';
+import { dedent, OGYGIA_VERSION, type KitEnvAt } from '@ogygia/core/contract';
 import { warn } from './messages.ts';
 
 /** One patch of a Kit module, applied to the browser's copy only. */
@@ -151,10 +151,20 @@ export function kit_env_build(app: KitEnvApp): string {
  * `ogygia:server/kit-env` for the app's Kit major: Kit 3's `rendered_env`, the object Kit puts in its
  * boot payload as `env` on a csr=true page (public variables only, set again as Kit's server starts),
  * and the identity its channel is written with (`kit_env_build()`, the build's or the dev server's).
- * Any other Kit: a `null` env.
+ * Any other Kit: a `null` env. `kit_env_href`: the app's `env.js` as a page links it, where the
+ * runtime's own address for it (`ogygia:boot/kit-env-at`) resolves to.
  */
-export function kit_public_env_module(major: number | null, build: string): string {
-	const id = `export function kit_env_build() { return ${JSON.stringify(build)}; }\n`;
+export function kit_public_env_module(
+	major: number | null,
+	build: string,
+	at: KitEnvAt = { base: '', app_dir: '_app', assets: '' }
+): string {
+	const file = `/${at.app_dir}/env.js`;
+	const href = at.assets ? JSON.stringify(at.base + file) : `asset(${JSON.stringify(file)})`;
+	const id = `${dedent`
+		export function kit_env_build() { return ${JSON.stringify(build)}; }
+		export function kit_env_href(asset) { return ${href}; }
+	`}\n`;
 	if (major === null || major < 3)
 		return `${id}export function kit_public_env() { return null; }\n`;
 	return `${id}${dedent`
@@ -163,17 +173,10 @@ export function kit_public_env_module(major: number | null, build: string): stri
 	`}`;
 }
 
-/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity and to where
- *  Kit serves the app's `env.js` (its resolved `paths`): a prerendered page's env, as Kit's own
- *  prerendered page loads it, from an address no page's markup can name. */
-export function kit_env_reader_module(
-	file: string,
-	build: string,
-	at: { base: string; app_dir: string; assets: string }
-): string {
+/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity. */
+export function kit_env_reader_module(file: string, build: string): string {
 	return dedent`
-		import { kit_env as read, serve_kit_env as serve } from ${JSON.stringify(file)};
+		import { kit_env as read } from ${JSON.stringify(file)};
 		export const kit_env = () => read(${JSON.stringify(build)});
-		export const serve_kit_env = (load) => serve(${JSON.stringify(at)}, load);
 	`;
 }

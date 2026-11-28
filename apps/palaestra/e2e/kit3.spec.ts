@@ -407,7 +407,7 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 					await page.hover('[data-to-fixed]');
 				}
 				await sleep(1000);
-				await page.click('[data-to-env]', { noWaitAfter: true });
+				await page.locator('[data-to-env]').click();
 				await page.waitForSelector('[data-page="env"]');
 				await reads(page, `/${from} → /env, env.js hanging:`, 'env-click', DEPLOYED);
 				await page.close();

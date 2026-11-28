@@ -55,6 +55,7 @@ import {
 	with_devalue
 } from '../../src/runtime/devalue-lane.ts';
 import { OgygiaError, warn } from '../../src/messages/core.ts';
+import { page_env } from '../../src/runtime/kit-env-first.ts';
 import { srcset_candidates } from '../../src/srcset.ts';
 
 const link = link_boot();
@@ -121,7 +122,7 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_RESOLVE_ADDRESS: resolve_address,
 		L_WIRE_CODEC: wire_codec,
 		L_SRCSET_CANDIDATES: srcset_candidates,
-		L_ENV_SERVED_TO: null
+		L_PAGE_ENV: page_env
 	};
 	const places = index as unknown as Record<string, number>;
 	for (const [name, helper] of Object.entries(want)) expect(link[places[name]], name).toBe(helper);

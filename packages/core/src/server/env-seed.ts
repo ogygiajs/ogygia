@@ -7,8 +7,11 @@
  * @packageDocumentation
  */
 import { building } from '$app/env';
-import { kit_env_build, kit_public_env } from 'ogygia:server';
+import { HAS, kit_env_build, kit_env_href, kit_public_env, runtime_reads_env } from 'ogygia:server';
+import { say } from '@ogygia/machine';
 import { KIT_ENV_SERVED_TYPE } from '../kit-env-served.ts';
+import { kit_asset } from '../kit-paths.ts';
+import { F_KIT_ENV } from '../contract/features.ts';
 import { RESPONSE_MARK } from '../contract/response-mark.ts';
 import { warn } from '../messages/server.ts';
 import { devalue_text } from './devalue-text.ts';
@@ -49,6 +52,7 @@ function same(from: ReadonlyMap<string, unknown>, env: Record<string, unknown>):
 	return n === from.size;
 }
 const ENV_TEXT = new EnvText();
+const prerendered_said = say({ max: 1 });
 
 /**
  * Kit's public env as one `<script type="application/ogygia-env">`, marked with `request`'s mark:
@@ -57,15 +61,23 @@ const ENV_TEXT = new EnvText();
  * (`kit_env_build()`, the identity the build's browser reader is bound to), so a region of another
  * build (a federated peer's) never reads it as its own. A page written while the app builds
  * (prerendered) carries no value, only the marked ask for the deployed server's
- * (`application/ogygia-env-served`, runtime/kit-env-first.ts), as Kit's own prerendered page loads
- * `_app/env.js`. Null: this Kit has none, it holds no variable (the identity is then never asked),
- * or it does not serialize (said with `kit_env_unshipped`).
+ * (`application/ogygia-env-served`, runtime/kit-env-first.ts) and the build that asks, with a preload
+ * of Kit's `env.js`, as Kit's own prerendered page loads it. A build whose code can run Kit's env
+ * module where nothing can wait for `env.js` writes its own values instead, said with
+ * `kit_env_prerendered`: the build's value is what that page had before, and nothing races. Null:
+ * this Kit has none, it holds no variable (the identity is then never asked), or it does not
+ * serialize (said with `kit_env_unshipped`).
  */
 export function env_seed_script(request: Request): string | null {
 	const env = kit_public_env();
 	if (env === null || Object.keys(env).length === 0) return null;
 	const mark = `${RESPONSE_MARK}="${response_mark(request)}"`;
-	if (building) return `<script type="${KIT_ENV_SERVED_TYPE}" ${mark}></script>`;
+	if (building) {
+		const boot = runtime_reads_env() === 'boot';
+		if (HAS & F_KIT_ENV && !boot)
+			return `<link rel="modulepreload" href="${kit_env_href(kit_asset)}"><script type="${KIT_ENV_SERVED_TYPE}" ${mark}>${kit_env_build()}</script>`;
+		prerendered_said.once('', () => warn('kit_env_prerendered', { why: boot ? 'boot' : 'unseen' }));
+	}
 	const text = ENV_TEXT.of(kit_env_build(), env);
 	if (text === null) return null;
 	return ogygia_script('env', text, mark);

@@ -1,3 +1,6 @@
+import { HAS } from 'ogygia:boot';
+import { kit_env } from 'ogygia:boot/feature-code';
+import { F_KIT_ENV } from '../contract/features.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
 import { OgygiaError } from '../messages/core.ts';
 
@@ -14,7 +17,7 @@ export function run_app_client_hooks(loader: () => Promise<ClientHooksModule>): 
 	// @why Kit boots on a csr=true document and runs hooks.client itself (test: test/browser/client-hooks.test.ts › csr=true document: skipped — Kit runs hooks.client itself, so it must not double-fire)
 	if (KIT_PAGES && kit_hydrates_page()) return;
 	Promise.resolve()
-		.then(loader)
+		.then(HAS & F_KIT_ENV ? () => kit_env.app_code(loader) : loader)
 		.then((m) => m.init?.())
 		.catch((e) => console.error(new OgygiaError('client_hooks_init_failed'), e));
 }

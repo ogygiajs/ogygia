@@ -300,6 +300,7 @@ describe('collectIslandDepModulepreloads', () => {
 			page_keys: {},
 			remotes: {},
 			env: {},
+			runtime_env: null,
 			interactivity: {},
 			hazards: {},
 			contents: {},
@@ -826,7 +827,7 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 		type: 'chunk',
 		fileName,
 		moduleIds,
-		imports: [],
+		imports: [] as string[],
 		dynamicImports
 	});
 	const facade = (moduleIds: string[], dynamicImports: string[] = []) =>
@@ -841,6 +842,27 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 			chunk('_app/immutable/chunks/lazy.js', [KIT_ENV])
 		]);
 		expect(collectIslandDepModulepreloads(lazy).env[FACADE]).toBe(true);
+	});
+
+	test("the runtime's own chunks: in its static imports is 'boot', only in what it imports later 'lazy', nowhere null", () => {
+		const RT = '_app/immutable/og-runtime.abcdef123456.js';
+		const DEP = '_app/immutable/chunks/dep.js';
+		const runtime_env = (imports: string[], lazy: string[], dep: string[]) =>
+			collectIslandDepModulepreloads(
+				bundle([{ ...chunk(RT, ['/rt/core.js'], lazy), imports }, chunk(DEP, dep)]),
+				[],
+				null,
+				null,
+				null,
+				RT
+			).runtime_env;
+		expect(runtime_env([DEP], [], [KIT_ENV])).toBe('boot');
+		expect(runtime_env([], [DEP], [KIT_ENV])).toBe('lazy');
+		expect(runtime_env([DEP], [], ['/app/src/hooks.js'])).toBe(null);
+		const server = island_deps_module(true, null);
+		expect(server).toContain('load().runtime_env');
+		expect(island_deps_module(true, '/app')).toContain("runtime_reads_env() { return 'lazy'; }");
+		expect(island_deps_module(false, null)).toContain('runtime_reads_env() { return null; }');
 	});
 
 	test('an island without it reads none, and the server answers so; an unknown entry fails open', () => {

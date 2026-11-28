@@ -41,9 +41,14 @@ export function generateHooksSource(
  * Emit `ogygia:boot/hook-bits`: each lazy chunk's hook as `1` where a client realm subscribes to it,
  * else `0`. One character each: the bundler inlines a shared constant that short into every chunk
  * that reads it, so a lazy chunk imports no module of the boot's (no extra file under Kit's
- * chunking), and its `if (HOOK_X)` folds as the boot's `if (hook)` does.
+ * chunking), and its `if (HOOK_X)` folds as the boot's `if (hook)` does. `kit_env`: the build's
+ * `kit-env` feature is on, the same way.
  */
-export function generateHookBitsSource(clients: readonly ClientRealmFile[]): string {
+export function generateHookBitsSource(
+	clients: readonly ClientRealmFile[],
+	kit_env = false
+): string {
 	const on = subscribed_by(clients);
-	return `${LAZY_HOOK_NAMES.map((h) => `export const ${h} = ${on.has(h) ? 1 : 0};`).join('\n')}\n`;
+	const bits = LAZY_HOOK_NAMES.map((h) => `export const ${h} = ${on.has(h) ? 1 : 0};`);
+	return `${[...bits, `export const kit_env = ${kit_env ? 1 : 0};`].join('\n')}\n`;
 }

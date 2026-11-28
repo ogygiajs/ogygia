@@ -688,6 +688,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						router_enabled,
 						router_view_transitions,
 						client_hooks,
+						universal_hooks,
 						runtime_dir: RUNTIME_DIR,
 						runtime_hash: RUNTIME_HASH,
 						kit_wire_path,

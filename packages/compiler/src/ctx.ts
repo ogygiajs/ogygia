@@ -141,6 +141,8 @@ export interface CompileCtxInit {
 	/** The app's `src/hooks.client.{ts,js}` absolute path, or null — its `init` runs on boot for
 	 *  csr=false pages (see runtime/client-hooks.ts). */
 	client_hooks?: string | null;
+	/** The app's `src/hooks.{ts,js}` absolute path (its `transport`), or null. */
+	universal_hooks?: string | null;
 	/** Package-internal absolute paths the emit inlines into generated virtual sources. */
 	runtime_dir: string;
 	runtime_hash: string;
@@ -214,6 +216,7 @@ export class CompileCtx {
 	readonly router_enabled: boolean;
 	readonly router_view_transitions: boolean;
 	readonly client_hooks: string | null;
+	readonly universal_hooks: string | null;
 	readonly runtime_dir: string;
 	readonly runtime_hash: string;
 	readonly kit_wire_path: string | null;
@@ -272,6 +275,7 @@ export class CompileCtx {
 		this.router_enabled = init.router_enabled;
 		this.router_view_transitions = init.router_view_transitions;
 		this.client_hooks = init.client_hooks ?? null;
+		this.universal_hooks = init.universal_hooks ?? null;
 		this.runtime_dir = init.runtime_dir;
 		this.runtime_hash = init.runtime_hash;
 		this.kit_wire_path = init.kit_wire_path ?? null;

@@ -2,6 +2,7 @@
 // test hears it (./boot.hooks.ts `subscribe`), as a build's bit is where a realm subscribes.
 import type { RuntimeHookName } from '../../src/contract/runtime-hooks.ts';
 
+export const kit_env: 0 | 1 = 1;
 export let regionMount: 0 | 1 = 0;
 export let regionHydrate: 0 | 1 = 0;
 export let regionHydrated: 0 | 1 = 0;

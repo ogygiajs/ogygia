@@ -1100,9 +1100,9 @@ describe('transform', () => {
 		};
 		/** Kit's own setup plugin, holding its resolved options (Kit 3's flat): `version.name` and
 		 *  `paths.base` too. */
-		const kit_setup = (name: string, base = '') => ({
+		const kit_setup = (name: string, base = '', assets = '') => ({
 			name: 'vite-plugin-sveltekit-setup',
-			api: { options: { version: { name, pollInterval: 0 }, paths: { base } } }
+			api: { options: { version: { name, pollInterval: 0 }, paths: { base, assets } } }
 		});
 		/** The plugin set up for `command` as Vite runs it in an app with Kit 3's `sveltekit()`: Kit's
 		 *  setup plugin is in the user's list and in the resolved one, and in a build Kit has set Vite's
@@ -1128,6 +1128,75 @@ describe('transform', () => {
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
 				`read(${JSON.stringify(id)})`
 			);
+		});
+
+		it("the runtime and the page's preload find env.js by Kit's resolved paths.base and paths.assets", async () => {
+			kit3_app();
+			const assets = 'https://cdn.example.com';
+			const { p } = await kit3_setup('build', kit_setup('1700000000000', '/shop', assets));
+			await begin(p, 'ssr');
+			expect(await load(p, 'ogygia:server/kit-env', 'ssr')).toContain('return "/shop/_app/env.js"');
+			await begin(p, 'client');
+			expect(await load(p, 'ogygia:boot/kit-env-at', 'client')).toContain(
+				JSON.stringify({ base: '/shop', app_dir: '_app', assets })
+			);
+		});
+
+		it("the runtime waits for env.js only in a build whose client code can import Kit's public env: none named, or named where no island and no app code of the runtime's reaches it, and the feature is off", async () => {
+			const bits = async (files: Record<string, string>) => {
+				kit3_app();
+				for (const [rel, src] of Object.entries(files)) write(rel, src);
+				const { p } = await kit3_setup('build', kit_setup('1700000000000'));
+				await begin(p, 'client');
+				return /export const kit_env = (\d)/.exec(
+					(await load(p, 'ogygia:boot/hook-bits', 'client')) ?? ''
+				)?.[1];
+			};
+			const reads = `${dedent`
+				import { PUBLIC_A } from '$app/env/public';
+				export const a = PUBLIC_A;
+			`}\n`;
+			const island = (body: string) =>
+				`${dedent`
+					<script>
+						${body}
+					</script>
+					<button>x</button>
+				`}\n`;
+			expect(await bits({})).toBe('0');
+			expect(await bits({ 'src/lib/unreached.ts': reads })).toBe('0');
+			expect(
+				await bits({
+					'src/lib/Counter.svelte': island("import { a } from './reached';\na;"),
+					'src/lib/reached.ts': reads
+				})
+			).toBe('1');
+			expect(
+				await bits({
+					'src/lib/Counter.svelte': island("import x from 'a-package';\nx;"),
+					'src/lib/unreached.ts': reads
+				})
+			).toBe('1');
+		});
+
+		it("the app's transport, its client hooks and a plain island: each reached module that imports Kit's public env turns the wait on", async () => {
+			const bit = async (rel: string, src: string) => {
+				kit3_app();
+				write('src/lib/Counter.svelte', '<button>x</button>\n');
+				write(rel, src);
+				const { p } = await kit3_setup('build', kit_setup('1700000000000'));
+				await begin(p, 'client');
+				const bits = await load(p, 'ogygia:boot/hook-bits', 'client');
+				write(rel, 'export {};\n');
+				return /export const kit_env = (\d)/.exec(bits ?? '')?.[1];
+			};
+			const reads = `${dedent`
+				import { PUBLIC_A } from '$app/env/public';
+				export const transport = { PUBLIC_A };
+			`}\n`;
+			expect(await bit('src/hooks.js', reads)).toBe('1');
+			expect(await bit('src/hooks.client.js', reads)).toBe('1');
+			expect(await bit('src/hooks.server.js', reads)).toBe('0');
 		});
 
 		it("the identity is made of Kit's version.name as Kit's own plugin resolved it: another name, another identity; one pinned name, one identity", async () => {

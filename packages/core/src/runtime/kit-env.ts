@@ -9,7 +9,7 @@
  * chunk took the boot's link, so it finds the channel on its own, by the mark of the document's head
  * runtime script (RESPONSE-MARK), and imports nothing of the runtime's. A prerendered page carries no
  * value: it asks for the deployed server's, which Kit serves as `_app/env.js`, and the runtime holds
- * its regions' code until that is in (kit-env-first.ts, {@link serve_kit_env}). An island the runtime runs
+ * the page's app code until that is in its build's slot (kit-env-first.ts). An island the runtime runs
  * before its page is the open one (a region the server renders later, a remote answer's, a router
  * prefetch's) reads an empty env and says `kit_env_missing` (#2219), and so does a region of another
  * build (a federated peer's, #2221).
@@ -17,6 +17,7 @@
  * @packageDocumentation
  */
 import { parse } from 'devalue';
+import type { KitEnvSlot } from '../kit-env-served.ts';
 
 /** The side channel the server writes the env into. */
 export const KIT_ENV_SELECTOR = 'script[type="application/ogygia-env"]';
@@ -28,6 +29,9 @@ export const KIT_ENV_MARK_ATTR = 'data-og-mark';
 /** The server's ask, on a prerendered page, for the deployed server's env (`KIT_ENV_SERVED_TYPE`,
  *  spelled again: a lazy chunk imports no module of the boot's). */
 export const KIT_ENV_SERVED_SELECTOR = 'script[type="application/ogygia-env-served"]';
+
+/** `KIT_ENV_SLOTS`, spelled again. */
+export const ENV_SLOTS: symbol = Symbol.for('ogygia.kit-env');
 
 type Missing = 'absent' | 'unreadable' | 'other-build' | 'unserved';
 
@@ -52,60 +56,44 @@ export function env_channel(doc: Document, selector: string = KIT_ENV_SELECTOR):
 
 const is_record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object';
 
-/** Where Kit serves an app's `env.js`, as the build knows it: Kit's resolved `paths.base` and
- *  `paths.assets`, and its app dir. */
-export interface KitEnvAt {
-	readonly base: string;
-	readonly app_dir: string;
-	readonly assets: string;
-}
-
-/**
- * The app's `env.js`, beside the `immutable` folder `module_url` (this chunk) was served from, so an
- * app whose files moved to another folder finds it as Kit's relative paths do. The app's own origin
- * only: with assets on another host, or a chunk served from elsewhere, it is under `paths.base`.
- */
-export function kit_env_url(at: KitEnvAt, module_url: string, origin: string): string {
-	if (at.assets === '' && module_url.startsWith(`${origin}/`)) {
-		const end = module_url.indexOf(`/${at.app_dir}/immutable/`);
-		if (end !== -1) return `${module_url.slice(0, end)}/${at.app_dir}/env.js`;
-	}
-	return `${origin}${at.base}/${at.app_dir}/env.js`;
-}
-
-let served: Record<string, unknown> | null = null;
-
-/** Loads Kit's `env.js` with `load` and keeps its env for {@link kit_env}: what the runtime waits
- *  for before a prerendered page's regions (runtime/kit-env-first.ts). Rejects when it did not load
- *  or holds no env. */
-export async function serve_kit_env(
-	at: KitEnvAt,
-	load: (url: string) => Promise<unknown>
-): Promise<void> {
-	const module = await load(kit_env_url(at, import.meta.url, location.origin));
-	if (!is_record(module) || !is_record(module.env)) throw new Error('env.js exports no env');
-	served = module.env;
+function slot_of(build: string): KitEnvSlot {
+	const page = globalThis as unknown as Record<symbol, Record<string, KitEnvSlot> | undefined>;
+	return ((page[ENV_SLOTS] ??= {})[build] ??= {});
 }
 
 /** The public env the server sent this document, as Kit would have put it in its payload, when
- *  `build` wrote it; else the env Kit's `env.js` served (a prerendered page's). An empty env, said
+ *  `build` wrote it; else the env Kit's `env.js` served `build`'s prerendered page. An empty env, said
  *  with `kit_env_missing`, where the document carries none, it does not read back, another build
- *  wrote it, or a prerendered page's did not load. */
+ *  wrote it or asked for it, or a prerendered page's is not in. Kit's module runs once, so what it
+ *  read is noted in `build`'s slot: the router leaves a document whose module read none whole. */
 export function kit_env(build: string): Record<string, unknown> {
-	const el = typeof document === 'undefined' ? null : env_channel(document);
+	if (typeof document === 'undefined') return missing('absent');
+	const slot = slot_of(build);
+	const none = (why: Missing, cause?: unknown) => {
+		slot.read = false;
+		return missing(why, cause);
+	};
+	const el = env_channel(document);
 	if (el === null) {
-		if (served !== null) return served;
-		const asked =
-			typeof document !== 'undefined' && env_channel(document, KIT_ENV_SERVED_SELECTOR) !== null;
-		return missing(asked ? 'unserved' : 'absent');
+		if (slot.env) {
+			slot.read = true;
+			return slot.env;
+		}
+		const ask = env_channel(document, KIT_ENV_SERVED_SELECTOR);
+		if (ask === null) return none('absent');
+		if (ask.textContent !== build) return missing('other-build');
+		if (!slot.said) return none('unserved');
+		slot.read = false;
+		return {};
 	}
 	let sent: unknown;
 	try {
 		sent = parse(el.textContent ?? '');
 	} catch (e) {
-		return missing('unreadable', e);
+		return none('unreadable', e);
 	}
-	if (!is_record(sent) || !is_record(sent.env)) return missing('unreadable');
+	if (!is_record(sent) || !is_record(sent.env)) return none('unreadable');
 	if (sent.build !== build) return missing('other-build');
+	slot.read = true;
 	return sent.env;
 }

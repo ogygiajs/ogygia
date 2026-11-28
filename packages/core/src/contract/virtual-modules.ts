@@ -70,6 +70,10 @@ export interface RegionDepsModule {
 	/** The island's client code imports Kit's `$app/env/public` (fail-open: true in dev and for an
 	 *  unknown entry). */
 	region_reads_env(entry: string): boolean;
+	/** The runtime's own imports reach Kit's `$app/env/public`, on every page it runs on: `lazy`, app
+	 *  code it imports later (the transport, `hooks.client`, a wire class); `boot`, its own static
+	 *  imports, which run before anything can be waited for. `null`: neither. (Dev: `lazy`.) */
+	runtime_reads_env(): 'boot' | 'lazy' | null;
 	/** og.$ hoisted factories (tag → source) for the page-inline registration; prod SSR only. */
 	fn_manifest(): Record<string, string> | null;
 	/** An entry's identity (its stable URL) → the content-hashed file it is served from. */
@@ -162,6 +166,7 @@ export interface FeatureCodeModule {
 	readonly forms: typeof import('../runtime/form-continuity.ts');
 	readonly mpa_nav: typeof import('../runtime/nav-handle.ts');
 	readonly router: typeof import('../runtime/router.ts');
+	readonly kit_env: typeof import('../runtime/kit-env-first.ts');
 }
 
 /** `ogygia:boot/hooks`: each runtime hook the app's client realms subscribe to, as the function the
@@ -175,7 +180,10 @@ export type HooksModule = { readonly [K in RuntimeHookName]: RuntimeHooks[K] | 0
 
 /** `ogygia:boot/hook-bits`: a lazy chunk's hooks, `1` each where a client realm subscribes, else
  *  `0` (one character: the bundler inlines it in every chunk, so no chunk imports the module). */
-export type HookBitsModule = { readonly [K in LazyHookName]: 0 | 1 };
+export type HookBitsModule = { readonly [K in LazyHookName]: 0 | 1 } & {
+	/** the build's `kit-env` feature, for the navigation chunk */
+	readonly kit_env: 0 | 1;
+};
 
 export interface ServerFlagsModule {
 	/** the build's feature word, the browser's `HAS` (./features.ts): the server writes into a page
@@ -230,15 +238,29 @@ export interface KitEnvModule {
 	 *  reads it: a constant, the same built and in dev, made from the app's package name, Kit's
 	 *  `paths.base`, its app dir and Kit's `version.name`. */
 	kit_env_build(): string;
+	/** The app's `env.js` as a page links it: `asset`'s answer for it (page-relative where Kit's is),
+	 *  or its address under `paths.base` when the assets are on another host. */
+	kit_env_href(asset: (path: string) => string): string;
 }
 
 /** `ogygia:boot/kit-env`: the browser's reader of that env (runtime/kit-env.ts), bound to this
  *  build's identity (`kit_env_build`), which Kit's patched `$app/env/public` imports. */
 export interface KitEnvReaderModule {
 	kit_env(): Record<string, unknown>;
-	/** Loads this app's own `env.js` (its URL the build's) with `load` and keeps its env for
-	 *  `kit_env`: a prerendered page's regions wait for it (runtime/kit-env-first.ts). */
-	serve_kit_env(load: (url: string) => Promise<unknown>): Promise<void>;
+}
+
+/** Where Kit serves an app's `env.js`, as the build knows it: Kit's resolved `paths.base` and
+ *  `paths.assets`, and its app dir. */
+export interface KitEnvAt {
+	readonly base: string;
+	readonly app_dir: string;
+	readonly assets: string;
+}
+
+/** `ogygia:boot/kit-env-at`: where the app's `env.js` is, for the runtime that loads it, from an
+ *  address no page's markup can name. */
+export interface KitEnvAtModule {
+	readonly env_at: KitEnvAt;
 }
 
 /** A module that only runs (it exports nothing). */
@@ -317,6 +339,7 @@ export interface VirtualModules {
 	'ogygia:boot/hook-bits': HookBitsModule;
 	'ogygia:boot/devtools-meta': DevtoolsMetaModule;
 	'ogygia:boot/kit-env': KitEnvReaderModule;
+	'ogygia:boot/kit-env-at': KitEnvAtModule;
 	'ogygia:region/transport': TransportModule;
 	'ogygia:region/transportables': TransportablesModule;
 	'ogygia:region/kit-transport': KitTransportModule;
