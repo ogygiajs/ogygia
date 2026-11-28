@@ -139,7 +139,6 @@ export type BootLink = [
 	resolve_address: typeof import('./interaction.ts').resolve_address | null,
 	wire_codec: typeof import('./wire-on-use.ts').wire_codec,
 	srcset_candidates: typeof import('../srcset.ts').srcset_candidates,
-	/** a fetched prerendered page's ask for the served env (./kit-env-first.ts), where Kit has one */
 	env_served_to: typeof import('./kit-env-first.ts').env_served_to | null
 ];
 

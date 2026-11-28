@@ -23,7 +23,6 @@ const served = /* @__PURE__ */ plainFlights({
 		import_reader().then((m) => m.serve_kit_env((url) => import_served(code_url_or_refuse(url))))
 });
 
-/** The served env, on its way or in: what a region's code waits for. */
 function env_served(): Promise<unknown> {
 	const env = served.get();
 	// oxlint-disable-next-line ogygia/no-silent-failures -- the failure is the reader's to say: a module that reads the env says kit_env_missing (unserved), and one that reads none needs none
