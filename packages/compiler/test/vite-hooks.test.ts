@@ -1181,7 +1181,10 @@ describe('transform', () => {
 				await bits({
 					'src/lib/Counter.svelte': island("import x from 'a-package';\nx;"),
 					'src/lib/reached.ts': 'export {};\n',
-					'src/lib/unreached.ts': '// not `$app/env/public`\n'
+					'src/lib/unreached.ts': `${dedent`
+						// not \`$app/env/public\`
+						import './reached';
+					`}\n`
 				}),
 				'a module that only speaks of it'
 			).toBe('0');
