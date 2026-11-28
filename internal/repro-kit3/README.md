@@ -8,9 +8,12 @@ static and a dynamic public env var from `$app/env/public` (declared in `src/env
 `(lake)` group's layout. Outside it, `/env` holds one region that wakes on interaction and reads the
 dynamic var, and `/plain` holds one region that reads no env and links to `/env` and `/fixed` (router
 steps). `/fixed` is prerendered with `csr = false` and holds a region that reads the dynamic var as
-its module runs; `/fixed-kit` is Kit's own prerendered `csr = true` page that reads it too. The spec
-builds the app a second time with the files of `variant/` over `src/` (a transport and client hooks
-that read the var) and with `paths.base` and `paths.assets` set (`REPRO_PATHS`).
+its module runs; `/click` is prerendered too, and its one region reads the var only when it is clicked;
+`/fixed-kit` is Kit's own prerendered `csr = true` page that reads it. The spec builds the app again
+with the files of `variant/` over `src/` (a transport and client hooks that read the var) and with
+`paths.base` and `paths.assets` set (`REPRO_PATHS`), with a plugin whose browser half loads a module
+that reads the var (`plugin/`, `REPRO_PLUGIN`), and with the files of `variant-no-env/` over `src/` (no
+client code reads a public variable).
 
 Internal. Never published. Its one user is `apps/palaestra/e2e/kit3.spec.ts`, which builds the
 libraries, packs `ogygia`, copies this app to a temp folder outside the repo, installs it there, and
