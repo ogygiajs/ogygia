@@ -56,6 +56,22 @@ export function remote_hash_of(module_id: string, cwd: string): string | null {
 }
 const TRAILING_SLASH_RE = /\/+$/;
 
+const HELD_CORE_FILES = [
+	'/runtime/hydrate-core.js',
+	'/runtime/router-nav.js',
+	'/live-transport.js'
+];
+
+function import_is_held(importer: string, target: string, own: string | null): boolean {
+	const by = importer.split('\\').join('/');
+	const to = target.split('\\').join('/');
+	if (!by.startsWith('\0ogygia:') && (own === null || !by.startsWith(`${own}/`))) return false;
+	if (own !== null && to.startsWith(`${own}/`))
+		return HELD_CORE_FILES.includes(to.slice(own.length));
+	return !to.startsWith('\0') && !DEVALUE_FILE_RE.test(to);
+}
+const DEVALUE_FILE_RE = /\/devalue(?:@[^/]*)?\//;
+
 /**
  * From a client `generateBundle` output, collect transitive static `imports` for each
  * `og-region.<id>.js` facade. Keys/values are public URLs (`/_app/immutable/…`).
@@ -89,6 +105,9 @@ const TRAILING_SLASH_RE = /\/+$/;
  *   island wake imports, which a page whose islands wake at load can start early. Matched exactly.
  *   The runtime's own static imports are left out (the runtime's bootstrap preloads them). Absent →
  *   `wake` is empty.
+ * @param dynamic_imports The modules a bundled module imports with `import()`. What the runtime's own
+ *   file holds and what that starts unheld (`import_is_held`) is the code that can run before a
+ *   prerendered page's `env.js` is in. Absent → only the runtime's static imports are.
  * @internal Exported for unit tests.
  */
 export function collectIslandDepModulepreloads(
@@ -111,7 +130,8 @@ export function collectIslandDepModulepreloads(
 	read_source: ((id: string) => string | null) | null = null,
 	runtime_file: string | null = null,
 	entries: { islands: ReadonlyMap<string, string>; runtime: string | null } | null = null,
-	hydrate_core: string | null = null
+	hydrate_core: string | null = null,
+	dynamic_imports: ((module_id: string) => readonly string[]) | null = null
 ): {
 	js: Record<string, string[]>;
 	/** the hydrate core's chunk, then its static imports (public hrefs): the first wake's code */
@@ -122,8 +142,10 @@ export function collectIslandDepModulepreloads(
 	remotes: Record<string, string[]>;
 	/** whether an island's chunk closure holds Kit's browser `$app/env/public` (KIT-PUBLIC-ENV) */
 	env: Record<string, boolean>;
-	/** whether the runtime's own chunks hold it: in its static imports (`boot`), or only in what it
-	 *  imports later (`lazy`: the app's transport, its client hooks, a wire class) */
+	/** whether the runtime's own chunks hold it: where nothing holds it back (`boot`: its static
+	 *  imports, what a plugin's browser half imports later, a chunk shared with the runtime's own
+	 *  later code), or only in what it imports later and holds (`lazy`: the app's transport, its
+	 *  client hooks, a wire class) */
 	runtime_env: 'boot' | 'lazy' | null;
 	interactivity: Record<string, IslandInteractivityFacts>;
 	/** each island's components' lines that draw differently in the browser (hydration-hazards.ts),
@@ -330,8 +352,23 @@ export function collectIslandDepModulepreloads(
 				...new Set(walk(runtime_key, new Set([runtime_key]), []))
 			];
 			if ([...closure_all(runtime_key)].some(reads_env)) runtime_env = 'lazy';
-			for (const f of [runtime_key, ...walk(runtime_key, new Set([runtime_key]), [])])
-				if (reads_env(f.replace(LEADING_SLASH, ''))) runtime_env = 'boot';
+			const chunk_of = new Map<string, string>();
+			for (const [key, c] of Object.entries(bundle))
+				for (const id of c.moduleIds ?? []) chunk_of.set(id, norm(c.fileName || key));
+			const own = hydrate_core ? path.posix.dirname(path.posix.dirname(norm(hydrate_core))) : null;
+			const unheld = new Set<string>();
+			const queue = [runtime_key];
+			for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+				if (unheld.has(file)) continue;
+				unheld.add(file);
+				for (const id of bundle[file]?.moduleIds ?? [])
+					for (const target of dynamic_imports?.(id) ?? []) {
+						const to = chunk_of.get(target);
+						if (to !== undefined && !import_is_held(id, target, own)) queue.push(to);
+					}
+				for (const dep of walk(file, new Set([file]), [])) queue.push(dep.slice(1));
+			}
+			if ([...unheld].some(reads_env)) runtime_env = 'boot';
 		}
 	}
 	const wake: string[] = [];

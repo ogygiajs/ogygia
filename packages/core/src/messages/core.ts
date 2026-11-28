@@ -19,7 +19,7 @@ const KIT_ENV_MISSING_WHY: Readonly<
 > = {
 	absent: 'carries no public env from the server',
 	unserved:
-		"is prerendered and Kit's `env.js` (beside the app's `immutable` files), which holds the deployed server's public env, did not load",
+		"is prerendered and Kit's `env.js` (beside the app's `immutable` files), which holds the deployed server's public env, was not in when its code ran: it reads the values it was built with",
 	unreadable: 'carries a public env that does not read back',
 	'other-build': "carries another app's public env"
 };
@@ -988,8 +988,9 @@ export const WARNINGS = {
 	kit_env_missing: {
 		text: (a: { why: keyof typeof KIT_ENV_MISSING_WHY }): string => prose`
 			an island imports SvelteKit's \`$app/env/public\` on a page Kit does not start, and the
-			page ${KIT_ENV_MISSING_WHY[a.why]}:
-			its dynamic public variables read \`undefined\`.
+			page ${KIT_ENV_MISSING_WHY[a.why]}${
+				a.why === 'unserved' ? '' : ': its dynamic public variables read `undefined`'
+			}.
 		`,
 		details: (): string => prose`
 			On a \`csr = false\` page Kit's client never starts, so it never hands its public env to
@@ -999,13 +1000,14 @@ export const WARNINGS = {
 			renders later (a \`defer\` hole) or a remote call's answer, an island a router prefetch
 			warms before its page is open (both #2219, https://github.com/ogygiajs/ogygia/issues/2219),
 			and a federated peer's island on the host's page, which reads an empty env rather than
-			the host's (#2221, https://github.com/ogygiajs/ogygia/issues/2221). A prerendered page's
-			code waits for SvelteKit's \`env.js\` instead, at most 10 seconds, which the app's server
-			(or the adapter) must serve. SvelteKit's module runs once and keeps what it read, so after
-			a failure its variables stay \`undefined\` in that document, even when a later \`env.js\`
-			loads; the router's next navigation is a full page load, which reads them again. Outside
-			those, a page
-			whose own region imports the module and carries no env, or one that does not decode, is an
+			the host's (#2221, https://github.com/ogygiajs/ogygia/issues/2221). A prerendered page
+			carries the values it was built with, and its code waits for SvelteKit's \`env.js\`, which
+			holds the deployed server's and which the app's server (or the adapter) must serve: at
+			most 10 seconds, once in a document. SvelteKit's module runs once and keeps what it read,
+			so when it ran first (\`env.js\` failed, or code the runtime does not import itself ran
+			it: another script that imports one of the app's files) the document keeps the built
+			values. The router's next navigation to a page with newer ones is a full page load.
+			Outside those, a page whose own region imports the module and carries no env, or one that does not decode, is an
 			ogygia bug: please report it with the page that shows it.
 		`
 	},

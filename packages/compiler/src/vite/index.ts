@@ -1143,7 +1143,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					readFile,
 					entries.runtime_file,
 					{ islands: entries.islands, runtime: entries.runtime },
-					real_posix(path.join(RUNTIME_DIR, 'hydrate-core.js'))
+					real_posix(path.join(RUNTIME_DIR, 'hydrate-core.js')),
+					(id) => this.getModuleInfo(id)?.dynamicallyImportedIds ?? []
 				);
 				const page_why = page_reads
 					? report_seed_shaping(

@@ -247,18 +247,20 @@ export const SERVER_WARNINGS = {
 			a prerendered \`csr = false\` page carries the build's own values of its dynamic public
 			variables, not the deployed server's: ${
 				a.why === 'boot'
-					? "code the runtime's own file imports reaches `$app/env/public`, so it runs before SvelteKit's `env.js` can be waited for"
+					? "code the runtime's own file imports, or imports later itself, reaches `$app/env/public`, so it can run before SvelteKit's `env.js` is in"
 					: 'the build did not see which client code imports `$app/env/public`, so its runtime waits for no `env.js`'
 			}.
 		`,
 		details: (): string => prose`
 			A prerendered page's regions wait for SvelteKit's \`env.js\`, so they read the deployed
-			server's values. Two builds cannot wait. One whose runtime file itself imports
-			\`$app/env/public\`: a plugin's browser half that imports it, or a \`manualChunks\` (or
-			code splitting group) that puts it in a chunk the runtime loads. Import it from a region,
-			a hook or a lazily imported module instead, and leave it out of that group. And one where
-			only an installed package imports it, through an import the build's scan cannot follow:
-			import it somewhere in the app's own client code too, or pass the value as a prop.
+			server's values. SvelteKit's module runs once, for all code of the page, and two builds
+			cannot hold it back. One whose runtime file holds code that reaches \`$app/env/public\`:
+			a plugin's browser half that imports it, at once or later with an \`import()\` of its own,
+			or a \`manualChunks\` (or code splitting group) that puts it in a chunk the runtime loads
+			for itself. Read it in a region, in the app's \`transport\` or in \`hooks.client\` instead,
+			hand the value to the plugin, and leave it out of that group. And one where only an
+			installed package imports it, through an import the build's scan cannot follow: import it
+			somewhere in the app's own client code too, or pass the value as a prop.
 		`
 	},
 	page_promise_pending: {

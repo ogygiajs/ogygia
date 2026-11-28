@@ -4,20 +4,25 @@
  * On a csr=false page that boot never runs, so the compiler makes the module read this instead
  * (compiler kit-patches.ts): the env the server rendered for the page, written as the
  * `application/ogygia-env` side channel (server/env-seed.ts `env_seed_script`) with the build that
- * wrote it. Only Kit's patched module imports it, so a page whose islands never import Kit's env
- * never loads it. Kit's module runs as soon as a region's module runs, which can be before any lazy
- * chunk took the boot's link, so it finds the channel on its own, by the mark of the document's head
- * runtime script (RESPONSE-MARK), and imports nothing of the runtime's. A prerendered page carries no
- * value: it asks for the deployed server's, which Kit serves as `_app/env.js`, and the runtime holds
- * the page's app code until that is in its build's slot (kit-env-first.ts). An island the runtime runs
- * before its page is the open one (a region the server renders later, a remote answer's, a router
- * prefetch's) reads an empty env and says `kit_env_missing` (#2219), and so does a region of another
- * build (a federated peer's, #2221).
+ * wrote it. Kit's patched module imports it, so a page whose islands never import Kit's env and that
+ * asks for none never loads it. Kit's module runs as soon as a region's module runs, which can be
+ * before any lazy chunk took the boot's link, so it finds the channel on its own, by the mark of the
+ * document's head runtime script (RESPONSE-MARK), and imports nothing of the runtime's.
+ *
+ * A prerendered page's channel holds the build's values, and the page asks for the deployed server's,
+ * which Kit serves as `_app/env.js`. This module loads it, at the build's own address, and keeps it:
+ * nothing hands it an env, so no other code on the page can. The runtime starts the load and holds
+ * the page's app code until it is in (kit-env-first.ts). Code the runtime does not hold reads the
+ * build's values when it runs first, as on a page that does not ask, and it is said.
+ *
+ * An island the runtime runs before its page is the open one (a region the server renders later, a
+ * remote answer's, a router prefetch's) reads an empty env and says `kit_env_missing` (#2219), and so
+ * does a region of another build (a federated peer's, #2221).
  *
  * @packageDocumentation
  */
 import { parse } from 'devalue';
-import type { KitEnvSlot } from '../kit-env-served.ts';
+import type { EnvRead, KitEnvAt, KitEnvReaderModule } from '../contract/virtual-modules.ts';
 
 /** The side channel the server writes the env into. */
 export const KIT_ENV_SELECTOR = 'script[type="application/ogygia-env"]';
@@ -30,12 +35,10 @@ export const KIT_ENV_MARK_ATTR = 'data-og-mark';
  *  spelled again: a lazy chunk imports no module of the boot's). */
 export const KIT_ENV_SERVED_SELECTOR = 'script[type="application/ogygia-env-served"]';
 
-/** `KIT_ENV_SLOTS`, spelled again. */
-export const ENV_SLOTS: symbol = Symbol.for('ogygia.kit-env');
-
+type Env = Record<string, unknown>;
 type Missing = 'absent' | 'unreadable' | 'other-build' | 'unserved';
 
-function missing(why: Missing, cause?: unknown): Record<string, unknown> {
+function missing(why: Missing, cause?: unknown): Env {
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a warning whose own chunk did not load is lost: the env still reads empty, and Kit's module still evaluates
 	void import('../messages/lazy.ts').then(
 		({ warn }) => warn('kit_env_missing', { why }, cause),
@@ -54,46 +57,89 @@ export function env_channel(doc: Document, selector: string = KIT_ENV_SELECTOR):
 	return null;
 }
 
-const is_record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object';
+const is_record = (v: unknown): v is Env => v !== null && typeof v === 'object';
 
-function slot_of(build: string): KitEnvSlot {
-	const page = globalThis as unknown as Record<symbol, Record<string, KitEnvSlot> | undefined>;
-	return ((page[ENV_SLOTS] ??= {})[build] ??= {});
+/**
+ * The app's `env.js`, beside the `immutable` folder `module_url` (the reader's chunk) was served
+ * from, so an app whose files moved to another folder finds it as Kit's relative paths do. The app's
+ * own origin only: with assets on another host, or a chunk served from elsewhere, it is under
+ * `paths.base`.
+ */
+export function kit_env_url(at: KitEnvAt, module_url: string, origin: string): string {
+	if (at.assets === '' && module_url.startsWith(`${origin}/`)) {
+		const end = module_url.indexOf(`/${at.app_dir}/immutable/`);
+		if (end !== -1) return `${module_url.slice(0, end)}/${at.app_dir}/env.js`;
+	}
+	return `${origin}${at.base}/${at.app_dir}/env.js`;
 }
 
-/** The public env the server sent this document, as Kit would have put it in its payload, when
- *  `build` wrote it; else the env Kit's `env.js` served `build`'s prerendered page. An empty env, said
- *  with `kit_env_missing`, where the document carries none, it does not read back, another build
- *  wrote it or asked for it, or a prerendered page's is not in. Kit's module runs once, so what it
- *  read is noted in `build`'s slot: the router leaves a document whose module read none whole. */
-export function kit_env(build: string): Record<string, unknown> {
-	if (typeof document === 'undefined') return missing('absent');
-	const slot = slot_of(build);
-	const none = (why: Missing, cause?: unknown) => {
-		slot.read = false;
+/**
+ * `build`'s reader, over `load_module` (the import of its app's `env.js`, whose address is the
+ * build's). What it holds is its own: an env comes in by the marked channel or by that import, and
+ * by no call (test: test/browser/kit-env-forged.test.ts).
+ */
+export function env_reader(
+	build: string,
+	load_module: (query: string) => Promise<unknown>
+): KitEnvReaderModule {
+	let served: Env | null = null;
+	let loading: Promise<void> | null = null;
+	let tries = 0;
+	let read: EnvRead = 'unread';
+	let said = false;
+
+	const tell_unserved = (): boolean => !said && (said = true);
+
+	const none = (why: Missing, cause?: unknown): Env => {
+		read = 'none';
 		return missing(why, cause);
 	};
-	const el = env_channel(document);
-	if (el === null) {
-		if (slot.env) {
-			slot.read = true;
-			return slot.env;
+
+	return {
+		env_read: () => read,
+		tell_unserved,
+
+		load_env() {
+			if (loading !== null) return loading;
+			const query = tries++ === 0 ? '' : `?og-retry=${tries - 1}`;
+			const run = load_module(query).then((module) => {
+				const env = is_record(module) ? module.env : null;
+				if (!is_record(env)) throw new Error('env.js exports no env');
+				served = env;
+			});
+			// oxlint-disable-next-line ogygia/no-silent-failures -- the failure is the caller's (`run` rejects to it): here it only lets a later call load again
+			loading = run.catch((error: unknown) => {
+				loading = null;
+				throw error;
+			});
+			return loading;
+		},
+
+		kit_env() {
+			if (typeof document === 'undefined') return missing('absent');
+			const el = env_channel(document);
+			const ask = env_channel(document, KIT_ENV_SERVED_SELECTOR);
+			if (served !== null && (el === null || ask !== null)) {
+				read = 'current';
+				return served;
+			}
+			if (el === null) {
+				if (ask === null) return none('absent');
+				if (ask.textContent !== build) return missing('other-build');
+				read = 'none';
+				return tell_unserved() ? missing('unserved') : {};
+			}
+			let sent: unknown;
+			try {
+				sent = parse(el.textContent ?? '');
+			} catch (e) {
+				return none('unreadable', e);
+			}
+			if (!is_record(sent) || !is_record(sent.env)) return none('unreadable');
+			if (sent.build !== build) return missing('other-build');
+			read = ask === null ? 'current' : 'built';
+			if (ask !== null && tell_unserved()) missing('unserved');
+			return sent.env;
 		}
-		const ask = env_channel(document, KIT_ENV_SERVED_SELECTOR);
-		if (ask === null) return none('absent');
-		if (ask.textContent !== build) return missing('other-build');
-		if (!slot.said) return none('unserved');
-		slot.read = false;
-		return {};
-	}
-	let sent: unknown;
-	try {
-		sent = parse(el.textContent ?? '');
-	} catch (e) {
-		return none('unreadable', e);
-	}
-	if (!is_record(sent) || !is_record(sent.env)) return none('unreadable');
-	if (sent.build !== build) return missing('other-build');
-	slot.read = true;
-	return sent.env;
+	};
 }

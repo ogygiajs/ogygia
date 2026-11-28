@@ -244,10 +244,21 @@ export interface KitEnvModule {
 }
 
 /** `ogygia:boot/kit-env`: the browser's reader of that env (runtime/kit-env.ts), bound to this
- *  build's identity (`kit_env_build`), which Kit's patched `$app/env/public` imports. */
+ *  build's identity (`kit_env_build`) and to its `env.js`, which Kit's patched `$app/env/public`
+ *  imports, and the runtime's wait for that file (runtime/kit-env-first.ts). No call takes an env. */
 export interface KitEnvReaderModule {
-	kit_env(): Record<string, unknown>;
+	readonly kit_env: () => Record<string, unknown>;
+	/** Loads the app's `env.js` from the build's own address and keeps what it exports: a load on its
+	 *  way is joined, one that failed starts again. */
+	readonly load_env: () => Promise<void>;
+	readonly env_read: () => EnvRead;
+	/** Whether the caller is the one to say that the served env is not in (the first to ask is). */
+	readonly tell_unserved: () => boolean;
 }
+
+/** What Kit's env module read as it ran: nothing yet, no env, the values of the build (a prerendered
+ *  page's, its `env.js` not in), or the server's current ones. */
+export type EnvRead = 'unread' | 'none' | 'built' | 'current';
 
 /** Where Kit serves an app's `env.js`, as the build knows it: Kit's resolved `paths.base` and
  *  `paths.assets`, and its app dir. */
@@ -255,12 +266,6 @@ export interface KitEnvAt {
 	readonly base: string;
 	readonly app_dir: string;
 	readonly assets: string;
-}
-
-/** `ogygia:boot/kit-env-at`: where the app's `env.js` is, for the runtime that loads it, from an
- *  address no page's markup can name. */
-export interface KitEnvAtModule {
-	readonly env_at: KitEnvAt;
 }
 
 /** A module that only runs (it exports nothing). */
@@ -339,7 +344,6 @@ export interface VirtualModules {
 	'ogygia:boot/hook-bits': HookBitsModule;
 	'ogygia:boot/devtools-meta': DevtoolsMetaModule;
 	'ogygia:boot/kit-env': KitEnvReaderModule;
-	'ogygia:boot/kit-env-at': KitEnvAtModule;
 	'ogygia:region/transport': TransportModule;
 	'ogygia:region/transportables': TransportablesModule;
 	'ogygia:region/kit-transport': KitTransportModule;

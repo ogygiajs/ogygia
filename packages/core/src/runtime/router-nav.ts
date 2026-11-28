@@ -699,7 +699,7 @@ export async function navigate(
 		batch_regions(doc, next.scope, dest);
 		await devalue_for(doc);
 		const env_in = env && attempt.task(() => env);
-		if (env_in && is_stale(await env_in)) return null;
+		if (env_in && (is_stale(await env_in) || page_env(doc, true) === false)) return null;
 		if (signal.aborted) return null;
 		preflight(doc, dest);
 

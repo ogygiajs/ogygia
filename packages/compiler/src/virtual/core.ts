@@ -61,7 +61,6 @@ import {
 	type KitTransportModule,
 	type KitWireModule,
 	type KitEnvModule,
-	type KitEnvAtModule,
 	type KitEnvReaderModule,
 	type RegionDepsModule,
 	type RouteConfigModule,
@@ -320,15 +319,6 @@ export const hook_bits: Family<HookBitsModule> = virtual.family({
 	}
 });
 
-/** Where the app's `env.js` is, for the runtime that loads it (core runtime/kit-env-first.ts). */
-export const kit_env_at: Family<KitEnvAtModule> = virtual.family({
-	realm: 'boot',
-	id: 'kit-env-at',
-	load({ ctx: { base, app_dir, kit_assets: assets } }: CoreApp) {
-		return `export const env_at = ${JSON.stringify({ base, app_dir, assets })};\n`;
-	}
-});
-
 export const devtools_meta: Value<DevtoolsMetaModule> = virtual.value({
 	realm: 'boot',
 	id: 'devtools-meta',
@@ -530,7 +520,9 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
 		const major = kit_major_of(ctx.root);
-		return kit_env_reader_module(file, major === null || major < 3 ? '' : app.kit_env_build());
+		const build = major === null || major < 3 ? '' : app.kit_env_build();
+		const { base, app_dir, kit_assets: assets } = ctx;
+		return kit_env_reader_module(file, build, { base, app_dir, assets });
 	}
 });
 
@@ -794,7 +786,6 @@ export const CORE_VIRTUALS: readonly Entry<CoreApp>[] = [
 	feature_code,
 	hooks,
 	hook_bits,
-	kit_env_at,
 	hmr,
 	devtools_boot,
 	runtime_url,

@@ -80,6 +80,14 @@ const hooks_gen = existsSync(HOOKS_GEN)
 		)) as typeof import('../../../packages/compiler/dist/link/hooks.js'))
 	: null;
 
+// The generator of the public env's reader, the chunk a boot with the `kit-env` feature loads
+const KIT_PATCHES = join(CORE, '../compiler/dist/kit-patches.js');
+const kit_patches = existsSync(KIT_PATCHES)
+	? ((await import(
+			pathToFileURL(KIT_PATCHES).href
+		)) as typeof import('../../../packages/compiler/dist/kit-patches.js'))
+	: null;
+
 const RUNTIME_DIR = join(CORE, 'dist/runtime');
 const CORE_VERSION = (
 	JSON.parse(readFileSync(join(CORE, 'package.json'), 'utf8')) as { version: string }
@@ -282,8 +290,12 @@ function boot_realm(marks: RuntimeMarks, realms: readonly ClientRealmFile[]): Pl
 		'ogygia:boot/remote-seeds': () => generateRemoteSeedsSource?.(marks, RUNTIME_DIR) ?? '',
 		'ogygia:boot/hooks': hooks,
 		'ogygia:boot/hook-bits': bits,
-		'ogygia:boot/kit-env-at': () =>
-			"export const env_at = { base: '', app_dir: '_app', assets: '' };",
+		'ogygia:boot/kit-env': () =>
+			kit_patches?.kit_env_reader_module(
+				resolve(RUNTIME_DIR, 'kit-env.js').replaceAll('\\', '/'),
+				'0123456789ab',
+				{ base: '', app_dir: '_app', assets: '' }
+			) ?? '',
 		// (a checkout whose element calls its features' modules directly)
 		'ogygia:boot/feature-code': () => generateFeatureCodeSource?.(marks, RUNTIME_DIR) ?? ''
 	};

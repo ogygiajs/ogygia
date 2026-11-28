@@ -152,7 +152,7 @@ export function kit_env_build(app: KitEnvApp): string {
  * boot payload as `env` on a csr=true page (public variables only, set again as Kit's server starts),
  * and the identity its channel is written with (`kit_env_build()`, the build's or the dev server's).
  * Any other Kit: a `null` env. `kit_env_href`: the app's `env.js` as a page links it, where the
- * runtime's own address for it (`ogygia:boot/kit-env-at`) resolves to.
+ * browser's reader ({@link kit_env_reader_module}) loads it from.
  */
 export function kit_public_env_module(
 	major: number | null,
@@ -173,10 +173,14 @@ export function kit_public_env_module(
 	`}`;
 }
 
-/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity. */
-export function kit_env_reader_module(file: string, build: string): string {
+/** `ogygia:boot/kit-env`: the runtime's reader at `file`, bound to the build's identity and to the
+ *  address of its `env.js`, which no page's markup and no caller can name. */
+export function kit_env_reader_module(file: string, build: string, at: KitEnvAt): string {
 	return dedent`
-		import { kit_env as read } from ${JSON.stringify(file)};
-		export const kit_env = () => read(${JSON.stringify(build)});
+		import { env_reader, kit_env_url } from ${JSON.stringify(file)};
+		const read = env_reader(${JSON.stringify(build)}, (query) =>
+			import(/* @vite-ignore */ kit_env_url(${JSON.stringify(at)}, import.meta.url, location.origin) + query)
+		);
+		export const { kit_env, load_env, env_read, tell_unserved } = read;
 	`;
 }

@@ -27,10 +27,6 @@ declare module 'ogygia:boot/hydrate-features' {
 const module: import('../dist/contract/virtual-modules.js').VirtualModules['ogygia:boot/hydrate-features'];
 export = module;
 }
-declare module 'ogygia:boot/kit-env-at' {
-const module: import('../dist/contract/virtual-modules.js').VirtualModules['ogygia:boot/kit-env-at'];
-export = module;
-}
 declare module 'ogygia:boot/kit-env' {
 const module: import('../dist/contract/virtual-modules.js').VirtualModules['ogygia:boot/kit-env'];
 export = module;

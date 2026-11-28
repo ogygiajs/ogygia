@@ -195,22 +195,58 @@
 	],
 	"covered": [
 		{
-			"step": "kit env: flying -> kept",
+			"step": "kit-env: unasked -> loading",
 			"reason": "only a page SvelteKit 3 prerendered asks for its env.js: every sweep app is a Kit 2 build, whose runtime leaves the wait out",
 			"test": "packages/core/test/browser/kit-env-served.test.ts",
 			"name": "a prerendered page's region reads Kit's env module as its own module first runs"
 		},
 		{
-			"step": "kit env: flying -> gone",
-			"reason": "as the step above: the env.js that failed, or never answered within its deadline",
+			"step": "kit-env: loading -> holding",
+			"reason": "as the step above: the open page asked, so its code is held",
+			"test": "packages/core/test/browser/kit-env-served.test.ts",
+			"name": "a prerendered page's region reads Kit's env module as its own module first runs"
+		},
+		{
+			"step": "kit-env: holding -> served",
+			"reason": "as the step above: the held page's env.js is in",
+			"test": "packages/core/test/browser/kit-env-served.test.ts",
+			"name": "a prerendered page's region reads Kit's env module as its own module first runs"
+		},
+		{
+			"step": "kit-env: holding -> late",
+			"reason": "as the step above: the held page's env.js never answered within its time",
 			"test": "packages/core/test/browser/kit-env-late.test.ts",
 			"name": "an env module that never answers holds its page's code until the deadline, then is said"
 		},
 		{
-			"step": "kit env: kept -> gone",
-			"reason": "nothing lets a served env go: no drop, no expiry, and one key per build, so no max; a page whose env is in its slot never asks the flights again",
-			"test": "packages/core/test/browser/kit-env-served.test.ts",
-			"name": "a page whose build already read its env waits for nothing"
+			"step": "kit-env: holding -> loading",
+			"reason": "as the step above: the held page was left, and the document's wait goes on",
+			"test": "packages/core/test/browser/kit-env-left.test.ts",
+			"name": "a held page that is left holds nothing more: what waited runs at once, though the env never comes; the wait ends when it would have"
+		},
+		{
+			"step": "kit-env: loading -> served",
+			"reason": "as the step above: a prefetched page's env.js is in",
+			"test": "packages/core/test/browser/kit-env-served-router.test.ts",
+			"name": "a prefetch of a prerendered page has the served env in before the island it warms runs"
+		},
+		{
+			"step": "kit-env: loading -> late",
+			"reason": "as the step above: a fetched page's env.js never answered within its time",
+			"test": "packages/core/test/browser/kit-env-once.test.ts",
+			"name": "an env.js that hangs is waited for once: the second, third and fourth page to ask wait for nothing, and an env that comes late is there for the page after it"
+		},
+		{
+			"step": "kit-env: late -> late",
+			"reason": "as the step above: it is said, once",
+			"test": "packages/core/test/browser/kit-env-once.test.ts",
+			"name": "an env.js that hangs is waited for once: the second, third and fourth page to ask wait for nothing, and an env that comes late is there for the page after it"
+		},
+		{
+			"step": "kit-env: late -> served",
+			"reason": "as the step above: env.js came after all, for the pages after it",
+			"test": "packages/core/test/browser/kit-env-once.test.ts",
+			"name": "an env.js that hangs is waited for once: the second, third and fourth page to ask wait for nothing, and an env that comes late is there for the page after it"
 		},
 		{
 			"step": "lake: waited -> settling",

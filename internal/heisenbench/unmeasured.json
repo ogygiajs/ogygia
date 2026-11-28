@@ -101,36 +101,60 @@
 			"reason": "browser only, on a prerendered page whose code reads Kit's env: hands the scope its one promise; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > hold_open_page > then:0~014f56",
-			"reason": "browser only, once per held page: one assignment; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/compiler/src/vite/index.ts > ogygia > writeBundle > collectIslandDepModulepreloads:8~e6c5c5",
+			"reason": "build only, once per module of a chunk that no prerendered page's wait holds: one read of the bundler's record of it (not replayable); proven in apps/palaestra/e2e/kit3.spec.ts and, on the collector, packages/compiler/test/island-deps.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > hold_open_page > then:0~d31449",
+			"reason": "browser only, once per held page: one compare, and one move when it was left; proven in packages/core/test/browser/kit-env-left.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > left",
+			"reason": "browser only, as the wait's machine enters a state with a time: one subtraction, at most three times per document; proven in packages/core/test/browser/kit-env-left.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > unsaid",
+			"reason": "constant: the data a late wait starts with; proven in packages/core/test/browser/kit-env-late.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > kit_env_graph",
+			"reason": "constant work: the wait's five-state definition as data, read by packages/core/test/machine-steps.test.ts only; nothing in an app calls it (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > load",
+			"reason": "browser only: one import, on a document's first ask for the env, and again on each page that asks after it failed; proven in packages/core/test/browser/kit-env-served.test.ts and kit-env-unserved.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > load > then:0~114fc6",
+			"reason": "browser only, as load: one read of the reader's state and one call of it; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > load > then:0~114fc6 > catch:0~ca54fb",
+			"reason": "browser only, as load, when env.js did not load: asks for it once more; proven in packages/core/test/browser/kit-env-dropped.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > load > then:0~7acd34",
+			"reason": "browser only, as load, when env.js is in: one machine move; proven in packages/core/test/browser/kit-env-once.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > load > then:1~37f530",
+			"reason": "browser only, as load, when env.js did not load: one machine move; proven in packages/core/test/browser/kit-env-unserved.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env-first.ts > say_unserved",
+			"reason": "browser only, once per page that asks and whose wait is over: one compare, and once per document one move and one warning; proven in packages/core/test/browser/kit-env-once.test.ts (#2212)"
 		},
 		{
 			"id": "packages/core/src/runtime/kit-env-first.ts > holding",
 			"reason": "browser only, once per navigation: one compare; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > kit_env_url",
-			"reason": "browser only, once per document that asks: one startsWith, one indexOf and one string build; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > page_env > then:0~8b94d4",
-			"reason": "constant: the served env is in; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > page_env > then:1~af73e0",
-			"reason": "browser only, once per env.js that failed: one flag and at most one warning; proven in packages/core/test/browser/kit-env-unserved.test.ts (#2212)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~276c4a > run",
-			"reason": "browser only, once per document that asks: one URL, one origin check and one import; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
-		},
-		{
-			"id": "packages/core/src/runtime/kit-env-first.ts > trustedPlainFlights:0~276c4a > run > then:0~fae3a3",
-			"reason": "browser only, as the flight's run: one type check and one property write; proven in packages/core/test/browser/kit-env-late.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env-first.ts > page_env > then:0~7ecd74",
+			"reason": "browser only, once per page that asks while the env is not in: at most one warning per document, and one compare; proven in packages/core/test/browser/kit-env-once.test.ts (#2212)"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > page_env",
-			"reason": "browser only, apps whose client code reads Kit's env, once per page the router reads: one read of the boot's link and a call; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
+			"reason": "browser only, apps whose client code reads Kit's env, once per page the router reads and once more for one it waited for: one read of the boot's link and a call; proven in packages/core/test/browser/kit-env-served-router.test.ts (#2212)"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > warms_after_env",
@@ -145,16 +169,44 @@
 			"reason": "browser only, once per boot of an app with client hooks: one call of the door; proven in apps/palaestra/e2e/kit3.spec.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env.ts > slot_of",
-			"reason": "browser only, once per evaluation of Kit's env module: two property reads; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader",
+			"reason": "browser only, once per page that loads the reader's chunk: five variables and one object of closures; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
 		},
 		{
-			"id": "packages/core/src/runtime/kit-env.ts > kit_env",
-			"reason": "once per document, at the evaluation of Kit's $app/env/public on a page Kit never started: one head querySelector, one querySelectorAll of the env scripts, one devalue parse and one string compare of the build; proven in packages/core/test/browser/side-channel-seeds.test.ts and packages/core/test/browser/kit-env-unlinked.test.ts (#2177)"
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > env_read",
+			"reason": "browser only: one variable read, at most once per page the runtime reads; proven in packages/core/test/browser/kit-env-unserved.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > tell_unserved",
+			"reason": "browser only: one variable read and one write; proven in packages/core/test/browser/kit-env-build-values.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > none",
+			"reason": "browser only, once per evaluation of Kit's env module with no env: one write and the warning; proven in packages/core/test/browser/kit-env-none.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > load_env",
+			"reason": "browser only, on a document's first ask for the env, and after a failed load once for each page that asks and once more when that failed too: one import; proven in packages/core/test/browser/kit-env-late.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > load_env > then:0~7b3cfd",
+			"reason": "browser only, as load_env: two type checks and one write; proven in packages/core/test/browser/kit-env-late.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > load_env > catch:0~94741b",
+			"reason": "browser only, as load_env, when it failed: one write; proven in packages/core/test/browser/kit-env-late.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > kit_env_url",
+			"reason": "browser only, as load_env: one startsWith, one indexOf and one string build; proven in packages/core/test/browser/kit-env-served.test.ts (#2212)"
+		},
+		{
+			"id": "packages/core/src/runtime/kit-env.ts > env_reader > kit_env",
+			"reason": "once per document, at the evaluation of Kit's $app/env/public on a page Kit never started: two reads of a marked channel (env_channel), one devalue parse and one string compare of the build; proven in packages/core/test/browser/side-channel-seeds.test.ts and packages/core/test/browser/kit-env-unlinked.test.ts (#2177)"
 		},
 		{
 			"id": "packages/core/src/runtime/kit-env.ts > env_channel",
-			"reason": "browser only, once per document with kit_env: one head querySelector and one querySelectorAll of the env scripts; proven in packages/core/test/browser/kit-env-unlinked.test.ts and packages/core/test/browser/side-channel-seeds.test.ts (#2177)"
+			"reason": "browser only, twice per document with kit_env (its env, its ask): one head querySelector and one querySelectorAll of the env scripts; proven in packages/core/test/browser/kit-env-unlinked.test.ts and packages/core/test/browser/side-channel-seeds.test.ts (#2177)"
 		},
 		{
 			"id": "packages/core/src/runtime/kit-env.ts > is_record",

@@ -952,8 +952,12 @@ export class Compiler implements CoreApp {
 		const major = ctx.is_build ? kit_major(ctx.root) : null;
 		if (major === null || major < 3) return false;
 		let named = false;
-		for (const file of program.module_specs.keys())
-			if ((named ||= ctx.read_file(file)?.includes(KIT_PUBLIC_ENV) ?? false)) break;
+		for (const file of program.module_specs.keys()) {
+			const src = ctx.read_file(file);
+			if (!src?.includes(KIT_PUBLIC_ENV)) continue;
+			named = this.#imports_of(file, src).includes(KIT_PUBLIC_ENV);
+			if (named) break;
+		}
 		if (!named) return false;
 		const queue = [...program.transportable_modules];
 		for (const { componentPath } of program.registry.values())
