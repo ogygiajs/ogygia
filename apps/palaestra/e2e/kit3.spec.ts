@@ -191,6 +191,42 @@ function spawn_dev(base: string): Promise<SpawnedServer> {
 	});
 }
 
+/** What a region shows when it read the deployed server's value, as it was clicked and as its module
+ *  first ran. */
+const DEPLOYED = 'read: region deployed';
+const TOP = `top: region deployed, ${DEPLOYED}`;
+
+/** The built app, served with a value of PUBLIC_REGION_NAME the build never had. */
+async function deployed_app(ready = '/'): Promise<{ base: string; kill: () => Promise<void> }> {
+	const base = `http://127.0.0.1:${BUILD_PORT}`;
+	const srv = await spawn_server({
+		cmd: 'node',
+		args: ['build/index.js'],
+		cwd: APP,
+		env: {
+			PORT: String(BUILD_PORT),
+			HOST: '127.0.0.1',
+			PROTOCOL_HEADER: 'x-forwarded-proto',
+			OGYGIA_SECRET: SECRET,
+			PUBLIC_REGION_NAME: 'region deployed'
+		},
+		url: `${base}${ready}`
+	});
+	return { base, kill: () => srv.kill() };
+}
+
+/** Clicks the region `name` until it wakes and shows what it read: `value`. */
+async function reads(page: Page, at: string, name: string, value: string): Promise<void> {
+	await page.waitForSelector(`ogygia-region:has([data-${name}])`);
+	await page.click(`[data-${name}]`);
+	await expect
+		.poll(() => page.textContent(`[data-${name}-value]`), {
+			message: `${at} ${name} shows what it read`,
+			timeout: 8_000
+		})
+		.toBe(value);
+}
+
 /** The text of `selector` on a fresh load of `url`. */
 async function fresh_text(
 	context: BrowserContext,
@@ -302,7 +338,7 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 				await gate;
 				await route.continue();
 			});
-			await held.goto(`${base}/fixed`);
+			await held.goto(`${base}/fixed`, { waitUntil: 'domcontentloaded' });
 			await held.hover('[data-env-click]');
 			await sleep(1000);
 			expect(
@@ -352,6 +388,175 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 			await context.close();
 		} finally {
 			await srv?.kill();
+		}
+	});
+
+	test("production build: an env.js that hangs holds only the page that asked for it: a page the server renders wakes, though it hovered the prerendered page's link or came from it", async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			for (const from of ['plain', 'fixed']) {
+				const page = await context.newPage();
+				await page.route('**/_app/env.js*', () => new Promise(() => {}));
+				await page.goto(`${base}/${from}`, { waitUntil: 'commit' });
+				if (from === 'plain') {
+					await page.waitForSelector('ogygia-region[data-hydrated]');
+					await page.hover('[data-to-fixed]');
+				}
+				await sleep(1000);
+				await page.click('[data-to-env]', { noWaitAfter: true });
+				await page.waitForSelector('[data-page="env"]');
+				await reads(page, `/${from} → /env, env.js hanging:`, 'env-click', DEPLOYED);
+				await page.close();
+			}
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test('production build: an env.js that never answers stops holding its page after 10 seconds, and is said', async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			const said: string[] = [];
+			page.on('console', (m) => said.push(m.text()));
+			await page.route('**/_app/env.js*', () => new Promise(() => {}));
+			await page.goto(`${base}/fixed`, { waitUntil: 'commit' });
+			await page.waitForSelector('ogygia-region[data-hydrated]', { timeout: 20_000 });
+			expect(said.join(' | ')).toContain('kit_env_missing');
+			const from = Date.now();
+			await reads(page, '/fixed, env.js hung:', 'env-click', 'read: undefined');
+			expect(Date.now() - from, 'the wait is spent once').toBeLessThan(5_000);
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test("production build: a page whose env.js failed is left by a full load, so the next page reads the server's own env, at its modules' top too", async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			await page.route('**/_app/env.js*', (route) => route.abort());
+			await page.goto(`${base}/fixed`);
+			await page.waitForSelector('ogygia-region[data-hydrated]');
+			await reads(page, '/fixed, env.js failed:', 'env-load', 'top: undefined, read: undefined');
+			await page.unroute('**/_app/env.js*');
+			await page.click('[data-to-env]');
+			await page.waitForSelector('[data-page="env"]');
+			await reads(page, '/fixed, env.js failed → /env:', 'env-click', DEPLOYED);
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test('production build: only the prerendered page whose region reads the env preloads env.js, and it loads once', async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const html = async (path: string) =>
+				(await fetch(`${base}${path}`, { headers: PROTO })).text();
+			expect(await html('/fixed')).toMatch(/<link rel="modulepreload" href="[^"]*\/_app\/env\.js"/);
+			for (const path of ['/plain', '/env', '/'])
+				expect(await html(path), path).not.toContain('env.js');
+			const page = await context.newPage();
+			let asked = 0;
+			page.on('request', (r) => {
+				if (new URL(r.url()).pathname === '/_app/env.js') asked++;
+			});
+			await page.goto(`${base}/fixed`, { waitUntil: 'networkidle' });
+			await reads(page, '/fixed:', 'env-load', TOP);
+			expect(asked).toBe(1);
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test('production build: a prerendered page served from another folder finds its env.js there', async ({
+		browser
+	}) => {
+		test.setTimeout(3 * 60_000);
+		const { base, kill } = await deployed_app();
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			await page.route('**/moved/**', async (route) => {
+				const at = new URL(route.request().url()).pathname.slice('/moved'.length);
+				const answer = await fetch(`${base}${at}`, { headers: PROTO });
+				await route.fulfill({
+					status: answer.status,
+					contentType: answer.headers.get('content-type') ?? undefined,
+					body: Buffer.from(await answer.arrayBuffer())
+				});
+			});
+			await page.goto(`${base}/moved/fixed`, { waitUntil: 'networkidle' });
+			await reads(page, '/moved/fixed:', 'env-load', TOP);
+		} finally {
+			await context.close();
+			await kill();
+		}
+	});
+
+	test("production build with paths.base and paths.assets on another origin: the app's own code the runtime imports (its transport, its client hooks) reads the deployed env as its module runs, however late env.js comes", async ({
+		browser
+	}) => {
+		test.setTimeout(5 * 60_000);
+		const env = {
+			...process.env,
+			OGYGIA_SECRET: SECRET,
+			OGYGIA_RULES: '1',
+			REPRO_PATHS: JSON.stringify({ base: '/shop', assets: 'https://cdn.example.com' })
+		};
+		cpSync(join(FIXTURE, 'variant'), join(APP, 'src'), { recursive: true });
+		expect(run('pnpm', ['run', 'build'], { cwd: APP, env }), 'Kit 3 second build').toBe(true);
+		const { base, kill } = await deployed_app('/shop/fixed');
+		const context = await browser.newContext({ extraHTTPHeaders: PROTO });
+		try {
+			const page = await context.newPage();
+			await page.route('https://cdn.example.com/**', async (route) => {
+				const at = new URL(route.request().url()).pathname;
+				const answer = await fetch(`${base}/shop${at}`, { headers: PROTO });
+				await route.fulfill({
+					status: answer.status,
+					headers: { 'access-control-allow-origin': '*' },
+					contentType: answer.headers.get('content-type') ?? undefined,
+					body: Buffer.from(await answer.arrayBuffer())
+				});
+			});
+			await page.route('**/shop/_app/env.js*', async (route) => {
+				await sleep(1500);
+				await route.continue();
+			});
+			await page.goto(`${base}/shop/fixed`);
+			await reads(page, '/shop/fixed:', 'env-load', TOP);
+			const runtime_reads = () =>
+				page.evaluate(() => {
+					const g = globalThis as { __transport_env?: string; __client_hooks_env?: string };
+					return [g.__transport_env, g.__client_hooks_env];
+				});
+			await expect.poll(runtime_reads).toEqual(['top: region deployed', 'top: region deployed']);
+		} finally {
+			await context.close();
+			await kill();
+			cpSync(join(FIXTURE, 'src'), join(APP, 'src'), { recursive: true });
+			rmSync(join(APP, 'src/hooks.client.js'), { force: true });
 		}
 	});
 

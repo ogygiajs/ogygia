@@ -8,3 +8,4 @@
 <h1 data-page="fixed">a prerendered page</h1>
 <EnvOnLoad />
 <EnvOnClick />
+<a href="env" data-to-env>to the server's env page</a>
