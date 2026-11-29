@@ -10,7 +10,7 @@
  * folder, relative to the app). A cold build first removes the build cache (`node_modules/.ogygia`;
  * Astro: `dist`, `.astro`, `node_modules/.astro`); a warm one keeps what the build before it left.
  * Each phase prints its median, min and max wall time, the image files and their bytes, and the
- * median time of the image writer (`@ogygia/image:load writeBundle`, as the build's plugin timings
+ * median time of the image writer (`@ogygia/image:server-leg writeBundle`, as the build's plugin timings
  * list it; `-` when they do not list it).
  *
  * @packageDocumentation
@@ -39,7 +39,7 @@ interface Run {
 
 const FIXTURE = fileURLToPath(new URL('../e2e/app', import.meta.url));
 const IMAGE_FILE_RE = /\.(avif|webp|png|jpe?g|gif|svg)$/i;
-const WRITER_RE = /@ogygia\/image:load writeBundle \(\d+%, ([\d.]+)(m?s),/;
+const WRITER_RE = /@ogygia\/image:server-leg writeBundle \(\d+%, ([\d.]+)(m?s),/;
 
 function target_of(args: readonly string[]): { target: Target; runs: number } {
 	let app = FIXTURE;
