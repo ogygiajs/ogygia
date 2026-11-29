@@ -147,7 +147,11 @@ class AppBuild {
 
 type LegStates = { new: {}; started: {}; rebuilding: { late: boolean } };
 
-const LEG_STEPS = { new: ['started'], started: ['rebuilding'], rebuilding: ['rebuilding'] } as const;
+const LEG_STEPS = {
+	new: ['started'],
+	started: ['rebuilding'],
+	rebuilding: ['rebuilding']
+} as const;
 
 const LEG = machine<LegStates>()({ name: 'image server leg', initial: 'new', steps: LEG_STEPS });
 

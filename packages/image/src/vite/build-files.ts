@@ -591,7 +591,8 @@ export function remove_marked(output: string, mark: string): void {
 	const dir = path.join(output, 'prerendered');
 	if (!MARK_RE.test(mark) || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
 	const label = Buffer.from(mark.slice(2));
-	for (const file of files_of(dir)) if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
+	for (const file of files_of(dir))
+		if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
 }
 
 /** The server build's end: write every file the build makes (`warmed`, and the prerender's notes)
