@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { test, expect } from '@ogygia/tooling/e2e';
 import { server_log_since, server_log_size } from '@ogygia/tooling/e2e/server-log.ts';
+import { remove_dir } from '../test/remove-dir.ts';
 import { photo_card_misses } from './card-pixels.ts';
 
 const APP = fileURLToPath(new URL('./app/', import.meta.url));

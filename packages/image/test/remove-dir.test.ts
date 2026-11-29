@@ -70,7 +70,7 @@ test('a folder a link leads to outside the temporary folder is refused', () => {
 test('a temporary folder that is, or holds, the repository lets nothing of it through', () => {
 	for (const temp of [REPO, path.dirname(REPO), '/']) {
 		vi.stubEnv('TMPDIR', temp);
-		for (const at of [REPO, path.dirname(REPO), PACKAGE])
+		for (const at of [REPO, path.dirname(REPO), PACKAGE, path.join(PACKAGE, 'src')])
 			expect(() => remove_dir(at)).toThrow('refused to delete');
 	}
 	expect(deleted).toEqual([]);
