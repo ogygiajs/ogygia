@@ -320,6 +320,52 @@ test("on Kit 2, a server leg whose end fails leaves no marked output: Vite close
 	expect(build_handoff()!.kind).toBe('ended');
 });
 
+test("on Kit 2, a server leg whose end never came (another plugin's writeBundle failed first) leaves no marked output and no live mark: Kit's closeBundle adapts all the same", async () => {
+	const server = app.bundle(false);
+	await server.start();
+	app.prerender();
+	app.prerender('data/a.json');
+	await server.close();
+	expect(app.marked()).toEqual([]);
+	expect(ended().written).toBe(path.join(app.output, 'client/_app'));
+});
+
+test('closing a server leg whose end is owed, or ran, changes no page and no run', async () => {
+	const build = app.build();
+	await build.open();
+	const server = app.bundle(false);
+	await server.start();
+	await server.write();
+	const env = process.env[BUILD_ENV];
+	app.prerender();
+	const html = app.html();
+	await server.close();
+	expect(app.html()).toBe(html);
+	expect(process.env[BUILD_ENV]).toBe(env);
+	await build.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test("closing a leg that failed ends only its own run: another's, open now, keeps its notes and its mark", async () => {
+	const server = app.bundle(false);
+	await server.start();
+	const own = open_run();
+	process.env[BUILD_ENV] = JSON.stringify({ ...own, minted: `${own.minted}.other` });
+	const env = process.env[BUILD_ENV];
+	await server.close();
+	expect(process.env[BUILD_ENV]).toBe(env);
+	process.env[BUILD_ENV] = JSON.stringify(own);
+});
+
+test('a watch rebuild that failed to compile keeps the names of the files the build has made', async () => {
+	const { build, server } = await watched();
+	const id = app.names('cover.jpg');
+	await build.close();
+	await server.start();
+	await server.close();
+	expect(ended().renamed).toEqual({ [id]: await id_of(photo.file) });
+});
+
 test("a failed prerender's images that cannot be made say so and stop no mended rebuild: it starts, ends late and leaves no marked output", async () => {
 	const { server } = await watched();
 	app.names('gone.jpg');
