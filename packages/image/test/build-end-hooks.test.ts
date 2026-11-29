@@ -13,6 +13,7 @@ import { recipe_path, recipe_tail } from '../src/recipe.ts';
 import { remoteImage } from '../src/remote-image.ts';
 import { FileStore, note_built } from '../src/store.ts';
 import type * as BuildFiles from '../src/vite/build-files.ts';
+import { Cards } from '../src/vite/card.ts';
 import { image, sharp, type ImagePluginOptions } from '../src/vite/index.ts';
 import { remote_src } from '../src/vite/remote.ts';
 import { app_with_sharp, id_of, make_images } from './fixtures.ts';
@@ -414,6 +415,14 @@ test('a watch rebuild after a first build that failed to compile drops its run: 
 	await server.start();
 	expect(build_handoff()!.kind).toBe('served');
 	expect(await head_start(minted)).toBe(false);
+});
+
+test("a server leg notes where each card's chunk goes as its code is made, so an end that runs as the bundle closes can draw it", async () => {
+	const noted = vi.spyOn(Cards.prototype, 'written');
+	const server = await kit2(false);
+	await server.generate();
+	expect(noted.mock.calls.map(([dir]) => dir)).toEqual([path.join(app.output, 'server')]);
+	expect(noted.mock.calls[0]![1]('card-ref')).toBe('card-ref');
 });
 
 test("an app without SvelteKit's paths ends nothing, and fails no hook", async () => {
