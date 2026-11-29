@@ -20,10 +20,10 @@ import {
 import { remoteImage } from '../src/remote-image.ts';
 import { built_channel, FileStore, note_built, note_origin } from '../src/store.ts';
 import {
-	check_unmarked,
 	drop_run,
 	handoff_for,
 	late_run,
+	remove_marked,
 	start_run,
 	write_built
 } from '../src/vite/build-files.ts';
@@ -101,7 +101,10 @@ test('an ended run and a served one hold no notes path and no mark, so ending on
 
 test('a build that takes over from one that never ended holds none of its notes or mark', async () => {
 	const old = await open_run();
-	drop_run();
+	const before = process.env.__OGYGIA_IMAGE_BUILD;
+	drop_run({ ...old, minted: `${old.minted}.other` });
+	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(before);
+	drop_run(old);
 	expect(build_handoff()).toEqual({
 		kind: 'served',
 		store: old.store,
@@ -115,20 +118,47 @@ test('a build that takes over from one that never ended holds none of its notes 
 	expect(next.mark).not.toBe(old.mark);
 	await write_built(next, CFG, [], out);
 	const env = process.env.__OGYGIA_IMAGE_BUILD;
-	drop_run();
+	drop_run(next);
 	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
 	remove_dir(path.dirname(old.minted));
 });
 
-test("a late run is in no environment, has no mark, and is the held run's in all else; with no run held there is none", async () => {
+const MARK = '//0123456789abcdef.ogygia.invalid';
+
+test("a run's marked files are removed from the prerendered folder, its pages, data and escaped ones, and no other file", () => {
+	const out = output(`<img src="${MARK}/_app/immutable/og/x.webp">`);
+	const at = (...names: string[]): string => path.join(out, ...names);
+	fs.mkdirSync(at('prerendered', 'data', 'a'), { recursive: true });
+	fs.writeFileSync(at('prerendered', 'data', 'a', 'b.json'), encodeURIComponent(MARK));
+	const other = '//fedcba9876543210.ogygia.invalid/x';
+	fs.writeFileSync(at('prerendered', 'other.html'), other);
+	fs.writeFileSync(at('client', 'marked.html'), MARK);
+	remove_marked(out, MARK);
+	expect(fs.existsSync(at('prerendered', 'pages', 'index.html'))).toBe(false);
+	expect(fs.existsSync(at('prerendered', 'data', 'a', 'b.json'))).toBe(false);
+	expect(fs.readFileSync(at('prerendered', 'other.html'), 'utf8')).toBe(other);
+	expect(fs.readFileSync(at('client', 'marked.html'), 'utf8')).toBe(MARK);
+	remove_marked(path.join(out, 'no-output'), MARK);
+	remove_dir(out);
+});
+
+for (const mark of ['', '//', '//a', '//.ogygia.invalid', `${MARK}/x`, `x${MARK}`])
+	test(`a mark no build makes (${JSON.stringify(mark)}) removes no file`, () => {
+		const out = output(`<p>a ${MARK} .ogygia.invalid //</p>`);
+		remove_marked(out, mark);
+		expect(fs.existsSync(path.join(out, 'prerendered', 'pages', 'index.html'))).toBe(true);
+		remove_dir(out);
+	});
+
+test("a late run is in no environment, has no mark and no folder, and is the held run's in all else; with no run held there is none", async () => {
 	const held = await open_run();
 	const env = process.env.__OGYGIA_IMAGE_BUILD;
 	const late = late_run();
 	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
 	expect(late).toEqual({ ...held, mark: '', minted: late.minted });
 	expect(late.minted).not.toBe(held.minted);
-	expect(fs.existsSync(path.dirname(late.minted))).toBe(true);
-	remove_dir(path.dirname(late.minted));
+	expect(path.dirname(path.dirname(late.minted))).toBe(path.dirname(path.dirname(held.minted)));
+	expect(fs.existsSync(path.dirname(late.minted))).toBe(false);
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	expect(() => late_run()).toThrow(/\/e\/image_build_ended/);
 	remove_dir(path.dirname(held.minted));
@@ -208,7 +238,6 @@ test('a run whose end failed has ended: no mark stays in the environment, and th
 	});
 	expect([...names.values()]).toEqual([id]);
 	expect(ended().renamed).toEqual(Object.fromEntries(names));
-	expect(fs.existsSync(path.join(out, 'prerendered', 'pages', 'index.html'))).toBe(false);
 	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
 });
 
@@ -297,19 +326,6 @@ test('a file that could not be written is named by nothing', async () => {
 		write_built(handoff, CFG, [], out, () => Promise.resolve(jpg), undefined, names)
 	).rejects.toMatchObject({ code: 'image_unsettled' });
 	expect(names.size).toBe(0);
-});
-
-test('the check after an end finds a mark in any prerendered file, names the file, and passes a page that only looks marked', async () => {
-	const out = output('<p>//g123456789abcdef.ogygia.invalid .ogygia.invalid</p>');
-	const data = path.join(out, 'prerendered', 'data', 'a');
-	fs.mkdirSync(data, { recursive: true });
-	expect(() => check_unmarked(out)).not.toThrow();
-	expect(() => check_unmarked(path.join(out, 'no-output'))).not.toThrow();
-	fs.writeFileSync(
-		path.join(data, 'b.json'),
-		'x.ogygia.invalid "%2F%2F0123456789abcdef.ogygia.invalid/a"'
-	);
-	expect(() => check_unmarked(out)).toThrow(/b\.json[\s\S]*\/e\/image_mark_left/);
 });
 
 test("a prerendered page's files are written under the app folder, and its marked URLs name them", async () => {
