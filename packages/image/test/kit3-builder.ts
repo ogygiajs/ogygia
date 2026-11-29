@@ -1,9 +1,6 @@
 // Builds the app in the working folder through Vite's builder API. `watch` (the default): under
 // watch; unlike the command line, it stays up when the first build fails, so the next edit rebuilds.
-// `overlap`: the same builder is asked for a second app build while the first one prerenders and
-// again while its adapter runs (the `rendering` and `adapting` files say when), then once more when
-// it is over and its output was read (the `read` file says when).
-import fs from 'node:fs';
+// `again`: one builder is asked for an app build three times, whatever the one before it did.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { createBuilder } from 'vite';
@@ -24,28 +21,14 @@ async function watch(): Promise<void> {
 	setInterval(() => {}, 60_000);
 }
 
-async function seen(file: string): Promise<void> {
-	while (!fs.existsSync(file)) await new Promise((resolve) => setTimeout(resolve, 20));
-}
-
-async function overlap(): Promise<void> {
+async function again(): Promise<void> {
 	const builder = await vite.createBuilder({}, null);
-	const build = async (name: string): Promise<void> => {
-		const result = await builder.buildApp().then(
-			() => 'resolved',
-			(e: unknown) => `rejected: ${String(e)}`
+	for (const name of ['first', 'second', 'third'])
+		await builder.buildApp().then(
+			() => console.log(`${name} resolved`),
+			(e: unknown) => console.log(`${name} rejected: ${String((e as Error).message)}`)
 		);
-		console.log(`${name} ${result}`);
-	};
-	const first = build('first');
-	for (const at of ['rendering', 'adapting']) {
-		await seen(at);
-		await build(`while ${at}`);
-		fs.writeFileSync(`${at}-on`, '');
-	}
-	await first;
-	await seen('read');
-	await build('after');
+	process.exit(0);
 }
 
-await (process.argv[2] === 'overlap' ? overlap() : watch());
+await (process.argv[2] === 'again' ? again() : watch());

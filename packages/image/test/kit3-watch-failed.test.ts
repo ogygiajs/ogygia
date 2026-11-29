@@ -1,7 +1,6 @@
 // The Kit 3 fixture built through Vite's builder API. Watched, its first build fails: no app build
 // hook runs again, so the last `buildApp` never comes, and the mended rebuild prerenders and adapts
-// straight from Kit's watcher. Not watched, the one builder is asked for an app build while another
-// of it runs.
+// straight from Kit's watcher. Not watched, the one builder is asked for an app build again.
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -159,52 +158,47 @@ test(
 );
 
 test(
-	'on Kit 3, an app build asked of one builder while another of it prerenders or adapts is refused out loud; the first publishes its own pages, unmarked, and one asked after it is over does too',
+	"on Kit 3, one builder asked again after another plugin's closeBundle failed, and again after its adapter failed with a worker kept, publishes its pages",
 	async () => {
-		fs.writeFileSync(
-			path.join(app, 'src/routes/about/+page.server.ts'),
-			dedent`
-				import fs from 'node:fs';
-
-				export const load = async () => {
-					fs.writeFileSync('rendering', '');
-					for (let i = 0; i < 400 && !fs.existsSync('rendering-on'); i++)
-						await new Promise((resolve) => setTimeout(resolve, 25));
-				};
-			`
-		);
-		changed('vite.config.ts', 'adapt(builder) {', 'async adapt(builder) {');
 		changed(
 			'vite.config.ts',
-			'builder.writePrerendered(PAGES);',
+			'export default',
 			dedent`
-				fs.writeFileSync('adapting', '');
-				for (let i = 0; i < 400 && !fs.existsSync('adapting-on'); i++)
-					await new Promise((resolve) => setTimeout(resolve, 25));
-				builder.writePrerendered(PAGES);
+				let closed = 0;
+				let adapts = 0;
+
+				const fails = {
+					name: 'fails-once',
+					closeBundle() {
+						if (closed++ === 0) throw new Error('no close');
+					},
+					buildApp: {
+						order: 'post' as const,
+						async handler() {
+							const { Worker } = await import('node:worker_threads');
+							new Worker('setInterval(() => {}, 1000)', { eval: true });
+						}
+					}
+				};
+
+				export default
 			`
 		);
-		const w = (watch = new Kit3Watch(app, [BUILDER, 'overlap']));
-		const said = (name: string): string | undefined =>
-			w.log.split('\n').find((line) => line.startsWith(`${name} re`));
+		changed('vite.config.ts', 'ogygia(),', 'fails, ogygia(),');
+		changed(
+			'vite.config.ts',
+			'builder.writeClient(PAGES);',
+			`if (adapts++ === 0) throw new Error('no adapt'); builder.writeClient(PAGES);`
+		);
+		const w = (watch = new Kit3Watch(app, [BUILDER, 'again']));
 		await w.until(
-			() => said('first') !== undefined && said('while rendering') !== undefined,
+			() => w.log.includes('third re'),
 			() => false,
 			60_000
 		);
-		expect(said('while rendering')).toMatch(/rejected/);
-		expect(said('while adapting')).toMatch(/rejected/);
-		expect(w.log.split('/e/image_build_running').length - 1).toBe(2);
-		expect(said('first')).toBe('first resolved');
-		expect_published();
-		fs.rmSync(path.join(app, 'build/index.html'));
-		fs.writeFileSync(path.join(app, 'read'), '');
-		await w.until(
-			() => said('after') !== undefined,
-			() => false,
-			60_000
-		);
-		expect(said('after')).toBe('after resolved');
+		expect(w.log).toMatch(/first rejected: [\s\S]*no close/);
+		expect(w.log).toMatch(/second rejected: [\s\S]*no adapt/);
+		expect(w.log).toContain('third resolved');
 		expect_published();
 	},
 	BUILD_MS

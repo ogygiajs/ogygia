@@ -4,8 +4,8 @@ import { pluginTests, stub_aliases } from '@ogygia/config/vitest';
 
 const config = pluginTests();
 
-// Seven real builds, one file: the e2e job runs them (package.json `e2e`), one package at a time,
-// not `check`, which runs other packages' tests beside this one's.
+// Real Kit 3 builds and rebuilds: the e2e job runs this file (package.json `e2e`), one package at a
+// time, not `check`, which runs other packages' tests beside this one's.
 const REAL_BUILDS = 'test/kit3-watch-failed.test.ts';
 
 export default defineConfig({

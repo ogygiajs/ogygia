@@ -177,9 +177,13 @@ The mark's host left in another form (escaped, encoded) cannot be pointed at a f
 `image_mark_left`, naming the file. A file that cannot be made: `image_unsettled`, naming the made
 URL and the source file.
 
-Whether the writer succeeds or fails, no file under `<output>/prerendered/` holds a mark after it,
-any build's: one it could not unmark is removed. Kit 2 runs the adapter even when the writer failed
-(Vite closes the bundle all the same), and a Kit 3 watch rebuild copies the folder as it finds it.
+When the writer fails, no adapter publishes the pages it did not get to. Kit 3's never runs. Kit 2's
+would (Vite closes the bundle all the same, and Kit adapts in `closeBundle`), so the server leg's own
+`closeBundle`, before Kit's, fails with the same error; and when another plugin's `writeBundle` failed
+before the writer ran, the writer runs there, so the other plugin's error stays the one said. Under
+watch a later rebuild copies `<output>/prerendered/` as it finds it, so there, and only there, the
+files that hold the failed run's own mark are removed: regular files, through no link. A page that
+quotes such a host, or holds another build's mark, is left as it is.
 
 After the writer, whether it succeeds or fails, the handoff is an ended run: `written` (the client
 app folder), and `renamed` (each URL id the build renamed to its bytes' id, a remote source's), with
@@ -188,7 +192,8 @@ fallback, which Kit 2.70 renders `ssr: false` anyway) names the files as written
 ids), or the original where no prerendered page asked for that file, and notes nothing. Only a
 server leg's start begins another run: another environment's, or a config resolved again, keeps the
 ended one. A Kit 3 watch rebuild's run is in no environment (its end comes before its prerender).
-Which app build a hook belongs to, and when another may start: `src/vite/build-end.ts`.
+Which app build a hook belongs to: `src/vite/build-end.ts`. Two builds that overlap on one builder
+are not promised anything.
 What Kit hashes for a CSP on a `csr = false` page is its inlined CSS, which holds no minted URL,
 so removing the mark breaks no hash.
 
