@@ -10,9 +10,7 @@ import { BUILD_ENV } from '../src/handoff.ts';
 const FIXTURE = fileURLToPath(new URL('../e2e/app-kit3', import.meta.url));
 const KIT2_MODULES = fileURLToPath(new URL('../e2e/app/node_modules', import.meta.url));
 const COPIED: readonly string[] = ['src', 'package.json', 'vite.config.ts'];
-const KIT2_CONFIG = `import fs from 'node:fs';
-
-const PAGES = 'build';
+const KIT2_CONFIG = `const PAGES = 'build';
 
 export default {
 	compilerOptions: { experimental: { async: true } },
@@ -20,7 +18,7 @@ export default {
 		adapter: {
 			name: 'copy-prerendered',
 			adapt(builder) {
-				fs.rmSync(PAGES, { force: true, recursive: true });
+				builder.rimraf(PAGES);
 				builder.writeClient(PAGES);
 				builder.writePrerendered(PAGES);
 			}
