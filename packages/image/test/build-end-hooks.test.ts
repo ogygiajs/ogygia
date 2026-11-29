@@ -473,9 +473,6 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 			await server.start();
 			const run = open_run();
 			const nested = server.nested(watch, (p) => all || p.name !== '@ogygia/image:load');
-			const leg = nested.plugin('@ogygia/image:server-leg');
-			expect(leg !== undefined).toBe(all);
-			expect(leg).not.toBe(server.plugin('@ogygia/image:server-leg'));
 			await nested.start();
 			await nested.generate();
 			await nested.close();
@@ -489,12 +486,43 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 		}
 });
 
-test("a bundle built with a server leg's own plugins and no loader has none of the leg's hooks, as it has none on a leg with no image plugin: written, it ends nothing", async () => {
+test("a bundle another plugin builds with the server leg's own plugins as the leg's code is made does not hide the leg's own failed end from its close", async () => {
 	const server = await kit2(false);
-	const nested = server.nested(false, (p) => p.name !== '@ogygia/image:load');
-	await nested.built();
-	expect(ends.ran).toEqual([]);
+	app.names('gone.jpg');
+	const nested = server.nested(false, () => true);
+	await nested.start();
+	await nested.generate();
+	await nested.close();
+	await expect(server.write()).rejects.toThrow('answered 404');
+	await expect(server.close()).rejects.toThrow('answered 404');
+});
+
+test("under watch, a bundle another plugin builds with the server leg's own plugins as a rebuild's code is made leaves that rebuild's end late", async () => {
+	const { build, server } = await watched();
+	await build.close();
+	await server.start();
+	const nested = server.nested(false, () => true);
+	await nested.start();
+	await nested.generate();
+	await nested.close();
 	await server.write();
+	expect(ended().late).toBe(true);
+});
+
+test("a bundle that closes before its buildStart came to this plugin (another plugin's failed) does not fail with an earlier bundle's image", async () => {
+	const first = await kit2(false);
+	app.names('gone.jpg');
+	await expect(first.write()).rejects.toThrow('answered 404');
+	await expect(first.close()).rejects.toThrow('answered 404');
+	await app.bundle(false).close(new Error('no start'));
+});
+
+test('a server leg whose hooks another plugin calls with options of its own still ends as it is written', async () => {
+	const server = await kit2(false);
+	const { writeBundle } = server.plugin('@ogygia/image:load');
+	const environment = { name: 'ssr', config: { build: { outDir: 'server' } } };
+	const ctx = { meta: { watchMode: false }, environment, getFileName: (ref: string) => ref };
+	await handler(writeBundle)!.call(ctx, { dir: path.join(app.output, 'server') }, {});
 	expect(app.html()).toBe(UNMARKED);
 });
 
@@ -508,37 +536,6 @@ test('under watch, an image that cannot be made is the error of its build, thoug
 	});
 	await expect(server.write()).rejects.toThrow('answered 404');
 	expect(said.filter((s) => s.includes('EACCES: permission denied'))).toHaveLength(1);
-});
-
-test('an empty place in the list, and the order of the list, are left as they are; a list that holds its plugins in lists of their own gets the hooks too', () => {
-	const other: Plugin = { name: 'other' };
-	const loader = app.plugins.find((p) => p.name === '@ogygia/image:load')!;
-	const ctx = {
-		meta: { watchMode: false },
-		environment: { name: 'ssr', config: { build: { outDir: 'server' } } }
-	};
-	const raw = { plugins: [other, loader, null, other] };
-	const { plugins } = handler(loader.options)!.call(ctx, raw) as {
-		plugins: readonly (Plugin | null)[];
-	};
-	expect(plugins.map((p) => p?.name)).toEqual([
-		'other',
-		'@ogygia/image:load',
-		'@ogygia/image:server-leg',
-		undefined,
-		'other'
-	]);
-	expect([plugins[0], plugins[1], plugins[3], plugins[4]]).toEqual([other, loader, null, other]);
-	const own = expect.objectContaining({ name: '@ogygia/image:server-leg' });
-	for (const [given, got] of [
-		[
-			[other, [loader, [null]]],
-			[other, loader, own, null]
-		],
-		[loader, [loader, own]],
-		[[other], [own, other]]
-	])
-		expect(handler(loader.options)!.call(ctx, { plugins: given })).toEqual({ plugins: got });
 });
 
 test("a writeBundle that fails after the build's end ran ends nothing again", async () => {
@@ -623,20 +620,16 @@ test('on Kit 3 under watch, a close of the build before that comes late, as the 
 });
 
 test("Kit's closeBundle comes after the server leg's own, so a failed end stops its adapter", () => {
-	const server = app.bundle(false).plugin('@ogygia/image:server-leg');
-	expect(server.closeBundle).toMatchObject({ order: 'pre', sequential: true });
-	expect(server.writeBundle).toMatchObject({ order: 'post', sequential: true });
-});
-
-test('under watch a server leg has no part in a close: nothing in one says which build it is of', () => {
-	const server = app.bundle(true).plugin('@ogygia/image:server-leg');
-	expect(server.closeBundle).toBeUndefined();
+	const loader = app.bundle(false).plugin('@ogygia/image:load');
+	expect(loader.closeBundle).toMatchObject({ order: 'pre', sequential: true });
+	expect(loader.writeBundle).toMatchObject({ order: 'post', sequential: true });
 });
 
 test('Kit 2 watch rebuilds that fail to compile after one whose images could not be made say nothing of it (its own build did), fail no close (Vite catches nothing there) and find no marked page', async () => {
 	const server = await kit2(true);
 	app.names('gone.jpg');
 	await expect(server.write()).rejects.toThrow('answered 404');
+	await server.close();
 	expect(app.marked()).toEqual([]);
 	for (let i = 0; i < 2; i++) {
 		await server.start();
@@ -892,19 +885,14 @@ test("a later build's run makes AVIF at the app's own effort", async () => {
 	expect(open_run().avif_effort).toBe(5);
 });
 
-test('the dev server has no bundle hooks', async () => {
-	const plugin = image().find((p) => p.name === '@ogygia/image:load')!;
-	const raw = { plugins: [plugin] };
-	const ctx = { meta: { watchMode: false }, environment: { name: 'ssr' } };
-	expect(handler(plugin.options)!.call(ctx, raw)).toBe(null);
-	delete process.env[BUILD_ENV];
-	await handler(plugin.configResolved)!.call({}, {
-		root: app.root,
-		command: 'serve',
-		build: { outDir: 'build' },
-		define: { __SVELTEKIT_APP_DIR__: '"_app"' }
-	} as unknown as ResolvedConfig);
-	expect(handler(plugin.options)!.call(ctx, raw)).toBe(null);
+test('a client bundle built between a server leg and its close has no part in either', async () => {
+	const server = await kit2(false);
+	app.names('gone.jpg');
+	await app.bundle(false, 'client').built();
+	expect(ends.ran).toEqual([]);
+	await expect(server.write()).rejects.toThrow('answered 404');
+	await app.bundle(false, 'client').built();
+	await expect(server.close()).rejects.toThrow('answered 404');
 });
 
 test('two watched app builds on one builder, one after the other: each rebuild ends late, as its own', async () => {
@@ -950,22 +938,6 @@ test('a tool that calls each app build hook with a context of its own ends the a
 	app.prerender();
 	for (let i = 0; i < 2; i++) await app.build().close();
 	expect(ends.ran).toEqual(['end starts', 'end over']);
-	expect(app.html()).toBe(UNMARKED);
-});
-
-test("a server leg belongs to the app build it was made in, though it starts in a newer one's time", async () => {
-	const first = app.build();
-	await first.open();
-	const old = app.bundle(false);
-	await first.close();
-	const second = app.build();
-	await second.open();
-	await old.start();
-	await old.write();
-	expect(ends.ran).toEqual(['end starts', 'end over']);
-	await app.bundle(false).built();
-	app.prerender();
-	await second.close();
 	expect(app.html()).toBe(UNMARKED);
 });
 

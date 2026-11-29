@@ -179,9 +179,9 @@ URL and the source file.
 
 When the writer fails, no adapter publishes the pages it did not get to. Kit 3's never runs. Kit 2's
 would (Vite closes the bundle all the same, and Kit adapts in `closeBundle`), so the server leg's own
-`closeBundle`, before Kit's, fails with the same error. Under watch the leg has no `closeBundle`: Vite
-does not wait for one, so it may come while a later build prerenders, and nothing in it says which
-build it is of. There a later rebuild copies `<output>/prerendered/` as it finds it, so there, and
+`closeBundle`, before Kit's, fails with the same error, though another plugin swallowed the writer's
+own. Under watch it does nothing: Vite does not wait for a close, so it may come while a later build
+prerenders, and nothing in it says which build it is of. There a later rebuild copies `<output>/prerendered/` as it finds it, so there, and
 only there, the files that hold the failed run's own mark are removed: regular files of that folder,
 if it is no link itself, and through no link in it. If one cannot be removed, that is said
 (`image_pages_left`) and the writer's error goes on. A page that quotes such a host, or holds another
@@ -191,6 +191,13 @@ A limit: on Kit 2, another plugin's `writeBundle` that fails the server leg afte
 before the writer keeps the writer from running, and Kit adapts all the same, so the failed build
 publishes pages that hold the mark. This plugin's own hooks are the only ones that observe a build,
 and Rolldown tells a plugin nothing of another's failed write.
+
+A bundle another plugin builds with the server leg's own plugins has these hooks too, as a leg of its
+own. If it is only generated before the leg is written, it changes nothing. If it is written before
+the prerender, on Kit 2 its end is the run's: the pages are unmarked and name the original images, and
+nothing is said. On Kit 3 a bundle written as the leg's `writeBundle` ends (`order: 'post'`) or as it
+closes ends the owed run no more than on main: its pages keep the mark, and under watch one that is
+generated there starts a run no rebuild ends.
 
 After the writer, whether it succeeds or fails, the handoff is an ended run: `written` (the client
 app folder), and `renamed` (each URL id the build renamed to its bytes' id, a remote source's), with

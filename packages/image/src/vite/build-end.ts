@@ -20,12 +20,14 @@
  *
  * An app build that fails never reaches its last `buildApp`. If it is watched, its server leg starts
  * again: an end still owed runs then, before the rebuild. If that end fails, it says so
- * (`image_owed_end`) and the rebuild goes on: a page that still names the missing file fails it.
+ * (`image_owed_end`) and the rebuild goes on: a page that still names the missing file fails it. No
+ * hook tells a build that failed from one in which another plugin's `buildApp` still runs, so what it
+ * says holds of both; the second fails at its last `buildApp` too, with the same error.
  *
- * Each app build is its own: the hooks of one share the context Vite calls them with, and a server
- * leg is the one bundle whose `options` hook asked for it (a bundle another plugin builds with the
- * leg's plugins is none of it: the leg's hooks take themselves out of that one). So an app build may
- * start at any time, whatever the last one left, and no hook of one ends another.
+ * Each app build is its own: the hooks of one share the context Vite calls them with, and the hooks
+ * of one bundle the options the bundler hands them (./index.ts), so a bundle another plugin builds
+ * with the leg's plugins is a leg of its own, and no rebuild of it. So an app build may start at any
+ * time, whatever the last one left, and no hook of one ends another.
  *
  * Under watch one leg builds many times, and a build's hooks, up to its write's, all run before the
  * next build's. Its close may not: Vite does not wait for it, it may come while a later build
@@ -53,8 +55,8 @@ export interface ServerLeg {
 	start(): Promise<boolean>;
 	/** It was written: its end runs now, or is owed until the app build hooks reach their last. */
 	written(end: End): Promise<void>;
-	/** Its bundle closes (not under watch): an end that failed as it was written fails this too, with
-	 *  the same error. */
+	/** Its bundle closes: an end that failed as it was written fails this too, with the same error.
+	 *  Under watch, nothing. */
 	closed(): void;
 }
 
@@ -190,7 +192,7 @@ class Leg implements ServerLeg {
 
 	closed(): void {
 		const now = this.#life.now;
-		if (now.kind === 'failed') throw now.error;
+		if (now.kind === 'failed' && !this.#watched) throw now.error;
 	}
 }
 

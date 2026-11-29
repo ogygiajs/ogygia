@@ -9073,10 +9073,6 @@
 			"reason": "build only, once per app build: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/index.ts > listed",
-			"reason": "build only, once per server leg: one list flattened; test/build-end-hooks.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owes",
 			"reason": "build only, once per app build: reads one machine; test/build-end.test.ts runs it"
 		},

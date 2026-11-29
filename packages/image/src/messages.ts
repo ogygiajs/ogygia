@@ -460,13 +460,15 @@ export const IMAGE_WARNINGS = {
 	},
 	image_owed_end: {
 		text: (a: { reason: string }): string =>
-			`a build that failed had prerendered pages, and not all the images they name could be made: ${a.reason}`,
+			`a rebuild started before the build it follows had made the images its prerendered pages name, and not all of them could be made: ${a.reason}`,
 		details: (): string => prose`
-			On SvelteKit 3, under \`vite build --watch\`, a build can fail after it has prerendered pages
-			and before it has made the images they name. They are made before the next rebuild. One of
-			them, or a page that names it, failed for the reason given, besides the error that failed
-			the build. The pages of that build that still named images with no file are removed from the
-			build output, so that no rebuild publishes them. Mend both errors.
+			On SvelteKit 3, under \`vite build --watch\`, a build makes the images its prerendered pages
+			name after every plugin has run. If it failed before that, or another plugin still runs, and
+			a rebuild starts, they are made before the rebuild. One of them, or a page that names it,
+			failed for the reason given. If the build still goes on, it fails with the same error. The
+			pages of that build that still named images with no file are removed from the build output,
+			so that no rebuild publishes them. Mend that error, and the one that failed the build if
+			there was one.
 		`
 	},
 	image_pages_left: {

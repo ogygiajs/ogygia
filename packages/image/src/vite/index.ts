@@ -187,27 +187,17 @@ const LEG_OF_ENV: ReadonlyMap<string, LegKind> = new Map<string, LegKind>([
 	['serviceWorker', 'worker']
 ]);
 
-interface LegPlace {
-	kind: LegKind;
-	dir: string;
-	output: string;
+interface ServerBundle {
+	leg: ServerLeg;
+	run: OpenRun | null;
 }
 
-const LOADER = '@ogygia/image:load';
-const SERVER_LEG = '@ogygia/image:server-leg';
-
-function leg_of(ctx: unknown, c: ResolvedConfig): LegPlace {
+function leg_of(ctx: unknown, c: ResolvedConfig): { kind: LegKind; dir: string; output: string } {
 	const env = (ctx as LegContext | null)?.environment;
 	const by_config: LegKind = c.build.ssr ? 'server' : 'client';
 	const kind = env?.name ? (LEG_OF_ENV.get(env.name) ?? 'client') : by_config;
 	const dir = path.resolve(c.root, env?.config?.build?.outDir ?? c.build.outDir);
 	return { kind, dir, output: path.dirname(dir) };
-}
-
-type Listed = { name?: string } | null | undefined;
-
-function listed(plugins: unknown): Listed[] {
-	return [plugins].flat(Infinity) as Listed[];
 }
 
 function originals_of(paths: AppPaths | null): string {
@@ -293,7 +283,8 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	let config: ResolvedConfig | undefined;
 	let paths: AppPaths | null = null;
 	let handoff: BuildHandoff | null = null;
-	let started: OpenRun | null = null;
+	const bundles = new WeakMap<object, ServerBundle>();
+	let last: ServerBundle | null = null;
 	let preview = false;
 	const warmed = new Map<string, WarmSource>();
 	const cards = new Cards();
@@ -330,7 +321,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	});
 
 	const loader: VitePlugin = {
-		name: LOADER,
+		name: '@ogygia/image:load',
 		enforce: 'pre',
 		...(markdown ? { api: { [EXTENSION_API]: markdown } } : {}),
 		config: (_, env) => {
@@ -347,34 +338,39 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 				check_encoder(c.root, at, adapter, maker_of(encoders), opts.encoder !== undefined);
 			handoff = await handoff_for(build(), c.root, avif_effort);
 		},
-		async buildStart() {
+		// @why Rolldown hands every hook of one bundle one object of its options, in every rebuild too, and another bundle another, so a rebuild is told from a bundle built with the same plugins (test: packages/image/test/kit-build-races.test.ts › on Kit 3 under watch, a bundle another plugin builds with the server leg's own plugins is no rebuild of it: the first build adapts, and so does an edit)
+		async buildStart(input) {
 			if (!config || !build()) return;
 			const leg = leg_of(this, config);
 			if (leg.kind === 'worker') return;
 			const at = runtime_of(this);
 			check_encoder(config.root, at, adapter, maker_of(encoders), opts.encoder !== undefined);
-			if (leg.kind === 'server') {
-				check_platform(encoders, adapter, originals_of(paths), opts.remote?.hosts ?? []);
-				if (!stills)
-					warn('image_still_left_out', {
-						encoders: encoders.map((e) => `${e.name}()`).join(', ')
-					});
-			}
+			if (leg.kind !== 'server') return;
+			check_platform(encoders, adapter, originals_of(paths), opts.remote?.hosts ?? []);
+			if (!stills)
+				warn('image_still_left_out', {
+					encoders: encoders.map((e) => `${e.name}()`).join(', ')
+				});
+			const bundle = bundles.get(input) ?? { leg: end.leg(this.meta.watchMode), run: null };
+			bundles.set(input, bundle);
+			last = bundle;
+			const late = await bundle.leg.start();
+			if (late && bundle.run) drop_run(bundle.run);
+			const run = late ? late_run(handoff!) : await start_run(config.root, leg.output, avif_effort);
+			bundle.run = run;
+			handoff = run;
 		},
-		options(raw) {
-			if (!build()) return null;
-			const at = leg_of(this, config!);
-			if (at.kind !== 'server') return null;
-			const { watchMode } = this.meta;
-			const own = leg_hooks(end.leg(watchMode), at, watchMode);
-			const plugins = listed(raw.plugins);
-			const loader_at = plugins.findIndex((p) => p?.name === LOADER);
-			return { ...raw, plugins: plugins.toSpliced(loader_at + 1, 0, own) as VitePlugin[] };
+		renderStart(out, input) {
+			const bundle = bundles.get(input);
+			if (bundle) bundles.set(out, bundle);
+		},
+		options() {
+			if (server_build(this)) last = null;
 		},
 		buildApp: {
 			order: 'pre',
 			async handler() {
-				if (end.open(this) && started) drop_run(started);
+				if (end.open(this) && last?.run) drop_run(last.run);
 			}
 		},
 		configureServer(server) {
@@ -512,63 +508,48 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 				out = out.replace(REMOTE_LIST_RE, () => names);
 			}
 			return out === code ? null : { code: out, map: null };
+		},
+		writeBundle: {
+			order: 'post',
+			sequential: true,
+			async handler(out) {
+				if (!paths || !config || !server_build(this)) return;
+				last = bundles.get(out) ?? last;
+				if (!last?.run) return;
+				const { leg, run } = last;
+				const { watchMode } = this.meta;
+				const app = paths;
+				const dir = out.dir ? path.resolve(config.root, out.dir) : leg_of(this, config).dir;
+				cards.written(dir, (ref) => this.getFileName(ref));
+				const output = path.dirname(dir);
+				const prefixes = [app.assets, app.base];
+				await leg.written(async (names, late) => {
+					try {
+						await write_built(
+							run,
+							render_config(opts, app, true, widths, stills),
+							warmed.values(),
+							output,
+							remote ? (url, where) => remote.file(run.remote, url, where) : undefined,
+							(tail, id, fetch) =>
+								cards.draw(tail, id, build_card_images(output, prefixes, remote ? fetch : null)),
+							names,
+							late
+						);
+					} catch (error) {
+						if (watchMode) remove_marked(output, run.mark);
+						throw error;
+					}
+				});
+			}
+		},
+		closeBundle: {
+			order: 'pre',
+			sequential: true,
+			handler() {
+				if (server_build(this)) last?.leg.closed();
+			}
 		}
-	};
-
-	const leg_hooks = (leg: ServerLeg, at: LegPlace, watched: boolean): VitePlugin => {
-		let run: OpenRun | null = null;
-		return {
-			name: SERVER_LEG,
-			// @why Rolldown asks a bundle's plugins for their `options` before this one is among them, so this hook is called only for another bundle, built with the leg's plugins (test: packages/image/test/kit-build-races.test.ts › on Kit 3 under watch, a bundle another plugin builds with the server leg's own plugins is no rebuild of it: the first build adapts, and so does an edit)
-			options: {
-				order: 'pre',
-				handler: (raw) => ({
-					...raw,
-					plugins: listed(raw.plugins).filter((p) => p?.name !== SERVER_LEG) as VitePlugin[]
-				})
-			},
-			async buildStart() {
-				const late = await leg.start();
-				if (late && run) drop_run(run);
-				run = late ? late_run(handoff!) : await start_run(config!.root, at.output, avif_effort);
-				started = run;
-				handoff = run;
-			},
-			writeBundle: {
-				order: 'post',
-				sequential: true,
-				async handler(out) {
-					if (!run || !paths) return;
-					const own = run;
-					const app = paths;
-					const dir = out.dir ? path.resolve(config!.root, out.dir) : at.dir;
-					cards.written(dir, (ref) => this.getFileName(ref));
-					const output = path.dirname(dir);
-					const prefixes = [app.assets, app.base];
-					await leg.written(async (names, late) => {
-						try {
-							await write_built(
-								own,
-								render_config(opts, app, true, widths, stills),
-								warmed.values(),
-								output,
-								remote ? (url, where) => remote.file(own.remote, url, where) : undefined,
-								(tail, id, fetch) =>
-									cards.draw(tail, id, build_card_images(output, prefixes, remote ? fetch : null)),
-								names,
-								late
-							);
-						} catch (error) {
-							if (watched) remove_marked(output, own.mark);
-							throw error;
-						}
-					});
-				}
-			},
-			...(watched
-				? {}
-				: { closeBundle: { order: 'pre', sequential: true, handler: () => leg.closed() } })
-		};
 	};
 
 	const ender: VitePlugin = {

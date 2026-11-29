@@ -164,10 +164,11 @@ async function server_build(
 		}
 	} as unknown as ResolvedConfig);
 	const meta = { watchMode: false };
-	return (plugin.buildStart as (this: unknown) => unknown).call(
+	return (plugin.buildStart as (this: unknown, input: object) => unknown).call(
 		leg.environment === undefined
 			? { meta }
-			: { meta, environment: { name: leg.environment, config: { build: { outDir } } } }
+			: { meta, environment: { name: leg.environment, config: { build: { outDir } } } },
+		{}
 	);
 }
 
