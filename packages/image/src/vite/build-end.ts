@@ -41,7 +41,7 @@
  * @packageDocumentation
  */
 import type { Worker } from 'node:worker_threads';
-import { lock, machine, scope } from '@ogygia/machine';
+import { lock, machine, scope, type Scope } from '@ogygia/machine';
 import { OgygiaError } from '../messages.ts';
 
 /** What an app build's ends named their files by, for a later rebuild to find them: the source id in
@@ -115,13 +115,21 @@ const HOOKS = machine<HookStates>()({
 });
 
 class Workers {
-	readonly #scope = scope();
+	static readonly #open = new Set<Workers>();
+	static #listening: Scope | null = null;
+
 	readonly #alive = new Set<Worker>();
 
 	constructor() {
-		this.#scope.on(process, 'worker', (worker: Worker) => {
-			this.#alive.add(worker);
-			worker.once('exit', () => this.#alive.delete(worker));
+		Workers.#open.add(this);
+		if (Workers.#listening) return;
+		Workers.#listening = scope();
+		Workers.#listening.on(process, 'worker', (worker: Worker) => {
+			const open = [...Workers.#open];
+			for (const own of open) own.#alive.add(worker);
+			worker.once('exit', () => {
+				for (const own of open) own.#alive.delete(worker);
+			});
 		});
 	}
 
@@ -130,7 +138,10 @@ class Workers {
 	}
 
 	close(): void {
-		this.#scope.close();
+		Workers.#open.delete(this);
+		if (Workers.#open.size > 0) return;
+		Workers.#listening?.close();
+		Workers.#listening = null;
 	}
 }
 

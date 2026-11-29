@@ -399,9 +399,12 @@ test("an app build started while another's prerender runs is refused at its star
 	await app.bundle(false).built();
 	const env = process.env[BUILD_ENV];
 	const prerender = app.prerenderer();
-	const second = app.build();
-	await expect(second.open()).rejects.toThrow(RUNNING);
-	expect(process.env[BUILD_ENV]).toBe(env);
+	const running = await worker();
+	const opened = await state(app.build().open());
+	const left = process.env[BUILD_ENV];
+	await running.terminate();
+	expect(opened).toMatch(RUNNING);
+	expect(left).toBe(env);
 	prerender();
 	await first.close();
 	expect(app.html()).toBe(UNMARKED);

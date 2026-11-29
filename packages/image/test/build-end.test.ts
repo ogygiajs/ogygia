@@ -373,17 +373,27 @@ test("another environment's bundle holds up the next app build until it closes, 
 	expect(end.open({})).toBe(true);
 });
 
-test('the process listens for workers only while an app build runs', async () => {
+test('the process listens for workers once, however many app builds run, and only while one does', async () => {
+	vi.resetModules();
+	const { BuildEnd: Own } = (await import('../src/vite/build-end.ts')) as {
+		BuildEnd: typeof BuildEnd;
+	};
 	const listeners = process.listenerCount('worker');
-	const end = new BuildEnd();
-	for (let i = 0; i < 3; i++) {
-		end.open({});
-		expect(process.listenerCount('worker')).toBe(listeners + 1);
+	for (let round = 0; round < 2; round++) {
+		const running = [];
+		for (let i = 0; i < 12; i++) {
+			const end = new Own();
+			end.open({});
+			running.push({ end, ...(await owing(end, noted([], 'end'), false)) });
+			expect(process.listenerCount('worker')).toBe(listeners + 1);
+		}
+		for (const { end, app } of running) {
+			expect(process.listenerCount('worker')).toBe(listeners + 1);
+			await end.close(app);
+			end.over(app);
+		}
+		expect(process.listenerCount('worker')).toBe(listeners);
 	}
-	const { app } = await owing(end, noted([], 'end'), false);
-	await end.close(app);
-	end.over(app);
-	expect(process.listenerCount('worker')).toBe(listeners);
 });
 
 test('two ends with no app build hook (two vite.build()s on one plugin, one after the other) each run', async () => {
