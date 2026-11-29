@@ -50,7 +50,7 @@ import { card_shown_id } from '../card.ts';
 import { DEFAULT_AVIF_EFFORT, type RenderConfig } from '../config.ts';
 import type { ImageDescriptor } from '../descriptor.ts';
 import { lay_out, preset_request } from '../layout.ts';
-import { OgygiaError } from '../messages.ts';
+import { OgygiaError, warn } from '../messages.ts';
 import { pixels } from './encoder.ts';
 import {
 	BUILT_DIR,
@@ -187,13 +187,10 @@ export function drop_run(run: OpenRun): void {
 	leave_handoff({ kind: 'served', store, root, avif_effort, remote });
 }
 
-/** The run of a server leg whose end is late (a Kit 3 watch rebuild), in no environment and with no
- *  folder: its prerender comes after its end, so nothing notes a file or needs a mark before, and an
- *  adapter that still runs keeps the handoff the last end left. */
-export function late_run(): OpenRun {
-	const held = build_handoff();
-	if (!held) throw new OgygiaError('image_build_ended');
-	const { store, root, avif_effort, remote } = held;
+/** The run of a server leg whose end is late (a Kit 3 watch rebuild), from the handoff its plugin
+ *  holds, in no environment and with no folder: its prerender comes after its end, so nothing notes a
+ *  file or needs a mark before, and an adapter that still runs keeps the handoff the last end left. */
+export function late_run({ store, root, avif_effort, remote }: BuildHandoff): OpenRun {
 	const minted = path.join(cache_dir(), 'runs', random.uuid(), 'minted.txt');
 	return { kind: 'open', store, root, avif_effort, remote, minted, mark: '' };
 }
@@ -586,13 +583,18 @@ function* files_of(dir: string): Generator<string> {
 }
 
 /** Deletes every regular file of `output`'s prerendered folder that holds `mark` (one run's own),
- *  and follows no link: not the folder itself, nor one in it. */
+ *  and follows no link: not the folder itself, nor one in it. It comes as a build fails, whose own
+ *  error must stay the one said: if a file cannot be deleted, it warns and stops there. */
 export function remove_marked(output: string, mark: string): void {
 	const dir = path.join(output, 'prerendered');
 	if (!MARK_RE.test(mark) || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
 	const label = Buffer.from(mark.slice(2));
-	for (const file of files_of(dir))
-		if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
+	try {
+		for (const file of files_of(dir))
+			if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
+	} catch (error) {
+		warn('image_pages_left', { reason: (error as Error).message });
+	}
 }
 
 /** The server build's end: write every file the build makes (`warmed`, and the prerender's notes)

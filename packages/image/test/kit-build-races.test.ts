@@ -1,5 +1,6 @@
-// Real builds of the fixture app on Kit 2 and Kit 3 with another plugin that fails or is slow in a
-// build hook, where Vite awaits nothing (a watch's `closeBundle`) and where two things fail at once.
+// Real builds of the fixture app on Kit 2 and Kit 3 beside another plugin: one that is slow in a build
+// hook, where Vite awaits nothing (a watch's `closeBundle`), one that forgives another's failed write,
+// and one that builds a bundle of its own with the server leg's plugins.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -18,12 +19,10 @@ const test = vitest_test.skipIf(!BROWSERS.split(',').includes('chromium'));
 const BUILD_MS = 240_000;
 const STEP_MS = 60_000;
 const BUILDER = fileURLToPath(new URL('./kit3-builder.ts', import.meta.url));
-const ENDED = 'image_build_ended';
 const OWED = '/e/image_owed_end';
 const GONE = '/e/image_unsettled';
 
-// What the other plugin does, read at each hook from `faults.json`: how long its hook takes, and
-// whether it fails.
+// How long the other plugin's hook takes, read at each from `faults.json`.
 const FAULTS = dedent`
 	const faults = () => JSON.parse(fs.readFileSync('faults.json', 'utf8'));
 	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms ?? 0));
@@ -47,7 +46,6 @@ const FAULTS = dedent`
 			if (this.environment.name !== 'ssr' || order !== 'post') return;
 			console.log('write ' + ++writes + ' starts');
 			await sleep(faults().write);
-			if (faults().fail) throw new Error('the other plugin failed');
 		}
 	});
 
@@ -150,7 +148,6 @@ interface Faults {
 	close?: number;
 	write?: number;
 	render?: number;
-	fail?: boolean;
 }
 
 let app = '';
@@ -283,7 +280,7 @@ async function edited_while_closing(w: Kit3Watch, close: number, render: number)
 	await seen(w, 'render starts');
 	expect(w.log).not.toContain('close 2 over');
 	await seen(w, 'close 2 over');
-	await seen(w, () => w.log.includes('close 3 over') || w.log.includes(ENDED));
+	await seen(w, 'close 3 over');
 	await settled();
 }
 
@@ -293,7 +290,6 @@ test(
 		made(2);
 		const w = started();
 		await edited_while_closing(w, 5000, 4500);
-		expect(w.log).not.toContain(ENDED);
 		expect(published('two')).toBe(true);
 		expect(marked('build')).toEqual([]);
 		fault({});
@@ -317,7 +313,6 @@ test(
 		made(2);
 		const w = started([BUILDER]);
 		await edited_while_closing(w, 7000, 6000);
-		expect(w.log).not.toContain(ENDED);
 		expect(published('two')).toBe(true);
 		expect(marked('build')).toEqual([]);
 	},
@@ -337,10 +332,8 @@ test(
 		await seen(w, () => count(w, ' starts') > closes);
 		fault({ write: 9000 });
 		edit('mended');
-		await seen(w, () => published('mended') || w.log.includes(ENDED));
+		await seen(w, () => published('mended'));
 		await settled();
-		expect(w.log).not.toContain(ENDED);
-		expect(published('mended')).toBe(true);
 		expect(marked('build')).toEqual([]);
 	},
 	BUILD_MS
@@ -365,9 +358,8 @@ test(
 		await seen(w, 'write 3 starts');
 		expect(w.log).not.toContain('close 2 over');
 		await seen(w, 'close 2 over');
-		await seen(w, () => published('mended') || w.log.includes(ENDED));
+		await seen(w, () => published('mended'));
 		await settled();
-		expect(w.log).not.toContain(ENDED);
 		expect(marked('build')).toEqual([]);
 	},
 	BUILD_MS
@@ -395,27 +387,6 @@ test(
 		expect(count(w, GONE)).toBe(said);
 		expect(w.log).not.toContain(OWED);
 		expect(marked('build')).toEqual([]);
-	},
-	BUILD_MS
-);
-
-test(
-	"on Kit 2 under watch, a build another plugin's writeBundle fails after the prerender leaves no marked page, and a rebuild that fails to compile publishes none",
-	async () => {
-		made(2);
-		const w = started();
-		await seen(w, 'close 1 over');
-		await settled();
-		fault({ fail: true });
-		edit('failed');
-		await seen(w, 'the other plugin failed');
-		await settled();
-		expect(marked('.svelte-kit/output/prerendered')).toEqual([]);
-		break_page();
-		await seen(w, 'close 2 over');
-		await settled();
-		expect(marked('build')).toEqual([]);
-		expect(w.log).not.toContain(OWED);
 	},
 	BUILD_MS
 );
@@ -468,30 +439,14 @@ test(
 );
 
 test(
-	"on Kit 2, a build whose image cannot be made after another plugin's writeBundle failed says both failures, and the adapter does not run",
+	'on Kit 2, a build whose image cannot be made says so, and the adapter does not run',
 	async () => {
 		made(2);
 		gone_page();
-		fault({ fail: true });
 		const { log, code } = await built();
 		expect(code).not.toBe(0);
-		expect(log).toContain('the other plugin failed');
 		expect(log).toContain(GONE);
 		expect(fs.existsSync(path.join(app, 'build'))).toBe(false);
-	},
-	BUILD_MS
-);
-
-test(
-	"on Kit 2, a build another plugin's writeBundle failed whose images are all made fails with that error and leaves no marked page",
-	async () => {
-		made(2);
-		fault({ fail: true });
-		const { log, code } = await built();
-		expect(code).not.toBe(0);
-		expect(log).toContain('the other plugin failed');
-		expect(marked('build')).toEqual([]);
-		expect(marked('.svelte-kit/output/prerendered')).toEqual([]);
 	},
 	BUILD_MS
 );

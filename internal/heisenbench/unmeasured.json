@@ -9053,12 +9053,12 @@
 			"reason": "build only, once per app build: one machine move; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
 		},
 		{
-			"id": "packages/image/src/messages.ts > IMAGE_ERRORS > image_build_ended > text",
-			"reason": "a message's one line for its build error: constant text, printed once when a build stops"
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
+			"reason": "a message's one line for its warning: one template, printed when a watched build's marked page could not be removed; test/build-end-hooks.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/messages.ts > IMAGE_ERRORS > image_build_ended > details",
-			"reason": "a message's prose for its docs page and build error: constant text, printed once when a build stops"
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > details",
+			"reason": "a message's prose for its docs page: constant text"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > text",
@@ -9073,24 +9073,8 @@
 			"reason": "build only, once per app build: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > broke",
-			"reason": "build only, once per build another plugin's writeBundle failed: reads one machine; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > broke > alone:0~c94cf8",
-			"reason": "build only, once per build another plugin's writeBundle failed: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > Leg > broke",
-			"reason": "build only, once per build another plugin's writeBundle failed: one machine move; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/index.ts > with_heard_write",
-			"reason": "build only, once per plugin of a server leg: one object copy; test/build-end-hooks.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/index.ts > with_heard_write > heard",
-			"reason": "build only, once per plugin's writeBundle of a server leg: one await around it; test/build-end-hooks.test.ts runs it"
+			"id": "packages/image/src/vite/index.ts > listed",
+			"reason": "build only, once per server leg: one list flattened; test/build-end-hooks.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owes",
@@ -9107,14 +9091,6 @@
 		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted > alone:0~5b6dcd",
 			"reason": "build only, once per watch rebuild: the owed end, if any (measured in its own files, write_built); test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > Leg > made",
-			"reason": "build only, once per server leg made: one machine move; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > say_failed",
-			"reason": "build only, once per watched build whose end failed: one warning; test/build-end.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > written",

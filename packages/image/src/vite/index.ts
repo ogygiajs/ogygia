@@ -194,6 +194,7 @@ interface LegPlace {
 }
 
 const LOADER = '@ogygia/image:load';
+const SERVER_LEG = '@ogygia/image:server-leg';
 
 function leg_of(ctx: unknown, c: ResolvedConfig): LegPlace {
 	const env = (ctx as LegContext | null)?.environment;
@@ -203,22 +204,10 @@ function leg_of(ctx: unknown, c: ResolvedConfig): LegPlace {
 	return { kind, dir, output: path.dirname(dir) };
 }
 
-function with_heard_write(plugin: VitePlugin, leg: ServerLeg): VitePlugin {
-	const hook = plugin.writeBundle;
-	if (!hook) return plugin;
-	const run = typeof hook === 'function' ? hook : hook.handler;
-	const heard: typeof run = async function (...args) {
-		try {
-			await run.apply(this, args);
-		} catch (error) {
-			await leg.broke(error);
-			throw error;
-		}
-	};
-	const copy: VitePlugin = Object.create(Object.getPrototypeOf(plugin) as object | null);
-	return Object.assign(copy, plugin, {
-		writeBundle: typeof hook === 'function' ? heard : { ...hook, handler: heard }
-	});
+type Listed = { name?: string } | null | undefined;
+
+function listed(plugins: unknown): Listed[] {
+	return [plugins].flat(Infinity) as Listed[];
 }
 
 function originals_of(paths: AppPaths | null): string {
@@ -377,15 +366,10 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			const at = leg_of(this, config!);
 			if (at.kind !== 'server') return null;
 			const { watchMode } = this.meta;
-			const leg = end.leg(watchMode);
-			const own = leg_hooks(leg, at, watchMode);
-			const plugins = raw.plugins as readonly (VitePlugin | null)[];
-			return {
-				...raw,
-				plugins: plugins.flatMap((p) =>
-					p?.name === LOADER ? [p, own] : [p && with_heard_write(p, leg)]
-				)
-			};
+			const own = leg_hooks(end.leg(watchMode), at, watchMode);
+			const plugins = listed(raw.plugins);
+			const loader_at = plugins.findIndex((p) => p?.name === LOADER);
+			return { ...raw, plugins: plugins.toSpliced(loader_at + 1, 0, own) as VitePlugin[] };
 		},
 		buildApp: {
 			order: 'pre',
@@ -534,17 +518,26 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	const leg_hooks = (leg: ServerLeg, at: LegPlace, watched: boolean): VitePlugin => {
 		let run: OpenRun | null = null;
 		return {
-			name: '@ogygia/image:server-leg',
+			name: SERVER_LEG,
+			// @why Rolldown asks a bundle's plugins for their `options` before this one is among them, so this hook is called only for another bundle, built with the leg's plugins (test: packages/image/test/kit-build-races.test.ts › on Kit 3 under watch, a bundle another plugin builds with the server leg's own plugins is no rebuild of it: the first build adapts, and so does an edit)
+			options: {
+				order: 'pre',
+				handler: (raw) => ({
+					...raw,
+					plugins: listed(raw.plugins).filter((p) => p?.name !== SERVER_LEG) as VitePlugin[]
+				})
+			},
 			async buildStart() {
 				const late = await leg.start();
 				if (late && run) drop_run(run);
-				run = late ? late_run() : await start_run(config!.root, at.output, avif_effort);
+				run = late ? late_run(handoff!) : await start_run(config!.root, at.output, avif_effort);
 				started = run;
 				handoff = run;
 			},
-			generateBundle: {
+			writeBundle: {
 				order: 'post',
-				handler(out) {
+				sequential: true,
+				async handler(out) {
 					if (!run || !paths) return;
 					const own = run;
 					const app = paths;
@@ -552,7 +545,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 					cards.written(dir, (ref) => this.getFileName(ref));
 					const output = path.dirname(dir);
 					const prefixes = [app.assets, app.base];
-					leg.made(async (names, late) => {
+					await leg.written(async (names, late) => {
 						try {
 							await write_built(
 								own,
@@ -570,13 +563,6 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 							throw error;
 						}
 					});
-				}
-			},
-			writeBundle: {
-				order: 'post',
-				sequential: true,
-				async handler() {
-					if (paths) await leg.written();
 				}
 			},
 			...(watched

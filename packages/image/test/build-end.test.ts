@@ -6,9 +6,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { BuildEnd, type End, type ServerLeg } from '../src/vite/build-end.ts';
 
-const ENDED = { code: 'image_build_ended' };
-const OTHER = new Error('the other plugin failed');
-
 let said: string[] = [];
 
 beforeEach(() => {
@@ -48,11 +45,7 @@ function failing(named: Record<string, string> = {}): End {
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
-/** The leg's code is made and written: its end runs, or is owed. */
-async function written(leg: ServerLeg, end: End): Promise<void> {
-	leg.made(end);
-	await leg.written();
-}
+const written = (leg: ServerLeg, end: End): Promise<void> => leg.written(end);
 
 async function built(leg: ServerLeg, end: End): Promise<void> {
 	await leg.start();
@@ -342,109 +335,68 @@ test("an app build's last hook runs its own end, never a newer one's", async () 
 	expect(ran).toEqual(['first', 'next']);
 });
 
-test('a last hook of an app build that never started fails with a code, with no app build hook running too', async () => {
+test('a last hook called with a context no first hook had ends the app build that started last; with none started, it ends nothing', async () => {
 	const end = new BuildEnd();
-	await expect(end.close({})).rejects.toMatchObject(ENDED);
-	end.open({});
-	await expect(end.close({})).rejects.toMatchObject(ENDED);
+	const ran: string[] = [];
+	await end.close({});
+	await owing(end, noted(ran, 'end'), false);
+	await end.close({});
+	await end.close({});
+	expect(ran).toEqual(['end']);
 });
 
-test('a leg written with no end due fails with a code', async () => {
-	const leg = new BuildEnd().leg(false);
-	await leg.start();
-	await expect(leg.written()).rejects.toMatchObject(ENDED);
-});
-
-for (const watched of [false, true]) {
-	const kind = watched ? 'watched' : 'not watched';
-
-	test(`a leg whose write another plugin fails ends then, once, and its close fails with nothing (${kind})`, async () => {
-		const end = new BuildEnd();
+for (const watched of [false, true])
+	test(`a leg that closes unwritten ends nothing, and fails nothing: its own write ends it (${watched ? 'watched' : 'not watched'})`, async () => {
 		const ran: string[] = [];
-		await outside(end);
-		const leg = end.leg(watched);
+		const leg = new BuildEnd().leg(watched);
 		await leg.start();
-		leg.made(noted(ran, 'end'));
-		await leg.broke(OTHER);
-		await leg.broke(OTHER);
+		leg.closed();
+		expect(ran).toEqual([]);
+		await leg.written(noted(ran, 'end'));
 		leg.closed();
 		expect(ran).toEqual(['end']);
 		expect(said).toEqual([]);
 	});
 
-	test(`a leg whose write another plugin fails, and whose end fails too, says its own failure once, and its close fails with the other plugin's (${kind})`, async () => {
-		const leg = new BuildEnd().leg(watched);
-		await leg.start();
-		leg.made(failing());
-		await leg.broke(OTHER);
-		expect(said).toHaveLength(1);
-		expect(said[0]).toMatch(/a file was not made[\s\S]*\/e\/image_owed_end/);
-		expect(() => leg.closed()).toThrow(OTHER);
-	});
-
-	test(`a leg whose write another plugin fails before its code is made ends nothing (${kind})`, async () => {
-		const leg = new BuildEnd().leg(watched);
-		await leg.start();
-		await leg.broke(OTHER);
-		leg.closed();
-		expect(said).toEqual([]);
-	});
-
-	test(`a leg an app build hook built (Kit 3) whose write another plugin fails ends nothing, at its last buildApp neither (${kind})`, async () => {
-		const end = new BuildEnd();
-		const app = {};
-		const ran: string[] = [];
-		end.open(app);
-		const leg = end.leg(watched);
-		await leg.start();
-		leg.made(noted(ran, 'end'));
-		await leg.broke(OTHER);
-		leg.closed();
-		await end.close(app);
-		expect(ran).toEqual([]);
-	});
-
-	test(`a leg that closes as its end is due, or with none, ends nothing: its own write does (${kind})`, async () => {
-		const ran: string[] = [];
-		const leg = new BuildEnd().leg(watched);
-		await leg.start();
-		leg.closed();
-		leg.made(noted(ran, 'end'));
-		leg.closed();
-		expect(ran).toEqual([]);
-		await leg.written();
-		leg.closed();
-		expect(ran).toEqual(['end']);
-		expect(said).toEqual([]);
-	});
-}
-
-test('an end another plugin makes run waits for the one that runs, never beside it', async () => {
+test('an end of one leg waits for the one that runs in another of its app build, never beside it', async () => {
 	const ran: string[] = [];
 	const end = new BuildEnd();
 	const first = held(ran, 'first');
 	const leg = end.leg(false);
 	await leg.start();
-	const going = written(leg, first.end);
+	const going = leg.written(first.end);
 	const other = end.leg(false);
 	await other.start();
-	other.made(noted(ran, 'second'));
-	const broke = other.broke(OTHER);
-	expect(await state(broke)).toBe('pending');
+	const second = other.written(noted(ran, 'second'));
+	expect(await state(second)).toBe('pending');
 	first.release();
 	await going;
-	await broke;
+	await second;
 	expect(ran).toEqual(['first starts', 'first ends', 'second']);
+});
+
+test('when Vite builds and watches the legs (Kit 2), a rebuild after one whose end failed ends as its server leg is written, not late', async () => {
+	const ran: string[] = [];
+	const leg = new BuildEnd().leg(true);
+	await leg.start();
+	await expect(leg.written(failing())).rejects.toThrow('a file was not made');
+	for (const name of ['failed', 'rebuild']) {
+		expect(await leg.start()).toBe(false);
+		const written = leg.written(name === 'failed' ? failing() : noted(ran, name));
+		if (name === 'failed') await expect(written).rejects.toThrow('a file was not made');
+		else await written;
+	}
+	expect(ran).toEqual(['rebuild']);
 });
 
 test("an end that failed fails its bundle's close, each time, so that Kit 2's adapter never runs, and a later one that passes does not", async () => {
 	const leg = new BuildEnd().leg(false);
 	const ran: string[] = [];
 	await leg.start();
-	await expect(written(leg, failing())).rejects.toThrow('a file was not made');
+	await expect(leg.written(failing())).rejects.toThrow('a file was not made');
 	expect(() => leg.closed()).toThrow('a file was not made');
 	expect(() => leg.closed()).toThrow('a file was not made');
-	await written(leg, noted(ran, 'second output'));
+	await leg.written(noted(ran, 'second output'));
 	leg.closed();
 	expect(ran).toEqual(['second output']);
 	expect(said).toEqual([]);

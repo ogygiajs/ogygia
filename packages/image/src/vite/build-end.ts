@@ -5,11 +5,10 @@
  * Where it falls depends on who builds the legs (each bundler environment's build):
  * - Vite, after every app build hook (`buildApp`) has run, or a single `vite.build()`: Kit 2
  *   prerenders inside its server leg's `writeBundle` and adapts in its `closeBundle`, so the end is
- *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's. Another plugin's
- *   `writeBundle` that fails first keeps it from running, so the end runs as that one fails: it says
- *   its own failure (`image_owed_end`), and the other plugin's error goes on. Vite closes the bundle
- *   all the same, so an end that failed fails the close too, before Kit's, with the error the write
- *   failed with: the adapter never runs, and no error is lost;
+ *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's. Vite closes the bundle
+ *   however its write ended, so an end that failed fails the close too, before Kit's, with the same
+ *   error: the adapter never runs. Another plugin's `writeBundle` that fails first keeps the end from
+ *   running, and this plugin does not hear of it;
  * - an app build hook: Kit 3 builds every leg and prerenders inside its own `buildApp`, then adapts
  *   in a later one (`order: 'post'`, listed after this plugin), so the end is owed until this
  *   plugin's last `buildApp` before that one, which runs between the two;
@@ -24,18 +23,19 @@
  * (`image_owed_end`) and the rebuild goes on: a page that still names the missing file fails it.
  *
  * Each app build is its own: the hooks of one share the context Vite calls them with, and a server
- * leg is the one bundle whose `options` hook asked for it. So an app build may start at any time,
- * whatever the last one left, and no hook of one ends another.
+ * leg is the one bundle whose `options` hook asked for it (a bundle another plugin builds with the
+ * leg's plugins is none of it: the leg's hooks take themselves out of that one). So an app build may
+ * start at any time, whatever the last one left, and no hook of one ends another.
  *
  * Under watch one leg builds many times, and a build's hooks, up to its write's, all run before the
  * next build's. Its close may not: Vite does not wait for it, it may come while a later build
- * prerenders, and nothing in it says which build it is of. So an end is due only between its own
- * build's code and that build's write, passed or failed, and under watch no close has a part in it.
+ * prerenders, and nothing in it says which build it is of. So under watch no close has a part in an
+ * end.
  *
  * @packageDocumentation
  */
 import { lock, machine } from '@ogygia/machine';
-import { OgygiaError, warn } from '../messages.ts';
+import { warn } from '../messages.ts';
 
 /** What an app build's ends named their files by, for a later rebuild to find them: the source id in
  *  place of the one a page names (a remote image's bytes', a card's shown images'), by that one
@@ -51,15 +51,10 @@ export type End = (names: Names, late: boolean) => Promise<void>;
 export interface ServerLeg {
 	/** It starts (and again for each rebuild, under watch). True: its end runs late. */
 	start(): Promise<boolean>;
-	/** Its code is made, not written yet: its end is due. */
-	made(end: End): void;
 	/** It was written: its end runs now, or is owed until the app build hooks reach their last. */
-	written(): Promise<void>;
-	/** Another plugin failed its write, with `error`: if this plugin's write has not come and the leg
-	 *  prerendered as it was written (Kit 2), its end runs now, and says it if it fails. */
-	broke(error: unknown): Promise<void>;
-	/** Its bundle closes (not under watch): an end that failed fails this too, with what its write
-	 *  failed with. */
+	written(end: End): Promise<void>;
+	/** Its bundle closes (not under watch): an end that failed as it was written fails this too, with
+	 *  the same error. */
 	closed(): void;
 }
 
@@ -81,10 +76,6 @@ const END_STEPS = {
 
 const END = machine<EndStates>()({ name: 'image build end', initial: 'outside', steps: END_STEPS });
 
-function say_failed(error: unknown): void {
-	warn('image_owed_end', { reason: (error as Error).message });
-}
-
 class AppBuild {
 	readonly #life = END.create();
 	readonly #turn = lock();
@@ -104,7 +95,7 @@ class AppBuild {
 		this.#life.move('inside', 'ended', { failed: null });
 		await this.#alone(async () => {
 			const failed = await this.#end_owed();
-			if (failed) say_failed(failed.error);
+			if (failed) warn('image_owed_end', { reason: (failed.error as Error).message });
 		});
 		return true;
 	}
@@ -113,10 +104,6 @@ class AppBuild {
 		if (this.#life.move('inside', 'waiting', { end })) return;
 		if (this.#life.move('waiting', 'waiting', { end })) return;
 		await this.#alone(() => this.#make(end, late));
-	}
-
-	async broke(end: End): Promise<void> {
-		if (this.#life.now.kind === 'outside') await this.#alone(() => this.#make(end, false));
 	}
 
 	async close(): Promise<void> {
@@ -157,27 +144,26 @@ class AppBuild {
 	}
 }
 
-type LegStates = { new: {}; started: {}; rebuilding: { late: boolean } };
+type LegStates = {
+	new: {};
+	started: {};
+	failed: { error: unknown };
+	rebuilding: { late: boolean };
+};
 
 const LEG_STEPS = {
 	new: ['started'],
-	started: ['rebuilding'],
+	started: ['failed', 'rebuilding'],
+	failed: ['started', 'rebuilding'],
 	rebuilding: ['rebuilding']
 } as const;
 
 const LEG = machine<LegStates>()({ name: 'image server leg', initial: 'new', steps: LEG_STEPS });
 
-type DueStates = { none: {}; due: { end: End }; failed: { error: unknown } };
-
-const DUE_STEPS = { none: ['due'], due: ['due', 'none', 'failed'], failed: ['due'] } as const;
-
-const DUE = machine<DueStates>()({ name: 'image end due', initial: 'none', steps: DUE_STEPS });
-
 class Leg implements ServerLeg {
 	readonly #build: AppBuild;
 	readonly #watched: boolean;
 	readonly #life = LEG.create();
-	readonly #due = DUE.create();
 
 	constructor(build: AppBuild, watched: boolean) {
 		this.#build = build;
@@ -191,39 +177,20 @@ class Leg implements ServerLeg {
 		return late;
 	}
 
-	made(end: End): void {
-		this.#due.go('due', { end });
-	}
-
-	async written(): Promise<void> {
-		const due = this.#due.now;
-		if (due.kind !== 'due') throw new OgygiaError('image_build_ended');
-		const life = this.#life.now;
+	async written(end: End): Promise<void> {
+		const now = this.#life.now;
 		try {
-			await this.#build.written(due.end, life.kind === 'rebuilding' && life.late);
-			this.#due.go('none');
+			await this.#build.written(end, now.kind === 'rebuilding' && now.late);
+			this.#life.move('failed', 'started');
 		} catch (error) {
-			this.#due.go('failed', { error });
+			this.#life.move('started', 'failed', { error });
 			throw error;
 		}
 	}
 
-	async broke(error: unknown): Promise<void> {
-		const due = this.#due.now;
-		if (due.kind !== 'due') return;
-		try {
-			await this.#build.broke(due.end);
-			this.#due.go('none');
-			// oxlint-disable-next-line ogygia/no-silent-failures -- say_failed reports it, and the write that failed goes on with its own error
-		} catch (failed) {
-			say_failed(failed);
-			this.#due.go('failed', { error });
-		}
-	}
-
 	closed(): void {
-		const due = this.#due.now;
-		if (due.kind === 'failed') throw due.error;
+		const now = this.#life.now;
+		if (now.kind === 'failed') throw now.error;
 	}
 }
 
@@ -247,11 +214,10 @@ export class BuildEnd {
 		return new Leg(this.#build, watched);
 	}
 
-	/** The app build hooks called with `app` reach this plugin's last one before the adapter: an end
-	 *  that build owes runs now, and one that failed fails it. */
-	async close(app: object): Promise<void> {
-		const build = this.#builds.get(app);
-		if (!build) throw new OgygiaError('image_build_ended');
-		await build.close();
+	/** The app build hooks called with `app` (the app build that started last, if a tool calls its hooks
+	 *  with contexts of their own) reach this plugin's last one before the adapter: an end that build
+	 *  owes runs now, and one that failed fails it. */
+	close(app: object): Promise<void> {
+		return (this.#builds.get(app) ?? this.#build).close();
 	}
 }

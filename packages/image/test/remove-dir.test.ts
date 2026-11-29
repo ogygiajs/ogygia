@@ -100,6 +100,7 @@ test('no file of the package deletes a folder another way, but for a path writte
 		'e2e/image.spec.ts: added',
 		'e2e/image.spec.ts: path.join(app, again)',
 		'e2e/app-kit3/vite.config.ts: PAGES',
+		'test/kit3-app.ts: PAGES',
 		'test/markdown-cache-key.test.ts: copies',
 		'test/remove-dir.ts: at'
 	];
@@ -108,10 +109,10 @@ test('no file of the package deletes a folder another way, but for a path writte
 		for (const rel of sources(dir)) {
 			if (rel === 'test/remove-dir.test.ts') continue;
 			const code = fs.readFileSync(path.join(PACKAGE, rel), 'utf8');
-			for (const [, at] of code.matchAll(
-				/\b(?:rmSync|rmdirSync|promises\.(?:rm|rmdir))\((.*?), \{/g
+			for (const [, at, rimrafed] of code.matchAll(
+				/\b(?:rmSync|rmdirSync|promises\.(?:rm|rmdir))\((.*?), \{|\brimraf(?:Sync)?\((.*?)\)/g
 			))
-				found.push(`${rel}: ${at}`);
+				found.push(`${rel}: ${at ?? rimrafed}`);
 		}
 	expect(found.sort()).toEqual([...WRITTEN].sort());
 });

@@ -178,17 +178,16 @@ for (const mark of ['', '//', '//a', '//.ogygia.invalid', `${MARK}/x`, `x${MARK}
 		remove_dir(out);
 	});
 
-test("a late run is in no environment, has no mark and no folder, and is the held run's in all else; with no run held there is none", async () => {
+test("a late run is in no environment, has no mark and no folder, and is the held run's in all else", async () => {
 	const held = await open_run();
 	const env = process.env.__OGYGIA_IMAGE_BUILD;
-	const late = late_run();
+	const late = late_run(held);
 	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
 	expect(late).toEqual({ ...held, mark: '', minted: late.minted });
 	expect(late.minted).not.toBe(held.minted);
 	expect(path.dirname(path.dirname(late.minted))).toBe(path.dirname(path.dirname(held.minted)));
 	expect(fs.existsSync(path.dirname(late.minted))).toBe(false);
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	expect(() => late_run()).toThrow(/\/e\/image_build_ended/);
 	remove_dir(path.dirname(held.minted));
 });
 

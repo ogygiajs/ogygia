@@ -106,17 +106,6 @@ export const IMAGE_ERRORS = {
 			URL; encode it in the browser, not in the page.
 		`
 	},
-	image_build_ended: {
-		text: (): string =>
-			"a build hook ran for a build whose first hook never ran, so the pages' image files cannot be made.",
-		details: (): string => prose`
-			Each server build starts a run (the notes of the images its prerendered pages name) and ends
-			it once, making those files and the warmed ones. This hook came from a build that started no
-			run, so the files would be missing or be another build's. The build stops rather than publish
-			pages without them. It is a bug in \`@ogygia/image\` or in a tool that runs the build's hooks
-			out of order: please report it.
-		`
-	},
 	image_watch_rebuild: {
 		text: (a: { url: string }): string => prose`
 			${a.url}: a page prerendered by a \`vite build --watch\` rebuild names an image file the
@@ -473,13 +462,23 @@ export const IMAGE_WARNINGS = {
 		text: (a: { reason: string }): string =>
 			`a build that failed had prerendered pages, and not all the images they name could be made: ${a.reason}`,
 		details: (): string => prose`
-			A build can fail after it has prerendered pages and before it has made the images they
-			name. They are made all the same: on SvelteKit 2 as that build fails, and on SvelteKit 3,
-			under \`vite build --watch\`, before the next rebuild. One of them, or a page that names it,
-			failed for the reason given, besides the error that failed the build. Under
-			\`vite build --watch\` the pages of that build that still named images with no file are
-			removed from the build output, so that no rebuild publishes them; otherwise the build stops
-			before the adapter. Mend both errors and build again.
+			On SvelteKit 3, under \`vite build --watch\`, a build can fail after it has prerendered pages
+			and before it has made the images they name. They are made before the next rebuild. One of
+			them, or a page that names it, failed for the reason given, besides the error that failed
+			the build. The pages of that build that still named images with no file are removed from the
+			build output, so that no rebuild publishes them. Mend both errors.
+		`
+	},
+	image_pages_left: {
+		text: (a: { reason: string }): string =>
+			`the prerendered pages of a build that could not make their images could not all be removed from the build output: ${a.reason}`,
+		details: (): string => prose`
+			Under \`vite build --watch\` a build that cannot make an image removes the pages that name it
+			from the build output, so that no later rebuild publishes them. One of those files could not
+			be read or deleted, for the reason given, so a later rebuild may publish pages whose images
+			do not load. The build's own error is said beside this warning. Remove the prerendered folder
+			of the build output by hand (SvelteKit's \`.svelte-kit/output/prerendered\`), mend that error and
+			build again.
 		`
 	},
 	image_remote_stale: {
