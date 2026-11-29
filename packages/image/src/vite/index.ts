@@ -38,16 +38,15 @@ import {
 import { OgygiaError, warn } from '../messages.ts';
 import { UNPUBLISHED_RE, type BuildHandoff, type OpenRun } from '../handoff.ts';
 import {
-	check_unmarked,
 	drop_run,
-	end_unmade,
 	handoff_for,
 	late_run,
+	remove_marked,
 	start_run,
 	write_built,
 	type WarmSource
 } from './build-files.ts';
-import { BuildEnd, type Bundle, type ServerLeg } from './build-end.ts';
+import { BuildEnd, type ServerLeg } from './build-end.ts';
 import {
 	avif_effort_of,
 	check_encoder,
@@ -287,6 +286,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	let config: ResolvedConfig | undefined;
 	let paths: AppPaths | null = null;
 	let handoff: BuildHandoff | null = null;
+	let started: OpenRun | null = null;
 	let preview = false;
 	const warmed = new Map<string, WarmSource>();
 	const cards = new Cards();
@@ -357,17 +357,16 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		options(raw) {
 			if (!build()) return null;
 			const at = leg_of(this, config!);
-			const own =
-				at.kind === 'server'
-					? leg_hooks(end.leg(this.meta.watchMode), at)
-					: [bundle_hooks(end.bundle())];
+			if (at.kind !== 'server') return null;
+			const { watchMode } = this.meta;
+			const own = leg_hooks(end.leg(watchMode), at, watchMode);
 			const plugins = raw.plugins as readonly (VitePlugin | null)[];
-			return { ...raw, plugins: plugins.flatMap((p) => (p?.name === LOADER ? [p, ...own] : [p])) };
+			return { ...raw, plugins: plugins.flatMap((p) => (p?.name === LOADER ? [p, own] : [p])) };
 		},
 		buildApp: {
 			order: 'pre',
 			async handler() {
-				if (end.open(this)) drop_run();
+				if (end.open(this) && started) drop_run(started);
 			}
 		},
 		configureServer(server) {
@@ -508,70 +507,61 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		}
 	};
 
-	const bundle_hooks = (bundle: Bundle): VitePlugin => ({
-		name: '@ogygia/image:bundle',
-		buildStart: () => bundle.start(),
-		closeBundle: () => bundle.closed()
-	});
-
-	const leg_hooks = (leg: ServerLeg, at: LegPlace): VitePlugin[] => {
+	const leg_hooks = (leg: ServerLeg, at: LegPlace, watched: boolean): VitePlugin => {
 		let run: OpenRun | null = null;
-		let unended: OpenRun | null = null;
-		const hooks: VitePlugin = {
+		return {
 			name: '@ogygia/image:server-leg',
 			async buildStart() {
 				const late = await leg.start();
+				if (late && run) drop_run(run);
 				run = late ? late_run() : await start_run(config!.root, at.output, avif_effort);
-				unended = run;
+				started = run;
 				handoff = run;
 			},
-			writeBundle: {
+			generateBundle: {
 				order: 'post',
-				sequential: true,
-				async handler(out) {
+				handler(out) {
 					if (!run) throw new OgygiaError('image_build_ended');
 					if (!paths) return;
-					const written = run;
+					const own = run;
 					const app = paths;
 					const dir = out.dir ? path.resolve(config!.root, out.dir) : at.dir;
 					cards.written(dir, (ref) => this.getFileName(ref));
 					const output = path.dirname(dir);
 					const prefixes = [app.assets, app.base];
-					await leg.written({
-						make: (names, late) =>
-							write_built(
-								written,
+					leg.made(async (names, late) => {
+						try {
+							await write_built(
+								own,
 								render_config(opts, app, true, widths, stills),
 								warmed.values(),
 								output,
-								remote ? (url, where) => remote.file(written.remote, url, where) : undefined,
+								remote ? (url, where) => remote.file(own.remote, url, where) : undefined,
 								(tail, id, fetch) =>
 									cards.draw(tail, id, build_card_images(output, prefixes, remote ? fetch : null)),
 								names,
 								late
-							),
-						check: () => check_unmarked(output)
+							);
+						} catch (error) {
+							if (watched) remove_marked(output, own.mark);
+							throw error;
+						}
 					});
-					unended = null;
+				}
+			},
+			writeBundle: {
+				order: 'post',
+				sequential: true,
+				async handler() {
+					if (paths) await leg.written();
 				}
 			},
 			closeBundle: {
 				order: 'pre',
 				sequential: true,
-				handler() {
-					if (unended && paths) end_unmade(unended, at.output, paths.app_dir);
-				}
-			}
-		};
-		const closed: VitePlugin = {
-			name: '@ogygia/image:server-leg-closed',
-			closeBundle: {
-				order: 'post',
-				sequential: true,
 				handler: () => leg.closed()
 			}
 		};
-		return [hooks, closed];
 	};
 
 	const ender: VitePlugin = {
@@ -585,20 +575,8 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		}
 	};
 
-	const over: VitePlugin = {
-		name: '@ogygia/image:build-over',
-		apply: 'build',
-		enforce: 'post',
-		buildApp: {
-			order: 'post',
-			async handler() {
-				end.over(this);
-			}
-		}
-	};
-
 	const vercel = encoders.find((e) => e.name === 'vercel');
-	if (!vercel) return [ogygia, loader, ender, over];
+	if (!vercel) return [ogygia, loader, ender];
 	check_qualities(opts, vercel.qualities);
 	const asked: OutputFormat[] = [
 		...(opts.formats ?? DEFAULT_FORMATS),
@@ -610,5 +588,5 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		originals: originals_of(paths),
 		hosts: opts.remote?.hosts ?? []
 	}));
-	return [ogygia, loader, ender, over, checked];
+	return [ogygia, loader, ender, checked];
 }

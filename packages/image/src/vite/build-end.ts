@@ -5,7 +5,9 @@
  * Where it falls depends on who builds the legs (each bundler environment's build):
  * - Vite, after every app build hook (`buildApp`) has run, or a single `vite.build()`: Kit 2
  *   prerenders inside its server leg's `writeBundle` and adapts in its `closeBundle`, so the end is
- *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's;
+ *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's. If another plugin's
+ *   `writeBundle` failed first, Vite closes the bundle all the same, and the end runs then, before
+ *   Kit's `closeBundle`; an end that failed fails there too, so that the adapter never runs;
  * - an app build hook: Kit 3 builds every leg and prerenders inside its own `buildApp`, then adapts
  *   in a later one (`order: 'post'`, listed after this plugin), so the end is owed until this
  *   plugin's last `buildApp` before that one, which runs between the two;
@@ -15,282 +17,122 @@
  *   prerender names only files a build has made, found by the names an end gave them, and fails on
  *   any other (`image_watch_rebuild`).
  *
- * An end leaves no marked file in the prerendered output, however it ends, and no mark in the
- * environment, so nothing prerendered after it is marked; a server leg whose bundle closes with no
- * end (a hook before it failed) leaves none either. Every build and rebuild ends before its adapter,
- * and no build starts while another that shares the output may still mark pages or adapt.
+ * An app build that fails never reaches its last `buildApp`. If it is watched, its server leg starts
+ * again: an end still owed runs then, before the rebuild. If that end fails, it says so
+ * (`image_owed_end`) and the rebuild goes on: a page that still names the missing file fails it.
  *
- * An app build that fails says nothing (it never reaches its last `buildApp`), but under watch its
- * server leg starts again: that is a rebuild. An end still owed then runs before it. If that end
- * fails, it says so and the rebuild goes on: a page that still names the missing file fails it.
- *
- * Which build a hook belongs to is never guessed: a server leg is the one bundle whose `options`
- * hook asked for it, and the app build hooks of one build share the context Vite calls them with.
- * A hook of a build that another replaced is refused (`image_build_ended`).
- *
- * A build that starts while another runs is refused (`image_build_running`), and the other goes on.
- * The other runs:
- * - while a bundle of it is open (any environment's), or its end runs;
- * - once its last `buildApp` before the adapter passed, until the adapter's is over;
- * - once a watch rebuild of it ran late: no hook comes after that rebuild's adapter, and closing the
- *   watcher does not wait for it;
- * - if its hooks stopped short (it failed, or it still goes on): while a worker started since its
- *   first hook is alive. Kit prerenders in one. The build that replaces it ends only once none is.
- * A build whose adapter failed counts as one that still adapts. A watched build that is over stands
- * beside the next, and its rebuilds are refused until that one is over.
+ * Each app build is its own: the hooks of one share the context Vite calls them with, and a server
+ * leg is the one bundle whose `options` hook asked for it. So an app build may start at any time,
+ * whatever the last one left, and no hook of one ends another.
  *
  * @packageDocumentation
  */
-import type { Worker } from 'node:worker_threads';
-import { lock, machine, scope, type Scope } from '@ogygia/machine';
-import { OgygiaError } from '../messages.ts';
+import { lock, machine } from '@ogygia/machine';
+import { OgygiaError, warn } from '../messages.ts';
 
 /** What an app build's ends named their files by, for a later rebuild to find them: the source id in
  *  place of the one a page names (a remote image's bytes', a card's shown images'), by that one
  *  (../handoff.ts `EndedRun.renamed`). */
 export type Names = Map<string, string>;
 
-/** A server leg's end. */
-export interface End {
-	/** Makes the files, adding each name to `names` as it is made, then points the prerendered pages
-	 *  at them. `late`: it runs before the prerender (a watch rebuild of legs an app build hook
-	 *  built), whose pages find the files the build has made by `names`. */
-	make(names: Names, late: boolean): Promise<void>;
-	/** Throws if a prerendered page holds a mark. */
-	check(): void;
-}
+/** A server leg's end: makes the files, adding each name to `names` as it is made, then points the
+ *  prerendered pages at them. `late`: it runs before the prerender (a watch rebuild of legs an app
+ *  build hook built), whose pages find the files the build has made by `names`. */
+export type End = (names: Names, late: boolean) => Promise<void>;
 
 /** A server leg of one app build: one bundle, under watch with every rebuild of it. */
 export interface ServerLeg {
 	/** It starts (and again for each rebuild, under watch). True: its end runs late. */
 	start(): Promise<boolean>;
+	/** Its code is made, not written yet: its end is due. */
+	made(end: End): void;
 	/** It was written: its end runs now, or is owed until the app build hooks reach their last. */
-	written(end: End): Promise<void>;
-	/** Its bundle closed (under watch, at the end of each build of it). */
-	closed(): void;
-}
-
-/** Another environment's bundle of one app build, while it is open. */
-export interface Bundle {
-	start(): void;
-	closed(): void;
+	written(): Promise<void>;
+	/** Its bundle closes: an end still due runs now. An end that failed fails this too, but under
+	 *  watch, where nothing would catch it. */
+	closed(): Promise<void>;
 }
 
 type EndStates = {
 	outside: {};
 	inside: {};
-	building: {};
 	waiting: { end: End };
 	ending: {};
-	ended: { end: End; failed: { error: unknown } | null };
-	late: { end: End | null; failed: { error: unknown } | null };
+	ended: { failed: { error: unknown } | null };
 };
 
 const END_STEPS = {
 	outside: ['inside'],
-	inside: ['building', 'outside'],
-	building: ['waiting', 'late', 'outside'],
+	inside: ['waiting', 'ended', 'outside'],
 	waiting: ['waiting', 'ending'],
 	ending: ['ended'],
-	ended: ['late'],
-	late: ['late']
+	ended: []
 } as const;
 
 const END = machine<EndStates>()({ name: 'image build end', initial: 'outside', steps: END_STEPS });
 
-type HookStates = { none: {}; running: {}; adapting: {}; over: {}; replaced: {} };
-
-const HOOK_STEPS = {
-	none: ['running', 'replaced'],
-	running: ['adapting', 'replaced'],
-	adapting: ['over'],
-	over: ['replaced'],
-	replaced: []
-} as const;
-
-const HOOKS = machine<HookStates>()({
-	name: 'image app build hooks',
-	initial: 'none',
-	steps: HOOK_STEPS
-});
-
-class Workers {
-	static readonly #open = new Set<Workers>();
-	static #listening: Scope | null = null;
-
-	readonly #alive = new Set<Worker>();
-
-	constructor() {
-		Workers.#open.add(this);
-		if (Workers.#listening) return;
-		Workers.#listening = scope();
-		Workers.#listening.on(process, 'worker', (worker: Worker) => {
-			const open = [...Workers.#open];
-			for (const own of open) own.#alive.add(worker);
-			worker.once('exit', () => {
-				for (const own of open) own.#alive.delete(worker);
-			});
-		});
-	}
-
-	get alive(): boolean {
-		return this.#alive.size > 0;
-	}
-
-	close(): void {
-		Workers.#open.delete(this);
-		if (Workers.#open.size > 0) return;
-		Workers.#listening?.close();
-		Workers.#listening = null;
-	}
+function say_failed(error: unknown): void {
+	warn('image_owed_end', { reason: (error as Error).message });
 }
 
 class AppBuild {
-	readonly #app: object | null;
 	readonly #life = END.create();
-	readonly #hooks = HOOKS.create();
 	readonly #turn = lock();
 	readonly #names: Names = new Map();
-	readonly #workers: Workers | null;
-	readonly #left: Workers | null;
-	readonly #bundles = new Set<object>();
-	#leg: Leg | null = null;
 
-	constructor(app: object | null, left: Workers | null) {
-		this.#app = app;
-		this.#left = left;
-		this.#workers = app === null ? null : (left ?? new Workers());
-		if (app === null) return;
+	open(): void {
 		this.#life.go('inside');
-		this.#hooks.go('running');
 	}
 
-	get over(): boolean {
-		const { kind } = this.#hooks.now;
-		return kind === 'none' || kind === 'over';
-	}
-
-	next(app: object): AppBuild {
-		const left = this.over ? null : this.#workers;
-		const build = new AppBuild(app, left);
-		if (!(this.over && this.#leg?.watched)) this.#hooks.go('replaced');
-		return build;
-	}
-
-	bundle(): Bundle {
-		const own = {};
-		return {
-			start: () => {
-				this.#bundles.add(own);
-			},
-			closed: () => {
-				this.#bundles.delete(own);
-			}
-		};
-	}
-
-	check_idle(): void {
-		const { kind } = this.#hooks.now;
-		const runs =
-			this.#bundles.size > 0 ||
-			this.#leg?.open ||
-			this.#life.now.kind === 'ending' ||
-			this.#life.now.kind === 'late' ||
-			kind === 'adapting' ||
-			(!this.over && this.#workers?.alive);
-		if (runs) throw new OgygiaError('image_build_running');
-	}
-
-	get stands(): boolean {
-		return this.#hooks.now.kind !== 'replaced';
-	}
-
-	get marks(): boolean {
-		return this.#life.now.kind === 'outside';
-	}
-
-	blocks(build: AppBuild): boolean {
-		return !!this.#leg?.open && (this.marks || build.marks);
-	}
-
-	async start(leg: Leg): Promise<boolean> {
-		const other = this.#leg !== null && this.#leg !== leg ? this.#leg : null;
+	get owes(): boolean {
 		const { kind } = this.#life.now;
-		if (other?.open || (other?.watched && kind !== 'outside'))
-			throw new OgygiaError('image_build_running');
-		this.#leg = leg;
-		if (kind === 'outside' || this.#life.move('inside', 'building') || !leg.watched) return false;
-		this.#life.move('building', 'late', { end: null, failed: null });
+		return kind === 'inside' || kind === 'waiting' || kind === 'ending';
+	}
+
+	async restarted(): Promise<boolean> {
+		if (this.#life.now.kind === 'outside') return false;
+		this.#life.move('inside', 'ended', { failed: null });
 		await this.#alone(async () => {
-			try {
-				await this.#end_owed();
-			} catch (error) {
-				console.error((error as Error).message);
-			}
-			const now = this.#life.now;
-			if (now.kind === 'ended') this.#life.go('late', { end: now.end, failed: now.failed });
+			const failed = await this.#end_owed();
+			if (failed) say_failed(failed.error);
 		});
 		return true;
 	}
 
-	async written(leg: Leg, end: End, late: boolean): Promise<void> {
-		if (this.#leg !== leg) throw new OgygiaError('image_build_ended');
-		if (late)
-			return this.#alone(async () => {
-				await end.make(this.#names, true);
-				const now = this.#life.now;
-				if (now.kind === 'late') this.#life.go('late', { end, failed: now.failed });
-			});
-		if (this.#life.move('building', 'waiting', { end })) return;
-		if (this.#life.move('waiting', 'waiting', { end })) return;
-		await this.#alone(() => this.#make(end));
-	}
-
-	async close(app: object): Promise<void> {
-		this.#own(app);
-		await this.#close();
-		this.#hooks.move('running', 'adapting');
-	}
-
-	hooks_over(app: object): void {
-		this.#own(app);
-		if (this.#hooks.move('adapting', 'over')) this.#workers?.close();
-	}
-
-	#own(app: object): void {
-		if (this.#app !== app) throw new OgygiaError('image_build_ended');
-	}
-
-	async #close(): Promise<void> {
-		if (this.#life.move('inside', 'outside') || this.#life.move('building', 'outside')) return;
-		await this.#alone(async () => {
-			if (await this.#end_owed()) return;
-			const now = this.#life.now;
-			if (now.kind !== 'ended' && now.kind !== 'late') return;
-			if (now.failed) throw now.failed.error;
-			now.end?.check();
-		});
-	}
-
-	#make(end: End): Promise<void> {
-		if (this.#left?.alive) throw new OgygiaError('image_build_running');
-		this.#names.clear();
-		return end.make(this.#names, false);
-	}
-
-	async #end_owed(): Promise<boolean> {
-		const now = this.#life.now;
-		if (now.kind !== 'waiting') return false;
-		const { end } = now;
-		this.#life.go('ending');
-		try {
-			await this.#make(end);
-			this.#life.go('ended', { end, failed: null });
-		} catch (error) {
-			this.#life.go('ended', { end, failed: { error } });
-			throw error;
+	async written(end: End, late: boolean): Promise<void> {
+		if (!late) {
+			if (this.#life.move('inside', 'waiting', { end })) return;
+			if (this.#life.move('waiting', 'waiting', { end })) return;
 		}
-		return true;
+		await this.#alone(() => this.#make(end, late));
+	}
+
+	async close(): Promise<void> {
+		if (this.#life.move('inside', 'outside')) return;
+		await this.#alone(async () => {
+			await this.#end_owed();
+			const now = this.#life.now;
+			if (now.kind === 'ended' && now.failed) throw now.failed.error;
+		});
+	}
+
+	#make(end: End, late: boolean): Promise<void> {
+		if (!late) this.#names.clear();
+		return end(this.#names, late);
+	}
+
+	async #end_owed(): Promise<{ error: unknown } | null> {
+		const now = this.#life.now;
+		if (now.kind !== 'waiting') return null;
+		this.#life.go('ending');
+		let failed: { error: unknown } | null = null;
+		try {
+			await this.#make(now.end, false);
+		} catch (error) {
+			failed = { error };
+		}
+		this.#life.go('ended', { failed });
+		return failed;
 	}
 
 	async #alone(run: () => Promise<void>): Promise<void> {
@@ -303,88 +145,89 @@ class AppBuild {
 	}
 }
 
-type LegStates = { made: {}; open: {}; closed: {} };
+type LegStates = { new: {}; started: {}; rebuilding: { late: boolean } };
 
-const LEG_STEPS = { made: ['open'], open: ['closed'], closed: ['open'] } as const;
+const LEG_STEPS = { new: ['started'], started: ['rebuilding'], rebuilding: ['rebuilding'] } as const;
 
-const LEG = machine<LegStates>()({ name: 'image server leg', initial: 'made', steps: LEG_STEPS });
+const LEG = machine<LegStates>()({ name: 'image server leg', initial: 'new', steps: LEG_STEPS });
+
+type DueStates = { none: {}; due: { end: End }; failed: { error: unknown } };
+
+const DUE_STEPS = { none: ['due'], due: ['due', 'none', 'failed'], failed: ['due'] } as const;
+
+const DUE = machine<DueStates>()({ name: 'image end due', initial: 'none', steps: DUE_STEPS });
 
 class Leg implements ServerLeg {
-	readonly watched: boolean;
-	readonly #all: BuildEnd;
 	readonly #build: AppBuild;
+	readonly #watched: boolean;
 	readonly #life = LEG.create();
-	#late = false;
+	readonly #due = DUE.create();
 
-	constructor(all: BuildEnd, build: AppBuild, watched: boolean) {
-		this.#all = all;
+	constructor(build: AppBuild, watched: boolean) {
 		this.#build = build;
-		this.watched = watched;
-	}
-
-	get open(): boolean {
-		return this.#life.now.kind === 'open';
+		this.#watched = watched;
 	}
 
 	async start(): Promise<boolean> {
-		this.#all.may_start(this.#build);
-		const late = this.#build.start(this);
-		if (!this.open) this.#life.go('open');
-		return (this.#late = await late);
+		if (this.#life.move('new', 'started') || !this.#watched) return false;
+		const late = await this.#build.restarted();
+		this.#life.go('rebuilding', { late });
+		return late;
 	}
 
-	written(end: End): Promise<void> {
-		return this.#build.written(this, end, this.#late);
+	made(end: End): void {
+		this.#due.go('due', { end });
 	}
 
-	closed(): void {
-		this.#life.move('open', 'closed');
+	async written(): Promise<void> {
+		const due = this.#due.now;
+		if (due.kind !== 'due') throw new OgygiaError('image_build_ended');
+		const life = this.#life.now;
+		try {
+			await this.#build.written(due.end, life.kind === 'rebuilding' && life.late);
+			this.#due.go('none');
+		} catch (error) {
+			this.#due.go('failed', { error });
+			throw error;
+		}
+	}
+
+	async closed(): Promise<void> {
+		try {
+			if (this.#due.now.kind === 'due') await this.written();
+			if (this.#due.now.kind === 'failed') throw this.#due.now.error;
+		} catch (error) {
+			if (!this.#watched) throw error;
+			say_failed(error);
+		}
 	}
 }
 
 export class BuildEnd {
-	#build = new AppBuild(null, null);
-	#standing: AppBuild[] = [];
+	readonly #builds = new WeakMap<object, AppBuild>();
+	#build = new AppBuild();
 
 	/** The app build hooks start (this plugin's first `buildApp`), called with the context `app`: a
-	 *  new app build, refused while another runs. True: it replaces one whose hooks stopped short. */
+	 *  new app build. True: the one before it stopped short of its end (it failed, or still goes
+	 *  on). */
 	open(app: object): boolean {
-		for (const build of [this.#build, ...this.#standing]) build.check_idle();
-		const short = !this.#build.over;
-		const next = this.#build.next(app);
-		this.#standing = [...this.#standing, this.#build].filter((build) => build.stands);
-		this.#build = next;
+		const short = this.#build.owes;
+		this.#build = new AppBuild();
+		this.#build.open();
+		this.#builds.set(app, this.#build);
 		return short;
 	}
 
-	/** A server leg of the app build that runs now (its bundle's `options` hook). */
+	/** A server leg of the app build that started last (its bundle's `options` hook). */
 	leg(watched: boolean): ServerLeg {
-		return new Leg(this, this.#build, watched);
+		return new Leg(this.#build, watched);
 	}
 
-	/** Another environment's bundle of the app build that runs now (its `options` hook). */
-	bundle(): Bundle {
-		return this.#build.bundle();
-	}
-
-	/** Throws unless a server leg of `build` may start: `build` is not replaced, no newer one runs, and
-	 *  no other marks pages now. */
-	may_start(build: AppBuild): void {
-		if (!build.stands) throw new OgygiaError('image_build_ended');
-		const others = [this.#build, ...this.#standing].filter((other) => other !== build);
-		const newer = build !== this.#build && !this.#build.over;
-		if (newer || others.some((other) => other.blocks(build)))
-			throw new OgygiaError('image_build_running');
-	}
-
-	/** The app build hooks reach this plugin's last one before the adapter: an end still owed runs
-	 *  now, one that failed fails it, and so does a page that holds a mark. */
-	close(app: object): Promise<void> {
-		return this.#build.close(app);
-	}
-
-	/** The app build hooks are over, the adapter's too. */
-	over(app: object): void {
-		this.#build.hooks_over(app);
+	/** The app build hooks called with `app` reach this plugin's last one before the adapter: an end
+	 *  that build owes runs now, and one that failed fails it. */
+	async close(app: object): Promise<void> {
+		const build = this.#builds.get(app);
+		if (!build) throw new OgygiaError('image_build_ended');
+		await build.close();
 	}
 }

@@ -177,23 +177,24 @@ export async function start_run(
 	return run;
 }
 
-/** A build that never ended is replaced: its run, with its notes and its mark, is no longer in the
- *  environment, so the next server leg starts one of its own. */
-export function drop_run(): void {
+/** A build that failed is over: its `run` makes no more files ahead, and the environment, if it holds
+ *  that run, holds none, so the next server leg starts one of its own. */
+export function drop_run(run: OpenRun): void {
+	BuildMakes.close(run);
 	const held = build_handoff();
-	if (held?.kind !== 'open') return;
+	if (held?.kind !== 'open' || held.minted !== run.minted) return;
 	const { store, root, avif_effort, remote } = held;
 	leave_handoff({ kind: 'served', store, root, avif_effort, remote });
 }
 
-/** The run of a server leg whose end is late (a Kit 3 watch rebuild), in no environment: its
- *  prerender comes after its end, so nothing notes a file or needs a mark before, and an adapter that
- *  still runs keeps the handoff the last end left. */
+/** The run of a server leg whose end is late (a Kit 3 watch rebuild), in no environment and with no
+ *  folder: its prerender comes after its end, so nothing notes a file or needs a mark before, and an
+ *  adapter that still runs keeps the handoff the last end left. */
 export function late_run(): OpenRun {
 	const held = build_handoff();
 	if (!held) throw new OgygiaError('image_build_ended');
 	const { store, root, avif_effort, remote } = held;
-	const minted = new_run(cache_dir(), random.uuid());
+	const minted = path.join(cache_dir(), 'runs', random.uuid(), 'minted.txt');
 	return { kind: 'open', store, root, avif_effort, remote, minted, mark: '' };
 }
 
@@ -298,6 +299,10 @@ class BuildMakes {
 			BuildMakes.#open.set(handoff.minted, makes);
 		}
 		return makes;
+	}
+
+	static close(handoff: OpenRun): void {
+		BuildMakes.#open.get(handoff.minted)?.close();
 	}
 
 	async make(
@@ -540,24 +545,14 @@ function renamed_in(bytes: Buffer, renamed: ReadonlyMap<string, string>): Buffer
 	return out;
 }
 
-const MARK_HOST = Buffer.from('.ogygia.invalid');
-const MARK_ID_LENGTH = 16;
-const MARK_ID_RE = /^[0-9a-f]{16}$/;
-
-function is_marked(bytes: Buffer): boolean {
-	for (let i = bytes.indexOf(MARK_HOST); i !== -1; i = bytes.indexOf(MARK_HOST, i + 1))
-		if (MARK_ID_RE.test(bytes.toString('latin1', i - MARK_ID_LENGTH, i))) return true;
-	return false;
-}
-
-interface Page {
-	name: string;
-	file: string;
-	bytes: Buffer;
-}
-
-function* prerendered_files(output: string): Generator<Page> {
-	const dir = path.join(output, 'prerendered');
+function unmark(
+	dir: string,
+	mark: string,
+	origin: string,
+	renamed: ReadonlyMap<string, string>
+): void {
+	const cut = Buffer.from(mark);
+	const label = Buffer.from(mark.slice(2));
 	let names: string[];
 	try {
 		names = fs.readdirSync(dir, { recursive: true, encoding: 'utf8' });
@@ -567,51 +562,45 @@ function* prerendered_files(output: string): Generator<Page> {
 	}
 	for (const name of names) {
 		const file = path.join(dir, name);
-		if (fs.statSync(file).isFile()) yield { name, file, bytes: fs.readFileSync(file) };
-	}
-}
-
-function unmark(
-	output: string,
-	mark: string,
-	origin: string,
-	renamed: ReadonlyMap<string, string>
-): void {
-	const cut = Buffer.from(mark);
-	const label = Buffer.from(mark.slice(2));
-	for (const { name, file, bytes } of prerendered_files(output)) {
-		let out = bytes;
+		if (!fs.statSync(file).isFile()) continue;
+		const bytes: Buffer = fs.readFileSync(file);
+		let out: Buffer = bytes;
 		if (mark !== '' && bytes.indexOf(label) !== -1) {
 			out = unmarked(bytes, cut, origin, name);
 			if (out.indexOf(label) !== -1)
 				throw new OgygiaError('image_mark_left', { file: name, form: 'escaped or encoded it' });
 		}
-		if (is_marked(out))
-			throw new OgygiaError('image_mark_left', { file: name, form: "has another build's mark" });
 		out = renamed_in(out, renamed);
 		if (out !== bytes) fs.writeFileSync(file, out);
 	}
 }
 
-function remove_marked(output: string): void {
-	for (const { file, bytes } of prerendered_files(output)) if (is_marked(bytes)) fs.rmSync(file);
+const MARK_RE = /^\/\/[0-9a-f]{16}\.ogygia\.invalid$/;
+
+function* files_of(dir: string): Generator<string> {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const at = path.join(dir, entry.name);
+		if (entry.isDirectory()) yield* files_of(at);
+		else if (entry.isFile()) yield at;
+	}
 }
 
-/** Throws `image_mark_left` if a file of the prerendered output holds a mark, any build's. */
-export function check_unmarked(output: string): void {
-	for (const { name, bytes } of prerendered_files(output))
-		if (is_marked(bytes))
-			throw new OgygiaError('image_mark_left', { file: name, form: "has an ended build's mark" });
+/** Deletes every regular file of `output`'s prerendered folder that holds `mark` (one run's own),
+ *  and follows no link: not the folder itself, nor one in it. */
+export function remove_marked(output: string, mark: string): void {
+	const dir = path.join(output, 'prerendered');
+	if (!MARK_RE.test(mark) || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
+	const label = Buffer.from(mark.slice(2));
+	for (const file of files_of(dir)) if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
 }
 
 /** The server build's end: write every file the build makes (`warmed`, and the prerender's notes)
- *  under `<output>/client/<appDir>/`, then point every prerendered page at them, and hand the
- *  process (and what it starts after: an adapter's SPA fallback render) a handoff that says so, with
- *  no notes and no mark. However it ends, no file of the prerendered output holds a mark after: one
- *  that could not be unmarked is removed. `output` is Kit's build output. Each name is added to
- *  `renamed` once its file is written, and the handoff gives them all. `late`: this build's prerender
- *  comes after (a Kit 3 watch rebuild), so the handoff says it is late, and the prerender finds the
- *  files the build has made by `renamed`. */
+ *  under `<output>/client/<appDir>/`, then point every prerendered page at them. Whether it fails or
+ *  not, the process (and what it starts after: an adapter's SPA fallback render) is handed a handoff
+ *  that says it ended, with no notes and no mark. `output` is Kit's build output. Each name is added
+ *  to `renamed` once its file is written, and the handoff gives them all. `late`: this build's
+ *  prerender comes after (a Kit 3 watch rebuild), so the handoff says it is late, and the prerender
+ *  finds the files the build has made by `renamed`. */
 export async function write_built(
 	handoff: OpenRun,
 	cfg: RenderConfig,
@@ -657,25 +646,12 @@ export async function write_built(
 			for (const more of failures.slice(1)) console.error(more.message);
 			throw failures[0];
 		}
-		if (late) remove_marked(output);
-		unmark(output, handoff.mark, origin, renamed);
-	} catch (error) {
-		remove_marked(output);
-		throw error;
+		if (handoff.mark || renamed.size)
+			unmark(path.join(output, 'prerendered'), handoff.mark, origin, renamed);
 	} finally {
 		makes.close();
 		leave_handoff(ended_run(handoff, client, renamed, late));
 	}
-}
-
-/** A server leg's bundle closed with no end: `run`, if the environment still holds it, has ended, with
- *  no file made. Kit 2 adapts then, so no file of the prerendered output keeps a mark, and nothing
- *  that renders after finds one. */
-export function end_unmade(run: OpenRun, output: string, app_dir: string): void {
-	remove_marked(output);
-	const held = build_handoff();
-	if (held?.kind !== 'open' || held.minted !== run.minted) return;
-	leave_handoff(ended_run(run, path.join(output, 'client', app_dir), new Map(), false));
 }
 
 function ended_run(

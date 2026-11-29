@@ -89,7 +89,7 @@ export const IMAGE_ERRORS = {
 	image_mark_left: {
 		text: (a: { file: string; form: string }): string => prose`
 			${a.file}: a prerendered file names an image URL the build cannot point at its file: the
-			page ${a.form}.
+			page ${a.form} before writing it.
 		`,
 		details: (): string => prose`
 			While a page prerenders, each image URL it is given starts with the build's mark
@@ -101,32 +101,18 @@ export const IMAGE_ERRORS = {
 			\`kit.prerender.origin\` to the site's origin (\`https://example.com\`), or the build cannot
 			know it. This URL was changed another way (escaped, or encoded into a query string), so the
 			build cannot find it. Write the URL as \`<Img>\` or \`getImage()\` gave it, or as an absolute
-			URL; encode it in the browser, not in the page. A page that has another build's mark, or an
-			ended one's, was written by a build that ran beside this one: run the build again, alone.
+			URL; encode it in the browser, not in the page.
 		`
 	},
 	image_build_ended: {
 		text: (): string =>
-			"a build hook ran for a build that has no image run any more, or never had one, so the pages' image files cannot be made.",
+			"a build hook ran for a build whose first hook never ran, so the pages' image files cannot be made.",
 		details: (): string => prose`
 			Each server build starts a run (the notes of the images its prerendered pages name) and ends
-			it once, making those files and the warmed ones. This hook came with no run, with one that
-			had already ended, or from an app build that a newer one replaced, so the files would be
-			missing or be another build's. The build stops rather than publish pages without them. Run
-			the build again. If it stops again, it is a bug in \`@ogygia/image\` or in a tool that runs
-			the build's hooks out of order: please report it.
-		`
-	},
-	image_build_running: {
-		text: (): string =>
-			'a build started on an image() plugin while another of it may still write or publish the same pages, so this one stops.',
-		details: (): string => prose`
-			Two builds that write the same prerendered pages at once would each publish the other's
-			half-written ones, so the second stops and the first goes on. Wait for the first to finish,
-			then build again. A build whose adapter failed, and a watched build that has rebuilt, may
-			still be publishing as far as the plugin can see (closing the watcher does not stop a rebuild
-			that runs), so the next build needs a builder of its own: call \`createBuilder()\` again, with
-			a new \`image()\`.
+			it once, making those files and the warmed ones. This hook came from a build that started no
+			run, so the files would be missing or be another build's. The build stops rather than publish
+			pages without them. It is a bug in \`@ogygia/image\` or in a tool that runs the build's hooks
+			out of order: please report it.
 		`
 	},
 	image_watch_rebuild: {
@@ -479,6 +465,18 @@ export const IMAGE_WARNINGS = {
 			moving source as it is, with no way to keep one frame. List \`sharp()\` after it
 			(\`encoder: [vercel(), sharp()]\`) so the app's endpoint makes stills, or prerender the
 			pages that show moving images.
+		`
+	},
+	image_owed_end: {
+		text: (a: { reason: string }): string =>
+			`the images of the build before this one could not all be made, and the watch goes on without them: ${a.reason}`,
+		details: (): string => prose`
+			Under \`vite build --watch\`, a build that failed leaves the images its prerendered pages
+			named still to make, and the next rebuild makes them first. One of them, or a page that
+			names it, failed for the reason given. The pages of that build that still named images with
+			no file are removed from the build output, so that no rebuild publishes them. The rebuild
+			goes on: a page that still names a missing image stops it. Mend what the reason names, or
+			stop the watch and run \`vite build\` again.
 		`
 	},
 	image_remote_stale: {
