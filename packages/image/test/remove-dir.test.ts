@@ -84,6 +84,15 @@ test('a working folder in the temporary folder, and what holds it, is refused', 
 	expect(deleted).toEqual([]);
 });
 
+function sources(dir: string): string[] {
+	return fs.readdirSync(path.join(PACKAGE, dir), { withFileTypes: true }).flatMap((entry) => {
+		const rel = `${dir}/${entry.name}`;
+		if (entry.isDirectory())
+			return entry.name === 'node_modules' || entry.name.startsWith('.') ? [] : sources(rel);
+		return entry.name.endsWith('.ts') ? [rel] : [];
+	});
+}
+
 test('no file of the package deletes a folder another way, but for a path written out in it', () => {
 	const WRITTEN: readonly string[] = [
 		'bench/build-time.ts: path.join(target.app, dir)',
@@ -96,12 +105,7 @@ test('no file of the package deletes a folder another way, but for a path writte
 	];
 	const found: string[] = [];
 	for (const dir of ['test', 'e2e', 'bench'])
-		for (const name of fs.readdirSync(path.join(PACKAGE, dir), {
-			recursive: true,
-			encoding: 'utf8'
-		})) {
-			const rel = `${dir}/${name}`;
-			if (!rel.endsWith('.ts') || rel.includes('node_modules') || rel.includes('/.')) continue;
+		for (const rel of sources(dir)) {
 			if (rel === 'test/remove-dir.test.ts') continue;
 			const code = fs.readFileSync(path.join(PACKAGE, rel), 'utf8');
 			for (const [, at] of code.matchAll(/\b(?:rmSync|rmdirSync|promises\.(?:rm|rmdir))\((.*?), \{/g))
