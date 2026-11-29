@@ -194,8 +194,8 @@ and Rolldown tells a plugin nothing of another's failed write.
 
 A bundle another plugin builds with the server leg's own plugins has these hooks too, as a leg of its
 own. If it is only generated before the leg is written, it changes nothing. If it is written before
-the prerender, on Kit 2 its end is the run's: the pages are unmarked and name the original images, and
-nothing is said. On Kit 3 a bundle written as the leg's `writeBundle` ends (`order: 'post'`) or as it
+the prerender, on Kit 2 its end can be the run's: the pages then hold no mark but name the original
+images, and nothing is said. On Kit 3 a bundle written as the leg's `writeBundle` ends (`order: 'post'`) or as it
 closes ends the owed run no more than on main: its pages keep the mark, and under watch one that is
 generated there starts a run no rebuild ends.
 
