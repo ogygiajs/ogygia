@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { BUILD_ENV } from '../src/handoff.ts';
+import { remove_dir } from './remove-dir.ts';
 
 const FIXTURE = fileURLToPath(new URL('../e2e/app', import.meta.url));
 const COPIED: readonly string[] = [
@@ -43,7 +44,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-	if (app) fs.rmSync(app, { recursive: true, force: true });
+	if (app) remove_dir(app);
 });
 
 function build(): void {

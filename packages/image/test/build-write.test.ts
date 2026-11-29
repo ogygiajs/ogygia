@@ -21,6 +21,7 @@ import { remoteImage } from '../src/remote-image.ts';
 import { built_channel, FileStore, note_built, note_origin } from '../src/store.ts';
 import { handoff_for, rebuild_over, write_built } from '../src/vite/build-files.ts';
 import { id_of, make_images } from './fixtures.ts';
+import { remove_dir } from './remove-dir.ts';
 
 vi.hoisted(() => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
@@ -59,7 +60,7 @@ test("a late end (a Kit 3 watch rebuild) hands its prerender the last build's re
 	expect(named).toEqual({ url: 'bytes' });
 	expect(build_handoff()).toMatchObject({ late: true, renamed: { url: 'bytes' }, mark: '' });
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	fs.rmSync(out, { recursive: true, force: true });
+	remove_dir(out);
 });
 
 test('an end handed an ended handoff (its notes folder gone, its name empty) fails with a code: it writes nothing, leaves the handoff and deletes no folder, not even the working one', async () => {
@@ -93,8 +94,8 @@ test('an end handed an ended handoff (its notes folder gone, its name empty) fai
 	} finally {
 		process.chdir(was);
 		delete process.env.__OGYGIA_IMAGE_BUILD;
-		fs.rmSync(cwd, { recursive: true, force: true });
-		fs.rmSync(out, { recursive: true, force: true });
+		remove_dir(cwd);
+		remove_dir(out);
 	}
 });
 
@@ -112,7 +113,7 @@ test('an end that fails on a bad note deletes nothing beside it, and the next bu
 	const next = await handoff_for(true, process.cwd(), out);
 	expect(next.minted).not.toBe(handoff.minted);
 	expect(next.mark).not.toBe(handoff.mark);
-	fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
+	remove_dir(path.dirname(handoff.minted));
 });
 
 test("an end removes its run's notes folder, and closes the run's head start: a file noted after it is not made", async () => {

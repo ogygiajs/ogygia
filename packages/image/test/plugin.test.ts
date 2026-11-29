@@ -12,6 +12,7 @@ import { image_specifier } from '../src/vite/macro.ts';
 import { source_id } from '../src/source-id.ts';
 import { build_handoff, BUILD_ENV } from '../src/handoff.ts';
 import { app_with_sharp, make_images } from './fixtures.ts';
+import { remove_dir } from './remove-dir.ts';
 
 let root: string;
 beforeAll(async () => {
@@ -211,7 +212,7 @@ test("Kit 3's service worker leg, built after the build's end, starts no handoff
 		expect(process.env[BUILD_ENV]).toBe(ended);
 	} finally {
 		delete process.env[BUILD_ENV];
-		fs.rmSync(path.dirname(started.minted), { recursive: true, force: true });
+		remove_dir(path.dirname(started.minted));
 	}
 });
 

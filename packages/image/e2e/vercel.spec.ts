@@ -14,6 +14,7 @@ import sharp from 'sharp';
 import { test, expect } from '@ogygia/tooling/e2e';
 import { ASKED_PATH, MARK_PATH, REMOTE_ORIGIN } from './app/remote-host.ts';
 import { photo_card_misses } from './card-pixels.ts';
+import { remove_dir } from '../test/remove-dir.ts';
 import { WHOLE_LINKS, linked, VERCEL_IMAGES } from './vercel-links.ts';
 
 const APP = fileURLToPath(new URL('./app/', import.meta.url));
@@ -347,6 +348,6 @@ test('a build whose adapter images lack a width vercel() names fails image_verce
 		) as { images: { sizes: number[] } };
 		expect(written.images.sizes).toEqual([128, 256, 640, 1280, 2048]);
 	} finally {
-		fs.rmSync(copy, { recursive: true, force: true });
+		remove_dir(copy);
 	}
 });

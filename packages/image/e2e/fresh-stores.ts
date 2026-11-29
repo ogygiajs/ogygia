@@ -4,10 +4,11 @@
 // broken draw would pass in every mode after the first.
 import fs from 'node:fs';
 import path from 'node:path';
+import { remove_dir } from '../test/remove-dir.ts';
 
 const tmp = process.env.TMPDIR;
 if (tmp === undefined || !tmp.includes('ogygia-image-e2e'))
 	throw new Error(`fresh-stores: TMPDIR is no e2e mode's own folder (${String(tmp)})`);
 fs.rmSync(path.resolve('node_modules/.ogygia/image/files'), { recursive: true, force: true });
-fs.rmSync(tmp, { recursive: true, force: true });
+remove_dir(tmp);
 fs.mkdirSync(tmp, { recursive: true });

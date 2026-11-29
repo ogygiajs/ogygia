@@ -14,6 +14,7 @@ import { note_built } from '../src/store.ts';
 import type * as BuildFiles from '../src/vite/build-files.ts';
 import { image } from '../src/vite/index.ts';
 import { app_with_sharp, id_of, make_images } from './fixtures.ts';
+import { remove_dir } from './remove-dir.ts';
 
 const ends = vi.hoisted(() => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
@@ -235,9 +236,9 @@ beforeEach(async () => {
 afterEach(() => {
 	vi.restoreAllMocks();
 	const left = build_handoff();
-	if (left?.minted) fs.rmSync(path.dirname(left.minted), { recursive: true, force: true });
+	if (left?.minted) remove_dir(path.dirname(left.minted));
 	delete process.env[BUILD_ENV];
-	fs.rmSync(app.root, { recursive: true, force: true });
+	remove_dir(app.root);
 });
 
 // A first app build under watch, its server leg written and one page prerendered.

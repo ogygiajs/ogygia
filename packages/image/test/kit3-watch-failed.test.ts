@@ -11,6 +11,7 @@ import { dedent } from '@ogygia/core/contract';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
 import { image_srcs, kit3_app, Kit3Watch } from './kit3-app.ts';
+import { remove_dir } from './remove-dir.ts';
 
 const BUILD_MS = 240_000;
 const BUILDER = fileURLToPath(new URL('./kit3-builder.ts', import.meta.url));
@@ -31,7 +32,7 @@ beforeEach(() => {
 
 afterEach(async () => {
 	await watch?.stop();
-	fs.rmSync(app, { recursive: true, force: true });
+	if (app) remove_dir(app);
 });
 
 const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1500));

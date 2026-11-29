@@ -5,6 +5,7 @@ import { expect, test, vi } from 'vitest';
 import type { RenderConfig } from '../src/config.ts';
 import { handoff_for, write_built } from '../src/vite/build-files.ts';
 import { note_built } from '../src/store.ts';
+import { remove_dir } from './remove-dir.ts';
 
 vi.hoisted(() => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
@@ -38,5 +39,5 @@ test('a run a failed build left behind is removed by a later build, once a day o
 	expect(path.dirname(next.minted)).not.toBe(left);
 	expect(fs.existsSync(left)).toBe(false);
 	expect(fs.existsSync(fresh)).toBe(true);
-	fs.rmSync(fresh, { recursive: true });
+	remove_dir(fresh);
 });

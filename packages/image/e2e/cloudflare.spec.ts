@@ -264,6 +264,6 @@ test('the Worker wrangler would deploy holds the binding maker and none of sharp
 		expect(worker).not.toMatch(/(?:from |import\()["'](?:satori|@resvg\/resvg-js)["']/);
 		expect(worker).toContain('web_get');
 	} finally {
-		fs.rmSync(out, { recursive: true, force: true });
+		remove_dir(out);
 	}
 });
