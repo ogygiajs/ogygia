@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import crypto from 'node:crypto';
+import { BroadcastChannel } from 'node:worker_threads';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { card_id } from '../src/card.ts';
 import type { RenderConfig } from '../src/config.ts';
@@ -17,8 +18,8 @@ import {
 	type Recipe
 } from '../src/recipe.ts';
 import { remoteImage } from '../src/remote-image.ts';
-import { FileStore, note_built, note_origin } from '../src/store.ts';
-import { handoff_for, write_built } from '../src/vite/build-files.ts';
+import { built_channel, FileStore, note_built, note_origin } from '../src/store.ts';
+import { handoff_for, rebuild_over, write_built } from '../src/vite/build-files.ts';
 import { id_of, make_images } from './fixtures.ts';
 
 vi.hoisted(() => {
@@ -61,29 +62,86 @@ test("a late end (a Kit 3 watch rebuild) hands its prerender the last build's re
 	fs.rmSync(out, { recursive: true, force: true });
 });
 
-test('an end handed a handoff whose files are already written (no notes file) writes nothing and deletes no folder, not even the working one', async () => {
+test('an end handed an ended handoff (its notes folder gone, its name empty) fails with a code: it writes nothing, leaves the handoff and deletes no folder, not even the working one', async () => {
 	const handoff = await handoff_for(true);
 	const out = output('<p>no image</p>');
 	await write_built(handoff, CFG, [], out);
 	const written = build_handoff()!;
-	expect(written.minted).toBe('');
+	expect(written).toMatchObject({ minted: '', written: path.join(out, 'client', '_app') });
+	const env = process.env.__OGYGIA_IMAGE_BUILD;
+	const files = fs.readdirSync(out, { recursive: true, encoding: 'utf8' }).sort();
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-cwd-'));
 	const was = process.cwd();
 	process.chdir(cwd);
 	try {
 		fs.writeFileSync(path.join(cwd, 'keep.txt'), 'kept');
-		expect(
-			await write_built(written, CFG, [], out, undefined, undefined, { url: 'bytes' })
-		).toEqual({
-			url: 'bytes'
-		});
+		const warmed = {
+			file: jpg,
+			desc: { id, width: 2400, height: 1600, format: 'jpeg' as const },
+			originals: {},
+			presets: ['thumb']
+		};
+		for (const ended of [written, { ...written, late: true as const }, { ...handoff, minted: '' }])
+			for (const last of [null, {}, { url: 'bytes' }])
+				await expect(
+					write_built(ended, CFG, [warmed], out, undefined, undefined, last)
+				).rejects.toMatchObject({ code: 'image_build_ended' });
+		expect(fs.readdirSync(cwd)).toEqual(['keep.txt']);
 		expect(fs.readFileSync(path.join(cwd, 'keep.txt'), 'utf8')).toBe('kept');
+		expect(fs.readdirSync(out, { recursive: true, encoding: 'utf8' }).sort()).toEqual(files);
+		expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
 	} finally {
 		process.chdir(was);
 		delete process.env.__OGYGIA_IMAGE_BUILD;
 		fs.rmSync(cwd, { recursive: true, force: true });
 		fs.rmSync(out, { recursive: true, force: true });
 	}
+});
+
+test("an end that fails on a bad note removes its run's notes, so the next build starts a run of its own", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const handoff = await handoff_for(true);
+	note_built(handoff.minted, 'not a recipe');
+	await expect(write_built(handoff, CFG, [], output('<p></p>'))).rejects.toMatchObject({
+		code: 'image_unsettled'
+	});
+	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
+	expect((await handoff_for(true)).minted).not.toBe(handoff.minted);
+});
+
+test("an end removes its run's notes folder, and closes the run's head start: a file noted after it is not made", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const out = output('<p>no images</p>');
+	const handoff = await handoff_for(true, process.cwd(), out);
+	await write_built(handoff, CFG, [], out);
+	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
+	const made = vi.spyOn(FileStore.prototype, 'find');
+	const channel = new BroadcastChannel(built_channel(handoff.minted));
+	channel.postMessage(`${id}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	channel.close();
+	expect(made).not.toHaveBeenCalled();
+	made.mockRestore();
+});
+
+test("an end that is not late clears a late handoff's mark of it, so a page rendered after it may name any file", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const handoff = await handoff_for(true);
+	await write_built({ ...handoff, late: true }, CFG, [], output('<p></p>'));
+	expect(build_handoff()!.late).toBeUndefined();
+});
+
+test("a late handoff is kept by the client leg and the prerender's own config, and the next server leg's is a run of its own", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const handoff = await handoff_for(true);
+	await write_built(handoff, CFG, [], output('<p></p>'), undefined, undefined, {});
+	const late = process.env.__OGYGIA_IMAGE_BUILD;
+	expect((await handoff_for(true)).late).toBe(true);
+	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(late);
+	rebuild_over();
+	const next = await handoff_for(true);
+	expect(next.minted).not.toBe('');
+	expect(next.late).toBeUndefined();
 });
 
 test("a prerendered page's files are written under the app folder, and its marked URLs name them", async () => {

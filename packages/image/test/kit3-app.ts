@@ -36,35 +36,51 @@ export function build_env(): NodeJS.ProcessEnv {
 	return env;
 }
 
-/** `vite build --watch` of a fixture copy, with what it logged. */
+const LOUD_RE =
+	/\/e\/image_|Prerendering failed|Build failed|\[(?:PLUGIN|PARSE|UNRESOLVED)_[A-Z_]*ERROR\]|the first build failed:/;
+
+/** `vite build --watch` of a fixture copy (or `args` of node), with what it logged. */
 export class Kit3Watch {
 	static readonly ADAPTED = '✔ done';
 
 	log = '';
 	readonly #child: ChildProcess;
 
-	constructor(app: string) {
-		this.#child = spawn('node', ['node_modules/vite/bin/vite.js', 'build', '--watch'], {
-			cwd: app,
-			env: build_env()
-		});
+	constructor(
+		app: string,
+		args: readonly string[] = ['node_modules/vite/bin/vite.js', 'build', '--watch']
+	) {
+		this.#child = spawn('node', [...args], { cwd: app, env: build_env() });
 		this.#child.stdout?.on('data', (d: Buffer) => (this.log += d.toString()));
 		this.#child.stderr?.on('data', (d: Buffer) => (this.log += d.toString()));
 	}
 
-	/** Once `found()` holds of the log; rejects if the watch stops first. */
-	until(found: () => boolean): Promise<void> {
+	/** Once `found()` holds of the log. Rejects at once if the watch has stopped, or says it failed
+	 *  (`failed()` of what it logged since this call), and after `ms`. */
+	until(
+		found: () => boolean,
+		failed: (since: string) => boolean = (since) => LOUD_RE.test(since),
+		ms = 200_000
+	): Promise<void> {
 		const child = this.#child;
+		const from = this.log.length;
 		return new Promise((resolve, reject) => {
-			const seen = (): void => {
-				if (!found()) return;
+			const over = (why: string | null): void => {
+				clearTimeout(timer);
+				child.off('exit', stopped);
 				child.stdout?.off('data', seen);
 				child.stderr?.off('data', seen);
-				resolve();
+				if (why === null) resolve();
+				else reject(new Error(`the watch build ${why}:\n${this.log.slice(-4000)}`));
 			};
-			child.once('exit', () =>
-				reject(new Error(`the watch build stopped:\n${this.log.slice(-4000)}`))
-			);
+			const stopped = (): void => over('stopped');
+			const seen = (): void => {
+				if (found()) over(null);
+				else if (failed(this.log.slice(from))) over('failed');
+				else if (child.exitCode !== null || child.signalCode !== null) stopped();
+			};
+			const timer = setTimeout(() => over(`said nothing more in ${ms} ms`), ms);
+			child.once('exit', stopped);
 			child.stdout?.on('data', seen);
 			child.stderr?.on('data', seen);
 			seen();
