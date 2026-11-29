@@ -177,11 +177,18 @@ The mark's host left in another form (escaped, encoded) cannot be pointed at a f
 `image_mark_left`, naming the file. A file that cannot be made: `image_unsettled`, naming the made
 URL and the source file.
 
-After the writer, the handoff says so (`written` = the client app folder, no notes, no mark, and
-`renamed`: each URL id the build renamed to its bytes' id, a remote source's): a page rendered
-later in the same process tree (an adapter's SPA fallback, which Kit 2.70 renders `ssr: false`
-anyway) names the files as written (under `renamed` ids), or the original where no prerendered
-page asked for that file, and notes nothing. A `vite build --watch` rebuild starts a new run at `buildStart`.
+Whether the writer succeeds or fails, no file under `<output>/prerendered/` holds a mark after it,
+any build's: one it could not unmark is removed. Kit 2 runs the adapter even when the writer failed
+(Vite closes the bundle all the same), and a Kit 3 watch rebuild copies the folder as it finds it.
+
+After the writer, whether it succeeds or fails, the handoff is an ended run: `written` (the client
+app folder), and `renamed` (each URL id the build renamed to its bytes' id, a remote source's), with
+no notes path and no mark. A page rendered later in the same process tree (an adapter's SPA
+fallback, which Kit 2.70 renders `ssr: false` anyway) names the files as written (under `renamed`
+ids), or the original where no prerendered page asked for that file, and notes nothing. Only a
+server leg's start begins another run: another environment's, or a config resolved again, keeps the
+ended one. A Kit 3 watch rebuild's run is in no environment (its end comes before its prerender).
+Which app build a hook belongs to, and when another may start: `src/vite/build-end.ts`.
 What Kit hashes for a CSP on a `csr = false` page is its inlined CSS, which holds no minted URL,
 so removing the mark breaks no hash.
 

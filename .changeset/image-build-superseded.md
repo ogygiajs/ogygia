@@ -2,4 +2,4 @@
 '@ogygia/image': patch
 ---
 
-A second app build started on one builder while an older one still makes its image files now waits for it, and an older watch rebuild that has not made its files stops with `image_build_superseded` instead of hanging or writing into the newer build.
+An app build started on one builder while another of it may still write or publish the same pages (it compiles, prerenders, makes its images, adapts, or a watch rebuild of it ran) now stops with `image_build_running`, and the other goes on: before, one of the two could publish pages whose image URLs held the build's mark host. One started after the other finished, or failed before its adapter, works as before.
