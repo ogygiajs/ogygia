@@ -8,17 +8,21 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dedent } from '@ogygia/core/contract';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test as vitest_test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
 import { image_srcs, kit3_app, Kit3Watch } from './kit3-app.ts';
 import { remove_dir } from './remove-dir.ts';
+
+// The e2e job runs this file with every browser's suite, and no browser opens here: one run is enough.
+const BROWSERS = process.env.OGYGIA_BROWSERS ?? 'chromium';
+const test = vitest_test.skipIf(!BROWSERS.split(',').includes('chromium'));
 
 const BUILD_MS = 240_000;
 const BUILDER = fileURLToPath(new URL('./kit3-builder.ts', import.meta.url));
 const FAILED = 'the first build failed:';
 const REFUSED = 'image_watch_rebuild';
-// WebP alone: AVIF is nearly all the work of an encode, and nothing here reads one.
-const CHEAP = "image({ formats: ['webp'],";
+// Few and small files: what is made of an image is not what these builds are for.
+const CHEAP = "image({ formats: ['webp'], breakpoints: [320],";
 const MENDED = '<h1>images, mended</h1>';
 
 let app = '';
@@ -27,6 +31,7 @@ let page = '';
 let source = '';
 
 beforeEach(() => {
+	watch = null;
 	app = kit3_app();
 	page = path.join(app, 'src/routes/+page.svelte');
 	source = fs.readFileSync(page, 'utf8');
