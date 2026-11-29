@@ -357,7 +357,17 @@ function breaks(hook: 'function' | 'object' = 'function'): { now: string } {
 	};
 	app.plugins.push({
 		name: 'other',
-		writeBundle: hook === 'function' ? run : { sequential: true, handler: run }
+		writeBundle:
+			hook === 'function'
+				? run
+				: {
+						sequential: true,
+						order: 'pre',
+						async handler() {
+							await tick();
+							run();
+						}
+					}
 	});
 	return broken;
 }
@@ -401,6 +411,12 @@ test("on Kit 2 under watch, an image that cannot be made after another plugin's 
 	broken.now = '';
 	await server.built();
 	expect(said).toEqual([]);
+});
+
+test("another plugin's writeBundle keeps its place: its order, and that it runs alone", () => {
+	breaks('object');
+	const { writeBundle } = app.bundle(false).plugin('other');
+	expect(writeBundle).toMatchObject({ order: 'pre', sequential: true });
 });
 
 test("another plugin's writeBundle that passes is called as it was: its own context, its own arguments, once", async () => {
