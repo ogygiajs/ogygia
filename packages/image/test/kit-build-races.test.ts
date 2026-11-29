@@ -144,6 +144,31 @@ const NESTS = dedent`
 	];
 `;
 
+// A plugin that gives the server leg's bundle the plugins it had before any other `options` hook.
+const RESTORES = dedent`
+	let kept;
+	const extra = [
+		{
+			name: 'keeps',
+			options: {
+				order: 'pre',
+				handler(raw) {
+					if (this.environment.name === 'ssr') kept = raw.plugins;
+				}
+			}
+		},
+		{
+			name: 'restores',
+			options: {
+				order: 'post',
+				handler(raw) {
+					return this.environment.name === 'ssr' ? { ...raw, plugins: kept } : null;
+				}
+			}
+		}
+	];
+`;
+
 interface Faults {
 	close?: number;
 	write?: number;
@@ -425,6 +450,24 @@ for (const kit of [2, 3] as const)
 			},
 			BUILD_MS
 		);
+
+for (const kit of [2, 3] as const)
+	test(
+		`on Kit ${kit}, a server leg whose plugins another plugin's options hook puts back as they were ends all the same: it adapts with no marked page, and an image that cannot be made fails the build`,
+		async () => {
+			made(kit, RESTORES);
+			const { code } = await built();
+			expect(code).toBe(0);
+			expect(published('images')).toBe(true);
+			expect(marked('build')).toEqual([]);
+			gone_page();
+			const gone = await built();
+			expect(gone.code).not.toBe(0);
+			expect(gone.log).toContain(GONE);
+			expect(gone.log).not.toContain(Kit3Watch.ADAPTED);
+		},
+		BUILD_MS
+	);
 
 test(
 	"on Kit 3 under watch, a bundle another plugin builds with the server leg's own plugins is no rebuild of it: the first build adapts, and so does an edit",

@@ -87,14 +87,18 @@ function order_of(hook: unknown): string {
 }
 
 /** One bundle of one environment, with the plugins its `options` hooks gave it, as the bundler runs
- *  them: every hook of one bundle reads one plugin list. */
+ *  them: every hook of one bundle reads one plugin list, and is handed one object of each kind of
+ *  options, in every rebuild too. */
 class Bundle {
 	readonly #plugins: Plugin[];
 	readonly #ctx: object;
 	readonly #dir: string;
+	readonly #input = {};
+	readonly #out: { dir: string };
 
 	constructor(plugins: readonly Plugin[], name: string, dir: string, watch: boolean) {
 		this.#dir = dir;
+		this.#out = { dir };
 		this.#ctx = {
 			meta: { watchMode: watch },
 			environment: { name, config: { build: { outDir: dir } } },
@@ -115,7 +119,7 @@ class Bundle {
 	}
 
 	async #run(
-		name: 'buildStart' | 'generateBundle' | 'writeBundle' | 'closeBundle',
+		name: 'buildStart' | 'renderStart' | 'generateBundle' | 'writeBundle' | 'closeBundle',
 		...args: unknown[]
 	) {
 		for (const order of ['pre', 'normal', 'post'])
@@ -129,11 +133,14 @@ class Bundle {
 		return this.#plugins.find((plugin) => plugin.name === name)!;
 	}
 
-	start = (): Promise<void> => this.#run('buildStart', {});
+	start = (): Promise<void> => this.#run('buildStart', this.#input);
 
-	generate = (): Promise<void> => this.#run('generateBundle', { dir: this.#dir }, {});
+	async generate(): Promise<void> {
+		await this.#run('renderStart', this.#out, this.#input);
+		await this.#run('generateBundle', this.#out, {});
+	}
 
-	write_hooks = (): Promise<void> => this.#run('writeBundle', { dir: this.#dir }, {});
+	write_hooks = (): Promise<void> => this.#run('writeBundle', this.#out, {});
 
 	async write(): Promise<void> {
 		await this.generate();
@@ -398,6 +405,63 @@ test("a server leg leaves every other plugin as it is, the very object: one whos
 	const server = app.bundle(false);
 	for (const other of others) expect(server.plugin(other.name)).toBe(other);
 });
+
+type OptionsOf = (plugins: Plugin[], first: Plugin[]) => Plugin[];
+
+const COPIES: OptionsOf = (plugins) => plugins.map((p) => ({ ...p }));
+
+/** What another plugin's `options` hooks may do with a bundle's plugins and keep the image ones. */
+const LISTS: Readonly<Record<string, OptionsOf>> = {
+	'the ones the config lists': (plugins) =>
+		plugins.filter((p) => !p.name.startsWith('@') || app.plugins.some((q) => q.name === p.name)),
+	'the ones it had first, and one of its own': (_, first) => [...first, { name: 'mine' }],
+	'the ones it had first': (_, first) => first,
+	'one more': (plugins) => [...plugins, { name: 'more' }],
+	'copies of them': COPIES,
+	'copies of them with names of their own': (plugins) =>
+		COPIES(plugins, []).map((p) => ({ ...p, name: `copy of ${p.name}` }))
+};
+
+/** A plugin whose `options` hooks keep the plugins a bundle starts with and give it `of` them. */
+function listing(of: OptionsOf): void {
+	let first: Plugin[] = [];
+	const keeps: Plugin = {
+		name: 'keeps',
+		options: { order: 'pre', handler: (raw) => void (first = raw.plugins as Plugin[]) }
+	};
+	const gives: Plugin = {
+		name: 'gives',
+		options: {
+			order: 'post',
+			handler: (raw) => ({ ...raw, plugins: of(raw.plugins as Plugin[], first) })
+		}
+	};
+	app.plugins.push(keeps, gives);
+}
+
+for (const [what, of] of Object.entries(LISTS))
+	for (const kit of [2, 3])
+		for (const watch of [false, true])
+			test(`on Kit ${kit}${watch ? ' under watch' : ''}, a server leg whose bundle another plugin's options hook gives ${what} ends all the same: no page keeps the mark, and an image that cannot be made fails the build`, async () => {
+				listing(of);
+				for (const gone of [false, true]) {
+					const build = app.build();
+					await build.open();
+					if (kit === 2) await build.close();
+					const server = app.bundle(watch);
+					await server.start();
+					app.prerender();
+					if (gone) app.names('gone.jpg');
+					const written = server.write();
+					const ended_by = kit === 2 ? written : written.then(() => build.close());
+					if (gone) await expect(ended_by).rejects.toThrow('answered 404');
+					else await ended_by;
+					if (!gone) expect(app.html()).toBe(UNMARKED);
+					else if (kit === 2 && !watch)
+						await expect(server.close()).rejects.toThrow('answered 404');
+					else await server.close();
+				}
+			});
 
 test("under watch, a bundle another plugin builds with the server leg's own plugins, loader or no loader, watched or not, is no rebuild of it, and runs no end of it", async () => {
 	for (const watch of [false, true])
@@ -706,6 +770,17 @@ test("a failed prerender's images that cannot be made say so and stop no mended 
 	await server.built();
 	expect(said).toEqual([]);
 	expect(app.marked()).toEqual([]);
+});
+
+test("a rebuild that starts while the first build still goes on (another plugin's buildApp takes its time) says nothing untrue of it: an image that cannot be made fails that build, and no message says it had failed before", async () => {
+	const { build, server } = await watched();
+	app.names('gone.jpg');
+	await server.start();
+	expect(said).toHaveLength(1);
+	expect(said[0]).toMatch(/answered 404[\s\S]*\/e\/image_owed_end/);
+	expect(said[0]).not.toContain('build that failed');
+	await expect(build.close()).rejects.toThrow('answered 404');
+	expect(said).toHaveLength(1);
 });
 
 test('an end that could not make one remote image keeps the names of those it made, for every later rebuild', async () => {
