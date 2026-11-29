@@ -180,8 +180,12 @@ class AppBuild {
 	bundle(): Bundle {
 		const own = {};
 		return {
-			start: () => void this.#bundles.add(own),
-			closed: () => void this.#bundles.delete(own)
+			start: () => {
+				this.#bundles.add(own);
+			},
+			closed: () => {
+				this.#bundles.delete(own);
+			}
 		};
 	}
 
