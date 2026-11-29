@@ -1,24 +1,45 @@
-// The build's end through the plugin's own hooks, in the orders Kit 3 calls them, on real handoffs
-// and a real output folder: a failed first build under watch, and an app build started over another.
+// The build's end through the plugin's own hooks, in the orders Kit and Vite call them, on real
+// handoffs and a real output folder with prerendered pages in it: failed builds and the rebuilds
+// after them, and builds that would overlap.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { marked_files } from '../e2e/marks.ts';
 import { build_handoff, BUILD_ENV } from '../src/handoff.ts';
+import { recipe_path, recipe_tail } from '../src/recipe.ts';
+import { remoteImage } from '../src/remote-image.ts';
+import { note_built } from '../src/store.ts';
 import type * as BuildFiles from '../src/vite/build-files.ts';
 import { image } from '../src/vite/index.ts';
-import { app_with_sharp } from './fixtures.ts';
-
-interface Held {
-	before: () => Promise<void>;
-}
+import { app_with_sharp, id_of, make_images } from './fixtures.ts';
 
 const ends = vi.hoisted(() => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const held: Held[] = [];
+	const held: (() => Promise<void>)[] = [];
 	const ran: string[] = [];
 	return { held, ran };
+});
+
+const photo = vi.hoisted(() => ({ file: '' }));
+
+vi.mock('../src/vite/remote.ts', async (load) => {
+	const real = await load<Record<string, unknown>>();
+	return {
+		...real,
+		RemoteImages: class {
+			readonly hosts = ['https://images.example.com'];
+			names(): string[] {
+				return [];
+			}
+			file(_dir: string, url: string): Promise<string> {
+				return url.includes('gone')
+					? Promise.reject(new Error('the host answered 404'))
+					: Promise.resolve(photo.file);
+			}
+		}
+	};
 });
 
 vi.mock('../src/vite/build-files.ts', async (load) => {
@@ -26,73 +47,160 @@ vi.mock('../src/vite/build-files.ts', async (load) => {
 	return {
 		...real,
 		write_built: async (...args: Parameters<typeof real.write_built>) => {
-			const name = `${args[6] === null || args[6] === undefined ? '' : 'late '}end`;
-			ends.ran.push(`${name} starts`);
-			await ends.held.shift()?.before();
-			const named = await real.write_built(...args);
-			ends.ran.push(`${name} over`);
-			return named;
+			ends.ran.push('end starts');
+			await ends.held.shift()?.();
+			const done = await real.write_built(...args);
+			ends.ran.push(build_handoff()?.late ? 'late end over' : 'end over');
+			return done;
 		}
 	};
 });
 
 type Hook = (this: unknown, ...args: unknown[]) => unknown;
 
-function hook(plugins: readonly Plugin[], plugin: string, name: string): Hook {
-	const own = plugins.find((p) => p.name === plugin)![name as keyof Plugin] as
-		| Hook
-		| { handler: Hook };
-	return typeof own === 'function' ? own : own.handler;
+function handler(hook: unknown): Hook | null {
+	if (typeof hook === 'function') return hook as Hook;
+	return (hook as { handler?: Hook } | undefined)?.handler ?? null;
+}
+
+function order_of(hook: unknown): string {
+	return (typeof hook === 'object' && (hook as { order?: string } | null)?.order) || 'normal';
+}
+
+/** One bundle of one environment, with the plugins its `options` hooks gave it, as the bundler runs
+ *  them: every hook of one bundle reads one plugin list. */
+class Bundle {
+	readonly #plugins: Plugin[];
+	readonly #ctx: object;
+	readonly #dir: string;
+	readonly #watch: boolean;
+
+	constructor(plugins: readonly Plugin[], name: string, dir: string, watch: boolean) {
+		this.#dir = dir;
+		this.#watch = watch;
+		this.#ctx = {
+			meta: { watchMode: watch },
+			environment: { name, config: { build: { outDir: dir } } },
+			getFileName: (ref: string) => ref
+		};
+		let raw = { plugins: [...plugins] };
+		for (const plugin of plugins)
+			raw = (handler(plugin.options)?.call(this.#ctx, raw) as typeof raw | null | undefined) ?? raw;
+		this.#plugins = raw.plugins;
+	}
+
+	async #run(name: 'buildStart' | 'writeBundle' | 'closeBundle', ...args: unknown[]) {
+		for (const plugin of this.#plugins)
+			await handler(plugin[name as keyof Plugin])?.call(this.#ctx, ...args);
+	}
+
+	start = (): Promise<void> => this.#run('buildStart', {});
+
+	write = (): Promise<void> => this.#run('writeBundle', { dir: this.#dir }, {});
+
+	/** Vite closes a bundle however it ended; under watch, at the end of each build. */
+	close = (): Promise<void> => this.#run('closeBundle');
+
+	async built(): Promise<void> {
+		await this.start();
+		await this.write();
+		if (!this.#watch) await this.close();
+	}
+}
+
+/** One `builder.buildApp()`: Vite calls every hook of it with one context of its own. */
+class AppBuild {
+	readonly #plugins: readonly Plugin[];
+	readonly #ctx = {};
+
+	constructor(plugins: readonly Plugin[]) {
+		this.#plugins = plugins;
+	}
+
+	async #run(order: string, late: boolean): Promise<void> {
+		for (const plugin of this.#plugins)
+			if (order_of(plugin.buildApp) === order && (plugin.enforce === 'post') === late)
+				await handler(plugin.buildApp)?.call(this.#ctx, {});
+	}
+
+	open = (): Promise<void> => this.#run('pre', false);
+	/** The last hook before the adapter's. */
+	close = (): Promise<void> => this.#run('post', false);
+	/** The hooks after the adapter's. */
+	over = (): Promise<void> => this.#run('post', true);
 }
 
 class App {
 	readonly root = app_with_sharp(fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-hooks-')));
 	readonly output = path.join(this.root, '.svelte-kit/output');
-	readonly server = path.join(this.output, 'server');
-	readonly page = path.join(this.output, 'prerendered/pages/index.html');
-	readonly #plugins = image();
+	readonly prerendered = path.join(this.output, 'prerendered');
+	readonly plugins = image({ remote: { hosts: ['https://images.example.com'] } });
 
 	async resolved(): Promise<void> {
 		fs.mkdirSync(path.join(this.output, 'client/_app'), { recursive: true });
-		await hook(
-			this.#plugins,
-			'@ogygia/image:load',
-			'configResolved'
-		)({
-			root: this.root,
-			command: 'build',
-			build: { outDir: this.server, ssr: false },
-			define: { __SVELTEKIT_APP_DIR__: '"_app"' }
-		} as unknown as ResolvedConfig);
+		await handler(this.plugins.find((p) => p.name === '@ogygia/image:load')!.configResolved)!.call(
+			{},
+			{
+				root: this.root,
+				command: 'build',
+				build: { outDir: path.join(this.output, 'server'), ssr: false },
+				define: { __SVELTEKIT_APP_DIR__: '"_app"' }
+			} as unknown as ResolvedConfig
+		);
 	}
 
-	#call(plugin: string, name: string, args: unknown[], watchMode: boolean): Promise<unknown> {
-		const ctx = {
-			meta: { watchMode },
-			environment: { name: 'ssr', config: { build: { outDir: this.server } } },
-			getFileName: (ref: string) => ref
+	build(): AppBuild {
+		return new AppBuild(this.plugins);
+	}
+
+	bundle(watch: boolean, name = 'ssr'): Bundle {
+		const dir = path.join(this.output, name === 'ssr' ? 'server' : name);
+		return new Bundle(this.plugins, name, dir, watch);
+	}
+
+	/** A prerender worker of this moment: it copies the environment as it starts. */
+	prerenderer(): (file?: string) => void {
+		const { mark } = build_handoff()!;
+		return (file = 'pages/index.html') => {
+			const at = path.join(this.prerendered, file);
+			fs.mkdirSync(path.dirname(at), { recursive: true });
+			fs.writeFileSync(at, `<img src="${mark}/_app/immutable/og/x.webp">`);
 		};
-		return Promise.resolve(hook(this.#plugins, plugin, name).apply(ctx, args));
 	}
 
-	open = (): Promise<unknown> => this.#call('@ogygia/image:load', 'buildApp', [], false);
-	close = (): Promise<unknown> => this.#call('@ogygia/image:build-end', 'buildApp', [], false);
-	start = (watch = true): Promise<unknown> =>
-		this.#call('@ogygia/image:load', 'buildStart', [], watch);
-	write = (watch = true): Promise<unknown> =>
-		this.#call('@ogygia/image:load', 'writeBundle', [{ dir: this.server }], watch);
-
-	prerender(): void {
-		fs.mkdirSync(path.dirname(this.page), { recursive: true });
-		fs.writeFileSync(this.page, `<img src="${build_handoff()!.mark}/_app/immutable/og/x.webp">`);
+	prerender(file?: string): void {
+		this.prerenderer()(file);
 	}
 
-	html(): string {
-		return fs.readFileSync(this.page, 'utf8');
+	/** The prerender names a remote image: `gone` ones answer 404. */
+	names(src: string): string {
+		const cover = remoteImage(`https://images.example.com/${src}`, { width: 2400, height: 1600 });
+		const recipe = {
+			...cover,
+			width: 64,
+			height: 43,
+			format: 'webp' as const,
+			from: 'remote' as const
+		};
+		note_built(build_handoff()!.minted, recipe_path(recipe, recipe_tail(recipe, [''])));
+		return cover.id;
+	}
+
+	html(file = 'pages/index.html'): string {
+		return fs.readFileSync(path.join(this.prerendered, file), 'utf8');
+	}
+
+	marked(): string[] {
+		fs.mkdirSync(this.prerendered, { recursive: true });
+		return marked_files(this.output, ['prerendered']).marked;
 	}
 }
 
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 200));
+const UNMARKED = '<img src="/_app/immutable/og/x.webp">';
+const RUNNING = /\/e\/image_build_running/;
+const ENDED = /\/e\/image_build_ended/;
+
+const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 100));
 
 function state(p: Promise<unknown>): Promise<string> {
 	return Promise.race([
@@ -104,162 +212,448 @@ function state(p: Promise<unknown>): Promise<string> {
 	]);
 }
 
-function quiet<T>(p: Promise<T>): Promise<T> {
-	void p.catch(() => {});
-	return p;
-}
-
 function hold(): () => void {
 	const gate = Promise.withResolvers<void>();
-	ends.held.push({ before: () => gate.promise });
+	ends.held.push(() => gate.promise);
 	return () => gate.resolve();
 }
 
-function fail_next(): void {
-	ends.held.push({ before: () => Promise.reject(new Error('a file was not made')) });
-}
-
 let app: App;
+let said: string[];
 
 beforeEach(async () => {
+	photo.file = (await make_images()).jpg;
 	delete process.env[BUILD_ENV];
 	ends.held.length = 0;
 	ends.ran.length = 0;
+	said = [];
+	vi.spyOn(console, 'error').mockImplementation((m: unknown) => void said.push(String(m)));
 	app = new App();
 	await app.resolved();
 });
 
 afterEach(() => {
+	vi.restoreAllMocks();
 	const left = build_handoff();
 	if (left?.minted) fs.rmSync(path.dirname(left.minted), { recursive: true, force: true });
 	delete process.env[BUILD_ENV];
 	fs.rmSync(app.root, { recursive: true, force: true });
 });
 
+// A first app build under watch, its server leg written and one page prerendered.
+async function watched(): Promise<{ build: AppBuild; server: Bundle }> {
+	const build = app.build();
+	await build.open();
+	const server = app.bundle(true);
+	await server.built();
+	app.prerender();
+	return { build, server };
+}
+
 test('a watch rebuild after a first build that failed its prerender settles, late: the last buildApp never came', async () => {
-	await app.open();
-	await app.start();
-	await app.write();
-	await app.start();
-	expect(await state(app.write())).toBe('done');
+	const { server } = await watched();
+	await server.start();
+	expect(await state(server.write())).toBe('done');
 	expect(build_handoff()).toMatchObject({ late: true, mark: '' });
+	expect(app.html()).toBe(UNMARKED);
 });
 
 test('a watch rebuild after a first build that failed to compile ends late: no page it prerenders can hold the mark', async () => {
-	await app.open();
-	await app.start();
-	await app.start();
-	expect(await state(app.write())).toBe('done');
+	await app.build().open();
+	const server = app.bundle(true);
+	await server.start();
+	await server.start();
+	expect(await state(server.write())).toBe('done');
 	expect(build_handoff()).toMatchObject({ late: true, mark: '' });
 });
 
-test("a new app build starts only once an old build's running end is over, and gets a handoff of its own", async () => {
+for (const file of ['pages/cms.html', 'pages/index.html', 'dependencies/feed.xml', 'data/a/b.json'])
+	test(`an end that fails leaves no marked output (${file}), so no later rebuild can publish it`, async () => {
+		const { build, server } = await watched();
+		app.prerender(file);
+		app.names('gone.jpg');
+		await expect(build.close()).rejects.toThrow('answered 404');
+		expect(app.marked()).toEqual([]);
+		await server.built();
+		expect(app.marked()).toEqual([]);
+		await server.built();
+		expect(app.marked()).toEqual([]);
+	});
+
+test('a page that keeps its mark (it escaped the URL) fails the end and leaves no marked output, its other pages too', async () => {
+	const { build } = await watched();
+	const { mark } = build_handoff()!;
+	for (const name of ['a', 'z']) app.prerender(`pages/${name}.html`);
+	fs.writeFileSync(
+		path.join(app.prerendered, 'pages/escaped.html'),
+		`<a href="/share?image=${encodeURIComponent(mark)}">share</a>`
+	);
+	await expect(build.close()).rejects.toThrow(/\/e\/image_mark_left/);
+	expect(app.marked()).toEqual([]);
+});
+
+test("on Kit 2, a server leg whose end fails leaves no marked output: Vite closes the bundle all the same, and Kit's closeBundle adapts", async () => {
+	const build = app.build();
+	await build.open();
+	await build.close();
+	const server = app.bundle(false);
+	await server.start();
+	app.prerender();
+	app.names('gone.jpg');
+	await expect(server.write()).rejects.toThrow('answered 404');
+	await server.close();
+	expect(app.marked()).toEqual([]);
+	expect(build_handoff()!.mark).toBe('');
+});
+
+test("a failed prerender's images that cannot be made say so and stop no mended rebuild: it starts, ends late and leaves no marked output", async () => {
+	const { server } = await watched();
+	app.names('gone.jpg');
+	expect(await state(server.start())).toBe('done');
+	expect(said.join('\n')).toContain('answered 404');
+	expect(app.marked()).toEqual([]);
+	said.length = 0;
+	await server.write();
+	expect(build_handoff()).toMatchObject({ late: true, mark: '' });
+	await server.built();
+	expect(said).toEqual([]);
+	expect(app.marked()).toEqual([]);
+});
+
+test('an end that could not make one remote image keeps the names of those it made, for every later rebuild', async () => {
+	const { build, server } = await watched();
+	app.names('gone.jpg');
+	const id = app.names('cover.jpg');
+	await expect(build.close()).rejects.toThrow('answered 404');
+	for (let i = 0; i < 2; i++) {
+		await server.built();
+		expect(build_handoff()!.renamed).toEqual({ [id]: await id_of(photo.file) });
+	}
+});
+
+test('another build that wrote a marked page to this output after its own start is refused out loud, never adapted', async () => {
+	const build = app.build();
+	await build.open();
+	await app.bundle(false).built();
+	app.prerender();
+	fs.writeFileSync(
+		path.join(app.prerendered, 'pages/other.html'),
+		'<img src="//0123456789abcdef.ogygia.invalid/_app/immutable/og/x.webp">'
+	);
+	await expect(build.close()).rejects.toThrow(/other\.html[\s\S]*\/e\/image_mark_left/);
+	expect(app.marked()).toEqual([]);
+});
+
+test('a page that only writes about a mark (no 16 hex digits before the host) is published as it is', async () => {
+	const build = app.build();
+	await build.open();
+	await app.bundle(false).built();
+	app.prerender();
+	const text = 'the mark (//<random>.ogygia.invalid), and g123456789abcdef.ogygia.invalid';
+	fs.writeFileSync(path.join(app.prerendered, 'pages/docs.html'), text);
+	await build.close();
+	expect(app.html('pages/docs.html')).toBe(text);
+});
+
+test("a page another build's prerender left marked is gone before a late rebuild's own prerender, so its adapter cannot copy it", async () => {
+	const { build, server } = await watched();
+	await build.close();
+	await build.over();
+	fs.writeFileSync(
+		path.join(app.prerendered, 'pages/other.html'),
+		'<img src="//0123456789abcdef.ogygia.invalid/_app/immutable/og/x.webp">'
+	);
+	await server.built();
+	expect(app.marked()).toEqual([]);
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test('a page that lands marked after a rebuild ran the owed end fails the last buildApp, so no adapter sees it', async () => {
+	const build = app.build();
+	await build.open();
+	const server = app.bundle(true);
+	await server.built();
+	const slow = app.prerenderer();
+	await server.start();
+	slow();
+	await expect(build.close()).rejects.toThrow(/\/e\/image_mark_left/);
+});
+
+test("an app build started while another's prerender runs is refused at its start, and the first ends its own pages and passes", async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	const env = process.env[BUILD_ENV];
+	const prerender = app.prerenderer();
+	const second = app.build();
+	await expect(second.open()).rejects.toThrow(RUNNING);
+	expect(process.env[BUILD_ENV]).toBe(env);
+	prerender();
+	await first.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test("an app build started while another compiles is refused at its start, and changes nothing of the other's", async () => {
+	const first = app.build();
+	await first.open();
+	const server = app.bundle(false);
+	await server.start();
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+	await server.write();
+	await server.close();
+	app.prerender();
+	await first.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test("an app build started while another's adapter runs is refused: that adapter reads the folder the new one would write marked pages to", async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	app.prerender();
+	await first.close();
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+	await first.over();
+	const next = app.build();
+	await next.open();
+	await app.bundle(false).built();
+	app.prerender();
+	await next.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test("an app build started while another's end runs is refused", async () => {
 	const release = hold();
-	await app.open();
-	await app.start(false);
-	await app.write(false);
-	const old = build_handoff()!.minted;
-	const closed = app.close();
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	const closed = first.close();
 	await tick();
-	const opened = app.open();
-	expect(await state(opened)).toBe('pending');
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
 	release();
 	await closed;
-	await opened;
-	await app.start(false);
-	expect(build_handoff()!.minted).not.toBe('');
-	expect(build_handoff()!.minted).not.toBe(old);
 });
 
-test("an old build's rebuild never ends in a newer app build: it is refused out loud, with a code", async () => {
-	await app.open();
-	await app.start();
-	await app.write();
-	await app.close();
-	await app.start();
-	const release = hold();
-	const running = quiet(app.write());
-	const waiting = quiet(app.write());
-	await tick();
-	const opened = app.open();
-	expect(await state(waiting)).toMatch(/\/e\/image_build_superseded/);
-	release();
-	await running;
-	await opened;
-	expect(ends.ran).toEqual(['end starts', 'end over', 'late end starts', 'late end over']);
+test('an app build started while a watched one still stands is refused: a rebuild of that one may write and adapt at any time', async () => {
+	const { build } = await watched();
+	await build.close();
+	await build.over();
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
 });
 
-test("a watch rebuild that starts while the first build's end runs waits for it, and gets a handoff of its own", async () => {
+test('an app build started on one that failed before its last hook is refused: nothing tells whether its prerender still runs', async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+});
+
+test("an app build's last hook called for another app build (its own first hook never ran here) is refused, and ends nothing", async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	app.prerender();
+	await expect(app.build().close()).rejects.toThrow(ENDED);
+	await expect(app.build().over()).rejects.toThrow(ENDED);
+	expect(ends.ran).toEqual([]);
+	await first.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test('a server leg that starts while another of this plugin is open is refused, and the open one ends its own pages', async () => {
+	const first = app.bundle(false);
+	await first.start();
+	const second = app.bundle(false);
+	await expect(second.start()).rejects.toThrow(RUNNING);
+	await second.close();
+	app.prerender();
+	await first.write();
+	expect(app.html()).toBe(UNMARKED);
+	await first.close();
+	await app.bundle(false).built();
+});
+
+test("a second watcher's server leg is refused, so it can never take the first's build for its own rebuild", async () => {
+	const build = app.build();
+	await build.open();
+	const server = app.bundle(true);
+	await server.built();
+	const prerender = app.prerenderer();
+	await expect(app.bundle(true).start()).rejects.toThrow(RUNNING);
+	prerender();
+	await build.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test("a server leg made for an app build that is over never runs in a newer one's", async () => {
+	const first = app.build();
+	await first.open();
+	const old = app.bundle(false);
+	await first.close();
+	await first.over();
+	const second = app.build();
+	await second.open();
+	await expect(old.start()).rejects.toThrow(ENDED);
+	await app.bundle(false).built();
+	await expect(old.write()).rejects.toThrow(ENDED);
+	app.prerender();
+	await second.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test('a leg whose compile failed (Vite closed its bundle) leaves the next server leg free to start', async () => {
+	const failed = app.bundle(false);
+	await failed.start();
+	await failed.close();
+	await failed.close();
+	await app.bundle(false).built();
+});
+
+test('two app builds on one builder, one after the other, each end their own pages with a run of their own', async () => {
+	const minted: string[] = [];
+	for (let i = 0; i < 2; i++) {
+		const build = app.build();
+		await build.open();
+		await app.bundle(false).built();
+		minted.push(build_handoff()!.minted);
+		app.prerender();
+		await build.close();
+		await build.over();
+		expect(app.html()).toBe(UNMARKED);
+	}
+	expect(new Set(minted).size).toBe(2);
+});
+
+test('a server leg built twice in one app build with no watch is no rebuild: one end, at the last buildApp, with every page unmarked', async () => {
+	const build = app.build();
+	await build.open();
+	await app.bundle(false).built();
+	await app.bundle(false).built();
+	expect(ends.ran).toEqual([]);
+	app.prerender();
+	await build.close();
+	expect(app.html()).toBe(UNMARKED);
+	expect(ends.ran).toEqual(['end starts', 'end over']);
+});
+
+test("a watch rebuild that starts while the first build's end runs waits for it, then ends on a run of its own", async () => {
 	const release = hold();
-	await app.open();
-	await app.start();
-	await app.write();
-	const old = build_handoff()!.minted;
-	const closed = app.close();
-	const started = app.start();
+	const { build, server } = await watched();
+	const closed = build.close();
+	const started = server.start();
 	expect(await state(started)).toBe('pending');
 	release();
 	await closed;
 	await started;
-	expect(build_handoff()!.minted).not.toBe('');
-	expect(build_handoff()!.minted).not.toBe(old);
-	await app.write();
-	expect(ends.ran).toEqual(['end starts', 'end over', 'late end starts', 'late end over']);
+	await server.write();
+	expect(ends.ran).toEqual(['end starts', 'end over', 'end starts', 'late end over']);
+	expect(app.html()).toBe(UNMARKED);
 });
 
-test("every watch rebuild's server leg starts a handoff of its own, and ends it: none is handed the last rebuild's written one", async () => {
-	await app.open();
-	await app.start();
-	await app.write();
-	await app.close();
-	for (let i = 0; i < 2; i++) {
-		await app.start();
-		expect(build_handoff()!.minted).not.toBe('');
-		expect(build_handoff()!.late).toBeUndefined();
-		await app.write();
-		expect(build_handoff()).toMatchObject({ late: true, minted: '' });
-	}
+test("a watch rebuild that starts while the last rebuild's end runs ends on a run of its own, never on the one that is ending", async () => {
+	const { build, server } = await watched();
+	await build.close();
+	await server.start();
+	const release = hold();
+	const written = server.write();
+	await tick();
+	const started = server.start();
+	release();
+	await written;
+	await started;
+	await server.write();
 	expect(ends.ran.filter((ran) => ran === 'late end over')).toHaveLength(2);
 });
 
+test('a watch rebuild compiles with no live mark in the environment: an adapter that still runs (a slow one, an SPA fallback) renders none', async () => {
+	const { build, server } = await watched();
+	await build.close();
+	for (let i = 0; i < 2; i++) {
+		await server.start();
+		expect(build_handoff()).toMatchObject({ mark: '', minted: '' });
+		expect(build_handoff()!.written).not.toBe('');
+		await server.write();
+		expect(build_handoff()).toMatchObject({ late: true, mark: '', minted: '' });
+	}
+});
+
+for (const name of ['edge', 'client'])
+	test(`an environment built after the end (${name}) starts no run: the adapter never runs with a live mark`, async () => {
+		const build = app.build();
+		await build.open();
+		await app.bundle(false).built();
+		await build.close();
+		await app.bundle(false, name).built();
+		expect(build_handoff()).toMatchObject({ mark: '', minted: '' });
+		expect(build_handoff()!.written).not.toBe('');
+	});
+
+test("the app's config resolved again after the end (a tool the adapter starts) starts no run: the adapter never runs with a live mark", async () => {
+	const build = app.build();
+	await build.open();
+	await app.bundle(false).built();
+	await build.close();
+	const env = process.env[BUILD_ENV];
+	await app.resolved();
+	expect(process.env[BUILD_ENV]).toBe(env);
+});
+
 test('a server leg written that never started owes an end no build holds: it fails with a code, never in silence', async () => {
-	expect(await state(app.write())).toMatch(/\/e\/image_build_ended/);
+	expect(await state(app.bundle(false).write())).toMatch(ENDED);
 });
 
 test("a watched build's failed end fails this plugin's last buildApp, so the adapter never runs", async () => {
-	await app.open();
-	await app.start();
-	await app.write();
-	fail_next();
-	await expect(app.close()).rejects.toThrow('a file was not made');
+	const { build } = await watched();
+	ends.held.push(() => Promise.reject(new Error('a file was not made')));
+	await expect(build.close()).rejects.toThrow('a file was not made');
 });
 
 test('a watch rebuild that starts before the last buildApp (a slow hook between) runs the owed end first, and the last buildApp still passes', async () => {
-	await app.open();
-	await app.start();
-	await app.write();
-	app.prerender();
-	await app.start();
-	expect(app.html()).toBe('<img src="/_app/immutable/og/x.webp">');
-	await app.close();
-	await app.write();
-	expect(ends.ran).toEqual(['end starts', 'end over', 'late end starts', 'late end over']);
+	const { build, server } = await watched();
+	await server.start();
+	expect(app.html()).toBe(UNMARKED);
+	await build.close();
+	await server.write();
+	expect(ends.ran).toEqual(['end starts', 'end over', 'end starts', 'late end over']);
 });
 
-test('an owed end a watch rebuild ran first and that failed fails the last buildApp too: its work is still owed', async () => {
-	await app.open();
-	await app.start();
-	await app.write();
-	fail_next();
-	await expect(app.start()).rejects.toThrow('a file was not made');
-	await expect(app.close()).rejects.toThrow('a file was not made');
+test('an owed end a watch rebuild ran first and that failed fails the last buildApp too: the first build is not adapted without its images', async () => {
+	const { build, server } = await watched();
+	app.names('gone.jpg');
+	await server.start();
+	await server.write();
+	await expect(build.close()).rejects.toThrow('answered 404');
 });
 
 test('a Kit 2 build (Vite builds the legs after the app build hooks) ends as its server leg is written, with the pages unmarked', async () => {
-	await app.open();
-	await app.close();
-	await app.start(false);
+	const build = app.build();
+	await build.open();
+	await build.close();
+	await build.over();
+	const server = app.bundle(false);
+	await server.start();
 	app.prerender();
-	await app.write(false);
-	expect(app.html()).toBe('<img src="/_app/immutable/og/x.webp">');
+	await server.write();
+	expect(app.html()).toBe(UNMARKED);
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+	await server.close();
+	await app.build().open();
+});
+
+test('a Kit 2 watch rebuild (Vite watches the legs) gets a run and a mark of its own, and unmarks what it prerendered', async () => {
+	const build = app.build();
+	await build.open();
+	await build.close();
+	await build.over();
+	const server = app.bundle(true);
+	const marks: string[] = [];
+	for (let i = 0; i < 2; i++) {
+		await server.start();
+		marks.push(build_handoff()!.mark);
+		app.prerender();
+		await server.write();
+		expect(app.html()).toBe(UNMARKED);
+	}
+	expect(new Set(marks).size).toBe(2);
+	expect(marks).not.toContain('');
 });

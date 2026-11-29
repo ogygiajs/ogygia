@@ -98,15 +98,21 @@ test('an end handed an ended handoff (its notes folder gone, its name empty) fai
 	}
 });
 
-test("an end that fails on a bad note removes its run's notes, so the next build starts a run of its own", async () => {
+test('an end that fails on a bad note deletes nothing beside it, and the next build starts a run of its own', async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	const handoff = await handoff_for(true);
 	note_built(handoff.minted, 'not a recipe');
-	await expect(write_built(handoff, CFG, [], output('<p></p>'))).rejects.toMatchObject({
+	const beside = path.join(path.dirname(handoff.minted), 'keep.txt');
+	fs.writeFileSync(beside, 'kept');
+	const out = output('<p></p>');
+	await expect(write_built(handoff, CFG, [], out)).rejects.toMatchObject({
 		code: 'image_unsettled'
 	});
-	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
-	expect((await handoff_for(true)).minted).not.toBe(handoff.minted);
+	expect(fs.readFileSync(beside, 'utf8')).toBe('kept');
+	const next = await handoff_for(true, process.cwd(), out);
+	expect(next.minted).not.toBe(handoff.minted);
+	expect(next.mark).not.toBe(handoff.mark);
+	fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
 });
 
 test("an end removes its run's notes folder, and closes the run's head start: a file noted after it is not made", async () => {
