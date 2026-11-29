@@ -587,9 +587,9 @@ function* files_of(dir: string): Generator<string> {
  *  error must stay the one said: if a file cannot be deleted, it warns and stops there. */
 export function remove_marked(output: string, mark: string): void {
 	const dir = path.join(output, 'prerendered');
-	if (!MARK_RE.test(mark) || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
 	const label = Buffer.from(mark.slice(2));
 	try {
+		if (!MARK_RE.test(mark) || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
 		for (const file of files_of(dir))
 			if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
 	} catch (error) {
