@@ -160,6 +160,7 @@ test("a new app build starts only once an old build's running end is over, and g
 	await app.write(false);
 	const old = build_handoff()!.minted;
 	const closed = app.close();
+	await tick();
 	const opened = app.open();
 	expect(await state(opened)).toBe('pending');
 	release();
@@ -179,6 +180,7 @@ test("an old build's rebuild never ends in a newer app build: it is refused out 
 	const release = hold();
 	const running = quiet(app.write());
 	const waiting = quiet(app.write());
+	await tick();
 	const opened = app.open();
 	expect(await state(waiting)).toMatch(/\/e\/image_build_superseded/);
 	release();

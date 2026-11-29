@@ -527,10 +527,11 @@ export async function write_built(
 	draw_card: DrawCard = no_card,
 	last: Readonly<Record<string, string>> | null = null
 ): Promise<Readonly<Record<string, string>>> {
-	if (!handoff.minted) return last ?? {};
+	if (!handoff.minted) throw new OgygiaError('image_build_ended');
 	const makes = BuildMakes.of(handoff, output);
 	const client = path.join(output, 'client', cfg.paths.app_dir);
 	const renamed = new Map<string, string>(Object.entries(last ?? {}));
+	const origin = origin_of(handoff.minted);
 	let settled: PromiseSettledResult<void>[];
 	try {
 		const jobs = jobs_of(handoff, cfg, warmed, output);
@@ -564,9 +565,8 @@ export async function write_built(
 		);
 	} finally {
 		makes.close();
+		fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
 	}
-	const origin = origin_of(handoff.minted);
-	fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
 	const failures = settled.flatMap((s) => (s.status === 'rejected' ? [s.reason as Error] : []));
 	if (failures.length) {
 		for (const more of failures.slice(1)) console.error(more.message);

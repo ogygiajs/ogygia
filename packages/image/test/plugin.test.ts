@@ -162,10 +162,11 @@ async function server_build(
 			__SVELTEKIT_ADAPTER_NAME__: JSON.stringify(adapter)
 		}
 	} as unknown as ResolvedConfig);
+	const meta = { watchMode: false };
 	return (plugin.buildStart as (this: unknown) => unknown).call(
 		leg.environment === undefined
-			? {}
-			: { environment: { name: leg.environment, config: { build: { outDir } } } }
+			? { meta }
+			: { meta, environment: { name: leg.environment, config: { build: { outDir } } } }
 	);
 }
 

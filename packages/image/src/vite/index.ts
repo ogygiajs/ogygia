@@ -38,7 +38,7 @@ import {
 import { OgygiaError, warn } from '../messages.ts';
 import { UNPUBLISHED_RE, type BuildHandoff } from '../handoff.ts';
 import { handoff_for, rebuild_over, write_built, type WarmSource } from './build-files.ts';
-import { BuildEnd } from './build-end.ts';
+import { BuildEnd, type ServerLeg } from './build-end.ts';
 import {
 	avif_effort_of,
 	check_encoder,
@@ -275,6 +275,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	const cards = new Cards();
 	let adapter: string | null = null;
 	const end = new BuildEnd();
+	let server_leg: ServerLeg | null = null;
 	const markdown = markdown_extension(opts);
 	const build = (): boolean => config?.command === 'build';
 	const server_build = (ctx: unknown): boolean =>
@@ -327,7 +328,10 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			if (!config || !build()) return;
 			const leg = leg_of(this, config);
 			if (leg.kind === 'worker') return;
-			if (leg.kind === 'server') rebuild_over();
+			if (leg.kind === 'server') {
+				server_leg = await end.started(this.meta.watchMode);
+				rebuild_over();
+			}
 			const at = runtime_of(this);
 			check_encoder(config.root, at, adapter, maker_of(encoders), opts.encoder !== undefined);
 			if (leg.kind === 'server') {
@@ -342,7 +346,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		buildApp: {
 			order: 'pre',
 			async handler() {
-				if (build()) end.open();
+				if (build()) await end.open();
 			}
 		},
 		configureServer(server) {
@@ -493,19 +497,18 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 				cards.written(dir, (ref) => this.getFileName(ref));
 				const output = path.dirname(dir);
 				const prefixes = [app.assets, app.base];
-				await end.written(
-					(last) =>
-						write_built(
-							written,
-							render_config(opts, app, true, widths, stills),
-							warmed.values(),
-							output,
-							remote ? (url, where) => remote.file(written.remote, url, where) : undefined,
-							(tail, id, fetch) =>
-								cards.draw(tail, id, build_card_images(output, prefixes, remote ? fetch : null)),
-							last
-						),
-					this.meta.watchMode
+				if (!server_leg) throw new OgygiaError('image_build_ended');
+				await server_leg.written((last) =>
+					write_built(
+						written,
+						render_config(opts, app, true, widths, stills),
+						warmed.values(),
+						output,
+						remote ? (url, where) => remote.file(written.remote, url, where) : undefined,
+						(tail, id, fetch) =>
+							cards.draw(tail, id, build_card_images(output, prefixes, remote ? fetch : null)),
+						last
+					)
 				);
 			}
 		}

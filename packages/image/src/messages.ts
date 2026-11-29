@@ -104,6 +104,27 @@ export const IMAGE_ERRORS = {
 			URL; encode it in the browser, not in the page.
 		`
 	},
+	image_build_ended: {
+		text: (): string =>
+			"a server build reached its end with no image run of its own: the one it holds has ended, so the pages' image files cannot be made.",
+		details: (): string => prose`
+			Each server build starts a run (the notes of the images its prerendered pages name) and ends
+			it once, making those files and the warmed ones. This one was handed a run that had already
+			ended, so its own files would be missing. The build stops rather than publish pages without
+			them. Run the build again. If it stops again, it is a bug in \`@ogygia/image\` or in a tool
+			that runs the build's hooks out of order: please report it.
+		`
+	},
+	image_build_superseded: {
+		text: (): string =>
+			"a newer app build started on the same image() plugin before this one's image files were made, so this one stops.",
+		details: (): string => prose`
+			Two app builds ran at once on one builder (a watch rebuild, say, with
+			\`builder.buildApp()\` called again beside it). An older build must not make files or point
+			pages at them for a newer one, so the older stops here, before its adapter, and the newer
+			goes on. Close the first build's watcher before you start the next build.
+		`
+	},
 	image_watch_rebuild: {
 		text: (a: { url: string }): string => prose`
 			${a.url}: a page prerendered by a \`vite build --watch\` rebuild names an image file the

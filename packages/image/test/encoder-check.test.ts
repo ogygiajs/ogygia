@@ -69,6 +69,7 @@ async function resolved(
 	} as unknown as ResolvedConfig);
 	if (command === 'build')
 		await (plugin.buildStart as (this: unknown) => unknown).call({
+			meta: { watchMode: false },
 			environment: { name: 'ssr', config: { build: { outDir } } }
 		});
 }

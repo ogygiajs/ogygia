@@ -82,7 +82,7 @@ test('an end handed an ended handoff (its notes folder gone, its name empty) fai
 			presets: ['thumb']
 		};
 		for (const ended of [written, { ...written, late: true as const }, { ...handoff, minted: '' }])
-			for (const last of [null, {}, { url: 'bytes' }])
+			for (const last of [null, {}, { url: 'bytes' }] as (Record<string, string> | null)[])
 				await expect(
 					write_built(ended, CFG, [warmed], out, undefined, undefined, last)
 				).rejects.toMatchObject({ code: 'image_build_ended' });
