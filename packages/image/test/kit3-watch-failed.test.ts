@@ -192,6 +192,8 @@ test(
 		expect(w.log.split('/e/image_build_running').length - 1).toBe(2);
 		expect(said('first')).toBe('first resolved');
 		expect_published();
+		fs.rmSync(path.join(app, 'build/index.html'));
+		fs.writeFileSync(path.join(app, 'read'), '');
 		await w.until(
 			() => said('after') !== undefined,
 			() => false,

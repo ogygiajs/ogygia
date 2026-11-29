@@ -355,8 +355,8 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			}
 		},
 		options(raw) {
-			if (!config || !build()) return null;
-			const at = leg_of(this, config);
+			if (!build()) return null;
+			const at = leg_of(this, config!);
 			const own =
 				at.kind === 'server'
 					? leg_hooks(end.leg(this.meta.watchMode), at)

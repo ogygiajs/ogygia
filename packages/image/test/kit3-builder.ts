@@ -2,7 +2,7 @@
 // watch; unlike the command line, it stays up when the first build fails, so the next edit rebuilds.
 // `overlap`: the same builder is asked for a second app build while the first one prerenders and
 // again while its adapter runs (the `rendering` and `adapting` files say when), then once more when
-// it is over.
+// it is over and its output was read (the `read` file says when).
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -44,6 +44,7 @@ async function overlap(): Promise<void> {
 		fs.writeFileSync(`${at}-on`, '');
 	}
 	await first;
+	await seen('read');
 	await build('after');
 }
 

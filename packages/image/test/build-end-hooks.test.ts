@@ -675,13 +675,13 @@ test("the first build's run is the one its config's resolve started, and its rem
 });
 
 test("a later build's run makes AVIF at the app's own effort", async () => {
-	app = new App({ encoder: sharp({ effort: { avif: 2 } }) });
+	app = new App({ encoder: sharp({ effort: { avif: 5 } }) });
 	delete process.env[BUILD_ENV];
 	await app.resolved();
 	await ended_well(app.build());
 	await app.build().open();
 	await app.bundle(false).start();
-	expect(open_run().avif_effort).toBe(2);
+	expect(open_run().avif_effort).toBe(5);
 });
 
 test('the dev server has no bundle hooks', async () => {

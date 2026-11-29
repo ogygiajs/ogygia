@@ -232,6 +232,32 @@ test("a config resolved again, the dev server's too, keeps the run a build holds
 	await write_built(run, CFG, [], out);
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	expect((await handoff_for(false)).kind).toBe('served');
+	const own = { store: 'own', minted: '', root: process.cwd(), avif_effort: 5, remote: 'own' };
+	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify(own);
+	expect(await handoff_for(false)).toMatchObject({ kind: 'served', store: 'own' });
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	remove_dir(out);
+});
+
+test('a card that shows no remote image keeps its name, so its build names nothing by another', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const run = await open_run();
+	const json = '{"t":1}';
+	const at: Recipe = {
+		id: card_id({ digest: random_digest(), width: 64, height: 32 }, json),
+		src: '',
+		width: 64,
+		height: 32,
+		format: 'png',
+		from: 'card',
+		card: `PlainCard0000000/${b64url_encode(json)}`
+	};
+	note_built(run.minted, recipe_path(at, recipe_tail(at, [''])));
+	const draw = async (): Promise<Uint8Array> => new Uint8Array(fs.readFileSync(jpg));
+	const names = new Map<string, string>();
+	const out = output('');
+	await write_built(run, CFG, [], out, undefined, draw, names);
+	expect(names.size).toBe(0);
 	remove_dir(out);
 });
 
