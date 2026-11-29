@@ -100,10 +100,8 @@ class AppBuild {
 	}
 
 	async written(end: End, late: boolean): Promise<void> {
-		if (!late) {
-			if (this.#life.move('inside', 'waiting', { end })) return;
-			if (this.#life.move('waiting', 'waiting', { end })) return;
-		}
+		if (this.#life.move('inside', 'waiting', { end })) return;
+		if (this.#life.move('waiting', 'waiting', { end })) return;
 		await this.#alone(() => this.#make(end, late));
 	}
 

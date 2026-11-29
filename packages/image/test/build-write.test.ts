@@ -69,9 +69,12 @@ function output(page: string): string {
 
 test("a late end (a Kit 3 watch rebuild) hands its prerender the last build's renamed sources, so a page finds the files the last build named by bytes", async () => {
 	const handoff = await open_run();
-	const out = output('<p>no image yet</p>');
+	const out = output('<img src="/_app/immutable/og/url-64x43.webp">');
 	const names = new Map([['url', 'bytes']]);
-	await write_built(handoff, CFG, [], out, undefined, undefined, names, true);
+	await write_built({ ...handoff, mark: '' }, CFG, [], out, undefined, undefined, names, true);
+	expect(fs.readFileSync(path.join(out, 'prerendered', 'pages', 'index.html'), 'utf8')).toBe(
+		'<img src="/_app/immutable/og/bytes-64x43.webp">'
+	);
 	expect(ended()).toMatchObject({ late: true, renamed: { url: 'bytes' } });
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	remove_dir(out);

@@ -521,8 +521,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			generateBundle: {
 				order: 'post',
 				handler(out) {
-					if (!run) throw new OgygiaError('image_build_ended');
-					if (!paths) return;
+					if (!run || !paths) return;
 					const own = run;
 					const app = paths;
 					const dir = out.dir ? path.resolve(config!.root, out.dir) : at.dir;

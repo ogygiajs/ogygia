@@ -294,7 +294,9 @@ test('a watch rebuild after a first build that failed to compile ends late: no h
 	expect(await leg.start()).toBe(true);
 	await end.close(app);
 	await written(leg, noted(ran, 'rebuild'));
-	expect(ran).toEqual(['rebuild, late']);
+	expect(await leg.start()).toBe(true);
+	await written(leg, noted(ran, 'next rebuild'));
+	expect(ran).toEqual(['rebuild, late', 'next rebuild, late']);
 });
 
 test('a new app build after a watched one (Kit 3) starts fresh, not late', async () => {
@@ -318,6 +320,7 @@ test('only a build after one that stopped short of its end is told so', async ()
 	expect(end.open({})).toBe(true);
 	const again = await owing(end, ending.end, false);
 	const closed = end.close(again.app);
+	await tick();
 	expect(end.open({})).toBe(true);
 	ending.release();
 	await closed;

@@ -380,10 +380,54 @@ test('a Kit 2 watch rebuild that fails to compile after one whose images could n
 
 test("a Kit 2 watch rebuild that fails to compile after one whose end never came (another plugin's writeBundle failed first) ends that one as it closes", async () => {
 	const server = await kit2(true);
+	const run = open_run();
 	await server.generate();
 	await server.start();
+	expect(open_run()).toEqual(run);
 	await server.close(new Error('no compile'));
 	expect(app.html()).toBe(UNMARKED);
+});
+
+test('on Kit 2, an app build after one that has not ended its leg keeps the run they share, as a nested build does', async () => {
+	await kit2(false);
+	const run = open_run();
+	await app.build().open();
+	expect(open_run()).toEqual(run);
+});
+
+/** Is a file noted in the run `minted` is of made ahead (its head start)? */
+async function head_start(minted: string): Promise<boolean> {
+	const found = vi.spyOn(FileStore.prototype, 'find');
+	note_built(minted, `${await id_of(photo.file)}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
+	await tick();
+	const made = found.mock.calls.length > 0;
+	found.mockRestore();
+	remove_dir(path.dirname(minted));
+	return made;
+}
+
+test('a watch rebuild after a first build that failed to compile drops its run: nothing is made ahead for it', async () => {
+	await app.build().open();
+	const server = app.bundle(true);
+	await server.start();
+	const { minted } = open_run();
+	await server.start();
+	expect(build_handoff()!.kind).toBe('served');
+	expect(await head_start(minted)).toBe(false);
+});
+
+test("an app without SvelteKit's paths ends nothing, and fails no hook", async () => {
+	await handler(app.plugins.find((p) => p.name === '@ogygia/image:load')!.configResolved)!.call(
+		{},
+		{
+			root: app.root,
+			command: 'build',
+			build: { outDir: path.join(app.output, 'server'), ssr: false },
+			define: {}
+		} as unknown as ResolvedConfig
+	);
+	await app.bundle(false).built();
+	expect(ends.ran).toEqual([]);
 });
 
 test('a server leg that failed to compile fails no close: its own error is the one said', async () => {
@@ -497,14 +541,10 @@ test("an app build after one that failed its prerender has a run of its own: it 
 	await app.bundle(false).built();
 	expect(open_run().minted).not.toBe(old.minted);
 	expect(open_run().mark).not.toBe(old.mark);
-	const found = vi.spyOn(FileStore.prototype, 'find');
-	note_built(old.minted, `${await id_of(photo.file)}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
-	await tick();
-	expect(found).not.toHaveBeenCalled();
+	expect(await head_start(old.minted)).toBe(false);
 	app.prerender();
 	await next.close();
 	expect(app.html()).toBe(UNMARKED);
-	remove_dir(path.dirname(old.minted));
 });
 
 test('an app build after one whose end failed is as a first one', async () => {
