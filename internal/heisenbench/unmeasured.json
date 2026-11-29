@@ -9073,6 +9073,26 @@
 			"reason": "build only, once per app build: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > broke",
+			"reason": "build only, once per build another plugin's writeBundle failed: reads one machine; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > broke > alone:0~c94cf8",
+			"reason": "build only, once per build another plugin's writeBundle failed: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > broke",
+			"reason": "build only, once per build another plugin's writeBundle failed: one machine move; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/index.ts > with_heard_write",
+			"reason": "build only, once per plugin of a server leg: one object copy; test/build-end-hooks.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/index.ts > with_heard_write > heard",
+			"reason": "build only, once per plugin's writeBundle of a server leg: one await around it; test/build-end-hooks.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owes",
 			"reason": "build only, once per app build: reads one machine; test/build-end.test.ts runs it"
 		},

@@ -50,16 +50,20 @@ const FAULTS = dedent`
 			if (faults().fail) throw new Error('the other plugin failed');
 		}
 	});
+
+	const watched = process.env.WATCHED === '1';
+	delete process.env.WATCHED;
 `;
 
 // Kit 2's watch rebuilds for files its own build writes; and its client build, nested in the server
 // one, loads this config again and is not watched.
-const OUTER_BUILD = `const watched = process.env.WATCHED === '1';\ndelete process.env.WATCHED;\n`;
 const QUIET_WATCH = `build: watched ? { watch: { exclude: ['**/.svelte-kit/**', '**/.ogygia*/**', '**/build/**', '**/node_modules/**', '**/faults.json'] } } : {},`;
 
 const SLOW_HOOKS = dedent`
 	import fs from 'node:fs';
-	import { ogygiaHandle } from './ogygia-handle';
+	import { handle as ogygia_handle } from 'ogygia/server';
+
+	const own = ogygia_handle();
 
 	export const handle = async (input) => {
 		const { render = 0 } = JSON.parse(fs.readFileSync('faults.json', 'utf8'));
@@ -67,7 +71,7 @@ const SLOW_HOOKS = dedent`
 			console.log('render starts');
 			await new Promise((resolve) => setTimeout(resolve, render));
 		}
-		return ogygiaHandle(input);
+		return own(input);
 	};
 `;
 
@@ -120,8 +124,7 @@ function config(kit: 2 | 3): string {
 			() =>
 				`image({ formats: ['webp'], breakpoints: [320], remote: { hosts: [${JSON.stringify(origin)}] },`
 		)
-		.replace('resolve: {', () => (kit === 2 ? `${QUIET_WATCH}\n\tresolve: {` : 'resolve: {'))
-		.replace('export default', () => `${OUTER_BUILD}\nexport default`);
+		.replace('resolve: {', () => (kit === 2 ? `${QUIET_WATCH} resolve: {` : 'resolve: {'));
 }
 
 function made(kit: 2 | 3): void {
@@ -129,10 +132,6 @@ function made(kit: 2 | 3): void {
 	page = path.join(app, 'src/routes/+page.svelte');
 	source = fs.readFileSync(page, 'utf8');
 	write('vite.config.ts', config(kit));
-	write(
-		'src/ogygia-handle.ts',
-		"import { handle } from 'ogygia/server';\n\nexport const ogygiaHandle = handle();\n"
-	);
 	write('src/hooks.server.ts', `// @ts-nocheck\n${SLOW_HOOKS}`);
 	fault({});
 }
