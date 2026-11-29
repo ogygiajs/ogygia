@@ -102,6 +102,31 @@ test('an ended run and a served one hold no notes path and no mark, so ending on
 	remove_dir(out);
 });
 
+test('an end handed a run with no notes path deletes no folder, not even the working one, and writes nothing', async () => {
+	const open = await open_run();
+	const out = output('<p>no image</p>');
+	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-cwd-'));
+	const was = process.cwd();
+	const before = process.env.__OGYGIA_IMAGE_BUILD;
+	const deleted: unknown[] = [];
+	process.chdir(cwd);
+	const rm = vi.spyOn(fs, 'rmSync').mockImplementation((at) => void deleted.push(at));
+	try {
+		const names = new Map([['url', 'bytes']]);
+		await write_built({ ...open, minted: '' }, CFG, [], out, undefined, undefined, names);
+		expect(deleted).toEqual([]);
+		expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(before);
+		expect(Object.fromEntries(names)).toEqual({ url: 'bytes' });
+	} finally {
+		rm.mockRestore();
+		process.chdir(was);
+		delete process.env.__OGYGIA_IMAGE_BUILD;
+		remove_dir(path.dirname(open.minted));
+		remove_dir(cwd);
+		remove_dir(out);
+	}
+});
+
 test('a build that takes over from one that never ended holds none of its notes or mark', async () => {
 	const old = await open_run();
 	const before = process.env.__OGYGIA_IMAGE_BUILD;

@@ -1,0 +1,392 @@
+// Real builds of the fixture app on Kit 2 and Kit 3 with another plugin that fails or is slow in a
+// build hook, where Vite awaits nothing (a watch's `closeBundle`) and where two things fail at once.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dedent } from '@ogygia/core/contract';
+import { afterEach, beforeEach, expect, test as vitest_test } from 'vitest';
+import { marked_files } from '../e2e/marks.ts';
+import { build_env, kit2_app, kit3_app, Kit3Watch } from './kit3-app.ts';
+import { remove_dir } from './remove-dir.ts';
+
+const BROWSERS = process.env.OGYGIA_BROWSERS ?? 'chromium';
+const test = vitest_test.skipIf(!BROWSERS.split(',').includes('chromium'));
+
+const BUILD_MS = 240_000;
+const STEP_MS = 60_000;
+const BUILDER = fileURLToPath(new URL('./kit3-builder.ts', import.meta.url));
+const ENDED = 'image_build_ended';
+const OWED = '/e/image_owed_end';
+const GONE = '/e/image_unsettled';
+
+// What the other plugin does, read at each hook from `faults.json`: how long its hook takes, and
+// whether it fails.
+const FAULTS = dedent`
+	const faults = () => JSON.parse(fs.readFileSync('faults.json', 'utf8'));
+	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms ?? 0));
+	let closes = 0;
+	let writes = 0;
+
+	const other = (order) => ({
+		name: 'other',
+		enforce: order,
+		closeBundle: {
+			order: 'pre',
+			async handler() {
+				if (this.environment.name !== 'ssr' || order !== 'pre') return;
+				const n = ++closes;
+				console.log('close ' + n + ' starts');
+				await sleep(faults().close);
+				console.log('close ' + n + ' over');
+			}
+		},
+		async writeBundle() {
+			if (this.environment.name !== 'ssr' || order !== 'post') return;
+			console.log('write ' + ++writes + ' starts');
+			await sleep(faults().write);
+			if (faults().fail) throw new Error('the other plugin failed');
+		}
+	});
+`;
+
+// Kit 2's watch rebuilds for files its own build writes; and its client build, nested in the server
+// one, loads this config again and is not watched.
+const OUTER_BUILD = `const watched = process.env.WATCHED === '1';\ndelete process.env.WATCHED;\n`;
+const QUIET_WATCH = `build: watched ? { watch: { exclude: ['**/.svelte-kit/**', '**/.ogygia*/**', '**/build/**', '**/node_modules/**', '**/faults.json'] } } : {},`;
+
+const SLOW_HOOKS = dedent`
+	import fs from 'node:fs';
+	import { ogygiaHandle } from './ogygia-handle';
+
+	export const handle = async (input) => {
+		const { render = 0 } = JSON.parse(fs.readFileSync('faults.json', 'utf8'));
+		if (render) {
+			console.log('render starts');
+			await new Promise((resolve) => setTimeout(resolve, render));
+		}
+		return ogygiaHandle(input);
+	};
+`;
+
+interface Faults {
+	close?: number;
+	write?: number;
+	render?: number;
+	fail?: boolean;
+}
+
+let app = '';
+let watch: Kit3Watch | null = null;
+let origin = '';
+let page = '';
+let source = '';
+
+const host = http.createServer((_, res) => res.writeHead(404).end());
+
+beforeEach(async () => {
+	watch = null;
+	await new Promise<void>((resolve) => host.listen(0, '127.0.0.1', resolve));
+	origin = `http://127.0.0.1:${(host.address() as AddressInfo).port}`;
+});
+
+afterEach(async () => {
+	await watch?.stop();
+	await new Promise((resolve) => host.close(resolve));
+	if (app) remove_dir(app);
+});
+
+function write(file: string, text: string): void {
+	const at = path.join(app, file);
+	fs.mkdirSync(path.dirname(at), { recursive: true });
+	fs.writeFileSync(at, text);
+}
+
+function fault(now: Faults): void {
+	write('faults.json', JSON.stringify(now));
+}
+
+function config(kit: 2 | 3): string {
+	const at = path.join(app, 'vite.config.ts');
+	return dedent`
+		// @ts-nocheck
+		${fs.readFileSync(at, 'utf8').replace('export default', () => `${FAULTS}\nexport default`)}
+	`
+		.replace('ogygia(),', () => "other('pre'), other('post'), ogygia(),")
+		.replace(
+			'image({',
+			() =>
+				`image({ formats: ['webp'], breakpoints: [320], remote: { hosts: [${JSON.stringify(origin)}] },`
+		)
+		.replace('resolve: {', () => (kit === 2 ? `${QUIET_WATCH}\n\tresolve: {` : 'resolve: {'))
+		.replace('export default', () => `${OUTER_BUILD}\nexport default`);
+}
+
+function made(kit: 2 | 3): void {
+	app = kit === 2 ? kit2_app() : kit3_app();
+	page = path.join(app, 'src/routes/+page.svelte');
+	source = fs.readFileSync(page, 'utf8');
+	write('vite.config.ts', config(kit));
+	write(
+		'src/ogygia-handle.ts',
+		"import { handle } from 'ogygia/server';\n\nexport const ogygiaHandle = handle();\n"
+	);
+	write('src/hooks.server.ts', `// @ts-nocheck\n${SLOW_HOOKS}`);
+	fault({});
+}
+
+/** A page that names a remote image its host does not have: its load. */
+function gone_page(): string {
+	const load = 'src/routes/gone/+page.server.ts';
+	write(
+		load,
+		dedent`
+			import { remoteImage } from '@ogygia/image';
+
+			export const load = () => ({ cover: remoteImage('${origin}/gone.jpg', { width: 1800, height: 1000, alt: 'A cover' }) });
+		`
+	);
+	write(
+		'src/routes/gone/+page.svelte',
+		dedent`
+			<script lang="ts">
+				import { Img } from '@ogygia/image';
+
+				let { data } = $props();
+			</script>
+
+			<Img of={data.cover} width={400} alt={data.cover.alt} />
+		`
+	);
+	return load;
+}
+
+function edit(title: string): void {
+	fs.writeFileSync(page, source.replace('<h1>images</h1>', `<h1>${title}</h1>`));
+}
+
+function break_page(): void {
+	fs.writeFileSync(page, `${source}{#if}`);
+}
+
+function marked(dir: string): string[] {
+	return fs.existsSync(path.join(app, dir)) ? marked_files(app, [dir]).marked : [];
+}
+
+function published(title: string): boolean {
+	const at = path.join(app, 'build/index.html');
+	return fs.existsSync(at) && fs.readFileSync(at, 'utf8').includes(`<h1>${title}</h1>`);
+}
+
+const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 2500));
+
+function started(args?: readonly string[]): Kit3Watch {
+	process.env.WATCHED = '1';
+	try {
+		return (watch = new Kit3Watch(app, args));
+	} finally {
+		delete process.env.WATCHED;
+	}
+}
+
+function seen(w: Kit3Watch, what: string | (() => boolean)): Promise<void> {
+	const found = typeof what === 'string' ? () => w.log.includes(what) : what;
+	return w.until(found, () => false, STEP_MS);
+}
+
+function count(w: Kit3Watch, text: string): number {
+	return w.log.split(text).length - 1;
+}
+
+/** The close of the build that has just adapted is held for `close` ms while an edit rebuilds, whose
+ *  prerender takes longer. */
+async function edited_while_closing(w: Kit3Watch, close: number, render: number): Promise<void> {
+	await seen(w, 'close 1 over');
+	await settled();
+	fault({ close });
+	edit('one');
+	await seen(w, 'close 2 starts');
+	fault({ render });
+	edit('two');
+	await seen(w, 'render starts');
+	expect(w.log).not.toContain('close 2 over');
+	await seen(w, 'close 2 over');
+	await seen(w, () => w.log.includes('close 3 over') || w.log.includes(ENDED));
+	await settled();
+}
+
+test(
+	"on Kit 2 under watch, another plugin's slow closeBundle that ends while the next build prerenders ends nothing of that build: it adapts with no marked page, and so do a rebuild that fails to compile after it and a mended one",
+	async () => {
+		made(2);
+		const w = started();
+		await edited_while_closing(w, 5000, 4500);
+		expect(w.log).not.toContain(ENDED);
+		expect(published('two')).toBe(true);
+		expect(marked('build')).toEqual([]);
+		fault({});
+		break_page();
+		await seen(w, 'close 4 over');
+		await settled();
+		expect(marked('build')).toEqual([]);
+		expect(marked('.svelte-kit/output/prerendered')).toEqual([]);
+		edit('three');
+		await seen(w, () => published('three'));
+		await settled();
+		expect(marked('build')).toEqual([]);
+		expect(w.log).not.toContain(OWED);
+	},
+	BUILD_MS
+);
+
+test(
+	"on Kit 2 watched through Vite's builder API, another plugin's slow closeBundle that ends while the next build prerenders ends nothing of that build: the edit is published",
+	async () => {
+		made(2);
+		const w = started([BUILDER]);
+		await edited_while_closing(w, 7000, 6000);
+		expect(w.log).not.toContain(ENDED);
+		expect(published('two')).toBe(true);
+		expect(marked('build')).toEqual([]);
+	},
+	BUILD_MS
+);
+
+test(
+	"on Kit 3 under watch, the slow close of a build that failed to compile ends nothing of the mended build, though another plugin's writeBundle is slow: it adapts",
+	async () => {
+		made(3);
+		const w = started();
+		await seen(w, () => w.adapted() === 1);
+		await settled();
+		fault({ close: 5000 });
+		const closes = count(w, ' starts');
+		break_page();
+		await seen(w, () => count(w, ' starts') > closes);
+		fault({ write: 9000 });
+		edit('mended');
+		await seen(w, () => published('mended') || w.log.includes(ENDED));
+		await settled();
+		expect(w.log).not.toContain(ENDED);
+		expect(published('mended')).toBe(true);
+		expect(marked('build')).toEqual([]);
+	},
+	BUILD_MS
+);
+
+test(
+	"on Kit 3 under watch, another plugin's slow closeBundle that ends while the mended build after a failed compile is written ends nothing of that build: it adapts",
+	async () => {
+		made(3);
+		const w = started();
+		await seen(w, () => w.adapted() === 1);
+		await settled();
+		fault({ close: 12_000 });
+		edit('one');
+		await seen(w, () => w.adapted() === 2);
+		expect(w.log).toContain('close 2 starts');
+		fault({});
+		break_page();
+		await seen(w, 'close 3 over');
+		fault({ write: 14_000 });
+		edit('mended');
+		await seen(w, 'write 3 starts');
+		expect(w.log).not.toContain('close 2 over');
+		await seen(w, 'close 2 over');
+		await seen(w, () => published('mended') || w.log.includes(ENDED));
+		await settled();
+		expect(w.log).not.toContain(ENDED);
+		expect(marked('build')).toEqual([]);
+	},
+	BUILD_MS
+);
+
+test(
+	'on Kit 2 under watch, an image that cannot be made is said once, in its own build: later rebuilds that fail to compile say nothing of it, and publish no marked page',
+	async () => {
+		made(2);
+		const load = gone_page();
+		const text = fs.readFileSync(path.join(app, load), 'utf8');
+		write(load, `export const prerender = false;\n${text}`);
+		const w = started();
+		await seen(w, 'close 1 over');
+		await settled();
+		write(load, text);
+		await seen(w, GONE);
+		await settled();
+		const said = count(w, GONE);
+		for (let i = 2; i <= 3; i++) {
+			fs.writeFileSync(page, `${source}{#if}<!-- ${i} -->`);
+			await seen(w, `close ${i} over`);
+			await settled();
+		}
+		expect(count(w, GONE)).toBe(said);
+		expect(w.log).not.toContain(OWED);
+		expect(marked('build')).toEqual([]);
+	},
+	BUILD_MS
+);
+
+test(
+	"on Kit 2 under watch, a build another plugin's writeBundle fails after the prerender leaves no marked page, and a rebuild that fails to compile publishes none",
+	async () => {
+		made(2);
+		const w = started();
+		await seen(w, 'close 1 over');
+		await settled();
+		fault({ fail: true });
+		edit('failed');
+		await seen(w, 'the other plugin failed');
+		await settled();
+		expect(marked('.svelte-kit/output/prerendered')).toEqual([]);
+		break_page();
+		await seen(w, 'close 2 over');
+		await settled();
+		expect(marked('build')).toEqual([]);
+		expect(w.log).not.toContain(OWED);
+	},
+	BUILD_MS
+);
+
+/** Builds the app once, not watched: what it said, and whether it passed. */
+function built(): Promise<{ log: string; code: number | null }> {
+	const child = spawn('node', ['node_modules/vite/bin/vite.js', 'build'], {
+		cwd: app,
+		env: build_env()
+	});
+	let log = '';
+	child.stdout.on('data', (d: Buffer) => (log += d.toString()));
+	child.stderr.on('data', (d: Buffer) => (log += d.toString()));
+	return new Promise((resolve) => child.once('exit', (code) => resolve({ log, code })));
+}
+
+test(
+	"on Kit 2, a build whose image cannot be made after another plugin's writeBundle failed says both failures, and the adapter does not run",
+	async () => {
+		made(2);
+		gone_page();
+		fault({ fail: true });
+		const { log, code } = await built();
+		expect(code).not.toBe(0);
+		expect(log).toContain('the other plugin failed');
+		expect(log).toContain(GONE);
+		expect(fs.existsSync(path.join(app, 'build'))).toBe(false);
+	},
+	BUILD_MS
+);
+
+test(
+	"on Kit 2, a build another plugin's writeBundle failed whose images are all made fails with that error and leaves no marked page",
+	async () => {
+		made(2);
+		fault({ fail: true });
+		const { log, code } = await built();
+		expect(code).not.toBe(0);
+		expect(log).toContain('the other plugin failed');
+		expect(marked('build')).toEqual([]);
+		expect(marked('.svelte-kit/output/prerendered')).toEqual([]);
+	},
+	BUILD_MS
+);

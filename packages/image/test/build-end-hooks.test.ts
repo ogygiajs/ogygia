@@ -110,8 +110,11 @@ class Bundle {
 		name: 'buildStart' | 'generateBundle' | 'writeBundle' | 'closeBundle',
 		...args: unknown[]
 	) {
-		for (const plugin of this.#plugins)
-			await handler(plugin[name as keyof Plugin])?.call(this.#ctx, ...args);
+		for (const order of ['pre', 'normal', 'post'])
+			for (const plugin of this.#plugins) {
+				const hook = plugin[name as keyof Plugin];
+				if (order_of(hook) === order) await handler(hook)?.call(this.#ctx, ...args);
+			}
 	}
 
 	plugin(name: string): Plugin {
@@ -122,9 +125,11 @@ class Bundle {
 
 	generate = (): Promise<void> => this.#run('generateBundle', { dir: this.#dir }, {});
 
+	write_hooks = (): Promise<void> => this.#run('writeBundle', { dir: this.#dir }, {});
+
 	async write(): Promise<void> {
 		await this.generate();
-		await this.#run('writeBundle', { dir: this.#dir }, {});
+		await this.write_hooks();
 	}
 
 	/** Vite closes a bundle however it ended, with `error` if its compile failed; under watch, at the
@@ -344,21 +349,153 @@ test("on Kit 2, a server leg whose end fails fails its close too, with the same 
 	expect(build_handoff()!.kind).toBe('ended');
 });
 
-test("on Kit 2, a server leg whose end never came (another plugin's writeBundle failed first) ends as it closes, before Kit's closeBundle adapts: its pages name their files", async () => {
-	const server = await kit2(false);
-	app.prerender('data/a.json');
-	await server.generate();
-	await server.close();
-	expect(app.html()).toBe(UNMARKED);
-	expect(app.html('data/a.json')).toBe(UNMARKED);
-	expect(ended().written).toBe(path.join(app.output, 'client/_app'));
-});
+/** Another plugin, whose writeBundle fails while `broken.now` is set. */
+function breaks(hook: 'function' | 'object' = 'function'): { now: string } {
+	const broken = { now: 'the other plugin failed' };
+	const run = (): void => {
+		if (broken.now) throw new Error(broken.now);
+	};
+	app.plugins.push({
+		name: 'other',
+		writeBundle: hook === 'function' ? run : { sequential: true, handler: run }
+	});
+	return broken;
+}
 
-test('on Kit 2, an end that runs as the bundle closes and fails stops the adapter', async () => {
+for (const hook of ['function', 'object'] as const)
+	for (const watch of [false, true])
+		test(`on Kit 2, a server leg another plugin's writeBundle (${hook}) fails ends there, before Kit's closeBundle can adapt: its pages name their files, and its error is the one said (${watch ? 'watched' : 'not watched'})`, async () => {
+			breaks(hook);
+			const server = await kit2(watch);
+			app.prerender('data/a.json');
+			await expect(server.write()).rejects.toThrow('the other plugin failed');
+			expect(app.html()).toBe(UNMARKED);
+			expect(app.html('data/a.json')).toBe(UNMARKED);
+			expect(ended().written).toBe(path.join(app.output, 'client/_app'));
+			await server.close();
+			expect(said).toEqual([]);
+			expect(ends.ran).toEqual(['end starts', 'end over']);
+		});
+
+test("on Kit 2, an image that cannot be made after another plugin's writeBundle failed is said, and the close fails with the other plugin's own error: neither is lost, and the adapter never runs", async () => {
+	breaks();
 	const server = await kit2(false);
 	app.names('gone.jpg');
-	await server.generate();
+	await expect(server.write()).rejects.toThrow('the other plugin failed');
+	await expect(server.close()).rejects.toThrow('the other plugin failed');
+	expect(said.filter((s) => /answered 404[\s\S]*\/e\/image_owed_end/.test(s))).toHaveLength(1);
+});
+
+test("on Kit 2 under watch, an image that cannot be made after another plugin's writeBundle failed is said once, and leaves no marked page: the next build says nothing of it", async () => {
+	const broken = breaks();
+	const server = await kit2(true);
+	app.names('gone.jpg');
+	await expect(server.write()).rejects.toThrow('the other plugin failed');
+	expect(app.marked()).toEqual([]);
+	expect(said.filter((s) => /answered 404[\s\S]*\/e\/image_owed_end/.test(s))).toHaveLength(1);
+	said.length = 0;
+	for (let i = 0; i < 2; i++) {
+		await server.start();
+		await server.close(new Error('no compile'));
+	}
+	broken.now = '';
+	await server.built();
+	expect(said).toEqual([]);
+});
+
+test("another plugin's writeBundle that passes is called as it was: its own context, its own arguments, once", async () => {
+	const calls: unknown[][] = [];
+	app.plugins.push({
+		name: 'other',
+		writeBundle(this: unknown, ...args: unknown[]) {
+			calls.push([(this as { environment: { name: string } }).environment.name, ...args]);
+		}
+	} as Plugin);
+	const server = await kit2(false);
+	await server.write();
+	expect(calls).toEqual([['ssr', { dir: path.join(app.output, 'server') }, {}]]);
+	expect(ends.ran).toEqual(['end starts', 'end over']);
+});
+
+test("a writeBundle that fails after the build's end ran ends nothing again", async () => {
+	app.plugins.push({
+		name: 'other',
+		writeBundle: {
+			order: 'post',
+			handler() {
+				throw new Error('the other plugin failed');
+			}
+		}
+	});
+	const server = await kit2(false);
+	await expect(server.write()).rejects.toThrow('the other plugin failed');
+	await server.close();
+	expect(ends.ran).toEqual(['end starts', 'end over']);
+	expect(said).toEqual([]);
+});
+
+test("a build whose end failed, and then another plugin's writeBundle (a second output), fails its close with the first failure", async () => {
+	const broken = breaks();
+	broken.now = '';
+	const server = await kit2(false);
+	app.names('gone.jpg');
+	await expect(server.write()).rejects.toThrow('answered 404');
+	broken.now = 'the other plugin failed';
+	await expect(server.write_hooks()).rejects.toThrow('the other plugin failed');
 	await expect(server.close()).rejects.toThrow('answered 404');
+});
+
+test("on Kit 3, another plugin's writeBundle that fails the server leg ends nothing: it has prerendered nothing, and the app build stops there", async () => {
+	for (const watch of [false, true]) {
+		breaks();
+		await app.build().open();
+		const server = app.bundle(watch);
+		await server.start();
+		await expect(server.write()).rejects.toThrow('the other plugin failed');
+		await server.close();
+		expect(ends.ran).toEqual([]);
+	}
+});
+
+test("on Kit 3, a watch rebuild another plugin's writeBundle fails ends nothing: no prerender of it comes", async () => {
+	const broken = breaks();
+	broken.now = '';
+	const { build, server } = await watched();
+	await build.close();
+	ends.ran.length = 0;
+	broken.now = 'the other plugin failed';
+	await server.start();
+	await expect(server.write()).rejects.toThrow('the other plugin failed');
+	expect(ends.ran).toEqual([]);
+});
+
+test('on Kit 2 under watch, a close of the build before that comes late, as the next one prerenders, ends nothing of it: it ends as it is written, with every page it prerendered', async () => {
+	const server = await kit2(true);
+	await server.write();
+	await server.start();
+	const run = open_run();
+	await server.generate();
+	app.prerender();
+	await server.close();
+	expect(ends.ran).toEqual(['end starts', 'end over']);
+	expect(open_run()).toEqual(run);
+	app.prerender('pages/later.html');
+	await server.write_hooks();
+	expect(app.html()).toBe(UNMARKED);
+	expect(app.html('pages/later.html')).toBe(UNMARKED);
+	await server.close();
+	expect(said).toEqual([]);
+});
+
+test('on Kit 3 under watch, a close of the build before that comes late, as the next one is written, ends nothing of it: it ends as it is written', async () => {
+	const { build, server } = await watched();
+	await build.close();
+	await server.start();
+	await server.generate();
+	await server.close();
+	await server.write_hooks();
+	expect(ended().late).toBe(true);
+	expect(ends.ran).toEqual(['end starts', 'end over', 'end starts', 'late end over']);
 });
 
 test("Kit's closeBundle comes after the server leg's own, so a failed end stops its adapter", () => {
@@ -368,25 +505,36 @@ test("Kit's closeBundle comes after the server leg's own, so a failed end stops 
 	expect(server.generateBundle).toMatchObject({ order: 'post' });
 });
 
-test('a Kit 2 watch rebuild that fails to compile after one whose images could not be made deletes the marked pages and fails no close (Vite catches nothing there)', async () => {
+test('Kit 2 watch rebuilds that fail to compile after one whose images could not be made say nothing of it (its own build did), fail no close (Vite catches nothing there) and find no marked page', async () => {
 	const server = await kit2(true);
 	app.names('gone.jpg');
 	await expect(server.write()).rejects.toThrow('answered 404');
 	expect(app.marked()).toEqual([]);
-	await server.start();
-	await server.close(new Error('no compile'));
-	expect(said.join('\n')).toMatch(/\/e\/image_owed_end/);
+	for (let i = 0; i < 2; i++) {
+		await server.start();
+		await server.close(new Error('no compile'));
+	}
+	expect(said.filter((s) => s.includes('image_owed_end'))).toEqual([]);
 	expect(app.marked()).toEqual([]);
 });
 
-test("a Kit 2 watch rebuild that fails to compile after one whose end never came (another plugin's writeBundle failed first) ends that one as it closes", async () => {
-	const server = await kit2(true);
-	const run = open_run();
-	await server.generate();
-	await server.start();
-	expect(open_run()).toEqual(run);
-	await server.close(new Error('no compile'));
-	expect(app.html()).toBe(UNMARKED);
+test('a build that fails as its code is made, before it prerenders, ends nothing as it closes, and the next one ends its own pages', async () => {
+	for (const watch of [false, true]) {
+		ends.ran.length = 0;
+		const build = app.build();
+		await build.open();
+		await build.close();
+		const server = app.bundle(watch);
+		await server.start();
+		await server.generate();
+		await server.close();
+		expect(ends.ran).toEqual([]);
+		const next = watch ? server : app.bundle(false);
+		await next.start();
+		app.prerender();
+		await next.write();
+		expect(app.html()).toBe(UNMARKED);
+	}
 });
 
 test('on Kit 2, an app build after one that has not ended its leg keeps the run they share, as a nested build does', async () => {
@@ -417,7 +565,7 @@ test('a watch rebuild after a first build that failed to compile drops its run: 
 	expect(await head_start(minted)).toBe(false);
 });
 
-test("a server leg notes where each card's chunk goes as its code is made, so an end that runs as the bundle closes can draw it", async () => {
+test("a server leg notes where each card's chunk goes as its code is made, so an end another plugin's failed writeBundle runs can draw it", async () => {
 	const noted = vi.spyOn(Cards.prototype, 'written');
 	const server = await kit2(false);
 	await server.generate();

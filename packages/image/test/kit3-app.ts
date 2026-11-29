@@ -8,7 +8,27 @@ import { fileURLToPath } from 'node:url';
 import { BUILD_ENV } from '../src/handoff.ts';
 
 const FIXTURE = fileURLToPath(new URL('../e2e/app-kit3', import.meta.url));
+const KIT2_MODULES = fileURLToPath(new URL('../e2e/app/node_modules', import.meta.url));
 const COPIED: readonly string[] = ['src', 'package.json', 'vite.config.ts'];
+const KIT2_CONFIG = `import fs from 'node:fs';
+
+const PAGES = 'build';
+
+export default {
+	compilerOptions: { experimental: { async: true } },
+	kit: {
+		adapter: {
+			name: 'copy-prerendered',
+			adapt(builder) {
+				fs.rmSync(PAGES, { force: true, recursive: true });
+				builder.writeClient(PAGES);
+				builder.writePrerendered(PAGES);
+			}
+		},
+		prerender: { entries: ['*'], origin: 'https://example.com' }
+	}
+};
+`;
 
 function link_modules(from: string, to: string): void {
 	fs.mkdirSync(to, { recursive: true });
@@ -20,12 +40,26 @@ function link_modules(from: string, to: string): void {
 	}
 }
 
-/** A fresh copy of the Kit 3 fixture, in a folder of its own. */
-export function kit3_app(): string {
+function fixture_app(modules: string): string {
 	const app = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-kit3-'));
 	for (const name of COPIED)
 		fs.cpSync(path.join(FIXTURE, name), path.join(app, name), { recursive: true });
-	link_modules(path.join(FIXTURE, 'node_modules'), path.join(app, 'node_modules'));
+	link_modules(modules, path.join(app, 'node_modules'));
+	return app;
+}
+
+/** A fresh copy of the Kit 3 fixture, in a folder of its own. */
+export function kit3_app(): string {
+	return fixture_app(path.join(FIXTURE, 'node_modules'));
+}
+
+/** The same app on Kit 2, whose options are in a config file of its own. */
+export function kit2_app(): string {
+	const app = fixture_app(KIT2_MODULES);
+	fs.writeFileSync(path.join(app, 'svelte.config.js'), KIT2_CONFIG);
+	const vite = path.join(app, 'vite.config.ts');
+	const text = fs.readFileSync(vite, 'utf8');
+	fs.writeFileSync(vite, text.replace(/sveltekit\(\{[\s\S]*?\n\t\t\}\)/, 'sveltekit()'));
 	return app;
 }
 

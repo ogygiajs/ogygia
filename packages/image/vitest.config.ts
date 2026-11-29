@@ -4,15 +4,18 @@ import { pluginTests, stub_aliases } from '@ogygia/config/vitest';
 
 const config = pluginTests();
 
-// Real Kit 3 builds and rebuilds: the e2e job runs this file (package.json `e2e`), one package at a
+// Real builds and rebuilds: the e2e job runs these files (package.json `e2e`), one package at a
 // time, not `check`, which runs other packages' tests beside this one's.
-const REAL_BUILDS = 'test/kit3-watch-failed.test.ts';
+const REAL_BUILDS: readonly string[] = [
+	'test/kit3-watch-failed.test.ts',
+	'test/kit-build-races.test.ts'
+];
 
 export default defineConfig({
 	...config,
 	test: {
 		...config.test,
-		exclude: [...configDefaults.exclude, ...(process.env.IMAGE_E2E_KIT3 ? [] : [REAL_BUILDS])]
+		exclude: [...configDefaults.exclude, ...(process.env.IMAGE_E2E_KIT3 ? [] : REAL_BUILDS)]
 	},
 	resolve: {
 		alias: [
