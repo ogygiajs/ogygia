@@ -409,6 +409,9 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 			await server.start();
 			const run = open_run();
 			const nested = server.nested(watch, (p) => all || p.name !== '@ogygia/image:load');
+			const leg = nested.plugin('@ogygia/image:server-leg');
+			expect(leg !== undefined).toBe(all);
+			expect(leg).not.toBe(server.plugin('@ogygia/image:server-leg'));
 			await nested.start();
 			await nested.generate();
 			await nested.close();
