@@ -222,6 +222,10 @@ test("every watch rebuild's server leg starts a handoff of its own, and ends it:
 	expect(ends.ran.filter((ran) => ran === 'late end over')).toHaveLength(2);
 });
 
+test('a server leg written that never started owes an end no build holds: it fails with a code, never in silence', async () => {
+	expect(await state(app.write())).toMatch(/\/e\/image_build_ended/);
+});
+
 test("a watched build's failed end fails this plugin's last buildApp, so the adapter never runs", async () => {
 	await app.open();
 	await app.start();
