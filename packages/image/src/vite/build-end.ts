@@ -98,12 +98,11 @@ const END_STEPS = {
 
 const END = machine<EndStates>()({ name: 'image build end', initial: 'outside', steps: END_STEPS });
 
-type HookStates = { none: {}; running: {}; failed: {}; adapting: {}; over: {}; replaced: {} };
+type HookStates = { none: {}; running: {}; adapting: {}; over: {}; replaced: {} };
 
 const HOOK_STEPS = {
 	none: ['running', 'replaced'],
-	running: ['failed', 'adapting', 'replaced'],
-	failed: ['replaced'],
+	running: ['adapting', 'replaced'],
 	adapting: ['over'],
 	over: ['replaced'],
 	replaced: []
@@ -245,12 +244,7 @@ class AppBuild {
 
 	async close(app: object): Promise<void> {
 		this.#own(app);
-		try {
-			await this.#close();
-		} catch (error) {
-			this.#hooks.move('running', 'failed');
-			throw error;
-		}
+		await this.#close();
 		this.#hooks.move('running', 'adapting');
 	}
 
@@ -260,7 +254,7 @@ class AppBuild {
 	}
 
 	#own(app: object): void {
-		if (this.#app !== app || !this.stands) throw new OgygiaError('image_build_ended');
+		if (this.#app !== app) throw new OgygiaError('image_build_ended');
 	}
 
 	async #close(): Promise<void> {

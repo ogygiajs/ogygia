@@ -63,8 +63,7 @@ export type BuildHandoff = OpenRun | EndedRun | Served;
 /** Leaves `handoff` in the environment, for this process and the workers it starts. */
 export function leave_handoff(handoff: BuildHandoff): void {
 	const { kind, ...rest } = handoff;
-	const wire = { minted: '', mark: '', written: '' };
-	process.env[BUILD_ENV] = JSON.stringify({ ...wire, ...rest });
+	process.env[BUILD_ENV] = JSON.stringify({ minted: '', ...rest });
 }
 
 /** The name of a remote image's file in the build cache, before its extension: a hash of its

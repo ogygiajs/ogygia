@@ -305,6 +305,49 @@ test('a watch rebuild after a first build that failed to compile ends late: no h
 	expect(ran).toEqual(['rebuild, late']);
 });
 
+test('a rebuild after a first build that failed to compile may still adapt, so no other app build starts', async () => {
+	const end = new BuildEnd();
+	end.open({});
+	const leg = end.leg(true);
+	await leg.start();
+	await built(leg, noted([], 'rebuild'));
+	expect(() => end.open({})).toThrow(expect.objectContaining(RUNNING));
+});
+
+test('two writes of one leg that ends as it is written run one at a time', async () => {
+	const ran: string[] = [];
+	const first = held(ran, 'first');
+	const leg = new BuildEnd().leg(false);
+	await leg.start();
+	const one = leg.written(first.end);
+	const two = leg.written(noted(ran, 'second'));
+	expect(await state(two)).toBe('pending');
+	first.release();
+	await one;
+	await two;
+	expect(ran).toEqual(['first starts', 'first ends', 'second']);
+});
+
+test('a build that prerenders as its leg is written (Kit 2) and one that rebuilds late never have a leg open at once, whichever is first', async () => {
+	const end = new BuildEnd();
+	const late = await owing(end, noted([], 'build'), true);
+	await end.close(late.app);
+	end.over(late.app);
+	const app = {};
+	end.open(app);
+	await end.close(app);
+	end.over(app);
+	const marking = end.leg(true);
+	await built(marking, noted([], 'build'));
+	await late.leg.start();
+	await expect(marking.start()).rejects.toMatchObject(RUNNING);
+	late.leg.closed();
+	await marking.start();
+	await expect(late.leg.start()).rejects.toMatchObject(RUNNING);
+	marking.closed();
+	expect(await late.leg.start()).toBe(true);
+});
+
 test('a new app build after a watched one (Kit 3) starts fresh, not late', async () => {
 	const end = new BuildEnd();
 	const ran: string[] = [];

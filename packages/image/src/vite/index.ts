@@ -367,7 +367,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		buildApp: {
 			order: 'pre',
 			async handler() {
-				if (build() && end.open(this)) drop_run();
+				if (end.open(this)) drop_run();
 			}
 		},
 		configureServer(server) {
@@ -560,7 +560,6 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 				sequential: true,
 				handler() {
 					if (unended && paths) end_unmade(unended, at.output, paths.app_dir);
-					unended = null;
 				}
 			}
 		};

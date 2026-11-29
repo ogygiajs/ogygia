@@ -212,6 +212,52 @@ test('a run whose end failed has ended: no mark stays in the environment, and th
 	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
 });
 
+test("a config resolved again, the dev server's too, keeps the run a build holds, at its own root; a server leg's start does too", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const run = await open_run();
+	expect(await handoff_for(true)).toEqual(run);
+	expect(await handoff_for(false)).toEqual(run);
+	const out = output('');
+	for (const moved of [
+		await handoff_for(true, out),
+		build_handoff(),
+		await start_run(run.root, out),
+		build_handoff()
+	])
+		expect(moved).toMatchObject({ minted: run.minted, mark: run.mark });
+	expect(await handoff_for(true, out)).toEqual({ ...run, root: out });
+	expect(build_handoff()).toEqual({ ...run, root: out });
+	expect(await start_run(run.root, out)).toEqual(run);
+	expect(build_handoff()).toEqual(run);
+	await write_built(run, CFG, [], out);
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	expect((await handoff_for(false)).kind).toBe('served');
+	remove_dir(out);
+});
+
+test('a run whose notes folder is gone is no run to keep: the next start makes its own', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const run = await open_run();
+	remove_dir(path.dirname(run.minted));
+	const env = process.env.__OGYGIA_IMAGE_BUILD;
+	const resolved = await handoff_for(true);
+	expect(resolved).toMatchObject({ kind: 'open' });
+	expect(resolved).not.toEqual(run);
+	process.env.__OGYGIA_IMAGE_BUILD = env;
+	expect((await start_run(process.cwd(), output(''))).minted).not.toBe(run.minted);
+});
+
+test('an ended handoff whose names are null has none', () => {
+	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify({
+		store: 's',
+		minted: '',
+		written: 'w',
+		renamed: null
+	});
+	expect(ended()).not.toHaveProperty('renamed');
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+});
+
 test('a file that could not be written is named by nothing', async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	const handoff = await open_run();

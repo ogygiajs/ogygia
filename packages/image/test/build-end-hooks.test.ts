@@ -13,7 +13,8 @@ import { recipe_path, recipe_tail } from '../src/recipe.ts';
 import { remoteImage } from '../src/remote-image.ts';
 import { note_built } from '../src/store.ts';
 import type * as BuildFiles from '../src/vite/build-files.ts';
-import { image } from '../src/vite/index.ts';
+import { image, sharp, type ImagePluginOptions } from '../src/vite/index.ts';
+import { remote_src } from '../src/vite/remote.ts';
 import { app_with_sharp, id_of, make_images } from './fixtures.ts';
 import { remove_dir } from './remove-dir.ts';
 
@@ -24,7 +25,7 @@ const ends = vi.hoisted(() => {
 	return { held, ran };
 });
 
-const photo = vi.hoisted(() => ({ file: '' }));
+const photo = vi.hoisted(() => ({ file: '', dir: '' }));
 
 vi.mock('../src/vite/remote.ts', async (load) => {
 	const real = await load<Record<string, unknown>>();
@@ -35,7 +36,8 @@ vi.mock('../src/vite/remote.ts', async (load) => {
 			names(): string[] {
 				return [];
 			}
-			file(_dir: string, url: string): Promise<string> {
+			file(dir: string, url: string): Promise<string> {
+				photo.dir = dir;
 				return url.includes('gone')
 					? Promise.reject(new Error('the host answered 404'))
 					: Promise.resolve(photo.file);
@@ -148,7 +150,11 @@ class App {
 	readonly root = app_with_sharp(fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-hooks-')));
 	readonly output = path.join(this.root, '.svelte-kit/output');
 	readonly prerendered = path.join(this.output, 'prerendered');
-	readonly plugins = image({ remote: { hosts: ['https://images.example.com'] } });
+	readonly plugins: Plugin[];
+
+	constructor(options: ImagePluginOptions = {}) {
+		this.plugins = image({ remote: { hosts: ['https://images.example.com'] }, ...options });
+	}
 
 	async resolved(): Promise<void> {
 		fs.mkdirSync(path.join(this.output, 'client/_app'), { recursive: true });
@@ -626,6 +632,68 @@ test('a worker a tool keeps (one no failed build started) holds up no build', as
 	}
 });
 
+test('a worker a build keeps holds up no build after it, when that build replaced one that failed too', async () => {
+	await app.build().open();
+	const next = app.build();
+	await next.open();
+	await app.bundle(false).built();
+	const kept = await worker();
+	try {
+		await expect(next.close()).rejects.toThrow(RUNNING);
+	} finally {
+		await kept.terminate();
+	}
+	const last = app.build();
+	await last.open();
+	await app.bundle(false).built();
+	await last.close();
+	const adapting = await worker();
+	try {
+		await last.over();
+		await ended_well(app.build());
+	} finally {
+		await adapting.terminate();
+	}
+});
+
+test("the first build's run is the one its config's resolve started, and its remote folder is where the plugin reads remote images", async () => {
+	const started = { ...open_run(), remote: path.join(app.root, 'remote-images') };
+	process.env[BUILD_ENV] = JSON.stringify(started);
+	const build = app.build();
+	await build.open();
+	await app.bundle(false).start();
+	expect(open_run()).toEqual(started);
+	const resolve = handler(app.plugins.find((p) => p.name === '@ogygia/image:load')!.resolveId)!;
+	const found = await resolve.call({}, remote_src('https://images.example.com/a.jpg'), undefined, {});
+	expect(found).toBe(photo.file);
+	expect(photo.dir).toBe(started.remote);
+});
+
+test("a later build's run makes AVIF at the app's own effort", async () => {
+	app = new App({ encoder: sharp({ effort: { avif: 2 } }) });
+	delete process.env[BUILD_ENV];
+	await app.resolved();
+	await ended_well(app.build());
+	await app.build().open();
+	await app.bundle(false).start();
+	expect(open_run().avif_effort).toBe(2);
+});
+
+test('the dev server has no bundle hooks', async () => {
+	const plugin = image().find((p) => p.name === '@ogygia/image:load')!;
+	const raw = { plugins: [plugin] };
+	const ctx = { meta: { watchMode: false }, environment: { name: 'ssr' } };
+	expect(handler(plugin.options)!.call(ctx, raw)).toBe(null);
+	delete process.env[BUILD_ENV];
+	await handler(plugin.configResolved)!.call({}, {
+		root: app.root,
+		command: 'serve',
+		build: { outDir: 'build' },
+		define: { __SVELTEKIT_APP_DIR__: '"_app"' }
+	} as unknown as ResolvedConfig);
+	expect(handler(plugin.options)!.call(ctx, raw)).toBe(null);
+});
+
 test('a worker one build keeps holds up no build after it, once that one is over', async () => {
 	const build = app.build();
 	await build.open();
@@ -840,7 +908,11 @@ for (const name of ['edge', 'client'])
 		await build.open();
 		await app.bundle(false).built();
 		await build.close();
-		await app.bundle(false, name).built();
+		const bundle = app.bundle(false, name);
+		await bundle.start();
+		expect(ended().written).not.toBe('');
+		await bundle.write();
+		await bundle.close();
 		expect(ended().written).not.toBe('');
 	});
 

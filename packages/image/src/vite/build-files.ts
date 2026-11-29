@@ -546,7 +546,7 @@ const MARK_ID_RE = /^[0-9a-f]{16}$/;
 
 function is_marked(bytes: Buffer): boolean {
 	for (let i = bytes.indexOf(MARK_HOST); i !== -1; i = bytes.indexOf(MARK_HOST, i + 1))
-		if (MARK_ID_RE.test(bytes.toString('latin1', Math.max(0, i - MARK_ID_LENGTH), i))) return true;
+		if (MARK_ID_RE.test(bytes.toString('latin1', i - MARK_ID_LENGTH, i))) return true;
 	return false;
 }
 
@@ -629,22 +629,18 @@ export async function write_built(
 		const settled = await Promise.allSettled(
 			[...jobs].map(async ([name, { recipe, source, original, remote, card }]) => {
 				try {
-					if (card !== undefined) {
-						const made = await makes.card(recipe, card, draw_card, fetch_remote);
-						const file = built_file(made.recipe);
-						await makes.write(path.join(client, ...file.split('/')), made.data);
-						if (made.recipe.id !== recipe.id) renamed.set(recipe.id, made.recipe.id);
+					if (card === undefined && remote === undefined) {
+						const data = await makes.make(recipe, original);
+						await makes.write(path.join(client, ...name.split('/')), data);
 						return;
 					}
-					if (remote !== undefined) {
-						const made = await remote_made(makes, recipe, remote, fetch_remote);
-						const file = built_file(made.recipe);
-						await makes.write(path.join(client, ...file.split('/')), made.data);
-						renamed.set(recipe.id, made.recipe.id);
-						return;
-					}
-					const data = await makes.make(recipe, original);
-					await makes.write(path.join(client, ...name.split('/')), data);
+					const made =
+						card !== undefined
+							? await makes.card(recipe, card, draw_card, fetch_remote)
+							: await remote_made(makes, recipe, remote!, fetch_remote);
+					const file = built_file(made.recipe);
+					await makes.write(path.join(client, ...file.split('/')), made.data);
+					if (made.recipe.id !== recipe.id) renamed.set(recipe.id, made.recipe.id);
 				} catch (e) {
 					throw new OgygiaError('image_unsettled', {
 						url: built_url(cfg.paths, recipe),
