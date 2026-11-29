@@ -9089,7 +9089,7 @@
 			"reason": "build only, once per watch rebuild: one machine move; test/build-end.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted > alone:0~5b6dcd",
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted > alone:0~c78c0b",
 			"reason": "build only, once per watch rebuild: the owed end, if any (measured in its own files, write_built); test/build-end.test.ts runs it"
 		},
 		{

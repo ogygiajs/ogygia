@@ -182,9 +182,14 @@ function fault(now: Faults): void {
 
 function config(kit: 2 | 3, extra: string): string {
 	const at = path.join(app, 'vite.config.ts');
+	const head = dedent`
+		${extra}
+		${FAULTS}
+		export default
+	`;
 	return dedent`
 		// @ts-nocheck
-		${fs.readFileSync(at, 'utf8').replace('export default', () => `${extra}\n${FAULTS}\nexport default`)}
+		${fs.readFileSync(at, 'utf8').replace('export default', () => head)}
 	`
 		.replace('ogygia(),', () => "extra, other('pre'), other('post'), ogygia(),")
 		.replace(
