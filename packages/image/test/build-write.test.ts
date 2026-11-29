@@ -203,9 +203,9 @@ test('a run whose end failed has ended: no mark stays in the environment, and th
 	const names = new Map<string, string>();
 	const fetch = (url: string): Promise<string> =>
 		url.includes('made') ? Promise.resolve(jpg) : Promise.reject(new Error('404'));
-	await expect(
-		write_built(handoff, CFG, [], out, fetch, undefined, names)
-	).rejects.toMatchObject({ code: 'image_unsettled' });
+	await expect(write_built(handoff, CFG, [], out, fetch, undefined, names)).rejects.toMatchObject({
+		code: 'image_unsettled'
+	});
 	expect([...names.values()]).toEqual([id]);
 	expect(ended().renamed).toEqual(Object.fromEntries(names));
 	expect(fs.existsSync(path.join(out, 'prerendered', 'pages', 'index.html'))).toBe(false);

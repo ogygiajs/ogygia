@@ -199,7 +199,13 @@ test("Kit 3's service worker leg, built after the build's end, starts no handoff
 	} as unknown as ResolvedConfig);
 	const started = build_handoff()!;
 	const { store, remote } = started;
-	const ended = JSON.stringify({ store, remote, root, minted: '', written: path.join(outDir, '_app') });
+	const ended = JSON.stringify({
+		store,
+		remote,
+		root,
+		minted: '',
+		written: path.join(outDir, '_app')
+	});
 	process.env[BUILD_ENV] = ended;
 	try {
 		await (plugin.buildStart as (this: unknown) => unknown).call({

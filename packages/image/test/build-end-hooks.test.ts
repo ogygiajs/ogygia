@@ -664,7 +664,12 @@ test("the first build's run is the one its config's resolve started, and its rem
 	await app.bundle(false).start();
 	expect(open_run()).toEqual(started);
 	const resolve = handler(app.plugins.find((p) => p.name === '@ogygia/image:load')!.resolveId)!;
-	const found = await resolve.call({}, remote_src('https://images.example.com/a.jpg'), undefined, {});
+	const found = await resolve.call(
+		{},
+		remote_src('https://images.example.com/a.jpg'),
+		undefined,
+		{}
+	);
 	expect(found).toBe(photo.file);
 	expect(photo.dir).toBe(started.remote);
 });

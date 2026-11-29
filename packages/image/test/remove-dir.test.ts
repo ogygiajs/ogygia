@@ -108,7 +108,9 @@ test('no file of the package deletes a folder another way, but for a path writte
 		for (const rel of sources(dir)) {
 			if (rel === 'test/remove-dir.test.ts') continue;
 			const code = fs.readFileSync(path.join(PACKAGE, rel), 'utf8');
-			for (const [, at] of code.matchAll(/\b(?:rmSync|rmdirSync|promises\.(?:rm|rmdir))\((.*?), \{/g))
+			for (const [, at] of code.matchAll(
+				/\b(?:rmSync|rmdirSync|promises\.(?:rm|rmdir))\((.*?), \{/g
+			))
 				found.push(`${rel}: ${at}`);
 		}
 	expect(found.sort()).toEqual([...WRITTEN].sort());
