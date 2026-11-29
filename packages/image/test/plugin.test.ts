@@ -198,12 +198,8 @@ test("Kit 3's service worker leg, built after the build's end, starts no handoff
 		define: { __SVELTEKIT_APP_DIR__: '"_app"' }
 	} as unknown as ResolvedConfig);
 	const started = build_handoff()!;
-	const ended = JSON.stringify({
-		...started,
-		minted: '',
-		mark: '',
-		written: path.join(outDir, '_app')
-	});
+	const { store, remote } = started;
+	const ended = JSON.stringify({ store, remote, root, minted: '', written: path.join(outDir, '_app') });
 	process.env[BUILD_ENV] = ended;
 	try {
 		await (plugin.buildStart as (this: unknown) => unknown).call({
@@ -212,7 +208,7 @@ test("Kit 3's service worker leg, built after the build's end, starts no handoff
 		expect(process.env[BUILD_ENV]).toBe(ended);
 	} finally {
 		delete process.env[BUILD_ENV];
-		remove_dir(path.dirname(started.minted));
+		if (started.kind === 'open') remove_dir(path.dirname(started.minted));
 	}
 });
 

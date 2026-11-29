@@ -28,7 +28,8 @@ vi.mock('$app/server', () => ({ read: () => new Response(fs.readFileSync(io.orig
 const { default: server } = await import('../src/server.ts');
 const { mint } = await import('../src/recipe.ts');
 const { note_built } = await import('../src/store.ts');
-const { handoff_for, write_built } = await import('../src/vite/build-files.ts');
+const { write_built } = await import('../src/vite/build-files.ts');
+const { open_run } = await import('./open-run.ts');
 const { plan_image } = await import('../src/vite/plan.ts');
 const { ctx } = startPlugin(server, { name: '@ogygia/image' });
 
@@ -60,7 +61,7 @@ async function get(url: string): Promise<Response> {
  *  writes. */
 async function build_with(id: string, bytes: Buffer): Promise<Buffer> {
 	const saved = process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = { ...(await handoff_for(true)), store: JSON.parse(saved!).store as string };
+	const handoff = { ...(await open_run()), store: JSON.parse(saved!).store as string };
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-identity-out-'));
 	fs.mkdirSync(path.join(out, 'client', '_app', 'immutable', 'assets'), { recursive: true });
 	fs.writeFileSync(path.join(out, 'client', SRC.slice(1)), bytes);
