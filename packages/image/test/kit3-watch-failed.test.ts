@@ -17,7 +17,9 @@ const BUILD_MS = 240_000;
 const BUILDER = fileURLToPath(new URL('./kit3-builder.ts', import.meta.url));
 const FAILED = 'the first build failed:';
 const REFUSED = 'image_watch_rebuild';
-const MENDED = '<h1>images, mended</h1>';
+// WebP alone: AVIF is nearly all the work of an encode, and nothing here reads one.
+const CHEAP = "image({ formats: ['webp'],";
+const MENDED ='<h1>images, mended</h1>';
 
 let app = '';
 let watch: Kit3Watch | null = null;
@@ -28,6 +30,7 @@ beforeEach(() => {
 	app = kit3_app();
 	page = path.join(app, 'src/routes/+page.svelte');
 	source = fs.readFileSync(page, 'utf8');
+	changed('vite.config.ts', 'image({ presets: {', `${CHEAP} presets: {`);
 });
 
 afterEach(async () => {
@@ -65,8 +68,8 @@ function changed(file: string, from: string, to: string): void {
 function cms_page(origin: string): string {
 	changed(
 		'vite.config.ts',
-		'image({ presets: {',
-		`image({ remote: { hosts: [${JSON.stringify(origin)}] }, presets: {`
+		CHEAP,
+		`${CHEAP} remote: { hosts: [${JSON.stringify(origin)}] },`
 	);
 	const route = path.join(app, 'src/routes/cms');
 	fs.mkdirSync(route);
