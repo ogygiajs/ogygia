@@ -973,6 +973,129 @@ test('a Kit 2 build (Vite builds the legs after the app build hooks) ends as its
 	await app.build().open();
 });
 
+for (const name of ['ssr', 'client'])
+	test(`an app build after one whose ${name} bundle never closed here (another plugin's closeBundle threw first) is as a first one`, async () => {
+		await app.build().open();
+		const failed = app.bundle(false, name);
+		await failed.start();
+		await failed.write();
+		await ended_well(app.build());
+	});
+
+test("a vite.build() after one whose server bundle never closed here (another plugin's closeBundle threw first) ends its own pages", async () => {
+	const failed = app.bundle(false);
+	await failed.start();
+	await failed.write();
+	const next = app.bundle(false);
+	await next.start();
+	app.prerender();
+	await next.write();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test('an app build after one that failed keeps a worker of its own: it still makes its images, and the build after it runs', async () => {
+	const failed = app.build();
+	await failed.open();
+	await app.bundle(false).start();
+	const next = app.build();
+	await next.open();
+	const kept = await worker();
+	try {
+		await app.bundle(false).built();
+		app.prerender();
+		await next.close();
+		expect(app.html()).toBe(UNMARKED);
+		await ended_well(app.build());
+	} finally {
+		await kept.terminate();
+	}
+});
+
+test('a worker a failed app build keeps (a pool) holds up no build after it', async () => {
+	const failed = app.build();
+	await failed.open();
+	const kept = await worker();
+	try {
+		await app.bundle(false, 'client').start();
+		await ended_well(app.build());
+	} finally {
+		await kept.terminate();
+	}
+});
+
+test('an app build on a watched builder that failed to compile and rebuilt is as a first one', async () => {
+	await app.build().open();
+	const server = app.bundle(true);
+	await server.start();
+	await server.built();
+	await ended_well(app.build());
+});
+
+const OTHER = '<img src="//0123456789abcdef.ogygia.invalid/_app/immutable/og/x.webp">';
+
+function write_other(): void {
+	const at = path.join(app.prerendered, 'pages/other.html');
+	fs.mkdirSync(path.dirname(at), { recursive: true });
+	fs.writeFileSync(at, OTHER);
+}
+
+test("a late rebuild deletes no page of another build that has prerendered it and not ended: that build's mark is not its own", async () => {
+	const { build, server } = await watched();
+	await build.close();
+	write_other();
+	await server.built();
+	expect(app.html('pages/other.html')).toBe(OTHER);
+});
+
+test("an end that fails deletes its own marked pages and no page of another build's", async () => {
+	const { build } = await watched();
+	write_other();
+	app.names('gone.jpg');
+	await expect(build.close()).rejects.toThrow('answered 404');
+	expect(fs.existsSync(path.join(app.prerendered, 'pages/index.html'))).toBe(false);
+	expect(app.html('pages/other.html')).toBe(OTHER);
+});
+
+test("a server leg that closes with no end deletes no page of another build's", async () => {
+	const server = app.bundle(false);
+	await server.start();
+	write_other();
+	await server.close();
+	expect(app.html('pages/other.html')).toBe(OTHER);
+});
+
+test('a page that quotes a mark (16 hex digits before the host) is published as it is, by an end and by a late one', async () => {
+	const { build, server } = await watched();
+	write_other();
+	await build.close();
+	expect(app.html('pages/other.html')).toBe(OTHER);
+	await server.built();
+	expect(app.html('pages/other.html')).toBe(OTHER);
+});
+
+for (const linked of ['a folder', 'a file', 'the prerendered folder itself'])
+	test(`an end that fails deletes no marked file through a link (${linked}): what it leads to is not this build's output`, async () => {
+		const { build } = await watched();
+		const { mark } = open_run();
+		const elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-elsewhere-'));
+		const kept = path.join(elsewhere, 'kept.html');
+		const text = `<img src="${mark}/_app/immutable/og/x.webp">`;
+		fs.writeFileSync(kept, text);
+		const pages = path.join(app.prerendered, 'pages');
+		if (linked === 'a folder') fs.symlinkSync(elsewhere, path.join(pages, 'linked'));
+		else if (linked === 'a file') fs.symlinkSync(kept, path.join(pages, 'linked.html'));
+		else {
+			fs.renameSync(app.prerendered, `${app.prerendered}-was`);
+			fs.symlinkSync(elsewhere, app.prerendered);
+		}
+		app.names('gone.jpg');
+		await expect(build.close()).rejects.toThrow('answered 404');
+		expect(fs.readFileSync(kept, 'utf8')).toBe(text);
+		if (linked === 'a file')
+			expect(fs.lstatSync(path.join(pages, 'linked.html')).isSymbolicLink()).toBe(true);
+		remove_dir(elsewhere);
+	});
+
 test('a Kit 2 watch rebuild (Vite watches the legs) gets a run and a mark of its own, and unmarks what it prerendered', async () => {
 	const build = app.build();
 	await build.open();
