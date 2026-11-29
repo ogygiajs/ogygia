@@ -179,9 +179,13 @@ URL and the source file.
 
 When the writer fails, no adapter publishes the pages it did not get to. Kit 3's never runs. Kit 2's
 would (Vite closes the bundle all the same, and Kit adapts in `closeBundle`), so the server leg's own
-`closeBundle`, before Kit's, fails with the same error; and when another plugin's `writeBundle` failed
-before the writer ran, the writer runs there, so the other plugin's error stays the one said. Under
-watch a later rebuild copies `<output>/prerendered/` as it finds it, so there, and only there, the
+`closeBundle`, before Kit's, fails with the same error. When another plugin's `writeBundle` fails
+before the writer ran, the writer runs as it fails (the server leg's `options` hook hears every
+plugin's `writeBundle`), and the other plugin's error goes on. If the writer fails too, it says its
+own failure (`image_owed_end`), and the leg's `closeBundle` fails with the other plugin's error:
+Rolldown keeps only a build's last error, so both are said and the adapter never runs. Under watch
+the leg has no `closeBundle`: Vite does not wait for one, so it may come while a later build
+prerenders, and nothing in it says which build it is of. Under watch a later rebuild copies `<output>/prerendered/` as it finds it, so there, and only there, the
 files that hold the failed run's own mark are removed: regular files, through no link. A page that
 quotes such a host, or holds another build's mark, is left as it is.
 

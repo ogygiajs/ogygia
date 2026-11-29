@@ -612,6 +612,7 @@ export async function write_built(
 	renamed: Map<string, string> = new Map(),
 	late = false
 ): Promise<void> {
+	if (!handoff.minted) return;
 	const makes = BuildMakes.of(handoff, output);
 	const client = path.join(output, 'client', cfg.paths.app_dir);
 	try {

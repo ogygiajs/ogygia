@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { BuildEnd, type End, type ServerLeg } from '../src/vite/build-end.ts';
 
 const ENDED = { code: 'image_build_ended' };
+const OTHER = new Error('the other plugin failed');
 
 let said: string[] = [];
 
@@ -56,7 +57,7 @@ async function written(leg: ServerLeg, end: End): Promise<void> {
 async function built(leg: ServerLeg, end: End): Promise<void> {
 	await leg.start();
 	await written(leg, end);
-	await leg.closed();
+	leg.closed();
 }
 
 function state(p: Promise<unknown>): Promise<unknown> {
@@ -188,7 +189,7 @@ test("when an app build hook builds and watches the legs (Kit 3), a rebuild's en
 	for (const name of ['rebuild', 'next rebuild']) {
 		expect(await leg.start()).toBe(true);
 		await written(leg, noted(ran, name));
-		await leg.closed();
+		leg.closed();
 	}
 	expect(ran).toEqual(['build', 'rebuild, late', 'next rebuild, late']);
 });
@@ -357,48 +358,96 @@ test('a leg written with no end due fails with a code', async () => {
 for (const watched of [false, true]) {
 	const kind = watched ? 'watched' : 'not watched';
 
-	test(`a leg whose bundle closes with its end still due (another plugin's writeBundle failed first) ends then, once (${kind})`, async () => {
+	test(`a leg whose write another plugin fails ends then, once, and its close fails with nothing (${kind})`, async () => {
 		const end = new BuildEnd();
 		const ran: string[] = [];
 		await outside(end);
 		const leg = end.leg(watched);
 		await leg.start();
 		leg.made(noted(ran, 'end'));
-		await leg.closed();
-		await leg.closed();
+		await leg.broke(OTHER);
+		await leg.broke(OTHER);
+		leg.closed();
 		expect(ran).toEqual(['end']);
 		expect(said).toEqual([]);
 	});
 
-	test(`a leg whose bundle closes with no end due (it failed to compile) ends nothing (${kind})`, async () => {
+	test(`a leg whose write another plugin fails, and whose end fails too, says its own failure once, and its close fails with the other plugin's (${kind})`, async () => {
 		const leg = new BuildEnd().leg(watched);
 		await leg.start();
-		await leg.closed();
-		await leg.closed();
+		leg.made(failing());
+		await leg.broke(OTHER);
+		expect(said).toHaveLength(1);
+		expect(said[0]).toMatch(/a file was not made[\s\S]*\/e\/image_owed_end/);
+		expect(() => leg.closed()).toThrow(OTHER);
+	});
+
+	test(`a leg whose write another plugin fails before its code is made ends nothing (${kind})`, async () => {
+		const leg = new BuildEnd().leg(watched);
+		await leg.start();
+		await leg.broke(OTHER);
+		leg.closed();
+		expect(said).toEqual([]);
+	});
+
+	test(`a leg an app build hook built (Kit 3) whose write another plugin fails ends nothing, at its last buildApp neither (${kind})`, async () => {
+		const end = new BuildEnd();
+		const app = {};
+		const ran: string[] = [];
+		end.open(app);
+		const leg = end.leg(watched);
+		await leg.start();
+		leg.made(noted(ran, 'end'));
+		await leg.broke(OTHER);
+		leg.closed();
+		await end.close(app);
+		expect(ran).toEqual([]);
+	});
+
+	test(`a leg that closes as its end is due, or with none, ends nothing: its own write does (${kind})`, async () => {
+		const ran: string[] = [];
+		const leg = new BuildEnd().leg(watched);
+		await leg.start();
+		leg.closed();
+		leg.made(noted(ran, 'end'));
+		leg.closed();
+		expect(ran).toEqual([]);
+		await leg.written();
+		leg.closed();
+		expect(ran).toEqual(['end']);
 		expect(said).toEqual([]);
 	});
 }
+
+test('an end another plugin makes run waits for the one that runs, never beside it', async () => {
+	const ran: string[] = [];
+	const end = new BuildEnd();
+	const first = held(ran, 'first');
+	const leg = end.leg(false);
+	await leg.start();
+	const going = written(leg, first.end);
+	const other = end.leg(false);
+	await other.start();
+	other.made(noted(ran, 'second'));
+	const broke = other.broke(OTHER);
+	expect(await state(broke)).toBe('pending');
+	first.release();
+	await going;
+	await broke;
+	expect(ran).toEqual(['first starts', 'first ends', 'second']);
+});
 
 test("an end that failed fails its bundle's close, each time, so that Kit 2's adapter never runs, and a later one that passes does not", async () => {
 	const leg = new BuildEnd().leg(false);
 	const ran: string[] = [];
 	await leg.start();
 	await expect(written(leg, failing())).rejects.toThrow('a file was not made');
-	await expect(leg.closed()).rejects.toThrow('a file was not made');
-	await expect(leg.closed()).rejects.toThrow('a file was not made');
+	expect(() => leg.closed()).toThrow('a file was not made');
+	expect(() => leg.closed()).toThrow('a file was not made');
 	await written(leg, noted(ran, 'second output'));
-	await leg.closed();
+	leg.closed();
 	expect(ran).toEqual(['second output']);
 	expect(said).toEqual([]);
-});
-
-test('an end that failed under watch says so with a code as its bundle closes, and fails no close: Vite catches nothing there', async () => {
-	const leg = new BuildEnd().leg(true);
-	await leg.start();
-	await expect(written(leg, failing())).rejects.toThrow('a file was not made');
-	await leg.closed();
-	expect(said).toHaveLength(1);
-	expect(said[0]).toMatch(/a file was not made[\s\S]*\/e\/image_owed_end/);
 });
 
 test('two ends with no app build hook (two vite.build()s on one plugin, one after the other) each run', async () => {

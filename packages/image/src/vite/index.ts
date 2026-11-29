@@ -203,6 +203,24 @@ function leg_of(ctx: unknown, c: ResolvedConfig): LegPlace {
 	return { kind, dir, output: path.dirname(dir) };
 }
 
+function with_heard_write(plugin: VitePlugin, leg: ServerLeg): VitePlugin {
+	const hook = plugin.writeBundle;
+	if (!hook) return plugin;
+	const run = typeof hook === 'function' ? hook : hook.handler;
+	const heard: typeof run = async function (...args) {
+		try {
+			await run.apply(this, args);
+		} catch (error) {
+			await leg.broke(error);
+			throw error;
+		}
+	};
+	const copy: VitePlugin = Object.create(Object.getPrototypeOf(plugin) as object | null);
+	return Object.assign(copy, plugin, {
+		writeBundle: typeof hook === 'function' ? heard : { ...hook, handler: heard }
+	});
+}
+
 function originals_of(paths: AppPaths | null): string {
 	return `${paths?.base ?? ''}/${paths?.app_dir ?? '_app'}/immutable/assets/`;
 }
@@ -359,9 +377,15 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			const at = leg_of(this, config!);
 			if (at.kind !== 'server') return null;
 			const { watchMode } = this.meta;
-			const own = leg_hooks(end.leg(watchMode), at, watchMode);
+			const leg = end.leg(watchMode);
+			const own = leg_hooks(leg, at, watchMode);
 			const plugins = raw.plugins as readonly (VitePlugin | null)[];
-			return { ...raw, plugins: plugins.flatMap((p) => (p?.name === LOADER ? [p, own] : [p])) };
+			return {
+				...raw,
+				plugins: plugins.flatMap((p) =>
+					p?.name === LOADER ? [p, own] : [p && with_heard_write(p, leg)]
+				)
+			};
 		},
 		buildApp: {
 			order: 'pre',
@@ -555,11 +579,9 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 					if (paths) await leg.written();
 				}
 			},
-			closeBundle: {
-				order: 'pre',
-				sequential: true,
-				handler: () => leg.closed()
-			}
+			...(watched
+				? {}
+				: { closeBundle: { order: 'pre', sequential: true, handler: () => leg.closed() } })
 		};
 	};
 

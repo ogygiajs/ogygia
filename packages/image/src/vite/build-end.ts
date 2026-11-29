@@ -5,9 +5,11 @@
  * Where it falls depends on who builds the legs (each bundler environment's build):
  * - Vite, after every app build hook (`buildApp`) has run, or a single `vite.build()`: Kit 2
  *   prerenders inside its server leg's `writeBundle` and adapts in its `closeBundle`, so the end is
- *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's. If another plugin's
- *   `writeBundle` failed first, Vite closes the bundle all the same, and the end runs then, before
- *   Kit's `closeBundle`; an end that failed fails there too, so that the adapter never runs;
+ *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's. Another plugin's
+ *   `writeBundle` that fails first keeps it from running, so the end runs as that one fails: it says
+ *   its own failure (`image_owed_end`), and the other plugin's error goes on. Vite closes the bundle
+ *   all the same, so an end that failed fails the close too, before Kit's, with the error the write
+ *   failed with: the adapter never runs, and no error is lost;
  * - an app build hook: Kit 3 builds every leg and prerenders inside its own `buildApp`, then adapts
  *   in a later one (`order: 'post'`, listed after this plugin), so the end is owed until this
  *   plugin's last `buildApp` before that one, which runs between the two;
@@ -24,6 +26,11 @@
  * Each app build is its own: the hooks of one share the context Vite calls them with, and a server
  * leg is the one bundle whose `options` hook asked for it. So an app build may start at any time,
  * whatever the last one left, and no hook of one ends another.
+ *
+ * Under watch one leg builds many times, and a build's hooks, up to its write's, all run before the
+ * next build's. Its close may not: Vite does not wait for it, it may come while a later build
+ * prerenders, and nothing in it says which build it is of. So an end is due only between its own
+ * build's code and that build's write, passed or failed, and under watch no close has a part in it.
  *
  * @packageDocumentation
  */
@@ -48,9 +55,12 @@ export interface ServerLeg {
 	made(end: End): void;
 	/** It was written: its end runs now, or is owed until the app build hooks reach their last. */
 	written(): Promise<void>;
-	/** Its bundle closes: an end still due runs now. An end that failed fails this too, but under
-	 *  watch, where nothing would catch it. */
-	closed(): Promise<void>;
+	/** Another plugin failed its write, with `error`: if this plugin's write has not come and the leg
+	 *  prerendered as it was written (Kit 2), its end runs now, and says it if it fails. */
+	broke(error: unknown): Promise<void>;
+	/** Its bundle closes (not under watch): an end that failed fails this too, with what its write
+	 *  failed with. */
+	closed(): void;
 }
 
 type EndStates = {
@@ -103,6 +113,10 @@ class AppBuild {
 		if (this.#life.move('inside', 'waiting', { end })) return;
 		if (this.#life.move('waiting', 'waiting', { end })) return;
 		await this.#alone(() => this.#make(end, late));
+	}
+
+	async broke(end: End): Promise<void> {
+		if (this.#life.now.kind === 'outside') await this.#alone(() => this.#make(end, false));
 	}
 
 	async close(): Promise<void> {
@@ -194,14 +208,22 @@ class Leg implements ServerLeg {
 		}
 	}
 
-	async closed(): Promise<void> {
+	async broke(error: unknown): Promise<void> {
+		const due = this.#due.now;
+		if (due.kind !== 'due') return;
 		try {
-			if (this.#due.now.kind === 'due') await this.written();
-			if (this.#due.now.kind === 'failed') throw this.#due.now.error;
-		} catch (error) {
-			if (!this.#watched) throw error;
-			say_failed(error);
+			await this.#build.broke(due.end);
+			this.#due.go('none');
+			// oxlint-disable-next-line ogygia/no-silent-failures -- say_failed reports it, and the write that failed goes on with its own error
+		} catch (failed) {
+			say_failed(failed);
+			this.#due.go('failed', { error });
 		}
+	}
+
+	closed(): void {
+		const due = this.#due.now;
+		if (due.kind === 'failed') throw due.error;
 	}
 }
 

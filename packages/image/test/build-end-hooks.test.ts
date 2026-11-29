@@ -417,6 +417,52 @@ test("another plugin's writeBundle that passes is called as it was: its own cont
 	expect(ends.ran).toEqual(['end starts', 'end over']);
 });
 
+test("a plugin that is a class's object keeps every hook and value it inherits: only its writeBundle is heard", async () => {
+	class Base {
+		get name(): string {
+			return 'other';
+		}
+		generateBundle = (): void => void hooks.push('generate');
+		writeBundle(): void {
+			hooks.push('write');
+			throw new Error('the other plugin failed');
+		}
+		closeBundle(): void {
+			hooks.push('close');
+		}
+	}
+	const hooks: string[] = [];
+	app.plugins.push(new Base());
+	const server = await kit2(false);
+	await expect(server.write()).rejects.toThrow('the other plugin failed');
+	await server.close();
+	expect(server.plugin('other')).toBeInstanceOf(Base);
+	expect(hooks).toEqual(['generate', 'write', 'close']);
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test('a plugin with no writeBundle, an empty place in the list, and the order of the list are left as they are', () => {
+	const other: Plugin = { name: 'other' };
+	const loader = app.plugins.find((p) => p.name === '@ogygia/image:load')!;
+	const ctx = {
+		meta: { watchMode: false },
+		environment: { name: 'ssr', config: { build: { outDir: 'server' } } }
+	};
+	const raw = { plugins: [other, loader, null, other] };
+	const { plugins } = handler(loader.options)!.call(ctx, raw) as {
+		plugins: readonly (Plugin | null)[];
+	};
+	expect(plugins.map((p) => p?.name)).toEqual([
+		'other',
+		'@ogygia/image:load',
+		'@ogygia/image:server-leg',
+		undefined,
+		'other'
+	]);
+	expect([plugins[0], plugins[1], plugins[3], plugins[4]]).toEqual([other, loader, null, other]);
+	expect(plugins[0]).toBe(other);
+});
+
 test("a writeBundle that fails after the build's end ran ends nothing again", async () => {
 	app.plugins.push({
 		name: 'other',
@@ -503,6 +549,11 @@ test("Kit's closeBundle comes after the server leg's own, so a failed end stops 
 	expect(server.closeBundle).toMatchObject({ order: 'pre', sequential: true });
 	expect(server.writeBundle).toMatchObject({ order: 'post', sequential: true });
 	expect(server.generateBundle).toMatchObject({ order: 'post' });
+});
+
+test('under watch a server leg has no part in a close: nothing in one says which build it is of', () => {
+	const server = app.bundle(true).plugin('@ogygia/image:server-leg');
+	expect(server.closeBundle).toBeUndefined();
 });
 
 test('Kit 2 watch rebuilds that fail to compile after one whose images could not be made say nothing of it (its own build did), fail no close (Vite catches nothing there) and find no marked page', async () => {
