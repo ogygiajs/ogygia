@@ -108,22 +108,22 @@ function new_run(cache: string, id: string): string {
 	return path.join(run, 'minted.txt');
 }
 
-async function new_handoff(
-	build: boolean,
-	root: string,
-	avif_effort: number
-): Promise<OpenRun | Served> {
-	const cache = cache_dir();
-	const handed = {
-		store: open_build_store(path.join(cache, 'files'), (await pixels()).VIPS_VERSION, avif_effort),
+async function served(cache: string, root: string, avif_effort: number): Promise<Served> {
+	const { VIPS_VERSION } = await pixels();
+	return {
+		kind: 'served',
+		store: open_build_store(path.join(cache, 'files'), VIPS_VERSION, avif_effort),
 		root,
 		avif_effort,
 		remote: path.join(cache, 'remote')
 	};
-	if (!build) return { kind: 'served', ...handed };
+}
+
+async function opened(cache: string, root: string, avif_effort: number): Promise<OpenRun> {
+	const handed = await served(cache, root, avif_effort);
 	const id = random.uuid();
 	const mark = `//${id.replaceAll('-', '').slice(0, 16)}.ogygia.invalid`;
-	return { kind: 'open', ...handed, minted: new_run(cache, id), mark };
+	return { ...handed, kind: 'open', minted: new_run(cache, id), mark };
 }
 
 function live_run(held: BuildHandoff | null): OpenRun | null {
@@ -154,7 +154,7 @@ export async function handoff_for(
 	const held = build_handoff();
 	const ended = held?.kind === 'ended' && (held.late || held.root === root);
 	if (held && (!build || ended || live_run(held))) return rooted(held, root);
-	const started = await new_handoff(build, root, avif_effort);
+	const started = await (build ? opened : served)(cache_dir(), root, avif_effort);
 	leave_handoff(started);
 	return started;
 }
@@ -171,8 +171,7 @@ export async function start_run(
 	avif_effort: number = DEFAULT_AVIF_EFFORT
 ): Promise<OpenRun> {
 	const live = live_run(build_handoff());
-	const run = live ? rooted(live, root) : await new_handoff(true, root, avif_effort);
-	if (run.kind !== 'open') throw new OgygiaError('image_build_ended');
+	const run = live ? rooted(live, root) : await opened(cache_dir(), root, avif_effort);
 	if (!live) leave_handoff(run);
 	BuildMakes.of(run, output);
 	return run;
