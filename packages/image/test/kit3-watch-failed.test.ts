@@ -184,7 +184,7 @@ test(
 		const said = (name: string): string | undefined =>
 			w.log.split('\n').find((line) => line.startsWith(`${name} re`));
 		await w.until(
-			() => said('first') !== undefined,
+			() => said('first') !== undefined && said('while rendering') !== undefined,
 			() => false,
 			60_000
 		);
