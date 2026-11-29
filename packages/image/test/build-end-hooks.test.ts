@@ -101,9 +101,17 @@ class Bundle {
 			getFileName: (ref: string) => ref
 		};
 		let raw = { plugins: [...plugins] };
-		for (const plugin of plugins)
-			raw = (handler(plugin.options)?.call(this.#ctx, raw) as typeof raw | null | undefined) ?? raw;
+		for (const order of ['pre', 'normal', 'post'])
+			for (const { options } of plugins)
+				if (order_of(options) === order)
+					raw = (handler(options)?.call(this.#ctx, raw) as typeof raw | null | undefined) ?? raw;
 		this.#plugins = raw.plugins;
+	}
+
+	/** A bundle another plugin builds of some of this one's plugins, in no folder of the build's. */
+	nested(watch: boolean, kept: (plugin: Plugin) => boolean): Bundle {
+		const dir = path.join(path.dirname(this.#dir), '../nested/server');
+		return new Bundle(this.#plugins.filter(kept), 'ssr', dir, watch);
 	}
 
 	async #run(
@@ -457,7 +465,70 @@ test("a plugin that is a class's object keeps every hook and value it inherits: 
 	expect(app.html()).toBe(UNMARKED);
 });
 
-test('a plugin with no writeBundle, an empty place in the list, and the order of the list are left as they are', () => {
+test("a server leg leaves every other plugin as it is, the very object: one whose writeBundle cannot be set (a getter, a frozen class), and one whose hook's order is set late", () => {
+	class Got {
+		readonly name = 'got';
+		get writeBundle(): () => void {
+			return () => {};
+		}
+	}
+	class Frozen {
+		readonly name = 'frozen';
+		writeBundle(): void {}
+	}
+	Object.freeze(Frozen.prototype);
+	const late: Plugin = { name: 'late', writeBundle: { handler() {} } };
+	const others = [new Got(), new Frozen(), late];
+	app.plugins.push(...others);
+	const server = app.bundle(false);
+	for (const other of others) expect(server.plugin(other.name)).toBe(other);
+});
+
+test("under watch, a bundle another plugin builds with the server leg's own plugins, loader or no loader, watched or not, is no rebuild of it, and runs no end of it", async () => {
+	for (const watch of [false, true])
+		for (const all of [false, true]) {
+			ends.ran.length = 0;
+			const build = app.build();
+			await build.open();
+			const server = app.bundle(true);
+			await server.start();
+			const run = open_run();
+			const nested = server.nested(watch, (p) => all || p.name !== '@ogygia/image:load');
+			await nested.start();
+			await nested.generate();
+			await nested.close();
+			expect(open_run()).toEqual(run);
+			await server.write();
+			app.prerender();
+			expect(ends.ran).toEqual([]);
+			await build.close();
+			expect(ends.ran).toEqual(['end starts', 'end over']);
+			expect(app.html()).toBe(UNMARKED);
+		}
+});
+
+test("a bundle built with a server leg's own plugins and no loader has none of the leg's hooks, as it has none on a leg with no image plugin: written, it ends nothing", async () => {
+	const server = await kit2(false);
+	const nested = server.nested(false, (p) => p.name !== '@ogygia/image:load');
+	await nested.built();
+	expect(ends.ran).toEqual([]);
+	await server.write();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test('under watch, an image that cannot be made is the error of its build, though a marked page cannot be deleted: that is said too', async () => {
+	const server = await kit2(true);
+	app.names('gone.jpg');
+	const rm = fs.rmSync;
+	vi.spyOn(fs, 'rmSync').mockImplementation((at, options) => {
+		if (String(at).startsWith(app.prerendered)) throw new Error('EACCES: permission denied');
+		rm(at, options);
+	});
+	await expect(server.write()).rejects.toThrow('answered 404');
+	expect(said.filter((s) => s.includes('EACCES: permission denied'))).toHaveLength(1);
+});
+
+test('an empty place in the list, and the order of the list, are left as they are; a list that holds its plugins in lists of their own gets the hooks too', () => {
 	const other: Plugin = { name: 'other' };
 	const loader = app.plugins.find((p) => p.name === '@ogygia/image:load')!;
 	const ctx = {
@@ -476,7 +547,15 @@ test('a plugin with no writeBundle, an empty place in the list, and the order of
 		'other'
 	]);
 	expect([plugins[0], plugins[1], plugins[3], plugins[4]]).toEqual([other, loader, null, other]);
-	expect(plugins[0]).toBe(other);
+	const lists = [other, [loader, [null]]];
+	const held = handler(loader.options)!.call(ctx, { plugins: lists }) as { plugins: unknown[] };
+	expect(held.plugins.slice(1)).toEqual(lists);
+	expect(held.plugins[0]).toMatchObject({ name: '@ogygia/image:server-leg' });
+	const one = handler(loader.options)!.call(ctx, { plugins: loader }) as { plugins: unknown[] };
+	expect(one.plugins).toEqual([
+		loader,
+		expect.objectContaining({ name: '@ogygia/image:server-leg' })
+	]);
 });
 
 test("a writeBundle that fails after the build's end ran ends nothing again", async () => {

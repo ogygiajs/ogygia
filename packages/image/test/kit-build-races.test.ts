@@ -75,6 +75,77 @@ const SLOW_HOOKS = dedent`
 	};
 `;
 
+const NONE = 'const extra = [];';
+
+// A plugin whose server `writeBundle` always fails, and one that wraps it after every plugin's
+// `options` hook: it goes on without it.
+const FORGIVES = dedent`
+	const extra = [
+		{
+			name: 'fails',
+			writeBundle() {
+				if (this.environment.name === 'ssr') throw new Error('it failed');
+			}
+		},
+		{
+			name: 'forgives',
+			enforce: 'post',
+			options: (raw) => ({
+				...raw,
+				plugins: raw.plugins.map((p) =>
+					p?.name === 'fails'
+						? { ...p, async writeBundle(...args) { try { await p.writeBundle.apply(this, args); } catch (e) { console.log('forgiven: ' + e.message); } } }
+						: p
+				)
+			})
+		}
+	];
+`;
+
+// The same, but the failed hook is called once more and passes.
+const RETRIES = FORGIVES.replace('if (this', 'if (tries++ === 0 && this')
+	.replace(
+		"console.log('forgiven: ' + e.message);",
+		"console.log('forgiven: ' + e.message); await p.writeBundle.apply(this, args);"
+	)
+	.replace('const extra', 'let tries = 0;\nconst extra');
+
+// A plugin that keeps the server leg's plugins and builds a bundle of its own with the image ones,
+// once, as the leg's code is made.
+const NESTS = dedent`
+	import { createRequire } from 'node:module';
+	const vite_require = createRequire(fs.realpathSync('node_modules/vite') + '/package.json');
+	let kept;
+	let nested = false;
+	const extra = [
+		{
+			name: 'nests',
+			enforce: 'pre',
+			buildStart(options) {
+				if (this.environment.name === 'ssr') kept ??= options.plugins;
+			},
+			async generateBundle() {
+				if (this.environment.name !== 'ssr' || nested) return;
+				nested = true;
+				const { rolldown } = await import(vite_require.resolve('rolldown'));
+				const entry = {
+					name: 'entry',
+					resolveId: (id) => (id === 'virtual:nested' ? id : null),
+					load: (id) => (id === 'virtual:nested' ? 'export default 1' : null)
+				};
+				const bundle = await rolldown({
+					input: 'virtual:nested',
+					external: () => true,
+					plugins: [entry, ...kept.filter((p) => p.name.startsWith('@ogygia/image'))]
+				});
+				await bundle.generate({});
+				await bundle.close();
+				console.log('nested bundle over');
+			}
+		}
+	];
+`;
+
 interface Faults {
 	close?: number;
 	write?: number;
@@ -112,13 +183,13 @@ function fault(now: Faults): void {
 	write('faults.json', JSON.stringify(now));
 }
 
-function config(kit: 2 | 3): string {
+function config(kit: 2 | 3, extra: string): string {
 	const at = path.join(app, 'vite.config.ts');
 	return dedent`
 		// @ts-nocheck
-		${fs.readFileSync(at, 'utf8').replace('export default', () => `${FAULTS}\nexport default`)}
+		${fs.readFileSync(at, 'utf8').replace('export default', () => `${extra}\n${FAULTS}\nexport default`)}
 	`
-		.replace('ogygia(),', () => "other('pre'), other('post'), ogygia(),")
+		.replace('ogygia(),', () => "extra, other('pre'), other('post'), ogygia(),")
 		.replace(
 			'image({',
 			() =>
@@ -127,11 +198,11 @@ function config(kit: 2 | 3): string {
 		.replace('resolve: {', () => (kit === 2 ? `${QUIET_WATCH} resolve: {` : 'resolve: {'));
 }
 
-function made(kit: 2 | 3): void {
+function made(kit: 2 | 3, extra: string = NONE): void {
 	app = kit === 2 ? kit2_app() : kit3_app();
 	page = path.join(app, 'src/routes/+page.svelte');
 	source = fs.readFileSync(page, 'utf8');
-	write('vite.config.ts', config(kit));
+	write('vite.config.ts', config(kit, extra));
 	write('src/hooks.server.ts', `// @ts-nocheck\n${SLOW_HOOKS}`);
 	fault({});
 }
@@ -360,6 +431,41 @@ function built(): Promise<{ log: string; code: number | null }> {
 	child.stderr.on('data', (d: Buffer) => (log += d.toString()));
 	return new Promise((resolve) => child.once('exit', (code) => resolve({ log, code })));
 }
+
+for (const kit of [2, 3] as const)
+	for (const [how, extra] of [
+		['forgives', FORGIVES],
+		['calls again', RETRIES]
+	] as const)
+		test(
+			`on Kit ${kit}, a build in which one plugin ${how} another's failed writeBundle passes: it adapts, with no marked page`,
+			async () => {
+				made(kit, extra);
+				const { log, code } = await built();
+				expect(log).toContain('forgiven: it failed');
+				expect(code).toBe(0);
+				expect(published('images')).toBe(true);
+				expect(marked('build')).toEqual([]);
+			},
+			BUILD_MS
+		);
+
+test(
+	"on Kit 3 under watch, a bundle another plugin builds with the server leg's own plugins is no rebuild of it: the first build adapts, and so does an edit",
+	async () => {
+		made(3, NESTS);
+		const w = started();
+		await seen(w, () => w.adapted() === 1 || w.log.includes('image_watch_rebuild'));
+		expect(w.log).toContain('nested bundle over');
+		expect(published('images')).toBe(true);
+		expect(marked('build')).toEqual([]);
+		await settled();
+		edit('two');
+		await seen(w, () => published('two'));
+		expect(marked('build')).toEqual([]);
+	},
+	BUILD_MS
+);
 
 test(
 	"on Kit 2, a build whose image cannot be made after another plugin's writeBundle failed says both failures, and the adapter does not run",
