@@ -4,10 +4,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import type { Plugin, ResolvedConfig } from 'vite';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
-import { build_handoff, BUILD_ENV } from '../src/handoff.ts';
+import { build_handoff, BUILD_ENV, type EndedRun, type OpenRun } from '../src/handoff.ts';
 import { recipe_path, recipe_tail } from '../src/recipe.ts';
 import { remoteImage } from '../src/remote-image.ts';
 import { note_built } from '../src/store.ts';
@@ -51,11 +52,25 @@ vi.mock('../src/vite/build-files.ts', async (load) => {
 			ends.ran.push('end starts');
 			await ends.held.shift()?.();
 			const done = await real.write_built(...args);
-			ends.ran.push(build_handoff()?.late ? 'late end over' : 'end over');
+			ends.ran.push(ended().late ? 'late end over' : 'end over');
 			return done;
 		}
 	};
 });
+
+/** The run the environment holds, whose end has not run. */
+function open_run(): OpenRun {
+	const held = build_handoff();
+	if (held?.kind !== 'open') throw new Error(`the environment holds no open run: ${held?.kind}`);
+	return held;
+}
+
+/** The run the environment holds, whose end has run: it has no notes and no mark. */
+function ended(): EndedRun {
+	const held = build_handoff();
+	if (held?.kind !== 'ended') throw new Error(`the environment holds no ended run: ${held?.kind}`);
+	return held;
+}
 
 type Hook = (this: unknown, ...args: unknown[]) => unknown;
 
@@ -74,11 +89,9 @@ class Bundle {
 	readonly #plugins: Plugin[];
 	readonly #ctx: object;
 	readonly #dir: string;
-	readonly #watch: boolean;
 
 	constructor(plugins: readonly Plugin[], name: string, dir: string, watch: boolean) {
 		this.#dir = dir;
-		this.#watch = watch;
 		this.#ctx = {
 			meta: { watchMode: watch },
 			environment: { name, config: { build: { outDir: dir } } },
@@ -105,7 +118,7 @@ class Bundle {
 	async built(): Promise<void> {
 		await this.start();
 		await this.write();
-		if (!this.#watch) await this.close();
+		await this.close();
 	}
 }
 
@@ -161,7 +174,7 @@ class App {
 
 	/** A prerender worker of this moment: it copies the environment as it starts. */
 	prerenderer(): (file?: string) => void {
-		const { mark } = build_handoff()!;
+		const { mark } = open_run();
 		return (file = 'pages/index.html') => {
 			const at = path.join(this.prerendered, file);
 			fs.mkdirSync(path.dirname(at), { recursive: true });
@@ -183,7 +196,7 @@ class App {
 			format: 'webp' as const,
 			from: 'remote' as const
 		};
-		note_built(build_handoff()!.minted, recipe_path(recipe, recipe_tail(recipe, [''])));
+		note_built(open_run().minted, recipe_path(recipe, recipe_tail(recipe, [''])));
 		return cover.id;
 	}
 
@@ -236,7 +249,7 @@ beforeEach(async () => {
 afterEach(() => {
 	vi.restoreAllMocks();
 	const left = build_handoff();
-	if (left?.minted) remove_dir(path.dirname(left.minted));
+	if (left?.kind === 'open') remove_dir(path.dirname(left.minted));
 	delete process.env[BUILD_ENV];
 	remove_dir(app.root);
 });
@@ -255,7 +268,7 @@ test('a watch rebuild after a first build that failed its prerender settles, lat
 	const { server } = await watched();
 	await server.start();
 	expect(await state(server.write())).toBe('done');
-	expect(build_handoff()).toMatchObject({ late: true, mark: '' });
+	expect(ended().late).toBe(true);
 	expect(app.html()).toBe(UNMARKED);
 });
 
@@ -265,7 +278,7 @@ test('a watch rebuild after a first build that failed to compile ends late: no p
 	await server.start();
 	await server.start();
 	expect(await state(server.write())).toBe('done');
-	expect(build_handoff()).toMatchObject({ late: true, mark: '' });
+	expect(ended().late).toBe(true);
 });
 
 for (const file of ['pages/cms.html', 'pages/index.html', 'dependencies/feed.xml', 'data/a/b.json'])
@@ -283,7 +296,7 @@ for (const file of ['pages/cms.html', 'pages/index.html', 'dependencies/feed.xml
 
 test('a page that keeps its mark (it escaped the URL) fails the end and leaves no marked output, its other pages too', async () => {
 	const { build } = await watched();
-	const { mark } = build_handoff()!;
+	const { mark } = open_run();
 	for (const name of ['a', 'z']) app.prerender(`pages/${name}.html`);
 	fs.writeFileSync(
 		path.join(app.prerendered, 'pages/escaped.html'),
@@ -304,7 +317,7 @@ test("on Kit 2, a server leg whose end fails leaves no marked output: Vite close
 	await expect(server.write()).rejects.toThrow('answered 404');
 	await server.close();
 	expect(app.marked()).toEqual([]);
-	expect(build_handoff()!.mark).toBe('');
+	expect(build_handoff()!.kind).toBe('ended');
 });
 
 test("a failed prerender's images that cannot be made say so and stop no mended rebuild: it starts, ends late and leaves no marked output", async () => {
@@ -315,7 +328,7 @@ test("a failed prerender's images that cannot be made say so and stop no mended 
 	expect(app.marked()).toEqual([]);
 	said.length = 0;
 	await server.write();
-	expect(build_handoff()).toMatchObject({ late: true, mark: '' });
+	expect(ended().late).toBe(true);
 	await server.built();
 	expect(said).toEqual([]);
 	expect(app.marked()).toEqual([]);
@@ -328,7 +341,7 @@ test('an end that could not make one remote image keeps the names of those it ma
 	await expect(build.close()).rejects.toThrow('answered 404');
 	for (let i = 0; i < 2; i++) {
 		await server.built();
-		expect(build_handoff()!.renamed).toEqual({ [id]: await id_of(photo.file) });
+		expect(ended().renamed).toEqual({ [id]: await id_of(photo.file) });
 	}
 });
 
@@ -435,18 +448,213 @@ test("an app build started while another's end runs is refused", async () => {
 	await closed;
 });
 
-test('an app build started while a watched one still stands is refused: a rebuild of that one may write and adapt at any time', async () => {
-	const { build } = await watched();
-	await build.close();
-	await build.over();
-	await expect(app.build().open()).rejects.toThrow(RUNNING);
-});
-
-test('an app build started on one that failed before its last hook is refused: nothing tells whether its prerender still runs', async () => {
+test('an app build started while a client bundle of another is open is refused, and allowed once it closed', async () => {
 	const first = app.build();
 	await first.open();
 	await app.bundle(false).built();
+	const client = app.bundle(false, 'client');
+	await client.start();
 	await expect(app.build().open()).rejects.toThrow(RUNNING);
+	await client.write();
+	await client.close();
+	await app.build().open();
+});
+
+async function ended_well(build: AppBuild): Promise<void> {
+	await build.open();
+	await app.bundle(false).built();
+	app.prerender();
+	await build.close();
+	expect(app.html()).toBe(UNMARKED);
+	await build.over();
+}
+
+test("an app build after one that failed its compile is as a first one: the failed one's hooks and leg are refused", async () => {
+	const first = app.build();
+	await first.open();
+	const server = app.bundle(false);
+	await server.start();
+	await server.close();
+	const next = app.build();
+	await next.open();
+	await expect(first.close()).rejects.toThrow(ENDED);
+	await expect(first.over()).rejects.toThrow(ENDED);
+	await expect(server.start()).rejects.toThrow(ENDED);
+	await app.bundle(false).built();
+	app.prerender();
+	await next.close();
+	expect(app.html()).toBe(UNMARKED);
+});
+
+test("an app build after one that failed its prerender has a run of its own: it makes nothing the failed one noted, and the failed one's hooks end nothing", async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	const old = open_run();
+	app.names('gone.jpg');
+	const next = app.build();
+	await next.open();
+	expect(build_handoff()!.kind).toBe('served');
+	await app.bundle(false).built();
+	expect(open_run().minted).not.toBe(old.minted);
+	expect(open_run().mark).not.toBe(old.mark);
+	await expect(first.close()).rejects.toThrow(ENDED);
+	expect(ends.ran).toEqual([]);
+	app.prerender();
+	await next.close();
+	expect(app.html()).toBe(UNMARKED);
+	remove_dir(path.dirname(old.minted));
+});
+
+test('an app build after one whose end failed is as a first one', async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	app.prerender();
+	app.names('gone.jpg');
+	await expect(first.close()).rejects.toThrow('answered 404');
+	await ended_well(app.build());
+});
+
+test('an app build after one whose adapter failed is refused: as far as any hook tells, that adapter still runs', async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	app.prerender();
+	await first.close();
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+});
+
+async function worker(): Promise<Worker> {
+	const started = new Worker('setInterval(() => {}, 1000)', { eval: true });
+	await new Promise((resolve) => started.once('online', resolve));
+	return started;
+}
+
+test('an app build started while a worker of another runs (its prerender) is refused, and allowed once that worker is gone', async () => {
+	const first = app.build();
+	await first.open();
+	await app.bundle(false).built();
+	const prerender = await worker();
+	try {
+		await expect(app.build().open()).rejects.toThrow(RUNNING);
+	} finally {
+		await prerender.terminate();
+	}
+	await ended_well(app.build());
+});
+
+for (const watch of [false, true])
+	test(`an app build${watch ? ' under watch' : ''} that replaced one stopped short does not end, nor adapt, while a worker of that one still runs: it could write a marked page after the end`, async () => {
+		const first = app.build();
+		await first.open();
+		await app.bundle(false).built();
+		const next = app.build();
+		await next.open();
+		const old = await worker();
+		try {
+			const server = app.bundle(watch);
+			await server.built();
+			app.prerender();
+			await expect(next.close()).rejects.toThrow(RUNNING);
+			expect(ends.ran).toEqual([]);
+		} finally {
+			await old.terminate();
+		}
+		await ended_well(app.build());
+	});
+
+test('a worker a tool keeps (one no failed build started) holds up no build', async () => {
+	const kept = await worker();
+	try {
+		await ended_well(app.build());
+		const first = app.build();
+		await first.open();
+		await app.bundle(false).built();
+		await ended_well(app.build());
+	} finally {
+		await kept.terminate();
+	}
+});
+
+test('a worker one build keeps holds up no build after it, once that one is over', async () => {
+	const build = app.build();
+	await build.open();
+	await app.bundle(false).built();
+	const kept = await worker();
+	try {
+		await build.close();
+		await build.over();
+		await ended_well(app.build());
+	} finally {
+		await kept.terminate();
+	}
+});
+
+test('two watched app builds on one builder, one after the other, both stand: each rebuild ends late, and an older one waits out no newer build but is refused while it runs', async () => {
+	const { build, server } = await watched();
+	await build.close();
+	await build.over();
+	const next = app.build();
+	await next.open();
+	const second = app.bundle(true);
+	await second.built();
+	await expect(server.start()).rejects.toThrow(RUNNING);
+	app.prerender();
+	await next.close();
+	await expect(server.start()).rejects.toThrow(RUNNING);
+	await next.over();
+	expect(app.html()).toBe(UNMARKED);
+	await server.start();
+	await second.start();
+	await server.write();
+	await second.write();
+	expect(ended().late).toBe(true);
+	expect(ends.ran.filter((ran) => ran === 'late end over')).toHaveLength(2);
+});
+
+test('an app build started while a watched one has rebuilt is refused: nothing tells whether that rebuild still adapts', async () => {
+	const { build, server } = await watched();
+	await build.close();
+	await build.over();
+	await server.built();
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+	await server.built();
+	expect(ended().late).toBe(true);
+});
+
+test('an app build after a watched first build that failed and did not rebuild is as a first one, and the failed one never rebuilds', async () => {
+	const { server } = await watched();
+	const old = open_run();
+	const next = app.build();
+	await ended_well(next);
+	await expect(server.start()).rejects.toThrow(ENDED);
+	remove_dir(path.dirname(old.minted));
+});
+
+test('on Kit 2, two watched app builds on one builder never mark pages at once', async () => {
+	const servers: Bundle[] = [];
+	for (let i = 0; i < 2; i++) {
+		const build = app.build();
+		await build.open();
+		await build.close();
+		await build.over();
+		const server = app.bundle(true);
+		await server.start();
+		app.prerender();
+		await server.write();
+		await server.close();
+		servers.push(server);
+	}
+	const [one, two] = servers as [Bundle, Bundle];
+	await one.start();
+	await expect(two.start()).rejects.toThrow(RUNNING);
+	await expect(app.build().open()).rejects.toThrow(RUNNING);
+	app.prerender();
+	await one.write();
+	await one.close();
+	expect(app.html()).toBe(UNMARKED);
+	await two.built();
 });
 
 test("an app build's last hook called for another app build (its own first hook never ran here) is refused, and ends nothing", async () => {
@@ -516,7 +724,7 @@ test('two app builds on one builder, one after the other, each end their own pag
 		const build = app.build();
 		await build.open();
 		await app.bundle(false).built();
-		minted.push(build_handoff()!.minted);
+		minted.push(open_run().minted);
 		app.prerender();
 		await build.close();
 		await build.over();
@@ -571,10 +779,9 @@ test('a watch rebuild compiles with no live mark in the environment: an adapter 
 	await build.close();
 	for (let i = 0; i < 2; i++) {
 		await server.start();
-		expect(build_handoff()).toMatchObject({ mark: '', minted: '' });
-		expect(build_handoff()!.written).not.toBe('');
+		expect(ended().written).not.toBe('');
 		await server.write();
-		expect(build_handoff()).toMatchObject({ late: true, mark: '', minted: '' });
+		expect(ended().late).toBe(true);
 	}
 });
 
@@ -585,8 +792,7 @@ for (const name of ['edge', 'client'])
 		await app.bundle(false).built();
 		await build.close();
 		await app.bundle(false, name).built();
-		expect(build_handoff()).toMatchObject({ mark: '', minted: '' });
-		expect(build_handoff()!.written).not.toBe('');
+		expect(ended().written).not.toBe('');
 	});
 
 test("the app's config resolved again after the end (a tool the adapter starts) starts no run: the adapter never runs with a live mark", async () => {
@@ -650,7 +856,7 @@ test('a Kit 2 watch rebuild (Vite watches the legs) gets a run and a mark of its
 	const marks: string[] = [];
 	for (let i = 0; i < 2; i++) {
 		await server.start();
-		marks.push(build_handoff()!.mark);
+		marks.push(open_run().mark);
 		app.prerender();
 		await server.write();
 		expect(app.html()).toBe(UNMARKED);

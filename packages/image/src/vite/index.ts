@@ -39,6 +39,7 @@ import { OgygiaError, warn } from '../messages.ts';
 import { UNPUBLISHED_RE, type BuildHandoff, type OpenRun } from '../handoff.ts';
 import {
 	check_unmarked,
+	drop_run,
 	handoff_for,
 	late_run,
 	start_run,
@@ -365,7 +366,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		buildApp: {
 			order: 'pre',
 			async handler() {
-				if (build()) end.open(this);
+				if (build() && end.open(this)) drop_run();
 			}
 		},
 		configureServer(server) {
@@ -529,7 +530,6 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 					if (!paths) return;
 					const written = run;
 					const app = paths;
-					run = null;
 					const dir = out.dir ? path.resolve(config!.root, out.dir) : at.dir;
 					cards.written(dir, (ref) => this.getFileName(ref));
 					const output = path.dirname(dir);

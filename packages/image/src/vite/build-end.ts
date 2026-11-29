@@ -337,12 +337,14 @@ export class BuildEnd {
 	#standing: AppBuild[] = [];
 
 	/** The app build hooks start (this plugin's first `buildApp`), called with the context `app`: a
-	 *  new app build, refused while another runs. */
-	open(app: object): void {
+	 *  new app build, refused while another runs. True: it replaces one whose hooks stopped short. */
+	open(app: object): boolean {
 		for (const build of [this.#build, ...this.#standing]) build.check_idle();
+		const short = !this.#build.over;
 		const next = this.#build.next(app);
 		this.#standing = [...this.#standing, this.#build].filter((build) => build.stands);
 		this.#build = next;
+		return short;
 	}
 
 	/** A server leg of the app build that runs now (its bundle's `options` hook). */

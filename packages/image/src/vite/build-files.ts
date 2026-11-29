@@ -178,6 +178,15 @@ export async function start_run(
 	return run;
 }
 
+/** A build that never ended is replaced: its run, with its notes and its mark, is no longer in the
+ *  environment, so the next server leg starts one of its own. */
+export function drop_run(): void {
+	const held = build_handoff();
+	if (held?.kind !== 'open') return;
+	const { store, root, avif_effort, remote } = held;
+	leave_handoff({ kind: 'served', store, root, avif_effort, remote });
+}
+
 /** The run of a server leg whose end is late (a Kit 3 watch rebuild), in no environment: its
  *  prerender comes after its end, so nothing notes a file or needs a mark before, and an adapter that
  *  still runs keeps the handoff the last end left. */
