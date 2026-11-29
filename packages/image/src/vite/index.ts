@@ -40,6 +40,7 @@ import { UNPUBLISHED_RE, type BuildHandoff, type OpenRun } from '../handoff.ts';
 import {
 	check_unmarked,
 	drop_run,
+	end_unmade,
 	handoff_for,
 	late_run,
 	start_run,
@@ -359,9 +360,9 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			const own =
 				at.kind === 'server'
 					? leg_hooks(end.leg(this.meta.watchMode), at)
-					: bundle_hooks(end.bundle());
+					: [bundle_hooks(end.bundle())];
 			const plugins = raw.plugins as readonly (VitePlugin | null)[];
-			return { ...raw, plugins: plugins.flatMap((p) => (p?.name === LOADER ? [p, own] : [p])) };
+			return { ...raw, plugins: plugins.flatMap((p) => (p?.name === LOADER ? [p, ...own] : [p])) };
 		},
 		buildApp: {
 			order: 'pre',
@@ -513,13 +514,15 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		closeBundle: () => bundle.closed()
 	});
 
-	const leg_hooks = (leg: ServerLeg, at: LegPlace): VitePlugin => {
+	const leg_hooks = (leg: ServerLeg, at: LegPlace): VitePlugin[] => {
 		let run: OpenRun | null = null;
-		return {
+		let unended: OpenRun | null = null;
+		const hooks: VitePlugin = {
 			name: '@ogygia/image:server-leg',
 			async buildStart() {
 				const late = await leg.start();
 				run = late ? late_run() : await start_run(config!.root, at.output, avif_effort);
+				unended = run;
 				handoff = run;
 			},
 			writeBundle: {
@@ -549,14 +552,27 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 							),
 						check: () => check_unmarked(output)
 					});
+					unended = null;
 				}
 			},
+			closeBundle: {
+				order: 'pre',
+				sequential: true,
+				handler() {
+					if (unended && paths) end_unmade(unended, at.output, paths.app_dir);
+					unended = null;
+				}
+			}
+		};
+		const closed: VitePlugin = {
+			name: '@ogygia/image:server-leg-closed',
 			closeBundle: {
 				order: 'post',
 				sequential: true,
 				handler: () => leg.closed()
 			}
 		};
+		return [hooks, closed];
 	};
 
 	const ender: VitePlugin = {

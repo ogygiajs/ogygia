@@ -16,8 +16,9 @@
  *   any other (`image_watch_rebuild`).
  *
  * An end leaves no marked file in the prerendered output, however it ends, and no mark in the
- * environment, so nothing prerendered after it is marked. Every build and rebuild ends before its
- * adapter, and no build starts while another that shares the output may still mark pages or adapt.
+ * environment, so nothing prerendered after it is marked; a server leg whose bundle closes with no
+ * end (a hook before it failed) leaves none either. Every build and rebuild ends before its adapter,
+ * and no build starts while another that shares the output may still mark pages or adapt.
  *
  * An app build that fails says nothing (it never reaches its last `buildApp`), but under watch its
  * server leg starts again: that is a rebuild. An end still owed then runs before it. If that end

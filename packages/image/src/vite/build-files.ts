@@ -672,6 +672,16 @@ export async function write_built(
 	}
 }
 
+/** A server leg's bundle closed with no end: `run`, if the environment still holds it, has ended, with
+ *  no file made. Kit 2 adapts then, so no file of the prerendered output keeps a mark, and nothing
+ *  that renders after finds one. */
+export function end_unmade(run: OpenRun, output: string, app_dir: string): void {
+	remove_marked(output);
+	const held = build_handoff();
+	if (held?.kind !== 'open' || held.minted !== run.minted) return;
+	leave_handoff(ended_run(run, path.join(output, 'client', app_dir), new Map(), false));
+}
+
 function ended_run(
 	{ store, root, avif_effort, remote }: OpenRun,
 	written: string,
