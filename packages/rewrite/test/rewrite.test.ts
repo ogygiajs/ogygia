@@ -552,6 +552,8 @@ describe('sheet attributes', () => {
 		[{ 'DATA-OGYGIA-X': '1' }, 'cannot carry the attribute "DATA-OGYGIA-X"'],
 		[{ 'xmlns:x': 'urn:x' }, 'cannot carry the attribute "xmlns:x"'],
 		[{ xmlns: 'urn:x' }, 'cannot carry the attribute "xmlns"'],
+		[{ 'xmlns-x': 'urn:x' }, 'cannot carry the attribute "xmlns-x"'],
+		[{ XMLNSX: 'urn:x' }, 'cannot carry the attribute "XMLNSX"'],
 		[{ shadowrootmode: 'open' }, 'cannot carry the attribute "shadowrootmode"'],
 		[{ is: 'x-style' }, 'cannot carry the attribute "is"'],
 		[{ 'a b': '1' }, 'attribute name "a b" is not a plain attribute name'],
