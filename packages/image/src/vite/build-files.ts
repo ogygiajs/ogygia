@@ -73,7 +73,16 @@ import {
 } from '../handoff.ts';
 import { entry_for } from '../remote-hosts.ts';
 import { source_id } from '../source-id.ts';
-import { built_channel, FileStore, open_build_store, origin_of } from '../store.ts';
+import {
+	built_channel,
+	FileStore,
+	make_own_temp_root,
+	open_build_store,
+	origin_of,
+	own_temp_root,
+	owned,
+	RUNS_DIR
+} from '../store.ts';
 
 const PARALLEL = Math.max(1, Math.min(8, os.availableParallelism()));
 
@@ -97,13 +106,102 @@ function remove_old_runs(runs: string): void {
 	}
 }
 
+function temp_prefix(): string {
+	return `og-img-${process.pid}-`;
+}
+
 function cache_dir(): string {
-	return new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), 'og-img-'));
+	return new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), temp_prefix()));
+}
+
+function cache_runs(): string | null {
+	const own = new BuildCache('image').dir();
+	return own === null ? null : path.join(own, RUNS_DIR);
+}
+
+function own_temp_runs(make: boolean): string | null {
+	const root = make ? make_own_temp_root() : own_temp_root();
+	try {
+		return owned(root) ? path.join(root, RUNS_DIR) : null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a folder that is not there or cannot be read is not this user's alone: no run goes in it, and none in it is deleted
+	} catch {
+		return null;
+	}
+}
+
+function real_parent(at: string): string {
+	return path.join(fs.realpathSync(path.dirname(at)), path.basename(at));
+}
+
+class RunsFolders {
+	static #opened: { runs: string; root: string | null } | null = null;
+
+	static home(cache: string): string {
+		const cached = cache_runs();
+		const temp = cached === null ? own_temp_runs(true) : null;
+		const runs = cached ?? temp ?? path.join(cache, RUNS_DIR);
+		const root = temp === null ? null : path.dirname(temp);
+		RunsFolders.#opened = { runs: real_parent(runs), root };
+		return runs;
+	}
+
+	static trusts(runs: string): boolean {
+		const now = [cache_runs(), own_temp_runs(false)].filter((at) => at !== null);
+		return now.map(real_parent).includes(runs) || RunsFolders.#remembers(runs);
+	}
+
+	static #remembers(runs: string): boolean {
+		const opened = RunsFolders.#opened;
+		if (opened?.runs !== runs) return false;
+		try {
+			return opened.root === null || owned(opened.root);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a temporary folder that is gone or cannot be read is not this user's alone: no run in it is deleted
+		} catch {
+			return false;
+		}
+	}
+}
+
+function holds(dir: string, at: string): boolean {
+	const rel = path.relative(dir, at);
+	return rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel));
+}
+
+function run_folder(minted: string, root: string): string | null {
+	if (!path.isAbsolute(minted) || path.normalize(minted) !== minted)
+		throw new Error('it is not an absolute, normal path');
+	const dir = path.dirname(minted);
+	const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+	if (stat === undefined) return null;
+	if (!stat.isDirectory()) throw new Error('it is not a folder');
+	const named = path.dirname(dir);
+	if (fs.lstatSync(named).isSymbolicLink())
+		throw new Error('the runs folder it is in is named through a link');
+	const runs = real_parent(named);
+	if (!RunsFolders.trusts(runs))
+		throw new Error("it is not right under the image cache's runs folder, or this user's own");
+	const run = path.join(runs, path.basename(dir));
+	if (fs.lstatSync(runs).isSymbolicLink() || !fs.lstatSync(run).isDirectory())
+		throw new Error('its runs folder is a link, or it is not a folder in it');
+	const kept = [process.cwd(), root].filter((at) => path.isAbsolute(at) && fs.existsSync(at));
+	if (kept.some((at) => holds(run, fs.realpathSync(at))))
+		throw new Error('it holds the working folder or the app');
+	return run;
+}
+
+function remove_run({ minted, root }: OpenRun): void {
+	try {
+		const folder = run_folder(minted, root);
+		if (folder !== null) fs.rmSync(folder, { recursive: true, force: true });
+	} catch (error) {
+		warn('image_run_kept', { folder: path.dirname(minted), reason: (error as Error).message });
+	}
 }
 
 function new_run(cache: string, id: string): string {
-	remove_old_runs(path.join(cache, 'runs'));
-	const run = path.join(cache, 'runs', id);
+	const runs = RunsFolders.home(cache);
+	remove_old_runs(runs);
+	const run = path.join(runs, id);
 	fs.mkdirSync(run, { recursive: true });
 	return path.join(run, 'minted.txt');
 }
@@ -191,7 +289,8 @@ export function drop_run(run: OpenRun): void {
  *  holds, in no environment and with no folder: its prerender comes after its end, so nothing notes a
  *  file or needs a mark before, and an adapter that still runs keeps the handoff the last end left. */
 export function late_run({ store, root, avif_effort, remote }: BuildHandoff): OpenRun {
-	const minted = path.join(cache_dir(), 'runs', random.uuid(), 'minted.txt');
+	const cache = new BuildCache('image').dir() ?? os.tmpdir();
+	const minted = path.join(cache, RUNS_DIR, random.uuid(), 'minted.txt');
 	return { kind: 'open', store, root, avif_effort, remote, minted, mark: '' };
 }
 
@@ -644,7 +743,7 @@ export async function write_built(
 			})
 		);
 		const origin = origin_of(handoff.minted);
-		fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
+		remove_run(handoff);
 		const failures = settled.flatMap((s) => (s.status === 'rejected' ? [s.reason as Error] : []));
 		if (failures.length) {
 			for (const more of failures.slice(1)) console.error(more.message);

@@ -483,6 +483,23 @@ export const IMAGE_WARNINGS = {
 			build again.
 		`
 	},
+	image_run_kept: {
+		text: (a: { folder: string; reason: string }): string =>
+			`the build did not delete the folder ${a.folder} it was handed for its notes: ${a.reason}`,
+		details: (): string => prose`
+			A build notes the images its prerendered pages name in a folder of its own, under the image
+			cache (\`node_modules/.ogygia/image/runs/\`), or with no cache under your own folder in the
+			system's temporary folder (\`ogygia-image-<uid>/runs/\`), and deletes that folder at its
+			end. The build finds the folder in the environment variable \`__OGYGIA_IMAGE_BUILD\`, which
+			a process inherits from the one that started it. If the reason says the folder is not one
+			of those runs, or that a link is in its way, the build deleted nothing and went on: a
+			process that started this build set the variable, it is left over, or the runs folder is a
+			link or is not yours alone. Unset \`__OGYGIA_IMAGE_BUILD\` before you build, and make sure
+			the runs folder is a real folder only you can open. If the delete itself failed (a
+			permission, a file in use), the build went on too, and its own error, if any, is the one it
+			threw. A run folder a build leaves behind is removed a day later by the next build.
+		`
+	},
 	image_remote_stale: {
 		text: (a: { where: string; url: string; reason: string }): string =>
 			`${a.where}: the build could not ask for the image ${a.url} again (${a.reason}): it uses the copy it fetched before, which may be out of date.`,

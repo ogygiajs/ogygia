@@ -163,6 +163,28 @@ answers 404 before any hook (and fails the prerender); a `//` URL is never follo
 `resolve` keeps it as is, `is_root_relative` is false). An absolute `paths.assets` URL is not
 followed either, so it carries no mark.
 
+The run's folder (`node_modules/.ogygia/image/runs/<id>/`; with no cache,
+`<tmp>/ogygia-image-<uid>/runs/<id>/`, under the folder a live server's store uses, checked the
+same way: this user's, owner-only, not a link) is deleted at the build's end. Its path comes from
+the environment, which any process inherits, so the end trusts no folder by its name. It deletes
+the run only if the path is absolute and normal, names a real folder (not a link) in a `runs`
+folder that is not named through a link, and that `runs` folder, its parent's links resolved, is
+one of: the image cache's now, this user's own temporary one (while it is this user's alone), or
+the one this process opened its last run in (in memory, never from the environment, set anew at
+each run's opening: a cache that moved after the run opened keeps it trusted, and with no cache
+and a temporary folder that is not this user's alone, the run's own new temporary folder is
+trusted; when it is this user's own temporary one, it is trusted only while that folder is still
+this user's alone). The trusted `runs` folder must not be a link, and the run must hold neither
+the working folder nor the app. The end deletes the run by the trusted folder's own path, never
+the path it was handed, so a link in that path cannot steer the delete; what is left is a swap of
+`runs` or the run for a link between the check and the delete, which anyone who can write in the
+trusted `runs` folder or rename a folder above it can make, as can anyone who can write in a
+temporary folder (`TMPDIR`) that is world-writable without the sticky bit.
+Any other is kept, said (`image_run_kept`), and the build goes on; a delete that fails is said
+the same way: a cleanup fails no build, and the build's own error, if any, stays the one thrown. A
+run left behind is swept a day later by the next build; a live server's tidy of the shared folder
+leaves `runs` alone. A run whose end is late (a Kit 3 watch rebuild) makes no folder.
+
 ONE writer, the server build's `writeBundle` (`order: 'post'`: after Kit's, which runs the client
 build and the prerender; before the adapter, in `closeBundle`), makes every file the build owns:
 the warmed sources the server build read, and every noted recipe. Each goes to

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dedent } from '@ogygia/core/contract';
 import { afterEach, beforeEach, expect, test as vitest_test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
-import { build_env, kit2_app, kit3_app, Kit3Watch } from './kit3-app.ts';
+import { build_env, kit2_app, kit3_app, Kit3Watch, RUN_KEPT } from './kit3-app.ts';
 import { remove_dir } from './remove-dir.ts';
 
 const BROWSERS = process.env.OGYGIA_BROWSERS ?? 'chromium';
@@ -464,7 +464,13 @@ function built(): Promise<{ log: string; code: number | null }> {
 	let log = '';
 	child.stdout.on('data', (d: Buffer) => (log += d.toString()));
 	child.stderr.on('data', (d: Buffer) => (log += d.toString()));
-	return new Promise((resolve) => child.once('exit', (code) => resolve({ log, code })));
+	return new Promise((resolve, reject) =>
+		child.once('exit', (code) => {
+			if (log.includes(RUN_KEPT))
+				reject(new Error(`the build kept a run's folder:\n${log.slice(-4000)}`));
+			else resolve({ log, code });
+		})
+	);
 }
 
 for (const kit of [2, 3] as const)

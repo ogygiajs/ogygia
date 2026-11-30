@@ -235,12 +235,16 @@ async function touch(file: string): Promise<void> {
 	}
 }
 
+/** The folder a build's runs are in, under the image cache or {@link own_temp_root}. Not a store's
+ *  version folder: no tidy removes it. */
+export const RUNS_DIR = 'runs';
+
 async function tidy_versions(root: string, dir: string): Promise<void> {
 	const now = clock.wall();
 	try {
 		for (const name of await fs.promises.readdir(root)) {
 			const other = path.join(root, name);
-			if (other === dir) continue;
+			if (other === dir || name === RUNS_DIR) continue;
 			const used = await fs.promises
 				.stat(path.join(other, USED))
 				.catch(() => fs.promises.stat(other));
@@ -275,11 +279,30 @@ export function open_build_store(
 	return dir;
 }
 
-function owned(dir: string): boolean {
+/** Is `dir` a folder, not a link, that only this user owns and can open? */
+export function owned(dir: string): boolean {
 	const stat = fs.lstatSync(dir);
 	if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
 	if (typeof process.getuid !== 'function') return true;
 	return stat.uid === process.getuid() && (stat.mode & 0o077) === 0;
+}
+
+/** This user's own folder under the system's temporary folder `tmp`: `<tmp>/ogygia-image-<uid>`. It
+ *  is this user's alone only when {@link owned} says so. */
+export function own_temp_root(tmp: string = os.tmpdir()): string {
+	const uid = typeof process.getuid === 'function' ? process.getuid() : 'user';
+	return path.join(tmp, `ogygia-image-${uid}`);
+}
+
+/** {@link own_temp_root}, made owner-only if it is not there: a folder another user made first keeps
+ *  its owner, and {@link owned} says it is not this user's. */
+export function make_own_temp_root(tmp: string = os.tmpdir()): string {
+	const root = own_temp_root(tmp);
+	try {
+		fs.mkdirSync(root, { mode: 0o700 });
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an existing folder is checked by its caller
+	} catch {}
+	return root;
 }
 
 /** A live server's store: `<tmp>/ogygia-image-<uid>/<version>/`, made owner-only. Null (no store:
@@ -292,12 +315,7 @@ export function runtime_store(
 	tmp: string = os.tmpdir(),
 	avif_effort: number = DEFAULT_AVIF_EFFORT
 ): FileStore | null {
-	const uid = typeof process.getuid === 'function' ? process.getuid() : 'user';
-	const root = path.join(tmp, `ogygia-image-${uid}`);
-	try {
-		fs.mkdirSync(root, { mode: 0o700 });
-		// oxlint-disable-next-line ogygia/no-silent-failures -- an existing folder is checked below
-	} catch {}
+	const root = make_own_temp_root(tmp);
 	try {
 		if (!owned(root)) {
 			warn('image_store_unsafe', { dir: root });
