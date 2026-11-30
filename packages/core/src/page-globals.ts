@@ -97,18 +97,20 @@ export function page_hook<K extends PageHookName>(name: K): PageGlobals[K] | und
 	return typeof hook === 'function' ? hook : undefined;
 }
 
-/** The page datum `name`: the window's own property, or undefined. A page element of that name lives
- *  on the window's prototype chain, never as its own property, and an assignment makes one that
- *  wins over it: `<div id="__og_rendered">` is never taken for the data. */
-export function page_data<K extends keyof PageGlobals>(name: K): PageGlobals[K] | undefined {
-	return Object.prototype.hasOwnProperty.call(globalThis, name)
-		? (globalThis as PageGlobals)[name]
-		: undefined;
+/** The page datum `name`: the window's own property when `is` takes it for the datum, else
+ *  undefined. A page element of that name (`<div id="__og_rendered">`) is a property of the window
+ *  too: a browser keeps it on the prototype chain, some DOMs (happy-dom) make it an own property, and
+ *  an assignment wins over it in both. Only an own value of the datum's shape counts. */
+export function page_data<K extends keyof PageGlobals>(
+	name: K,
+	is: (value: unknown) => boolean
+): PageGlobals[K] | undefined {
+	const value = Object.hasOwn(globalThis, name) ? (globalThis as PageGlobals)[name] : undefined;
+	return is(value) ? value : undefined;
 }
 
 /** What the restorer recorded on this page, as its readers take it (the report, the devtools, the
  *  beacon): always an array. */
 export function restore_log(): RestoreLogEntry[] {
-	const log = page_data('__og_restore_log');
-	return Array.isArray(log) ? log : [];
+	return page_data('__og_restore_log', Array.isArray) ?? [];
 }

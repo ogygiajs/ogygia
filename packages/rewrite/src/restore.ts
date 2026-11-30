@@ -50,10 +50,12 @@ export type RestorerGlobals = PageGlobals & {
 export interface RestoreRoots {
 	/** Where the restorer keeps what it shares across restores: `window` on a page. */
 	g: RestorerGlobals;
-	/** The datum `name` of `g` as its own property, made by `make` when it has none: a page element
-	 *  of that name (`<div id="__og_sheets">`) is on the window's prototype chain, never its own. */
+	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by `make`
+	 *  in its place. A page element of that name (`<div id="__og_sheets">`) is a property of the
+	 *  window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its own. */
 	data: <K extends keyof RestorerGlobals>(
 		name: K,
+		is: (value: unknown) => boolean,
 		make: () => NonNullable<RestorerGlobals[K]>
 	) => NonNullable<RestorerGlobals[K]>;
 	/** The page's document: a restore of it applies at once, its head takes an answer's sheets. */
@@ -87,7 +89,11 @@ export function restore_with(
 	const page = roots.page;
 	const head = page.head;
 	const W = roots.g;
-	const sheets = roots.data('__og_sheets', () => new Map());
+	const sheets = roots.data(
+		'__og_sheets',
+		(v) => v instanceof Map,
+		() => new Map()
+	);
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
 	const esc = (s: string) =>
 		typeof CSS !== 'undefined' && CSS.escape
@@ -114,41 +120,45 @@ export function restore_with(
 	const watch_classes =
 		live && page.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
 	const watch = (el: Element) => {
-		const w = roots.data('__og_class_watch', () => {
-			const hosts = new Set<Element>();
-			// oxlint-disable-next-line ogygia/owned-effects -- one class watch for the document (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself once no host is left
-			const mo = new MutationObserver((records) => {
-				let removed = false;
-				for (let i = 0; i < records.length; i++) {
-					if (records[i].type === 'childList') {
-						if (records[i].removedNodes.length) removed = true;
-						continue;
+		const w = roots.data(
+			'__og_class_watch',
+			(v) => (v as { hosts?: unknown } | null)?.hosts instanceof Set,
+			() => {
+				const hosts = new Set<Element>();
+				// oxlint-disable-next-line ogygia/owned-effects -- one class watch for the document (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself once no host is left
+				const mo = new MutationObserver((records) => {
+					let removed = false;
+					for (let i = 0; i < records.length; i++) {
+						if (records[i].type === 'childList') {
+							if (records[i].removedNodes.length) removed = true;
+							continue;
+						}
+						const host = records[i].target as Element & { __og_svelte_class?: string };
+						if (!hosts.has(host)) continue;
+						// this record's NEW value: the next record's old value for the same host, else the current one
+						let now: string | null | undefined;
+						for (let j = i + 1; j < records.length && now === undefined; j++)
+							if (records[j].target === host && records[j].type === 'attributes')
+								now = records[j].oldValue;
+						if (now === undefined) now = host.getAttribute('class');
+						if ((now ?? '') !== host.__og_svelte_class) continue;
+						hosts.delete(host);
+						const own = new Set((now ?? '').split(' '));
+						for (const t of (records[i].oldValue ?? '').split(' '))
+							if (t && !own.has(t)) host.classList.add(t);
 					}
-					const host = records[i].target as Element & { __og_svelte_class?: string };
-					if (!hosts.has(host)) continue;
-					// this record's NEW value: the next record's old value for the same host, else the current one
-					let now: string | null | undefined;
-					for (let j = i + 1; j < records.length && now === undefined; j++)
-						if (records[j].target === host && records[j].type === 'attributes')
-							now = records[j].oldValue;
-					if (now === undefined) now = host.getAttribute('class');
-					if ((now ?? '') !== host.__og_svelte_class) continue;
-					hosts.delete(host);
-					const own = new Set((now ?? '').split(' '));
-					for (const t of (records[i].oldValue ?? '').split(' '))
-						if (t && !own.has(t)) host.classList.add(t);
-				}
-				// (a host moved in one task is back in: only one out of the document now has left it)
-				if (removed) for (const host of hosts) if (!host.isConnected) hosts.delete(host);
-				if (hosts.size === 0) {
-					mo.disconnect();
-					W.__og_class_watch = undefined;
-				}
-			});
-			// what leaves the document, anywhere: a watched host can go with any ancestor
-			mo.observe(page, { childList: true, subtree: true });
-			return { mo, hosts };
-		});
+					// (a host moved in one task is back in: only one out of the document now has left it)
+					if (removed) for (const host of hosts) if (!host.isConnected) hosts.delete(host);
+					if (hosts.size === 0) {
+						mo.disconnect();
+						W.__og_class_watch = undefined;
+					}
+				});
+				// what leaves the document, anywhere: a watched host can go with any ancestor
+				mo.observe(page, { childList: true, subtree: true });
+				return { mo, hosts };
+			}
+		);
 		w.hosts.add(el);
 		w.mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 	};
@@ -430,7 +440,7 @@ export function restore_with(
 		diff?: string,
 		key?: string
 	) => {
-		const list = roots.data('__og_restore_log', () => []);
+		const list = roots.data('__og_restore_log', Array.isArray, () => []);
 		if (list.length >= 50) return;
 		if (
 			key !== undefined &&
@@ -555,7 +565,11 @@ export function restore_with(
 		}
 		// Svelte's children are the RENDER's (ownership.ts `render_made`): a later morph may remove one
 		// the render stops producing; what the element's runtime adds beside them stays its own
-		const made = roots.data('__og_rendered', () => new WeakSet());
+		const made = roots.data(
+			'__og_rendered',
+			(v) => v instanceof WeakSet,
+			() => new WeakSet()
+		);
 		for (const c of children) {
 			host.appendChild(c.node);
 			made.add(c.node);
@@ -575,7 +589,7 @@ export function restore_with(
 		if (!late) restored++;
 	}
 	if (live) roots.adopt(waits);
-	else roots.data('__og_waiting', () => []).push(...waits);
+	else roots.data('__og_waiting', Array.isArray, () => []).push(...waits);
 	return restored;
 }
 
@@ -607,11 +621,17 @@ export function restore_roots(
 	g: RestorerGlobals = window as RestorerGlobals,
 	page: Document = document
 ): RestoreRoots {
-	const data: RestoreRoots['data'] = (name, make) =>
-		(Object.prototype.hasOwnProperty.call(g, name) ? g[name] : null) ?? (g[name] = make());
+	const data: RestoreRoots['data'] = (name, is, make) => {
+		const value = Object.hasOwn(g, name) && g[name];
+		return is(value) ? (value as never) : (g[name] = make());
+	};
 	const declarative = (served: HTMLElement): HTMLElement | null => {
 		if (served.matches(':defined')) return null;
-		const inert = data('__og_inert', () => document.implementation.createHTMLDocument(''));
+		const inert = data(
+			'__og_inert',
+			(v) => (v as Node | null)?.nodeType === 9,
+			() => document.implementation.createHTMLDocument('')
+		);
 		const box = inert.createElement('div') as HTMLElement & {
 			setHTMLUnsafe?: (html: string) => void;
 		};
@@ -663,7 +683,7 @@ export function restore_roots(
 			const now = performance.now();
 			const left: RootWait[] = [];
 			ready = [];
-			for (const rec of data('__og_waiting', () => [])) {
+			for (const rec of data('__og_waiting', Array.isArray, () => [])) {
 				const host = rec.root.host;
 				if (host.isConnected && host.ownerDocument === page) ready.push(rec);
 				else if (now - rec.out < 30_000) left.push(rec);

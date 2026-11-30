@@ -665,7 +665,7 @@ export async function navigate(
 		const this_build = next_build === null ? null : build_of(document);
 		if (this_build !== null && next_build !== this_build) return null;
 		if (doc.querySelector('meta[name="ogygia-first-load"]')) return null;
-		const ready = page_data('__og_restore_ready');
+		const ready = page_data('__og_restore_ready', (v) => v instanceof Promise);
 		if (!page_hook('__og_restore') && ready) await ready;
 		page_hook('__og_restore')?.(doc);
 

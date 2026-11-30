@@ -119,7 +119,10 @@ export function slots_light_dom(el: Element): boolean {
 }
 
 function rendered(): WeakSet<Node> {
-	return page_data('__og_rendered') ?? ((globalThis as PageGlobals).__og_rendered = new WeakSet());
+	return (
+		page_data('__og_rendered', (v) => v instanceof WeakSet) ??
+		((globalThis as PageGlobals).__og_rendered = new WeakSet())
+	);
 }
 
 /** Record that the render placed `node` (it may remove it once the render stops producing it). */

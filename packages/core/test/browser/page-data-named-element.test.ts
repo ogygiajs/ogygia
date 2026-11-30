@@ -15,7 +15,7 @@ test('the restorer’s log, read by the devtools, the beacon and the report, is 
 	document.body.innerHTML =
 		'<div id="__og_restore_log"></div><form name="__og_restore_log"><input name="x"></form>';
 	expect(g.__og_restore_log).toBeTruthy();
-	expect(page_data('__og_restore_log')).toBeUndefined();
+	expect(page_data('__og_restore_log', Array.isArray)).toBeUndefined();
 	expect(restore_log()).toEqual([]);
 });
 
@@ -24,6 +24,6 @@ test('a datum set on the window wins over a page element of its name, in every e
 	document.body.innerHTML = '<div id="__og_restore_log"></div>';
 	const log = [{ kind: 'late' as const, host: 'demo-card', t: 1 }];
 	g.__og_restore_log = log;
-	expect(page_data('__og_restore_log')).toBe(log);
+	expect(page_data('__og_restore_log', Array.isArray)).toBe(log);
 	expect(restore_log()).toBe(log);
 });

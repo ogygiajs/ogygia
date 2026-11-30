@@ -51,7 +51,7 @@ const client: ClientPlugin = defineClient({
 			// (the page's restorer, read now: the report wraps it at boot)
 			const run = pageHook('__og_restore');
 			if (!run) {
-				return pageData('__og_restore_ready')?.then(() => {
+				return pageData('__og_restore_ready', (v) => v instanceof Promise)?.then(() => {
 					pageHook('__og_restore')?.(fragment);
 				});
 			}
