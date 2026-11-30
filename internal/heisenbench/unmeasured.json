@@ -2601,12 +2601,16 @@
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~650ccc > boot > report",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~d6eb93 > boot > report",
 			"reason": "browser only: one call of the restore report at boot, or once the realm's restorer is in"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~650ccc > hooks > answerParsed > then:0~fb4610",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~d6eb93 > hooks > answerParsed > then:0~fb4610",
 			"reason": "browser only: one restore of an answer that waited for the realm's restorer; the restore itself is measured (packages/rewrite/bench/restore.bench.ts)"
+		},
+		{
+			"id": "packages/rewrite/src/client.ts > defineClient:0~d6eb93 > hooks > answerParsed > pageData:1~a699ae",
+			"reason": "a shape check (instanceof Promise), constant work; test/restore-happy-dom.test.ts › \"an answer parsed while happy-dom holds a page element named __og_restore_ready …\" runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > keep_pristine",
@@ -2741,23 +2745,35 @@
 			"reason": "browser only: adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:1~66e0d9 > MutationObserver:0~19a5fb",
+			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~66e0d9 > MutationObserver:0~19a5fb",
 			"reason": "browser only: the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~2b9b37",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~2b9b37",
 			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~3c379a",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~3c379a",
 			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~9ea8b1",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
 			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:1~9ea8b1",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~c28d1f",
+			"reason": "a shape check (instanceof WeakSet), constant work; test/restore-happy-dom.test.ts › \"a page element named after each of the restorer’s data globals …\" runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~def3ea",
+			"reason": "a shape check (instanceof Map), constant work; test/restore-happy-dom.test.ts › \"a page element named after each of the restorer’s data globals …\" runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/ownership.ts > rendered > page_data:1~c28d1f",
+			"reason": "a shape check (instanceof WeakSet), constant work; test/page-data-own-element.test.ts › \"the nodes the render placed are recorded and found …\" runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:2~9ea8b1",
 			"reason": "browser only: makes the page's restore log (an empty array) the first time a host is logged, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
 		},
 		{
