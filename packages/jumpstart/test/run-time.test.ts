@@ -141,4 +141,29 @@ describe('when a module runs, with jumpstart and without', () => {
 		expect(off).toEqual(['index.js: kit, index', 'p.js: polyfill, lib-y POLY=yes, p', 'q.js: q']);
 		expect(on).toEqual(off);
 	});
+
+	it('a route that imports only a virtual module a dependency also imports never runs that dependency', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/u.js': `import 'x-lib';\n${log('u')}`,
+					'src/v.js': `import 'x-lib';\n${log('v')}`,
+					'src/w.js': `import 'virtual:env';\n${log('w')}`,
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/x-lib/index.js': `import 'virtual:env';\n${log('x-lib')}`
+				},
+				inputs: { index: 'src/index.js', u: 'src/u.js', v: 'src/v.js', w: 'src/w.js' },
+				bundled: ['x-lib']
+			},
+			['index.js', 'w.js', 'u.js', 'v.js']
+		);
+		expect(off).toEqual([
+			'index.js: kit, index',
+			'w.js: virtual:env, w',
+			'u.js: x-lib, u',
+			'v.js: v'
+		]);
+		expect(on).toEqual(off);
+	});
 });
