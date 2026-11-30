@@ -826,7 +826,9 @@ describe('an island that threw its server HTML away (recovered)', () => {
 				[region('b', 'Broken')],
 				[],
 				500
-			).findings.filter((x) => x.code === 'recovered' && /^Find the rewrite/.test(x.fix ?? ''));
+			).findings.filter(
+				(x) => x.code === 'recovered' && (x.fix ?? '').startsWith('Find the rewrite')
+			);
 		expect(recovered('handoff')).toHaveLength(1);
 		expect(recovered('sheet')).toHaveLength(1);
 		expect(recovered('late')).toHaveLength(0);
