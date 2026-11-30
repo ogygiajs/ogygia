@@ -32,6 +32,19 @@ test('a live restore runs in a DOM with no customElements global', () => {
 	expect(host.innerHTML).toBe('<i>a</i>');
 });
 
+test('a restore runs, and its roots wait, in a browser with no Object.hasOwn (Safari before 15.4)', () => {
+	const has_own = Object.hasOwn;
+	Reflect.deleteProperty(Object, 'hasOwn');
+	try {
+		const incoming = win.document.implementation.createHTMLDocument('');
+		incoming.body.innerHTML = HOST;
+		expect(restore(incoming as unknown as Document)).toBe(1);
+		expect((win as unknown as { __og_waiting: unknown[] }).__og_waiting.length).toBe(1);
+	} finally {
+		Object.hasOwn = has_own;
+	}
+});
+
 const DATA = [
 	'__og_sheets',
 	'__og_class_watch',
