@@ -579,25 +579,27 @@ export function restore_with(
 /** The restorer's roots for one page: `g` keeps what it shares across restores (`window` on a page;
  *  a `.check()` run passes its own, so it leaves no trace), `page` is the document restores apply
  *  in. Self-contained like `restore_with`: the inline script ships its source too. Making one sets
- *  the page's `__og_carry` (once).
+ *  the page's `__og_carry` unless a function is there already.
  *
  *  `adopt` applies records: `recs` (a restore of the page itself), or each record in `__og_waiting`
  *  whose root's host is in the page now (after a hole answer's insertion or a router swap, in the
  *  same task: no paint in between). A record whose host is anywhere else (a fragment not inserted
  *  yet, the incoming page's parsed document, a morph that kept the live host) waits, in its place;
- *  after 30 s out it goes. For each, in restore order: the page's registry if the root has none,
- *  then its sheets. Then each `replace` observer's pending records are judged (an element already
- *  defined upgraded as it went in, and its first write hands off now); then each host hears
- *  `ogygia:restored` (bubbles, composed; `detail: { host, root }`, `host` its `og-h` key); then
- *  what the listeners added is taken as theirs, never the component's write, unless the element
- *  was defined during the dispatch (a listener defined it: its upgrade wrote).
+ *  30 s after its restore it goes. For each, in restore order: the page's registry if the root has
+ *  none, then its sheets. Then each `replace` observer's pending records are judged (an element
+ *  already defined upgraded as it went in, and its first write hands off now); then each host in
+ *  turn hears `ogygia:restored` (bubbles, composed; `detail: { host, root }`, `host` its `og-h`
+ *  key). What is added to a host's root while its own event is dispatched is its listener's, never
+ *  the component's write, even when a listener defines the element or makes it render (a listener
+ *  that wants the handoff makes it render after the event: `queueMicrotask`). What is added to
+ *  another root during that event is judged for that root.
  *
  *  `arm` watches a `replace` root from the moment it holds the server's tree, out of the page too:
  *  the first node added to it while the host is `:defined` removes the server's nodes still
  *  directly in it (in the observer's microtask, or at `adopt`, so before paint), and the observer
- *  goes. `carry` gives the morph's copy of a waiting host its root (declarative when the copy is not
- *  defined), copies of the children, the record (its `replace` nodes named by their copies) and a
- *  new observer; the record keeps its place in `__og_waiting`. */
+ *  goes. The `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
+ *  when the copy is not defined), copies of the children, the record (its `replace` nodes named by
+ *  their copies) and a new observer; the record keeps its place in `__og_waiting`. */
 export function restore_roots(
 	g: RestorerGlobals = window as RestorerGlobals,
 	page: Document = document
@@ -668,7 +670,6 @@ export function restore_roots(
 			g.__og_waiting = left;
 		}
 		const ce = customElements as CustomElementRegistry & { initialize?: (root: Node) => void };
-		const was: boolean[] = [];
 		for (const rec of ready) {
 			const root = rec.root;
 			if (
@@ -682,11 +683,16 @@ export function restore_roots(
 					// oxlint-disable-next-line ogygia/no-silent-failures -- a sheet this page cannot adopt; the other roots still get theirs
 				} catch {}
 		}
-		for (const rec of ready) {
-			const h = rec.watch;
-			if (h) h.take(h.mo.takeRecords());
-			was.push(rec.root.host.matches(':defined'));
-		}
+		const judge = (own?: RootWait) => {
+			for (const rec of ready) {
+				const h = rec.watch;
+				if (!h) continue;
+				const records = h.mo.takeRecords();
+				if (rec !== own) h.take(records);
+				else for (const r of records) for (const n of Array.from(r.addedNodes)) h.sent.add(n);
+			}
+		};
+		judge();
 		for (const rec of ready) {
 			(rec.root as PendingShadow).__og_pending = undefined;
 			rec.root.host.dispatchEvent(
@@ -696,13 +702,7 @@ export function restore_roots(
 					detail: { host: rec.key, root: rec.root }
 				})
 			);
-		}
-		for (let i = 0; i < ready.length; i++) {
-			const h = ready[i].watch;
-			if (!h) continue;
-			const records = h.mo.takeRecords();
-			if (!was[i] && ready[i].root.host.matches(':defined')) h.take(records);
-			else for (const r of records) for (const n of Array.from(r.addedNodes)) h.sent.add(n);
+			judge(rec);
 		}
 	};
 	const carry = (from: ShadowRoot, to: Element, clone: (node: Node) => Node): Element | null => {
