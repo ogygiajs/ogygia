@@ -9142,7 +9142,7 @@
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > late_run",
-			"reason": "build time, once per watch rebuild: a folder made; test/build-write.test.ts runs it"
+			"reason": "build time, once per watch rebuild: one path, no folder made; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > live_run",
@@ -9159,6 +9159,74 @@
 		{
 			"id": "packages/image/src/vite/build-files.ts > remove_marked",
 			"reason": "build time, once per build that failed or rebuild: reads every prerendered file; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > remove_run",
+			"reason": "build time, once per build's end: one folder checked, then deleted; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder",
+			"reason": "build time, once per build's end: a few stats and real paths of one folder; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder > filter:0~0ce99a",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder > some:0~7b279c",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static home",
+			"reason": "build time, once per run opened: one folder made and checked, one real path; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static #remembers",
+			"reason": "build time, once per build's end: one path compared, at most one folder checked; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts",
+			"reason": "build time, once per build's end: two folders checked and resolved, three paths compared; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts > filter:0~f1eef8",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > cache_runs",
+			"reason": "build time, once per run opened and once per end: one path; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > own_temp_runs",
+			"reason": "build time, once per run opened with no cache and once per end: one folder checked; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > real_parent",
+			"reason": "build time, a few times per build's end: one real path; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > own_temp_root",
+			"reason": "once per live server's store and once per build's end: one path; test/server.test.ts and test/run-folder.test.ts run it"
+		},
+		{
+			"id": "packages/image/src/store.ts > make_own_temp_root",
+			"reason": "once per live server's store and once per run opened with no cache: one folder made; test/server.test.ts and test/run-folder.test.ts run it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > temp_prefix",
+			"reason": "build time, once per build or dev server with no cache: one string; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > holds",
+			"reason": "build time, once per build's end, two path comparisons; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > text",
+			"reason": "a message's one line for its warning: one template, printed when a build's end keeps a notes folder that is no run's; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > details",
+			"reason": "a message's prose for its docs page: constant text"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > rooted",
