@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bench } from '@bench/heisenbench/bench';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
 import { ServerChunks } from '../src/server-chunks.ts';
 
@@ -30,8 +31,10 @@ function app(blocks: number) {
 	const info = new Map<string, Info>();
 	const dep = (i: number) => `/x/node_modules/.pnpm/dep${i % 7}/node_modules/dep${i % 7}/f${i}.js`;
 	const util = (i: number) => `${src}/lib/util/u${i}.js`;
-	const svelte = (name: string) =>
-		`import { escape } from 'svelte/internal/server';\nexport default function ${name}($$renderer) { $$renderer.push('<p>${name}</p>'); }\n`;
+	const svelte = (name: string) => dedent`
+		import { escape } from 'svelte/internal/server';
+		export default function ${name}($$renderer) { $$renderer.push('<p>${name}</p>'); }
+	`;
 	info.set(`${src}/routes/p/+page.svelte`, {
 		isEntry: true,
 		importedIds: [registry],
@@ -72,7 +75,10 @@ function app(blocks: number) {
 			importedIds: [],
 			code:
 				i % 50 === 0
-					? `const here = dirname(fileURLToPath(import.meta.url));\nexport const f${i} = readFileSync(join(here, 'f${i}.wasm'));\n`
+					? dedent`
+							const here = dirname(fileURLToPath(import.meta.url));
+							export const f${i} = readFileSync(join(here, 'f${i}.wasm'));
+						`
 					: `export const f${i} = ${i};\n`
 		});
 	const bundle: Record<string, { type: 'chunk'; imports: string[]; dynamicImports: string[] }> = {};

@@ -42,7 +42,8 @@ export function reads_beside(code: string): boolean {
 
 /** `code` with its comments blanked out, its strings and templates kept. */
 export function code_only(code: string): string {
-	let out = '';
+	const kept: string[] = [];
+	let from = 0;
 	let at = 0;
 	let quote = '';
 	const braces: number[] = [];
@@ -50,32 +51,28 @@ export function code_only(code: string): string {
 		const c = code[at]!;
 		const next = code[at + 1];
 		if (quote !== '') {
-			out += c;
 			at++;
-			if (c === '\\') {
-				out += code[at] ?? '';
-				at++;
-			} else if (c === quote) quote = '';
+			if (c === '\\') at++;
+			else if (c === quote) quote = '';
 			else if (quote === '`' && c === '$' && next === '{') {
-				out += next;
 				at++;
 				braces.push(0);
 				quote = '';
 			}
 			continue;
 		}
-		if (c === '/' && next === '/') {
-			const end = code.indexOf('\n', at);
-			at = end === -1 ? code.length : end;
+		if (c === '/' && (next === '/' || next === '*')) {
+			kept.push(code.slice(from, at), ' ');
+			if (next === '/') {
+				const end = code.indexOf('\n', at);
+				at = end === -1 ? code.length : end;
+			} else {
+				const end = code.indexOf('*/', at + 2);
+				at = end === -1 ? code.length : end + 2;
+			}
+			from = at;
 			continue;
 		}
-		if (c === '/' && next === '*') {
-			const end = code.indexOf('*/', at + 2);
-			at = end === -1 ? code.length : end + 2;
-			out += ' ';
-			continue;
-		}
-		out += c;
 		at++;
 		if (c === '"' || c === "'" || c === '`') quote = c;
 		else if (braces.length > 0 && c === '{') braces[braces.length - 1]!++;
@@ -86,5 +83,6 @@ export function code_only(code: string): string {
 			} else braces[braces.length - 1]!--;
 		}
 	}
-	return out;
+	kept.push(code.slice(from));
+	return kept.join('');
 }

@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { VERSION, rolldown, type OutputOptions, type Plugin } from 'rolldown';
 import type { ConfigEnv } from 'vite';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
 import { ServerChunks } from '../src/server-chunks.ts';
 
@@ -195,7 +196,11 @@ describe('when a module runs, with jumpstart and without', () => {
 					'src/p.js': `import 'a-lib'; import 'b-lib';\n${log('p')}`,
 					'src/q.js': `import 'b-lib'; import 'c-lib';\n${log('q')}`,
 					'node_modules/kit/index.js': log('kit'),
-					'node_modules/a-lib/index.js': `import 'c-lib';\nglobalThis.A = 1;\n${log('a-lib')}`,
+					'node_modules/a-lib/index.js': dedent`
+						import 'c-lib';
+						globalThis.A = 1;
+						${log('a-lib')}
+					`,
 					'node_modules/b-lib/index.js': log('b-lib', " + ' A=' + globalThis.A"),
 					'node_modules/c-lib/index.js': log('c-lib')
 				},
