@@ -59,7 +59,7 @@ A `command` that returns a held region sends the re-rendered HTML in its own res
 
 In the example, `badge` and `bump` both return `region(Badge, {})`. `BadgePanel` is an island, because its button runs in the browser. It places the query's region and calls the command, and the badge repaints from the command's answer. The demo below does the same thing.
 
-`Badge` reads the count from `$lib/badge-count`, not `$lib/server`. A `region: 'raw'` component still gets a client chunk, because `region()` can give it a `wake` at the call, so Kit refuses a `$lib/server` import in it.
+`Badge` reads the count from `$lib/badge-count`, not `$lib/server`. A `region: 'raw'` component is still built into a client chunk (loaded only if a `region()` call gives it a `wake`), so Kit refuses a `$lib/server` import in it.
 
 <script>
   import SingleFlightDemo from './SingleFlightDemo.svelte' with { wake: 'load' };

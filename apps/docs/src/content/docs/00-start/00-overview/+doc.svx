@@ -48,7 +48,7 @@ A normal Kit page starts the Kit client, which hydrates the whole tree. With `cs
 
 ogygia puts a small runtime in its place: a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. The runtime's boot script is 25.4 KB brotli-compressed with the [SPA router](/docs/app/spa-router), which is on by default, and 20.1 KB with `ogygia({ router: false })`. That's the script every page loads, without Svelte or your islands' own code. The code that hydrates an island (about 3 KB more) loads at the first wake.
 
-Features add their code only when your app uses them. With the router off, an app with server islands boots 29.3 KB, one with lakes 26.6 KB, and one with live regions (held regions that `query.live` sends) 29.9 KB. These numbers are the `SPA router`, `Static content`, `Deferred regions`, `Frozen regions` and `Live regions` profiles of `pnpm bundle-size`, and [Performance](/docs/reference/performance) has the rest.
+Features add their code only when your app uses them. With the router off, an app with server islands boots 29.3 KB, one with lakes 26.6 KB, and one with live regions (held regions that `query.live` sends) 30.0 KB. These numbers are the `SPA router`, `Static content`, `Deferred regions`, `Frozen regions` and `Live regions` profiles of `pnpm bundle-size`, and [Performance](/docs/reference/performance) has the rest.
 
 When an island's moment comes, the runtime loads that island's code and hydrates it in place, against the HTML that is already there. Nothing else on the page runs.
 

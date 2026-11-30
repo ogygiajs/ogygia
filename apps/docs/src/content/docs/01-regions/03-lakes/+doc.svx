@@ -87,7 +87,7 @@ In the example, `Sidebar` is an island the page places with `wake: 'load'`, and 
 Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
 
 - **`maxAge`**: how old the remembered HTML may get before it counts as expired. Use a duration string (`'10m'`). A bare number here means milliseconds, unlike a server island's `maxAge`, which is seconds.
-- **`onExpire`**: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty.
+- **`onExpire`**: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty. With revalidation off, the default is `'empty'`, and `'fetch'` fails the build ([`region_import_invalid`](/e/region_import_invalid)).
 - **`revalidate`**: the revalidation schedule, used only when the preset sets no `wake` (a `wake` always wins). Use `false`, with no `wake`, to turn revalidation off.
 
 With neither `wake` nor `revalidate`, a live lake revalidates on `'load'`. With no `maxAge`, its remembered HTML never expires.
