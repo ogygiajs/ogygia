@@ -6905,6 +6905,10 @@
 			"reason": "browser only: one page_data read and one Array.isArray check, constant work; proven in packages/core/test/browser/page-data-named-element.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/disclose-version.ts > disclose_version > page_data:1~02c701",
+			"reason": "a shape check (an object holding a Set), once per boot, constant work; packages/compiler/test/disclose-version.test.ts and packages/core/test/browser/disclose-version-named-element.test.ts run it"
+		},
+		{
 			"id": "packages/devtools/src/profiler/beacon.ts > restores_part",
 			"reason": "browser only: the first 20 entries of the restorer's log, once per beacon visit record, constant work"
 		},
