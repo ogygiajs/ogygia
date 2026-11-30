@@ -9,10 +9,12 @@ import { REPO_ROOT } from '../src/heisenbench.ts';
 
 const GATE = fileURLToPath(new URL('../src/unmeasured.ts', import.meta.url));
 
-/** The gate's inventory ids (`--ids-only`: no bench or test run). */
-function inventory_ids(): string[] {
+/** The gate's inventory ids (`--ids-only`: no bench or test run), its `--out` given relative to the
+ *  repository or as an absolute path. */
+function inventory_ids(path: 'relative' | 'absolute' = 'relative'): string[] {
 	const out = mkdtempSync(join(tmpdir(), 'og-gate-'));
-	const run = spawnSync(process.execPath, [GATE, '--ids-only', '--out', relative(REPO_ROOT, out)], {
+	const arg = path === 'relative' ? relative(REPO_ROOT, out) : out;
+	const run = spawnSync(process.execPath, [GATE, '--ids-only', '--out', arg], {
 		cwd: REPO_ROOT,
 		encoding: 'utf8'
 	});
@@ -35,4 +37,8 @@ test("the gate names a core file's functions as its macros compile them: the cod
 	assert.ok(!ids.some((id) => id.startsWith(`${SCHEDULER}passQueue:`)));
 	// each id names the source file, never its mirror
 	assert.ok(!ids.some((id) => id.includes('.heisenbench/')));
+});
+
+test('an absolute --out is where the gate writes, never a path under the repository', () => {
+	assert.ok(inventory_ids('absolute').length > 0);
 });
