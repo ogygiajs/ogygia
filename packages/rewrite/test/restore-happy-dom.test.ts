@@ -59,6 +59,23 @@ test('a page element named after each of the restorer’s data globals, which ha
 	expect(w.__og_waiting).toEqual([]);
 });
 
+test('a list of waiting roots the window only inherits is not the restorer’s: an incoming page’s root waits in a list of the window’s own', () => {
+	const proto = Object.getPrototypeOf(win) as Record<string, unknown>;
+	const inherited: unknown[] = [];
+	proto.__og_waiting = inherited;
+	try {
+		const incoming = win.document.implementation.createHTMLDocument('');
+		incoming.body.innerHTML = HOST;
+		expect(restore(incoming as unknown as Document)).toBe(1);
+		const w = win as unknown as Record<string, unknown>;
+		expect(inherited).toEqual([]);
+		expect(Object.prototype.hasOwnProperty.call(w, '__og_waiting')).toBe(true);
+		expect((w.__og_waiting as unknown[]).length).toBe(1);
+	} finally {
+		delete proto.__og_waiting;
+	}
+});
+
 test('an answer parsed while happy-dom holds a page element named __og_restore_ready (no restorer on the page) waits for nothing and throws nothing; the restorer’s log is empty', () => {
 	win.document.body.innerHTML =
 		'<div id="__og_restore_ready"></div><div id="__og_restore_log"></div>';
