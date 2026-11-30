@@ -67,6 +67,7 @@
 		"@typescript/native": "catalog:tsgo",
 		"fast-check": "catalog:",
 		"ogygia": "workspace:*",
+		"rolldown": "catalog:",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
 		"typescript": "catalog:",

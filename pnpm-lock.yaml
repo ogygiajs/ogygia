@@ -2181,6 +2181,9 @@ importers:
       ogygia:
         specifier: workspace:*
         version: link:../ogygia
+      rolldown:
+        specifier: 'catalog:'
+        version: 1.2.16
       svelte:
         specifier: 'catalog:'
         version: 5.57.3
@@ -2292,6 +2295,9 @@ importers:
       jumpstart-e2e-many-files:
         specifier: file:../deps/many-files
         version: file:packages/jumpstart/e2e/deps/many-files
+      jumpstart-e2e-polyfill:
+        specifier: file:../deps/polyfill
+        version: file:packages/jumpstart/e2e/deps/polyfill
       jumpstart-e2e-workspace-dep:
         specifier: workspace:*
         version: link:../workspace-dep
@@ -5919,6 +5925,9 @@ packages:
 
   jumpstart-e2e-many-files@file:packages/jumpstart/e2e/deps/many-files:
     resolution: {directory: packages/jumpstart/e2e/deps/many-files, type: directory}
+
+  jumpstart-e2e-polyfill@file:packages/jumpstart/e2e/deps/polyfill:
+    resolution: {directory: packages/jumpstart/e2e/deps/polyfill, type: directory}
 
   jumpstart-e2e-reads-file@file:packages/jumpstart/e2e/deps/reads-file:
     resolution: {directory: packages/jumpstart/e2e/deps/reads-file, type: directory}
@@ -10288,6 +10297,8 @@ snapshots:
   jumpstart-e2e-load-log@file:packages/jumpstart/e2e/deps/load-log: {}
 
   jumpstart-e2e-many-files@file:packages/jumpstart/e2e/deps/many-files: {}
+
+  jumpstart-e2e-polyfill@file:packages/jumpstart/e2e/deps/polyfill: {}
 
   jumpstart-e2e-reads-file@file:packages/jumpstart/e2e/deps/reads-file: {}
 

@@ -177,14 +177,17 @@ test.describe('SvelteKit 2, the escape hatch, dev and an app with no regions', (
 	test("a dependency's module runs when its route first loads, as without jumpstart: never at server start or in Kit's build analysis", async () => {
 		test.setTimeout(300_000);
 		const app = new Fixture('plain');
-		const routes = ['/', '/about', '/lazy3', '/lazy', '/about', '/lazy', '/lazy2'];
+		const routes = ['/', '/about', '/first', '/lazy3', '/lazy', '/about', '/lazy', '/lazy2'];
 		const ran: string[][] = [];
 		for (const v of [OFF, { jumpstart: true }]) {
 			const b = await app.build(v);
 			expect(b.ok, b.log).toBe(true);
 			ran.push(await Fixture.ran(b.server, routes));
 		}
-		expect(ran[0]).toContain('/lazy3 200: jumpstart-e2e-load-log/core');
+		expect(ran[0], 'a page imports one dependency before one other pages share').toContain(
+			'/first 200: jumpstart-e2e-polyfill, jumpstart-e2e-load-log/core'
+		);
+		expect(ran[0]).toContain('/lazy3 200: ');
 		expect(ran[0]).toContain(
 			'/lazy 200: jumpstart-e2e-load-log, jumpstart-e2e-workspace-dep, lazy/+page.svelte'
 		);
