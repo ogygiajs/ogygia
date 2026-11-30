@@ -46,11 +46,14 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'armed -> waking': '#hydrate: its schedule or a visitor fired',
 			'waking -> cold': '#hydrate (no island to keep), disconnectedCallback',
 			'waking -> awake': '#hydrate: hydrated',
-			'waking -> offline': '#wake_online: its code failed to download offline',
+			'waking -> offline': '#wake_again: its code failed to download offline',
+			'waking -> retrying': '#wake_again: its code failed to download online, tries left',
 			'waking -> failed': '#hydrate: hydrating threw',
 			'awake -> cold': 'disconnectedCallback',
 			'offline -> cold': 'disconnectedCallback',
-			'offline -> armed': '#wake_online: back online',
+			'offline -> armed': '#rewake: back online',
+			'retrying -> cold': 'disconnectedCallback',
+			'retrying -> armed': '#rewake: its backoff ran out',
 			'failed -> cold': 'disconnectedCallback'
 		}
 	},
