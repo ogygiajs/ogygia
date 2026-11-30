@@ -28,6 +28,10 @@
  * with the leg's plugins is a leg of its own, and no rebuild of it. So an app build may start at any
  * time, whatever the last one left, and no hook of one ends another.
  *
+ * Under watch an app build's end is owned once its server leg was written to its environment's own
+ * output folder, or rebuilds: no other bundle takes the leg's place, and one that starts after has no
+ * run and no end.
+ *
  * Under watch one leg builds many times, and a build's hooks, up to its write's, all run before the
  * next build's. Its close may not: Vite does not wait for it, it may come while a later build
  * prerenders, and nothing in it says which build it is of. So no close has a part in an end.
@@ -51,16 +55,17 @@ export type End = (names: Names, late: boolean) => Promise<void>;
 export interface ServerLeg {
 	/** It starts (and again for each rebuild, under watch). True: its end runs late. */
 	start(): Promise<boolean>;
-	/** It was written: its end runs now, or is owed until the app build hooks reach their last. */
-	written(end: End): Promise<void>;
+	/** It was written, to the output folder of its environment (`own`) or to another: its end runs
+	 *  now, or is owed until the app build hooks reach their last. */
+	written(end: End, own: boolean): Promise<void>;
 }
 
 type EndStates = {
 	outside: {};
 	inside: {};
-	waiting: { end: End };
-	ending: {};
-	ended: { failed: { error: unknown } | null };
+	waiting: { end: End; owned: boolean };
+	ending: { owned: boolean };
+	ended: { failed: { error: unknown } | null; owned: boolean };
 };
 
 const END_STEPS = {
@@ -87,9 +92,14 @@ class AppBuild {
 		return kind === 'inside' || kind === 'waiting' || kind === 'ending';
 	}
 
+	get owned(): boolean {
+		const { now } = this.#life;
+		return now.kind !== 'outside' && now.kind !== 'inside' && now.owned;
+	}
+
 	async restarted(): Promise<boolean> {
 		if (this.#life.now.kind === 'outside') return false;
-		this.#life.move('inside', 'ended', { failed: null });
+		this.#life.move('inside', 'ended', { failed: null, owned: true });
 		await this.#alone(async () => {
 			const failed = await this.#end_owed();
 			if (failed) warn('image_owed_end', { reason: (failed.error as Error).message });
@@ -97,9 +107,10 @@ class AppBuild {
 		return true;
 	}
 
-	async written(end: End, late: boolean): Promise<void> {
-		if (this.#life.move('inside', 'waiting', { end })) return;
-		if (this.#life.move('waiting', 'waiting', { end })) return;
+	async written(end: End, late: boolean, owned: boolean): Promise<void> {
+		if (this.owned && !owned && !late) return;
+		if (this.#life.move('inside', 'waiting', { end, owned })) return;
+		if (this.#life.move('waiting', 'waiting', { end, owned })) return;
 		await this.#alone(() => this.#make(end, late));
 	}
 
@@ -120,14 +131,15 @@ class AppBuild {
 	async #end_owed(): Promise<{ error: unknown } | null> {
 		const now = this.#life.now;
 		if (now.kind !== 'waiting') return null;
-		this.#life.go('ending');
+		const { owned } = now;
+		this.#life.go('ending', { owned });
 		let failed: { error: unknown } | null = null;
 		try {
 			await this.#make(now.end, false);
 		} catch (error) {
 			failed = { error };
 		}
-		this.#life.go('ended', { failed });
+		this.#life.go('ended', { failed, owned });
 		return failed;
 	}
 
@@ -172,9 +184,10 @@ class Leg implements ServerLeg {
 		return late;
 	}
 
-	written(end: End): Promise<void> {
+	written(end: End, own: boolean): Promise<void> {
 		const now = this.#life.now;
-		return this.#build.written(end, now.kind === 'rebuilding' && now.late);
+		const late = now.kind === 'rebuilding' && now.late;
+		return this.#build.written(end, late, own && this.#watched);
 	}
 }
 
@@ -193,9 +206,10 @@ export class BuildEnd {
 		return short;
 	}
 
-	/** A server leg of the app build that started last (its bundle's `options` hook). */
-	leg(watched: boolean): ServerLeg {
-		return new Leg(this.#build, watched);
+	/** A server leg of the app build that started last, or null: its end is owned, so a bundle that
+	 *  starts now has none. */
+	leg(watched: boolean): ServerLeg | null {
+		return this.#build.owned ? null : new Leg(this.#build, watched);
 	}
 
 	/** The app build hooks called with `app` (the app build that started last, if a tool calls its hooks

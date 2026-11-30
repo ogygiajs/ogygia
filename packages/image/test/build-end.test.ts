@@ -45,7 +45,13 @@ function failing(named: Record<string, string> = {}): End {
 
 const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
 
-const written = (leg: ServerLeg, end: End): Promise<void> => leg.written(end);
+function leg_in(end: BuildEnd, watched: boolean): ServerLeg {
+	const leg = end.leg(watched);
+	if (!leg) throw new Error('the end is owned: there is no leg');
+	return leg;
+}
+
+const written = (leg: ServerLeg, end: End, own = true): Promise<void> => leg.written(end, own);
 
 async function built(leg: ServerLeg, end: End): Promise<void> {
 	await leg.start();
@@ -66,7 +72,7 @@ function state(p: Promise<unknown>): Promise<unknown> {
 async function owing(end: BuildEnd, run: End, watched: boolean) {
 	const app = {};
 	end.open(app);
-	const leg = end.leg(watched);
+	const leg = leg_in(end, watched);
 	await built(leg, run);
 	return { app, leg };
 }
@@ -80,7 +86,7 @@ async function outside(end: BuildEnd): Promise<void> {
 
 test('with no app build hook running (a single vite.build()), the server leg written is the end', async () => {
 	const ran: string[] = [];
-	await built(new BuildEnd().leg(false), noted(ran, 'end'));
+	await built(leg_in(new BuildEnd(), false), noted(ran, 'end'));
 	expect(ran).toEqual(['end']);
 });
 
@@ -88,7 +94,7 @@ test('when Vite builds the legs after the app build hooks (Kit 2), the end runs 
 	const end = new BuildEnd();
 	const ran: string[] = [];
 	await outside(end);
-	await built(end.leg(false), noted(ran, 'end'));
+	await built(leg_in(end, false), noted(ran, 'end'));
 	expect(ran).toEqual(['end']);
 });
 
@@ -96,7 +102,7 @@ test('when Vite builds and watches the legs (Kit 2), every rebuild ends as its s
 	const end = new BuildEnd();
 	const ran: string[] = [];
 	await outside(end);
-	const leg = end.leg(true);
+	const leg = leg_in(end, true);
 	expect(await leg.start()).toBe(false);
 	await written(leg, noted(ran, 'build'));
 	expect(await leg.start()).toBe(false);
@@ -109,7 +115,7 @@ test('a leg an app build hook starts and does not wait for ends as it is written
 	const app = {};
 	const ran: string[] = [];
 	end.open(app);
-	const leg = end.leg(false);
+	const leg = leg_in(end, false);
 	await leg.start();
 	await end.close(app);
 	await written(leg, noted(ran, 'end'));
@@ -131,7 +137,7 @@ test('a server leg built twice in one app build (no watch) owes one end, the las
 	const end = new BuildEnd();
 	const ran: string[] = [];
 	const { app } = await owing(end, noted(ran, 'first pass'), false);
-	const again = end.leg(false);
+	const again = leg_in(end, false);
 	expect(await again.start()).toBe(false);
 	await written(again, noted(ran, 'second pass'));
 	expect(ran).toEqual([]);
@@ -144,7 +150,7 @@ test('a server leg built after the last buildApp (no watch) ends as it is writte
 	const ran: string[] = [];
 	const { app } = await owing(end, noted(ran, 'build'), false);
 	await end.close(app);
-	await built(end.leg(false), noted(ran, 'built after'));
+	await built(leg_in(end, false), noted(ran, 'built after'));
 	expect(ran).toEqual(['build', 'built after']);
 });
 
@@ -154,12 +160,86 @@ test('one server leg written twice (two outputs) before the last buildApp owes o
 		const ran: string[] = [];
 		const app = {};
 		end.open(app);
-		const leg = end.leg(watched);
+		const leg = leg_in(end, watched);
 		await leg.start();
 		await written(leg, noted(ran, 'first output'));
 		await written(leg, noted(ran, 'second output'));
 		await end.close(app);
 		expect(ran).toEqual(['second output']);
+	}
+});
+
+test("under watch, the end of a server leg written to its environment's own output folder is owned: a bundle that started before and is written after, to another folder, takes nothing of it, before the last buildApp and after", async () => {
+	for (const watched of [false, true]) {
+		const end = new BuildEnd();
+		const ran: string[] = [];
+		const got: unknown[] = [];
+		const app = {};
+		end.open(app);
+		const leg = leg_in(end, true);
+		await leg.start();
+		const nested = leg_in(end, watched);
+		await nested.start();
+		await written(leg, naming(got, { url: 'bytes' }));
+		await written(nested, noted(ran, 'nested'), false);
+		await end.close(app);
+		await written(nested, noted(ran, 'nested'), false);
+		await built(leg, naming(got, {}));
+		expect(ran).toEqual([]);
+		expect(got).toEqual([{}, { url: 'bytes' }]);
+	}
+});
+
+test('under watch, a bundle that starts once the end is owned has no leg: as it is owed, as it runs, once it ran, and in a rebuild of a build that failed to compile', async () => {
+	const end = new BuildEnd();
+	const going = held([], 'build');
+	const { app, leg } = await owing(end, going.end, true);
+	for (const watched of [false, true]) expect(end.leg(watched)).toBe(null);
+	const closed = end.close(app);
+	await tick();
+	expect(end.leg(false)).toBe(null);
+	going.release();
+	await closed;
+	expect(end.leg(false)).toBe(null);
+	await leg.start();
+	expect(end.leg(false)).toBe(null);
+	end.open({});
+	const failed = leg_in(end, true);
+	await failed.start();
+	await failed.start();
+	expect(end.leg(false)).toBe(null);
+});
+
+test("under watch, the server leg's end takes the place of the one a bundle written before it owes, watched or not", async () => {
+	for (const watched of [false, true]) {
+		const end = new BuildEnd();
+		const ran: string[] = [];
+		const app = {};
+		end.open(app);
+		const leg = leg_in(end, true);
+		await leg.start();
+		const nested = leg_in(end, watched);
+		await nested.start();
+		await written(nested, noted(ran, 'nested'), false);
+		await written(leg, noted(ran, 'end'));
+		await end.close(app);
+		expect(ran).toEqual(['end']);
+	}
+});
+
+test('a watched server leg that writes to a folder of its own ends all the same, and its rebuilds late, after a build that failed to compile too', async () => {
+	for (const fails of [false, true]) {
+		const end = new BuildEnd();
+		const ran: string[] = [];
+		const app = {};
+		end.open(app);
+		const leg = leg_in(end, true);
+		await leg.start();
+		if (!fails) await written(leg, noted(ran, 'end'), false);
+		if (!fails) await end.close(app);
+		await leg.start();
+		await written(leg, noted(ran, 'rebuild'), false);
+		expect(ran).toEqual(fails ? ['rebuild, late'] : ['end', 'rebuild, late']);
 	}
 });
 
@@ -246,7 +326,7 @@ test('a watch rebuild (Kit 3) gets every name an end gave a file, a failed one t
 test('an end that is not late starts with no names of an earlier one', async () => {
 	const end = new BuildEnd();
 	const got: unknown[] = [];
-	const leg = end.leg(true);
+	const leg = leg_in(end, true);
 	await built(leg, naming(got, { url: 'bytes' }));
 	await built(leg, naming(got, {}));
 	expect(got).toEqual([{}, {}]);
@@ -281,7 +361,7 @@ test('a watch rebuild after a first build that failed to compile ends late: no h
 	const ran: string[] = [];
 	const app = {};
 	end.open(app);
-	const leg = end.leg(true);
+	const leg = leg_in(end, true);
 	expect(await leg.start()).toBe(false);
 	expect(await leg.start()).toBe(true);
 	await end.close(app);
@@ -347,12 +427,12 @@ test('an end of one leg waits for the one that runs in another of its app build,
 	const ran: string[] = [];
 	const end = new BuildEnd();
 	const first = held(ran, 'first');
-	const leg = end.leg(false);
+	const leg = leg_in(end, false);
 	await leg.start();
-	const going = leg.written(first.end);
-	const other = end.leg(false);
+	const going = written(leg, first.end);
+	const other = leg_in(end, false);
 	await other.start();
-	const second = other.written(noted(ran, 'second'));
+	const second = written(other, noted(ran, 'second'));
 	expect(await state(second)).toBe('pending');
 	first.release();
 	await going;
@@ -362,14 +442,14 @@ test('an end of one leg waits for the one that runs in another of its app build,
 
 test('when Vite builds and watches the legs (Kit 2), a rebuild after one whose end failed ends as its server leg is written, not late', async () => {
 	const ran: string[] = [];
-	const leg = new BuildEnd().leg(true);
+	const leg = leg_in(new BuildEnd(), true);
 	await leg.start();
-	await expect(leg.written(failing())).rejects.toThrow('a file was not made');
+	await expect(written(leg, failing())).rejects.toThrow('a file was not made');
 	for (const name of ['failed', 'rebuild']) {
 		expect(await leg.start()).toBe(false);
-		const written = leg.written(name === 'failed' ? failing() : noted(ran, name));
-		if (name === 'failed') await expect(written).rejects.toThrow('a file was not made');
-		else await written;
+		const done = written(leg, name === 'failed' ? failing() : noted(ran, name));
+		if (name === 'failed') await expect(done).rejects.toThrow('a file was not made');
+		else await done;
 	}
 	expect(ran).toEqual(['rebuild']);
 });
@@ -377,8 +457,8 @@ test('when Vite builds and watches the legs (Kit 2), a rebuild after one whose e
 test('two ends with no app build hook (two vite.build()s on one plugin, one after the other) each run', async () => {
 	const end = new BuildEnd();
 	const ran: string[] = [];
-	await built(end.leg(false), noted(ran, 'first'));
-	await built(end.leg(true), noted(ran, 'second'));
-	await built(end.leg(false), noted(ran, 'third'));
+	await built(leg_in(end, false), noted(ran, 'first'));
+	await built(leg_in(end, true), noted(ran, 'second'));
+	await built(leg_in(end, false), noted(ran, 'third'));
 	expect(ran).toEqual(['first', 'second', 'third']);
 });

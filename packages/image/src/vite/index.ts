@@ -188,7 +188,7 @@ const LEG_OF_ENV: ReadonlyMap<string, LegKind> = new Map<string, LegKind>([
 ]);
 
 interface ServerBundle {
-	leg: ServerLeg;
+	leg: ServerLeg | null;
 	run: OpenRun | null;
 }
 
@@ -353,6 +353,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 				});
 			const bundle = bundles.get(input) ?? { leg: end.leg(this.meta.watchMode), run: null };
 			bundles.set(input, bundle);
+			if (!bundle.leg) return;
 			last = bundle;
 			const late = await bundle.leg.start();
 			if (late && bundle.run) drop_run(bundle.run);
@@ -512,11 +513,12 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			async handler(out) {
 				if (!paths || !config || !server_build(this)) return;
 				const bundle = bundles.get(out) ?? last;
-				if (!bundle?.run) return;
+				if (!bundle?.leg || !bundle.run) return;
 				const { leg, run } = bundle;
 				const { watchMode } = this.meta;
 				const app = paths;
-				const dir = out.dir ? path.resolve(config.root, out.dir) : leg_of(this, config).dir;
+				const own = leg_of(this, config).dir;
+				const dir = out.dir ? path.resolve(config.root, out.dir) : own;
 				cards.written(dir, (ref) => this.getFileName(ref));
 				const output = path.dirname(dir);
 				const prefixes = [app.assets, app.base];
@@ -537,7 +539,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 						if (watchMode) remove_marked(output, run.mark);
 						throw error;
 					}
-				});
+				}, dir === own);
 			}
 		}
 	};
