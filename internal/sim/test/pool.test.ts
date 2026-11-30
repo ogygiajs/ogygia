@@ -158,12 +158,12 @@ describe('the pool', () => {
 		const second = run(p, 2);
 		made[0].die(null, 'SIGABRT', OOM);
 		made[1].die(null, 'SIGABRT', OOM);
+		expect(made).toHaveLength(2);
+		expect(p.reruns).toEqual([2]);
 		const { result } = await second;
 		expect(result.broken[0].detail.split('\n')[0]).toBe(
 			'its worker ran out of heap running this seed alone; it last said:'
 		);
-		expect(made).toHaveLength(2);
-		expect(p.reruns).toEqual([2]);
 	});
 
 	it('reads all a worker said, and its last answer, before it hears the worker end (a process exits before its pipes close)', async () => {
