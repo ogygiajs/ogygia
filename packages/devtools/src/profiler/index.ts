@@ -1198,9 +1198,9 @@ class Profiler {
 	// ---- state ------------------------------------------------------------
 	readonly #ring: RequestEntry[] = [];
 	readonly #reports = new Map<string, StoredReport>();
-	/** the browser's hydration timings, by island fingerprint (`/amondin`) — joined into reports at view time */
+	/** the browser's hydration timings, by island fingerprint (`/beacon`) — joined into reports at view time */
 	readonly #beacons = new Map<string, BeaconAgg>();
-	/** the browser's web vitals per page path (`/amondin`), the profiler user's own visits */
+	/** the browser's web vitals per page path (`/beacon`), the profiler user's own visits */
 	readonly #vitals = new Map<string, { samples: VitalsSample[]; last: number }>();
 	/** the app's own browser marks per page path, per name (`mark()` from ogygia/profiler/client) */
 	readonly #marks = new Map<
@@ -6705,7 +6705,7 @@ class Profiler {
 		return true;
 	}
 
-	/** `/amondin` (POST, authed): the runtime's hydration timings — `{ islands: [{ fp, entry, ms, load }] }`.
+	/** `/beacon` (POST, authed): the runtime's hydration timings — `{ islands: [{ fp, entry, ms, load }] }`.
 	 *  Bounded every way (body, islands per post, fingerprints kept, samples per fingerprint). */
 	async #beacon(ctx: RouteCtx): Promise<Response> {
 		let body: unknown;
