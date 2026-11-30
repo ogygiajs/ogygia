@@ -123,7 +123,7 @@ function sheet_tag(s: RewriteSheet): string {
 }
 
 const SHEET_ATTR_NAME = /^[a-zA-Z_][\w.:-]*$/;
-const SHEET_ATTR_DENY = /^(on|og-|ogygia-|data-og-|data-ogygia-|shadowroot|xmlns:)|^(is|xmlns)$/;
+const SHEET_ATTR_DENY = /^(on|og-|ogygia-|data-og-|data-ogygia-|shadowroot|xmlns)|^is$/;
 const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shadow';
 
 function sheet_attrs_error(attrs: unknown): string | null {
