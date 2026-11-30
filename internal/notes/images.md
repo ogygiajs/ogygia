@@ -177,12 +177,11 @@ The mark's host left in another form (escaped, encoded) cannot be pointed at a f
 `image_mark_left`, naming the file. A file that cannot be made: `image_unsettled`, naming the made
 URL and the source file.
 
-When the writer fails, no adapter publishes the pages it did not get to. Kit 3's never runs. Kit 2's
-would (Vite closes the bundle all the same, and Kit adapts in `closeBundle`), so the server leg's own
-`closeBundle`, before Kit's, fails with the same error, though another plugin swallowed the writer's
-own. Under watch it does nothing: Vite does not wait for a close, so it may come while a later build
-prerenders, and nothing in it says which build it is of. There a later rebuild copies `<output>/prerendered/` as it finds it, so there, and
-only there, the files that hold the failed run's own mark are removed: regular files of that folder,
+When the writer fails, the build fails. Kit 3's adapter never runs. Kit 2's does (Vite closes the
+bundle all the same, and Kit adapts in `closeBundle`), so it publishes pages that hold the mark; a
+`closeBundle` of this plugin's that failed would skip every later plugin's, so there is none. Under
+watch a later rebuild copies `<output>/prerendered/` as it finds it, so there, and only there, the
+files that hold the failed run's own mark are removed: regular files of that folder,
 if it is no link itself, and through no link in it. If one cannot be removed, that is said
 (`image_pages_left`) and the writer's error goes on. A page that quotes such a host, or holds another
 build's mark, is left as it is.
@@ -195,9 +194,15 @@ and Rolldown tells a plugin nothing of another's failed write.
 A bundle another plugin builds with the server leg's own plugins has these hooks too, as a leg of its
 own. If it is only generated before the leg is written, it changes nothing. If it is written before
 the prerender, on Kit 2 its end can be the run's: the pages then hold no mark but name the original
-images, and nothing is said. On Kit 3 a bundle written as the leg's `writeBundle` ends (`order: 'post'`) or as it
-closes ends the owed run no more than on main: its pages keep the mark, and under watch one that is
-generated there starts a run no rebuild ends.
+images, and nothing is said. The same comes of a Kit 2 watch whose server environment is built twice.
+On Kit 3 under watch the leg's end is its own from its write to its environment's output folder on,
+and from its first rebuild on: a bundle that starts after has no run and no end, and one that started
+before takes nothing. Not watched, one that is written as the leg's `writeBundle` ends (`order:
+'post'`) or as it closes takes its place, and the pages keep the mark.
+
+A plugin that hands the server leg's `buildStart` a copy of Rolldown's options hides which bundle
+starts. Under watch, once a server bundle comes to `renderStart` with options no `buildStart` had,
+options not seen before are the server bundle that started last, starting again.
 
 After the writer, whether it succeeds or fails, the handoff is an ended run: `written` (the client
 app folder), and `renamed` (each URL id the build renamed to its bytes' id, a remote source's), with

@@ -96,12 +96,12 @@ class Bundle {
 	readonly #input = {};
 	readonly #out: { dir: string };
 
-	constructor(plugins: readonly Plugin[], name: string, dir: string, watch: boolean) {
+	constructor(plugins: readonly Plugin[], name: string, dir: string, watch: boolean, own = dir) {
 		this.#dir = dir;
 		this.#out = { dir };
 		this.#ctx = {
 			meta: { watchMode: watch },
-			environment: { name, config: { build: { outDir: dir } } },
+			environment: { name, config: { build: { outDir: own } } },
 			getFileName: (ref: string) => ref
 		};
 		let raw = { plugins: [...plugins] };
@@ -115,7 +115,7 @@ class Bundle {
 	/** A bundle another plugin builds of some of this one's plugins, in no folder of the build's. */
 	nested(watch: boolean, kept: (plugin: Plugin) => boolean): Bundle {
 		const dir = path.join(path.dirname(this.#dir), '../nested/server');
-		return new Bundle(this.#plugins.filter(kept), 'ssr', dir, watch);
+		return new Bundle(this.#plugins.filter(kept), 'ssr', dir, watch, this.#dir);
 	}
 
 	async #run(
@@ -485,6 +485,96 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 			expect(ends.ran).toEqual(['end starts', 'end over']);
 			expect(app.html()).toBe(UNMARKED);
 		}
+});
+
+test("under watch, a bundle another plugin builds with the server leg's own plugins once the leg is written, watched or not, written or not, in every build, has no run and ends nothing: the leg's own end is made, and each rebuild ends late", async () => {
+	for (const watch of [false, true])
+		for (const writes of [false, true]) {
+			const build = app.build();
+			await build.open();
+			const server = app.bundle(true);
+			await server.start();
+			await server.write();
+			const nested = async (): Promise<void> => {
+				const env = process.env[BUILD_ENV];
+				const bundle = server.nested(watch, () => true);
+				await bundle.start();
+				await (writes ? bundle.write() : bundle.generate());
+				await bundle.close();
+				expect(process.env[BUILD_ENV]).toBe(env);
+			};
+			await nested();
+			app.prerender();
+			await build.close();
+			expect(app.html()).toBe(UNMARKED);
+			await nested();
+			for (let i = 0; i < 2; i++) {
+				await server.start();
+				await nested();
+				await server.write();
+				await nested();
+				expect(ended().late).toBe(true);
+			}
+		}
+});
+
+/** Another plugin hands the image plugin's buildStart a copy of the bundle's options each time. */
+function copied_options(): void {
+	const loader = app.plugins.find((p) => p.name === '@ogygia/image:load')!;
+	const own = handler(loader.buildStart)!;
+	loader.buildStart = function (options) {
+		return own.call(this, { ...options }) as void;
+	};
+}
+
+for (const first of ['nested', 'server'])
+	test(`under watch, a server leg whose buildStart another plugin hands a copy of the options rebuilds as itself, though another plugin generated a bundle with its plugins beside it (the ${first} one started first)`, async () => {
+		copied_options();
+		await app.build().open();
+		const server = app.bundle(true);
+		const nested = server.nested(false, () => true);
+		const generated = async (): Promise<void> => {
+			await nested.start();
+			await nested.generate();
+		};
+		if (first === 'nested') await generated();
+		await server.start();
+		if (first === 'server') await generated();
+		await server.write();
+		app.prerender();
+		await server.start();
+		expect(app.html()).toBe(UNMARKED);
+		await server.write();
+		expect(ended().late).toBe(true);
+	});
+
+for (const watch of [false, true])
+	test(`an app build after a watched one, its options copied too, is as a first one (${watch ? 'watched' : 'not watched'})`, async () => {
+		copied_options();
+		const { build } = await watched();
+		await build.close();
+		const next = app.build();
+		await next.open();
+		await app.bundle(watch).built();
+		if (!watch) await app.bundle(false).built();
+		app.prerender();
+		await next.close();
+		expect(app.html()).toBe(UNMARKED);
+		expect(ended().late).toBe(undefined);
+	});
+
+test('under watch, a server leg whose buildStart another plugin hands a copy of the options each time rebuilds as one it does not: an owed end is made, and each rebuild ends late', async () => {
+	copied_options();
+	for (const closes of [false, true]) {
+		const { build, server } = await watched();
+		if (closes) await build.close();
+		for (let i = 0; i < 2; i++) {
+			await server.start();
+			expect(app.html()).toBe(UNMARKED);
+			await server.write();
+			expect(ended().late).toBe(true);
+		}
+	}
 });
 
 test("under watch, a bundle another plugin builds with the server leg's own plugins as a rebuild's code is made leaves that rebuild's end late", async () => {

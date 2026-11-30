@@ -190,6 +190,7 @@ const LEG_OF_ENV: ReadonlyMap<string, LegKind> = new Map<string, LegKind>([
 interface ServerBundle {
 	leg: ServerLeg | null;
 	run: OpenRun | null;
+	watched: boolean;
 }
 
 function leg_of(ctx: unknown, c: ResolvedConfig): { kind: LegKind; dir: string; output: string } {
@@ -285,6 +286,7 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	let handoff: BuildHandoff | null = null;
 	const bundles = new WeakMap<object, ServerBundle>();
 	let last: ServerBundle | null = null;
+	let copied = false;
 	let preview = false;
 	const warmed = new Map<string, WarmSource>();
 	const cards = new Cards();
@@ -351,10 +353,16 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 				warn('image_still_left_out', {
 					encoders: encoders.map((e) => `${e.name}()`).join(', ')
 				});
-			const bundle = bundles.get(input) ?? { leg: end.leg(this.meta.watchMode), run: null };
+			const { watchMode: watched } = this.meta;
+			const bundle = bundles.get(input) ??
+				(copied && watched && last?.watched ? last : null) ?? {
+					leg: end.leg(watched),
+					run: null,
+					watched
+				};
 			bundles.set(input, bundle);
 			if (!bundle.leg) return;
-			last = bundle;
+			if (watched || !last?.watched) last = bundle;
 			const late = await bundle.leg.start();
 			if (late && bundle.run) drop_run(bundle.run);
 			const run = late ? late_run(handoff!) : await start_run(config.root, leg.output, avif_effort);
@@ -364,11 +372,13 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		renderStart(out, input) {
 			const bundle = bundles.get(input);
 			if (bundle) bundles.set(out, bundle);
+			else if (server_build(this)) copied = true;
 		},
 		buildApp: {
 			order: 'pre',
 			async handler() {
 				if (end.open(this) && last?.run) drop_run(last.run);
+				last = null;
 			}
 		},
 		configureServer(server) {
