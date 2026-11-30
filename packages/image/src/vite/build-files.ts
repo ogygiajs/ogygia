@@ -79,9 +79,11 @@ import {
 	make_own_temp_root,
 	open_build_store,
 	origin_of,
+	ours,
 	own_temp_root,
 	owned,
-	RUNS_DIR
+	RUNS_DIR,
+	vouch
 } from '../store.ts';
 
 const PARALLEL = Math.max(1, Math.min(8, os.availableParallelism()));
@@ -111,7 +113,10 @@ function temp_prefix(): string {
 }
 
 function cache_dir(): string {
-	return new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), temp_prefix()));
+	const dir =
+		new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), temp_prefix()));
+	vouch(dir);
+	return dir;
 }
 
 function cache_runs(): string | null {
@@ -140,7 +145,7 @@ class RunsFolders {
 		const cached = cache_runs();
 		const temp = cached === null ? own_temp_runs(true) : null;
 		const runs = cached ?? temp ?? path.join(cache, RUNS_DIR);
-		const root = temp === null ? null : path.dirname(temp);
+		const root = cached === null ? path.dirname(runs) : null;
 		RunsFolders.#opened = { runs: real_parent(runs), root };
 		return runs;
 	}
@@ -224,6 +229,22 @@ async function opened(cache: string, root: string, avif_effort: number): Promise
 	return { ...handed, kind: 'open', minted: new_run(cache, id), mark };
 }
 
+async function own_folders<T extends BuildHandoff>(held: T): Promise<T> {
+	const cached = new BuildCache('image').dir();
+	if (cached !== null) vouch(cached);
+	const refused = (['store', 'remote'] as const).filter((kind) => !ours(held[kind]));
+	if (refused.length === 0) return held;
+	for (const kind of refused) warn('image_folder_refused', { folder: held[kind], kind });
+	const own = await served(cache_dir(), held.root, held.avif_effort);
+	const at: T = {
+		...held,
+		store: refused.includes('store') ? own.store : held.store,
+		remote: refused.includes('remote') ? own.remote : held.remote
+	};
+	leave_handoff(at);
+	return at;
+}
+
 function live_run(held: BuildHandoff | null): OpenRun | null {
 	return held?.kind === 'open' && fs.existsSync(path.dirname(held.minted)) ? held : null;
 }
@@ -251,7 +272,7 @@ export async function handoff_for(
 ): Promise<BuildHandoff> {
 	const held = build_handoff();
 	const ended = held?.kind === 'ended' && (held.late || held.root === root);
-	if (held && (!build || ended || live_run(held))) return rooted(held, root);
+	if (held && (!build || ended || live_run(held))) return rooted(await own_folders(held), root);
 	const started = await (build ? opened : served)(cache_dir(), root, avif_effort);
 	leave_handoff(started);
 	return started;
@@ -269,7 +290,9 @@ export async function start_run(
 	avif_effort: number = DEFAULT_AVIF_EFFORT
 ): Promise<OpenRun> {
 	const live = live_run(build_handoff());
-	const run = live ? rooted(live, root) : await opened(cache_dir(), root, avif_effort);
+	const run = live
+		? rooted(await own_folders(live), root)
+		: await opened(cache_dir(), root, avif_effort);
 	if (!live) leave_handoff(run);
 	BuildMakes.of(run, output);
 	return run;

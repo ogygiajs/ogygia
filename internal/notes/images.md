@@ -171,15 +171,27 @@ the run only if the path is absolute and normal, names a real folder (not a link
 folder that is not named through a link, and that `runs` folder, its parent's links resolved, is
 one of: the image cache's now, this user's own temporary one (while it is this user's alone), or
 the one this process opened its last run in (in memory, never from the environment, set anew at
-each run's opening: a cache that moved after the run opened keeps it trusted, and with no cache
-and a temporary folder that is not this user's alone, the run's own new temporary folder is
-trusted; when it is this user's own temporary one, it is trusted only while that folder is still
-this user's alone). The trusted `runs` folder must not be a link, and the run must hold neither
-the working folder nor the app. The end deletes the run by the trusted folder's own path, never
-the path it was handed, so a link in that path cannot steer the delete; what is left is a swap of
-`runs` or the run for a link between the check and the delete, which anyone who can write in the
-trusted `runs` folder or rename a folder above it can make, as can anyone who can write in a
-temporary folder (`TMPDIR`) that is world-writable without the sticky bit.
+each run's opening: a cache that moved after the run opened keeps it trusted; with no cache, the
+temporary folder the run opened in, this user's own one or, when that is not this user's alone,
+the build's own new one, is trusted only while it is still this user's alone, checked again at the
+end). The trusted `runs` folder must not be a link, and the run must hold neither the working
+folder nor the app. The end deletes the run by the trusted folder's own path, never the path it
+was handed, so a link in that path cannot steer the delete; what is left is a swap of `runs` or
+the run for a link between the check and the delete, in the image cache and in either temporary
+folder alike, which anyone who can write in the trusted `runs` folder or rename a folder above it
+can make, as can anyone who can write in a temporary folder (`TMPDIR`) that is world-writable
+without the sticky bit.
+
+The store's folder and the remote images' folder come from the same environment, and a store
+deletes (files unused for a month, the oldest past its size, writes half done) and both are
+written. A build, a dev server and a maker take either only when it is absolute, normal, and, its
+links resolved, inside a folder the image code owns: one this process vouched for (the image
+cache, a temporary folder its own build made), kept in the threads' own data
+(`setEnvironmentData`), which Kit's prerender worker inherits and no other process can set; or
+this user's own temporary folder while it is this user's alone. Any other is refused
+(`image_folder_refused`) and the process uses its own: the build's own store and remote folder,
+or a maker's live store. The same swap is left: a folder inside a trusted one swapped for a link
+after the check.
 Any other is kept, said (`image_run_kept`), and the build goes on; a delete that fails is said
 the same way: a cleanup fails no build, and the build's own error, if any, stays the one thrown. A
 run left behind is swept a day later by the next build; a live server's tidy of the shared folder

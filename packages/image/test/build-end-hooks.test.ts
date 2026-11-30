@@ -915,7 +915,8 @@ async function worker(): Promise<Worker> {
 }
 
 test("the first build's run is the one its config's resolve started, and its remote folder is where the plugin reads remote images", async () => {
-	const started = { ...open_run(), remote: path.join(app.root, 'remote-images') };
+	const held = open_run();
+	const started = { ...held, remote: path.join(path.dirname(held.store), 'remote-images') };
 	process.env[BUILD_ENV] = JSON.stringify(started);
 	const build = app.build();
 	await build.open();
