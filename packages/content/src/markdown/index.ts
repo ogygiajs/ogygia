@@ -5,12 +5,9 @@
  *
  * ```js
  * import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
- * import { markdown } from '@ogygia/content/markdown';
+ * import { preprocess, extensions } from '@ogygia/content/vite';
  *
- * export default {
- *   extensions: ['.svelte', ...markdown.extensions],
- *   preprocess: [vitePreprocess(), markdown()]
- * };
+ * export default { extensions: extensions(), preprocess: [vitePreprocess(), ...preprocess()] };
  * ```
  */
 

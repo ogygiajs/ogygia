@@ -235,7 +235,7 @@ Real routes are longer than a snippet. Highlighting scales fine — here is a fu
 
 ```svelte
 <script lang="ts">
-	import { Doc, SideNav, OnThisPage } from '@ogygia/content';
+	import { Doc, Sidebar, OnThisPage } from '@ogygia/content';
 	import { page } from '$app/state';
 
 	let { data } = $props();
@@ -248,7 +248,7 @@ Real routes are longer than a snippet. Highlighting scales fine — here is a fu
 
 <div class="layout">
 	<aside>
-		<SideNav tree={nav} current={page.url.pathname} />
+		<Sidebar {nav} />
 	</aside>
 
 	<article>
