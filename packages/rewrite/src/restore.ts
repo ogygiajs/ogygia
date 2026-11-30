@@ -43,7 +43,6 @@ export function restore_adopt(): void {
 export type RestorerGlobals = PageGlobals & {
 	__og_sheets?: Map<string, { sheet: CSSStyleSheet | null; css: string; media: string | null }>;
 	__og_class_watch?: { mo: MutationObserver; hosts: Set<Element> };
-	__og_rendered?: WeakSet<Node>;
 	__og_inert?: Document;
 };
 
@@ -51,6 +50,12 @@ export type RestorerGlobals = PageGlobals & {
 export interface RestoreRoots {
 	/** Where the restorer keeps what it shares across restores: `window` on a page. */
 	g: RestorerGlobals;
+	/** The datum `name` of `g` as its own property, made by `make` when it has none: a page element
+	 *  of that name (`<div id="__og_sheets">`) is on the window's prototype chain, never its own. */
+	data: <K extends keyof RestorerGlobals>(
+		name: K,
+		make: () => NonNullable<RestorerGlobals[K]>
+	) => NonNullable<RestorerGlobals[K]>;
 	/** The page's document: a restore of it applies at once, its head takes an answer's sheets. */
 	page: Document;
 	/** A copy of a host that is not defined yet, with an empty declarative root, in its place; or
@@ -82,10 +87,7 @@ export function restore_with(
 	const page = kit.page;
 	const head = page.head;
 	const W = kit.g;
-	const sheets = (W.__og_sheets ??= new Map<
-		string,
-		{ sheet: CSSStyleSheet | null; css: string; media: string | null }
-	>());
+	const sheets = kit.data('__og_sheets', () => new Map());
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
 	const esc = (s: string) =>
 		typeof CSS !== 'undefined' && CSS.escape
@@ -112,8 +114,7 @@ export function restore_with(
 	const watch_classes =
 		live && page.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
 	const watch = (el: Element) => {
-		let w = W.__og_class_watch;
-		if (!w) {
+		const w = kit.data('__og_class_watch', () => {
 			const hosts = new Set<Element>();
 			// oxlint-disable-next-line ogygia/owned-effects -- one class watch for the document (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself once no host is left
 			const mo = new MutationObserver((records) => {
@@ -146,8 +147,8 @@ export function restore_with(
 			});
 			// what leaves the document, anywhere: a watched host can go with any ancestor
 			mo.observe(page, { childList: true, subtree: true });
-			w = W.__og_class_watch = { mo, hosts };
-		}
+			return { mo, hosts };
+		});
 		w.hosts.add(el);
 		w.mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 	};
@@ -429,7 +430,7 @@ export function restore_with(
 		diff?: string,
 		key?: string
 	) => {
-		const list = (W.__og_restore_log ??= []);
+		const list = kit.data('__og_restore_log', () => []);
 		if (list.length >= 50) return;
 		if (
 			key !== undefined &&
@@ -554,7 +555,7 @@ export function restore_with(
 		}
 		// Svelte's children are the RENDER's (ownership.ts `render_made`): a later morph may remove one
 		// the render stops producing; what the element's runtime adds beside them stays its own
-		const made = (W.__og_rendered ??= new WeakSet());
+		const made = kit.data('__og_rendered', () => new WeakSet());
 		for (const c of children) {
 			host.appendChild(c.node);
 			made.add(c.node);
@@ -574,7 +575,7 @@ export function restore_with(
 		if (!late) restored++;
 	}
 	if (live) kit.adopt(waits);
-	else (W.__og_waiting ??= []).push(...waits);
+	else kit.data('__og_waiting', () => []).push(...waits);
 	return restored;
 }
 
@@ -606,9 +607,11 @@ export function restore_roots(
 	g: RestorerGlobals = window as RestorerGlobals,
 	page: Document = document
 ): RestoreRoots {
+	const data: RestoreRoots['data'] = (name, make) =>
+		(Object.prototype.hasOwnProperty.call(g, name) ? g[name] : null) ?? (g[name] = make());
 	const declarative = (served: HTMLElement): HTMLElement | null => {
 		if (served.matches(':defined')) return null;
-		const inert = (g.__og_inert ??= document.implementation.createHTMLDocument(''));
+		const inert = data('__og_inert', () => document.implementation.createHTMLDocument(''));
 		const box = inert.createElement('div') as HTMLElement & {
 			setHTMLUnsafe?: (html: string) => void;
 		};
@@ -660,7 +663,7 @@ export function restore_roots(
 			const now = performance.now();
 			const left: RootWait[] = [];
 			ready = [];
-			for (const rec of g.__og_waiting ?? []) {
+			for (const rec of data('__og_waiting', () => [])) {
 				const host = rec.root.host;
 				if (host.isConnected && host.ownerDocument === page) ready.push(rec);
 				else if (now - rec.out < 30_000) left.push(rec);
@@ -727,5 +730,5 @@ export function restore_roots(
 		return host;
 	};
 	if (typeof g.__og_carry !== 'function') g.__og_carry = carry;
-	return { g, page, declarative, arm, adopt };
+	return { g, data, page, declarative, arm, adopt };
 }

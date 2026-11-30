@@ -1,7 +1,7 @@
 import { boot_link } from './lazy-link.ts';
 import { buggify, clock, flights, net, stage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
-import { page_hook, type PageGlobals } from '../page-globals.ts';
+import { page_data, page_hook } from '../page-globals.ts';
 import {
 	morph_sync_attributes,
 	reconcile_body,
@@ -666,7 +666,7 @@ export async function navigate(
 		const this_build = next_build === null ? null : build_of(document);
 		if (this_build !== null && next_build !== this_build) return null;
 		if (doc.querySelector('meta[name="ogygia-first-load"]')) return null;
-		const ready = (globalThis as PageGlobals).__og_restore_ready;
+		const ready = page_data('__og_restore_ready');
 		if (!page_hook('__og_restore') && ready) await ready;
 		page_hook('__og_restore')?.(doc);
 

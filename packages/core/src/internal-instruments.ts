@@ -2,7 +2,7 @@
  * The runtime's measurement internals the devtools dock, the profiler and the insights engine read
  * (`@ogygia/devtools`, `@ogygia/insights`): the props sidecar, the page seeds, render-blocking, the
  * islands' own cost, the tools' own fetches, the page-defer keys, the island graph, unscoped-css,
- * the devtools and testing switch cookies and the compiler's hydration hazards.
+ * the devtools and testing switch cookies, the restorer's log and the compiler's hydration hazards.
  *
  * **Not a public API** — do not import from app code.
  *
@@ -44,6 +44,7 @@ export { props_sidecar_of } from './runtime/sidecar.ts';
 export { import_again } from './runtime/import-again.ts';
 export { download } from './policies.ts';
 export { PAGE_SEED_SELECTOR } from './page-seed-selector.ts';
+export { restore_log } from './page-globals.ts';
 export { paint_blocker } from './runtime/render-blocking.ts';
 export type { RegionRefusal } from './runtime/region-endpoint-url.ts';
 export { charge, own_cost } from './runtime/own-cost.ts';

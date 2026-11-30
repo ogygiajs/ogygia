@@ -2,7 +2,8 @@
  * The hooks separate bundles of one page hand each other through the window: the reshape restorer
  * (inlined as text, so it can import nothing), the runtime's router and morph, and the rules. Every
  * side reads and writes them through this one type, so a changed signature fails to compile on
- * both sides instead of drifting apart. A hook is called through `page_hook`, the only code here.
+ * both sides instead of drifting apart. A hook is called through `page_hook`, a datum read through
+ * `page_data`.
  */
 
 /** What the restorer recorded about one host. */
@@ -64,6 +65,9 @@ export interface PageGlobals {
 	__og_restore_log?: RestoreLogEntry[];
 	/** The records of shadow roots restored out of the page, in restore order. */
 	__og_waiting?: RootWait[];
+	/** The nodes the render placed, one set per page: the restorer's Svelte children and the
+	 *  morph's placements (runtime/ownership.ts `render_made`). */
+	__og_rendered?: WeakSet<Node>;
 	/** The restorer's copy of an open root the morph copies with its host (runtime/morph.ts `clone`):
 	 *  for a root it restored that still waits, it builds the copy's root (declarative when the copy
 	 *  is not defined), fills it with `clone` of each child, moves the root's `RootWait` to it, and
@@ -91,4 +95,20 @@ export type PageHookName = {
 export function page_hook<K extends PageHookName>(name: K): PageGlobals[K] | undefined {
 	const hook = (globalThis as PageGlobals)[name];
 	return typeof hook === 'function' ? hook : undefined;
+}
+
+/** The page datum `name`: the window's own property, or undefined. A page element of that name lives
+ *  on the window's prototype chain, never as its own property, and an assignment makes one that
+ *  wins over it: `<div id="__og_rendered">` is never taken for the data. */
+export function page_data<K extends keyof PageGlobals>(name: K): PageGlobals[K] | undefined {
+	return Object.prototype.hasOwnProperty.call(globalThis, name)
+		? (globalThis as PageGlobals)[name]
+		: undefined;
+}
+
+/** What the restorer recorded on this page, as its readers take it (the report, the devtools, the
+ *  beacon): always an array. */
+export function restore_log(): RestoreLogEntry[] {
+	const log = page_data('__og_restore_log');
+	return Array.isArray(log) ? log : [];
 }

@@ -55,7 +55,11 @@ export type {
 	RootWait,
 	RootWatch
 } from '../page-globals.ts';
-export { page_hook } from '../page-globals.ts';
+export {
+	page_data as pageData,
+	page_hook as pageHook,
+	restore_log as restoreLog
+} from '../page-globals.ts';
 
 /** What `boot` is told about the page. */
 export interface ClientBootContext {

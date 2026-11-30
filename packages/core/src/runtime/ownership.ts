@@ -8,6 +8,7 @@ import {
 } from '../wire-markup.ts';
 import { OPAQUE_SELECTOR } from './region-attrs.ts';
 import { ANCHOR } from './svelte-markers.ts';
+import { page_data, type PageGlobals } from '../page-globals.ts';
 
 /** The owner of an element, for the writers that consult it. */
 export type Owner = 'foreign' | 'region' | 'page' | 'static' | 'walk';
@@ -118,8 +119,7 @@ export function slots_light_dom(el: Element): boolean {
 }
 
 function rendered(): WeakSet<Node> {
-	const w = globalThis as { __og_rendered?: WeakSet<Node> };
-	return (w.__og_rendered ??= new WeakSet());
+	return page_data('__og_rendered') ?? ((globalThis as PageGlobals).__og_rendered = new WeakSet());
 }
 
 /** Record that the render placed `node` (it may remove it once the render stops producing it). */
