@@ -368,6 +368,33 @@ test("with no cache folder, a run in this user's temporary folder is kept when a
 	expect(said[0]).toMatch(CODE_RE);
 });
 
+test("with no cache folder and a temporary folder that is not this user's alone, a build's run is in its own new temporary folder, and its end deletes it and says nothing", async () => {
+	__set_build_cache_root(null);
+	fs.mkdirSync(path.dirname(own_temp_runs()), { mode: 0o755 });
+	const { run } = await own_run();
+	const runs = path.dirname(path.dirname(run.minted));
+	expect(runs).not.toBe(own_temp_runs());
+	expect(path.basename(path.dirname(runs))).toMatch(/^og-img-/);
+	const out = output();
+	await write_built(await start_run(process.cwd(), out), CFG, [], out);
+	expect(fs.existsSync(path.dirname(run.minted))).toBe(false);
+	expect(said).toEqual([]);
+});
+
+test("with no cache folder, a run in this user's temporary folder is kept when another user could open that folder after this build opened its run there, and the build says so", async () => {
+	__set_build_cache_root(null);
+	const { run } = await own_run();
+	expect(path.dirname(path.dirname(run.minted))).toBe(own_temp_runs());
+	fs.chmodSync(path.dirname(own_temp_runs()), 0o777);
+	const planted = path.join(own_temp_runs(), 'planted');
+	fs.mkdirSync(planted);
+	const marker = marked(planted);
+	await write_built({ ...run, minted: path.join(planted, 'minted.txt') }, CFG, [], output());
+	expect(fs.readFileSync(marker, 'utf8')).toBe('kept');
+	expect(said).toHaveLength(1);
+	expect(said[0]).toMatch(CODE_RE);
+});
+
 test("a live server's tidy of this user's temporary folder keeps the builds' runs folder", async () => {
 	const { runtime_store } = await import('../src/store.ts');
 	const runs = own_temp_runs();
