@@ -110,17 +110,16 @@ function mock_delete(): string[] {
 	return deleted;
 }
 
-const REFUSED: readonly [string, (at: { runs: string; cache: string; id: string }) => string][] =
-	[
-		['the runs folder itself', ({ runs }) => runs],
-		['the image cache', ({ cache }) => cache],
-		['a folder in a run', ({ runs, id }) => path.join(runs, id, 'inner')],
-		['a run named through `..`', ({ runs, id }) => `${runs}/../runs/${id}`],
-		['a run named through `.`', ({ runs, id }) => `${runs}/./${id}`],
-		['the working folder', () => process.cwd()],
-		['the root folder', () => path.parse(process.cwd()).root],
-		['the temporary folder', () => fs.realpathSync(os.tmpdir())]
-	];
+const REFUSED: readonly [string, (at: { runs: string; cache: string; id: string }) => string][] = [
+	['the runs folder itself', ({ runs }) => runs],
+	['the image cache', ({ cache }) => cache],
+	['a folder in a run', ({ runs, id }) => path.join(runs, id, 'inner')],
+	['a run named through `..`', ({ runs, id }) => `${runs}/../runs/${id}`],
+	['a run named through `.`', ({ runs, id }) => `${runs}/./${id}`],
+	['the working folder', () => process.cwd()],
+	['the root folder', () => path.parse(process.cwd()).root],
+	['the temporary folder', () => fs.realpathSync(os.tmpdir())]
+];
 
 for (const [name, folder] of REFUSED)
 	test(`an end deletes nothing when its notes folder is ${name}, and says so`, async () => {
@@ -169,6 +168,32 @@ test('an end deletes nothing when its run folder holds the working folder or the
 	expect(deleted).toEqual([]);
 	expect(said).toHaveLength(2);
 	for (const line of said) expect(line).toMatch(CODE_RE);
+});
+
+test("a relative notes path is kept even from inside the runs folder, where it names a run's own folder", async () => {
+	const { run, runs } = await own_run();
+	const id = path.basename(path.dirname(run.minted));
+	const deleted = mock_delete();
+	const was = process.cwd();
+	process.chdir(runs);
+	try {
+		await write_built({ ...run, minted: path.join(id, 'minted.txt') }, CFG, [], output());
+	} finally {
+		process.chdir(was);
+	}
+	expect(deleted).toEqual([]);
+	expect(said).toHaveLength(1);
+	expect(said[0]).toMatch(CODE_RE);
+});
+
+test("a run another process started in the image cache is deleted by this one's end, which started no run there", async () => {
+	const { run } = await own_run();
+	vi.resetModules();
+	const fresh = await import('../src/vite/build-files.ts');
+	const deleted = mock_delete();
+	await fresh.write_built(run, CFG, [], output());
+	expect(deleted).toEqual([path.dirname(run.minted)]);
+	expect(said).toEqual([]);
 });
 
 test('an end whose notes folder is gone deletes nothing and says nothing', async () => {

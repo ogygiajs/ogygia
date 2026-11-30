@@ -101,9 +101,66 @@ function cache_dir(): string {
 	return new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), 'og-img-'));
 }
 
+const RUNS_DIR = 'runs';
+
+/** The runs folders this process started a run in: the image cache's, or with no cache a temporary
+ *  one. A run's end deletes only a folder right under one of them, or under the image cache's. */
+const started_runs = new Set<string>();
+
+function runs_of(cache: string): string {
+	const runs = path.join(cache, RUNS_DIR);
+	started_runs.add(runs);
+	return runs;
+}
+
+function real_runs(): string[] {
+	const cache = new BuildCache('image').dir();
+	const all = cache === null ? [...started_runs] : [...started_runs, path.join(cache, RUNS_DIR)];
+	return all.flatMap((runs) => (fs.existsSync(runs) ? [fs.realpathSync(runs)] : []));
+}
+
+function holds(dir: string, at: string): boolean {
+	const rel = path.relative(dir, at);
+	return rel === '' || (rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel));
+}
+
+/** The folder of the notes file `minted` that its run's end deletes, the links on the way to its
+ *  parent resolved, or null when it is gone. It throws, deleting nothing, unless `minted` is an
+ *  absolute, normal path whose folder is a folder (no link) right under a runs folder
+ *  ({@link real_runs}) and holds neither the working folder nor the app's `root`. */
+function run_folder(minted: string, root: string): string | null {
+	if (!path.isAbsolute(minted) || path.normalize(minted) !== minted)
+		throw new Error('it is not an absolute, normal path');
+	const dir = path.dirname(minted);
+	const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
+	if (stat === undefined) return null;
+	if (!stat.isDirectory()) throw new Error('it is not a folder');
+	const run = path.join(fs.realpathSync(path.dirname(dir)), path.basename(dir));
+	if (!real_runs().includes(path.dirname(run)))
+		throw new Error("it is not right under the image cache's runs folder");
+	const kept = [process.cwd(), root].filter((at) => path.isAbsolute(at) && fs.existsSync(at));
+	if (kept.some((at) => holds(run, fs.realpathSync(at))))
+		throw new Error('it holds the working folder or the app');
+	return run;
+}
+
+/** Deletes the folder of `run`'s notes, if {@link run_folder} gives it; if not, says why
+ *  (`image_run_kept`) and deletes nothing: the folder is no run's, and the build goes on. */
+function remove_run({ minted, root }: OpenRun): void {
+	let folder: string | null;
+	try {
+		folder = run_folder(minted, root);
+	} catch (error) {
+		warn('image_run_kept', { folder: path.dirname(minted), reason: (error as Error).message });
+		return;
+	}
+	if (folder !== null) fs.rmSync(folder, { recursive: true, force: true });
+}
+
 function new_run(cache: string, id: string): string {
-	remove_old_runs(path.join(cache, 'runs'));
-	const run = path.join(cache, 'runs', id);
+	const runs = runs_of(cache);
+	remove_old_runs(runs);
+	const run = path.join(runs, id);
 	fs.mkdirSync(run, { recursive: true });
 	return path.join(run, 'minted.txt');
 }
@@ -191,7 +248,7 @@ export function drop_run(run: OpenRun): void {
  *  holds, in no environment and with no folder: its prerender comes after its end, so nothing notes a
  *  file or needs a mark before, and an adapter that still runs keeps the handoff the last end left. */
 export function late_run({ store, root, avif_effort, remote }: BuildHandoff): OpenRun {
-	const minted = path.join(cache_dir(), 'runs', random.uuid(), 'minted.txt');
+	const minted = path.join(runs_of(cache_dir()), random.uuid(), 'minted.txt');
 	return { kind: 'open', store, root, avif_effort, remote, minted, mark: '' };
 }
 
@@ -644,7 +701,7 @@ export async function write_built(
 			})
 		);
 		const origin = origin_of(handoff.minted);
-		fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
+		remove_run(handoff);
 		const failures = settled.flatMap((s) => (s.status === 'rejected' ? [s.reason as Error] : []));
 		if (failures.length) {
 			for (const more of failures.slice(1)) console.error(more.message);

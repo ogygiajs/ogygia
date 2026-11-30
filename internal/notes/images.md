@@ -163,6 +163,14 @@ answers 404 before any hook (and fails the prerender); a `//` URL is never follo
 `resolve` keeps it as is, `is_root_relative` is false). An absolute `paths.assets` URL is not
 followed either, so it carries no mark.
 
+The run's folder (`node_modules/.ogygia/image/runs/<id>/`, with no cache a temporary one) is
+deleted at the build's end. Its path comes from the environment, which any process inherits, so
+the end deletes it only if it is an absolute, normal path to a real folder right under the runs
+folder of the image cache, or of a run this process started (the parent's links resolved), and
+holds neither the working folder nor the app. Any other is kept, said (`image_run_kept`), and the
+build goes on: a refused cleanup fails no build, and the build's own error, if any, stays the one
+thrown. A run left in the cache is swept a day later by the next build.
+
 ONE writer, the server build's `writeBundle` (`order: 'post'`: after Kit's, which runs the client
 build and the prerender; before the adapter, in `closeBundle`), makes every file the build owns:
 the warmed sources the server build read, and every noted recipe. Each goes to

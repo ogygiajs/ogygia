@@ -9161,6 +9161,46 @@
 			"reason": "build time, once per build that failed or rebuild: reads every prerendered file; test/build-write.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/build-files.ts > remove_run",
+			"reason": "build time, once per build's end: one folder checked, then deleted; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder",
+			"reason": "build time, once per build's end: a few stats and real paths of one folder; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder > filter:0~0ce99a",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder > some:0~7b279c",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > real_runs",
+			"reason": "build time, once per build's end: the runs folders this process started in, and the cache's; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > real_runs > flatMap:0~c9e627",
+			"reason": "build time, once per build's end, over one or two folders; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > holds",
+			"reason": "build time, once per build's end, two path comparisons; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > runs_of",
+			"reason": "build time, once per build: one path joined and remembered; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > text",
+			"reason": "a message's one line for its warning: one template, printed when a build's end keeps a notes folder that is no run's; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
 			"id": "packages/image/src/vite/build-files.ts > rooted",
 			"reason": "build time, a few times per build: one comparison, or writes the environment; test/build-write.test.ts runs it"
 		},
