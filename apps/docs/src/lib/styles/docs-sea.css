@@ -186,8 +186,12 @@
 .og-shell .og-body .og-code-name:not([data-file]) {
 	font: 0.6875rem/1 var(--font-mono);
 	letter-spacing: 0.01em;
-	text-transform: lowercase;
+	text-transform: none;
 	color: var(--ink-3);
+}
+/* a bare language tag reads lowercase; a file name keeps its own case */
+.og-shell .og-body .og-code-name:not([data-file]) {
+	text-transform: lowercase;
 }
 .og-shell .og-body .og-tabs {
 	border: 1px solid var(--rule);
