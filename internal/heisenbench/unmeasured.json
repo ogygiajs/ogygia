@@ -2601,11 +2601,11 @@
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~0364ba > boot > report",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~f49396 > boot > report",
 			"reason": "browser only: one call of the restore report at boot, or once the realm's restorer is in"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~0364ba > hooks > answerParsed > then:0~a9247d",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~f49396 > hooks > answerParsed > then:0~12d5f6",
 			"reason": "browser only: one restore of an answer that waited for the realm's restorer; the restore itself is measured (packages/rewrite/bench/restore.bench.ts)"
 		},
 		{
@@ -2723,6 +2723,10 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~543c6f",
 			"reason": "browser only: one style declaration trimmed for the compare, constant work"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > drop_marks",
+			"reason": "browser only: removes the plan's five attributes from one host, constant work; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
@@ -6457,7 +6461,7 @@
 			"reason": "browser, dev and rules builds only: one JSON.parse of the seed's left-out key list and one Proxy, once per page seed; proven in packages/core/test/browser/seed-unshipped.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/seeds.ts > watch_unshipped > Proxy:1~2cf71b > get",
+			"id": "packages/core/src/runtime/seeds.ts > watch_unshipped > Proxy:1~0c17f5 > get",
 			"reason": "browser, dev and rules builds only: one set lookup per page.data read, constant work; proven in packages/core/test/browser/seed-unshipped.test.ts"
 		},
 		{
@@ -6891,6 +6895,10 @@
 		{
 			"id": "packages/core/src/runtime/reload-needed.ts > file_without_retry_mark",
 			"reason": "one URL parse per region on the page, browser only, once per page at most; test/browser/reload-needed-hook.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > page_hook",
+			"reason": "browser only: one window read and one typeof check per hook call, constant work; proven in packages/core/test/browser/page-hook-named-element.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
