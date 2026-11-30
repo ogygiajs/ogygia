@@ -151,6 +151,7 @@ import { compiler_of, configured, new_session, resolve } from './session.ts';
 import { core_defines } from '../virtual/core.ts';
 import { import_chain } from '../virtual/resolver.ts';
 import { importers_in } from './importers.ts';
+import { CoreHalves } from './core-halves.ts';
 import { CompileCtx, type PackageScan } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
@@ -296,6 +297,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	let libDir: string;
 	let is_dev = false;
 	let svelte_async = false;
+	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: { find: string | RegExp; replacement: string }[] = [];
 	let is_build = false;
 	let is_ssr = false;
@@ -920,6 +922,13 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 				const ssr = leg_of(this).server;
 
+				if (core_halves.asks(source, importer)) {
+					const found = await this.resolve(source, importer, { skipSelf: true });
+					if (found) {
+						const id = core_halves.for_leg(found.id, ssr);
+						return id === found.id ? found : { ...found, id };
+					}
+				}
 				if (!ssr && (source === '__sveltekit/remote' || names_kit_remote(source, importer))) {
 					if (!kit_remote_index) throw new OgygiaError('kit_remote_src_missing');
 					return importer !== undefined && real_posix(importer) === real_posix(QUERY_MAKERS)
