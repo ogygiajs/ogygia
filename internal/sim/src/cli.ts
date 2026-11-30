@@ -1357,7 +1357,7 @@ class Pool {
 	}
 
 	end(): void {
-		for (const w of [...this.#workers]) if (w.life.now.kind === 'idle') this.#retire(w);
+		for (const w of this.#workers) if (w.life.now.kind === 'idle') this.#retire(w);
 	}
 }
 

@@ -137,9 +137,19 @@ describe("a finding's signature", () => {
 			detail: `its worker ran out of heap with no run before this one; it last said:\n${said}`
 		});
 		const base = signature(
-			died('[ogygia] https://ogygiajs.dev/e/secret_missing\n[404] GET /static')
+			died(dedent`
+				[ogygia] https://ogygiajs.dev/e/secret_missing
+				[404] GET /static
+			`)
 		);
-		expect(signature(died('\n[500] GET /error-kit/boom\nError: upstream exploded'))).toBe(base);
+		expect(
+			signature(
+				died(dedent`
+					[500] GET /error-kit/boom
+					Error: upstream exploded
+				`)
+			)
+		).toBe(base);
 		expect(signature(died(''))).toBe(base);
 		expect(
 			signature({
