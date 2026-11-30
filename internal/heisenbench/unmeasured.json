@@ -6809,10 +6809,6 @@
 			"reason": "a Vite hook: runs once per build in Rolldown's plugin context (`this.environment`, `getModuleInfo`), which a recorded input cannot replay; packages/jumpstart/e2e/jumpstart.spec.ts runs it on Kit 2 and Kit 3"
 		},
 		{
-			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin > configResolved > resolved:1~f83163",
-			"reason": "the logger callback Vite's resolved config hands, one call per build; packages/jumpstart/e2e/jumpstart.spec.ts runs it"
-		},
-		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin > environment",
 			"reason": "picks the server environment of a build, constant work; packages/jumpstart/test/server-chunks.test.ts runs it"
 		},
