@@ -7,14 +7,19 @@
 
 /** What the restorer recorded about one host. */
 export interface RestoreLogEntry {
-	kind: 'late' | 'mismatch' | 'sheet' | 'invalid';
+	kind: 'late' | 'mismatch' | 'sheet' | 'invalid' | 'handoff';
 	host: string;
 	t: number;
 	diff?: string;
-	/** `sheet`: the `og-shadow` key the page carries no sheet for. */
+	/** `sheet`: the `og-shadow` key the page carries no sheet for. `handoff`: the `og-handoff`
+	 *  value the restorer does not know. */
 	key?: string;
 	island?: string;
 }
+
+/** The `ogygia:restored` event the restorer dispatches on each host it restored: `host` is its
+ *  `og-h` key, `root` the shadow root holding the server's tree. */
+export type RestoredEvent = CustomEvent<{ host: string; root: ShadowRoot }>;
 
 /** A shadow root whose sheets wait for it to go into the document. */
 export type PendingShadow = ShadowRoot & { __og_pending?: CSSStyleSheet[] };
@@ -38,6 +43,9 @@ export interface PageGlobals {
 	__og_init?: ShadowRoot[];
 	/** Shadow roots with sheets to adopt once they are in the document. */
 	__og_adopt?: { shadow: ShadowRoot; sheets: CSSStyleSheet[] }[];
+	/** `ogygia:restored` events of hosts restored out of the document, dispatched once each host is in
+	 *  it (`__og_restore_adopt`). */
+	__og_restored?: RestoredEvent[];
 	/** The rules take the router's head deny as its chunk loads (runtime/rules.ts). */
 	__og_head_deny?: (deny: (node: Element) => boolean) => void;
 	/** The rules hear each parse of an answer or a page (runtime/html-sink.ts → runtime/rules.ts). */

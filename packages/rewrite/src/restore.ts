@@ -26,7 +26,12 @@
  * `restore_late` in every build). Answers are parsed inert (core's runtime/html-sink.ts, #382), so this is the
  * page-load case: a component runtime that upgraded first.
  */
-import type { PageGlobals, PendingShadow, WaitingShadow } from '@ogygia/core/plugin/client';
+import type {
+	PageGlobals,
+	PendingShadow,
+	RestoredEvent,
+	WaitingShadow
+} from '@ogygia/core/plugin/client';
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
 
 /** The restorer with core's script-URL check: what a module calls. */
@@ -36,7 +41,20 @@ export function restore(root: Document | DocumentFragment | Element, lite?: numb
 
 /* oxlint-disable ogygia/markup-from-vocabulary -- restore_with() ships as its own source (restore_with.toString()): it may name nothing outside itself, so it spells its markers */
 /** The restorer itself, self-contained: the inline script ships its source and hands it the
- *  script-URL check's source beside it (src/pass.ts `RESTORER_SCRIPT`). */
+ *  script-URL check's source beside it (src/pass.ts `RESTORER_SCRIPT`).
+ *
+ *  A host's root is handed to its component by the plan's `og-handoff`. `adopt` (or none): the
+ *  component keeps the server's tree. `replace`: the server's tree is a placeholder; the first time
+ *  the component writes into the root once it is upgraded (a write that adds a node the server did
+ *  not send, heard while the host is `:defined`), the nodes the restore moved in from the render's
+ *  tree go, in the same microtask, so before paint. The sheets and anything else added stay. One
+ *  observer per replace root, gone at the handoff. A late host ignores it; another value is adopt,
+ *  logged (`handoff`).
+ *
+ *  Once every host of the call is restored, each restored host (not a late or invalid one) hears
+ *  `ogygia:restored` (bubbles, composed; `detail: { host, root }`, `host` its `og-h` key), in
+ *  restore order: its root holds the server's tree and sheets, its light DOM and attributes are
+ *  Svelte's again. A restore out of the page queues them for `restore_adopt()`. */
 export function restore_with(
 	is_script_url: (value: string) => boolean,
 	root: Document | DocumentFragment | Element,
@@ -131,13 +149,13 @@ export function restore_with(
 	const sheet_for = (key: string): { sheet: CSSStyleSheet | null; css: string } | null => {
 		const have = sheets.get(key);
 		if (have) return have;
-		const sel = `template[data-og-head="${esc(key)}"]`;
+		const sel = `:is(template,style)[data-og-head="${esc(key)}"]`;
 		// (an incoming page carries its sheets in its own head until the swap)
 		const tpl = ((doc !== document && doc.head?.querySelector(sel)) ||
 			head.querySelector(sel) ||
 			doc.querySelector(sel)) as HTMLTemplateElement | null;
 		if (!tpl) return null;
-		const css = tpl.content.textContent ?? '';
+		const css = (tpl.content ?? tpl).textContent ?? '';
 		let sheet: CSSStyleSheet | null = null;
 		try {
 			sheet = new CSSStyleSheet();
@@ -244,7 +262,8 @@ export function restore_with(
 			}
 		for (const mark of comments(host, `og-c ${tag}`)) mark.remove();
 		for (const mark of comments(host, `og-t ${tag}`)) mark.remove();
-		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-r']) host.removeAttribute(name);
+		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff', 'og-r'])
+			host.removeAttribute(name);
 	};
 
 	// Only the tags the server pass writes as stand-ins (./reversible.ts `implied_close`, kept
@@ -382,14 +401,20 @@ export function restore_with(
 	/** What went wrong, kept for whoever reads it later (the devtools, the profiler's beacon): the
 	 *  restorer runs while the page parses — before any listener of theirs exists. */
 	const log = (
-		kind: 'late' | 'mismatch' | 'sheet' | 'invalid',
+		kind: 'late' | 'mismatch' | 'sheet' | 'invalid' | 'handoff',
 		host: Element,
 		diff?: string,
 		key?: string
 	) => {
 		const list = (W.__og_restore_log ??= []);
 		if (list.length >= 50) return;
-		if (key && list.some((e) => e.kind === 'sheet' && e.key === key)) return;
+		if (
+			key &&
+			list.some(
+				(e) => e.kind === kind && e.key === key && (kind === 'sheet' || e.host === host.localName)
+			)
+		)
+			return;
 		const island = host.closest('ogygia-region')?.getAttribute('data-og-fp') ?? undefined;
 		list.push({
 			kind,
@@ -446,6 +471,22 @@ export function restore_with(
 		served.replaceWith(fresh);
 		return fresh;
 	};
+	const handoff_on_write = (host: Element, shadow: ShadowRoot, tree: Node[]) => {
+		const sent = new Set(tree);
+		// oxlint-disable-next-line ogygia/owned-effects -- one observer per replace root (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself at the handoff
+		const mo = new MutationObserver((records) => {
+			if (!host.matches(':defined')) return;
+			for (const r of records)
+				for (const n of Array.from(r.addedNodes))
+					if (!sent.has(n)) {
+						mo.disconnect();
+						for (const s of tree) if (s.parentNode === shadow) shadow.removeChild(s);
+						return;
+					}
+		});
+		mo.observe(shadow, { childList: true });
+	};
+	const done: RestoredEvent[] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
 		// Upgraded before the restore reached it (a component runtime ran first): the root its
@@ -525,11 +566,23 @@ export function restore_with(
 		children.sort((a, b) => a.i - b.i);
 		const mine = new Set(children.map((c) => c.node));
 		// everything else directly under the host is the rendered tree: into the root, or (late) gone
-		for (const n of Array.from(host.childNodes))
-			if (!mine.has(n)) {
-				if (shadow) shadow.appendChild(n);
-				else n.remove();
-			}
+		const tree = Array.from(host.childNodes).filter((n) => !mine.has(n));
+		for (const n of tree) {
+			if (shadow) shadow.appendChild(n);
+			else n.remove();
+		}
+		if (shadow) {
+			const handoff = host.getAttribute('og-handoff');
+			if (handoff === 'replace') handoff_on_write(host, shadow, tree);
+			else if (handoff !== null && handoff !== 'adopt') log('handoff', host, undefined, handoff);
+			done.push(
+				new CustomEvent('ogygia:restored', {
+					bubbles: true,
+					composed: true,
+					detail: { host: k, root: shadow }
+				})
+			);
+		}
 		// Svelte's children are the RENDER's (ownership.ts `render_made`): a later morph may remove one
 		// the render stops producing; what the element's runtime adds beside them stays its own
 		const made = (W.__og_rendered ??= new WeakSet());
@@ -547,12 +600,12 @@ export function restore_with(
 		// deeper text inside the children the render trimmed or dropped
 		for (const mark of comments(host, `og-t ${tag}`)) fix_text(mark);
 		reset(host);
-		host.removeAttribute('og-h');
-		host.removeAttribute('og-shadow');
-		host.removeAttribute('og-keep');
+		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff']) host.removeAttribute(name);
 		verify(host, k);
 		if (!late) restored++;
 	}
+	if (live) for (const e of done) e.detail.root.host.dispatchEvent(e);
+	else (W.__og_restored ??= []).push(...done);
 	return restored;
 }
 
@@ -563,7 +616,9 @@ export function restore_with(
  *  incoming page's parsed copy, where the swap left what it did not take (a morph kept the live
  *  host): dropped. That last one counts as connected (its document is its root), and adopting a page
  *  sheet into it throws — which stopped every root after it from getting its sheets. A fragment root
- *  still out after 30 s never goes in (a morph took a copy of it, the hole left): dropped. */
+ *  still out after 30 s never goes in (a morph took a copy of it, the hole left): dropped. The
+ *  `ogygia:restored` events of those restores follow their roots the same way: each is dispatched
+ *  once its host is in the page, after every root has its sheets. */
 export function restore_adopt(): void {
 	const W = window as PageGlobals;
 	// oxlint-disable-next-line ogygia/ports -- inlined as text by restore_adopt.toString() (no imports)
@@ -591,16 +646,28 @@ export function restore_adopt(): void {
 		W.__og_init = left;
 	}
 	const list = W.__og_adopt;
-	if (!list?.length) return;
-	const left: { shadow: ShadowRoot; sheets: CSSStyleSheet[] }[] = [];
-	for (const item of list) {
-		const at = where(item.shadow);
-		if (at === 'later') left.push(item);
-		else if (at === 'page')
-			try {
-				item.shadow.adoptedStyleSheets = [...item.shadow.adoptedStyleSheets, ...item.sheets];
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a sheet this page cannot adopt; the other roots still get theirs
-			} catch {}
+	if (list?.length) {
+		const left: { shadow: ShadowRoot; sheets: CSSStyleSheet[] }[] = [];
+		for (const item of list) {
+			const at = where(item.shadow);
+			if (at === 'later') left.push(item);
+			else if (at === 'page')
+				try {
+					item.shadow.adoptedStyleSheets = [...item.shadow.adoptedStyleSheets, ...item.sheets];
+					// oxlint-disable-next-line ogygia/no-silent-failures -- a sheet this page cannot adopt; the other roots still get theirs
+				} catch {}
+		}
+		W.__og_adopt = left;
 	}
-	W.__og_adopt = left;
+	const heard = W.__og_restored;
+	if (!heard?.length) return;
+	const later: RestoredEvent[] = [];
+	const ready: RestoredEvent[] = [];
+	for (const e of heard) {
+		const at = where(e.detail.root);
+		if (at === 'later') later.push(e);
+		else if (at === 'page') ready.push(e);
+	}
+	W.__og_restored = later;
+	for (const e of ready) e.detail.root.host.dispatchEvent(e);
 }

@@ -12,6 +12,7 @@ let reported = 0;
 const late_said = say();
 const sheet_said = say();
 const invalid_said = say();
+const handoff_said = say();
 
 function report(): void {
 	const log = (window as PageGlobals).__og_restore_log;
@@ -25,7 +26,7 @@ function report(): void {
 			(e) =>
 				(e.kind === 'mismatch' && e.diff) ||
 				((e.kind === 'late' || e.kind === 'invalid') && e.host) ||
-				(e.kind === 'sheet' && e.key)
+				((e.kind === 'sheet' || e.kind === 'handoff') && e.key)
 		)
 	)
 		return;
@@ -43,6 +44,9 @@ function report(): void {
 			} else if (entry.kind === 'invalid' && entry.host) {
 				const host = entry.host;
 				invalid_said.once(host, () => warn('restore_host_invalid', { host }));
+			} else if (entry.kind === 'handoff' && entry.key) {
+				const { host, key } = entry;
+				handoff_said.once(host, () => warn('restore_handoff_unknown', { host, value: key }));
 			}
 		}
 	};

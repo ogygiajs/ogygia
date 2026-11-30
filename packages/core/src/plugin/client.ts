@@ -50,6 +50,7 @@ export type {
 export type {
 	PageGlobals,
 	PendingShadow,
+	RestoredEvent,
 	RestoreLogEntry,
 	WaitingShadow
 } from '../page-globals.ts';

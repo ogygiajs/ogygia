@@ -318,7 +318,8 @@ const RESHAPE_ATTRS: ReadonlySet<string> = new Set([
 	'og-c',
 	'og-r',
 	'og-shadow',
-	'og-keep'
+	'og-keep',
+	'og-handoff'
 ]);
 
 /** A reshape mark a document holds at rest: a stand-in (`<og-as>`), a mark attribute, or a child's
