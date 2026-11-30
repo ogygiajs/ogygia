@@ -2,16 +2,14 @@
 	"name": "jumpstart-e2e-plain",
 	"version": "0.0.1",
 	"private": true,
-	"description": "@ogygia/jumpstart's e2e app with no regions (two light pages, and a third whose dependencies log when their modules run), on SvelteKit 2. Also the strictExecutionOrder canary's app (JUMPSTART_STRICT=1).",
+	"description": "@ogygia/jumpstart's e2e app with no regions (two light pages), on SvelteKit 2. Also the strictExecutionOrder canary's app (JUMPSTART_STRICT=1).",
 	"type": "module",
 	"scripts": {
 		"build": "vite build",
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"jumpstart-e2e-load-log": "file:../deps/load-log",
 		"jumpstart-e2e-many-files": "file:../deps/many-files",
-		"jumpstart-e2e-workspace-dep": "workspace:*",
 		"ogygia": "workspace:*"
 	},
 	"devDependencies": {

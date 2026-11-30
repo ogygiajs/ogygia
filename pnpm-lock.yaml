@@ -2292,15 +2292,9 @@ importers:
 
   packages/jumpstart/e2e/plain:
     dependencies:
-      jumpstart-e2e-load-log:
-        specifier: file:../deps/load-log
-        version: file:packages/jumpstart/e2e/deps/load-log
       jumpstart-e2e-many-files:
         specifier: file:../deps/many-files
         version: file:packages/jumpstart/e2e/deps/many-files
-      jumpstart-e2e-workspace-dep:
-        specifier: workspace:*
-        version: link:../workspace-dep
       ogygia:
         specifier: workspace:*
         version: link:../../../ogygia
@@ -2320,8 +2314,6 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)
-
-  packages/jumpstart/e2e/workspace-dep: {}
 
   packages/machine:
     dependencies:
@@ -6013,9 +6005,6 @@ packages:
 
   jszip@3.10.2:
     resolution: {integrity: sha512-3l+rb15IOWtUhU0H5MFqES/T6Kh7abYwjosBey/vD6hDt8zoEffkSC5Ws5SGtgVw3gBx2NEbhTeSW1+kWkpyTQ==}
-
-  jumpstart-e2e-load-log@file:packages/jumpstart/e2e/deps/load-log:
-    resolution: {directory: packages/jumpstart/e2e/deps/load-log, type: directory}
 
   jumpstart-e2e-many-files@file:packages/jumpstart/e2e/deps/many-files:
     resolution: {directory: packages/jumpstart/e2e/deps/many-files, type: directory}
@@ -10550,8 +10539,6 @@ snapshots:
       pako: 1.0.11
       readable-stream: 2.3.8
       setimmediate: 1.0.5
-
-  jumpstart-e2e-load-log@file:packages/jumpstart/e2e/deps/load-log: {}
 
   jumpstart-e2e-many-files@file:packages/jumpstart/e2e/deps/many-files: {}
 

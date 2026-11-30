@@ -155,46 +155,6 @@ export class Fixture {
 		return Number(counted[1]);
 	}
 
-	/**
-	 * In a fresh process: imports the server output's entry, starts Kit's server, then asks for each
-	 * of `routes` in turn. After each step, what the app's modules wrote to
-	 * `globalThis.__jumpstart_e2e_ran` (the modules that ran, in order), and each route's status.
-	 */
-	static async ran(server: string, routes: readonly string[]): Promise<string[]> {
-		const url = (file: string) => JSON.stringify(new URL(`file://${path.join(server, file)}`).href);
-		const script = dedent`
-			const ran = (globalThis.__jumpstart_e2e_ran ??= []);
-			const steps = [];
-			const step = (name) => steps.push(\`\${name}: \${ran.splice(0).join(', ')}\`);
-			const { Server } = await import(${url('index.js')});
-			step('import the entry');
-			const { manifest } = await import(${url('manifest.js')});
-			step('import the manifest');
-			const server = new Server(manifest);
-			await server.init({ env: {} });
-			step('init');
-			for (const route of ${JSON.stringify(routes)}) {
-				const res = await server.respond(new Request(\`http://localhost\${route}\`), {
-					getClientAddress: () => '127.0.0.1'
-				});
-				await res.text();
-				step(\`\${route} \${res.status}\`);
-			}
-			console.log(JSON.stringify(steps));
-		`;
-		const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
-			env: { ...process.env, NODE_OPTIONS: undefined, OGYGIA_SECRET: SECRET },
-			stdio: ['ignore', 'pipe', 'pipe']
-		});
-		let out = '';
-		let err = '';
-		child.stdout.on('data', (d: Buffer) => (out += d.toString()));
-		child.stderr.on('data', (d: Buffer) => (err += d.toString()));
-		const code = await new Promise<number | null>((r) => child.once('exit', r));
-		if (code !== 0) throw new Error(`running ${server} failed:\n${err}`);
-		return JSON.parse(out.trim().split('\n').pop()!) as string[];
-	}
-
 	#vite(args: string[], v: Variant): ChildProcess {
 		const vite = path.join(this.dir, 'node_modules/vite/bin/vite.js');
 		return spawn(process.execPath, [vite, ...args], {
