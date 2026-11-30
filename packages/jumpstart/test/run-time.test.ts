@@ -126,9 +126,9 @@ describe('what the deps chunks need from Rolldown', () => {
 	it('groups of one priority are built in name order, each taking the imports no group took before it', async () => {
 		const root = write({
 			files: {
-				'src/r.js': `import 'virtual:a';\nimport 'm';\n${log('r')}`,
+				'src/r.js': `import 'virtual:a'; import 'm';\n${log('r')}`,
 				'src/s.js': `import 'n';\n${log('s')}`,
-				'node_modules/m/index.js': `import 'n';\nimport 'virtual:m';\n${log('m')}`,
+				'node_modules/m/index.js': `import 'n'; import 'virtual:m';\n${log('m')}`,
 				'node_modules/n/index.js': log('n')
 			},
 			inputs: {}
@@ -173,7 +173,7 @@ describe('when a module runs, with jumpstart and without', () => {
 			{
 				files: {
 					'src/index.js': `import 'kit';\n${log('index')}`,
-					'src/p.js': `import 'polyfill';\nimport 'lib-y';\n${log('p')}`,
+					'src/p.js': `import 'polyfill'; import 'lib-y';\n${log('p')}`,
 					'src/q.js': `import 'lib-y';\n${log('q')}`,
 					'node_modules/kit/index.js': log('kit'),
 					'node_modules/polyfill/index.js': `globalThis.POLY = 'yes';\n${log('polyfill')}`,

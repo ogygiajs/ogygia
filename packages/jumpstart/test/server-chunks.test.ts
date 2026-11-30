@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigEnv, Plugin } from 'vite';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
 import { ServerChunks, SERVER_CHUNK } from '../src/server-chunks.ts';
 
@@ -190,13 +191,22 @@ describe('the server chunks', () => {
 			[dep('index')]: {
 				isEntry: false,
 				importedIds: [dep('render'), dep('x'), dep('side')],
-				code: `// the entry\nexport { render } from './render.js';\nexport * as x from "./x.js";\nimport './side.js';\n/* end */\n`
+				code: dedent`
+					// the entry
+					export { render } from './render.js';
+					export * as x from "./x.js";
+					import './side.js';
+					/* end */
+				`
 			},
 			[dep('render')]: { isEntry: false, importedIds: [], code: 'export function render() {}\n' },
 			[dep('x')]: {
 				isEntry: false,
 				importedIds: [dep('y')],
-				code: `export const x = 1;\nexport { y } from './y.js';\n`
+				code: dedent`
+					export const x = 1;
+					export { y } from './y.js';
+				`
 			},
 			[dep('y')]: { isEntry: false, importedIds: [], code: 'export const y = 2;\n' },
 			[dep('side')]: { isEntry: false, importedIds: [], code: '' }
