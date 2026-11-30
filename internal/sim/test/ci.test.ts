@@ -128,6 +128,27 @@ describe('a found branch', () => {
 });
 
 describe("a finding's signature", () => {
+	// a dead worker's finding was keyed on the first line its stderr's tail held, a server's log
+	// line that changes from run to run, so each worker that ran out of heap opened an issue of its
+	// own (#2196, #2197, #2198, #2242, #2245, #2248 were all #2195)
+	it('of a dead worker is how it died, not what it last said', () => {
+		const died = (said: string) => ({
+			oracle: 'crash',
+			detail: `its worker ran out of heap with no run before this one; it last said:\n${said}`
+		});
+		const base = signature(
+			died('[ogygia] https://ogygiajs.dev/e/secret_missing\n[404] GET /static')
+		);
+		expect(signature(died('\n[500] GET /error-kit/boom\nError: upstream exploded'))).toBe(base);
+		expect(signature(died(''))).toBe(base);
+		expect(
+			signature({
+				oracle: 'crash',
+				detail: 'its worker exited (7) with no run before this one; it last said:\nbye'
+			})
+		).not.toBe(base);
+	});
+
 	// (a mutant is a rebuilt app: every file name and position in a stack moves, and each mutant's
 	// baseline failure read as a new finding, a kill: gen 192, seed 11's five)
 	it('is the same for an uncaught error whose stack points into another build', () => {
