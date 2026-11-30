@@ -2,7 +2,7 @@
 // as the window's own `__og_rendered` / `__og_restore_ready` / `__og_restore_log`.
 import { afterEach, expect, test } from 'vitest';
 import { mark_render_made, server_body_child } from '../src/runtime/ownership.ts';
-import { page_data, restore_log } from '../src/page-globals.ts';
+import { page_data, restore_log, restore_ready } from '../src/page-globals.ts';
 
 const g = globalThis as Record<string, unknown>;
 const element = () => ({ nodeType: 1, localName: 'div', id: 'x' });
@@ -21,7 +21,7 @@ test('the nodes the render placed are recorded and found while the window’s ow
 
 test('a page datum whose own value is a page element reads as undefined; the restorer’s log is empty', () => {
 	for (const n of NAMES) g[n] = element();
-	expect(page_data('__og_restore_ready', (v) => v instanceof Promise)).toBeUndefined();
+	expect(restore_ready()).toBeUndefined();
 	expect(page_data('__og_restore_log', Array.isArray)).toBeUndefined();
 	expect(restore_log()).toEqual([]);
 });

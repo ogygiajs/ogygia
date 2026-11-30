@@ -9,8 +9,8 @@
  */
 import {
 	defineClient,
-	pageData,
 	pageHook,
+	restoreReady,
 	type ClientPlugin,
 	type PageGlobals
 } from '@ogygia/core/plugin/client';
@@ -51,9 +51,13 @@ const client: ClientPlugin = defineClient({
 			// (the page's restorer, read now: the report wraps it at boot)
 			const run = pageHook('__og_restore');
 			if (!run) {
-				return pageData('__og_restore_ready', (v) => v instanceof Promise)?.then(() => {
-					pageHook('__og_restore')?.(fragment);
-				});
+				const ready = restoreReady();
+				return (
+					ready &&
+					Promise.resolve(ready).then(() => {
+						pageHook('__og_restore')?.(fragment);
+					})
+				);
 			}
 			run(fragment);
 		},

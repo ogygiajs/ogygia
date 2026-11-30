@@ -109,6 +109,16 @@ export function page_data<K extends keyof PageGlobals>(
 	return is(value) ? value : undefined;
 }
 
+/** What an answer or a page built while the page loads its restorer waits for: the window's own
+ *  `__og_restore_ready` when it is a thenable, else undefined. Any thenable: another script may swap
+ *  `window.Promise` after the restorer's promise was written, and it is no `instanceof` the new one. */
+export function restore_ready(): PromiseLike<void> | undefined {
+	return page_data(
+		'__og_restore_ready',
+		(v) => typeof (v as PromiseLike<void> | null)?.then === 'function'
+	);
+}
+
 /** What the restorer recorded on this page, as its readers take it (the report, the devtools, the
  *  beacon): always an array. */
 export function restore_log(): RestoreLogEntry[] {

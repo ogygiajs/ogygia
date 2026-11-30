@@ -56,9 +56,9 @@ export type {
 	RootWatch
 } from '../page-globals.ts';
 export {
-	page_data as pageData,
 	page_hook as pageHook,
-	restore_log as restoreLog
+	restore_log as restoreLog,
+	restore_ready as restoreReady
 } from '../page-globals.ts';
 
 /** What `boot` is told about the page. */
