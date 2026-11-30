@@ -805,3 +805,97 @@ test('an incoming page restored while a hole answer’s restore_adopt() runs bef
 	expect(roots.every((r) => r.host.ownerDocument === document)).toBe(true);
 	expect(roots.map((r) => r.adoptedStyleSheets.length)).toEqual([1, 1]);
 });
+
+test('replace: a node another script adds to the root while the element is not defined is no handoff; the component’s first write once defined is', async () => {
+	await page('<demo-undef> hi </demo-undef>', plan('demo-undef', ' og-handoff="replace"'));
+	expect(restore(document)).toBe(1);
+	const root = document.querySelector('demo-undef')!.shadowRoot!;
+	root.append(document.createElement('u'));
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.querySelector('b')).not.toBeNull();
+	define_reusing('demo-undef');
+	await microtask();
+	expect(root.querySelector('b')).toBeNull();
+	expect(root.querySelector('u')).not.toBeNull();
+});
+
+test('ogygia:restored: the root its listener gets has its sheets already, in the page and for an answer', async () => {
+	const at_event: number[] = [];
+	const on = (e: Event) =>
+		at_event.push((e as CustomEvent<{ root: ShadowRoot }>).detail.root.adoptedStyleSheets.length);
+	document.addEventListener('ogygia:restored', on);
+	try {
+		await page('<demo-sheet-ev> hi </demo-sheet-ev>', plan('demo-sheet-ev'));
+		expect(restore(document)).toBe(1);
+		const fragment = await answer('<demo-sheet-ans> hi </demo-sheet-ans>', plan('demo-sheet-ans'));
+		morph_children(region_with_fallback(), Array.from(fragment.childNodes));
+		restore_adopt();
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	expect(at_event).toEqual([1, 1]);
+});
+
+test('replace: a listener that defines the element, whose component writes as it connects: that write is the component’s, and the server’s tree goes', async () => {
+	await page('<demo-ev-def> hi </demo-ev-def>', plan('demo-ev-def', ' og-handoff="replace"'));
+	const on = () => {
+		if (!customElements.get('demo-ev-def')) define_reusing('demo-ev-def');
+	};
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(1);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const root = document.querySelector('demo-ev-def')!.shadowRoot!;
+	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+	await microtask();
+	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+});
+
+test('the morph keeps the live host of a second answer: that answer’s record waits with no event, and goes after 30 s', async () => {
+	const region = region_with_fallback();
+	region.replaceChildren(await answer('<demo-kept> one </demo-kept>', plan('demo-kept')));
+	restore_adopt();
+	const live = region.querySelector('demo-kept')!;
+	const start = performance.now();
+	const second = await answer('<demo-kept> two </demo-kept>', plan('demo-kept'));
+	const roots = await heard_during(() => {
+		morph_children(region, Array.from(second.childNodes));
+		restore_adopt();
+	});
+	expect(region.querySelector('demo-kept')).toBe(live);
+	expect(roots).toEqual([]);
+	expect(w.__og_waiting).toHaveLength(1);
+	vi.spyOn(performance, 'now').mockReturnValue(start + 31_000);
+	restore_adopt();
+	expect(w.__og_waiting).toEqual([]);
+});
+
+test('a component that always calls attachShadow() in its constructor, ALREADY defined when the morph places its hole answer: it gets the restored root emptied, with its sheets, and nothing throws', async () => {
+	customElements.define(
+		'demo-always-def',
+		class extends HTMLElement {
+			constructor() {
+				super();
+				this.attachShadow({ mode: 'open' }).append(document.createElement('em'));
+			}
+		}
+	);
+	const fragment = await answer('<demo-always-def> a </demo-always-def>', plan('demo-always-def'));
+	const region = region_with_fallback();
+	const errors = upgrade_errors();
+	const roots = await heard_during(() => {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+	});
+	errors.stop();
+	expect(errors.list).toEqual([]);
+	const host = region.querySelector('demo-always-def')!;
+	expect(host.matches(':defined')).toBe(true);
+	expect(roots).toEqual([host.shadowRoot]);
+	expect(host.shadowRoot!.innerHTML).toBe('<em></em>');
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+	expect(host.innerHTML).toBe(' a ');
+});
