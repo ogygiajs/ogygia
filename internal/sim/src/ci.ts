@@ -129,7 +129,8 @@ const DIFF = /^at line \d+:$/;
  * said (its first two lines; for two documents compared, the page and the lines that differ),
  * without when it was seen (the action that showed it), deeper than the page's first path segment,
  * or numbers, hashes and a stack frame's file and position (a rebuilt app moves every one). A dead
- * worker's is how it died: what it last said is a server's log, other on every run.
+ * worker's is how it died, its exit code or signal kept whole: what it last said is a server's log,
+ * other on every run.
  */
 export function signature(f: Pick<Finding, 'oracle' | 'detail'>): string {
 	const said = f.detail.replace(WHEN, '').split('\n');
@@ -146,7 +147,7 @@ export function signature(f: Pick<Finding, 'oracle' | 'detail'>): string {
 		.replace(APP_URL, '$1')
 		.replace(/(https?:\/\/[^\s"?]*)\?[^\s"]*/g, '$1')
 		.replace(/\.[\w-]{8}\.(js|css)\b/g, '.#.$1')
-		.replace(/[0-9a-f]{8,}|\d+/g, '#');
+		.replace(/(\bexited \(\w+\))|[0-9a-f]{8,}|\d+/g, (n, exit?: string) => exit ?? '#');
 	return createHash('sha1').update(`${f.oracle} ${about}`).digest('hex').slice(0, 10);
 }
 
@@ -448,8 +449,9 @@ function file(groups: Map<string, Finding[]>): Filed[] {
 	return out;
 }
 
-/** Oracles that judge a whole batch, not one seed: no seed's test could ever go red for one. */
-const BATCH_ORACLES: ReadonlySet<string> = new Set(['heap']);
+/** Oracles that judge a whole batch, or a worker between seeds, not one seed: no seed's test could
+ *  ever go red for one. */
+const BATCH_ORACLES: ReadonlySet<string> = new Set(['heap', 'idle_crash']);
 
 /** Whether a finding is filed with a seeded test on a branch of its own (test/ci.test.ts). */
 export function seeded_test(f: Pick<Finding, 'oracle'>): boolean {

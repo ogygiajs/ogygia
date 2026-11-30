@@ -1160,10 +1160,7 @@ async function main(): Promise<void> {
 	}
 	pool.end();
 	const reruns = reruns_finding(pool.reruns);
-	const pool_findings = [
-		...pool.died_between.map((d) => ({ ...d, oracle: 'crash' })),
-		...(reruns === null ? [] : [reruns])
-	];
+	const pool_findings = [...pool.died_between, ...(reruns === null ? [] : [reruns])];
 	for (const f of pool_findings) {
 		failed++;
 		console.log(`FAIL [${f.oracle}] ${f.detail.split('\n').join('\n    ')}`);
@@ -1313,7 +1310,7 @@ export class Pool {
 	 *  slow to kill one shows as this number growing. */
 	retired = 0;
 	/** Workers that died between runs: each a finding, at the last seed it ran (`idle_death`). */
-	readonly died_between: Array<{ seed: number; detail: string }> = [];
+	readonly died_between: Array<{ seed: number; oracle: 'idle_crash'; detail: string }> = [];
 
 	constructor(size: number, make: () => WorkerProcess = fork_worker) {
 		this.#size = size;
@@ -1412,6 +1409,7 @@ export class Pool {
 		if (now.kind === 'idle')
 			this.died_between.push({
 				seed: w.ran.at(-1) ?? -1,
+				oracle: 'idle_crash',
 				detail: idle_death({ code, signal, out_of_heap: w.out_of_heap, said: w.said, seeds: w.ran })
 			});
 		else {
@@ -1474,13 +1472,13 @@ function crashed(
 	};
 }
 
-/** A throw nothing else hears ends a worker: one marked line names it (`died_line`, which the
- *  pool's findings are named by), then the worker exits. While a world runs, its own handlers hear
- *  every throw as the run's finding, and the worker goes on. */
-function die_of(event: 'uncaughtException' | 'unhandledRejection', error: unknown): void {
-	if (process.listenerCount(event) > 1) return;
-	writeSync(2, `${died_line(error)}\n`);
-	process.exit(1);
+/** A throw nothing else hears (`others`: the other listeners for it) ends a worker: `end` gets one
+ *  marked line that names it (`died_line`, which the pool's findings are named by). While a world
+ *  runs, its own handlers hear every throw as the run's finding, and the worker goes on
+ *  (test/pool.test.ts). */
+export function die_of(error: unknown, others: number, end: (line: string) => void): void {
+	if (others > 0) return;
+	end(died_line(error));
 }
 
 /** A worker: runs the seeds it is sent, one at a time, and sends each result back. */
@@ -1488,7 +1486,12 @@ function worker(): void {
 	// (the pool went away: nothing more will come)
 	process.on('disconnect', () => process.exit(0));
 	for (const event of ['uncaughtException', 'unhandledRejection'] as const)
-		process.on(event, (error: unknown) => die_of(event, error));
+		process.on(event, (error: unknown) =>
+			die_of(error, process.listenerCount(event) - 1, (line) => {
+				writeSync(2, `${line}\n`);
+				process.exit(1);
+			})
+		);
 	process.on('message', (job: { seed: number; steps: number; stop_at: number; plan?: Plan }) => {
 		// THE WATCHDOG (src/watchdog.ts): a run whose loop has run no task for HANG_MS of real time
 		// is hung. What it was waiting on goes back as its finding, and the worker ends: its host is
