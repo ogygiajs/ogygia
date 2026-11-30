@@ -75,8 +75,6 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
 
-page_hook('__og_head_deny')?.(is_dangerous_head_node);
-
 const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].document_has(doc) };
 const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
 const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
@@ -106,6 +104,7 @@ export { init } from './lazy-link.ts';
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+if (RULES) page_hook('__og_head_deny')?.(is_dangerous_head_node);
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
 const dt_now = clock.mono;
 
