@@ -53,15 +53,15 @@ export type {
  * - `{ page }`: the whole document or region answer. The document is held until its last chunk.
  *   The value also has `.html(str)`, the page function on a plain string.
  *
- * An element `render` gets with `restored: true` is one ogygia puts back for Svelte: render its plan
- * (its children inside `<slot>` wrappers, `og-shadow="key …"` naming its shadow sheets, optionally
- * `og-keep="attr …"`), and carry every other `og-*` mark along wherever you move a node. Its plan may
- * say how the restored root is handed to the component: `og-handoff="adopt"` (the default: the
- * component keeps the server's tree) or `og-handoff="replace"` (the server's tree goes the first
- * time the upgraded component writes into its root, for a component that renders next to whatever
- * its root holds; what is added to the root while its own `ogygia:restored` event is dispatched is
- * the listener's, even a render the listener starts, so a listener renders after the event,
- * `queueMicrotask`, to hand off). Each restored host then hears `ogygia:restored` (bubbles,
+ * An element `render` gets with `restored: true` is one ogygia puts back for Svelte: render its
+ * plan (its children inside `<slot>` wrappers, `og-shadow="key …"` naming its shadow sheets,
+ * optionally `og-keep="attr …"`), and carry every other `og-*` mark along wherever you move a node.
+ * Its plan may say how the restored root is handed to the component: `og-handoff="adopt"` (the
+ * default: the component keeps the server's tree) or `og-handoff="replace"` (the server's tree goes
+ * the first time the upgraded component writes into its root, for a component that renders next to
+ * whatever its root holds; what is added to the root while its own `ogygia:restored` event is
+ * dispatched is the listener's, even a render the listener starts, so a listener renders after the
+ * event, `queueMicrotask`, to hand off). Each restored host then hears `ogygia:restored` (bubbles,
  * composed, `detail: { host, root }`): its root holds the server's tree and sheets, its light DOM
  * and attributes are Svelte's again. Listen for it rather than hooking `attachShadow`: a host not
  * yet defined gets a declarative root (in browsers that can make one). The document's own hosts
@@ -69,8 +69,8 @@ export type {
  * region answer's or an incoming page's hosts once they are in the page, which may be after an
  * already defined host's component upgraded.
  *
- * Several rewrites run in the order they are listed, on one marking of the HTML: a later one sees an
- * earlier one's output. `.check(html, { kind, csr })` runs the whole round trip on one piece of
+ * Several rewrites run in the order they are listed, on one marking of the HTML: a later one sees
+ * an earlier one's output. `.check(html, { kind, csr })` runs the whole round trip on one piece of
  * markup, for a test.
  */
 export function rewrite(definition: ElementRewrite): Rewrite;

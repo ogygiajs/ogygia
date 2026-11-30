@@ -90,8 +90,8 @@ export type PageHookName = {
 }[keyof PageGlobals];
 
 /** The page hook `name`, or undefined while no bundle has set it. A page element is a property of
- *  the window too (its `id`, or the `name` of a form, img, embed or object): `<div id="__og_carry">`
- *  is never called. */
+ *  the window too (its `id`, or the `name` of a form, img, embed or object):
+ *  `<div id="__og_carry">` is never called. */
 export function page_hook<K extends PageHookName>(name: K): PageGlobals[K] | undefined {
 	const hook = (globalThis as PageGlobals)[name];
 	return typeof hook === 'function' ? hook : undefined;
@@ -99,8 +99,8 @@ export function page_hook<K extends PageHookName>(name: K): PageGlobals[K] | und
 
 /** The page datum `name`: the window's own property when `is` takes it for the datum, else
  *  undefined. A page element of that name (`<div id="__og_rendered">`) is a property of the window
- *  too: a browser keeps it on the prototype chain, some DOMs (happy-dom) make it an own property, and
- *  an assignment wins over it in both. Only an own value of the datum's shape counts. */
+ *  too: a browser keeps it on the prototype chain, some DOMs (happy-dom) make it an own property,
+ *  and an assignment wins over it in both. Only an own value of the datum's shape counts. */
 export function page_data<K extends keyof PageGlobals>(
 	name: K,
 	is: (value: unknown) => boolean
@@ -112,8 +112,9 @@ export function page_data<K extends keyof PageGlobals>(
 }
 
 /** What an answer or a page built while the page loads its restorer waits for: the window's own
- *  `__og_restore_ready` when it is a thenable, else undefined. Any thenable: another script may swap
- *  `window.Promise` after the restorer's promise was written, and it is no `instanceof` the new one. */
+ *  `__og_restore_ready` when it is a thenable, else undefined. Any thenable: another script may
+ *  swap `window.Promise` after the restorer's promise was written, and it is no `instanceof` the
+ *  new one. */
 export function restore_ready(): PromiseLike<void> | undefined {
 	return page_data(
 		'__og_restore_ready',
