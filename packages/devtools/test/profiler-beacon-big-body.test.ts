@@ -3,7 +3,7 @@
 // profiler never got the page's browser side. The send now goes by size and by whether the page is
 // still there.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { _restart_page_beacon, type PageBeacon } from '../src/profiler/beacon-standalone.ts';
+import { _restart_page_beacon, type PageBeacon } from '../src/profiler/amondin-standalone.ts';
 
 const g = globalThis as Record<string, unknown>;
 let beacons: number[];
@@ -16,7 +16,7 @@ beforeEach(() => {
 	visibility = 'visible';
 	g.document = {
 		querySelector: (s: string) =>
-			s.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/beacon' } : null,
+			s.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/amondin' } : null,
 		querySelectorAll: () => [],
 		addEventListener: () => {},
 		get visibilityState() {

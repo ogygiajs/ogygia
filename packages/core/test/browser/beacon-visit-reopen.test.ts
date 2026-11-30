@@ -1,12 +1,12 @@
-// THE VISIT AFTER A TAB SWITCH (devtools profiler/beacon.ts, #209), in a real browser: hiding the page sends
+// THE VISIT AFTER A TAB SWITCH (devtools profiler/amondin.ts, #209), in a real browser: hiding the page sends
 // the visit, but the visit is not over. Coming back to the tab, or a back/forward cache restore,
 // opens it again: what happens after (a navigation, a worse interaction, a shift) goes out with
 // the next hide.
 import { afterEach, beforeEach, expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
-import { _reset_beacon, beacon_nav } from '../../../devtools/src/profiler/beacon.ts';
-import { _restart_page_beacon } from '../../../devtools/src/profiler/beacon-standalone.ts';
+import { _reset_beacon, beacon_nav } from '../../../devtools/src/profiler/amondin.ts';
+import { _restart_page_beacon } from '../../../devtools/src/profiler/amondin-standalone.ts';
 import devtools_client from '../../../devtools/src/client.ts';
 import { scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
@@ -46,7 +46,7 @@ beforeEach(async () => {
 	_reset_beacon();
 	meta = document.createElement('meta');
 	meta.name = 'ogygia-profiler-beacon';
-	meta.content = '/__profiler/beacon';
+	meta.content = '/__profiler/amondin';
 	document.head.appendChild(meta);
 	_restart_page_beacon();
 	sent = [];
