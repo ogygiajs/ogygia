@@ -19,7 +19,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Server island**: a component marked `render: 'deferred'`. The page ships a fallback in its place, and the browser fetches its HTML from your server after the page loads. It ships no JavaScript. See [Server islands](/docs/regions/server-islands).
 - **Hole**: the spot a server island leaves in the page, filled when its HTML arrives. "Server island" names the component; "hole" names the gap it fills.
 - **Fallback** (`ogygiaFallback`): the snippet a server island shows until its HTML arrives. The component declares it in its props. See [Show a fallback](/docs/regions/server-islands#fallback).
-- **On-demand hole**: a server island marked `fetch: 'interaction'`. Nothing is fetched until the visitor hovers, focuses or touches it. See [Load on demand](/docs/regions/server-islands#on-demand).
+- **On-demand hole**: a server island marked `fetch: 'interaction'`. Nothing is fetched until the visitor hovers, focuses, touches or presses a key inside it. See [Load on demand](/docs/regions/server-islands#on-demand).
 - **Lake**: static server HTML inside an island, marked `wake: 'none'`. It ships no JavaScript though the island around it does. See [Lakes](/docs/regions/lakes).
 - **Live lake**: a lake marked `render: 'live'`, which fetches fresh HTML when the island around it mounts again. Not the same as a live region. See [Keep a lake fresh](/docs/regions/lakes#live).
 - **Held region**: a region as a value. The server picks a component and its props with `region()`, and the page renders it with `<Region of={…} />`. See [Held regions](/docs/regions/held-regions).

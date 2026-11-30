@@ -24,18 +24,18 @@ The repository measures it for ten app profiles on every pull request, and a cha
 - **Boot** is what every page of that profile downloads to start.
 - **Total** adds every chunk the runtime loads only when it needs it: the hydration code on the first island wake, the router's navigation code on the first prefetch or click, the replay code on the first `interaction` island, and the rest. It's the most the runtime can ever load on one page.
 
-| Profile          | What the app uses                                                    | Boot     | Total    |
-| ---------------- | -------------------------------------------------------------------- | -------- | -------- |
-| Static content   | `load` islands, `router: false`                                      | 20.08 KB | 38.27 KB |
-| Interactive      | `interaction` islands, `router: false`                               | 20.08 KB | 38.27 KB |
-| Context          | `load` islands sharing context, `router: false`                      | 20.07 KB | 38.56 KB |
-| Forms            | `load` islands and form actions, `router: false`                     | 20.64 KB | 38.70 KB |
-| Rewrite          | `load` islands with [`@ogygia/rewrite`](/docs/app/server-transforms) | 21.02 KB | 44.19 KB |
-| SPA router       | `load` islands with the router on (the default)                      | 25.37 KB | 46.86 KB |
-| Frozen regions   | [lakes](/docs/regions/lakes)                                         | 26.59 KB | 43.98 KB |
-| Deferred regions | [server islands](/docs/regions/server-islands)                       | 29.25 KB | 46.83 KB |
-| Live regions     | [live regions](/docs/regions/live-regions)                           | 29.94 KB | 48.58 KB |
-| Everything       | every feature, the profiler's beacon and a client plugin             | 35.67 KB | 58.59 KB |
+| Profile          | What the app uses                                                                     | Boot     | Total    |
+| ---------------- | ------------------------------------------------------------------------------------- | -------- | -------- |
+| Static content   | `load` islands, `router: false`                                                       | 20.08 KB | 38.27 KB |
+| Interactive      | `interaction` islands, `router: false`                                                | 20.08 KB | 38.27 KB |
+| Context          | `load` islands sharing context, `router: false`                                       | 20.07 KB | 38.56 KB |
+| Forms            | `load` islands and form actions, `router: false`                                      | 20.64 KB | 38.70 KB |
+| Rewrite          | `load` islands with [`@ogygia/rewrite`](/docs/app/server-transforms), `router: false` | 21.02 KB | 44.19 KB |
+| SPA router       | `load` islands with the router on (the default)                                       | 25.37 KB | 46.86 KB |
+| Frozen regions   | [lakes](/docs/regions/lakes), `router: false`                                         | 26.59 KB | 43.98 KB |
+| Deferred regions | [server islands](/docs/regions/server-islands), `router: false`                       | 29.25 KB | 46.83 KB |
+| Live regions     | [live regions](/docs/regions/live-regions), `router: false`                           | 29.94 KB | 48.58 KB |
+| Everything       | every feature, the profiler's beacon and a client plugin                              | 35.67 KB | 58.59 KB |
 
 Each island adds its own chunk, the code of its component and what it imports, and it loads only when the island wakes. The same component with the same schedule is one chunk however many times the page places it. Server islands and lakes add no component code at all.
 
