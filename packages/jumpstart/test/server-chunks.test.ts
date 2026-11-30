@@ -11,10 +11,45 @@ const seam = (hosts: Record<string, string[]>) => ({
 	hosts: () => new Map(Object.entries(hosts).map(([h, ids]) => [h, new Set(ids)]))
 });
 
-type Hook = (name: string, config: object, env: ConfigEnv) => unknown;
-const configEnvironment = (p: Plugin) => p.configEnvironment as unknown as Hook;
+type Hook = (
+	this: { meta: { rolldownVersion: string } },
+	name: string,
+	config: object,
+	env: ConfigEnv
+) => unknown;
+/** The plugin's `configEnvironment` for the environment `name`, on Rolldown `rolldown`. */
+const configure = (p: Plugin, name: string, env: ConfigEnv, rolldown = '1.3.4') =>
+	(p.configEnvironment as unknown as Hook).call(
+		{ meta: { rolldownVersion: rolldown } },
+		name,
+		{},
+		env
+	);
 const BUILD: ConfigEnv = { command: 'build', mode: 'production' };
 const SERVE: ConfigEnv = { command: 'serve', mode: 'development' };
+type Shaped = {
+	resolve: object;
+	build: {
+		rolldownOptions: {
+			output: {
+				codeSplitting: { groups: { name: unknown; priority: number }[] };
+				strictExecutionOrder?: boolean;
+			};
+		};
+	};
+};
+
+/** The lines a build of `p` on Rolldown `rolldown` warns, from its hooks as Vite calls them. */
+function warned(p: Plugin, rolldown: string): string[] {
+	const lines: string[] = [];
+	const logger = { info: () => {}, warn: (line: string) => lines.push(line) };
+	const hook = <T>(h: unknown) => h as (this: T, ...args: unknown[]) => unknown;
+	hook(p.configResolved).call(null, { root: app_root(), logger });
+	configure(p, 'ssr', BUILD, rolldown);
+	const environment = { name: 'ssr', config: { resolve: { external: [] } } };
+	hook(p.generateBundle).call({ environment }, {}, {});
+	return lines;
+}
 
 const roots: string[] = [];
 afterEach(() => {
@@ -29,24 +64,14 @@ function app_root(): string {
 }
 
 describe('the server chunks', () => {
-	it('only the server environment of a build is shaped: the client build and dev get nothing', () => {
+	it('only the server environment of a build is shaped, each module run when it would run without jumpstart: the client build and dev get nothing', () => {
 		const p = new ServerChunks(new Options({ external: ['sharp'] })).plugin();
-		expect(configEnvironment(p)('client', {}, BUILD)).toBeUndefined();
-		expect(configEnvironment(p)('ssr', {}, SERVE)).toBeUndefined();
-		const ssr = configEnvironment(p)('ssr', {}, BUILD) as {
-			resolve: object;
-			build: {
-				rolldownOptions: {
-					output: {
-						codeSplitting: { groups: { name: unknown; priority: number }[] };
-						strictExecutionOrder?: boolean;
-					};
-				};
-			};
-		};
+		expect(configure(p, 'client', BUILD)).toBeUndefined();
+		expect(configure(p, 'ssr', SERVE)).toBeUndefined();
+		const ssr = configure(p, 'ssr', BUILD) as Shaped;
 		expect(ssr.resolve).toEqual({ noExternal: true, external: ['sharp'] });
 		const output = ssr.build.rolldownOptions.output;
-		expect(output.strictExecutionOrder).toBeUndefined();
+		expect(output.strictExecutionOrder).toBe(true);
 		expect(
 			output.codeSplitting.groups.map((g) => [
 				typeof g.name === 'string' ? g.name : 'by module',
@@ -54,10 +79,27 @@ describe('the server chunks', () => {
 			])
 		).toEqual([
 			[SERVER_CHUNK, 3],
-			['by module', 3],
 			['shared', 2],
 			['by module', 1]
 		]);
+	});
+
+	it('keeps when each module runs on Rolldown 1.3.3 or later, and on an older one says, in one coded line, that every bundled dependency runs at server start', () => {
+		const strict = (rolldown: string) => {
+			const p = new ServerChunks(new Options()).plugin();
+			const output = (configure(p, 'ssr', BUILD, rolldown) as Shaped).build.rolldownOptions.output;
+			return output.strictExecutionOrder === true;
+		};
+		for (const newer of ['1.3.3', '1.3.4', '1.10.0', '2.0.0', '2.0.0-beta.1'])
+			expect(strict(newer), newer).toBe(true);
+		for (const older of ['1.3.2', '1.2.16', '1.0.0', '1.3.3-canary.4', 'unknown'])
+			expect(strict(older), older).toBe(false);
+		const old = warned(new ServerChunks(new Options()).plugin(), '1.2.16');
+		expect(old.filter((l) => l.includes('jumpstart_run_order'))).toEqual([
+			expect.stringContaining('Rolldown 1.2.16')
+		]);
+		const now = warned(new ServerChunks(new Options()).plugin(), '1.3.4');
+		expect(now.filter((l) => l.includes('jumpstart_run_order'))).toEqual([]);
 	});
 
 	it('a dependency goes in the framework chunk, unless a region is built from it', () => {
@@ -65,7 +107,9 @@ describe('the server chunks', () => {
 		const chunks = new ServerChunks(new Options());
 		chunks.root(root);
 		chunks.attach(
-			seam({ '/x/node_modules/blocks/registry.js': ['/x/node_modules/blocks/A.svelte'] })
+			seam({
+				'/x/node_modules/blocks/registry.js': ['/x/node_modules/blocks/A.svelte']
+			})
 		);
 		const entry = '/x/node_modules/kit/server/index.js';
 		const imports = [
@@ -96,7 +140,10 @@ describe('the server chunks', () => {
 				imports: ['node:fs', 'sharp', 'chunks/regions-registry.js'],
 				dynamicImports: ['pg/native']
 			},
-			'chunks/regions-registry.js': { type: 'chunk' as const, imports: ['chunks/server.js'] },
+			'chunks/regions-registry.js': {
+				type: 'chunk' as const,
+				imports: ['chunks/server.js']
+			},
 			'x.css': { type: 'asset' as const }
 		};
 		expect(Object.fromEntries(chunks.externals(bundle, ['pg']).found)).toEqual({
@@ -119,8 +166,14 @@ describe('the server chunks', () => {
 				isEntry: true,
 				importedIds: [`${root}/src/util.js`, `${root}/src/registry.ts`]
 			},
-			[`${root}/src/registry.ts`]: { isEntry: false, importedIds: [`${root}/src/A.svelte`] },
-			[`${root}/src/A.svelte`]: { isEntry: false, importedIds: [`${root}/src/util.js`] },
+			[`${root}/src/registry.ts`]: {
+				isEntry: false,
+				importedIds: [`${root}/src/A.svelte`]
+			},
+			[`${root}/src/A.svelte`]: {
+				isEntry: false,
+				importedIds: [`${root}/src/util.js`]
+			},
 			[`${root}/src/util.js`]: { isEntry: false, importedIds: [] }
 		};
 		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
@@ -134,7 +187,10 @@ describe('the server chunks', () => {
 		chunks.root(root);
 		const entry = '/x/node_modules/kit/server/index.js';
 		const info: Record<string, { isEntry: boolean; importedIds: string[] }> = {
-			[entry]: { isEntry: true, importedIds: ['/x/node_modules/kit/respond.js'] },
+			[entry]: {
+				isEntry: true,
+				importedIds: ['/x/node_modules/kit/respond.js']
+			},
 			'/x/node_modules/kit/respond.js': { isEntry: false, importedIds: [] },
 			[`${root}/src/routes/+page.svelte`]: {
 				isEntry: true,
@@ -158,7 +214,11 @@ describe('the server chunks', () => {
 		const dep = (n: string) => `/x/node_modules/lib/${n}.js`;
 		const info: Record<
 			string,
-			{ isEntry: boolean; importedIds: string[]; dynamicallyImportedIds?: string[] }
+			{
+				isEntry: boolean;
+				importedIds: string[];
+				dynamicallyImportedIds?: string[];
+			}
 		> = {
 			[page('a')]: { isEntry: true, importedIds: [dep('m'), dep('only-a')] },
 			[page('b')]: { isEntry: true, importedIds: [dep('m')] },
@@ -187,7 +247,11 @@ describe('the server chunks', () => {
 		const dep = (n: string) => `/x/node_modules/lib/${n}.js`;
 		const info: Record<string, { isEntry: boolean; importedIds: string[]; code: string }> = {
 			[page('p')]: { isEntry: true, importedIds: [dep('index')], code: '' },
-			[page('q')]: { isEntry: true, importedIds: [dep('render'), dep('x')], code: '' },
+			[page('q')]: {
+				isEntry: true,
+				importedIds: [dep('render'), dep('x')],
+				code: ''
+			},
 			[dep('index')]: {
 				isEntry: false,
 				importedIds: [dep('render'), dep('x'), dep('side')],
@@ -199,7 +263,11 @@ describe('the server chunks', () => {
 					/* end */
 				`
 			},
-			[dep('render')]: { isEntry: false, importedIds: [], code: 'export function render() {}\n' },
+			[dep('render')]: {
+				isEntry: false,
+				importedIds: [],
+				code: 'export function render() {}\n'
+			},
 			[dep('x')]: {
 				isEntry: false,
 				importedIds: [dep('y')],
@@ -208,7 +276,11 @@ describe('the server chunks', () => {
 					export { y } from './y.js';
 				`
 			},
-			[dep('y')]: { isEntry: false, importedIds: [], code: 'export const y = 2;\n' },
+			[dep('y')]: {
+				isEntry: false,
+				importedIds: [],
+				code: 'export const y = 2;\n'
+			},
 			[dep('side')]: { isEntry: false, importedIds: [], code: '' }
 		};
 		const ids = Object.keys(info);
@@ -238,7 +310,11 @@ describe('the server chunks', () => {
 		};
 		chunks.graph(
 			Object.keys(code),
-			(id) => ({ isEntry: id.includes('+page'), importedIds: [], code: code[id] ?? null }),
+			(id) => ({
+				isEntry: id.includes('+page'),
+				importedIds: [],
+				code: code[id] ?? null
+			}),
 			null
 		);
 		const line = chunks.beside();
@@ -247,7 +323,11 @@ describe('the server chunks', () => {
 		expect(line).toContain(': @s/cjs, plus, reads');
 		chunks.graph(
 			['/x/node_modules/kit/server.js'],
-			() => ({ isEntry: true, importedIds: [], code: code['/x/node_modules/kit/server.js']! }),
+			() => ({
+				isEntry: true,
+				importedIds: [],
+				code: code['/x/node_modules/kit/server.js']!
+			}),
 			null
 		);
 		expect(chunks.beside(), 'its own location alone reads nothing').toBeNull();

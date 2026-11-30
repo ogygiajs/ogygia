@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { rolldown, type OutputOptions, type Plugin } from 'rolldown';
+import { VERSION, rolldown, type OutputOptions, type Plugin } from 'rolldown';
+import type { ConfigEnv } from 'vite';
 import { Options } from '../src/options.ts';
 import { ServerChunks } from '../src/server-chunks.ts';
 
@@ -19,6 +20,7 @@ interface Toy {
 
 const BARE_RE = /^[^./\0]/;
 const VIRTUAL_PREFIX = 'virtual:';
+const BUILD: ConfigEnv = { command: 'build', mode: 'production' };
 
 const roots: string[] = [];
 afterEach(() => {
@@ -33,7 +35,7 @@ function write(toy: Toy): string {
 		fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
 		fs.writeFileSync(path.join(root, file), code);
 		const pkg = /^node_modules\/([^/]+)\//.exec(file);
-		if (pkg)
+		if (pkg && !(`node_modules/${pkg[1]}/package.json` in toy.files))
 			fs.writeFileSync(
 				path.join(root, 'node_modules', pkg[1]!, 'package.json'),
 				JSON.stringify({ name: pkg[1], type: 'module', main: 'index.js' })
@@ -69,7 +71,12 @@ async function build(root: string, toy: Toy, jumpstart: boolean): Promise<string
 		const bundled = new Set(toy.bundled ?? []);
 		const external = (id: string) =>
 			BARE_RE.test(id) && !id.startsWith(VIRTUAL_PREFIX) && !bundled.has(id);
-		const b = await rolldown({ input, external, plugins: [virtual], logLevel: 'silent' });
+		const b = await rolldown({
+			input,
+			external,
+			plugins: [virtual],
+			logLevel: 'silent'
+		});
 		await b.write(output);
 		await b.close();
 		return out;
@@ -82,10 +89,18 @@ async function build(root: string, toy: Toy, jumpstart: boolean): Promise<string
 			chunks.graph(this.getModuleIds(), (id) => this.getModuleInfo(id), input.index ?? null);
 		}
 	};
-	const env = chunks.environment() as {
-		build: { rolldownOptions: { output: Pick<OutputOptions, 'codeSplitting'> } };
-	};
-	const b = await rolldown({ input, plugins: [virtual, shape], logLevel: 'silent' });
+	const configure = chunks.plugin().configEnvironment as unknown as (
+		this: { meta: { rolldownVersion: string } },
+		name: string,
+		config: object,
+		env: ConfigEnv
+	) => { build: { rolldownOptions: { output: OutputOptions } } };
+	const env = configure.call({ meta: { rolldownVersion: VERSION } }, 'ssr', {}, BUILD);
+	const b = await rolldown({
+		input,
+		plugins: [virtual, shape],
+		logLevel: 'silent'
+	});
 	await b.write({ ...output, ...env.build.rolldownOptions.output });
 	await b.close();
 	return out;
@@ -198,7 +213,12 @@ describe('when a module runs, with jumpstart and without', () => {
 					'node_modules/kit/index.js': log('kit'),
 					'node_modules/x-lib/index.js': `import 'virtual:env';\n${log('x-lib')}`
 				},
-				inputs: { index: 'src/index.js', u: 'src/u.js', v: 'src/v.js', w: 'src/w.js' },
+				inputs: {
+					index: 'src/index.js',
+					u: 'src/u.js',
+					v: 'src/v.js',
+					w: 'src/w.js'
+				},
 				bundled: ['x-lib']
 			},
 			['index.js', 'w.js', 'u.js', 'v.js']
@@ -210,5 +230,133 @@ describe('when a module runs, with jumpstart and without', () => {
 			'v.js: v'
 		]);
 		expect(on).toEqual(off);
+	});
+
+	it('a page runs a dependency and its own imports before the next dependency it lists, when other pages share them in other sets', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/p.js': `import 'a-lib'; import 'b-lib';\n${log('p')}`,
+					'src/q.js': `import 'b-lib'; import 'c-lib';\n${log('q')}`,
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/a-lib/index.js': `import 'c-lib';\nglobalThis.A = 1;\n${log('a-lib')}`,
+					'node_modules/b-lib/index.js': log('b-lib', " + ' A=' + globalThis.A"),
+					'node_modules/c-lib/index.js': log('c-lib')
+				},
+				inputs: { index: 'src/index.js', p: 'src/p.js', q: 'src/q.js' }
+			},
+			['index.js', 'p.js', 'q.js']
+		);
+		expect(off).toEqual(['index.js: kit, index', 'p.js: c-lib, a-lib, b-lib A=1, p', 'q.js: q']);
+		expect(on).toEqual(off);
+	});
+
+	it('a dependency runs its own imports in its order: a polyfill it lists first runs before a library other pages share', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/p.js': `import 'pkg';\n${log('p')}`,
+					'src/q.js': `import 'lib-y';\n${log('q')}`,
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/pkg/index.js': `import 'polyfill'; import 'lib-y';\n${log('pkg')}`,
+					'node_modules/polyfill/index.js': `globalThis.POLY = 'yes';\n${log('polyfill')}`,
+					'node_modules/lib-y/index.js': log('lib-y', " + ' POLY=' + globalThis.POLY")
+				},
+				inputs: { index: 'src/index.js', p: 'src/p.js', q: 'src/q.js' }
+			},
+			['index.js', 'p.js', 'q.js']
+		);
+		expect(off).toEqual([
+			'index.js: kit, index',
+			'p.js: polyfill, lib-y POLY=yes, pkg, p',
+			'q.js: q'
+		]);
+		expect(on).toEqual(off);
+	});
+
+	it('two dependencies that import each other run in the order of the side a page enters from', async () => {
+		const toy = {
+			files: {
+				'src/index.js': `import 'kit';\n${log('index')}`,
+				'src/p.js': `import 'cy-a';\n${log('p')}`,
+				'src/q.js': `import 'cy-b';\n${log('q')}`,
+				'node_modules/kit/index.js': log('kit'),
+				'node_modules/cy-a/index.js': `import 'cy-b';\n${log('cy-a')}`,
+				'node_modules/cy-b/index.js': `import 'cy-a';\n${log('cy-b')}`
+			},
+			inputs: { index: 'src/index.js', p: 'src/p.js', q: 'src/q.js' }
+		};
+		const [off_p, on_p] = await twin(toy, ['index.js', 'p.js', 'q.js']);
+		expect(off_p).toEqual(['index.js: kit, index', 'p.js: cy-b, cy-a, p', 'q.js: q']);
+		expect(on_p).toEqual(off_p);
+		const [off_q, on_q] = await twin(toy, ['index.js', 'q.js', 'p.js']);
+		expect(off_q).toEqual(['index.js: kit, index', 'q.js: cy-a, cy-b, q', 'p.js: p']);
+		expect(on_q).toEqual(off_q);
+	});
+
+	it('a CommonJS library that a module only re-exports runs when a page needs it, not when another page loads a wrapper that requires it later', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/p.js': `import { v } from 'barrel';\n${log('p', " + ' ' + v")}`,
+					'src/r.js': `import f from 'cjs-wrapper';\n${log('r', " + ' ' + typeof f")}`,
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/barrel/index.js': `export * from 'cjs-lib';\n`,
+					'node_modules/cjs-lib/package.json': '{"name":"cjs-lib","main":"index.js"}',
+					'node_modules/cjs-lib/index.js': `${log('cjs-lib')}exports.v = 'V';\n`,
+					'node_modules/cjs-wrapper/package.json': '{"name":"cjs-wrapper","main":"index.js"}',
+					'node_modules/cjs-wrapper/index.js': `${log('cjs-wrapper')}module.exports = () => require('cjs-lib');\n`
+				},
+				inputs: { index: 'src/index.js', p: 'src/p.js', r: 'src/r.js' }
+			},
+			['index.js', 'r.js', 'p.js']
+		);
+		expect(off).toEqual([
+			'index.js: kit, index',
+			'r.js: cjs-wrapper, r function',
+			'p.js: cjs-lib, p V'
+		]);
+		expect(on).toEqual(off);
+	});
+
+	it('a dependency a dynamically imported module shares with a route runs when the first of them loads, and a dependency of that route alone only with it', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/a.js': `import 'only-a'; import 'x';\n${log('a')}`,
+					'src/c.js': `${log('c')}await import('./d.js');\n`,
+					'src/d.js': `import 'x';\n${log('d')}`,
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/only-a/index.js': log('only-a'),
+					'node_modules/x/index.js': log('x')
+				},
+				inputs: { index: 'src/index.js', a: 'src/a.js', c: 'src/c.js' }
+			},
+			['index.js', 'c.js', 'a.js']
+		);
+		expect(off).toEqual(['index.js: kit, index', 'c.js: c, x, d', 'a.js: only-a, a']);
+		expect(on).toEqual(off);
+	});
+
+	it('the one difference: a dependency that awaits at its top level holds back the dependencies a page lists after it, which without jumpstart run while it waits', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/p.js': `import 'waits'; import 'after';\n${log('p')}`,
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/waits/index.js': `${log('waits: start')}await new Promise((r) => setTimeout(r, 5));\n${log('waits: end')}`,
+					'node_modules/after/index.js': log('after')
+				},
+				inputs: { index: 'src/index.js', p: 'src/p.js' }
+			},
+			['index.js', 'p.js']
+		);
+		expect(off).toEqual(['index.js: kit, index', 'p.js: waits: start, after, waits: end, p']);
+		expect(on).toEqual(['index.js: kit, index', 'p.js: waits: start, waits: end, after, p']);
 	});
 });
