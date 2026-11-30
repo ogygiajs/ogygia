@@ -52,11 +52,15 @@ const faces: Face[] = [
 		formats: ['woff2', 'woff']
 	},
 	{
-		source: '@fontsource-variable/instrument-sans/files/instrument-sans-latin-wght-normal.woff2',
+		source:
+			'@fontsource-variable/instrument-sans/files/instrument-sans-latin-standard-normal.woff2',
 		license: '@fontsource-variable/instrument-sans/LICENSE',
-		out: 'instrument-sans-latin-wght',
+		out: 'instrument-sans-latin',
 		formats: ['woff2'],
-		axes: { wght: { min: 400, max: 700, default: 400 } }
+		axes: {
+			wght: { min: 400, max: 700, default: 400 },
+			wdth: { min: 75, max: 100, default: 100 }
+		}
 	},
 	{
 		source: '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2',

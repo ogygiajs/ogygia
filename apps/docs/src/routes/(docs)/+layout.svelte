@@ -3,6 +3,7 @@
 	// preloaded, so the wordmark is the SAME serif on every page (an `optional` display face fell back
 	// to Georgia on some cold loads and not others) and the brand h1 swaps in early.
 	import geistSerifUrl from '$lib/fonts/geist-serif-latin.woff2?url';
+	import instrumentSansUrl from '$lib/fonts/instrument-sans-latin.woff2?url';
 	import fontsMonoUrl from '../../fonts-mono.css?url';
 	import '../../fonts.css';
 	import '../../app.css';
@@ -77,6 +78,13 @@
 
 <svelte:head>
 	<link rel="preload" href={geistSerifUrl} as="font" type="font/woff2" crossorigin="anonymous" />
+	<link
+		rel="preload"
+		href={instrumentSansUrl}
+		as="font"
+		type="font/woff2"
+		crossorigin="anonymous"
+	/>
 	{@html themeTag}
 	{@html monoTag}
 </svelte:head>

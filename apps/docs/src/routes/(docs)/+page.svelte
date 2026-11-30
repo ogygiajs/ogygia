@@ -1,9 +1,6 @@
 <script lang="ts">
-	import Contours from '$lib/Contours.svelte';
 	import { Region } from 'ogygia';
 	import {
-		heroCode,
-		heroCodeHtml,
 		loadCode,
 		visibleCode,
 		lakeCode,
@@ -18,12 +15,13 @@
 		dimensionsCode,
 		composeCode
 	} from '$lib/code/snippets';
-	// The hero demo hydrates on load; the showcase islands below each hydrate on the exact schedule
-	// their code shows, so `/` is itself a live demo of the library.
-	import HeroDemo from '$lib/demos/HeroDemo.svelte' with { wake: 'load' };
 	import PageHead from '$lib/PageHead.svelte';
 	import SiteFooter from '$lib/SiteFooter.svelte';
 	import ShowcaseCard from '$lib/ShowcaseCard.svelte';
+	import Island from '$lib/sea/Island.svelte';
+	import kelp from '$lib/sea/kelp-380.webp?url';
+	import reef1440 from '$lib/sea/reef-1440.webp?url';
+	import reef2880 from '$lib/sea/reef-2880.webp?url';
 	// Each showcase demo IS a real island using the strategy it documents.
 	import Counter from '$lib/demos/Counter.svelte' with { wake: 'load' };
 	import IdleClock from '$lib/demos/IdleClock.svelte' with { wake: 'idle' };
@@ -40,6 +38,7 @@
 	import ContentPeek from '$lib/demos/ContentPeek.svelte' with { wake: 'visible' };
 	import { Cart } from '$lib/demos/cart-store.svelte.js';
 	import '$lib/styles/widget.css';
+	import '$lib/styles/sea.css';
 
 	// One instance, handed to both islands below.
 	const cart = new Cart();
@@ -50,1039 +49,433 @@
 	description="SSR islands for SvelteKit. Your pages ship as HTML, and only the components you mark get JavaScript. Server islands, lakes, held regions and content collections all work the same way, as regions."
 />
 
-<div id="top"></div>
-
-<header class="hero">
-	<Contours class="hero-contours" />
-	<div class="shell hero-grid">
-		<div class="hero-copy">
-			<h1>ogygia</h1>
-			<p class="hero-tagline">
-				SSR islands for SvelteKit
-				<span class="hero-say" aria-label="pronounced oh-jee-jee-ya">oh-jee-jee-ya</span>
+<div class="sea-home">
+	<header class="sky">
+		<div class="col">
+			<p class="label">
+				<span>SSR islands for SvelteKit</span>
+				<span aria-label="pronounced oh-jee-jee-ya">oh-jee-jee-ya</span>
 			</p>
-			<p>
+			<h1>ogygia</h1>
+			<p class="lede">
 				Most of a page never needs JavaScript, so with ogygia it doesn't get any. You mark the few
 				components that should be interactive, and only those wake up in the browser, when you want
 				them to. The rest stays plain HTML, and SvelteKit's own client never loads.
 			</p>
-			<div class="btn-row">
-				<a class="btn btn--primary" href="/docs/start/overview">Getting started</a>
-				<a class="btn btn--ghost" href="/docs/start/install">Install</a>
-				<a
-					class="btn btn--ghost"
-					href="https://github.com/ogygiajs/ogygia"
-					target="_blank"
-					rel="noreferrer">GitHub</a
+			<div class="btns">
+				<a class="btn btn--main" href="/docs/start/overview">Get started →</a>
+				<a class="btn" href="/docs/start/install">Install</a>
+				<a class="btn" href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer"
+					>GitHub ↗</a
 				>
 			</div>
 		</div>
-		<div class="hero-demo">
-			<HeroDemo code={heroCodeHtml} />
-		</div>
-	</div>
-</header>
+		<Island />
+	</header>
 
-<section class="shell story" aria-labelledby="story">
-	<div class="story-intro">
-		<span class="story-kicker">How it works</span>
-		<h2 id="story">Start with one button</h2>
-		<p>
-			Every demo below is live, right here on this page. It starts with a single button, then adds
-			one idea at a time until you have a whole site.
-		</p>
-	</div>
+	<div class="shallow">
+		<section class="col part" aria-labelledby="story">
+			<p class="depth">0 m · the waterline</p>
+			<h2 id="story">Start with one button</h2>
+			<p>
+				Every demo below is live, right here on this page. It starts with a single button, then adds
+				one idea at a time until you have a whole site.
+			</p>
+		</section>
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">01</span>
+		<section class="col beat">
+			<p class="depth">2 m · client island</p>
 			<h3>Mark one import</h3>
 			<p>
 				Add <code>wake: 'load'</code> to an import, and that component wakes up in the browser. The page
 				around it stays HTML. Flip the JS switch off and only the counter stops working.
 			</p>
-		</div>
-		<ShowcaseCard title="Client island" tag="wake: 'load'" code={loadCode}>
-			{#snippet demo()}
-				<Counter start={10} label="Load island" />
-			{/snippet}
-			{#snippet frozen()}
-				<FrozenCounter start={10} note="Static HTML, JavaScript is off" />
-			{/snippet}
-		</ShowcaseCard>
-	</div>
+			<ShowcaseCard title="Client island" tag="wake: 'load'" code={loadCode}>
+				{#snippet demo()}
+					<Counter start={10} label="Load island" />
+				{/snippet}
+				{#snippet frozen()}
+					<FrozenCounter start={10} note="Static HTML, JavaScript is off" />
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">02</span>
+		<section class="col beat">
+			<p class="depth">5 m · schedules</p>
 			<h3>Then pick when it wakes</h3>
 			<p>
 				<code>load</code> is only one choice. There's also <code>idle</code>, <code>visible</code>
 				and any media query, and each component waits for its own moment. So a page that's mostly text
 				stays cheap, because nothing loads before it's needed.
 			</p>
-		</div>
-		<ShowcaseCard
-			title="Schedules"
-			tag="idle · visible · media · interaction"
-			marker="each wakes on its own trigger"
-			code={visibleCode}
-			stack
-		>
-			{#snippet demo()}
-				<div class="beat-tiles">
-					<IdleClock />
-					<VisibleWidget />
-					<MediaWidget />
-					<InteractionWidget />
-				</div>
-			{/snippet}
-		</ShowcaseCard>
-	</div>
+			<ShowcaseCard
+				title="Schedules"
+				tag="idle · visible · media · interaction"
+				marker="each wakes on its own trigger"
+				code={visibleCode}
+				stack
+			>
+				{#snippet demo()}
+					<div class="tiles">
+						<IdleClock />
+						<VisibleWidget />
+						<MediaWidget />
+						<InteractionWidget />
+					</div>
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">03</span>
+		<section class="col beat">
+			<p class="depth">9 m · lake</p>
 			<h3>Some parts never need to wake</h3>
 			<p>
 				If a component renders once and never changes, mark it <code>wake: 'none'</code>. The server
 				still renders it, but none of its code goes to the browser. We call that a
 				<strong>lake</strong>.
 			</p>
-		</div>
-		<ShowcaseCard title="Lake" tag="wake: 'none'" marker="frozen · 0 KB JS" code={lakeCode}>
-			{#snippet demo()}
-				<FrozenCounter start={42} note="SSR HTML, no client JS" />
-			{/snippet}
-		</ShowcaseCard>
+			<ShowcaseCard title="Lake" tag="wake: 'none'" marker="frozen · 0 KB JS" code={lakeCode}>
+				{#snippet demo()}
+					<FrozenCounter start={42} note="SSR HTML, no client JS" />
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 	</div>
 
-	<p class="story-turn">
-		That's everything the browser does. The rest of the story is the server's.
-	</p>
+	<div class="deep">
+		<img class="kelp kelp--r" src={kelp} alt="" loading="lazy" decoding="async" />
+		<img class="kelp kelp--l" src={kelp} alt="" loading="lazy" decoding="async" />
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">04</span>
+		<section class="col turn">
+			<p class="depth">12 m · going under</p>
+			<p class="turn-line">
+				That's everything the browser does. The rest of the story is the server's.
+			</p>
+		</section>
+
+		<section class="col beat">
+			<p class="depth">20 m · server island</p>
 			<h3>Let the server fill a gap</h3>
 			<p>
 				<code>render: 'deferred'</code> makes a server island. The page shows up first, then the island
 				fetches its own HTML, made fresh for each visitor. It ships no code to the browser.
 			</p>
-		</div>
-		<ShowcaseCard
-			title="Server island"
-			tag="render: 'deferred'"
-			marker="server HTML, fetched late"
-			code={serverCode}
-		>
-			{#snippet demo()}
-				<ServerGreeting salutation="Aloha">
-					{#snippet ogygiaFallback()}
-						<p class="widget-meta">fetching…</p>
-					{/snippet}
-				</ServerGreeting>
-			{/snippet}
-		</ShowcaseCard>
-	</div>
+			<ShowcaseCard
+				title="Server island"
+				tag="render: 'deferred'"
+				marker="server HTML, fetched late"
+				code={serverCode}
+			>
+				{#snippet demo()}
+					<ServerGreeting salutation="Aloha">
+						{#snippet ogygiaFallback()}
+							<p class="widget-meta">fetching…</p>
+						{/snippet}
+					</ServerGreeting>
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">05</span>
+		<section class="col beat">
+			<p class="depth">34 m · held region</p>
 			<h3>Let the server pick the component</h3>
 			<p>
 				A <strong>held region</strong> goes one step further. The server decides <em>which</em>
 				component to show, signs the HTML and sends it over. The browser just paints it, and never has
 				to import any of the options.
 			</p>
-		</div>
-		<ShowcaseCard
-			title="Held region"
-			tag="server picks the UI"
-			marker="server chooses the component"
-			code={fragmentCode}
-			stack
-		>
-			{#snippet demo()}
-				<PartialSearch />
-			{/snippet}
-		</ShowcaseCard>
-	</div>
+			<ShowcaseCard
+				title="Held region"
+				tag="server picks the UI"
+				marker="server chooses the component"
+				code={fragmentCode}
+				stack
+			>
+				{#snippet demo()}
+					<PartialSearch />
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">06</span>
+		<section class="col beat">
+			<p class="depth">48 m · live region</p>
 			<h3>Keep it up to date</h3>
 			<p>
 				With <code>query.live</code>, the server sends fresh HTML every time it renders again, and
 				the region updates in place. We call that a <strong>morph</strong>. You don't write any
 				fetching or polling code.
 			</p>
-		</div>
-		<ShowcaseCard
-			title="Live region"
-			tag="query.live"
-			marker="server pushes HTML · morphs in place"
-			code={livePartialCode}
-			stack
-		>
-			{#snippet demo()}
-				<LivePartialDemo />
-			{/snippet}
-		</ShowcaseCard>
-	</div>
+			<ShowcaseCard
+				title="Live region"
+				tag="query.live"
+				marker="server pushes HTML · morphs in place"
+				code={livePartialCode}
+				stack
+			>
+				{#snippet demo()}
+					<LivePartialDemo />
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 
-	<p class="story-turn">
-		So far, every region has worked alone. But two of them can share state too.
-	</p>
+		<section class="col turn">
+			<p class="depth">55 m</p>
+			<p class="turn-line">
+				So far, every region has worked alone. But two of them can share state too.
+			</p>
+		</section>
 
-	<div class="beat">
-		<div class="beat-head">
-			<span class="beat-num">07</span>
+		<section class="col beat">
+			<p class="depth">60 m · shared object</p>
 			<h3>Share one object between islands</h3>
 			<p>
 				These are two separate islands, each with its own bundle, and both get the same live object
 				as a prop. The button changes it and the counter shows it. You don't need a store or an
 				event bus for this.
 			</p>
-		</div>
-		<ShowcaseCard
-			title="Shared object"
-			tag="static [ogygia.wire]"
-			marker="one live object · two islands"
-			offMarker="server HTML · 0 KB JS"
-			code={sharedObjectCode}
-			stack
-		>
-			{#snippet demo()}
-				<div class="showcase-pair">
-					<SharedCount {cart} />
-					<SharedAdd {cart} />
-				</div>
-			{/snippet}
-			{#snippet frozen()}
-				<div class="showcase-pair">
-					<div class="widget" data-shared-count>
-						<span class="widget-label">Count island</span>
-						<div class="widget-row">
-							<span class="widget-value">0</span>
-							<span class="widget-meta">items in the shared cart</span>
+			<ShowcaseCard
+				title="Shared object"
+				tag="static [ogygia.wire]"
+				marker="one live object · two islands"
+				offMarker="server HTML · 0 KB JS"
+				code={sharedObjectCode}
+				stack
+			>
+				{#snippet demo()}
+					<div class="pair">
+						<SharedCount {cart} />
+						<SharedAdd {cart} />
+					</div>
+				{/snippet}
+				{#snippet frozen()}
+					<div class="pair">
+						<div class="widget" data-shared-count>
+							<span class="widget-label">Count island</span>
+							<div class="widget-row">
+								<span class="widget-value">0</span>
+								<span class="widget-meta">items in the shared cart</span>
+							</div>
+						</div>
+						<div class="widget" data-shared-add>
+							<span class="widget-label">Add island</span>
+							<div class="widget-row">
+								<button type="button" disabled>Add to cart</button>
+							</div>
+							<p class="widget-meta">separate bundle from the count</p>
 						</div>
 					</div>
-					<div class="widget" data-shared-add>
-						<span class="widget-label">Add island</span>
-						<div class="widget-row">
-							<button type="button" disabled>Add to cart</button>
-						</div>
-						<p class="widget-meta">separate bundle from the count</p>
-					</div>
-				</div>
-			{/snippet}
-		</ShowcaseCard>
-	</div>
-</section>
+				{/snippet}
+			</ShowcaseCard>
+		</section>
 
-<section class="shell content-story" aria-labelledby="content-story">
-	<div class="content-head">
-		<span class="story-kicker">Content</span>
-		<h2 id="content-story">Your writing works the same way</h2>
-		<p>
-			Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You query
-			it like any other remote function, and the text itself never ships to the browser. Whatever
-			you render from it is a region, so it wakes on the same schedules as everything else. These
-			docs are built this way.
-		</p>
-	</div>
-
-	<div class="content-showcase">
-		<ShowcaseCard
-			title="Content collection"
-			tag="@ogygia/content"
-			marker="live over the wire · no bodies shipped"
-			code={contentCollectionCode}
-			stack
-		>
-			{#snippet demo()}
-				<ContentPeek />
-			{/snippet}
-		</ShowcaseCard>
-	</div>
-
-	<p class="content-lead">
-		You write one <code>content()</code> definition, and the source decides where the data comes from.
-	</p>
-
-	<div class="content-beats">
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">01</span>
-				<span class="content-eyebrow">Markdown &amp; islands</span>
-				<h3>Markdown with live components in it</h3>
+		<section class="col part" aria-labelledby="content-story">
+			<p class="depth">80 m · content</p>
+			<h2 id="content-story">Your writing works the same way</h2>
+			<p>
+				Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You
+				query it like any other remote function, and the text itself never ships to the browser.
+				Whatever you render from it is a region, so it wakes on the same schedules as everything
+				else. These docs are built this way.
+			</p>
+			<ShowcaseCard
+				title="Content collection"
+				tag="@ogygia/content"
+				marker="live over the wire · no bodies shipped"
+				code={contentCollectionCode}
+				stack
+			>
+				{#snippet demo()}
+					<ContentPeek />
+				{/snippet}
+			</ShowcaseCard>
+			<p>
+				You write one <code>content()</code> definition, and the source decides where the data comes from.
+			</p>
+			<div class="snippets">
+				<figure>
+					<figcaption>
+						<span>Markdown &amp; islands</span>Markdown with live components in it
+					</figcaption>
+					<div class="demo-code"><Region of={contentMarkdownCode} /></div>
+					<a href="/docs/content/collections">Markdown &amp; Shiki →</a>
+				</figure>
+				<figure>
+					<figcaption><span>Typed data</span>JSON through the same API</figcaption>
+					<div class="demo-code"><Region of={contentJsonCode} /></div>
+					<a href="/docs/content/collections">Collections →</a>
+				</figure>
+				<figure>
+					<figcaption><span>Any source, even live</span>A CMS, an API, or a live feed</figcaption>
+					<div class="demo-code"><Region of={contentCustomCode} /></div>
+					<a href="/docs/content/blocks">Blocks &amp; custom sources →</a>
+				</figure>
 			</div>
-			<figure class="content-code">
-				<div class="demo-code"><Region of={contentMarkdownCode} /></div>
-				<a class="content-code-link" href="/docs/content/collections">Markdown &amp; Shiki →</a>
-			</figure>
-		</div>
+		</section>
 
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">02</span>
-				<span class="content-eyebrow">Typed data</span>
-				<h3>JSON through the same API</h3>
-			</div>
-			<figure class="content-code">
-				<div class="demo-code"><Region of={contentJsonCode} /></div>
-				<a class="content-code-link" href="/docs/content/collections">Collections →</a>
-			</figure>
-		</div>
-
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">03</span>
-				<span class="content-eyebrow">Any source, even live</span>
-				<h3>A CMS, an API, or a live feed</h3>
-			</div>
-			<figure class="content-code">
-				<div class="demo-code"><Region of={contentCustomCode} /></div>
-				<a class="content-code-link" href="/docs/content/blocks">Blocks &amp; custom sources →</a>
-			</figure>
-		</div>
-	</div>
-</section>
-
-<section class="live-shell" aria-labelledby="live-shell-h">
-	<div class="shell">
-		<div class="content-head live-shell-head">
-			<span class="story-kicker">Site kit</span>
+		<section class="col part" aria-labelledby="live-shell-h">
+			<p class="depth">110 m · site kit</p>
 			<h2 id="live-shell-h">Put it together and you have a site</h2>
 			<p>
 				Give <code>site()</code> a collection and <code>DocsShell</code> builds the rest: the nav
 				from your file names, previous and next links, full-text search, versions and translations,
-				<code>sitemap.xml</code>
-				and <code>llms.txt</code>. The frame below is live. Search it (press <kbd>/</kbd>), switch
-				the version or the language, or restyle it. This whole site runs on the same thing.
+				<code>sitemap.xml</code> and <code>llms.txt</code>. The frame below is live. Search it
+				(press
+				<kbd>/</kbd>), switch the version or the language, or restyle it. This whole site runs on
+				the same thing.
 			</p>
-		</div>
-	</div>
+			<figure class="frame">
+				<div class="frame-bar">
+					<span>ogygia playground · DocsShell</span>
+					<a href="/playground/getting-started/installation" target="_blank" rel="noreferrer"
+						>Open in full ↗</a
+					>
+				</div>
+				<iframe
+					src="/playground/getting-started/installation"
+					title="ogygia playground, DocsShell running live"
+					loading="lazy"
+				></iframe>
+			</figure>
+		</section>
 
-	<figure class="live-frame">
-		<div class="live-frame-bar">
-			<span class="live-frame-dots"><i></i><i></i><i></i></span>
-			<span class="live-frame-url">ogygia playground · DocsShell</span>
-			<a
-				class="live-frame-open"
-				href="/playground/getting-started/installation"
-				target="_blank"
-				rel="noreferrer">Open in full ↗</a
-			>
-		</div>
-		<iframe
-			class="live-frame-view"
-			src="/playground/getting-started/installation"
-			title="ogygia playground — DocsShell running live"
-			loading="lazy"
-		></iframe>
-	</figure>
-</section>
-
-<section class="shell content-story" aria-labelledby="blocks-story">
-	<div class="content-head">
-		<span class="story-kicker">Your own shell</span>
-		<h2 id="blocks-story">Or build your own from the parts</h2>
-		<p>
-			<code>DocsShell</code> is just one way to put the public parts together. You can keep it and
-			swap out a single region, or start from <code>Frame</code> and build your own shell. Versions
-			and translations come from one small primitive too, called <code>dimensions</code>.
-		</p>
-	</div>
-
-	<div class="content-beats">
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">01</span>
-				<span class="content-eyebrow">Dimensions</span>
-				<h3>Versions and languages, from one primitive</h3>
-				<p>
-					Remember the V2 and EN switchers you just tried? You declare the axes and return one
-					outline for each combination. The URLs, the switchers and the fallback for pages that
-					aren't translated yet all come with it.
+		<section class="col part" aria-labelledby="blocks-story">
+			<p class="depth">140 m · your own shell</p>
+			<h2 id="blocks-story">Or build your own from the parts</h2>
+			<p>
+				<code>DocsShell</code> is just one way to put the public parts together. You can keep it and
+				swap out a single region, or start from <code>Frame</code> and build your own shell.
+				Versions and translations come from one small primitive too, called <code>dimensions</code>.
+			</p>
+			<div class="snippets">
+				<figure>
+					<figcaption><span>Dimensions</span>Versions and languages, from one primitive</figcaption>
+					<p>
+						Remember the V2 and EN switchers you just tried? You declare the axes and return one
+						outline for each combination. The URLs, the switchers and the fallback for pages that
+						aren't translated yet all come with it.
+					</p>
+					<div class="demo-code"><Region of={dimensionsCode} /></div>
 					<a href="/docs/content/sites/dimensions">Dimensions →</a>
-				</p>
-			</div>
-			<figure class="content-code">
-				<div class="demo-code"><Region of={dimensionsCode} /></div>
-			</figure>
-		</div>
-
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">02</span>
-				<span class="content-eyebrow">Composition</span>
-				<h3>Swap a region, or the whole shell</h3>
-				<p>
-					Every region of the shell is a snippet prop. Leave it out to get the built-in one, pass a
-					snippet to replace it, or pass <code>null</code> to remove it. And if you'd rather start
-					from nothing, <code>Frame</code> is the same shell with none of the choices made.
+				</figure>
+				<figure>
+					<figcaption><span>Composition</span>Swap a region, or the whole shell</figcaption>
+					<p>
+						Every region of the shell is a snippet prop. Leave it out to get the built-in one, pass
+						a snippet to replace it, or pass <code>null</code> to remove it. And if you'd rather
+						start from nothing, <code>Frame</code> is the same shell with none of the choices made.
+					</p>
+					<div class="demo-code"><Region of={composeCode} /></div>
 					<a href="/docs/content/sites/shell">Shells →</a>
-				</p>
-			</div>
-			<figure class="content-code">
-				<div class="demo-code"><Region of={composeCode} /></div>
-			</figure>
-		</div>
-
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">03</span>
-				<span class="content-eyebrow">The bricks</span>
-				<h3>Every part imports on its own</h3>
-				<p>
-					<code>Sidebar</code>, <code>OnThisPage</code>, <code>Search</code>, <code>Switcher</code>,
-					<code>Pager</code>, <code>ThemeToggle</code>, <code>Doc</code>, <code>TabGroup</code>. You
-					only pay for the ones you import, and their CSS ships only when you do.
+				</figure>
+				<figure>
+					<figcaption><span>The bricks</span>Every part imports on its own</figcaption>
+					<p>
+						<code>Sidebar</code>, <code>OnThisPage</code>, <code>Search</code>,
+						<code>Switcher</code>, <code>Pager</code>, <code>ThemeToggle</code>, <code>Doc</code>,
+						<code>TabGroup</code>. You only pay for the ones you import, and their CSS ships only
+						when you do.
+					</p>
 					<a href="/docs/content/sites/shell">Components →</a>
-				</p>
+				</figure>
 			</div>
-		</div>
-	</div>
+			<p>
+				To try it, run <code>npx ogygia site init</code>. It gives you everything, and you delete
+				what you don't need.
+			</p>
+		</section>
 
-	<p class="content-lead">
-		To try it, run <code>npx ogygia site init</code>. It gives you everything, and you delete what
-		you don't need.
-	</p>
-</section>
+		<section class="col part" aria-labelledby="applayer">
+			<p class="depth">170 m · the app layer</p>
+			<h2 id="applayer">And it still feels like an app</h2>
+			<p>
+				All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders the
+				shell, fetches the server islands in one batch, and moves between pages like a single-page
+				app, without any extra client code from you.
+			</p>
+			<ol class="notes">
+				<li>
+					<h3>Serve the shell from the CDN</h3>
+					<p>
+						With partial prerendering, the shell is a static file on the CDN, and the server islands
+						are fetched fresh for each visitor. There's a demo where you reload one page and it
+						shows two different times.
+						<a href="/docs/app/spa-router#ppr">Partial prerendering →</a>
+					</p>
+				</li>
+				<li>
+					<h3>One request per navigation</h3>
+					<p>
+						When you move to a new page, the SPA router fetches all of its server islands in one
+						request. Each one arrives as soon as it's ready, and none of them waits on another.
+						<a href="/docs/app/spa-router#single-flight">Single-flight navigation →</a>
+					</p>
+				</li>
+				<li>
+					<h3>Change data and repaint in one trip</h3>
+					<p>
+						A command sends back the updated region in the same response, so the region on the page
+						updates without a second fetch.
+						<a href="/docs/regions/held-regions">Single-flight →</a>
+					</p>
+				</li>
+				<li>
+					<h3>Prerender the next page on hover</h3>
+					<p>
+						While you hover a link, the browser's Speculation Rules load the next page in a hidden
+						tab, so the click feels instant.
+						<a href="/docs/app/spa-router#speculate">Speculation →</a>
+					</p>
+				</li>
+			</ol>
+		</section>
 
-<section class="shell applayer" aria-labelledby="applayer">
-	<div class="story-intro">
-		<span class="story-kicker">The app layer</span>
-		<h2 id="applayer">And it still feels like an app</h2>
-		<p>
-			All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders the
-			shell, fetches the server islands in one batch, and moves between pages like a single-page
-			app, without any extra client code from you.
-		</p>
-	</div>
+		<img
+			class="reef"
+			src={reef1440}
+			srcset="{reef1440} 1440w, {reef2880} 2880w"
+			sizes="100vw"
+			alt=""
+			loading="lazy"
+			decoding="async"
+		/>
 
-	<div class="applayer-beats">
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">01</span>
-				<h3>Serve the shell from the CDN</h3>
-				<p>
-					With partial prerendering, the shell is a static file on the CDN, and the server islands
-					are fetched fresh for each visitor. There's a demo where you reload one page and it shows
-					two different times.
-					<a href="/docs/app/spa-router#ppr">Partial prerendering →</a>
-				</p>
-			</div>
-		</div>
-
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">02</span>
-				<h3>One request per navigation</h3>
-				<p>
-					When you move to a new page, the SPA router fetches all of its server islands in one
-					request. Each one arrives as soon as it's ready, and none of them waits on another. <a
-						href="/docs/app/spa-router#single-flight">Single-flight navigation →</a
+		<!-- A <section>, not <main>: the Shell's `.og-cmain` is the page's one main landmark. -->
+		<section class="col floor" aria-labelledby="start-here">
+			<p class="depth">the sea floor</p>
+			<h2 id="start-here">Start here</h2>
+			<p>
+				The full guide lives in the docs, split by topic, with live demos on every page. Pick a
+				place to start.
+			</p>
+			<ul class="tracks">
+				<li><a href="/docs/start/overview"><span>Start</span>The model, install, adoption</a></li>
+				<li>
+					<a href="/docs/regions/client-islands"
+						><span>Islands</span>Client &amp; server islands, lakes, portable bindings</a
 					>
-				</p>
-			</div>
-		</div>
-
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">03</span>
-				<h3>Change data and repaint in one trip</h3>
-				<p>
-					A command sends back the updated region in the same response, so the region on the page
-					updates without a second fetch. <a href="/docs/regions/held-regions">Single-flight →</a>
-				</p>
-			</div>
-		</div>
-
-		<div class="beat">
-			<div class="beat-head">
-				<span class="beat-num">04</span>
-				<h3>Prerender the next page on hover</h3>
-				<p>
-					While you hover a link, the browser's Speculation Rules load the next page in a hidden
-					tab, so the click feels instant. <a href="/docs/app/spa-router#speculate">Speculation →</a
+				</li>
+				<li>
+					<a href="/docs/data-state/remote-functions"
+						><span>App</span>Remote functions, the SPA router, plugin config</a
 					>
-				</p>
-			</div>
-		</div>
+				</li>
+				<li>
+					<a href="/docs/content/collections"
+						><span>Content</span>Collections, markdown, and site() for outlines, shells and search</a
+					>
+				</li>
+				<li>
+					<a href="/docs/reference/constraints"><span>Reference</span>Constraints and patterns</a>
+				</li>
+			</ul>
+		</section>
+
+		<SiteFooter meta="ogygia · MIT · named for Calypso's island">
+			{#snippet links()}
+				<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
+				<a href="https://www.npmjs.com/package/ogygia" target="_blank" rel="noreferrer">npm</a>
+				<a href="/tests">Tests</a>
+			{/snippet}
+		</SiteFooter>
 	</div>
-</section>
-
-<!-- A <section>, not <main>: the Shell's `.og-cmain` is the page's one main landmark. -->
-<section class="shell home-docs" aria-label="Start here">
-	<div class="home-docs-head">
-		<h2>Start here</h2>
-		<p>
-			The full guide lives in the docs, split by topic, with live demos on every page. Pick a place
-			to start.
-		</p>
-	</div>
-	<div class="home-docs-grid">
-		<a class="home-docs-card" href="/docs/start/overview">
-			<span class="home-docs-kicker">Start</span>
-			<span class="home-docs-title">The model, install, adoption</span>
-		</a>
-		<a class="home-docs-card" href="/docs/regions/client-islands">
-			<span class="home-docs-kicker">Islands</span>
-			<span class="home-docs-title">Client &amp; server islands, lakes, portable bindings</span>
-		</a>
-		<a class="home-docs-card" href="/docs/data-state/remote-functions">
-			<span class="home-docs-kicker">App</span>
-			<span class="home-docs-title">Remote functions, the SPA router, plugin config</span>
-		</a>
-		<a class="home-docs-card" href="/docs/content/collections">
-			<span class="home-docs-kicker">Content</span>
-			<span class="home-docs-title"
-				>Collections, markdown, and site() for outlines, shells and search</span
-			>
-		</a>
-		<a class="home-docs-card" href="/docs/reference/constraints">
-			<span class="home-docs-kicker">Reference</span>
-			<span class="home-docs-title">Constraints and patterns</span>
-		</a>
-	</div>
-</section>
-
-<SiteFooter meta="ogygia · MIT · named for Calypso's island">
-	{#snippet links()}
-		<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
-		<a href="https://www.npmjs.com/package/ogygia" target="_blank" rel="noreferrer">npm</a>
-		<a href="/tests">Tests</a>
-	{/snippet}
-</SiteFooter>
-
-<style>
-	.story {
-		padding-block: 4rem 1rem;
-	}
-
-	.story-intro {
-		max-width: 44rem;
-		margin: 0 auto 3.5rem;
-		text-align: center;
-	}
-
-	.story-kicker {
-		display: inline-block;
-		margin-bottom: 0.75rem;
-		font: 600 0.6875rem/1 var(--font-mono);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--accent);
-	}
-
-	.story-intro h2 {
-		margin: 0 0 0.6rem;
-		font: 400 clamp(1.75rem, 3.5vw, 2.5rem)/1.1 var(--font-display);
-		font-synthesis: none;
-		letter-spacing: -0.03em;
-		color: var(--text);
-	}
-
-	.story-intro p {
-		margin: 0;
-		color: var(--text-dim);
-		line-height: 1.6;
-	}
-
-	/* Each beat: a narrative lead-in, then the code+demo card. A quiet rail on the left ties the
-	   sequence together so it reads as one story rather than a grid of tiles. Fills the shell like
-	   every other section (the App-layer grid, the docs cards) so the section widths stay consistent. */
-	.beat {
-		position: relative;
-		margin: 0 auto;
-		padding: 0 0 3.5rem 3.5rem;
-	}
-
-	.beat::before {
-		content: '';
-		position: absolute;
-		left: 1.1rem;
-		top: 0.4rem;
-		bottom: -0.4rem;
-		width: 1px;
-		background: color-mix(in srgb, var(--accent-line) 45%, var(--line));
-	}
-
-	.beat:last-of-type::before {
-		display: none;
-	}
-
-	.beat-head {
-		margin-bottom: 1.25rem;
-	}
-
-	.beat-num {
-		position: absolute;
-		left: 0;
-		top: -0.1rem;
-		width: 2.2rem;
-		height: 2.2rem;
-		display: grid;
-		place-items: center;
-		border-radius: 50%;
-		border: 1px solid color-mix(in srgb, var(--accent-line) 60%, var(--line));
-		background: var(--bg);
-		font: 600 0.8rem/1 var(--font-mono);
-		color: var(--accent);
-	}
-
-	.beat-head h3 {
-		margin: 0 0 0.4rem;
-		font: 400 1.3rem/1.2 var(--font-display);
-		font-synthesis: none;
-		letter-spacing: -0.02em;
-		color: var(--text);
-	}
-
-	.beat-head p {
-		margin: 0;
-		max-width: 42rem;
-		color: var(--text-dim);
-		line-height: 1.6;
-	}
-
-	.beat-head code {
-		font: 500 0.9em/1 var(--font-mono);
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent-deep) 20%, transparent);
-		padding: 0.15em 0.4em;
-		border-radius: 5px;
-	}
-
-	/* The tiles live inside a snippet passed to <ShowcaseCard>, so a scoped selector gets pruned as
-	   "unused" from this component's CSS (the element renders in the child's tree). Global-scope the
-	   layout so it survives; the class name is unique to this page. */
-	/* Grid (not flex): the direct children are island wrappers with min-width:auto, which would keep
-	   flex items from shrinking into one row. minmax(0, 1fr) tracks force four equal columns that
-	   shrink below content, so all four schedule tiles sit on one horizontal row; 2x2 when cramped. */
-	:global(.beat-tiles) {
-		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: 0.5rem;
-		width: 100%;
-	}
-	@media (max-width: 900px) {
-		:global(.beat-tiles) {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-	}
-	/* Compact tiles: stack each tile's value/button vertically so a narrow column still reads well. */
-	:global(.beat-tiles .widget) {
-		max-width: none;
-		padding: 0.9rem 0.7rem;
-		text-align: center;
-	}
-	:global(.beat-tiles .widget-label) {
-		margin-bottom: 0.7rem;
-	}
-	:global(.beat-tiles .widget-row) {
-		flex-direction: column;
-		align-items: center;
-		gap: 0.55rem;
-	}
-
-	@media (max-width: 640px) {
-		.beat {
-			padding-left: 0;
-		}
-		.beat::before {
-			display: none;
-		}
-		.beat-num {
-			position: static;
-			margin-bottom: 0.75rem;
-		}
-	}
-
-	/* App layer: same numbered-beat rhythm as the seven moves (continues 08–11), so the page reads
-	   as one linear sequence instead of dropping into a card grid. */
-	/* Narrator lines between the story's movements (client → server → shared state). Aligned to the
-	   beat column so they read as one voice carrying the page forward. */
-	.story-turn {
-		margin: 0.25rem auto 2.75rem;
-		padding-left: 3.5rem;
-		font: 400 1.2rem/1.45 var(--font-display);
-		font-synthesis: none;
-		letter-spacing: -0.01em;
-		color: var(--text);
-	}
-	@media (max-width: 640px) {
-		.story-turn {
-			padding-left: 0;
-		}
-	}
-
-	.applayer {
-		padding-block: 4rem 1rem;
-	}
-	/* Text-only beats (no demo card) would hug the left under the centred header. A 2-column grid
-	   fills the width so the section reads balanced instead of skewed. */
-	.applayer-beats {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 2.25rem 3rem;
-		margin-top: 1rem;
-	}
-	.applayer .beat {
-		padding-bottom: 0;
-	}
-	.applayer .beat::before {
-		display: none;
-	}
-	@media (max-width: 640px) {
-		.applayer-beats {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	.beat-head p a {
-		color: var(--accent);
-		text-decoration: none;
-		font-weight: 500;
-		white-space: nowrap;
-	}
-
-	.beat-head p a:hover {
-		text-decoration: underline;
-	}
-
-	/* Content — its own section (pulled out of the islands story), mirrors the app-layer shell. */
-	.content-story {
-		padding-block: 2rem 1rem;
-	}
-	.content-head {
-		max-width: 46rem;
-		margin-bottom: 2rem;
-	}
-	.content-head h2 {
-		margin: 0.5rem 0;
-		font: 400 1.75rem/1.15 var(--font-display);
-		font-synthesis: none;
-		letter-spacing: -0.03em;
-		color: var(--text);
-	}
-	.content-head p {
-		margin: 0;
-		color: var(--text-dim);
-		line-height: 1.6;
-	}
-	.content-showcase {
-		margin-bottom: 2.5rem;
-	}
-	.content-lead {
-		margin: 0 0 1.1rem;
-		color: var(--text-dim);
-		font: 400 1rem/1.5 var(--font-body);
-	}
-	/* Content sources as a numbered timeline — same beats as the seven moves, so it reads down the
-	   page with room to breathe instead of a crowded stack of cards. */
-	.content-beats {
-		margin-top: 0.5rem;
-	}
-	.content-eyebrow {
-		display: block;
-		margin-bottom: 0.45rem;
-		font: 600 0.6875rem/1 var(--font-mono);
-		letter-spacing: 0.14em;
-		text-transform: uppercase;
-		color: var(--accent);
-	}
-	/* The highlighted sample + a learn-more link, sitting under each beat's title. Reuses the global
-	   `.demo-code` styling from demo-block.css (loaded by ShowcaseCard on this page). */
-	.content-code {
-		display: flex;
-		flex-direction: column;
-		margin: 0;
-		border: 1px solid color-mix(in srgb, var(--accent-line) 32%, var(--line));
-		border-radius: 14px;
-		overflow: hidden;
-		background: color-mix(in srgb, var(--bg-raised) 45%, transparent);
-	}
-	.content-code :global(.demo-code) {
-		flex: 1;
-		margin: 0;
-		padding: 1rem 1.15rem;
-		overflow-x: auto;
-		font-size: 0.8125rem;
-	}
-	.content-code-link {
-		padding: 0.75rem 1.15rem;
-		border-top: 1px solid color-mix(in srgb, var(--accent-line) 22%, var(--line));
-		color: var(--accent);
-		text-decoration: none;
-		font: 500 0.8125rem/1 var(--font-mono);
-	}
-	.content-code-link:hover {
-		background: color-mix(in srgb, var(--accent-deep) 18%, transparent);
-	}
-	.content-head code {
-		font: 500 0.9em/1 var(--font-mono);
-		color: var(--accent);
-	}
-
-	.home-docs {
-		padding-block: 4rem 6rem;
-	}
-
-	.home-docs-head {
-		max-width: 42rem;
-		margin-bottom: 2.5rem;
-	}
-
-	.home-docs-head h2 {
-		margin: 0 0 0.5rem;
-		font: 400 1.75rem/1.15 var(--font-display);
-		font-synthesis: none;
-		letter-spacing: -0.03em;
-		color: var(--text);
-	}
-
-	.home-docs-head p {
-		margin: 0;
-		color: var(--text-dim);
-		line-height: 1.6;
-	}
-
-	.home-docs-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-		gap: 1rem;
-	}
-
-	.home-docs-card {
-		display: flex;
-		flex-direction: column;
-		gap: 0.4rem;
-		padding: 1.25rem 1.35rem;
-		border: 1px solid color-mix(in srgb, var(--accent-line) 45%, var(--line));
-		border-radius: 12px;
-		background: color-mix(in srgb, var(--bg-raised) 60%, transparent);
-		text-decoration: none;
-		transition:
-			border-color 160ms ease,
-			background 160ms ease,
-			transform 160ms ease;
-	}
-
-	.home-docs-card:hover {
-		border-color: color-mix(in srgb, var(--accent-line) 80%, var(--accent));
-		background: color-mix(in srgb, var(--accent-deep) 22%, var(--bg-raised));
-		transform: translateY(-2px);
-	}
-
-	.home-docs-kicker {
-		font: 600 0.6875rem/1 var(--font-mono);
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
-		color: var(--accent);
-	}
-
-	.home-docs-title {
-		color: var(--text);
-		font: 500 0.9375rem/1.4 var(--font-body);
-		letter-spacing: -0.01em;
-	}
-
-	.hero {
-		position: relative;
-		overflow: clip;
-		min-height: 100dvh;
-		display: grid;
-		align-items: center;
-		padding-top: 2.5rem;
-		padding-bottom: 4rem;
-	}
-
-	.hero-grid {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(260px, 0.9fr);
-		gap: clamp(1.5rem, 3vw, 2.75rem);
-		align-items: center;
-	}
-
-	.hero-copy {
-		min-width: 0;
-	}
-
-	.hero-copy p {
-		font-size: 1.0625rem;
-		max-width: 48ch;
-	}
-
-	.hero-tagline {
-		margin: 0.35rem 0 1.25rem;
-		font: 500 1.125rem/1.35 var(--font-body);
-		color: var(--accent);
-		letter-spacing: -0.01em;
-		max-width: none;
-	}
-
-	.hero-say {
-		display: inline-block;
-		margin-left: 0.65rem;
-		padding-left: 0.65rem;
-		border-left: 1px solid var(--line-strong);
-		font: 400 0.8125rem/1.35 var(--font-mono);
-		letter-spacing: 0.02em;
-		color: var(--text-faint);
-		vertical-align: 0.05em;
-	}
-
-	:global(.hero-contours) {
-		position: absolute;
-		top: 50%;
-		right: -120px;
-		width: min(520px, 55vw);
-		transform: translateY(-50%);
-		opacity: 0.35;
-		pointer-events: none;
-		color: var(--line-strong);
-	}
-
-	.hero-demo {
-		transform: none;
-		position: relative;
-		z-index: 1;
-		min-width: 0;
-	}
-
-	@media (max-width: 1023px) {
-		.hero-grid {
-			grid-template-columns: 1fr !important;
-		}
-
-		.hero-demo {
-			transform: none !important;
-		}
-
-		:global(.hero-contours) {
-			opacity: 0.2;
-			right: -320px;
-		}
-	}
-
-	@media (max-width: 1099px) {
-		.hero {
-			padding-top: 2rem;
-			min-height: 100dvh;
-		}
-	}
-
-	/* Live DocsShell showcase — the flagship. A browser-chrome frame around the real playground,
-	   set apart with a tinted full-bleed band so it reads as the centrepiece, not another card. */
-	.live-shell {
-		margin-block: 3.5rem;
-		padding-block: 3.75rem;
-		background:
-			radial-gradient(
-				120% 100% at 50% 0%,
-				color-mix(in srgb, var(--accent-deep) 12%, transparent),
-				transparent 60%
-			),
-			var(--bg-sunken);
-		border-block: 1px solid var(--line);
-	}
-	.live-shell-head {
-		max-width: 48rem;
-		margin-bottom: 2rem;
-	}
-	.live-shell-head kbd {
-		font: 500 0.8125rem/1 var(--font-mono);
-		padding: 0.15rem 0.4rem;
-		border: 1px solid var(--line-strong);
-		border-radius: 5px;
-		background: var(--bg-raised);
-		color: var(--text);
-	}
-	/* Break out of the .shell max-width to a wide, centred frame — but not full-bleed. Kept ≥ ~1080px
-	   so the iframe still renders DocsShell's DESKTOP layout (sidebar visible), not the mobile one. */
-	.live-frame {
-		width: min(86vw, 1180px);
-		margin-inline: auto;
-		border: 1px solid var(--line-strong);
-		border-radius: var(--r-md);
-		overflow: clip;
-		background: var(--bg-raised);
-		box-shadow: var(--shadow-panel);
-	}
-	.live-frame-bar {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		padding: 0.6rem 0.9rem;
-		border-bottom: 1px solid var(--line);
-		background: var(--bg);
-	}
-	.live-frame-dots {
-		display: inline-flex;
-		gap: 0.4rem;
-	}
-	.live-frame-dots i {
-		width: 0.7rem;
-		height: 0.7rem;
-		border-radius: 50%;
-		background: var(--line-strong);
-	}
-	.live-frame-url {
-		flex: 1;
-		min-width: 0;
-		font: 400 0.8125rem/1.3 var(--font-mono);
-		color: var(--text-faint);
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-	.live-frame-open {
-		flex-shrink: 0;
-		margin-left: auto;
-		font: 500 0.8125rem/1 var(--font-mono);
-		color: var(--accent);
-		text-decoration: none;
-		white-space: nowrap;
-	}
-	.live-frame-open:hover {
-		text-decoration: underline;
-	}
-	.live-frame-view {
-		display: block;
-		width: 100%;
-		aspect-ratio: 16 / 10;
-		border: 0;
-		background: var(--bg);
-	}
-	@media (max-width: 640px) {
-		.live-frame-view {
-			aspect-ratio: auto;
-			height: 70vh;
-			min-height: 460px;
-		}
-		/* Drop the decorative dots so the title + "Open in full" fit on one line. */
-		.live-frame-dots {
-			display: none;
-		}
-	}
-
-	/* Global-scoped for the same reason as .beat-tiles: this container renders inside a snippet
-	   handed to <ShowcaseCard>, so a component-scoped rule is pruned as "unused". */
-	:global(.showcase-pair) {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.75rem;
-		width: 100%;
-	}
-
-	@media (max-width: 520px) {
-		:global(.showcase-pair) {
-			grid-template-columns: 1fr;
-		}
-	}
-</style>
+</div>

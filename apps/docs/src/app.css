@@ -27,7 +27,8 @@
 
 	/* ONE weight (400), no italic: every rule that sets it pairs it with `font-synthesis: none` */
 	--font-display: 'Geist Serif', Georgia, serif;
-	--font-body: 'Instrument Sans Variable', system-ui, -apple-system, sans-serif;
+	--font-body:
+		'Instrument Sans Variable', 'Instrument Sans Fallback', system-ui, -apple-system, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, monospace;
 
 	--maxw: 1000px;
