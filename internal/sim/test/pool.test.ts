@@ -77,6 +77,26 @@ describe('the pool', () => {
 		expect(p.reruns).toEqual([2]);
 	});
 
+	it('runs a seed again when its worker said it ran out of heap long before it ended (macOS prints a native stack of many kilobytes after the line, past the stderr tail the pool keeps)', async () => {
+		const { pool: p, made } = pool(1);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const first = run(p, 1);
+		made[0].answer();
+		await first;
+		const second = run(p, 2);
+		const frames = Array.from(
+			{ length: 200 },
+			(_, i) => `${i}: 0x107a7aaa0 v8::internal::Factory::NewFillerObject [libnode.dylib]`
+		).join('\n');
+		made[0].stderr.emit('data', Buffer.from(`${OOM.slice(0, 40)}`));
+		made[0].stderr.emit('data', Buffer.from(`${OOM.slice(40)}\n`));
+		made[0].die(null, 'SIGABRT', frames);
+		expect(made).toHaveLength(2);
+		expect(p.reruns).toEqual([2]);
+		made[1].answer();
+		await second;
+	});
+
 	it('takes no answer from a worker after its exit (its seed already went to a fresh worker)', async () => {
 		const { pool: p, made } = pool(1);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
