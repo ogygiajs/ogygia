@@ -622,7 +622,7 @@ export function restore_roots(
 	page: Document = document
 ): RestoreRoots {
 	const data: RestoreRoots['data'] = (name, is, make) => {
-		const value = Object.hasOwn(g, name) && g[name];
+		const value = {}.hasOwnProperty.call(g, name) && g[name];
 		return is(value) ? (value as never) : (g[name] = make());
 	};
 	const declarative = (served: HTMLElement): HTMLElement | null => {

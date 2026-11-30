@@ -105,7 +105,9 @@ export function page_data<K extends keyof PageGlobals>(
 	name: K,
 	is: (value: unknown) => boolean
 ): PageGlobals[K] | undefined {
-	const value = Object.hasOwn(globalThis, name) ? (globalThis as PageGlobals)[name] : undefined;
+	const value = {}.hasOwnProperty.call(globalThis, name)
+		? (globalThis as PageGlobals)[name]
+		: undefined;
 	return is(value) ? value : undefined;
 }
 
