@@ -73,7 +73,7 @@ A streamed page goes chunk by chunk. Each chunk's matches are rendered in one ca
 
 ## Rendering an element ogygia restores
 
-An element `render` gets with `restored: true` carries `og-h`. ogygia puts it back for Svelte before anything hydrates, so render it in "scoped" form with three additions:
+An element `render` gets with `restored: true` carries `og-h`. ogygia puts it back for Svelte before anything hydrates, so render it in "scoped" form with these additions:
 
 ```html
 <my-button og-h="0" og-shadow="my-button.shadow" og-keep="icon-name" icon-name="star" class="sc-my-button-h">
@@ -86,8 +86,9 @@ An element `render` gets with `restored: true` carries `og-h`. ogygia puts it ba
 - **`<slot>` wrappers.** Where the component would slot the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it were not there, so the page paints exactly like your scoped render.
 - **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Sheets](#sheets)).
 - **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
+- **`og-handoff="adopt" | "replace"`** (optional) says how the restored root is handed to the component. See [Handing the root to the component](#handing-the-root-to-the-component).
 
-An `og-h` element without `og-shadow` is left exactly as Svelte wrote it. Every other `og-*` mark is ogygia's: carry it along wherever you move a node. Don't put a marker of your own between an ogygia mark comment and its node.
+An `og-h` element without `og-shadow` is left exactly as Svelte wrote it (`og-keep` and `og-handoff` are taken off it too). Every other `og-*` mark is ogygia's: carry it along wherever you move a node. Don't put a marker of your own between an ogygia mark comment and its node.
 
 An element with `restored: false` is yours: render it any way you like.
 
@@ -95,12 +96,22 @@ ogygia restores an element when it sits in markup Svelte owns (an island, or the
 
 ## Sheets
 
-A result's `sheets` are `{ key, css, scope }`:
+A result's `sheets` are `{ key, css, scope, attrs? }`:
 
-- `scope: 'page'` becomes a `<style>` for the document;
-- `scope: 'shadow'` is a sheet a restored element names in `og-shadow`, built once and adopted by every root that names its key.
+- `scope: 'page'` becomes a `<style>` the document applies;
+- `scope: 'shadow'` becomes a `<template>` the document does not apply.
 
-Each key goes out once per response. While the head is still open, a sheet goes into `<head>`. Once it has gone out, a sheet goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
+A restored element names the sheets for its root by key in `og-shadow`, whatever their scope: each one is built once and adopted by every root that names its key. So one sheet can serve the page and the shadow roots alike. A key the page carries no sheet for is said once, `restore_sheet_missing`.
+
+`attrs` (optional) are written on the sheet's tag after its key, values escaped: a `nonce`, a `media`, a library's own marker.
+
+```ts
+{ key: 'tokens', css, scope: 'page', attrs: { nonce: ctx.event.locals.nonce } }
+```
+
+They are on the tag only: a shadow root that names the sheet adopts its CSS alone. A name must be a plain attribute name, and never an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `ogygia-…`), `is`, `xmlns` or `shadowroot…`. A render that asks for one fails like any invalid result (`rewrite_element_failed`).
+
+Each key goes out once per response, the first sheet with that key. While the head is still open, a sheet goes into `<head>`. Once it has gone out, a sheet goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
 
 ## What ogygia restores, and when
 
@@ -115,6 +126,33 @@ It runs before anything reads the markup: inline, right after the chunk that has
 
 A tag the HTML parser would restructure where your render made it (an `<a>` in the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
 
+When the element is not defined yet, its root is a declarative one, so a later `attachShadow()` by the component gets it back emptied. Code that hooked `attachShadow` to see restored roots sees none: listen for `ogygia:restored` instead.
+
+## Handing the root to the component
+
+Most component libraries look for a root before they make one (`this.shadowRoot ?? this.attachShadow(…)`). They find the restored root, with the server's tree in it, and render into it. The plan's `og-handoff` says what happens to the server's tree then:
+
+- **`adopt`** (the default, or no attribute): it stays. The component hydrates it or keeps it. A component that renders next to whatever its root holds shows it twice.
+- **`replace`**: it is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render's tree, in the same microtask, so before paint. The sheets stay, and so does anything else added to the root.
+
+```html
+<my-card og-h="0" og-shadow="my-card.shadow" og-handoff="replace">…</my-card>
+```
+
+A write only counts once the element is defined: a node a listener adds before the upgrade leaves the server's tree in place. An element that was upgraded before the restore reached it keeps its own root and ignores `og-handoff`. Any other value is `adopt`, said once per element name, `restore_handoff_unknown`.
+
+## The `ogygia:restored` event
+
+Each restored element hears `ogygia:restored` once the whole restore is done, in restore order (innermost first):
+
+```ts
+document.addEventListener('ogygia:restored', (e) => {
+  const { host, root } = (e as CustomEvent<{ host: string; root: ShadowRoot }>).detail;
+});
+```
+
+It bubbles and is composed, so the document hears it from an element inside a shadow root too. When it fires, `root` holds the server's tree and its sheets, the element's light DOM is Svelte's again, and its attributes are Svelte's (plus `og-keep`). `host` is the element's restore key. An element upgraded before the restore reached it, or one that cannot have a root, gets none. For a region answer or an incoming page, restored before it goes in, the event fires once the element is in the page.
+
 ## Several rewrites
 
 ```ts
@@ -122,6 +160,15 @@ export const handle = sequence(faq, components, ogygia.handle());
 ```
 
 They run in the order listed, on one marking of the HTML: a later one sees an earlier one's output, marks intact. A rewrite listed after `ogygia.handle()` fails with `rewrite_after_ogygia`.
+
+A rewrite is recorded per request, so a rewrite for some requests only is a handle that calls it on those:
+
+```ts
+const faq = rewrite({ match: 'x-faq', render });
+const faqWhen: Handle = (input) => (isFaq(input.event) ? faq(input) : input.resolve(input.event));
+
+export const handle = sequence(widgets, faqWhen, ogygia.handle());
+```
 
 ## The whole page
 

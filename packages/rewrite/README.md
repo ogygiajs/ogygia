@@ -11,36 +11,84 @@ pnpm add @ogygia/rewrite
 ```ts
 // vite.config.ts
 import { ogygia } from 'ogygia/vite';
-import { reshape } from '@ogygia/rewrite/vite';
+import { rewrite } from '@ogygia/rewrite/vite';
 
 export default defineConfig({
-	plugins: [ogygia(), reshape(), sveltekit()]
+	plugins: [ogygia(), rewrite(), sveltekit()]
 });
 ```
+
+`rewrite()` in vite.config takes no options. Without it every request fails with `rewrite_plugin_missing`.
+
+## A rewrite is a Kit handle
 
 ```ts
 // src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
-import * as reshape from '@ogygia/rewrite';
+import { rewrite } from '@ogygia/rewrite';
 
-export const handle = sequence(
-	reshape.handle((html, { kind, csr, event }) => render(html)),
-	ogygia.handle()
-);
+const components = rewrite({
+	match: 'x-',
+	async render(elements, ctx) {
+		const out = await renderBatch(elements.map((el) => el.html), { signal: ctx.signal });
+		return out.map((r) => ({ html: r.html, sheets: r.sheets }));
+	}
+});
+
+export const handle = sequence(components, ogygia.handle());
 ```
 
-A transform written in a module of its own takes the `ReshapeTransform` type:
+- `match`: a tag prefix, a list of tags, or a test on the name. Only the outermost match goes to `render`.
+- `render(elements, ctx)`: once per chunk of the page and once per region answer, one result per element, in order: `{ html, sheets }` or the HTML string. `ctx` is `{ kind, csr, url, event, signal }`.
+- An element that fails goes out as ogygia rendered it, said with a code (`rewrite_element_failed`, `rewrite_marks_lost`).
+- `rewrite({ page: (html, ctx) => html })` rewrites the whole document or answer instead, and has `.html(str)` for a plain string.
+- List rewrites before `ogygia.handle()`. Several run in the order listed.
+
+### For some requests only
+
+Rewrites are recorded per request, so a handle that calls the rewrite only when it applies is all it takes:
 
 ```ts
-import type { ReshapeTransform } from '@ogygia/rewrite';
+import type { Handle } from '@sveltejs/kit';
 
-export const render: ReshapeTransform = (html, { kind }) =>
-	renderComponents(html, { fragment: kind === 'region' });
+const faq = rewrite({ match: 'x-faq', render });
+const faqWhen: Handle = (input) => (isFaq(input.event) ? faq(input) : input.resolve(input.event));
+
+export const handle = sequence(widgets, faqWhen, ogygia.handle());
 ```
 
-## Markup helpers
+## Elements ogygia restores
 
-`scanRegions`, `liftRegions`, `restoreRegions`, `transformMarkup`, `localizeMarks`, `checkScript` and `restore` come from `@ogygia/rewrite` too. They need no Kit, so they run in a test or in the non-SvelteKit half of a monorepo.
+An element `render` gets with `restored: true` carries `og-h`. Render its plan: the children inside `<slot>` wrappers, `og-shadow="key …"` naming the sheets for its shadow root, optionally `og-keep="attr …"` and `og-handoff`. Carry every other `og-*` mark along wherever you move a node.
+
+### `og-handoff`
+
+How the restored root is handed to the component:
+
+- `adopt` (the default): the server's tree stays for the component to hydrate or keep.
+- `replace`: the server's tree is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render, before paint. The sheets stay. Use it for a library that renders into the root it finds (`this.shadowRoot ?? this.attachShadow()`) next to whatever is there.
+
+Any other value is `adopt`, said as `restore_handoff_unknown`.
+
+### `ogygia:restored`
+
+Each restored element hears `ogygia:restored` once the whole restore is done (bubbles, composed, `detail: { host, root }`). The root holds the server's tree and its sheets; the element's light DOM and attributes are Svelte's again. A region answer's elements hear it once they are in the page.
+
+A root restored onto an element that is not defined yet is declarative, so listen for this event rather than hooking `attachShadow`.
+
+### Sheets
+
+`sheets` are `{ key, css, scope, attrs? }`, each key sent once per response. `scope: 'page'` is a `<style>` the document applies, `scope: 'shadow'` a `<template>` it does not; `og-shadow` may name either. `attrs` are written on the tag (a `nonce`, a `media`), values escaped; handler, `og-` and structural names are refused.
+
+## Testing
+
+```ts
+const r = await components.check(markup, { kind: 'region' });
+expect(r.failed).toEqual([]);
+expect(r.mismatches).toEqual([]);
+```
+
+`.check(html, { kind, csr })` runs the round trip: mark, your render, settle, then (with a DOM) restore and compare each restored element with Svelte's original.
 
 Docs: [Server transforms](https://ogygiajs.dev/docs/app/server-transforms).
