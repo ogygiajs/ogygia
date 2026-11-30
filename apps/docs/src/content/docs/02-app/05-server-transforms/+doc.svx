@@ -103,13 +103,15 @@ A result's `sheets` are `{ key, css, scope, attrs? }`:
 
 A restored element names the sheets for its root by key in `og-shadow`, whatever their scope: each one is built once and adopted by every root that names its key. So one sheet can serve the page and the shadow roots alike. A key the page carries no sheet for is said once, `restore_sheet_missing`.
 
-`attrs` (optional) are written on the sheet's tag after its key, values escaped: a `nonce`, a `media`, a library's own marker.
+`attrs` (optional) are written on the sheet's tag after its key, values escaped: a `media`, a library's own marker.
 
 ```ts
-{ key: 'tokens', css, scope: 'page', attrs: { nonce: ctx.event.locals.nonce } }
+{ key: 'print', css, scope: 'page', attrs: { media: 'print' } }
 ```
 
-They are on the tag only: a shadow root that names the sheet adopts its CSS alone. A name must be a plain attribute name, and never an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `ogygia-…`), `is`, `xmlns` or `shadowroot…`. A render that asks for one fails like any invalid result (`rewrite_element_failed`).
+A shadow root that names the sheet adopts its CSS, and its `media` with it: a print sheet does not paint on screen there either. The other attributes are on the tag only. A name must be a plain attribute name, and never an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, `xmlns` or `xmlns:…`, or `shadowroot…`. A render that asks for one fails like any invalid result (`rewrite_element_failed`).
+
+A `nonce` in `attrs` is the nonce of the request that rendered the sheet. That only matches the page's policy for a document response's own sheets. A region answer or an incoming page is another request: its sheets go into the page's head, where the page's policy checks them against the page's nonce, so a nonce-based `style-src` blocks them. Don't rely on a sheet nonce outside the document response.
 
 Each key goes out once per response, the first sheet with that key. While the head is still open, a sheet goes into `<head>`. Once it has gone out, a sheet goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
 
@@ -133,13 +135,13 @@ When the element is not defined yet, its root is a declarative one, so a later `
 Most component libraries look for a root before they make one (`this.shadowRoot ?? this.attachShadow(…)`). They find the restored root, with the server's tree in it, and render into it. The plan's `og-handoff` says what happens to the server's tree then:
 
 - **`adopt`** (the default, or no attribute): it stays. The component hydrates it or keeps it. A component that renders next to whatever its root holds shows it twice.
-- **`replace`**: it is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render's tree, in the same microtask, so before paint. The sheets stay, and so does anything else added to the root.
+- **`replace`**: it is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render's tree. That runs in a mutation observer's callback: after the write, in the microtask that follows it, so before paint. Only those nodes still directly in the root go. A component that wraps or moves the server's tree keeps it. The sheets stay, and so does anything else added to the root.
 
 ```html
 <my-card og-h="0" og-shadow="my-card.shadow" og-handoff="replace">…</my-card>
 ```
 
-A write only counts once the element is defined: a node a listener adds before the upgrade leaves the server's tree in place. An element that was upgraded before the restore reached it keeps its own root and ignores `og-handoff`. Any other value is `adopt`, said once per element name, `restore_handoff_unknown`.
+What counts as the component's write: a node added to the root while the element is defined, as seen when the observer's callback runs. Nodes an `ogygia:restored` listener adds never count. Nodes another script adds before the element is defined, in the same task as its `customElements.define()`, do count, so they can start the handoff before the component renders. An element that was upgraded before the restore reached it keeps its own root and ignores `og-handoff`. Any other value, an empty one too, is `adopt`, said once per element name and value, `restore_handoff_unknown`.
 
 ## The `ogygia:restored` event
 
@@ -151,7 +153,26 @@ document.addEventListener('ogygia:restored', (e) => {
 });
 ```
 
-It bubbles and is composed, so the document hears it from an element inside a shadow root too. When it fires, `root` holds the server's tree and its sheets, the element's light DOM is Svelte's again, and its attributes are Svelte's (plus `og-keep`). `host` is the element's restore key. An element upgraded before the restore reached it, or one that cannot have a root, gets none. For a region answer or an incoming page, restored before it goes in, the event fires once the element is in the page.
+It bubbles and is composed, so the document hears it from an element inside a shadow root too. When it fires, `root` holds the server's tree and its sheets, the element's light DOM is Svelte's again, and its attributes are Svelte's (plus `og-keep`). `host` is the element's restore key. An element upgraded before the restore reached it, or one that cannot have a root, gets none.
+
+For a region answer or an incoming page, restored before it goes in, the event fires once the element is in the page. When the element is already defined (the usual case after the page loads), going in upgrades it first: the event then comes after its component ran, and after its constructor saw the root.
+
+The document's own elements are restored while the page parses, before any module script runs, and the event is not replayed. To hear it for them, register the listener in a classic script in `<head>`, for example with `script()`:
+
+```svelte
+<script>
+  import * as ogygia from 'ogygia';
+</script>
+
+<svelte:head>
+  {@html ogygia.script(() => {
+    document.addEventListener('ogygia:restored', (e) => {
+      const { root } = e.detail;
+      // …
+    });
+  })}
+</svelte:head>
+```
 
 ## Several rewrites
 
