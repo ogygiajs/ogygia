@@ -59,7 +59,9 @@ export type {
  * say how the restored root is handed to the component: `og-handoff="adopt"` (the default: the
  * component keeps the server's tree) or `og-handoff="replace"` (the server's tree goes the first
  * time the upgraded component writes into its root, for a component that renders next to whatever
- * its root holds). Each restored host then hears `ogygia:restored` (bubbles, composed,
+ * its root holds; what is added to the root while its own `ogygia:restored` event is dispatched is
+ * the listener's, even a render the listener starts, so a listener renders after the event,
+ * `queueMicrotask`, to hand off). Each restored host then hears `ogygia:restored` (bubbles, composed,
  * `detail: { host, root }`): its root holds the server's tree and sheets, its light DOM and
  * attributes are Svelte's again. Listen for it rather than hooking `attachShadow`: a host not yet
  * defined gets a declarative root. The document's own hosts hear it while the page parses (a

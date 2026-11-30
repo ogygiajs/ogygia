@@ -69,7 +69,7 @@ How the restored root is handed to the component:
 - `adopt` (the default): the server's tree stays for the component to hydrate or keep.
 - `replace`: the server's tree is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render that are still directly in the root (a component that wraps or moves them keeps them). That runs in the mutation observer's microtask after the write, so before paint. The sheets stay. Use it for a library that renders into the root it finds (`this.shadowRoot ?? this.attachShadow()`) next to whatever is there.
 
-A write counts when it adds a node to the root while the element is defined, as seen when the observer's callback runs. The root is watched from the moment it holds your tree, before a region answer or an incoming page goes in, so an element already defined that renders as it goes in hands off before `ogygia:restored`. Nodes an `ogygia:restored` listener adds never count, except while a listener defines the element (or makes it render): then everything added during that event counts, the listener's own nodes too. Nodes another script adds before the element's `customElements.define()` in the same task do count. Any other value, an empty one too, is `adopt`, said once per element name and value as `restore_handoff_unknown`.
+A write counts when it adds a node to the root while the element is defined, as seen when the observer's callback runs. The root is watched from the moment it holds your tree, before a region answer or an incoming page goes in, so an element already defined that renders as it goes in hands off before `ogygia:restored`. Nodes added to an element's root while its own `ogygia:restored` event is dispatched are the listener's and never count, even when a listener defines the element or makes its component render then. To hand off from a listener, make the component render after the event, for example in `queueMicrotask(() => …)`. Nodes added to another element's root during that event count for that element. Nodes another script adds before the element's `customElements.define()` in the same task do count. Any other value, an empty one too, is `adopt`, said once per element name and value as `restore_handoff_unknown`.
 
 ### `ogygia:restored`
 
@@ -77,7 +77,8 @@ Each restored element hears `ogygia:restored` once the whole restore is done (bu
 
 - A region answer's or an incoming page's elements hear it once they are in the page (one not in it within about 30 s never does). An element already defined is upgraded as it goes in, so its component has run by then (with `replace`, its first write has handed off).
 - The document's own elements are restored while the page parses, before module scripts, and the event is not replayed: register the listener in a classic script in `<head>` (`ogygia.script(() => document.addEventListener('ogygia:restored', …))`).
-- A root restored onto an element that is not defined yet is declarative, and so is every root of a region answer's or an incoming page's elements (the runtime inserts copies, made before they go in), so a component that always calls `attachShadow()` gets it back emptied. Listen for this event rather than hooking `attachShadow`.
+- A root restored onto an element that is not defined yet is declarative, and so is every root of a region answer's or an incoming page's elements (they are restored before they go in, and the copy a morph inserts gets one too), so a component that always calls `attachShadow()` gets it back emptied. Listen for this event rather than hooking `attachShadow`.
+- A morph that keeps the element already in the page fires no event for the answer's copy of it.
 
 ### Sheets
 
