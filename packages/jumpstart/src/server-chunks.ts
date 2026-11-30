@@ -16,7 +16,7 @@ export const SERVER_CHUNK = 'server';
 export const RESERVED_CHUNKS: readonly string[] = [SERVER_CHUNK, SHARED_CHUNK];
 
 const NO_REGIONS: Pick<RegionsSeam, 'hosts'> = { hosts: () => new Map() };
-// @why Rolldown before 1.3.3 deadlocks a SvelteKit 2 server build under strictExecutionOrder, rolldown/rolldown#11724 (test: server-chunks.test.ts › keeps when each module runs on Rolldown 1.3.3 or later, and on an older one says, in one coded line, that every bundled dependency runs at server start)
+// @why Rolldown before 1.3.3 deadlocks a SvelteKit 2 server build under strictExecutionOrder, rolldown/rolldown#11724 (test: test/server-chunks.test.ts › keeps when each module runs on Rolldown 1.3.3 or later, and on an older one says, in one coded line, that every bundled dependency runs at server start)
 const STRICT_ORDER_SINCE: readonly number[] = [1, 3, 3];
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(-)?/;
 
