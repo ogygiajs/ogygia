@@ -1,9 +1,8 @@
 <script lang="ts">
 	/**
-	 * Live demo of the `blocks` renderer. The registry (a `.ts` module) is plain imports for the static
-	 * blocks — they render inline, zero JS — and one `with { wake: 'load' }` block that bakes its
-	 * schedule, so it is the only chunk this page fetches. The `tree` is plain data — swap it for JSON
-	 * from a CMS and nothing else changes.
+	 * Live demo of the `blocks` renderer. The registry (a `.ts` module) imports the static blocks
+	 * `with { region: 'raw' }`, so they ship no JS, and one block `with { wake: 'load' }`, the only
+	 * chunk this page fetches. The `tree` is plain data, the same shape a CMS sends.
 	 */
 	import BlockTree from './blocks/BlockTree.svelte';
 	import type { BlockNode } from '@ogygia/content';
@@ -24,14 +23,14 @@
 					type: 'Feature',
 					props: {
 						title: 'Static blocks',
-						body: 'Hero, Grid and Feature are plain imports — zero JS.'
+						body: "Hero, Grid and Feature are region: 'raw' blocks, with no JavaScript."
 					}
 				},
 				{
 					type: 'Feature',
 					props: {
 						title: 'Only what is named',
-						body: 'A registry of thousands; this page names four.'
+						body: 'A page loads the code and styles of only the blocks it names.'
 					}
 				}
 			]

@@ -109,6 +109,8 @@ export const pages = content({
 import { error } from '@sveltejs/kit';
 import { pages } from '$lib/pages';
 
++++export const csr = false;+++
+
 export const load = async ({ params }) => {
   const page = await pages.get(params.slug);
   if (!page) error(404, 'Not found');
@@ -146,9 +148,9 @@ export const pages = content({
 
 ## Render a tree without a collection {#resolve}
 
-When you already hold a tree (a prop, a literal, one CMS call), you don't need a collection. `blocks.resolve(tree, registry, schedule?)` turns it into nodes of `{ of, children? }`, where `of` is a region: the same walk the `blocks()` source runs, unknown types skipped. Render the nodes with a small component you own; ogygia ships none, because ten lines you can read are easier to change than a component you can't.
+When you already hold a tree (a prop, a literal, one CMS call), you don't need a collection. `blocks.resolve(tree, registry, schedule?)` turns it into nodes of `{ of, children? }`, where `of` is a region: the same walk the `blocks()` source runs, unknown types skipped. Render the nodes with a small component you own. ogygia ships none; the component below is the whole recipe.
 
-`blocks.resolve` signs each `region: 'raw'` block with your server's key, so call it where that key is: in a load, a remote function, or the server render of a `csr = false` page. In the browser it throws [`raw_region_on_client`](/e/raw_region_on_client).
+`blocks.resolve` signs each `region: 'raw'` block with your server's key, so call it where that key is: in a load, a remote function, or the server render of a `csr = false` page. In the browser it throws [`raw_region_on_client`](/e/raw_region_on_client). The page below sets `csr = false`, so its component, and `BlockTree` in it, render only on the server.
 
 ```svelte title=src/lib/BlockTree.svelte
 <script lang="ts">
@@ -170,6 +172,20 @@ When you already hold a tree (a prop, a literal, one CMS call), you don't need a
     {#if node.children?.length}<Self nodes={node.children} />{/if}
   </Region>
 {/each}
+```
+
+```ts title=src/routes/+page.ts
+import type { BlockNode } from '@ogygia/content';
+
+export const csr = false;
+
+export const load = () => {
+  const tree: BlockNode[] = [
+    { type: 'Hero', props: { title: 'Welcome' } },
+    { type: 'Counter', props: { start: 3 } }
+  ];
+  return { tree };
+};
 ```
 
 ```svelte title=src/routes/+page.svelte

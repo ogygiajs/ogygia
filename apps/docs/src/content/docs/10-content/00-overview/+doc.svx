@@ -1,5 +1,5 @@
 ---
-title: Overview
+title: Publish content with @ogygia/content
 summary: '@ogygia/content is where an ogygia app keeps what it publishes. Typed collections from markdown, JSON, a CMS or another repository; markdown compiled with Shiki and islands in the prose; pages built from blocks; and a docs-site layer with navigation, search, a sitemap and ready-made shells. The corpus stays on the server, and only plain data and rendered HTML reach the browser.'
 related:
   - content/collections
@@ -15,9 +15,9 @@ The whole design rests on one split. The corpus (compiled markdown, often megaby
 
 ## Install {#install}
 
-Install the package and list its `content()` plugin beside `ogygia()`. The `markdown` option turns on `.md` and `.svx` files; a collection of JSON or CMS data needs only `content()`. `shiki` is a peer dependency, so install it too if your package manager doesn't add peers for you.
+Install the package and list its `content()` plugin beside `ogygia()`. The `markdown` option turns on `.md` and `.svx` files; a collection of JSON or CMS data needs only `content()`. Its peer dependencies are `shiki`, `@ogygia/core` and `@ogygia/compiler` (plus Kit, Svelte and Vite, which you have). `ogygia` already brings the two `@ogygia` ones, so install `shiki` too if your package manager doesn't add peers for you.
 
-Markdown compiles through the svelte config, which takes the plugin's `preprocess()` and `extensions()`. They take no options: every setting lives in `content({ markdown })`. Kit must load `svelte.config.js` after the plugin list is built; importing it at the top of `vite.config.ts` makes the plugin throw [`content_config_read_first`](/e/content_config_read_first).
+Markdown compiles through the svelte config, which takes the plugin's `preprocess()` and `extensions()`; keep the rest of your config (your adapter, say) as it is. They take no options: every setting lives in `content({ markdown })`. Kit must load `svelte.config.js` after the plugin list is built; importing it at the top of `vite.config.ts` makes the plugin throw [`content_config_read_first`](/e/content_config_read_first).
 
 The macros (`import.meta.og.loader`, `code`, `md`, `regions`) bring their own types: add the second line to `src/ogygia.d.ts`.
 
@@ -39,12 +39,14 @@ export default defineConfig({
 ```
 
 ```js title=svelte.config.js
+import adapter from '@sveltejs/adapter-auto';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
 import { preprocess, extensions } from '@ogygia/content/vite';
 
 export default {
   extensions: extensions(),
-  preprocess: [vitePreprocess(), ...preprocess()]
+  preprocess: [vitePreprocess(), ...preprocess()],
+  kit: { adapter: adapter() }
 };
 ```
 

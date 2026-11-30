@@ -74,9 +74,9 @@ summary: >
 
 ## Give headings ids {#headings}
 
-Every heading gets an `id`, so it can be linked to. Write your own at the end of the line, `## Install {#install}`, using letters, digits, `_`, `:` and `-`. A heading without one gets an id made from its text and the ids of the headings above it: under `## Setup`, the heading `### Vite` gets `setup-vite`. That keeps two `### Vite` headings in different sections apart. A repeat in the same place gets `-1`, `-2` and so on, and an explicit id reserves itself, so a later heading that would make the same id gets a suffix. A heading with no letters or digits gets `section`.
+With the default settings, every heading gets an `id`, so it can be linked to. Write your own at the end of the line, `## Install {#install}`, using letters, digits, `_`, `:` and `-`. A heading without one gets an id made from its text and the ids of the headings above it: under `## Setup`, the heading `### Vite` gets `setup-vite`. That keeps two `### Vite` headings in different sections apart. An `h1` counts too, so in a file that starts with `# Guide`, that `## Setup` gets `guide-setup`; give the `h1` an explicit id, or leave it out of the file, if you want short ids. A repeat in the same place gets `-1`, `-2` and so on, and an explicit id reserves itself, so a later heading that would make the same id gets a suffix. A heading with no letters or digits gets `section`.
 
-`h2` to `h4` are collected into the entry's `meta.headings` as `{ depth, id, text }`, in order, with the same ids. Build a table of contents from that rather than reading the HTML back. `markdown.headings` takes `{ minDepth, maxDepth }` (each `2`, `3` or `4`) to collect fewer, or `false` to collect none.
+`h2` to `h4` are collected into the entry's `meta.headings` as `{ depth, id, text }`, in order, with the same ids. Build a table of contents from that rather than reading the HTML back. `markdown.headings` takes `{ minDepth, maxDepth }` (each `2`, `3` or `4`) to collect fewer. `false` collects none and also turns off the ids made from text: only headings with an explicit `{#id}` keep an id and an anchor, and code block ids lose their heading part.
 
 `h2` to `h6` headings with an id also get a link anchor, `<a class="og-heading-anchor" href="#id">`, that the theme shows on hover. It's plain HTML, so it works with no JavaScript. `markdown.headingAnchors: false` leaves it out, and `markdown.headingIds: false` turns off the `{#id}` syntax.
 
@@ -176,7 +176,7 @@ Code blocks are highlighted by Shiki at build time, so the page ships HTML and n
 - **Languages**: about forty, with their aliases (`ts`, `sh`, `yml`, `md` and so on): Svelte, TypeScript, JavaScript, JSX, TSX, HTML, CSS, SCSS, Sass, Less, Vue, Astro, JSON, JSONC, JSON5, YAML, TOML, INI, XML, GraphQL, SQL, Bash, shell sessions, PowerShell, diff, Docker, Make, nginx, Markdown, MDX, Python, Rust, Go, Ruby, PHP, Java, Kotlin, C, C++, C#, Swift and plain text. `markdown.langs` replaces the list. A language not in it renders as plain text instead of failing the build.
 - **Wrapper**: each block sits in `<div class="code-only">`. `markdown.wrapperClass` renames it, `false` leaves it out.
 
-What follows the language on the opening line is the block's **meta**. `title=src/lib/site.server.ts` (or `file=`) names the file; a site's code header shows it, and the `<pre>` carries it as `data-file`. A value with spaces goes in double quotes. The name reads to the end of the token, so paths with `/`, `.` and `+page` work as written.
+What follows the language on the opening line is the block's **meta**. `title=src/lib/site.server.ts` (or `file=`) names the file; a site's code header shows it, and the `<pre>` carries it as `data-file`. A value with spaces goes in double quotes. The name reads to the end of the token, so paths with `/`, `.` and `+page` work as written. `copy=false` and `link=false` are read into the block's meta too (and `/// copy:` and `/// link:` with [`slash_meta()`](#slash-meta)), for a variant generator of your own; the stock output doesn't use them.
 
 Every block also gets a stable `id`, `<heading-id>-code-<hash>` (`code-<hash>` before the first heading), made from its section and its text, so a link to it survives blocks being added above it. `markdown.codeIds: false` leaves it out.
 
@@ -222,10 +222,19 @@ export default defineConfig({
 Content ported from svelte.dev names files with a first-line comment: `/// file: App.svelte` (or `<!--- file: … --->`, `### file: …`). Add `slash_meta()` from `@ogygia/content/markdown` to `markdown.code.meta`, next to the default `infostring()`, and the comment becomes the file name and is taken out of the code. Parsers run in order; a later one wins on the same key.
 
 ```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
 import { infostring, slash_meta } from '@ogygia/content/markdown';
+import { defineConfig } from 'vite';
 
-content({ markdown: { code: { meta: [infostring(), slash_meta()] } } });
+export default defineConfig({
+  plugins: [
+    ogygia(),
+    content({ markdown: { code: { meta: [infostring(), +++slash_meta()+++] } } }),
+    sveltekit()
+  ]
+});
 ```
 
 ## Show changes in code {#diff}
@@ -261,10 +270,19 @@ let +++doubled = $derived(count * 2)+++;
 ```
 
 ```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
 import { diff_markers, inline_markers } from '@ogygia/content/markdown';
+import { defineConfig } from 'vite';
 
-content({ markdown: { code: { transformers: [diff_markers(), inline_markers()] } } });
+export default defineConfig({
+  plugins: [
+    ogygia(),
+    content({ markdown: { code: { transformers: [+++diff_markers(), inline_markers()+++] } } }),
+    sveltekit()
+  ]
+});
 ```
 
 ## Put islands and components in markdown {#islands}
@@ -287,7 +305,7 @@ Click it:
 
 ## Extend the pipeline {#extend}
 
-Each stage takes values you pass in, never a feature flag. Every option is listed under [`markdown` options](/docs/content/api/config#markdown).
+Every option is listed under [`markdown` options](/docs/content/api/config#markdown).
 
 - **`remark`** and **`rehype`** add [unified](https://unifiedjs.com) plugins: a plugin, a `[plugin, options]` pair, or a preset. A plain entry runs after the built-in passes. `{ enforce: 'pre', plugin }` runs before them, so headings and code a plugin generates get ids and reach the table of contents and the link check like hand-written ones. A plugin whose output depends on files outside the document adds `cache_key: () => string` (a value that changes when those files do) and `dependencies: (filename) => string[]` (files whose edits recompile the document in dev).
 - **`code.transformers`** are Shiki transformers, run on every block.
@@ -296,28 +314,37 @@ Each stage takes values you pass in, never a feature flag. Every option is liste
 - **`overrides`** wraps chosen elements (`a`, `img` and `code` with `true`, or `{ tags }`) so a site can swap how they render with its own components. See [Overriding markdown elements](/docs/content/sites/shell#overriding-markdown-elements).
 - **`layout`** is passed to mdsvex as is.
 
-A `.md` file with nothing dynamic in it (no script, no component, no tabs, no Svelte expression) can compile to plain HTML data instead of a component: set `markdown.region: true`. Its body then arrives already rendered, so awaiting it costs nothing. A file that isn't static, and every `.svx` file, keeps the component path.
+A `.md` file with nothing dynamic in it (no script, no component, no tabs, no Svelte expression) can compile to plain HTML data instead of a component: set `markdown.region: true`. Its body then arrives already rendered, so awaiting it costs nothing. A file that isn't static, every `.svx` file, and every file while `markdown.overrides` is on keep the component path.
 
 Images in markdown are handled by `@ogygia/image` when its plugin is listed: see [Markdown images](/docs/content/images#markdown-images).
 
 ```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import { defineConfig } from 'vite';
 
-content({
-  markdown: {
-    remark: [remarkMath],
-    rehype: [rehypeKatex]
-  }
+export default defineConfig({
+  plugins: [
+    ogygia(),
+    content({
+      markdown: {
+        remark: [remarkMath],
+        rehype: [rehypeKatex]
+      }
+    }),
+    sveltekit()
+  ]
 });
 ```
 
-## The build cache {#cache}
+## Reuse compiled markdown between builds {#cache}
 
 Compiling markdown is the slow part of a content build, so its results are kept in `node_modules/.ogygia/`: each compiled document under `markup/`, each highlighted code block under `fences/`. An entry's address is a hash of its text, the settings that shape it, and the package's own code, so a change to any of them makes a new entry and nothing is ever invalidated by hand. A host that caches `node_modules` between builds keeps it, and a second build recompiles only what changed. A document with islands in it is always compiled, because compiling it is what registers its islands with the build.
 
-A plugin or transformer counts in the address by its name, not by its code. When you change a custom stage's behavior without renaming it, change `markdown.code.cacheSalt` too, or the cache keeps serving the old output.
+Plugins and transformers can't be hashed, so the address holds only part of them. Remark and rehype plugins count by how many there are (plus any `cache_key` they return), and Shiki transformers by their `name`. Neither their options nor their package versions are in it, and neither is Shiki's version. So when you swap a plugin for another, change its options, upgrade it or Shiki, or change a custom stage's code, also change `markdown.code.cacheSalt`. It salts both the document and the code block cache; without the change, the cache keeps serving the old output.
 
 ## Do and don't
 

@@ -68,11 +68,11 @@ content/docs/
 
 - The id is the path with the `+doc.svx` file name and every `NN-` prefix taken off.
 - Each entry's `order` holds its prefix numbers, so a [site's outline](/docs/content/sites/outline) can sort it. A folder without a prefix sorts last.
-- A `+meta.json` names its folder's section: `{ "label": "…" }`. Without one, the label is the folder name in title case (`data-state` becomes `Data State`). The labels come out of the collection's `groups()`.
+- A `+meta.json` names its folder's section: `{ "label": "…" }`. The collection's `groups()` holds the labels of folders that have a `+meta.json`. A folder without one isn't in `groups()`; a [site's outline](/docs/content/sites/outline) labels it with the folder name in title case (`data-state` becomes `Data State`).
 
 Prefixes are checked as the collection starts. Once one sibling has a prefix, they all need one, padded to the same width; two siblings can't share a number. `{ "ordered": false }` in a folder's `+meta.json` turns the check off for that folder. A failed check throws [`content_folder_invalid`](/e/content_folder_invalid), listing every folder at fault.
 
-Two pages whose ids match once the prefixes are gone (`01-intro` and `02-intro`) throw [`content_folder_duplicate_id`](/e/content_folder_duplicate_id). Keep every page in a folder of its own: a `+doc.svx` at the very top of the collection has no folder to name it. A file the glob matched that is neither a page nor a section file throws [`content_folder_unexpected_file`](/e/content_folder_unexpected_file), so a too-wide glob can't drag components that sit next to a page into the collection.
+Two pages whose ids match once the prefixes are gone (`01-intro` and `02-intro`) throw [`content_folder_duplicate_id`](/e/content_folder_duplicate_id). Keep every page in a folder of its own. A `+doc.svx` at the very top of the collection doesn't fail today: it quietly becomes an entry with the id `+doc.svx`. Move it into a folder, such as `00-intro/+doc.svx`. A file the glob matched that is neither a page nor a section file throws [`content_folder_unexpected_file`](/e/content_folder_unexpected_file), so a too-wide glob can't drag components that sit next to a page into the collection.
 
 ### Folder options {#folder-options}
 
@@ -82,14 +82,16 @@ The second argument of `folder()` and `git()` changes the layout it reads:
 | ------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `page`       | `+doc.*` or `index.*` | A regular expression for the files that are pages. What it matches is taken off the id, so `/\.md$/` keeps the file name as the last part of the id.                          |
 | `meta`       | `+meta.json`          | A regular expression for section files, or `false` for none. It wins over `page`, so `/\/index\.md$/` makes an `index.md` a section file whose frontmatter `title` labels it. |
-| `convention` | `numbered()`          | How a file name orders its siblings. `numbered()` reads `NN-`; `dated()` reads a date.                                                                                        |
+| `convention` | `numbered()`          | How a file name orders its siblings. `numbered()` reads `NN-`; `dated()` reads a date; or pass your own (below).                                                              |
 | `format`     | `markdown`            | What a page file becomes: `(raw) => source`, for example `(raw) => blocks(raw, registry)`.                                                                                    |
 
 `markdown()` and `json()` take one option instead, `id: (key) => string`, to choose ids yourself; see [How entry ids are made](/docs/content/collections#ids).
 
 The directory form of `folder()` reads only `+doc.svx` and `+meta.json`, so a layout with other file names passes a glob as well as `page`.
 
-`numbered({ pad, contiguous, duplicates })` tightens or loosens its check: `pad: 2` requires two-digit prefixes, `contiguous: true` requires `00`/`01` onward with no gaps, and `duplicates: 'allow'` lets siblings share a number (they then sort by name), for a corpus you didn't number yourself. `dated({ format })` orders by a date prefix (`'YYYY-MM-DD'` by default; any order of `YYYY`, `MM` and `DD` with separators), oldest first, and takes the date off the id: `2026-08-13-release.md` becomes `release`. `dateOf(segment, format?)` gets the date back as `YYYY-MM-DD` from a file path. A format without all three parts throws [`content_dated_format_invalid`](/e/content_dated_format_invalid). The [outline](/docs/content/sites/outline#conventions-order-and-dates) shows both in a site.
+`numbered({ pad, contiguous, duplicates })` tightens or loosens its check: `pad: 2` requires two-digit prefixes, `contiguous: true` requires `00`/`01` onward with no gaps, and `duplicates: 'allow'` lets siblings share a number (they then sort by name), for a corpus you didn't number yourself. `dated({ format })` orders by a date prefix (`'YYYY-MM-DD'` by default; any order of `YYYY`, `MM` and `DD` with separators), oldest first, and takes the date off the id: `2026-08-13-release.md` becomes `release`. `dateOf(segment, format?)` gets the date back as `YYYY-MM-DD` from one path segment that starts with the date, so pass it the file name, not the whole path: `dateOf(ref.filePath!.split('/').pop()!)`. It returns `null` for a segment that doesn't start with a date. A format without all three parts throws [`content_dated_format_invalid`](/e/content_dated_format_invalid). The [outline](/docs/content/sites/outline#conventions-order-and-dates) shows both in a site.
+
+A convention of your own is an object with three methods: `segment(raw)` returns `{ slug, order }` for one file or folder name, `label(slug)` returns a default label, and `verify(dir, segments, meta)` returns a list of problems with one folder's siblings (an empty list passes). The `Convention` type describes it.
 
 ```ts title=src/lib/blog.server.ts
 import { content, dated } from '@ogygia/content';
@@ -105,11 +107,11 @@ export const blog = content({
 
 ## Read docs from another repository {#git}
 
-`git(spec, opts?)` builds a collection straight from another git repository, so you can publish its docs with no copy in your repo and no sync script. `spec` is `owner/repo`, optionally followed by `@ref` (a branch, tag or commit; the default branch otherwise) and `:path` (a folder in the repository). The repository is read from GitHub.
+`git(spec, opts?)` builds a collection straight from another git repository, so you can publish its docs with no copy in your repo and no sync script. `spec` is `owner/repo`, optionally followed by `@ref` (a branch or a tag; the default branch otherwise) and `:path` (a folder in the repository). The repository is read from GitHub.
 
 At build time the plugin makes a shallow checkout of just that folder under `node_modules/.ogygia/content/`, and the call becomes a `folder` source over its `.md` files. `opts` are [folder options](#folder-options). A repository's docs rarely use `+doc.svx` folders, so you'll usually pass `page` and `meta`, as below; without them, any `.md` that isn't `+doc.md` or `index.md` fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file).
 
-The first build records the commit it checked out, in `node_modules/.ogygia/git/`, and later builds reuse that checkout without touching the network, so a host that caches `node_modules` clones nothing. It also means a branch stays at that commit: delete `node_modules/.ogygia/git/` to fetch the branch's newest commit on the next build. Put a commit in the spec (`owner/repo@<sha>:docs`) to pin it on purpose.
+The first build records the commit it checked out, in `node_modules/.ogygia/git/`, and later builds reuse that checkout without touching the network, so a host that caches `node_modules` clones nothing. It also means a branch stays at that commit: delete `node_modules/.ogygia/git/` to fetch the branch's newest commit on the next build. To pin a version on purpose, put a tag in the spec (`owner/repo@v2.1.0:docs`). A commit sha doesn't work as a ref today: the first checkout clones with `--branch`, which takes only a branch or a tag, so the build fails.
 
 A spec that isn't `owner/repo[@ref][:path]` throws [`content_git_spec_invalid`](/e/content_git_spec_invalid). A build that can't write `node_modules/.ogygia` throws [`content_git_cache_unavailable`](/e/content_git_cache_unavailable). The machine running the build needs `git`.
 
@@ -139,7 +141,7 @@ export const blog = content({
 });
 ```
 
-## The rules {#rules}
+## Write loader calls the build can read {#rules}
 
 - **The path is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./a' + b`) with [`call_arg_in_expression`](/e/call_arg_in_expression). A source that changes at runtime, a CMS or a database, is a [source you write](/docs/content/collections#sources).
 - **Only the four names exist.** `import.meta.og.loader.yaml()` fails with [`content_loader_unknown`](/e/content_loader_unknown).

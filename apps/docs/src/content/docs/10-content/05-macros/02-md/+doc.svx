@@ -41,7 +41,7 @@ A region made by `md()` is plain HTML, so the passage can't hold anything that h
 
 With `markdown.overrides` on, links, images and inline code become components, so any passage that has one fails with `content_md_dynamic`.
 
-## The rules {#rules}
+## Write a passage the build can read {#rules}
 
 - **`text` is written in the source.** A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
 - **It's rewritten in scripts.** A `.ts` or `.js` module or a component's `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)).

@@ -28,18 +28,18 @@ export const posts = content({
 
 What you get back depends on where you read it. On the server you get the whole entry, body included. What crosses to the browser is plain data, or a body that has been rendered to HTML first:
 
-| Read                                | Returns                                                     | Where                |
-| ----------------------------------- | ----------------------------------------------------------- | -------------------- |
-| `refs()`                            | every visible entry's `id`, `data` and `meta`, no bodies    | server               |
-| `get(id)`                           | one entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks` | server               |
-| `withRemotes(c).list({ map })`      | your mapped data for every entry, as a Kit remote           | over the wire        |
-| `withRemotes(c).live.list` / `.get` | the same, sent again whenever the source changes            | over the wire (live) |
+| Read                                | Returns                                                                                           | Where                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------- |
+| `refs()`                            | every visible entry's `id`, `data` and `meta` (with `rel` and `backlinks` when linked), no bodies | server               |
+| `get(id)`                           | one entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks`                                       | server               |
+| `withRemotes(c).list({ map })`      | your mapped data for every entry, as a Kit remote                                                 | over the wire        |
+| `withRemotes(c).live.list` / `.get` | the same, sent again whenever the source changes                                                  | over the wire (live) |
 
 A page assembled from typed blocks rather than one markdown body is the same kind of collection with a different source: see [Blocks](/docs/content/blocks). To arrange collections into a site with a sidebar, search and prev/next, see [Site](/docs/content/sites/site).
 
 ## Define the collection in a server module {#define}
 
-A collection's loader holds the whole compiled corpus, which can be megabytes of markdown. So define the collection in a module the browser can never import: a `.server.ts` file, a file under `src/lib/server/`, or a `.remote.ts`. Kit refuses any client import of those, so the corpus can't end up in a browser bundle.
+A collection's loader holds the whole compiled corpus, which can be megabytes of markdown. So define the collection in a module the browser can never import: a `.server.ts` file or a file under `src/lib/server/`. Kit refuses any client import of those, so the corpus can't end up in a browser bundle. A `.remote.ts` works too, as a `const` you don't export: Kit gives the browser fetch stubs in place of that file, and it requires every export of it to be a remote function.
 
 `content()` takes four options:
 
@@ -88,6 +88,8 @@ An entry that fails throws [`content_schema_failed`](/e/content_schema_failed), 
 
 `fields.page` drops every key it doesn't list, so add a layer of your own for anything else.
 
+`fields.page` is one schema, but `fields.post` and `fields.change` are already arrays of two. So list the page layer as `[fields.page, extra]` and spread the others: `[...fields.post, extra]`. `version` must be text, so quote it in YAML (`version: '1.2'`); a bare `1.2` is a number and fails the check.
+
 ```ts title=src/lib/blog.server.ts
 import { content, fields } from '@ogygia/content';
 import * as v from 'valibot';
@@ -104,7 +106,7 @@ export const blog = content({
 
 The second argument is a read context, a plain object you pass to a read: `refs(ctx)` or `get(id, ctx)`. With none, it's `{}`, the public view. Use it for previews and roles. A site derives it from each request with its [`context` option](/docs/content/sites/site#request-context-previews-and-roles).
 
-A remote can add a `filter` of its own (see [Send a list to the browser](#list)). It only narrows what the collection's filter allows; it can never show an entry the collection hides.
+A remote can add a `filter` of its own (see [Send a list to the browser](#list)). It only narrows what the collection's filter allows; it can never show an entry the collection hides. The `withRemotes` remotes always read the public view, with `{}` as the context, so a draft that only `{ preview: true }` shows never appears in `list`, `live.list` or `live.get`. For previews, read with `get(id, ctx)` in a load or a remote of your own.
 
 ```ts title=src/lib/docs.server.ts
 import { content } from '@ogygia/content';
@@ -131,7 +133,7 @@ export const docs = content({
 - **`source`**: for markdown, a function that returns the file's raw text. It loads only when you call it.
 - **`rel`** and **`backlinks`**: the linked entries (see [Link entries to each other](#relations)); `{}` and `[]` when there are none.
 
-`refs(ctx?)` returns every visible entry without bodies: `id`, `data`, `meta`, plus `order` and `filePath` when the source has them. Use it for indexes and prerender lists. `groups()` returns the section labels a [folder](/docs/content/macros/loaders#folder) source reads from `+meta.json` files, as a `Map` from the section's path to `{ label }`.
+`refs(ctx?)` returns every visible entry without bodies: `id`, `data`, `meta`, plus `order` and `filePath` when the source has them, and `rel` and `backlinks` when the collection is [linked](#relations) to another. Use it for indexes and prerender lists. `groups()` returns the section labels a [folder](/docs/content/macros/loaders#folder) source reads from `+meta.json` files, as a `Map` from the section's path to `{ label }`.
 
 A collection without relations reads only the one entry `get()` asks for. A collection that has relations, or that another collection points to, reads all its entries on the first `get()`, because a backlink can come from any of them.
 
@@ -201,7 +203,7 @@ On a `csr = false` page, a universal `+page.ts` load and the page component run 
 | Option    | Default                                       | What it does                                                                                            |
 | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
 | `map`     | `(e) => ({ id: e.id, data: e.data })`         | Turns each entry (`id`, `data`, `meta`, `rel`, `backlinks`) into what crosses. Send only what you need. |
-| `filter`  | none                                          | Narrows the collection's own `filter`.                                                                  |
+| `filter`  | none                                          | Narrows the collection's own `filter`, which runs with the public context `{}`.                         |
 | `mode`    | `'prerender'`, or `'query'` for a live source | `'prerender'` makes a Kit `prerender` remote, `'query'` a `query` that reads on each request.           |
 | `dynamic` | `true`                                        | Passed to Kit's `prerender`: `true` lets it also answer at runtime for anything not prerendered.        |
 
