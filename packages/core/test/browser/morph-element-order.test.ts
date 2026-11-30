@@ -118,3 +118,26 @@ test('a region that has not woken gets its re-minted address (its other attribut
 	expect(hole.getAttribute('endpoint')).toBe('/__ogygia__?id=a&props=2');
 	expect(hole.hasAttribute('data-nested')).toBe(true);
 });
+
+test('a page with an element whose id is __og_rendered: the morph still records what the render made, and removes it once the render stops producing it', () => {
+	const g = globalThis as Record<string, unknown>;
+	const had = g.__og_rendered;
+	delete g.__og_rendered;
+	const named = document.createElement('div');
+	named.id = '__og_rendered';
+	document.body.append(named);
+	try {
+		expect(g.__og_rendered).toBe(named);
+		const host = mount(`<eo-relocating><aside data-promo>promo</aside>${panel(1)}</eo-relocating>`);
+		morph_children(
+			root,
+			nodes(`<eo-relocating><aside data-promo>promo</aside>${panel(1)}</eo-relocating>`)
+		);
+		expect(render_made(host.querySelector('aside')!, new Set())).toBe(true);
+		morph_children(root, nodes(`<eo-relocating>${panel(2)}</eo-relocating>`));
+		expect(host.querySelector('aside')).toBeNull();
+	} finally {
+		named.remove();
+		g.__og_rendered = had;
+	}
+});

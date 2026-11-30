@@ -1066,3 +1066,57 @@ test('a page with an element whose id is __og_carry: the restorer installs its o
 		g.__og_carry = had;
 	}
 });
+
+test('a page with an element named after each of the restorer’s data globals: the report, the restore of the page, an answer’s restore and the morph that places it all work', async () => {
+	const names = [
+		'__og_sheets',
+		'__og_class_watch',
+		'__og_rendered',
+		'__og_waiting',
+		'__og_inert',
+		'__og_restore_log'
+	];
+	const g = window as unknown as Record<string, unknown>;
+	const had = names.map((n) => [n, g[n]] as const);
+	for (const n of names) delete g[n];
+	const csr = document.createElement('meta');
+	csr.name = 'ogygia-csr';
+	csr.content = 'true';
+	document.head.append(csr);
+	try {
+		await page(
+			'<demo-named-a> a </demo-named-a><demo-named-b> b </demo-named-b>',
+			(h) => plan('demo-named-a')(plan('demo-named-b', '', 'missing.sheet')(h))
+		);
+		document.body.insertAdjacentHTML(
+			'beforeend',
+			names.map((n) => `<div id="${n}"></div>`).join('')
+		);
+		for (const n of names) expect(g[n]).toBeInstanceOf(Element);
+		report_restores();
+		expect(restore(document)).toBe(2);
+		const a = document.querySelector('demo-named-a')!;
+		expect(a.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+		expect(a.innerHTML).toBe(' a ');
+		expect(document.querySelector('demo-named-b')!.shadowRoot!.querySelector('b')).not.toBeNull();
+		expect(
+			(g.__og_restore_log as { kind: string; key?: string }[]).map(({ kind, key }) => ({
+				kind,
+				key
+			}))
+		).toEqual([{ kind: 'sheet', key: 'missing.sheet' }]);
+		const fragment = await answer('<demo-named-c> c </demo-named-c>', plan('demo-named-c'));
+		const region = region_with_fallback();
+		const roots = await heard_during(() => {
+			morph_children(region, Array.from(fragment.childNodes));
+			restore_adopt();
+		});
+		const c = region.querySelector('demo-named-c')!;
+		expect(roots).toEqual([c.shadowRoot]);
+		expect(c.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+		expect(c.innerHTML).toBe(' c ');
+	} finally {
+		csr.remove();
+		for (const [n, v] of had) g[n] = v;
+	}
+});
