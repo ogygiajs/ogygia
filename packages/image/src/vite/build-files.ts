@@ -73,7 +73,16 @@ import {
 } from '../handoff.ts';
 import { entry_for } from '../remote-hosts.ts';
 import { source_id } from '../source-id.ts';
-import { built_channel, FileStore, open_build_store, origin_of } from '../store.ts';
+import {
+	built_channel,
+	FileStore,
+	make_own_temp_root,
+	open_build_store,
+	origin_of,
+	own_temp_root,
+	owned,
+	RUNS_DIR
+} from '../store.ts';
 
 const PARALLEL = Math.max(1, Math.min(8, os.availableParallelism()));
 
@@ -105,19 +114,44 @@ function cache_dir(): string {
 	return new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), temp_prefix()));
 }
 
-const RUNS_DIR = 'runs';
-
-function is_runs(runs: string): boolean {
-	if (path.basename(runs) !== RUNS_DIR) return false;
+function cache_runs(): string | null {
 	const own = new BuildCache('image').dir();
-	const cache_runs = own === null ? null : path.join(own, RUNS_DIR);
-	if (cache_runs !== null && fs.existsSync(cache_runs) && fs.realpathSync(cache_runs) === runs)
-		return true;
-	const temp = path.dirname(runs);
-	return (
-		path.dirname(temp) === fs.realpathSync(os.tmpdir()) &&
-		path.basename(temp).startsWith(temp_prefix())
-	);
+	return own === null ? null : path.join(own, RUNS_DIR);
+}
+
+function own_temp_runs(make: boolean): string | null {
+	const root = make ? make_own_temp_root() : own_temp_root();
+	try {
+		return owned(root) ? path.join(root, RUNS_DIR) : null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a folder that is not there or cannot be read is not this user's alone: no run goes in it, and none in it is deleted
+	} catch {
+		return null;
+	}
+}
+
+function real_parent(at: string): string {
+	return path.join(fs.realpathSync(path.dirname(at)), path.basename(at));
+}
+
+/** The runs folders a run's end trusts, each by its own path: the image cache's; the one in this
+ *  user's own folder under the temporary folder, while it is this user's alone (../store.ts
+ *  `owned`); and the one this process opened its last run in, so a cache that moved since keeps that
+ *  run trusted. */
+class RunsFolders {
+	static #opened: string | null = null;
+
+	/** The runs folder a new run goes in: the image cache's, or with no cache this user's own; null
+	 *  when neither can be trusted. */
+	static home(): string | null {
+		const runs = cache_runs() ?? own_temp_runs(true);
+		if (runs !== null) RunsFolders.#opened = real_parent(runs);
+		return runs;
+	}
+
+	static trusts(runs: string): boolean {
+		const now = [cache_runs(), own_temp_runs(false)].filter((at) => at !== null);
+		return [...now.map(real_parent), RunsFolders.#opened].includes(runs);
+	}
 }
 
 function holds(dir: string, at: string): boolean {
@@ -132,9 +166,15 @@ function run_folder(minted: string, root: string): string | null {
 	const stat = fs.lstatSync(dir, { throwIfNoEntry: false });
 	if (stat === undefined) return null;
 	if (!stat.isDirectory()) throw new Error('it is not a folder');
-	const run = path.join(fs.realpathSync(path.dirname(dir)), path.basename(dir));
-	if (!is_runs(path.dirname(run)))
-		throw new Error("it is not right under the image cache's runs folder");
+	const named = path.dirname(dir);
+	if (fs.lstatSync(named).isSymbolicLink())
+		throw new Error('the runs folder it is in is named through a link');
+	const runs = real_parent(named);
+	if (!RunsFolders.trusts(runs))
+		throw new Error("it is not right under the image cache's runs folder, or this user's own");
+	const run = path.join(runs, path.basename(dir));
+	if (fs.lstatSync(runs).isSymbolicLink() || !fs.lstatSync(run).isDirectory())
+		throw new Error('its runs folder is a link, or it is not a folder in it');
 	const kept = [process.cwd(), root].filter((at) => path.isAbsolute(at) && fs.existsSync(at));
 	if (kept.some((at) => holds(run, fs.realpathSync(at))))
 		throw new Error('it holds the working folder or the app');
@@ -151,7 +191,7 @@ function remove_run({ minted, root }: OpenRun): void {
 }
 
 function new_run(cache: string, id: string): string {
-	const runs = path.join(cache, RUNS_DIR);
+	const runs = RunsFolders.home() ?? path.join(cache, RUNS_DIR);
 	remove_old_runs(runs);
 	const run = path.join(runs, id);
 	fs.mkdirSync(run, { recursive: true });

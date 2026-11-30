@@ -319,7 +319,7 @@ test("with no cache folder (a read-only install), a build's run is in the runs f
 	expect(said).toEqual([]);
 });
 
-test('with no cache folder, a run is deleted by its own folder’s path though the temporary folder is named through a link', async () => {
+test("with no cache folder, a run is deleted by its own folder's path though the temporary folder is named through a link, by another process's end too", async () => {
 	const real = temp('og-image-real-tmp-');
 	const link = path.join(tmp, 'linked-tmp');
 	fs.symlinkSync(real, link);
@@ -327,8 +327,11 @@ test('with no cache folder, a run is deleted by its own folder’s path though t
 	__set_build_cache_root(null);
 	const { run } = await own_run();
 	expect(run.minted.startsWith(link + path.sep)).toBe(true);
+	vi.resetModules();
+	(await import('@ogygia/compiler')).__set_build_cache_root(null);
+	const fresh = await import('../src/vite/build-files.ts');
 	const deleted = mock_delete();
-	await write_built(run, CFG, [], output());
+	await fresh.write_built(run, CFG, [], output());
 	expect(deleted).toEqual([
 		path.join(
 			real,
