@@ -105,8 +105,6 @@ function response_landed(url: string): Promise<number | null> {
 	});
 }
 
-/** Retries that failed, each with whether its own download got no response (read as the stuck
- *  verdict reads it, once its timing entry lands). */
 // oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each failed retry's own error notes its verdict once, read by whoever heard that error, and leaves with the error
 const dropped = new WeakMap<Error, Promise<boolean>>();
 
