@@ -674,14 +674,15 @@ export function restore_roots(
 			}
 			g.__og_waiting = left;
 		}
-		const ce = customElements as CustomElementRegistry & { initialize?: (root: Node) => void };
 		for (const rec of ready) {
 			const root = rec.root;
 			if (
 				page === document &&
 				(root as ShadowRoot & { customElementRegistry?: unknown }).customElementRegistry === null
 			)
-				ce.initialize?.(root);
+				(
+					customElements as CustomElementRegistry & { initialize?: (root: Node) => void }
+				).initialize?.(root);
 			if (rec.sheets.length)
 				try {
 					root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...rec.sheets];
