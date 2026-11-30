@@ -133,15 +133,9 @@ function real_parent(at: string): string {
 	return path.join(fs.realpathSync(path.dirname(at)), path.basename(at));
 }
 
-/** The runs folders a run's end trusts, each by its own path: the image cache's; the one in this
- *  user's own folder under the temporary folder, while it is this user's alone (../store.ts
- *  `owned`); and the one this process opened its last run in, so a cache that moved since keeps that
- *  run trusted. */
 class RunsFolders {
 	static #opened: string | null = null;
 
-	/** The runs folder a new run goes in: the image cache's, or with no cache this user's own; null
-	 *  when neither can be trusted. */
 	static home(): string | null {
 		const runs = cache_runs() ?? own_temp_runs(true);
 		if (runs !== null) RunsFolders.#opened = real_parent(runs);
