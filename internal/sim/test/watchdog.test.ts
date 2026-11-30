@@ -1,5 +1,6 @@
 // A run is hung when its loop stops, never only because it is slow.
 import { describe, expect, it } from 'vitest';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import {
 	died_line,
 	idle_death,
@@ -76,12 +77,16 @@ describe('a worker that dies running a seed', () => {
 
 describe('a worker that dies between runs', () => {
 	it('is a finding, named as a death during a run is, with the seeds it ran', () => {
-		expect(idle_death({ code: 1, signal: null, said: THREW, seeds: [3, 9] })).toBe(
-			`its worker threw TypeError: boom is not a function between runs; ${LAST_SAID}\n${THREW}\nthe seeds it ran: 3, 9`
-		);
-		expect(idle_death({ code: null, signal: 'SIGKILL', said: HANDLED, seeds: [4] })).toBe(
-			`its worker exited (SIGKILL) between runs; ${LAST_SAID}\n${HANDLED}\nthe seeds it ran: 4`
-		);
+		expect(idle_death({ code: 1, signal: null, said: THREW, seeds: [3, 9] })).toBe(dedent`
+			its worker threw TypeError: boom is not a function between runs; ${LAST_SAID}
+			${THREW}
+			the seeds it ran: 3, 9
+		`);
+		expect(idle_death({ code: null, signal: 'SIGKILL', said: HANDLED, seeds: [4] })).toBe(dedent`
+			its worker exited (SIGKILL) between runs; ${LAST_SAID}
+			${HANDLED}
+			the seeds it ran: 4
+		`);
 	});
 });
 

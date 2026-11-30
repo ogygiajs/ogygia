@@ -32,37 +32,59 @@ export interface Death {
 	said: string;
 }
 
-/** A line of stderr that names an error a process died of (`TypeError: …`, `FATAL ERROR: …`). */
-const ERROR_LINE = /^(?:Uncaught\s+)?(?:[A-Z][A-Za-z]*)?(?:Error|Exception)\b|^FATAL ERROR\b/;
+/** What starts the line a worker writes as an uncaught throw ends it (`died_line`). */
+const DIED = '[sim-worker-died] ';
 
-/** The error a process died of: the last error line of its stderr's tail (an error a server
- *  logged and handled comes before it), or undefined when it said none. */
-export function death_cause(said: string): string | undefined {
-	return said
-		.split('\n')
-		.map((l) => l.trim())
-		.findLast((l) => ERROR_LINE.test(l));
+/** The one line a worker writes to stderr as an uncaught throw ends it: the error's name and the
+ *  first line of its message, paths and numbers taken out, so one cause reads the same every run.
+ *  What a server logged before it (an error it handled) never names a death (test/watchdog.test.ts). */
+export function died_line(error: unknown): string {
+	const said = error instanceof Error ? `${error.name}: ${error.message}` : String(error as string);
+	return (
+		DIED +
+		said
+			.split('\n')[0]
+			.replace(/(?:file:\/\/)?\/[^\s'"`)]+/g, '<path>')
+			.replace(/\d+/g, '#')
+	);
+}
+
+/** How a worker died, from its exit and the line it wrote as it died, if it wrote one; a process
+ *  killed by a signal or out of heap writes none. */
+function how_died(d: Omit<Death, 'runs'>): string {
+	const threw = d.said.split('\n').findLast((l) => l.startsWith(DIED));
+	return threw !== undefined
+		? `threw ${threw.slice(DIED.length)}`
+		: `exited (${d.code ?? d.signal})`;
 }
 
 /** What a worker's death says of the seed it was running. A worker that ran other seeds first
  *  holds their heap (each keeps its server graph), and one seed's own run may need more than the
- *  half `worker_full` leaves: a death of memory there (out of heap, or a signal with no error of
- *  its own, as the kernel kills) says nothing of this seed, which runs again in a fresh worker.
- *  Every other death is the seed's finding, named by the error it died of (test/watchdog.test.ts). */
+ *  half `worker_full` leaves: a death of memory there (out of heap, or SIGKILL, as the kernel kills;
+ *  a throw never ends a process by a signal) says nothing of this seed, which runs again in a fresh
+ *  worker. Every other death is the seed's finding (test/watchdog.test.ts). */
 export function worker_death(d: Death): { again: true } | { again: false; detail: string } {
 	const out_of_heap = OUT_OF_HEAP.test(d.said);
-	const cause = death_cause(d.said);
-	if (d.runs > 0 && (out_of_heap || (d.signal !== null && cause === undefined)))
-		return { again: true };
-	const how = out_of_heap
-		? 'ran out of heap running this seed alone'
-		: `exited (${d.code ?? d.signal})${cause === undefined ? '' : `: ${cause}`}`;
+	if (d.runs > 0 && (out_of_heap || d.signal === 'SIGKILL')) return { again: true };
+	const how = out_of_heap ? 'ran out of heap running this seed alone' : how_died(d);
 	return { again: false, detail: `its worker ${how}; ${LAST_SAID}\n${d.said}` };
+}
+
+/** A worker that died between runs: a finding of its own, named as a death during a run is, with
+ *  the seeds it ran (test/watchdog.test.ts). */
+export function idle_death(d: Omit<Death, 'runs'> & { seeds: readonly number[] }): string {
+	const how = OUT_OF_HEAP.test(d.said) ? 'ran out of heap' : how_died(d);
+	return dedent`
+		its worker ${how} between runs; ${LAST_SAID}
+		${d.said}
+		the seeds it ran: ${d.seeds.join(', ')}
+	`;
 }
 
 /** Seeds a batch may run again in fresh workers before the reruns are a finding: one or two are a
  *  heavy seed meeting a full worker; more means the heap rule lets workers fill up, or a server
- *  leaks memory, which reruns alone would turn green. */
+ *  leaks fast enough to kill workers within a batch, which reruns alone would turn green. A slower
+ *  leak shows as the batch's `retired` count. */
 export const RERUNS_ALLOWED = 3;
 
 /** The finding a batch's reruns make (`seeds`, in the order rerun), past `RERUNS_ALLOWED`: one
@@ -75,7 +97,7 @@ export function reruns_finding(
 		seed: seeds[0],
 		oracle: 'heap',
 		detail: dedent`
-			workers ran out of heap ${seeds.length} times in one batch; each seed passed in a fresh worker
+			workers ran out of memory ${seeds.length} times in one batch; their seeds were rerun in fresh workers
 			the heap rule let workers fill up: a server that leaks memory, or seeds that need more than half the heap
 			seeds: ${seeds.join(', ')}
 		`
