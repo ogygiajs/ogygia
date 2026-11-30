@@ -17,6 +17,12 @@ const scoped: ElementRewrite = {
 const island = (inner: string) =>
 	`<ogygia-region entry="./a.js" data-og-fp="f1">${inner}</ogygia-region>`;
 
+it('the pinned jsdom still throws matching :defined in a windowless document, so these tests still prove the catch', () => {
+	const doc = new DOMParser().parseFromString('<demo-card></demo-card>', 'text/html');
+	const host = doc.querySelector('demo-card')!;
+	expect(() => host.matches(':defined')).toThrow();
+});
+
 it('check() of a region restores its host under jsdom', async () => {
 	const r = await rewrite(scoped).check('<demo-card class="own"> a <i>ok</i> </demo-card>', {
 		kind: 'region'
