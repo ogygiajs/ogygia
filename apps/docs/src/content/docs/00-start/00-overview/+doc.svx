@@ -1,6 +1,6 @@
 ---
 title: What ogygia is
-summary: ogygia adds islands to SvelteKit. A page ships as server HTML without Kit's client, and only the components you mark load JavaScript, on one small shared runtime. This page explains the idea and maps every feature to its page.
+summary: ogygia adds islands to SvelteKit, so a page ships as server HTML without Kit's client and only the components you mark load JavaScript. This page explains the idea and maps every feature to its page.
 related:
   - start/quickstart
   - start/install
@@ -39,16 +39,18 @@ You don't have to choose for the whole app. ogygia works route by route, so a co
 What you keep:
 
 - **Ordinary Svelte.** An island is a normal component. The import attribute is the only new syntax.
-- **SvelteKit.** Loads, form actions, remote functions and `page.data` all work inside islands.
-- **Server HTML first.** Every region renders real HTML on the server. JavaScript attaches to that HTML instead of replacing it, so the page reads the same with JavaScript off.
+- **SvelteKit.** Server loads, form actions and remote functions work as usual, and islands read `page.data`.
+- **Server HTML first.** A client island or a lake renders its real HTML on the server, and JavaScript attaches to that HTML instead of replacing it. A server island renders its fallback, and its HTML arrives once JavaScript runs.
 
 ## How a page works
 
 A normal Kit page starts the Kit client, which hydrates the whole tree. With `csr = false`, Kit sends no client at all, and the page is only HTML.
 
-ogygia puts a small runtime in its place: a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. The runtime's boot script is about 26 KB brotli-compressed with the [SPA router](/docs/app/spa-router), which is on by default, and about 21 KB with `ogygia({ router: false })`, for an app whose islands all use `wake: 'load'`. That's the script every page loads, without Svelte or your islands' own code, as `pnpm bundle-size` measures it in the ogygia repo. The code that hydrates an island (about 3 KB more) loads at the first wake, and features like server islands and lakes add their code only when your app uses them.
+ogygia puts a small runtime in its place: a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. The runtime's boot script is about 25 KB brotli-compressed with the [SPA router](/docs/app/spa-router), which is on by default, and about 20 KB with `ogygia({ router: false })`. That's the script every page loads, without Svelte or your islands' own code. The code that hydrates an island (about 3 KB more) loads at the first wake. Features add their code only when your app uses them: an app that uses server islands, lakes or live regions boots about 27 to 30 KB. [Performance](/docs/reference/performance) has the measurements.
 
 When an island's moment comes, the runtime loads that island's code and hydrates it in place, against the HTML that is already there. Nothing else on the page runs.
+
+In the example, the root layout turns Kit's client off for every route and places a search box that wakes on the first interaction.
 
 ```ts title=src/routes/+layout.ts
 export const csr = false;
@@ -66,9 +68,9 @@ export const csr = false;
 
 ## The kinds of region
 
-Every marked import becomes a **region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds: a [client island](/docs/regions/client-islands) (`wake`) hydrates on a schedule, a [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole the server fills after the page loads, a [lake](/docs/regions/lakes) (`wake: 'none'`) is static HTML inside an island, and a [held region](/docs/regions/held-regions) (`region()`) is a component the server picks at runtime.
+Every marked import becomes a **region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds: a [client island](/docs/regions/client-islands) (`wake`) hydrates on a schedule, a [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole the server fills after the page loads, a [lake](/docs/regions/lakes) (`wake: 'none'`) is static HTML inside an island, and a [held region](/docs/regions/held-regions) (`region()`) is a component the server picks at runtime. Children and [snippets](/docs/regions/snippets) passed into an island cross as regions too.
 
-[Regions](/docs/regions/overview) compares them side by side, and [Timing and nesting](/docs/regions/timing-nesting) covers the schedules.
+[Regions](/docs/regions/overview) compares them side by side, and [Timing and nesting](/docs/regions/timing-nesting) covers the schedules. The example places three: a menu that wakes at once, a greeting the server fills after the page loads, and a chart that wakes when it scrolls into view.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -139,8 +141,9 @@ Read these in order. Each builds on the one before.
 
 1. [Install](/docs/start/install): add the package, the Vite plugin and the server handle.
 2. [Quickstart](/docs/start/quickstart): build a static page with one island, then add a server island.
-3. [Regions](/docs/regions/overview): the one idea behind every kind of region.
-4. [Client islands](/docs/regions/client-islands): what you'll write most.
+3. [Packages](/docs/start/packages): what else you can install. Skim it, and come back when you need a feature.
+4. [Regions](/docs/regions/overview): the one idea behind every kind of region.
+5. [Client islands](/docs/regions/client-islands): what you'll write most.
 
 <style>
   .doc-demo {

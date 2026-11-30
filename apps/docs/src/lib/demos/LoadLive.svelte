@@ -2,7 +2,7 @@
 	import '$lib/styles/feel.css';
 
 	let n = $state(0);
-	let readyAt = $state('—');
+	let readyAt = $state('…');
 
 	$effect(() => {
 		readyAt = new Date().toLocaleTimeString();

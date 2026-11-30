@@ -1,6 +1,6 @@
 ---
 title: Lakes
-summary: Static HTML inside an island. A lake renders on the server and ships no JavaScript, even though the island around it is interactive. It also keeps site chrome static on pages Kit hydrates.
+summary: A lake is static HTML inside an island, rendered on the server with no JavaScript even though the island around it is interactive. It also keeps site chrome static on pages Kit hydrates.
 related:
   - regions/timing-nesting
   - regions/client-islands
@@ -10,6 +10,15 @@ related:
 Unmarked markup on a `csr = false` page already costs nothing. The cost appears once that markup sits **inside** an island: everything a hydrating component renders compiles into the island's client bundle. That includes long prose, a prerendered chart, a highlighted code block or a gallery that never changes.
 
 A **lake** takes a subtree back out. You mark its import with `wake: 'none'` inside the island's own file. The lake renders on the server like anything else, but its code ships in no bundle. When the island hydrates, ogygia lifts the lake's HTML out of the way, lets the island hydrate around it, and puts it back.
+
+```svelte title=src/routes/+page.svelte
+<script>
+  import Dashboard from '$lib/Dashboard.svelte' with { wake: 'load' };
+  let { data } = $props();
+</script>
+
+<Dashboard rows={data.rows} />
+```
 
 ```svelte title=src/lib/Dashboard.svelte
 <script>
@@ -22,7 +31,7 @@ A **lake** takes a subtree back out. You mark its import with `wake: 'none'` ins
 <Report {rows} />
 ```
 
-Here `Dashboard` is an island, so `Filters` hydrates with it. `Report` is a lake: rendered once on the server and never hydrated.
+The page places `Dashboard` as an island, so `Filters` hydrates with it. `Report` is a lake: rendered once on the server and never hydrated.
 
 ## Watch a lake inside an island
 
@@ -80,6 +89,10 @@ Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
 - **`maxAge`**: how old the remembered HTML may get before it counts as expired. Use a duration string (`'10m'`). A bare number here means milliseconds, unlike a server island's `maxAge`, which is seconds.
 - **`onExpire`**: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty.
 - **`revalidate`**: the revalidation schedule, used only when the preset sets no `wake` (a `wake` always wins). Use `false`, with no `wake`, to turn revalidation off.
+
+With neither `wake` nor `revalidate`, a live lake revalidates on `'load'`. With no `maxAge`, its remembered HTML never expires.
+
+A live lake's props are serialized for the endpoint, so `bind:`, an event attribute or a function prop on it fails the build ([`region_import_invalid`](/e/region_import_invalid)). So do children between its tags.
 
 A live lake needs an island around it, because it refreshes when that island mounts it. A live lake at the top of a page has no host, so on normal pages it never revalidates, and dev warns ([`live_region_no_host`](/e/live_region_no_host)). `render: 'live'` is for `.svelte` files; a `.ts` module can't take it ([`held_render_live`](/e/held_render_live)).
 

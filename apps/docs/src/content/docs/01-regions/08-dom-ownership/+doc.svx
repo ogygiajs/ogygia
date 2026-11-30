@@ -1,6 +1,6 @@
 ---
 title: Who owns the DOM
-summary: Every node inside an island has one owner. ogygia repairs only what Svelte's hydration reads and leaves a web component's own nodes alone. This page shows where to put a third-party widget inside an island so nothing fights over it.
+summary: Every node inside an island has one owner, so ogygia repairs only what Svelte's hydration reads and leaves a web component's own nodes alone. This page shows where to put a third-party widget inside an island so nothing fights over it.
 related:
   - regions/client-islands
   - regions/lakes
@@ -9,7 +9,13 @@ related:
 
 An island's DOM doesn't belong to ogygia alone. Svelte binds parts of it when the island wakes. A web component rewrites its own children when it upgrades. A design-system script may strip whitespace while the island sleeps. To keep these from fighting, ogygia gives **every node one owner**, and everything ogygia does to the DOM starts by asking who owns the node.
 
-This matters when you put a third-party widget inside an island, such as a web component or an embed, or when the devtools Hydration tab reports a **conflict**.
+This matters when you put a third-party widget inside an island, such as a web component or an embed, or when the devtools Hydration tab reports a **conflict**. The simplest fix is to mark the widget as yours, and ogygia never touches it:
+
+```svelte title=src/lib/StoreMap.svelte
+<div class="map">
+  <x-map +++data-ogygia-keep="map"+++ lat="48.85" lng="2.35"></x-map>
+</div>
+```
 
 ## Know who owns each node {#owners}
 

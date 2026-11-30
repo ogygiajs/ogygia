@@ -9,7 +9,7 @@ related:
 
 ogygia installs into an existing SvelteKit app. You add a few pieces once: the package, the Vite plugin, the server handle and two small hook files. Nothing changes on any page until you turn off Kit's client for a route and mark its islands, so you can adopt it one route at a time.
 
-You need SvelteKit 2.70.2 or later (Kit 3 works too), Svelte 5.56.8 or later and Vite 8.2.4 or later.
+You need SvelteKit 2.70.2 or later, or Kit 3; Svelte 5.56.8 or a later 5.x; and Vite 8.2.4 or a later 8.x.
 
 ## Set it up with one command {#setup}
 
@@ -42,7 +42,7 @@ The sections below show each piece, for when you'd rather add them by hand or wa
 
 ## Install the package
 
-`ogygia` brings in `@ogygia/core` and `@ogygia/compiler`. Every other feature is a separate package, listed on [Packages](/docs/start/packages).
+`ogygia` depends on `@ogygia/core` and `@ogygia/compiler`; core brings in `@ogygia/machine`. Every other feature is a separate package, listed on [Packages](/docs/start/packages).
 
 ::: code-group
 
@@ -74,9 +74,9 @@ export default defineConfig({
 
 ## Add the server handle
 
-`ogygia.handle()` serves the signed endpoint that [server islands](/docs/regions/server-islands) and [live lakes](/docs/regions/lakes#live) fetch their HTML from, and adds the data islands need to the page. Without it, server islands never fill.
+`ogygia.handle()` serves the signed endpoint that [server islands](/docs/regions/server-islands) and [live lakes](/docs/regions/lakes#live) fetch their HTML from, and adds the data islands need to the page. Without it, server islands never fill. So server islands, live lakes and held regions the browser fetches later need a running server: a fully static `adapter-static` build has nothing to answer them.
 
-The endpoint's default path is `/__ogygia__`. To move it, pass `endpoint`. Pick a path your deployment actually sends to the app: behind a proxy that forwards only some prefixes, put it under one of them. Don't put it under Kit's `appDir` (`/_app/…`), because Kit answers those paths before any handle runs.
+The endpoint's default path is `/__ogygia__`. To move it, pass `endpoint`. The path sits under Kit's `paths.base`, so write it without the base. Pick a path your deployment actually sends to the app: behind a proxy that forwards only some prefixes, put it under one of them. Don't put it under Kit's `appDir` (`/_app/…`), because Kit answers those paths before any handle runs.
 
 If you have other handles, combine them with `sequence()`. [Packages](/docs/start/packages#several-packages-in-one-app) shows the order when other ogygia packages add handles too.
 
@@ -98,7 +98,7 @@ export const handle = sequence(auth, ogygia.handle({ endpoint: '/_server/api/__o
 
 A [held region](/docs/regions/held-regions) can travel from a remote function or a server load to the browser. Kit sends values of custom types from the server to the browser through the `transport` hook in `src/hooks.ts` (the universal hooks file, not the server one). Add ogygia's codecs (the code that turns a region into text and back) to it.
 
-An app that never sends a region to the browser this way doesn't need this, but it costs nothing: the build only includes the codecs your app uses.
+An app that never sends a region to the browser this way doesn't need it. Adding it anyway is safe, because the build only includes the codecs your app uses.
 
 ```ts title=src/hooks.ts
 import * as ogygia from 'ogygia';
@@ -120,7 +120,7 @@ To convert a route, turn off Kit's client for it and mark its islands. `csr` cas
 
 Start with your most static, highest-traffic route, where removing the client gains the most. Then go route by route and measure. [Quickstart](/docs/start/quickstart) walks through the first island.
 
-On a `csr = false` page, the page and layout `<script>` never runs in the browser: `onMount`, `$effect` and event listeners at the page level are dead code. Anything that has to run in the browser goes in an island. [Constraints](/docs/reference/constraints) lists the other rules.
+On a `csr = false` page, the page's own `<script>` never runs in the browser, so browser code goes in an island ([boot islands](/docs/regions/client-islands#boot-island)). [Constraints](/docs/reference/constraints) lists the other rules.
 
 ```ts title=src/routes/blog/+layout.ts
 export const csr = false;
@@ -130,7 +130,7 @@ export const csr = false;
 
 A route that is one big interactive app can stay `csr = true`. The two kinds of route live side by side:
 
-- **Navigation.** ogygia's [SPA router](/docs/app/spa-router) is on for the whole app, with nothing to render. On a `csr = true` route Kit's client owns navigation, and ogygia leaves its clicks alone. To turn the router off everywhere, use `ogygia({ router: false })`.
+- **Navigation.** ogygia's [SPA router](/docs/app/spa-router) is on for the whole app, with no component to place. On a `csr = true` route Kit's client owns navigation, and ogygia leaves its clicks alone. To turn the router off everywhere, use `ogygia({ router: false })`.
 - **Marked imports on a Kit page.** Kit hydrates the whole page, islands included, so a `wake` schedule does nothing there (in dev, ogygia says so once: [`island_on_kit_page`](/e/island_on_kit_page)). The mark still helps with loading, because a marked component's code loads only when the server rendered it. A `csr = true` route that imports a registry of a hundred marked blocks loads the code and CSS of the blocks on the page, not of all hundred.
 - **Lakes and holes on a Kit page.** A [lake](/docs/regions/lakes#on-a-kit-page) is adopted as it is, and ships none of its code. Server islands and islands inside a lake still run on ogygia's runtime.
 - **Shared code.** `isOgygiaPage()` from `ogygia` tells a store or a helper which kind of page it runs on, on the server and in the browser. Call it inside a function, never at module top level: on the server a module runs once and is shared by every request, so a top-level answer belongs to no page.
@@ -138,8 +138,10 @@ A route that is one big interactive app can stay `csr = true`. The two kinds of 
 ```ts title=src/lib/theme.svelte.ts
 import { isOgygiaPage } from 'ogygia';
 
-export function islands() {
-  return isOgygiaPage(); // false on a csr = true page
+export function saveTheme(theme: string) {
+  // Kit pages keep the theme in localStorage; ogygia pages send it to the server
+  if (+++!isOgygiaPage()+++) localStorage.setItem('theme', theme);
+  else document.cookie = `theme=${theme}; path=/`;
 }
 ```
 
@@ -218,8 +220,8 @@ export default defineConfig({
 
 Before you deploy, check these:
 
-- **`OGYGIA_SECRET`**: the key that signs server-island URLs, at least 16 bytes. Set it on every deployment. Without it, each build signs with its own random key, so a page cached across a deploy, or served by one server while another answers its endpoint, gets its holes refused ([`secret_missing`](/e/secret_missing)). Prerendered pages with server islands need it.
-- **`ORIGIN`** (adapter-node, or any server behind a proxy that rewrites the host): server islands, commands and form POSTs go through Kit's CSRF check, which compares the request's origin against the one your server believes it has. Without the right one, Kit rejects those POSTs with `403`. Other adapters get the origin from the platform.
+- **`OGYGIA_SECRET`**: the key that signs server-island URLs, at least 16 bytes. A shorter one fails the production build ([`secret_too_short`](/e/secret_too_short)), or the handle, when you pass it as `secret` ([`handle_secret_too_short`](/e/handle_secret_too_short)). Set it on every deployment. Without it, each build signs with its own random key, so a page cached across a deploy, or served by one server while another answers its endpoint, gets its holes refused ([`secret_missing`](/e/secret_missing)). Prerendered pages with server islands need it.
+- **`ORIGIN`** (adapter-node, or any server behind a proxy that rewrites the host): commands, remote functions and form POSTs go through Kit's origin check, which compares the request's origin with the one your server believes it has. Without the right `ORIGIN`, Kit rejects them with `403`. Other adapters get the origin from the platform.
 
 If your server can't read its environment at run time, pass the secret to the handle instead. [`OGYGIA_SECRET`](/docs/reference/api#ogygiavite-ogygia-secret) has the details.
 
@@ -235,6 +237,6 @@ export const handle = ogygia.handle({ secret: OGYGIA_SECRET });
 - **Do** start with your most static, highest-traffic route.
 - **Do** list `ogygia()` before `sveltekit()`.
 - **Do** keep app-like routes on `csr = true`. ogygia works alongside them.
-- **Don't** set the whole app to `csr = false` on day one. Convert route by route and measure.
+- **Don't** set the whole of an existing app to `csr = false` on day one. Convert route by route and measure.
 - **Don't** add a placeholder `csr = true` page to keep an all-islands build alive. It isn't needed.
 - **Don't** forget `OGYGIA_SECRET` in production, or `ORIGIN` on adapter-node.

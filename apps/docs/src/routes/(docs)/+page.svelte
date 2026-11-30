@@ -446,7 +446,7 @@
 					<p>
 						A command sends back the updated region in the same response, so the region on the page
 						updates without a second fetch.
-						<a href="/docs/regions/live-regions#single-flight">Single-flight →</a>
+						<a href="/docs/regions/live-regions#repaint-after-command">Repaint after a command →</a>
 					</p>
 				</li>
 				<li>

@@ -11,7 +11,7 @@ This is the shortest path to a working page: plain server HTML, one island that 
 
 ## 1. Add ogygia
 
-Run `init` in your app's folder. It installs the package, adds the Vite plugin and the server handle, and writes the two hook files. [Install](/docs/start/install) explains each change, if you'd rather make them by hand.
+If you already followed [Install](/docs/start/install), skip to step 2. Otherwise, run `init` in your app's folder. It installs the package, adds the Vite plugin and the server handle, and writes the two hook files. Install explains each change, if you'd rather make them by hand.
 
 ::: code-group
 
@@ -81,9 +81,9 @@ Open the page source. The heading and paragraph are plain HTML. The button's HTM
 
 ## 6. Change when it wakes
 
-The word you give `wake` decides when the island's JavaScript loads and runs. Change it and nothing else about the page changes. Try `wake: 'interaction'`: the counter now ships no JavaScript until your first click, and that click still counts.
+The word you give `wake` decides when the island's JavaScript loads and runs. Change it and nothing else about the page changes. Try `wake: 'interaction'`: the counter now loads no JavaScript until you hover, focus or click it, and that click still counts.
 
-The other words are `'idle'` (when the browser is idle), `'visible'` (when it scrolls into view) and a media query like `'(max-width: 600px)'` (when the query first matches; it stays live after that). [Timing and nesting](/docs/regions/timing-nesting) has the full list.
+The other words are `'idle'`, `'visible'` and a media query. [Timing and nesting](/docs/regions/timing-nesting#schedules) explains each one.
 
 ```svelte title=src/routes/demo/+page.svelte
 <script>

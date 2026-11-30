@@ -2,7 +2,7 @@
 	import '$lib/styles/widget.css';
 	// `getBadge()` seeds the mounted region; clicking bump runs a COMMAND that mutates server state AND
 	// returns the re-rendered region. That response is decoded into a frame write at the SAME address,
-	// so the region morphs in place — no follow-up region-endpoint fetch.
+	// so the region morphs in place, with no follow-up region-endpoint fetch.
 	import { onMount } from 'svelte';
 	import { Region } from 'ogygia';
 	import { getBadge, bumpBadge } from '$lib/demos/single-flight.remote';
@@ -33,11 +33,10 @@
 			<span class="widget-meta" data-badge-pending>connecting…</span>
 		{/if}
 	</div>
-	<button type="button" class="badge-bump" onclick={bump} disabled={busy}
-		>bump (one round trip)</button
-	>
+	<button type="button" class="badge-bump" onclick={bump} disabled={busy}>Add one</button>
 	<p class="widget-meta">
-		The command mutates and returns the region in the same response — no second fetch.
+		The command changes the count and returns the region in the same response, so there's no second
+		fetch.
 	</p>
 </div>
 

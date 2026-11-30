@@ -2,7 +2,7 @@
 	import '$lib/styles/feel.css';
 
 	let waves = $state(0);
-	let at = $state('—');
+	let at = $state('…');
 
 	$effect(() => {
 		at = new Date().toLocaleTimeString();

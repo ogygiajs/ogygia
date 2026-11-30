@@ -7,7 +7,7 @@ related:
   - reference/constraints
 ---
 
-On a `csr = false` page nothing runs in the browser. That's what you want for most of the page, but not for the parts that react to the visitor: a counter, a menu, a form widget, a chart. A **client island** brings those parts to life. You mark the component's import with `wake`, and ogygia ships JavaScript for that component alone, on the schedule you chose.
+On a `csr = false` page nothing runs in the browser unless you mark it. That's what you want for most of the page, but not for the parts that react to the visitor: a counter, a menu, a form widget, a chart. A **client island** brings those parts to life. You mark the component's import with `wake`, and ogygia ships JavaScript for that component alone, on the schedule you chose.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -22,15 +22,7 @@ The server renders `Counter` into the page like any component, wrapped in an `<o
 
 ## Pick when it wakes
 
-The word you give `wake` decides when the island's JavaScript loads and runs:
-
-- **`load`**: once the page has painted and any image you marked `fetchpriority="high"` has loaded (waiting at most 2.5 seconds).
-- **`idle`**: when the browser is idle.
-- **`visible`**: when the island scrolls into view.
-- **`interaction`**: on the first click, key press or focus inside it. The click that woke it is replayed, and typed text stays.
-- **a media query**, like `'(max-width: 600px)'`: when the query first matches. The island stays live after that, even if the query stops matching.
-
-[Timing and nesting](/docs/regions/timing-nesting) is the full reference, including `visible` margins, how downloads are queued and what a replayed click can't do.
+The word you give `wake` decides when the island's JavaScript loads and runs: `load`, `idle`, `visible`, `interaction` or a media query like `'(max-width: 600px)'`. [Timing and nesting](/docs/regions/timing-nesting#schedules) defines each one, with `visible` margins, how downloads are queued and what a replayed click can't do.
 
 Each demo below is a real island with a different schedule. Each one's `$effect` writes its time stamp when it wakes, so you can see the `idle` and `visible` islands wake after the `load` one. With JavaScript off, the markup is still there and the buttons do nothing.
 
@@ -55,12 +47,18 @@ Each demo below is a real island with a different schedule. Each one's `$effect`
   </figure>
 </div>
 
+In the example, the menu wakes at once, the comments when they scroll into view, and the search box when the visitor reaches for it.
+
 ```svelte title=src/routes/+page.svelte
 <script>
   import Menu from '$lib/Menu.svelte' with { wake: 'load' };
   import Comments from '$lib/Comments.svelte' with { wake: 'visible' };
   import Search from '$lib/Search.svelte' with { wake: 'interaction' };
 </script>
+
+<Menu />
+<Search />
+<Comments />
 ```
 
 ## Pass data into an island {#props}
@@ -73,6 +71,12 @@ Props work as they do on any component, with one difference: the server serializ
 - **Doesn't cross:** functions (an `onSave` callback) and promises. Do the work inside the island, or call a [remote function](/docs/data-state/remote-functions). The build or the server stops with [`prop_not_serializable`](/e/prop_not_serializable) or [`function_prop_cannot_cross`](/e/function_prop_cannot_cross).
 
 A prop is a copy. Changing it inside the island changes nothing outside, and in dev ogygia warns ([`prop_mutation`](/e/prop_mutation)). Copy it into the island's own `$state` and change that. [Constraints](/docs/reference/constraints) has the full rules.
+
+The same goes for the tag's attributes. `<Counter bind:count />` passes `count` in as a copy, and nothing flows back, because the page's script doesn't run in the browser. An event attribute like `onchange={…}` is a function, so it doesn't cross.
+
+An island can also read [`page`](/docs/data-state/page-data) from `$app/state`, and [context](/docs/data-state/state-context#context) the page sets.
+
+In the example, the layout passes the cart's size to a badge island, which copies it into its own `$state`.
 
 ```svelte title=src/lib/CartBadge.svelte
 <script>
@@ -185,6 +189,8 @@ With `keep: 'name'`, an island survives an SPA navigation. When the next page pl
 
 `keep` needs the [SPA router](/docs/app/spa-router). With `ogygia({ router: false })` every navigation is a full page load, so nothing is kept, and dev warns ([`keep_without_router`](/e/keep_without_router)). Use a different name for each kind of thing you keep. [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands) has more.
 
+In the example, a player in the root layout keeps playing as the visitor moves between pages, and takes each page's track as a prop.
+
 ```svelte title=src/routes/+layout.svelte
 <script>
   import Player from '$lib/Player.svelte' with { wake: 'load', keep: 'player' };
@@ -199,7 +205,7 @@ With `keep: 'name'`, an island survives an SPA navigation. When the next page pl
 
 When an island has hydrated, its `<ogygia-region>` element gets a `data-hydrated` attribute and fires an `ogygia:hydrated` event, which bubbles. Tests can wait for the attribute, and page code can listen for the event.
 
-Inside the island, `hydratedBy()` from `ogygia` tells you which schedule woke it: `'interaction'` when a visitor's input woke it (its first click is a replay), otherwise its schedule. It returns `null` on the server and on `csr = true` pages. Call it during setup, like `getContext`. [Timing and nesting](/docs/regions/timing-nesting#interaction) shows why you'd want it.
+Inside the island, [`hydratedBy()`](/docs/regions/timing-nesting#replayed-click) tells you which schedule woke it.
 
 ```ts title=tests/cart.spec.ts
 import { test, expect } from '@playwright/test';
@@ -248,7 +254,6 @@ An island that can't load stays as its server HTML. It doesn't break the page:
 - **Do** put browser-only code in a boot island.
 - **Don't** pass callbacks or class instances without a codec as props. Move the logic inside, or use shared state.
 - **Don't** wrap the whole page in one island. One island around the whole page ships all of its code, like `csr = true`.
-- **Don't** put `onMount` or `$effect` in a `csr = false` page's own script. It never runs in the browser.
 
 <style>
   .doc-demo-row {

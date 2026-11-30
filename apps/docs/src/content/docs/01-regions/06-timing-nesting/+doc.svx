@@ -7,7 +7,17 @@ related:
   - regions/lakes
 ---
 
-Every region depends on two things: **when** it wakes, and **what happens** when it sits inside another region. This page is the reference for both.
+Every region depends on two things: **when** it wakes, and **what happens** when it sits inside another region. This page is the reference for both. The timing is one word on the import, `wake` for an island and `fetch` for a server island:
+
+```svelte title=src/routes/+page.svelte
+<script>
+  import Chart from '$lib/Chart.svelte' with { +++wake: 'visible'+++ };
+  import Reviews from '$lib/Reviews.svelte' with { render: 'deferred', +++fetch: 'idle'+++ };
+</script>
+
+<Chart />
+<Reviews />
+```
 
 ## Pick a schedule {#schedules}
 
@@ -21,9 +31,9 @@ Every region depends on two things: **when** it wakes, and **what happens** when
 | `interaction` | On the first click, key press or focus inside it                                             | UI most visitors never touch                  |
 | a media query | When the query first matches, like `'(max-width: 600px)'`; it stays live after that          | UI for small screens only, or large ones only |
 
-Any other word fails the build ([`wake_strategy_unknown`](/e/wake_strategy_unknown)). `wake: 'none'` makes a [lake](/docs/regions/lakes), which never wakes, so it has no place in this table. A server island's `fetch: 'load'` doesn't wait for the paint: its request starts from the page's head. On a server island, `fetch: 'interaction'` makes an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover or focus inside its fallback.
+Any other word fails the build: [`region_import_invalid`](/e/region_import_invalid) in a `.svelte` file, [`wake_strategy_unknown`](/e/wake_strategy_unknown) in a `.ts` module. `wake: 'none'` makes a [lake](/docs/regions/lakes), which never wakes, so it has no place in this table. A server island's `fetch: 'load'` doesn't wait for the paint: its request starts from the page's head. On a server island, `fetch: 'interaction'` makes an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover or focus inside its fallback.
 
-Each of the four demos below is a real island with that schedule. The media-query one wakes only on a narrow screen.
+Each of the four demos below is a real island with that schedule. The media-query one wakes only on a narrow screen. The example places one region for each word.
 
 <script>
   import LoadLive from '$lib/demos/LoadLive.svelte' with { wake: 'load' };
@@ -48,6 +58,12 @@ Each of the four demos below is a real island with that schedule. The media-quer
   import Phone from '$lib/Phone.svelte' with { wake: '(max-width: 600px)' };
   import Panel from '$lib/Panel.svelte' with { render: 'deferred', fetch: 'visible' };
 </script>
+
+<Now />
+<Later />
+<Below />
+<Phone />
+<Panel />
 ```
 
 ## Ship nothing until it's used: interaction {#interaction}
@@ -64,11 +80,13 @@ Click the button below. It has no JavaScript until you do, and your first click 
   <div class="doc-demo"><InteractionWidget /></div>
 </div>
 
-### What a replayed click can't do
+### What a replayed click can't do {#replayed-click}
 
 The replayed click isn't a trusted browser gesture (`event.isTrusted` is `false`). So browser features that need a real gesture, like `window.open`, the clipboard and fullscreen, refuse it. A component that ignores untrusted clicks (`if (!event.isTrusted) return`) ignores the replay too, so narrow such a check.
 
-`hydratedBy()` from `ogygia` tells a component it was woken by input: it returns `'interaction'` then, and the schedule otherwise. Use it to render a real link instead of calling `window.open`. Call it during setup, like `getContext`. Keep gesture-gated actions off `interaction`; counters, carts, menus, forms and editors all work fine on it.
+`hydratedBy()` from `ogygia` tells a component which schedule woke it. It returns `'interaction'` when a visitor's input woke the island (an `interaction` island, or a scheduled one pressed before it was live, whose click is replayed too), and the schedule otherwise. An island nested in another hydrates with its parent, so it gets the parent's schedule. It returns `null` on the server and on `csr = true` pages. Call it during setup, like `getContext`.
+
+Use it to render a real link instead of calling `window.open`. Keep gesture-gated actions off `interaction`; counters, carts, menus, forms and editors all work fine on it.
 
 ```svelte title=src/lib/ShareButton.svelte
 <script>
@@ -117,6 +135,8 @@ export default defineConfig({
 <script>
   import Chart from '$lib/Chart.svelte' with { preset: 'chart' };
 </script>
+
+<Chart />
 ```
 
 ## How the code downloads {#downloads}

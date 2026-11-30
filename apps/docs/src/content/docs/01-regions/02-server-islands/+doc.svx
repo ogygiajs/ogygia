@@ -76,9 +76,21 @@ A server island renders in its own request, the one the browser makes for the ho
 
 Call it during setup, before the first `await`, the way you'd call `getContext`. It returns `null` in the browser. The same call works in a lake, in a layout, and in an island's server render.
 
-The hole's request isn't the page's request, but the page still reaches it: `page.url`, `page.route`, `page.params` and `page.data` read the page the hole sits on. See [Refresh a site header](/docs/regions/live-regions#refresh-a-header) for how.
+The hole's request isn't the page's request, but `page.url`, `page.route`, `page.params` and `page.data` still read the page the hole sits on: ogygia looks that page up through Kit's own data request, with the visitor's cookies. Only server loads count there. A key from a universal load (`+page.ts`, `+layout.ts`) isn't in it, and dev names the key a hole reads ([`outside_page_data_key`](/e/outside_page_data_key)).
 
-The example below uses top-level `await`, which needs Svelte's async mode: set `compilerOptions: { experimental: { async: true } }` in `svelte.config.js`. A new `sv create` app doesn't have it. Each hole's render has 10 seconds; past that, the endpoint answers with the fallback and logs [`region_render_abandoned`](/e/region_render_abandoned), so give a slow upstream fetch a timeout of its own.
+The example below reads `locals.user`, so declare `user` on `App.Locals` in `src/app.d.ts`. It also uses top-level `await`, which needs Svelte's async mode: set `compilerOptions: { experimental: { async: true } }` in `svelte.config.js`. A new `sv create` app doesn't have it. Each hole's render has 10 seconds; past that, the endpoint answers with the fallback and logs [`region_render_abandoned`](/e/region_render_abandoned), so give a slow upstream fetch a timeout of its own.
+
+```ts title=src/app.d.ts
+declare global {
+  namespace App {
+    interface Locals {
+      user?: { id: string; name: string };
+    }
+  }
+}
+
+export {};
+```
 
 ```svelte title=src/lib/AccountMenu.svelte
 <script lang="ts">
@@ -102,28 +114,28 @@ Call `keepFallback()` from `ogygia` and the hole ends with no content: the endpo
 
 Call it as soon as you know, before any other work. It throws a signal the server handle catches, so nothing after it runs. A server island nested inside an island renders inline (see [nesting](/docs/regions/timing-nesting#nesting)), and calling `keepFallback()` there fails with [`keep_fallback_inline`](/e/keep_fallback_inline).
 
-```svelte title=src/lib/AccountMenu.svelte
+```svelte title=src/lib/AccountSlot.svelte
 <script lang="ts">
   import { requestEvent, keepFallback, type Fallback } from 'ogygia';
   import type { RequestEvent } from '@sveltejs/kit';
 
-  let {}: Fallback = $props();
+  let props: Fallback = $props();
   const user = requestEvent<RequestEvent>()?.locals.user;
   if (!user) +++keepFallback()+++;
 </script>
 
-<a href="/account">{user.name}</a>
+<a href="/account">{user?.name}</a>
 ```
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import AccountMenu from '$lib/AccountMenu.svelte' with { render: 'deferred' };
+  import AccountSlot from '$lib/AccountSlot.svelte' with { render: 'deferred' };
   let { children } = $props();
 </script>
 
-<AccountMenu>
+<AccountSlot>
   {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
-</AccountMenu>
+</AccountSlot>
 {@render children()}
 ```
 
@@ -131,22 +143,27 @@ Call it as soon as you know, before any other work. It throws a signal the serve
 
 A server island fetches on its `fetch` schedule, which uses the same words as an island's `wake`: `load` (the default), `idle`, `visible`, `interaction` or a media query. [Timing and nesting](/docs/regions/timing-nesting) defines each one. A hole below the fold with `fetch: 'visible'` costs no request until the visitor scrolls to it.
 
-`fetch` is when the HTML arrives. `wake` is when an island's JavaScript runs, and a hole has none, so `render: 'deferred'` with `wake` fails the build and names the `fetch` to write instead ([`hole_wake_removed`](/e/hole_wake_removed)). A hole always fetches, so `fetch: 'none'` isn't allowed.
+`fetch` is when the HTML arrives. `wake` is when an island's JavaScript runs, and a hole has none, so `render: 'deferred'` with `wake` fails the build and names the `fetch` to write instead. A hole always fetches, so `fetch: 'none'` isn't allowed.
 
-On an SPA navigation, the router fetches every `load` hole of the next page in one request, streamed back in whatever order they finish, so many holes don't make a waterfall. See [single-flight navigation](/docs/app/spa-router#single-flight).
+On a full page load, each hole is its own request. On an SPA navigation, the router fetches the next page's `load` holes together, up to 32 in one request, streamed back in whatever order they finish, so many holes don't make a waterfall. See [single-flight navigation](/docs/app/spa-router#single-flight).
+
+In the example, the unread count arrives when the browser is idle, and the reviews when the visitor scrolls to them.
 
 ```svelte title=src/routes/+page.svelte
 <script>
   import Unread from '$lib/Unread.svelte' with { render: 'deferred', fetch: 'idle' };
   import Reviews from '$lib/Reviews.svelte' with { render: 'deferred', fetch: 'visible' };
 </script>
+
+<Unread />
+<Reviews />
 ```
 
 ## Load on demand {#on-demand}
 
 With `fetch: 'interaction'`, the hole is fetched only when the visitor reaches for it. That suits content that is large and only sometimes needed: the deeper levels of a nav menu, a filter panel, a details drawer. The fallback is what the page shows meanwhile, such as the menu's first two levels.
 
-The trigger is the first hover, focus or touch inside the region. Hover is caught with `pointerover`, which fires before any click and bubbles up from whatever child the pointer is over, so it works even though the hole's wrapper has no box of its own. The HTML usually arrives before the visitor opens anything, and it is **morphed** into the fallback rather than swapped, so a menu that is already open stays open and focus stays put. Nothing is replayed; the fallback handles the gesture itself.
+The trigger is the first hover, focus or touch anywhere inside the fallback. The HTML usually arrives before the visitor opens anything, and it is **morphed** into the fallback rather than swapped, so a menu that is already open stays open and focus stays put. Nothing is replayed; the fallback handles the gesture itself.
 
 ```svelte title=src/lib/Nav.svelte
 <script>
@@ -169,8 +186,15 @@ The trigger is the first hover, focus or touch inside the region. Hover is caugh
 
 ```svelte title=src/lib/Nav.svelte
 <script>
+  import NavMenu from '$lib/NavMenu.svelte';
   import FullMenu from '$lib/FullMenu.svelte' with { render: 'deferred', fetch: 'interaction', +++prefetch: 'idle'+++ };
 </script>
+
+<nav>
+  <FullMenu>
+    {#snippet ogygiaFallback()}<NavMenu levels={2} />{/snippet}
+  </FullMenu>
+</nav>
 ```
 
 ## Make it interactive {#interactive}
@@ -203,7 +227,7 @@ Like `AccountMenu` above, `Cart` uses top-level `await`, so it needs Svelte's as
 
 A server island is fresh on every request. Its HTML is sent with `Cache-Control: no-store`, which is right for a per-request clock or data tied to a cookie.
 
-To let the browser cache a hole, give it a `maxAge` in a [preset](/docs/reference/api#ogygiavite-presets), as a duration string (`'30s'`, `'5m'`, `'1h'`) or seconds. That hole is then sent with `Cache-Control: private, max-age=3600`. The `maxAge` is signed into the hole's URL, so nobody can point a stolen URL at a longer cache. `maxAge` isn't allowed inline in `with { … }`; it lives in presets only.
+To let the browser cache a hole, give it a `maxAge` in a [preset](/docs/reference/api#ogygiavite-presets), as a duration string (`'30s'`, `'5m'`, `'1h'`) or seconds. With `'1h'`, the hole is sent with `Cache-Control: private, max-age=3600`. The `maxAge` is signed into the hole's URL, so nobody can point a stolen URL at a longer cache. `maxAge` isn't allowed inline in `with { … }`; it lives in presets only.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -228,9 +252,9 @@ export default defineConfig({
 
 ## Use it on a prerendered page {#prerender}
 
-A server island works on a page with `export const prerender = true`. The build writes the page as a static file with each hole's fallback and signed URL in it, your CDN serves it, and each hole is rendered per visitor when the page loads. That's partial prerendering: a static shell with personal holes, and no server render for the shell.
+A server island works on a page with `export const prerender = true`. The build writes the page as a static file with each hole's fallback and signed URL in it, your CDN serves it, and each hole is rendered per visitor when the page loads. This is called partial prerendering, and the shell needs no server render.
 
-Set `OGYGIA_SECRET` for this. Without a stable secret, the next deploy signs with a new key and refuses the holes on pages built before it. [Partial prerendering](/docs/app/spa-router#ppr) has the details, and [Postrender](/docs/postrender/guide) does the same for pages rendered on their first request.
+The holes still need a running server with `ogygia.handle()` to answer them, so a fully static `adapter-static` build can't fill them. Set `OGYGIA_SECRET` for this too. Without a stable secret, the next deploy signs with a new key and refuses the holes on pages built before it. [Partial prerendering](/docs/app/spa-router#ppr) has the details, and [Postrender](/docs/postrender/guide) does the same for pages rendered on their first request.
 
 ```ts title=src/routes/+page.ts
 export const prerender = true;
@@ -239,12 +263,13 @@ export const prerender = true;
 ## Limits and failures {#limits}
 
 - **Props travel in the URL.** A hole's props are serialized into its signed URL, up to 8192 characters once encoded. Past that the render fails with [`hole_props_too_large`](/e/hole_props_too_large). Pass an id and look the record up on the server.
-- **URLs expire.** A hole's URL is valid for `ttl` seconds (default 3600). Prerendered and postrendered pages sign for much longer, and a hole not bound to a session, on a page cached by a CDN, renews itself for up to `maxPageAge` seconds after they expire (default 8 days; `0` turns renewal off). See [`ttl`](/docs/reference/api#ogygiavite-ttl).
+- **Props are readable.** They sit base64-encoded in the URL and in the page's HTML, signed but not encrypted, and a renewable URL replays them. Keep hole props to routing keys (an id, a locale), and read anything private on the server at render time.
+- **URLs expire.** A hole's URL is valid for `ttl` seconds: 3600 by default, held between 60 and 86400. Prerendered and postrendered pages sign for 10 years. A page a load marks `public, s-maxage=N` signs for at least 2×N seconds, so the URL outlives the shared cache's copy. A hole not bound to a session, on a page cached by a CDN, renews itself for up to `maxPageAge` seconds after it expires (default 8 days; `0` turns renewal off). See [`ttl`](/docs/reference/api#ogygiavite-ttl).
 - **URLs can be bound to a session.** With `ogygia({ sessionCookie: 'name' })`, each hole's signature includes that cookie, so a copied URL fails without the visitor's cookie. It's off by default. A hole bound to a session never renews.
 - **A failed fetch keeps the fallback.** The browser tries three times, half a second and then a second apart. Offline, it waits until the browser is back online. Then the fallback stays, and dev logs [`region_fetch_failed`](/e/region_fetch_failed).
 - **A refused URL keeps the fallback.** A signature that doesn't check out is answered `403` with an `x-ogygia-deny` reason, logged as [`region_answer_denied`](/e/region_answer_denied). The usual cause is two deployments with different secrets. When the reason points at the server rather than the request (a signature or key from another build), the browser asks once more after half a second, since during a rolling deploy the second ask may reach a server of the page's own build.
 - **A render that throws keeps the fallback.** The endpoint answers `500` and logs the error on the server only ([`region_render_failed`](/e/region_render_failed)).
-- **The endpoint is rate limited** per client address, 60 requests a minute by default. Behind a proxy, tell your adapter which header holds the visitor's address. See [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit).
+- **The endpoint is rate limited** per client address, 60 requests a minute by default. Each hole counts as one request, including each hole in a batch. A request with no client address gets `429`. Behind a proxy, tell your adapter which header holds the visitor's address. Change the limit with `ogygia({ rateLimit: { max, windowMs } })`, or turn it off with `rateLimit: false`. See [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit).
 - **Context set by the page doesn't reach it.** The hole renders alone, so it sees only a context's default. Read context in a nested `wake` island instead. See [Context](/docs/data-state/state-context#context).
 
 When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygia:server` event. A kept fallback fires the same event.
@@ -252,7 +277,7 @@ When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygi
 ## Do and don't
 
 - **Do** give every server island an `ogygiaFallback` the same size as its content.
-- **Do** use server islands freely. On an SPA navigation, all of a page's holes arrive in one request.
+- **Do** use server islands where a part is personal. On an SPA navigation, the next page's `load` holes arrive in one request. On a full page load each hole is its own request, and every hole counts against the [rate limit](#limits).
 - **Do** use `keepFallback()` when the fallback is right for most visitors.
 - **Don't** use a server island for interactive UI. That's a [client island](/docs/regions/client-islands). For content that is personal and interactive, nest a `wake` island inside it.
 - **Don't** pass whole records as props. Pass ids.

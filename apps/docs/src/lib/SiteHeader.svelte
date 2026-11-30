@@ -13,7 +13,7 @@
 	let { section = null }: { section?: string | null } = $props();
 
 	const links = [
-		{ href: '/docs/start/install', name: 'Docs', match: '/docs' },
+		{ href: '/docs/start/overview', name: 'Docs', match: '/docs' },
 		{ href: '/releases', name: 'Releases', match: '/releases' },
 		{ href: '/playground/getting-started/installation', name: 'Playground', match: '/playground' }
 	];

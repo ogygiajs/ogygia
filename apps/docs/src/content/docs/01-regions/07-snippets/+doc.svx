@@ -35,7 +35,7 @@ ogygia picks one of two ways, based on how you wrote the content, not on what it
 
 A named snippet that can't be compiled on its own freezes to static HTML instead. That happens when it reads a variable from an enclosing `{#each}`, `{#await}` or `{@const}` that isn't one of its own parameters, or a host variable that the host changes. Snippets in files under `node_modules` are never compiled to entries.
 
-Islands nested inside **static** content keep working. They render as full islands and wake on their own, even though the content around them is frozen.
+Islands nested inside **static** content keep working, in plain children and in a snippet that froze. They render as full islands and wake on their own, even though the content around them is frozen.
 
 A live snippet is part of the island that renders it:
 
@@ -99,7 +99,7 @@ A snippet crossing into an island is rendered from the values it reads, captured
 
 When you need a snippet made from raw HTML, use `region.snippet()`, the counterpart of `region()` for snippets. It mirrors Svelte's `createRawSnippet`, but the result is a region snippet: you can `{@render}` it, and it can cross into an island.
 
-Pass an existing snippet that takes no parameters, and it's frozen as static content. This form renders the snippet with Svelte's server renderer, so it works only on the server; in the browser it throws [`region_snippet_on_client`](/e/region_snippet_on_client). Or pass `{ render, setup?, captures? }`, the same shape `createRawSnippet` takes, which works on both sides:
+Pass an existing snippet that takes no parameters, and it's frozen as static content. This form renders the snippet with Svelte's server renderer, so it works only on the server; in the browser it throws [`region_snippet_on_client`](/e/region_snippet_on_client). Or pass `{ render, setup?, captures? }`, which works on both sides. It's like the object `createRawSnippet`'s function returns, except that `render` and `setup` get the captures as arguments:
 
 - `captures` is an array of inputs. They must be serializable, like island props.
 - `render` gets the captures as its arguments and returns the HTML. ogygia wraps it in one `<ogygia-snippet style="display:contents">` element, so it doesn't need a single root.

@@ -1,6 +1,6 @@
 ---
 title: Packages
-summary: The ogygia package is the region system. Content, images, flags, the server router, postrender, federation, devtools and the build helpers are separate packages. Install the ones you use and list each plugin once beside ogygia() in your Vite config.
+summary: The ogygia package is the region system, and content, images, flags, the server router, postrender, federation, devtools and the build helpers are separate packages. Install the ones you use and list each plugin once beside ogygia() in your Vite config.
 related:
   - start/install
   - reference/api
@@ -10,6 +10,19 @@ related:
 The `ogygia` package is the region system: islands, server islands, lakes, held regions, the SPA router, macros and the server handle. Every other feature is a separate package. You install only what you use, so an app that never reads a flag carries none of the flag code.
 
 All of them except `@ogygia/tsdown-plugin-svelte` release together under one version number. Keep each of those `@ogygia/*` packages on the same version as `ogygia`.
+
+Turning one on takes an install and one line in your Vite config, as here for flags:
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { flags } from '@ogygia/flags/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [ogygia(), +++flags()+++, sveltekit()]
+});
+```
 
 ## The feature packages
 
@@ -49,7 +62,7 @@ These have no plugin.
 | [`@ogygia/core`](/docs/core/overview)                                 | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write a plugin.    |
 | [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) | Ships a library's Svelte components from a tsdown build, as `svelte-package` does. Has its own version number. |
 
-`ogygia` also brings in `@ogygia/compiler` (the region transform and the Vite plugin) and `@ogygia/machine` (the state machines its runtime is built on). You don't import either in an app.
+`ogygia` depends on `@ogygia/core` and `@ogygia/compiler` (the region transform and the Vite plugin); core brings in `@ogygia/machine` (the state machines its runtime is built on). You don't import the compiler or the machine in an app.
 
 ## Turn a feature on
 
