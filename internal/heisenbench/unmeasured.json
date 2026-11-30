@@ -6765,6 +6765,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_run_order > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/jumpstart/src/regions.ts > RegionGroups > constructor",
 			"reason": "stores the region seam, constant work"
 		},
@@ -6779,10 +6783,6 @@
 		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > constructor",
 			"reason": "stores the options, constant work"
-		},
-		{
-			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > environment",
-			"reason": "builds the SSR environment's options (functions, not cloneable), once per build, constant work; packages/jumpstart/test/server-chunks.test.ts runs it"
 		},
 		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin",
