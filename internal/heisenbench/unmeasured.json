@@ -2749,6 +2749,46 @@
 			"reason": "browser only: whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
 		},
 		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > filter:0~dc9d35",
+			"reason": "browser only: whether one node under a host is one of Svelte's children (a Set lookup), constant work; the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > handoff_on_write",
+			"reason": "browser only: arms one MutationObserver on an og-handoff=replace root (not recorded), linear in the server's top-level nodes; packages/rewrite/test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > handoff_on_write > MutationObserver:0~226eae",
+			"reason": "browser only: the handoff observer's callback over the root's mutation records (not recorded), linear in them, once per root before it disconnects; packages/rewrite/test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
+			"reason": "one check per sheet a render returns, linear in its attrs (none for most sheets); every refused and accepted shape is proven in packages/rewrite/test/rewrite.test.ts › sheet attributes"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > restore_handoff_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > restore_handoff_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > config_helper_moved > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > config_helper_moved > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > assign:1~2812f9 > extensions",
+			"reason": "a tombstone: throws config_helper_moved when an old svelte config calls it, never on a working app; packages/compiler/test/vite-hooks.test.ts proves it"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > assign:1~2812f9 > preprocess",
+			"reason": "a tombstone: throws config_helper_moved when an old svelte config calls it, never on a working app; packages/compiler/test/vite-hooks.test.ts proves it"
+		},
+		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
 			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},

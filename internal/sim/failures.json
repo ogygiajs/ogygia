@@ -807,6 +807,24 @@
 			"name": "a Kit-hydrated page: a watched host that leaves the document leaves the watch, a moved one stays, and the observer goes with the last one"
 		},
 		{
+			"site": "packages/rewrite/src/restore.ts > restore_with > handoff_on_write > observer:0",
+			"reason": "an og-handoff=\"replace\" root's observer: the random app's renders write no og-handoff. It disconnects at the handoff, and a later write into the root changes nothing; proved by hand: the disconnect taken out turns the test red",
+			"test": "packages/rewrite/test/browser/handoff.test.ts",
+			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
+		},
+		{
+			"site": "packages/compiler/src/vite/index.ts > extensions > throw:0",
+			"reason": "a tombstone: an old svelte.config.js that calls it stops with config_helper_moved, naming the fix",
+			"test": "packages/compiler/test/vite-hooks.test.ts",
+			"name": "a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError"
+		},
+		{
+			"site": "packages/compiler/src/vite/index.ts > preprocess > throw:0",
+			"reason": "a tombstone: an old svelte.config.js that calls it stops with config_helper_moved, naming the fix",
+			"test": "packages/compiler/test/vite-hooks.test.ts",
+			"name": "a svelte config that still calls ogygia.extensions() or ogygia.preprocess() stops with a coded error pointing at @ogygia/content/vite, not a bare TypeError"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > page_failed > throw:0",
 			"reason": "dev only, and the sim's app has no page rewrite: production says it instead",
 			"test": "packages/rewrite/test/rewrite.test.ts",
