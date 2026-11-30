@@ -97,8 +97,9 @@ test('an island whose code failed to download while offline wakes again once the
 				message: 'it woke again once the network was back'
 			})
 			.toBeGreaterThan(1);
-		// online, the file still cannot load: now that is a failure
-		await expect.poll(() => moves.includes('waking -> failed'), { timeout: 5_000 }).toBe(true);
+		// online, the file still cannot load: it tries on the hole's backoff, then that is a failure
+		await expect.poll(() => moves.includes('waking -> failed'), { timeout: 30_000 }).toBe(true);
+		expect(moves).toContain('waking -> retrying');
 		expect(el.textContent).toContain('server markup');
 	} finally {
 		stop();

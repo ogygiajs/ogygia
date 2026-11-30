@@ -4181,6 +4181,10 @@
 			"reason": "browser only: the backoff's timer, one machine step and one wake, constant work; proven in packages/core/test/browser/island-code-online-retry.test.ts (#2271)"
 		},
 		{
+			"id": "packages/core/src/runtime/network.ts > next_try",
+			"reason": "an error path, constant work: two comparisons and one backoffAfter (itself measured); reads navigator.onLine and the backoff's randomness, so a replay sees hidden state; proven in packages/core/test/network-next-try.test.ts (#2271)"
+		},
+		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #rewake",
 			"reason": "browser only, an error path: arms a live element's wake again and fires it (not cloneable), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891) and island-code-online-retry.test.ts (#2271)"
 		},
