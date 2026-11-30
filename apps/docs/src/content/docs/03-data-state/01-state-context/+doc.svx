@@ -19,6 +19,29 @@ On a `csr = false` page each island hydrates as its own root. Svelte's component
 
 Functions, stores and the full list of what crosses are on [What crosses into an island](/docs/data-state/boundary).
 
+In the example, a layout sets a theme with `setContext` from `ogygia` instead of Svelte's, and any island on the page reads it with `getContext`. With Svelte's own `setContext`, the island would read `undefined`.
+
+```svelte title=src/routes/+layout.svelte
+<script>
+  +++import { setContext } from 'ogygia';+++
+  let { children } = $props();
+
+  setContext('theme', 'dark');
+</script>
+
+{@render children()}
+```
+
+```svelte title=src/lib/ThemeLabel.svelte
+<script>
+  import { getContext } from 'svelte';
+
+  const theme = getContext('theme');
+</script>
+
+<span>Theme: {theme}</span>
+```
+
 ## Share module state {#module-state}
 
 A module with `$state` at its top level is one instance in the browser, shared by every island that imports it, because the page loads that module once. This needs no setup.

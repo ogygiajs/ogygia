@@ -8,7 +8,7 @@ related:
   - app/spa-router
 ---
 
-A dashboard is a bad fit for both usual answers. Rendered as a static page, it's dead. Shipped as an SPA, it hydrates a whole app to show a dozen tiles that are mostly read-only. With ogygia it splits along island lines: the shell is server HTML, each tile wakes on its own, and one shared object holds the filters.
+A static page can't change after it loads, and a dashboard has to follow its filters. An SPA ships and hydrates JavaScript for every tile, even the ones that are mostly read-only. With ogygia it splits along island lines: the shell is server HTML, each tile wakes on its own, and one shared object holds the filters.
 
 This page adds no new API. It shows which piece owns which job, and links to the page that explains each one.
 
@@ -27,7 +27,7 @@ The sections below build a dashboard from the top down. It uses remote functions
 
 ## Share one filter object with every tile {#filters}
 
-Every dashboard has one core gesture: you change the date range and every tile follows. Model the filters as one wired class, and put all shared UI state on it, including the segment a click on a chart selects. A typed context hands it to every tile.
+When you change the date range, every tile should follow. Model the filters as one wired class, and put all shared UI state on it, including the segment a click on a chart selects. A typed context hands it to every tile.
 
 ```ts title=src/lib/dashboard/filters.svelte.ts
 import { createContext } from 'ogygia';
@@ -181,7 +181,7 @@ An interactive tile can hold a big server-rendered SVG chart. Mark the chart's i
 
 ### Let the server pick the tiles {#server-picked}
 
-On a dashboard users arrange, the server knows the layout, so the browser needs no widget registry. A remote returns a `region(…)` for each slot, the page renders `<Region of={…}>` for whatever comes back, and the browser never downloads a widget the user didn't place. See [Held regions](/docs/regions/held-regions).
+On a dashboard visitors arrange, the server knows the layout, so the browser needs no widget registry. A remote returns a `region(…)` for each slot, the page renders `<Region of={…}>` for whatever comes back, and the browser never downloads a widget the visitor didn't place. See [Held regions](/docs/regions/held-regions).
 
 ## Stream live numbers {#live}
 
@@ -213,7 +213,7 @@ export const activeUsers = query.live(v.string(), async function* (range) {
 
 A region with no schedule morphs in place on each tick, so focus and open popovers stay. An interactive one stays mounted and gets the new props, so a hovered point or an expanded row survives. [Keep held regions fresh](/docs/regions/live-regions#live-regions) covers both.
 
-Use `query.live` only for data that changes on its own. Data that changes because the user acted is cheaper as a plain query that `$derived` calls again.
+Use `query.live` only for data that changes on its own. Data that changes because the visitor acted is cheaper as a plain query that `$derived` calls again.
 
 ## Drill down with real pages {#drill-down}
 
@@ -227,16 +227,16 @@ Dashboards navigate: from the overview to orders to one order. With the [SPA rou
 
 If you find yourself writing one of these, a piece above already does it:
 
-| If you're writing…                             | Use instead                                                  |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| A store library or an event bus between tiles  | One wired class through context                              |
-| An effect that refetches when a filter changes | `$derived(query(filters.x))`                                 |
-| A layer to share data between tiles            | One query, many readers                                      |
-| Spinner state per tile                         | `await` for the value, `.loading` to dim                     |
-| WebSocket code plus diffing for live tiles     | `query.live` that yields held regions                        |
-| A client-side widget registry for user layouts | Held regions: the server picks, the browser paints           |
-| Lazy tile loading                              | `wake: 'visible'`, or `render: 'deferred', fetch: 'visible'` |
-| Code to keep a chart alive across pages        | `keep`                                                       |
+| If you're writing…                                | Use instead                                                  |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| A store library or an event bus between tiles     | One wired class through context                              |
+| An effect that refetches when a filter changes    | `$derived(query(filters.x))`                                 |
+| A layer to share data between tiles               | One query, many readers                                      |
+| Spinner state per tile                            | `await` for the value, `.loading` to dim                     |
+| WebSocket code plus diffing for live tiles        | `query.live` that yields held regions                        |
+| A client-side widget registry for visitor layouts | Held regions: the server picks, the browser paints           |
+| Lazy tile loading                                 | `wake: 'visible'`, or `render: 'deferred', fetch: 'visible'` |
+| Code to keep a chart alive across pages           | `keep`                                                       |
 
 ## Do and don't
 

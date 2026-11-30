@@ -144,7 +144,9 @@ export const like = command(async () => {
 
 `form()` works inside an island: spread it onto a `<form>`. Without JavaScript, or before the island wakes, the form posts as a normal browser form and the page reloads with the result. Once the island is live, Kit submits it with `fetch`, with no reload.
 
-After a successful submit, Kit refreshes the page's data. On a `csr = false` page, ogygia does that as a **soft refresh**: it fetches the current page again, merges its `<head>` and updates `page.data` and the seeded remote data in place. There's no body swap, no view transition and no island remount, so islands keep their state. [Refresh the page's data](/docs/app/spa-router#invalidate) has the details. Kit versions whose `form()` calls `refreshAll()` also refresh every query the page's islands hold.
+After a successful submit, Kit refreshes the page's data. On a `csr = false` page, ogygia does that as a **soft refresh**: it fetches the current page again, merges its `<head>` and updates `page.data` and the seeded remote data in place. There's no body swap, no view transition and no island remount, so islands keep their state. [Refresh the page's data](/docs/app/spa-router#invalidate) has the details. On Kit 3, whose `form()` calls `refreshAll()`, the submit also refreshes every query the page's islands hold.
+
+Kit skips this refresh when you take charge of it: when the submit calls `.updates(…)` (even with no arguments), or when the form's handler refreshes queries on the server, as with `requested(…).refreshAll()` in [Refresh queries after a change](#refresh). Then `page.data` keeps its old values until the next navigation or `invalidateAll()`.
 
 In the example, a guestbook island posts a message through a remote `form`.
 

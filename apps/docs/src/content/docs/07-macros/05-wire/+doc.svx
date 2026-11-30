@@ -65,7 +65,7 @@ The key never appears in your source, so there's nothing to import, alias or lea
 
 By default an instance lasts as long as the page. Give the codec an `id`, and it lasts for the session: the same live object follows the visitor across [SPA router](/docs/app/spa-router) navigations in the tab. On each new page the browser joins the server's fresh copy to the instance it already has and calls `merge`. Without `merge` the live instance wins, so a cart mid-edit beats a fresh read. Write `merge` to pull in what the server knows better.
 
-Each `id` must be unique per class; two classes with one `id` log an error in the browser, in every build ([`continuity_id_collision`](/e/continuity_id_collision)). [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) covers the whole behavior.
+No two classes may share an `id`; two classes with one `id` log an error in the browser, in every build ([`continuity_id_collision`](/e/continuity_id_collision)). [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) covers the whole behavior.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {

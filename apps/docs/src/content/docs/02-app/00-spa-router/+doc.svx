@@ -135,7 +135,7 @@ An island can navigate, refresh or listen to navigations with the functions from
 | `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. Dev says so ([`scroll_handling_noop`](/e/scroll_handling_noop)).           |
 | `bust_page_cache()`       | Drops every prefetched page, say after a sign-in.                                                                                  |
 
-`$app/navigation` in an island also reaches three functions `ogygia/app` doesn't export. `refreshAll()` refreshes every query the page's islands hold, then the page's data. `onNavigate` and `snapshot` do nothing on a `csr = false` page, with no message: the router runs its own view transitions and keeps no Kit history to restore.
+`$app/navigation` in an island also reaches functions `ogygia/app` doesn't export: `refreshAll()`, `onNavigate`, `snapshot`, and `pushState`/`replaceState` (below). `refreshAll()` refreshes every query the page's islands hold and the page's data, at the same time. `onNavigate` and `snapshot` do nothing on a `csr = false` page, with no message: the router runs its own view transitions and keeps no Kit history to restore.
 
 `beforeNavigate` and `afterNavigate` unsubscribe when the island is destroyed. Their `from` and `to` carry the `url`. `params` is always `{}` and `route.id` is always `null`, because without Kit's client there's no route table in the browser.
 
@@ -163,13 +163,13 @@ In the example, a search island sends the visitor to the results page, replacing
 
 `invalidateAll()` is a **soft refresh**, not a navigation. It fetches the current page again, merges its `<head>`, and updates `page.data` and the remote-function data seeded into the page. There's no body swap, no view transition, no island remount, and `beforeNavigate` and `afterNavigate` don't fire. Islands keep their state and read the new `page.data`.
 
-A remote `form()` calls it on its own after a successful submit. A query an island holds isn't refreshed by it: call `.refresh()` on the query, as [Remote functions](/docs/data-state/remote-functions#refresh) shows.
+A remote `form()` calls it on its own after a successful submit, unless the submit calls `.updates(…)` or the form's handler refreshes queries on the server (see [Submit forms](/docs/data-state/remote-functions#forms)). A query an island holds isn't refreshed by it: call `.refresh()` on the query, as [Remote functions](/docs/data-state/remote-functions#refresh) shows.
 
 ## What a navigation does {#swap}
 
 On each navigation the router:
 
-1. fires `og:before-swap`, then merges the next page's `<head>`, waiting for its new stylesheets so the page never paints unstyled;
+1. waits up to 2 seconds for the next page's new stylesheets, so the page doesn't paint unstyled, then fires `og:before-swap` and merges its `<head>`;
 2. updates the `<body>` in place, matching elements by key. An island that is on both pages with the same props **stays mounted**, with its state. An island that's new mounts, and one that's gone unmounts;
 3. sets the title, fires `og:after-swap`, and moves the scroll: to the top, or to the `#hash` target;
 4. announces the new page and moves focus (see [Accessibility](#a11y)), then fires `og:page-load`.
@@ -253,15 +253,15 @@ The attribute also tells ogygia that the live DOM owns the subtree. [Who owns th
 
 ## Run code on every navigation {#lifecycle}
 
-A swap doesn't run `<script>` tags in the new body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`, named after Astro's with an `og:` prefix:
+A swap doesn't run `<script>` tags from the next page, in its `<head>` or its body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`, named after Astro's with an `og:` prefix:
 
 | Event            | When                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `og:before-swap` | Just before the swap: the last chance to read the page being left.                                                                    |
+| `og:before-swap` | Just before the swap: the DOM is still the old page, but `location` is already the new address.                                       |
 | `og:after-swap`  | The next page's DOM is in place. Its islands still wake on their own schedules.                                                       |
 | `og:page-load`   | The navigation is done: head merged, scroll and focus set. Also fires once on the first load, so one listener covers every page view. |
 
-The events carry no detail: read `location` for the address. With `router: false` they don't fire, since every page is a full load.
+The events carry no detail: read `location` for the new page's address. With `router: false` they don't fire, since every page is a full load.
 
 For code with state, an island with `wake: 'load'` is still the first tool: it mounts again on each navigation with real component lifecycles. The events are for page-wide glue code such as analytics, focus management or restarting a third-party widget.
 
@@ -286,7 +286,7 @@ The exception is a control inside kept chrome (`data-ogygia-keep`) that has focu
 
 ## Let the browser prerender the next page {#speculate}
 
-With `router: false`, the browser owns navigation, and the server handle adds one [Speculation Rules](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) script to every page. A browser that can prerender prerenders likely next pages, with moderate eagerness (roughly, when the pointer rests on a link): it runs the page's JavaScript, wakes its islands and fills its server islands in a hidden tab, and the click shows the page at once. A browser that can only prefetch prefetches. A browser without support ignores the script. There's nothing to configure and no client JavaScript.
+With `router: false`, the browser owns navigation, and the server handle adds one [Speculation Rules](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) script to every page. A browser that can prerender prerenders likely next pages, with moderate eagerness (roughly, when the pointer rests on a link): it runs the page's JavaScript, wakes its islands and fills its server islands in a hidden tab, and the click shows the page at once. A browser that can only prefetch prefetches. A browser without support ignores the script. There's nothing to configure and no client JavaScript. A page that has its own `<script type="speculationrules">` gets none from ogygia.
 
 With the router on, ogygia adds no rules. A speculated page serves only a real browser navigation, which a swap never is, so the page would download twice. The router's own [prefetch](#link-prefetch) does the same job for a cache the swap can read.
 
@@ -371,6 +371,6 @@ Two settings make deploys cheap:
 - **Do** use the `data-sveltekit-preload-*` attributes you already know.
 - **Do** read `x-ogygia-purpose` before a server load does something a prefetch shouldn't trigger, and count page views in the browser with `og:page-load`.
 - **Do** set a stable `OGYGIA_SECRET` before you ship prerendered holes.
-- **Don't** expect `<script>` tags in the next page's body to run after a swap. Use an island or `og:page-load`.
+- **Don't** expect `<script>` tags in the next page's `<head>` or body to run after a swap. Use an island or `og:page-load`.
 - **Don't** import `$app/navigation` functions and expect shallow routing. Use `goto()` and keep state in the URL.
 - **Don't** keep the router if a plain multi-page site is enough. `router: false` removes it and turns on speculation.

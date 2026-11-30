@@ -11,20 +11,7 @@ A web component usually renders in the browser, once its definition loads. Until
 
 There are two ways to put that server output on an ogygia page. This page covers the simple one, the `{@html}` host pattern. The other is a pass over the HTML after Svelte renders it, [`rewrite()`](/docs/app/server-transforms).
 
-## Put the server render inside the host {#pattern}
-
-Write the host element in your Svelte markup as usual. Put the component's server output inside it with `{@html}`, and render nothing there in the browser.
-
-- **The host stays Svelte markup.** Its attributes, event handlers and `bind:this` are Svelte's, as on any element.
-- **The server output goes inside `{@html}`.** On the server, `renderCard()` returns the declarative shadow template. The browser's parser turns it into the host's shadow root, so nothing of it is left in the light DOM. Keep the output to that template alone: a node it leaves in the light DOM is one Svelte doesn't expect, and the island fails hydration.
-- **In the browser the `{@html}` is empty.** When the island hydrates, Svelte finds nothing to compare there. `browser` is a build-time constant, so the browser build drops the `renderCard()` call, and the renderer with it when its module has no side effects.
-- **The light DOM is Svelte's.** The `<p>` in the example is slotted into the shadow root like any other child, and it stays reactive.
-
-When the component's definition loads, it finds its server shadow root already there and adopts it instead of rendering again. How it does that is up to the library; see [Avoid the traps](#traps).
-
-The pattern works in a page's markup, inside an island (any `wake`), inside a lake and in a server island's answer. It also works after a navigation with the [SPA router](/docs/app/spa-router): the next page is parsed the same way the first one was, so its hosts get their shadow roots too.
-
-In the example, a `Card` component wraps the library's `<x-card>`, and an island uses it. The definitions load from a module script, which runs after the page is parsed.
+In the example, a `Card` component wraps a library's `<x-card>`. On the server, `renderCard()` returns the card's declarative shadow root, and `{@html}` puts it inside the host. In the browser, `{@html}` gets an empty string.
 
 ```svelte title=src/lib/Card.svelte
 <script lang="ts">
@@ -41,14 +28,35 @@ In the example, a `Card` component wraps the library's `<x-card>`, and an island
 </x-card>
 ```
 
+## Put the server render inside the host {#pattern}
+
+Write the host element in your Svelte markup as usual, as `Card` does above. Put the component's server output inside it with `{@html}`, and render nothing there in the browser.
+
+- **The host stays Svelte markup.** Its attributes, event handlers and `bind:this` are Svelte's, as on any element.
+- **The server output goes inside `{@html}`.** On the server, `renderCard()` returns the declarative shadow template. The browser's parser turns it into the host's shadow root, so nothing of it is left in the light DOM. Keep the output to that template alone: a node it leaves in the light DOM is one Svelte doesn't expect, and the island fails hydration.
+- **In the browser the `{@html}` is empty.** When the island hydrates, Svelte finds nothing to compare there. `browser` is a build-time constant, so the browser build drops the `renderCard()` call, and the renderer with it when its module has no side effects.
+- **The light DOM is Svelte's.** The `<p>` in the example is slotted into the shadow root like any other child, and it stays reactive.
+
+When the component's definition loads, it finds its server shadow root already there and adopts it instead of rendering again. How it does that is up to the library; see [Avoid the traps](#traps).
+
+The pattern works in a page's markup, inside an island (any `wake`), inside a lake and in a server island's answer. It also works after a navigation with the [SPA router](/docs/app/spa-router): the next page is parsed the same way the first one was, so its hosts get their shadow roots too.
+
+Load the component definitions from `src/app.html`, so every page has them. The SPA router doesn't run scripts from the next page, in its `<head>` or its body. A definition script in one page's `<svelte:head>` would run on a full load of that page, but never for a visitor who reaches it by a client navigation, and its `<x-card>` would stay undefined. A module script runs after the page is parsed (see [Load definitions after the page is parsed](#load-order)).
+
+In the example, `src/app.html` loads the definitions, and a page uses `Card` as an island.
+
+```html title=src/app.html
+<head>
+  <meta charset="utf-8" />
+  %sveltekit.head%
+  +++<script type="module" src="/x-card/define.js"></script>+++
+</head>
+```
+
 ```svelte title=src/routes/+page.svelte
 <script>
   import Card from '$lib/Card.svelte' with { wake: 'visible' };
 </script>
-
-<svelte:head>
-  <script type="module" src="/x-card/define.js"></script>
-</svelte:head>
 
 <Card title="Shipping" />
 ```

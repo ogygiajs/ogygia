@@ -11,6 +11,28 @@ Each island is its own hydration root. A value the server-rendered page hands an
 
 Plain data needs no work. This page covers the rest: live objects, stores, functions, and what ogygia says when a value can't cross.
 
+In the example, a page passes one store and a number to two islands. Each island gets its own copy of `step`, but both get the same store, so a click in one repaints the other.
+
+```svelte title=src/routes/+page.svelte
+<script>
+  import { writable } from 'svelte/store';
+  import Counter from '$lib/Counter.svelte' with { wake: 'load' };
+
+  const count = writable(0);
+</script>
+
+<Counter +++{count}+++ step={1} />
+<Counter +++{count}+++ step={10} />
+```
+
+```svelte title=src/lib/Counter.svelte
+<script>
+  let { count, step } = $props();
+</script>
+
+<button onclick={() => ($count += step)}>Count: {$count}</button>
+```
+
 ## What crosses, and how {#what-crosses}
 
 The same rules apply to island props, context values and the props of a held region.

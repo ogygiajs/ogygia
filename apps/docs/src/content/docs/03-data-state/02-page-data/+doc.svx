@@ -56,7 +56,7 @@ export {};
 
 `navigating.current` is always `null` and `updated.current` is always `false` on these pages.
 
-After a client navigation with the [SPA router](/docs/app/spa-router), and after a soft refresh (`invalidateAll()`, or a successful remote `form`), `page` holds the new page's values, and islands that read it update.
+After a client navigation with the [SPA router](/docs/app/spa-router), and after a soft refresh (`invalidateAll()`, or a successful remote `form`), `page` holds the new page's values, and islands that read it update. A form submit that calls `.updates(…)`, or whose handler refreshes queries on the server, skips the soft refresh, so `page` keeps its old values ([Submit forms](/docs/data-state/remote-functions#forms)).
 
 `page.form` makes it easy to show a form action's result in an island: the island reads it with no prop. Since a plain `<form method="POST">` is a full page load, the page arrives with `page.form` already set.
 
@@ -64,13 +64,19 @@ After a client navigation with the [SPA router](/docs/app/spa-router), and after
 
 The page carries `page` to the browser in a small script, the page seed, only when an island on it reads `page`. A page whose islands don't read it ships none.
 
-Without [`dataShake()`](/docs/reference/api#ogygiavite-datashake), the seed carries all of `page.data`. With it listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. It understands `page.data.x`, `$page?.data?.x`, `page.data['x']` and `const { x } = page.data`, including through aliases like `const p = get(page)` or `derived(page, ($p) => …)`. A read it can't pin to a literal key ships everything, as before: passing `page.data` to a function, aliasing it whole, spreading it, indexing it with a variable, calling `page.subscribe(…)`, or passing on the whole `page`. The build names the file and line of each such read.
+Without [`dataShake()`](/docs/reference/api#ogygiavite-datashake), the seed carries all of `page.data`. With it listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. It understands `page.data.x`, `$page?.data?.x`, `page.data['x']` and `const { x } = page.data`, including through aliases like `const p = get(page)` or `derived(page, ($p) => …)`. A read it can't pin to a literal key ships all of `page.data`, as without `dataShake()`: passing `page.data` to a function, aliasing it whole, spreading it, indexing it with a variable, calling `page.subscribe(…)`, or passing on the whole `page`. The build names the file and line of each such read.
 
 So on a page whose load returns a big tree for the server render, read literal keys in islands to keep the seed small.
 
 An island prop that is a piece of `page.data` (the same object, or a copy) isn't written twice: the props point into the seed.
 
 Treat load data as visible to the browser, as on a `csr = true` page. Whatever the seed carries is in the HTML. Don't return anything from `load` you wouldn't send to the browser.
+
+`dataShake()` is a package of its own. Install it, then list its Vite plugin beside `ogygia()`:
+
+```bash
+pnpm add @ogygia/data-shake
+```
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
