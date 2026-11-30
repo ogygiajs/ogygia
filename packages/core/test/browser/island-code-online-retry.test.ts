@@ -5,7 +5,7 @@
 //
 // The downloads fail for real, at the network (the `drop_downloads` command: Playwright's
 // `route.abort`).
-import { afterEach, beforeEach, expect, inject } from 'vitest';
+import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
 import { it_with_network_routes } from './_browsers.ts';
@@ -19,58 +19,105 @@ declare module 'vitest/browser' {
 	}
 }
 
-const FILE = '/fixtures/online-retry-island.ts';
-const ENTRY = `/test/browser${FILE}`;
+const WAKES = '/fixtures/online-retry-island.ts';
+const LEFT = '/fixtures/online-retry-left.ts';
+const ONCE = '/fixtures/online-retry-once.ts';
 const HYDRATED = 'ogygia-region[data-hydrated]';
 /** The dev runtime's guard against reloading a tab twice in a row (runtime/stale-deps.ts): set, an
  *  island that fails to load stays failed here instead of reloading the test's frame. */
 const DEV_RELOADED_AT = 'ogygia:dev:dep-reload';
 
 let online = true;
+let moves: string[] = [];
+let stop = (): void => {};
 beforeEach(() => {
 	document.body.innerHTML = '';
 	sessionStorage.setItem(DEV_RELOADED_AT, String(Date.now()));
 	online = true;
 	Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => online });
+	moves = [];
+	stop = observe((name, from, to) => {
+		if (name === 'wake' && to) moves.push(`${from.kind} -> ${to.kind}`);
+	});
 });
 afterEach(async () => {
+	stop();
+	vi.restoreAllMocks();
 	delete (navigator as unknown as Record<string, unknown>).onLine;
 	document.body.innerHTML = '';
-	await commands.keep_downloads(FILE);
+	for (const file of [WAKES, LEFT, ONCE]) await commands.keep_downloads(file);
 });
+
+function island(entry: string): HTMLElement {
+	document.body.innerHTML = from_b64(inject('counter_ssr_b64'));
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	el.setAttribute('entry', entry);
+	bootDev();
+	return el;
+}
 
 it_with_network_routes(
 	'an island whose code fails to download just after the browser is back online still wakes',
 	async () => {
-		const moves: string[] = [];
-		const stop = observe((name, from, to) => {
-			if (name === 'wake' && to) moves.push(`${from.kind} -> ${to.kind}`);
-		});
-		try {
-			// offline: its load and the load's fresh-URL retry both drop. Back online: the two loads of
-			// its next wake drop too (the socket that died), and the ones after get through.
-			await commands.drop_downloads(FILE, 4);
-			online = false;
-			document.body.innerHTML = from_b64(inject('counter_ssr_b64'));
-			document.querySelector('ogygia-region')!.setAttribute('entry', ENTRY);
-			bootDev();
-			await expect
-				.poll(() => moves.includes('waking -> offline'), {
-					timeout: 10_000,
-					message: 'its failed download waits for the network'
-				})
-				.toBe(true);
-			online = true;
-			window.dispatchEvent(new Event('online'));
-			await expect
-				.poll(() => document.querySelector(HYDRATED) !== null, {
-					timeout: 10_000,
-					message: 'it tried again after its code failed online, and woke'
-				})
-				.toBe(true);
-			expect(moves).not.toContain('waking -> failed');
-		} finally {
-			stop();
-		}
+		// offline: its load and the load's fresh-URL retry both drop. Back online: the two loads of
+		// its next wake drop too (the socket that died), and the ones after get through.
+		await commands.drop_downloads(WAKES, 4);
+		online = false;
+		island(`/test/browser${WAKES}`);
+		await expect
+			.poll(() => moves.includes('waking -> offline'), {
+				timeout: 10_000,
+				message: 'its failed download waits for the network'
+			})
+			.toBe(true);
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await expect
+			.poll(() => document.querySelector(HYDRATED) !== null, {
+				timeout: 10_000,
+				message: 'it tried again after its code failed online, and woke'
+			})
+			.toBe(true);
+		expect(moves).not.toContain('waking -> failed');
 	}
 );
+
+it_with_network_routes(
+	'an island that leaves the page while it waits to try its code again never arms or wakes again',
+	async () => {
+		await commands.drop_downloads(LEFT, 1_000);
+		const el = island(`/test/browser${LEFT}`);
+		await expect.poll(() => moves.includes('waking -> retrying'), { timeout: 10_000 }).toBe(true);
+		el.remove();
+		await expect.poll(() => moves.at(-1), { timeout: 5_000 }).toBe('retrying -> cold');
+		const left = moves.length;
+		// well past its backoff (0.5 s), and its next one (1 s)
+		await new Promise((r) => setTimeout(r, 2_000));
+		expect(moves.slice(left), 'its timer left with it').toEqual([]);
+		expect(el.hasAttribute('data-hydrated')).toBe(false);
+	}
+);
+
+it_with_network_routes(
+	'an island whose code tries run out says island_load_failed exactly once',
+	async () => {
+		const said: string[] = [];
+		vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+			said.push(a.map(String).join(' '));
+		});
+		await commands.drop_downloads(ONCE, 1_000);
+		island(`/test/browser${ONCE}`);
+		await expect.poll(() => moves.includes('waking -> failed'), { timeout: 10_000 }).toBe(true);
+		expect(moves.filter((m) => m === 'waking -> retrying')).toHaveLength(2);
+		// (a little longer, so a late second report, the bug, is heard too)
+		await new Promise((r) => setTimeout(r, 300));
+		expect(said.filter((s) => s.includes('island_load_failed'))).toHaveLength(1);
+	}
+);
+
+test('an island whose code the server answered for (a 404) says so at once, with no retry', async () => {
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+	island('/test/browser/fixtures/no-such-island-2271.ts');
+	await expect.poll(() => moves.includes('waking -> failed'), { timeout: 10_000 }).toBe(true);
+	expect(moves).not.toContain('waking -> retrying');
+});
