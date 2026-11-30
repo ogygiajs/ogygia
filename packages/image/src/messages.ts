@@ -500,6 +500,22 @@ export const IMAGE_WARNINGS = {
 			threw. A run folder a build leaves behind is removed a day later by the next build.
 		`
 	},
+	image_folder_refused: {
+		text: (a: { folder: string; kind: 'store' | 'remote' }): string =>
+			`the build was handed the image ${a.kind} folder ${a.folder || '(none)'}, which is not inside a folder the image code owns: it uses its own instead, and keeps, writes and deletes nothing there.`,
+		details: (): string => prose`
+			A build keeps the files it makes (its store) and the remote images it fetches in the image
+			cache (\`node_modules/.ogygia/image/\`), or with no cache in a temporary folder of its own,
+			and hands both folders to the processes it starts in the environment variable
+			\`__OGYGIA_IMAGE_BUILD\`, which a process inherits from the one that started it. A store
+			deletes its files unused for a month and its oldest past its size, so a build takes a folder
+			from that variable only when it is inside the image cache, a temporary folder this build
+			made, or your own folder in the system's temporary folder (\`ogygia-image-<uid>/\`) while it
+			is yours alone, its links resolved. This one was not: a process that started this build set
+			the variable, or it is left over. The build used its own folder and went on. Unset
+			\`__OGYGIA_IMAGE_BUILD\` before you build.
+		`
+	},
 	image_remote_stale: {
 		text: (a: { where: string; url: string; reason: string }): string =>
 			`${a.where}: the build could not ask for the image ${a.url} again (${a.reason}): it uses the copy it fetched before, which may be out of date.`,

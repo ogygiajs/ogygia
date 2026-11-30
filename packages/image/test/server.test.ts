@@ -9,10 +9,12 @@ import { startPlugin } from '@ogygia/core/plugin/testing';
 import { id_of, make_images } from './fixtures.ts';
 
 const files = vi.hoisted(() => new Map<string, string>());
-const store = vi.hoisted(() => {
-	const dir = `${process.env.TMPDIR ?? '/tmp'}/og-image-server-test-${process.pid}-${Date.now()}`;
-	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify({ store: dir, minted: `${dir}.minted` });
-	return dir;
+const { cache, store } = vi.hoisted(() => {
+	const tmp = (process.env.TMPDIR ?? '/tmp').replace(/\/+$/, '');
+	const dir = `${tmp}/og-image-server-test-${process.pid}-${Date.now()}`;
+	const kept = `${dir}/store`;
+	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify({ store: kept, minted: `${dir}.minted` });
+	return { cache: dir, store: kept };
 });
 
 vi.mock('virtual:ogygia-image/sources', () => ({
@@ -35,6 +37,7 @@ vi.mock('$app/server', () => ({
 	}
 }));
 
+(await import('../src/store.ts')).vouch(cache);
 const { default: server } = await import('../src/server.ts');
 const { mint, set_minter } = await import('../src/recipe.ts');
 

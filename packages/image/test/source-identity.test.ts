@@ -10,7 +10,8 @@ import { startPlugin } from '@ogygia/core/plugin/testing';
 import type { RenderConfig } from '../src/config.ts';
 
 const io = vi.hoisted(() => {
-	const dir = `${process.env.TMPDIR ?? '/tmp'}/og-image-identity-${process.pid}-${Date.now()}`;
+	const tmp = (process.env.TMPDIR ?? '/tmp').replace(/\/+$/, '');
+	const dir = `${tmp}/og-image-identity-${process.pid}-${Date.now()}`;
 	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify({ store: `${dir}/store`, minted: '' });
 	return { dir, original: `${dir}/hero.jpg` };
 });
@@ -25,9 +26,10 @@ vi.mock('virtual:ogygia-image/config', () => ({
 vi.mock('$app/environment', () => ({ building: false, dev: false }));
 vi.mock('$app/server', () => ({ read: () => new Response(fs.readFileSync(io.original)) }));
 
+const { note_built, vouch } = await import('../src/store.ts');
+vouch(io.dir);
 const { default: server } = await import('../src/server.ts');
 const { mint } = await import('../src/recipe.ts');
-const { note_built } = await import('../src/store.ts');
 const { write_built } = await import('../src/vite/build-files.ts');
 const { open_run } = await import('./open-run.ts');
 const { plan_image } = await import('../src/vite/plan.ts');

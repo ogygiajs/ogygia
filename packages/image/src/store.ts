@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import { BroadcastChannel } from 'node:worker_threads';
+import { BroadcastChannel, getEnvironmentData, setEnvironmentData } from 'node:worker_threads';
 import { cache, clock, random, type Cache } from '@ogygia/machine';
 import type { Kept } from './maker.ts';
 import { said, warn } from './messages.ts';
@@ -285,6 +285,80 @@ export function owned(dir: string): boolean {
 	if (!stat.isDirectory() || stat.isSymbolicLink()) return false;
 	if (typeof process.getuid !== 'function') return true;
 	return stat.uid === process.getuid() && (stat.mode & 0o077) === 0;
+}
+
+const HOMES = 'ogygia-image-homes';
+
+function homes(): readonly string[] {
+	const held: unknown = getEnvironmentData(HOMES);
+	return Array.isArray(held) ? held.filter((at): at is string => typeof at === 'string') : [];
+}
+
+function real_path(at: string): string {
+	const rest: string[] = [];
+	let head = at;
+	while (fs.lstatSync(head, { throwIfNoEntry: false }) === undefined) {
+		const up = path.dirname(head);
+		if (up === head) break;
+		rest.unshift(path.basename(head));
+		head = up;
+	}
+	return path.join(fs.realpathSync(head), ...rest);
+}
+
+function within(home: string, at: string): boolean {
+	const rel = path.relative(home, at);
+	return rel !== '' && rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel);
+}
+
+/** Vouch for `dir`, a folder the image code chose or made in this process (the image cache, a
+ *  build's own temporary folder): this thread, and every worker thread it starts from now on (Kit's
+ *  prerender), takes a store or remote folder inside it from the environment ({@link ours}). Kept
+ *  in the threads' own data, never in the environment, which any process can set. */
+export function vouch(dir: string): void {
+	const at = real_path(dir);
+	const held = homes();
+	if (!held.includes(at)) setEnvironmentData(HOMES, [...held, at]);
+}
+
+function own_temp_home(): string | null {
+	const root = own_temp_root();
+	try {
+		return owned(root) ? real_path(root) : null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a folder that is not there or cannot be read is not this user's alone: nothing in it is taken
+	} catch {
+		return null;
+	}
+}
+
+/** Is `dir`, a store or remote folder the environment names, inside a folder the image code owns:
+ *  one this process vouched for ({@link vouch}), or this user's own temporary folder while it is
+ *  this user's alone ({@link owned})? It must be absolute and normal, and its links are resolved
+ *  first, so a link cannot lead out. */
+export function ours(dir: string): boolean {
+	if (!path.isAbsolute(dir) || path.normalize(dir) !== dir) return false;
+	let at: string;
+	try {
+		at = real_path(dir);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a path that cannot be resolved (a link to nothing) is not taken: the caller says so
+	} catch {
+		return false;
+	}
+	const own = own_temp_home();
+	return [...homes(), ...(own === null ? [] : [own])].some((home) => within(home, at));
+}
+
+/** The store of `dir`, the folder a build handed this process, when it is {@link ours}; else said
+ *  (`image_folder_refused`) and this process's own live store ({@link runtime_store}), so nothing
+ *  outside the image's folders is counted, aged out or written. */
+export function handed_store(
+	dir: string,
+	vips: string,
+	avif_effort: number = DEFAULT_AVIF_EFFORT
+): FileStore | null {
+	if (ours(dir)) return FileStore.shared(dir);
+	warn('image_folder_refused', { folder: dir, kind: 'store' });
+	return runtime_store(vips, os.tmpdir(), avif_effort);
 }
 
 /** This user's own folder under the system's temporary folder `tmp`: `<tmp>/ogygia-image-<uid>`. It
