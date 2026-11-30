@@ -43,7 +43,9 @@ catalog:
   svelte2tsx: ^0.7.60
   wrangler: 4.159.0
   # build
-  vite: ^8.3.5
+  # the 8.3 line: the `jumpstart` catalog below is ahead (8.4). The root lists vite too, so a
+  # package that has vite only as a peer (vitest's) gets this one, not the newest in the tree.
+  vite: ~8.3.5
   rolldown: ^1.2.2
   tsdown: ^0.23.4
   typescript: ^6.0.3
