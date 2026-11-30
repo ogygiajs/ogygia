@@ -31,7 +31,7 @@ Every region depends on two things: **when** it wakes, and **what happens** when
 | `interaction` | On the first click, key press or focus inside it                                             | UI most visitors never touch                  |
 | a media query | When the query first matches, like `'(max-width: 600px)'`; it stays live after that          | UI for small screens only, or large ones only |
 
-Any other word fails the build: [`region_import_invalid`](/e/region_import_invalid) in a `.svelte` file, [`wake_strategy_unknown`](/e/wake_strategy_unknown) in a `.ts` module. `wake: 'none'` makes a [lake](/docs/regions/lakes), which never wakes, so it has no place in this table. A server island's `fetch: 'load'` doesn't wait for the paint: its request starts from the page's head. On a server island, `fetch: 'interaction'` makes an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover or focus inside its fallback.
+Any other word fails the build: [`region_import_invalid`](/e/region_import_invalid) in a `.svelte` file, [`wake_strategy_unknown`](/e/wake_strategy_unknown) in a `.ts` module. `wake: 'none'` makes a [lake](/docs/regions/lakes), which never wakes, so it has no place in this table. A server island's `fetch: 'load'` doesn't wait for the paint: its request starts from the page's head. On a server island, `fetch: 'interaction'` makes an [on-demand hole](/docs/regions/server-islands#on-demand) that fetches on the first hover, focus, touch or key press inside its fallback.
 
 Each of the four demos below is a real island with that schedule. The media-query one wakes only on a narrow screen. The example places one region for each word.
 

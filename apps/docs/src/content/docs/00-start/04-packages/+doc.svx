@@ -102,6 +102,7 @@ The build checks each of these and fails with a message that names the fix:
 - **Call the factory.** Write `flags()`, not `flags` ([`plugin_factory_not_called`](/e/plugin_factory_not_called)).
 - **List each plugin once** ([`plugin_listed_twice`](/e/plugin_listed_twice)).
 - **List it beside `ogygia()`.** A plugin listed without `ogygia()` fails the build ([`plugin_without_ogygia`](/e/plugin_without_ogygia)), and so does one that needs another plugin you didn't list ([`plugin_needs_plugin`](/e/plugin_needs_plugin)).
+- **List it before `sveltekit()`** ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
 - **Options are plain JSON.** They reach the plugin's server half at run time ([`plugin_options_not_json`](/e/plugin_options_not_json)). Live objects go in `hooks.server.ts`, through the package's own API.
 
 The `plugins` list is ordinary code, so you can list a plugin only where you want it, such as the devtools outside production.

@@ -151,7 +151,7 @@ What happens on the refresh:
 Keep these in mind:
 
 - **Place the region in an island.** The command is called in the browser, so the `<Region>` and the buttons that call the command go in an island, placed from the layout with `wake: 'load'`. A `csr = false` layout's own script never runs in the browser.
-- **Put the region's remote in its own module.** The header's tree may import remotes, and the remote module imports the header. A component inside the header that triggers the refresh can't import the command, so dispatch a DOM event and call the command in the island that places the `<Region>`.
+- **Put the region's remote in its own module.** The header's tree may import remotes, and the remote module imports the header. A component inside the header that triggers the refresh can't import the command without an import cycle, so dispatch a DOM event and call the command in the island that places the `<Region>`.
 - **On a `csr = true` page, Kit owns `page.data`.** Call `await invalidateAll()` first, then refresh the region, so the islands inside read the same values the header rendered with. In dev, ogygia warns when they differ ([`region_newer_page_data`](/e/region_newer_page_data)).
 - **Only server loads count.** A key from a universal load (`+page.ts`, `+layout.ts`) exists only inside a full page render. In dev, a region that reads one names it ([`outside_page_data_key`](/e/outside_page_data_key)).
 - **`locals` set by a load aren't part of the page.** The command's request never runs the layout's load, so set what the header reads from `locals` in the remote function too.

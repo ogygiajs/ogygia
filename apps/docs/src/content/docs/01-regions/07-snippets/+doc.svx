@@ -46,6 +46,8 @@ A live snippet is part of the island that renders it:
 - It reads the page's context, on the server and in the browser.
 - The island sets `data-hydrated` and fires `ogygia:hydrated` only after its live snippets have hydrated too.
 
+In the example, the `row` snippet hydrates inside the `List` island, and each `Star` in it hydrates with `List`.
+
 ```svelte title=src/routes/+page.svelte
 <script>
   import List from '$lib/List.svelte' with { wake: 'load' };
@@ -104,6 +106,8 @@ Pass an existing snippet that takes no parameters, and it's frozen as static con
 - `captures` is an array of inputs. They must be serializable, like island props.
 - `render` gets the captures as its arguments and returns the HTML. ogygia wraps it in one `<ogygia-snippet style="display:contents">` element, so it doesn't need a single root.
 - `setup` gets that wrapping element and the captures, and runs in the browser after mount. Its return value is ignored, so it can't return a cleanup. It's dropped when the snippet crosses a boundary, since a frozen snippet has nothing to start.
+
+In the example, `Toolbar` gets two region snippets: `label` is the page's `badge` snippet frozen to HTML, and `stamp` is built from a `render` function with one capture.
 
 ```svelte title=src/routes/+page.svelte
 <script>

@@ -43,6 +43,8 @@ A `region: 'raw'` component is signed with your server's key, so `region()` on i
 
 In a `.ts` or `.js` module, an import takes exactly one marker: `region: 'raw'`, `wake`, or `render: 'deferred'` with an optional `fetch` ([`held_marker_mixed`](/e/held_marker_mixed)). `fetch` without `render: 'deferred'` fails with [`held_fetch_without_render`](/e/held_fetch_without_render). `render: 'live'` is for `.svelte` files only, and so is `wake: 'none'`: a `.ts` module refuses it ([`wake_strategy_unknown`](/e/wake_strategy_unknown)).
 
+In the example, `results.ts` imports one component of each kind: an interactive card, a raw empty state that can be fetched later, and a plain banner that travels only when awaited.
+
 ```ts title=src/lib/results.ts
 import PackageCard from '$lib/PackageCard.svelte' with { wake: 'load' };
 import EmptyResult from '$lib/EmptyResult.svelte' with { region: 'raw' };

@@ -60,7 +60,7 @@ pnpm add ogygia
 
 List `ogygia()` **before** `sveltekit()`. The plugin rewrites marked imports before Svelte compiles them, so it has to see the source first. It also sets `enforce: 'pre'`, and listing it after `sveltekit()` fails the build ([`plugin_after_sveltekit`](/e/plugin_after_sveltekit)).
 
-In a monorepo, the plugin adds its own package folder to Vite's `server.fs.allow`, so Vite serves the runtime it resolves from outside your app. Every option is on [API and config](/docs/reference/api#ogygiavite), and an option `ogygia()` doesn't have fails the build ([`option_unknown`](/e/option_unknown)).
+The plugin adds `@ogygia/core`'s folder, where the runtime lives, to Vite's `server.fs.allow`, so in a monorepo Vite serves the runtime from outside your app. Every option is on [API and config](/docs/reference/api#ogygiavite), and an option `ogygia()` doesn't have fails the build ([`option_unknown`](/e/option_unknown)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';

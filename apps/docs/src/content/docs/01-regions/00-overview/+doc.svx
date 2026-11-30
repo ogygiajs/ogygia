@@ -34,7 +34,7 @@ Three import attributes set a region's behavior. Each answers one question:
 | `wake`    | Does it ship JavaScript, and when does it run? | `'load'` · `'idle'` · `'visible'` · `'interaction'` · a media query · `'none'` (never: a lake)                                                                                                        |
 | `fetch`   | When does a deferred region's HTML arrive?     | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · a media query                                                                                                                         |
 
-`wake` and `fetch` share one set of timing words, explained in [Timing and nesting](/docs/regions/timing-nesting). A deferred region has no JavaScript of its own, so it takes `fetch`, never `wake`. Writing both fails the build ([`hole_wake_removed`](/e/hole_wake_removed)), and so does `fetch` without `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). `render: 'static'` on its own marks nothing and fails the build too: it's what you get when you leave `render` out.
+`wake` and `fetch` share one set of timing words, explained in [Timing and nesting](/docs/regions/timing-nesting). A deferred region has no JavaScript of its own, so it takes `fetch`, never `wake`. Writing both fails the build ([`hole_wake_removed`](/e/hole_wake_removed)), and so does `fetch` without `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). `render: 'static'` on its own marks nothing and fails the build too ([`region_import_invalid`](/e/region_import_invalid)): it's what you get when you leave `render` out.
 
 `render: 'live'` goes on a lake inside an island, so it belongs in the island's own file. With `render: 'live'`, `wake` is when the lake refetches its HTML; it ships no JavaScript. [Lakes](/docs/regions/lakes#live) shows it.
 
@@ -79,11 +79,11 @@ Markup you don't mark isn't a region at all. It's plain server HTML compiled int
 
 A few more attributes adjust a region. They go in the same `with { … }`, except `preset` and `region: 'raw'`, which must each be the only attribute on their import:
 
-- **`keep: 'name'`**: the island keeps its live state across SPA navigations instead of remounting. See [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands).
+- **`keep: 'name'`**: the island keeps its live state across SPA navigations instead of remounting. It needs a `wake`: on a hole or a lake it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands).
 - **`preset: 'name'`**: use a named bundle of settings from `ogygia({ presets })`. Presets also hold the options that aren't allowed inline, such as `margin` and `maxAge`. See [`presets`](/docs/reference/api#ogygiavite-presets).
-- **`prefetch`**: warm a deferred region's HTML before its `fetch` moment. See [Server islands](/docs/regions/server-islands#prefetch).
+- **`prefetch`**: warm a deferred region's HTML before its `fetch` moment. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Server islands](/docs/regions/server-islands#prefetch).
 - **`region: 'raw'`**: a held region with no schedule of its own. See [Held regions](/docs/regions/held-regions).
-- **`stitch`**: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. See [Postrender](/docs/postrender/guide).
+- **`stitch`**: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Postrender](/docs/postrender/guide).
 
 Any other key on a `.svelte` import fails the build with the list of keys it takes ([`region_attribute_unknown`](/e/region_attribute_unknown)). Keys on other imports, like `with { type: 'json' }`, are left alone. If another tool already uses these names, `ogygia({ importKeys })` renames `wake`, `fetch`, `render`, `preset` and `region` in your `with { … }` clauses. Preset definitions keep the standard names (`wake`, `render`, `fetch`).
 
