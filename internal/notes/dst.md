@@ -239,7 +239,9 @@ The `outage` action is a whole flow: the visitor follows a link, presses a butto
 nothing (a stream or a hole's fetch already on its way); some ms in (0 to 500) the connection
 drops, for 1 s to 2 min, then comes back. Going offline fails what the tab has on the wire, as a
 lost connection does: a request not yet answered fails to fetch, a body still coming (a page, a
-live stream) breaks off (`Exchange.lost`). The document hears it as in a browser: its
+live stream, a stalled file) breaks off then, and what was still on its way never comes
+(`Exchange.lost`; a stalled body once broke off only when its stall would have ended, after the
+network was back, #2231). The document hears it as in a browser: its
 `navigator.onLine` reads the tab's network, and `offline`, then `online`, fire on its window as
 tasks of its realm (`Network.tell`; a page that waits for the network to come back never heard it
 before, gen 88).
