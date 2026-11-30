@@ -3,71 +3,8 @@
  * box with its name on a tab, and its demo in a second box that overlaps the first's corner; the
  * pair swaps sides as the page goes down. One long rule runs down the page behind them all, and the
  * sea comes back between the browser's half and the server's, and at the foot. Green is the brand
- * mark, never the paper. The site's tokens are remapped here, so the shared pieces (the header, the
- * demo cards, the widgets, the footer) take the page's paper and ink.
+ * mark, never the paper. The paper, ink and greens come from app.css.
  */
-
-:root:has(.sea-home) {
-	--paper: #0d110f;
-	--paper-2: #151a17;
-	--ink: #e8ede9;
-	--ink-2: #b9c3bd;
-	--ink-3: #8f9a93;
-	--g: #6fe3b0;
-	--g-ink: #8ff0c6;
-	--g-soft: #173b2d;
-	--on-g: #0d110f;
-	--rule: #333b36;
-	--hair: rgb(232 237 233 / 0.1);
-}
-:root:has(.sea-home):is([data-theme='light'], .__theme-light) {
-	--paper: #f3f4ef;
-	--paper-2: #e9ebe4;
-	--ink: #0c110e;
-	--ink-2: #44504a;
-	--ink-3: #56615a;
-	--g: #0f7a4f;
-	--g-ink: #0a5c3b;
-	--g-soft: #d6ebdf;
-	--on-g: #f3f4ef;
-	--rule: #0c110e;
-	--hair: rgb(12 17 14 / 0.12);
-}
-@media (prefers-color-scheme: light) {
-	:root:has(.sea-home):not([data-theme='dark'], [data-theme='light']) {
-		--paper: #f3f4ef;
-		--paper-2: #e9ebe4;
-		--ink: #0c110e;
-		--ink-2: #44504a;
-		--ink-3: #56615a;
-		--g: #0f7a4f;
-		--g-ink: #0a5c3b;
-		--g-soft: #d6ebdf;
-		--on-g: #f3f4ef;
-		--rule: #0c110e;
-		--hair: rgb(12 17 14 / 0.12);
-	}
-}
-
-/* the site's own tokens, in the page's paper and ink: the shared pieces read these */
-:root:has(.sea-home) {
-	--bg: var(--paper);
-	--bg-raised: var(--paper-2);
-	--bg-sunken: var(--paper);
-	--text: var(--ink);
-	--text-dim: var(--ink-2);
-	--text-faint: var(--ink-3);
-	--text-on-invert: var(--on-g);
-	--accent: var(--g);
-	--accent-strong: var(--g-ink);
-	--accent-deep: var(--g-soft);
-	--accent-line: color-mix(in srgb, var(--g) 45%, transparent);
-	--line: var(--hair);
-	--line-strong: var(--rule);
-	--shadow-panel: none;
-	--r-sm: 0;
-	--r-md: 0;
-}
 
 .sea-home {
 	--pad: 28px;

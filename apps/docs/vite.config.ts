@@ -9,6 +9,7 @@ import { cloudflare, image } from '@ogygia/image/vite';
 import { diff_markers, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
 import { load_ogygia_themes } from './src/lib/code/shiki-themes.ts';
+import { remarkPairs } from './src/lib/code/remark-pairs.ts';
 import { release_dates } from './src/lib/releases/dates.ts';
 import {
 	expandApi,
@@ -101,7 +102,8 @@ export default defineConfig(({ command }) => ({
 						plugin: expandApi,
 						cache_key: expandApiCacheKey,
 						dependencies: expandApiDependencies
-					}
+					},
+					{ enforce: 'post', plugin: remarkPairs, cache_key: () => 'pairs-2' }
 				]
 			},
 			// The /playground sub-app's markdown variant: its collections name this preset on their

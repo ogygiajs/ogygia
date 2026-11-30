@@ -15,6 +15,7 @@
 	import DocsShell from '@ogygia/content/docs-shell';
 	import '@ogygia/content/shell.css'; // layout FORM only (@layer ogygia — the unlayered skin wins)
 	import '$lib/styles/shell-skin.css'; // the site's LOOK on the .ph-* hooks
+	import '$lib/styles/docs-sea.css';
 	import SiteHeader from '$lib/SiteHeader.svelte';
 	import * as ogygia from 'ogygia';
 	import { page } from '$app/state';

@@ -72,18 +72,16 @@
 
 <style>
 	/* Global: Bits renders the trigger and the (portaled) content, so they carry no scope class. */
-	/* The closed row: the sidebar's active-row material (the accent-deep chip with its inset
-	   hairline), so it reads as part of the nav, with a two-line label like the menu's items. */
+	/* The closed row: a ruled box with a two-line label like the menu's items. */
 	:global(.sec-sw-trigger) {
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
 		width: 100%;
-		padding: 0.5rem 0.55rem 0.5rem 0.7rem;
-		border: 0;
-		border-radius: 8px;
-		background: color-mix(in srgb, var(--accent-deep) 55%, transparent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 55%, transparent);
+		padding: 0.55rem 0.6rem 0.55rem 0.75rem;
+		border: 1px solid var(--rule);
+		border-radius: 0;
+		background: var(--paper);
 		color: var(--text);
 		font: inherit;
 		text-align: left;
@@ -92,7 +90,7 @@
 	}
 	:global(.sec-sw-trigger:hover),
 	:global(.sec-sw-trigger[data-state='open']) {
-		background: color-mix(in srgb, var(--accent-deep) 80%, transparent);
+		box-shadow: 4px 4px 0 var(--g-soft);
 	}
 	:global(.sec-sw-trigger:focus-visible) {
 		outline: 2px solid var(--accent);
@@ -110,8 +108,8 @@
 	}
 	.sec-sw-blurb {
 		overflow: hidden;
-		color: var(--text-dim);
-		font: 400 0.75rem/1.3 var(--font-body);
+		color: var(--text-faint);
+		font: 0.6875rem/1.3 var(--font-mono);
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
@@ -130,12 +128,10 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 0.3rem;
-		border: 1px solid var(--line-strong);
-		border-radius: 10px;
-		background: var(--bg-raised);
-		box-shadow:
-			var(--shadow-panel),
-			0 18px 40px -22px color-mix(in srgb, var(--accent-deep) 60%, rgba(0, 0, 0, 0.45));
+		border: 1px solid var(--rule);
+		border-radius: 0;
+		background: var(--paper);
+		box-shadow: 8px 8px 0 var(--g-soft);
 		outline: none;
 	}
 	/* Phone: the menu opens from the nav sheet; keep its bottom clear of the bottom bar. */
@@ -150,11 +146,11 @@
 	:global(.sec-sw-sep) {
 		margin: 0.3rem 0.2rem 0.1rem;
 		padding: 0.55rem 0.45rem 0.25rem;
-		border-top: 1px solid color-mix(in srgb, var(--accent-line) 35%, var(--line));
-		color: var(--text-dim);
-		font: 600 0.6875rem/1 var(--font-mono);
-		letter-spacing: 0.12em;
-		text-transform: uppercase;
+		border-top: 1px solid var(--hair);
+		color: var(--text-faint);
+		font: 0.6875rem/1 var(--font-mono);
+		letter-spacing: 0.02em;
+		text-transform: lowercase;
 	}
 	/* Each item is a nav row: the same radius, padding, hover and active chip as the tree. Bits
 	   marks the keyboard-highlighted one with data-highlighted. */
@@ -163,8 +159,8 @@
 		gap: 0.12rem;
 		min-width: 0;
 		margin-top: 0.1rem;
-		padding: 0.4rem 0.55rem 0.4rem 0.6rem;
-		border-radius: 8px;
+		padding: 0.45rem 0.6rem;
+		border-radius: 0;
 		color: var(--text-dim);
 		text-decoration: none;
 		outline: none;
@@ -181,8 +177,8 @@
 		box-shadow: inset 0 0 0 2px var(--accent);
 	}
 	.sec-sw-item[aria-current='true'] {
-		background: color-mix(in srgb, var(--accent-deep) 78%, transparent);
-		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-line) 45%, transparent);
+		background: var(--g-soft);
+		box-shadow: inset 3px 0 0 var(--g);
 		color: var(--text);
 	}
 	.sec-sw-item[aria-current='true']:focus-visible {

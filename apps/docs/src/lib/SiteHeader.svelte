@@ -74,7 +74,7 @@
 	/* three blocks with 1px rules between them: the rule colour shows through the gaps */
 	.site-nav-inner {
 		display: grid;
-		grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) auto;
+		grid-template-columns: var(--side-w) minmax(0, 1fr) var(--rail-w);
 		gap: 1px;
 		height: calc(3.5rem - 1px);
 	}
@@ -118,8 +118,7 @@
 	.site-links {
 		display: flex;
 		align-items: center;
-		gap: 1.6rem;
-		margin-right: 0.5rem;
+		gap: 1.25rem;
 	}
 	.site-links a {
 		color: var(--text-dim);
@@ -143,7 +142,9 @@
 		text-decoration-thickness: 2px;
 	}
 	.site-tools {
-		gap: 1rem;
+		gap: 0.9rem;
+		justify-content: space-between;
+		padding-right: 1.25rem;
 	}
 	.site-gh {
 		display: inline-flex;
@@ -153,15 +154,42 @@
 	.site-gh:hover {
 		color: var(--text);
 	}
-	@media (max-width: 720px) {
+	/* a narrower window: the right block keeps its links and the theme; GitHub steps out */
+	@media (max-width: 1239px) {
+		.site-links {
+			gap: 1.1rem;
+		}
+		.site-gh {
+			display: none;
+		}
+	}
+	/* a tablet: the name and search, then the links; the docs' bottom bar carries the rest */
+	@media (max-width: 900px) {
 		.site-nav-inner {
 			grid-template-columns: auto minmax(0, 1fr) auto;
 		}
 		.site-cell {
 			padding: 0 1rem;
 		}
+	}
+	/* a phone: the name and the theme. Search and the menu live in the bottom bar on docs pages,
+	   and in the header's own search on the homepage */
+	@media (max-width: 720px) {
+		.site-crumb,
 		.site-links {
 			display: none;
+		}
+		.site-search :global(.og-search-trigger-label),
+		.site-search :global(.og-search-kbd) {
+			display: none;
+		}
+		.site-search {
+			justify-content: flex-end;
+			padding: 0 0.5rem;
+		}
+		.site-search :global(.og-search-trigger) {
+			width: auto;
+			border: 0;
 		}
 	}
 </style>
