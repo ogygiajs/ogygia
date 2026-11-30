@@ -899,3 +899,26 @@ test('a component that always calls attachShadow() in its constructor, ALREADY d
 	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(host.innerHTML).toBe(' a ');
 });
+
+test('a page with an element whose id is __og_carry: the restorer installs its own over it, and the morph’s copy of a host hears ogygia:restored', async () => {
+	const g = window as { __og_carry?: unknown };
+	const had = g.__og_carry;
+	delete g.__og_carry;
+	try {
+		document.body.innerHTML = '<div id="__og_carry"></div>';
+		expect(g.__og_carry).toBeInstanceOf(Element);
+		const fragment = await answer(
+			'<demo-named-carry> a </demo-named-carry>',
+			plan('demo-named-carry')
+		);
+		expect(typeof g.__og_carry).toBe('function');
+		const region = region_with_fallback();
+		const roots = await heard_during(() => {
+			morph_children(region, Array.from(fragment.childNodes));
+			restore_adopt();
+		});
+		expect(roots).toEqual([region.querySelector('demo-named-carry')!.shadowRoot]);
+	} finally {
+		g.__og_carry = had;
+	}
+});

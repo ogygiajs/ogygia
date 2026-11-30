@@ -8,6 +8,7 @@ import client from '../../src/client.ts';
 import { restore } from '../../src/restore.ts';
 import { transformMarkup } from '../../src/reversible.ts';
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
+import { morph_children } from '../../../core/src/runtime/morph.ts';
 
 const w = window as PageGlobals;
 
@@ -15,6 +16,9 @@ afterEach(() => {
 	delete w.__og_restore;
 	delete w.__og_restore_adopt;
 	delete w.__og_restore_ready;
+	delete w.__og_carry;
+	w.__og_waiting = undefined;
+	document.body.replaceChildren();
 });
 
 /** An answer a scoped render reshaped, parsed inert as the runtime parses one. */
@@ -54,4 +58,47 @@ test('a page whose document carried the restorer uses that one and loads none', 
 	expect(client.hooks!.answerParsed!({ fragment: frag })).toBeUndefined();
 	expect(runs).toBe(1);
 	expect(frag.querySelector('demo-card')!.shadowRoot).not.toBeNull();
+});
+
+test('a page with elements whose ids are __og_restore and __og_restore_adopt loads the realm’s restorer, and an answer restores and adopts', async () => {
+	document.body.innerHTML = '<p id="__og_restore"></p><p id="__og_restore_adopt"></p>';
+	expect(w.__og_restore).toBeInstanceOf(Element);
+	client.boot!({ kitPage: false });
+	const frag = await answer();
+	await client.hooks!.answerParsed!({ fragment: frag });
+	expect(frag.querySelector('demo-card')!.shadowRoot).not.toBeNull();
+	let heard = 0;
+	const on = () => heard++;
+	document.addEventListener('ogygia:restored', on);
+	try {
+		document.body.append(frag);
+		client.hooks!.answerPlaced!({} as never);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	expect(heard).toBe(1);
+});
+
+test('the realm’s restorer gives the page its __og_carry before the first answer is morphed: the copy hears ogygia:restored', async () => {
+	delete w.__og_carry;
+	client.boot!({ kitPage: false });
+	const frag = await answer();
+	await client.hooks!.answerParsed!({ fragment: frag });
+	expect(typeof w.__og_carry).toBe('function');
+	const region = document.createElement('div');
+	region.innerHTML = '<p>fallback</p>';
+	document.body.append(region);
+	const original = frag.querySelector('demo-card')!;
+	const heard: Element[] = [];
+	const on = (e: Event) => heard.push(e.target as Element);
+	document.addEventListener('ogygia:restored', on);
+	try {
+		morph_children(region, Array.from(frag.childNodes));
+		client.hooks!.answerPlaced!({} as never);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const copy = region.querySelector('demo-card')!;
+	expect(copy).not.toBe(original);
+	expect(heard).toEqual([copy]);
 });
