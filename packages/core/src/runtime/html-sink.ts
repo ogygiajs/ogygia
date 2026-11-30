@@ -1,4 +1,4 @@
-import type { PageGlobals } from '../page-globals.ts';
+import { page_hook } from '../page-globals.ts';
 import { may_declare_closed_root, note_closed_roots } from './closed-roots.ts';
 
 declare const VERIFIED: unique symbol;
@@ -88,7 +88,7 @@ export function parse_page_document(html: VerifiedHtml): Document {
 			new DOMParser().parseFromString(html, 'text/html').documentElement,
 			doc.documentElement
 		);
-	(globalThis as PageGlobals).__og_parsed?.(doc);
+	page_hook('__og_parsed')?.(doc);
 	return doc;
 }
 
@@ -146,7 +146,7 @@ export function parse_region_html(html: VerifiedHtml): DocumentFragment {
 		inert_tpl.innerHTML = html;
 		note_closed_roots(inert_tpl.content, tpl.content);
 	}
-	(globalThis as PageGlobals).__og_parsed?.(tpl.content);
+	page_hook('__og_parsed')?.(tpl.content);
 	return tpl.content;
 }
 

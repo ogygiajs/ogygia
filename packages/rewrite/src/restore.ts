@@ -723,6 +723,6 @@ export function restore_roots(
 		arm(rec);
 		return host;
 	};
-	g.__og_carry ??= carry;
+	if (typeof g.__og_carry !== 'function') g.__og_carry = carry;
 	return { g, page, declarative, arm, adopt, carry };
 }

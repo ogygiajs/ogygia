@@ -5,7 +5,7 @@
  * `window.__og_restore` so every later run — a hole answer, a router swap — reports its own.
  */
 import { say } from '@ogygia/machine';
-import type { PageGlobals } from '@ogygia/core/plugin/client';
+import { page_hook, type PageGlobals } from '@ogygia/core/plugin/client';
 
 let reported = 0;
 /** The element names a late restore was said for on this page (once each, the latest 1024). */
@@ -61,7 +61,7 @@ function report(): void {
 export function report_restores(): void {
 	if (typeof window === 'undefined') return;
 	const w = window as PageGlobals;
-	const run = w.__og_restore;
+	const run = page_hook('__og_restore');
 	if (run)
 		w.__og_restore = (root, lite) => {
 			const restored = run(root, lite);

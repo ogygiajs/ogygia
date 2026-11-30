@@ -1,6 +1,6 @@
 import { warn } from '../messages/core.ts';
 import { closed_root_lost } from './closed-roots.ts';
-import type { PageGlobals } from '../page-globals.ts';
+import { page_hook } from '../page-globals.ts';
 import {
 	attributes_writer,
 	is_declared_foreign,
@@ -731,7 +731,7 @@ function carry_shadows_under(src: Element, dst: Element): Element {
 		warn('closed_shadow_root_lost', { element: `<${src.localName}>` });
 	const root = src.shadowRoot;
 	if (root && root.mode === 'open' && !dst.shadowRoot)
-		dst = (globalThis as PageGlobals).__og_carry?.(root, dst, clone) ?? carry_shadows(root, dst);
+		dst = page_hook('__og_carry')?.(root, dst, clone) ?? carry_shadows(root, dst);
 	for (
 		let s = src.firstElementChild, d = dst.firstElementChild;
 		s && d;

@@ -2,7 +2,7 @@
  * The hooks separate bundles of one page hand each other through the window: the reshape restorer
  * (inlined as text, so it can import nothing), the runtime's router and morph, and the rules. Every
  * side reads and writes them through this one type, so a changed signature fails to compile on
- * both sides instead of drifting apart. Types only: nothing here ships.
+ * both sides instead of drifting apart. A hook is called through `page_hook`, the only code here.
  */
 
 /** What the restorer recorded about one host. */
@@ -73,4 +73,21 @@ export interface PageGlobals {
 	__og_head_deny?: (deny: (node: Element) => boolean) => void;
 	/** The rules hear each parse of an answer or a page (runtime/html-sink.ts → runtime/rules.ts). */
 	__og_parsed?: (parsed: DocumentFragment | Document) => void;
+	/** The rules hear a read of a key a shaped page seed left out (runtime/seeds.ts). */
+	__og_unshipped_read?: (key: string) => void;
+}
+
+/** The names of `PageGlobals` that hold a function. */
+export type PageHookName = {
+	[K in keyof PageGlobals]-?: NonNullable<PageGlobals[K]> extends (...args: never[]) => unknown
+		? K
+		: never;
+}[keyof PageGlobals];
+
+/** The page hook `name`, or undefined while no bundle has set it. A page element is a property of
+ *  the window too (its `id`, or the `name` of a form, img, embed or object): `<div id="__og_carry">`
+ *  is never called. */
+export function page_hook<K extends PageHookName>(name: K): PageGlobals[K] | undefined {
+	const hook = (globalThis as PageGlobals)[name];
+	return typeof hook === 'function' ? hook : undefined;
 }

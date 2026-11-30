@@ -7,15 +7,21 @@
  * answer before anything reads it, and keeps a web component's own class tokens through Svelte's
  * hydrate.
  */
-import { defineClient, type ClientPlugin, type PageGlobals } from '@ogygia/core/plugin/client';
+import {
+	defineClient,
+	page_hook,
+	type ClientPlugin,
+	type PageGlobals
+} from '@ogygia/core/plugin/client';
 import { keep_host_classes, note_host_classes } from './host-classes.ts';
 import { report_restores } from './restore-report.ts';
 
 function load_restorer(w: PageGlobals): Promise<void> {
 	return import('./restore.ts').then(
 		({ restore, restore_adopt }) => {
-			w.__og_restore ??= restore as NonNullable<PageGlobals['__og_restore']>;
-			w.__og_restore_adopt ??= () => restore_adopt();
+			if (!page_hook('__og_restore'))
+				w.__og_restore = restore as NonNullable<PageGlobals['__og_restore']>;
+			if (!page_hook('__og_restore_adopt')) w.__og_restore_adopt = () => restore_adopt();
 		},
 		(error: unknown) =>
 			void import('./messages.ts').then(
@@ -32,7 +38,7 @@ const client: ClientPlugin = defineClient({
 		const report = () => {
 			if (!kitPage) report_restores();
 		};
-		if (w.__og_restore) return report();
+		if (page_hook('__og_restore')) return report();
 		w.__og_restore_ready = load_restorer(w).then(report);
 	},
 	hooks: {
@@ -42,16 +48,16 @@ const client: ClientPlugin = defineClient({
 		},
 		answerParsed({ fragment }) {
 			// (the page's restorer, read now: the report wraps it at boot)
-			const w = window as PageGlobals;
-			if (!w.__og_restore) {
-				return w.__og_restore_ready?.then(() => {
-					w.__og_restore?.(fragment);
+			const run = page_hook('__og_restore');
+			if (!run) {
+				return (window as PageGlobals).__og_restore_ready?.then(() => {
+					page_hook('__og_restore')?.(fragment);
 				});
 			}
-			w.__og_restore(fragment);
+			run(fragment);
 		},
 		answerPlaced() {
-			(window as PageGlobals).__og_restore_adopt?.();
+			page_hook('__og_restore_adopt')?.();
 		}
 	}
 });
