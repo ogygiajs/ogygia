@@ -2749,6 +2749,34 @@
 			"reason": "browser only: whether one node under a host is one of Svelte's children (a Set lookup), constant work; the restorer's browser tests run it"
 		},
 		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots",
+			"reason": "browser only: makes the restorer's four closures for one page and sets __og_carry once, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > adopt",
+			"reason": "browser only: applies root records (sheets adopted, observer records judged, ogygia:restored dispatched), linear in the roots and their pending records; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > arm",
+			"reason": "browser only: one MutationObserver per replace root (not recorded), linear in the root's children; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > arm > take",
+			"reason": "browser only: an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > carry",
+			"reason": "browser only: the morph's copy of a waiting root (a declarative root, each child copied by core's clone, the record moved), linear in the root's children; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > carry > flatMap:0~992beb",
+			"reason": "browser only: one replace node mapped to its copy (a Map lookup), constant work"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > declarative",
+			"reason": "browser only: an empty declarative root for one host, made in an inert document (moved from restore_with), linear in the host's attributes and children; the restorer's browser tests run it"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
 			"reason": "one check per sheet a render returns, linear in its attrs (none for most sheets); every refused and accepted shape is proven in packages/rewrite/test/rewrite.test.ts › sheet attributes"
 		},

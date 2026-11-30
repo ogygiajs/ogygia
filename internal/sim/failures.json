@@ -807,7 +807,7 @@
 			"name": "a Kit-hydrated page: a watched host that leaves the document leaves the watch, a moved one stays, and the observer goes with the last one"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_adopt > observer:0",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > observer:0",
 			"reason": "an og-handoff=\"replace\" root's observer: the random app's renders write no og-handoff. It disconnects at the handoff, and a later write into the root changes nothing; proved by hand: the disconnect taken out turns the test red",
 			"test": "packages/rewrite/test/browser/handoff.test.ts",
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
@@ -873,7 +873,7 @@
 			"name": "a host that cannot have a shadow root is skipped and said; the hosts after it are restored"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_adopt > catch:0",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > adopt > catch:0",
 			"reason": "a shadow root that refuses a sheet (an engine's own refusal): happy-dom adopts every sheet",
 			"test": "packages/rewrite/test/browser/restore.test.ts",
 			"name": "a root that cannot adopt its sheet leaves the others in the answer theirs"
