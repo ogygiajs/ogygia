@@ -7,13 +7,9 @@ import type { Options } from './options.ts';
 import { RegionGroups, SHARED_CHUNK, clean_id } from './regions.ts';
 
 const SERVER_ENVIRONMENT = 'ssr';
-/** The input Kit names its server entry (`output/server/index.js`): the module an adapter imports
- *  at server start, before any route's. */
 const SERVER_ENTRY = 'index';
 /** The chunk the framework and every dependency the server entry loads go in. */
 export const SERVER_CHUNK = 'server';
-/** The stem of the chunks of the dependencies only routes load, `deps-<n>`: one per set of roots
- *  that load them. */
 const DEPS_CHUNK = 'deps';
 
 /** The chunks the build names itself: none matches `REGISTRY_CHUNK_RE`, so no registry's group

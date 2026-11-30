@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigEnv, Plugin } from 'vite';
 import { Options } from '../src/options.ts';
 import { ServerChunks, SERVER_CHUNK } from '../src/server-chunks.ts';
@@ -15,8 +15,14 @@ const configEnvironment = (p: Plugin) => p.configEnvironment as unknown as Hook;
 const BUILD: ConfigEnv = { command: 'build', mode: 'production' };
 const SERVE: ConfigEnv = { command: 'serve', mode: 'development' };
 
+const roots: string[] = [];
+afterEach(() => {
+	for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
+
 function app_root(): string {
 	const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'jumpstart-chunks-')));
+	roots.push(dir);
 	fs.writeFileSync(path.join(dir, 'package.json'), '{}');
 	return dir;
 }
@@ -79,7 +85,6 @@ describe('the server chunks', () => {
 		expect(chunks.framework('/x/node_modules/blocks/A.svelte')).toBe(false);
 		expect(chunks.framework('/x/node_modules/blocks/registry.js')).toBe(false);
 		expect(chunks.region('/x/node_modules/blocks/A.svelte')).toBe('regions-registry');
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 
 	it('the external report skips the build’s own chunks and Node’s modules', () => {
@@ -120,7 +125,6 @@ describe('the server chunks', () => {
 		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
 		expect(chunks.shared(`${root}/src/util.js`)).toBe(true);
 		expect(chunks.shared(`${root}/src/A.svelte`)).toBe(false);
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 
 	it('only a dependency the server entry imports statically goes in the framework chunk: one only a route reaches runs when the route loads', () => {
@@ -143,7 +147,6 @@ describe('the server chunks', () => {
 		expect(chunks.framework('/x/node_modules/i18n/index.js')).toBe(false);
 		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
 		expect(chunks.framework('/x/node_modules/kit/respond.js'), 'no server entry').toBe(false);
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 
 	it('a dependency only routes load goes in one chunk per set of routes that load it, the set with the most routes named first', () => {
@@ -173,7 +176,6 @@ describe('the server chunks', () => {
 		expect(chunks.deps(dep('m')), 'a, b and lazy.js load it').toBe('deps-2');
 		expect(chunks.deps(dep('only-a')), 'one route: a chunk of its own all the same').toBe('deps-3');
 		expect(chunks.deps(page('a'))).toBeNull();
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 
 	it('a dependency module that only imports and re-exports goes with its imports, so no chunk is empty', () => {
@@ -209,7 +211,6 @@ describe('the server chunks', () => {
 		expect(new Set(ids.map((id) => chunks.deps(id)).filter((n) => n !== null))).toEqual(
 			new Set(['deps-1'])
 		);
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 
 	it('the build names, in one coded line, each bundled package that may read a file beside its own module', () => {
@@ -240,7 +241,6 @@ describe('the server chunks', () => {
 			null
 		);
 		expect(chunks.beside(), 'its own location alone reads nothing').toBeNull();
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 
 	it('dependencies that import each other share the set of every route that reaches either, past 32 routes too', () => {
@@ -267,6 +267,5 @@ describe('the server chunks', () => {
 		expect(chunks.deps(dep('x')), 'r1 and r2, through the cycle').toBe('deps-3');
 		expect(chunks.deps(dep('y'))).toBe('deps-3');
 		expect(chunks.deps(dep('v')), 'r39 alone: the 40th bit').toBe('deps-4');
-		fs.rmSync(root, { recursive: true, force: true });
 	});
 });
