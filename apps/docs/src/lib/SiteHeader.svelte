@@ -1,9 +1,9 @@
 <script lang="ts">
-	// The ONE site header — full-width, on the homepage and the docs alike. Composed
-	// from the content-kit's own bricks (Search + ThemeToggle), so docs and marketing share one bar.
-	// Logo hard-left, then a breadcrumb (`ogygia │ Docs`; just `ogygia` on
-	// home); actions hard-right. On docs it's passed to DocsShell as the `header` snippet (with
-	// `tools={null}`), so the sidebar carries only the nav.
+	// The ONE site header, on the homepage and the docs alike: three blocks on one ruled row (the
+	// name, search, then the links and tools), built from the content kit's own bricks (Search + ThemeToggle). On
+	// docs it's passed to DocsShell as the `header` snippet (with `tools={null}`), so the sidebar
+	// carries only the nav.
+	import { page } from '$app/state';
 	import Logo from '$lib/Logo.svelte';
 	// Marked named imports: each is its own island (Search's ⌘K palette lazy-loads on first intent;
 	// ThemeToggle writes data-theme + the og-theme key). Different schedules, so separate lines.
@@ -11,25 +11,35 @@
 	import { ThemeToggle as Theme } from '@ogygia/content' with { wake: 'load' };
 
 	let { section = null }: { section?: string | null } = $props();
+
+	const links = [
+		{ href: '/docs/start/install', name: 'Docs', match: '/docs' },
+		{ href: '/releases', name: 'Releases', match: '/releases' },
+		{ href: '/playground/getting-started/installation', name: 'Playground', match: '/playground' }
+	];
+	const here = (match: string) =>
+		page.url.pathname === match || page.url.pathname.startsWith(`${match}/`) ? 'page' : undefined;
 </script>
 
 <header class="site-nav">
 	<div class="site-nav-inner">
-		<a class="site-brand" href="/" aria-label="ogygia home">
-			<Logo size={22} decorative />
-			<span class="site-brand-word">ogygia</span>
-		</a>
-		{#if section}
-			<span class="site-sep" aria-hidden="true">│</span>
-			<span class="site-crumb">{section}</span>
-		{/if}
-
-		<div class="site-actions">
-			<div class="site-search"><SearchBox base="/docs" placeholder="Search docs" /></div>
+		<div class="site-cell site-id">
+			<a class="site-brand" href="/" aria-label="ogygia home">
+				<Logo size={22} decorative />
+				<span class="site-brand-word">ogygia</span>
+			</a>
+			{#if section}
+				<span class="site-crumb">{section}</span>
+			{/if}
+		</div>
+		<div class="site-cell site-search">
+			<SearchBox base="/docs" placeholder="Search docs" />
+		</div>
+		<div class="site-cell site-tools">
 			<nav class="site-links" aria-label="Primary">
-				<a href="/docs/start/install">Docs</a>
-				<a href="/releases">Releases</a>
-				<a href="/playground/getting-started/installation">Playground</a>
+				{#each links as l (l.href)}
+					<a href={l.href} aria-current={here(l.match)}>{l.name}</a>
+				{/each}
 			</nav>
 			<Theme />
 			<a
@@ -50,10 +60,7 @@
 </header>
 
 <style>
-	/* Full-width, sharing the floating panel's MATERIAL (frosted glass over a raised surface, a faint
-	   accent glow at the top edge, an accent hairline, and the panel's soft float shadow) so the header
-	   and sidebar read as one chrome — without the header itself floating. */
-	/* FIXED, not sticky — the macOS rubber-band overscroll drags sticky elements with the document but
+	/* FIXED, not sticky: the macOS rubber-band overscroll drags sticky elements with the document but
 	   leaves fixed ones pinned (like the sidebar), so the header stays put during the elastic recoil. */
 	.site-nav {
 		position: fixed;
@@ -61,68 +68,82 @@
 		left: 0;
 		right: 0;
 		z-index: 60;
-		background:
-			linear-gradient(
-				180deg,
-				color-mix(in srgb, var(--accent-deep) 26%, transparent) 0%,
-				transparent 78%
-			),
-			color-mix(in srgb, var(--bg-raised) 78%, transparent);
-		border-bottom: 1px solid color-mix(in srgb, var(--accent-line) 50%, var(--line));
-		/* Subtle depth now the sidebar is flat — not the panel's big float shadow. */
-		box-shadow: 0 2px 10px -8px color-mix(in srgb, var(--accent-deep) 45%, rgba(0, 0, 0, 0.4));
-		backdrop-filter: blur(16px) saturate(1.25);
-		-webkit-backdrop-filter: blur(16px) saturate(1.25);
+		background: var(--line-strong);
+		border-bottom: 1px solid var(--line-strong);
 	}
-	/* Full-width: logo pinned left, actions pinned right, only slim gutters. */
+	/* three blocks with 1px rules between them: the rule colour shows through the gaps */
 	.site-nav-inner {
+		display: grid;
+		grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) auto;
+		gap: 1px;
+		height: calc(3.5rem - 1px);
+	}
+	.site-cell {
 		display: flex;
 		align-items: center;
-		gap: 0.55rem;
-		height: 3.5rem;
+		gap: 1.25rem;
+		min-width: 0;
 		padding: 0 1.5rem;
+		background: var(--bg);
 	}
 	.site-brand {
 		display: inline-flex;
 		align-items: center;
-		gap: 0.5rem;
+		gap: 0.55rem;
 		color: var(--text);
 		text-decoration: none;
 	}
-	.site-brand-word {
-		font: 400 1.1rem/1 var(--font-display);
-		font-synthesis: none;
-		letter-spacing: -0.02em;
+	.site-brand :global(svg) {
+		color: var(--accent);
 	}
-	.site-sep {
-		color: var(--text-faint);
-		font-size: 1.15rem;
-		font-weight: 300;
+	.site-brand-word {
+		font: 650 1.4rem/1 var(--font-body);
+		font-stretch: 78%;
+		letter-spacing: -0.035em;
 	}
 	.site-crumb {
-		color: var(--text-dim);
-		font: 500 0.98rem/1 var(--font-body);
-		letter-spacing: -0.01em;
+		padding-left: 0.85rem;
+		border-left: 1px solid var(--line);
+		font: 0.6875rem/1 var(--font-mono);
+		letter-spacing: 0.02em;
+		text-transform: lowercase;
+		color: var(--text-faint);
 	}
-	.site-actions {
-		margin-left: auto;
-		display: flex;
-		align-items: center;
-		gap: 1.35rem;
+	.site-search {
+		justify-content: center;
+	}
+	.site-search > :global(*) {
+		width: min(100%, 420px);
 	}
 	.site-links {
 		display: flex;
 		align-items: center;
-		gap: 1.5rem;
+		gap: 1.6rem;
+		margin-right: 0.5rem;
 	}
 	.site-links a {
 		color: var(--text-dim);
-		text-decoration: none;
-		font: 500 0.9rem/1 var(--font-body);
-		transition: color 120ms ease;
+		font: 500 0.95rem/1 var(--font-body);
+		letter-spacing: -0.01em;
+		text-transform: lowercase;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.35em;
+		text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+		transition:
+			color 120ms ease,
+			text-decoration-color 120ms ease;
 	}
-	.site-links a:hover {
+	.site-links a:hover,
+	.site-links a[aria-current] {
 		color: var(--text);
+		text-decoration-color: var(--accent);
+	}
+	.site-links a[aria-current] {
+		text-decoration-thickness: 2px;
+	}
+	.site-tools {
+		gap: 1rem;
 	}
 	.site-gh {
 		display: inline-flex;
@@ -134,8 +155,10 @@
 	}
 	@media (max-width: 720px) {
 		.site-nav-inner {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+		}
+		.site-cell {
 			padding: 0 1rem;
-			gap: 0.6rem;
 		}
 		.site-links {
 			display: none;

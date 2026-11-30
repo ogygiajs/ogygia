@@ -19,7 +19,10 @@
 	import SiteFooter from '$lib/SiteFooter.svelte';
 	import ShowcaseCard from '$lib/ShowcaseCard.svelte';
 	import Island from '$lib/sea/Island.svelte';
+	import Waves from '$lib/sea/Waves.svelte';
 	import kelp from '$lib/sea/kelp-380.webp?url';
+	import coral from '$lib/sea/coral-480.webp?url';
+	import fan from '$lib/sea/fan-480.webp?url';
 	import reef1440 from '$lib/sea/reef-1440.webp?url';
 	import reef2880 from '$lib/sea/reef-2880.webp?url';
 	// Each showcase demo IS a real island using the strategy it documents.
@@ -51,16 +54,16 @@
 
 <div class="sea-home">
 	<header class="sky">
-		<div class="col">
+		<div class="sky-main">
 			<p class="label">
 				<span>SSR islands for SvelteKit</span>
 				<span aria-label="pronounced oh-jee-jee-ya">oh-jee-jee-ya</span>
 			</p>
 			<h1>ogygia</h1>
+			<p class="tagline">The missing layer for SvelteKit.</p>
 			<p class="lede">
-				Most of a page never needs JavaScript, so with ogygia it doesn't get any. You mark the few
-				components that should be interactive, and only those wake up in the browser, when you want
-				them to. The rest stays plain HTML, and SvelteKit's own client never loads.
+				Your pages ship as plain HTML. Only the parts you mark get JavaScript, right when they need
+				it. <strong>And you never leave SvelteKit.</strong>
 			</p>
 			<div class="btns">
 				<a class="btn btn--main" href="/docs/start/overview">Get started →</a>
@@ -73,9 +76,9 @@
 		<Island />
 	</header>
 
-	<div class="shallow">
-		<section class="col part" aria-labelledby="story">
-			<p class="depth">0 m · the waterline</p>
+	<div class="sheet">
+		<section class="intro" aria-labelledby="story">
+			<p class="label"><span>0 m · the waterline</span><span>every demo is live</span></p>
 			<h2 id="story">Start with one button</h2>
 			<p>
 				Every demo below is live, right here on this page. It starts with a single button, then adds
@@ -83,13 +86,15 @@
 			</p>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">2 m · client island</p>
-			<h3>Mark one import</h3>
-			<p>
-				Add <code>wake: 'load'</code> to an import, and that component wakes up in the browser. The page
-				around it stays HTML. Flip the JS switch off and only the counter stops working.
-			</p>
+		<section class="row r1" id="mark-one-import">
+			<div class="box">
+				<p class="tab">client island<span class="dep">2 m</span></p>
+				<h3>Mark one import</h3>
+				<p>
+					Add <code>wake: 'load'</code> to an import, and that component wakes up in the browser. The
+					page around it stays HTML. Flip the JS switch off and only the counter stops working.
+				</p>
+			</div>
 			<ShowcaseCard title="Client island" tag="wake: 'load'" code={loadCode}>
 				{#snippet demo()}
 					<Counter start={10} label="Load island" />
@@ -100,14 +105,17 @@
 			</ShowcaseCard>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">5 m · schedules</p>
-			<h3>Then pick when it wakes</h3>
-			<p>
-				<code>load</code> is only one choice. There's also <code>idle</code>, <code>visible</code>
-				and any media query, and each component waits for its own moment. So a page that's mostly text
-				stays cheap, because nothing loads before it's needed.
-			</p>
+		<section class="row r2" id="pick-when">
+			<img class="life life--kelp life--left" src={kelp} alt="" loading="lazy" decoding="async" />
+			<div class="box">
+				<p class="tab">schedules<span class="dep">5 m</span></p>
+				<h3>Then pick when it wakes</h3>
+				<p>
+					<code>load</code> is only one choice. There's also <code>idle</code>, <code>visible</code>
+					and any media query, and each component waits for its own moment. So a page that's mostly text
+					stays cheap, because nothing loads before it's needed.
+				</p>
+			</div>
 			<ShowcaseCard
 				title="Schedules"
 				tag="idle · visible · media · interaction"
@@ -126,40 +134,41 @@
 			</ShowcaseCard>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">9 m · lake</p>
-			<h3>Some parts never need to wake</h3>
-			<p>
-				If a component renders once and never changes, mark it <code>wake: 'none'</code>. The server
-				still renders it, but none of its code goes to the browser. We call that a
-				<strong>lake</strong>.
-			</p>
+		<section class="row r3" id="never-wake">
+			<img class="life life--fan life--right" src={fan} alt="" loading="lazy" decoding="async" />
+			<div class="box">
+				<p class="tab">lake<span class="dep">9 m</span></p>
+				<h3>Some parts never need to wake</h3>
+				<p>
+					If a component renders once and never changes, mark it <code>wake: 'none'</code>. The
+					server still renders it, but none of its code goes to the browser. We call that a
+					<strong>lake</strong>.
+				</p>
+			</div>
 			<ShowcaseCard title="Lake" tag="wake: 'none'" marker="frozen · 0 KB JS" code={lakeCode}>
 				{#snippet demo()}
 					<FrozenCounter start={42} note="SSR HTML, no client JS" />
 				{/snippet}
 			</ShowcaseCard>
 		</section>
-	</div>
 
-	<div class="deep">
-		<img class="kelp kelp--r" src={kelp} alt="" loading="lazy" decoding="async" />
-		<img class="kelp kelp--l" src={kelp} alt="" loading="lazy" decoding="async" />
-
-		<section class="col turn">
-			<p class="depth">12 m · going under</p>
+		<section class="turn">
+			<Waves class="turn-sea" rows={4} />
 			<p class="turn-line">
 				That's everything the browser does. The rest of the story is the server's.
 			</p>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">20 m · server island</p>
-			<h3>Let the server fill a gap</h3>
-			<p>
-				<code>render: 'deferred'</code> makes a server island. The page shows up first, then the island
-				fetches its own HTML, made fresh for each visitor. It ships no code to the browser.
-			</p>
+		<section class="row r4" id="fill-a-gap">
+			<img class="life life--coral life--left" src={coral} alt="" loading="lazy" decoding="async" />
+			<div class="box">
+				<p class="tab">server island<span class="dep">20 m</span></p>
+				<h3>Let the server fill a gap</h3>
+				<p>
+					<code>render: 'deferred'</code> makes a server island. The page shows up first, then the island
+					fetches its own HTML, made fresh for each visitor. It ships no code to the browser.
+				</p>
+			</div>
 			<ShowcaseCard
 				title="Server island"
 				tag="render: 'deferred'"
@@ -176,14 +185,17 @@
 			</ShowcaseCard>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">34 m · held region</p>
-			<h3>Let the server pick the component</h3>
-			<p>
-				A <strong>held region</strong> goes one step further. The server decides <em>which</em>
-				component to show, signs the HTML and sends it over. The browser just paints it, and never has
-				to import any of the options.
-			</p>
+		<section class="row r1" id="pick-the-component">
+			<img class="life life--kelp life--right" src={kelp} alt="" loading="lazy" decoding="async" />
+			<div class="box">
+				<p class="tab">held region<span class="dep">34 m</span></p>
+				<h3>Let the server pick the component</h3>
+				<p>
+					A <strong>held region</strong> goes one step further. The server decides <em>which</em>
+					component to show, signs the HTML and sends it over. The browser just paints it, and never has
+					to import any of the options.
+				</p>
+			</div>
 			<ShowcaseCard
 				title="Held region"
 				tag="server picks the UI"
@@ -197,14 +209,16 @@
 			</ShowcaseCard>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">48 m · live region</p>
-			<h3>Keep it up to date</h3>
-			<p>
-				With <code>query.live</code>, the server sends fresh HTML every time it renders again, and
-				the region updates in place. We call that a <strong>morph</strong>. You don't write any
-				fetching or polling code.
-			</p>
+		<section class="row r2" id="up-to-date">
+			<div class="box">
+				<p class="tab">live region<span class="dep">48 m</span></p>
+				<h3>Keep it up to date</h3>
+				<p>
+					With <code>query.live</code>, the server sends fresh HTML every time it renders again, and
+					the region updates in place. We call that a <strong>morph</strong>. You don't write any
+					fetching or polling code.
+				</p>
+			</div>
 			<ShowcaseCard
 				title="Live region"
 				tag="query.live"
@@ -218,21 +232,22 @@
 			</ShowcaseCard>
 		</section>
 
-		<section class="col turn">
-			<p class="depth">55 m</p>
+		<section class="turn turn--quiet">
 			<p class="turn-line">
 				So far, every region has worked alone. But two of them can share state too.
 			</p>
 		</section>
 
-		<section class="col beat">
-			<p class="depth">60 m · shared object</p>
-			<h3>Share one object between islands</h3>
-			<p>
-				These are two separate islands, each with its own bundle, and both get the same live object
-				as a prop. The button changes it and the counter shows it. You don't need a store or an
-				event bus for this.
-			</p>
+		<section class="row r3">
+			<div class="box">
+				<p class="tab">shared object<span class="dep">60 m</span></p>
+				<h3>Share one object between islands</h3>
+				<p>
+					These are two separate islands, each with its own bundle, and both get the same live
+					object as a prop. The button changes it and the counter shows it. You don't need a store
+					or an event bus for this.
+				</p>
+			</div>
 			<ShowcaseCard
 				title="Shared object"
 				tag="static [ogygia.wire]"
@@ -268,15 +283,17 @@
 			</ShowcaseCard>
 		</section>
 
-		<section class="col part" aria-labelledby="content-story">
-			<p class="depth">80 m · content</p>
-			<h2 id="content-story">Your writing works the same way</h2>
-			<p>
-				Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You
-				query it like any other remote function, and the text itself never ships to the browser.
-				Whatever you render from it is a region, so it wakes on the same schedules as everything
-				else. These docs are built this way.
-			</p>
+		<section class="row r4" aria-labelledby="content-story">
+			<div class="box">
+				<p class="tab">content<span class="dep">80 m</span></p>
+				<h2 id="content-story">Your writing works the same way</h2>
+				<p>
+					Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You
+					query it like any other remote function, and the text itself never ships to the browser.
+					Whatever you render from it is a region, so it wakes on the same schedules as everything
+					else. These docs are built this way.
+				</p>
+			</div>
 			<ShowcaseCard
 				title="Content collection"
 				tag="@ogygia/content"
@@ -288,9 +305,17 @@
 					<ContentPeek />
 				{/snippet}
 			</ShowcaseCard>
-			<p>
-				You write one <code>content()</code> definition, and the source decides where the data comes from.
-			</p>
+		</section>
+
+		<section class="row r1">
+			<div class="box">
+				<p class="tab">one definition<span class="dep">85 m</span></p>
+				<h3>Any source, the same API</h3>
+				<p>
+					You write one <code>content()</code> definition, and the source decides where the data comes
+					from.
+				</p>
+			</div>
 			<div class="snippets">
 				<figure>
 					<figcaption>
@@ -312,17 +337,20 @@
 			</div>
 		</section>
 
-		<section class="col part" aria-labelledby="live-shell-h">
-			<p class="depth">110 m · site kit</p>
-			<h2 id="live-shell-h">Put it together and you have a site</h2>
-			<p>
-				Give <code>site()</code> a collection and <code>DocsShell</code> builds the rest: the nav
-				from your file names, previous and next links, full-text search, versions and translations,
-				<code>sitemap.xml</code> and <code>llms.txt</code>. The frame below is live. Search it
-				(press
-				<kbd>/</kbd>), switch the version or the language, or restyle it. This whole site runs on
-				the same thing.
-			</p>
+		<section class="row r2" aria-labelledby="live-shell-h">
+			<img class="life life--coral life--left" src={coral} alt="" loading="lazy" decoding="async" />
+			<div class="box">
+				<p class="tab">site kit<span class="dep">110 m</span></p>
+				<h2 id="live-shell-h">Put it together and you have a site</h2>
+				<p>
+					Give <code>site()</code> a collection and <code>DocsShell</code> builds the rest: the nav
+					from your file names, previous and next links, full-text search, versions and
+					translations,
+					<code>sitemap.xml</code> and <code>llms.txt</code>. The frame is live. Search it (press
+					<kbd>/</kbd>), switch the version or the language, or restyle it. This whole site runs on
+					the same thing.
+				</p>
+			</div>
 			<figure class="frame">
 				<div class="frame-bar">
 					<span>ogygia playground · DocsShell</span>
@@ -338,14 +366,22 @@
 			</figure>
 		</section>
 
-		<section class="col part" aria-labelledby="blocks-story">
-			<p class="depth">140 m · your own shell</p>
-			<h2 id="blocks-story">Or build your own from the parts</h2>
-			<p>
-				<code>DocsShell</code> is just one way to put the public parts together. You can keep it and
-				swap out a single region, or start from <code>Frame</code> and build your own shell.
-				Versions and translations come from one small primitive too, called <code>dimensions</code>.
-			</p>
+		<section class="row r3" aria-labelledby="blocks-story">
+			<img class="life life--fan life--right" src={fan} alt="" loading="lazy" decoding="async" />
+			<div class="box">
+				<p class="tab">your own shell<span class="dep">140 m</span></p>
+				<h2 id="blocks-story">Or build your own from the parts</h2>
+				<p>
+					<code>DocsShell</code> is just one way to put the public parts together. You can keep it
+					and swap out a single region, or start from <code>Frame</code> and build your own shell.
+					Versions and translations come from one small primitive too, called
+					<code>dimensions</code>.
+				</p>
+				<p>
+					To try it, run <code>npx ogygia site init</code>. It gives you everything, and you delete
+					what you don't need.
+				</p>
+			</div>
 			<div class="snippets">
 				<figure>
 					<figcaption><span>Dimensions</span>Versions and languages, from one primitive</figcaption>
@@ -378,20 +414,18 @@
 					<a href="/docs/content/sites/shell">Components →</a>
 				</figure>
 			</div>
-			<p>
-				To try it, run <code>npx ogygia site init</code>. It gives you everything, and you delete
-				what you don't need.
-			</p>
 		</section>
 
-		<section class="col part" aria-labelledby="applayer">
-			<p class="depth">170 m · the app layer</p>
-			<h2 id="applayer">And it still feels like an app</h2>
-			<p>
-				All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders the
-				shell, fetches the server islands in one batch, and moves between pages like a single-page
-				app, without any extra client code from you.
-			</p>
+		<section class="row r4" aria-labelledby="applayer">
+			<div class="box">
+				<p class="tab">the app layer<span class="dep">170 m</span></p>
+				<h2 id="applayer">And it still feels like an app</h2>
+				<p>
+					All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders the
+					shell, fetches the server islands in one batch, and moves between pages like a single-page
+					app, without any extra client code from you.
+				</p>
+			</div>
 			<ol class="notes">
 				<li>
 					<h3>Serve the shell from the CDN</h3>
@@ -440,13 +474,15 @@
 		/>
 
 		<!-- A <section>, not <main>: the Shell's `.og-cmain` is the page's one main landmark. -->
-		<section class="col floor" aria-labelledby="start-here">
-			<p class="depth">the sea floor</p>
-			<h2 id="start-here">Start here</h2>
-			<p>
-				The full guide lives in the docs, split by topic, with live demos on every page. Pick a
-				place to start.
-			</p>
+		<section class="row r1 floor" aria-labelledby="start-here">
+			<div class="box">
+				<p class="tab">the sea floor<span class="dep">start here</span></p>
+				<h2 id="start-here">Start here</h2>
+				<p>
+					The full guide lives in the docs, split by topic, with live demos on every page. Pick a
+					place to start.
+				</p>
+			</div>
 			<ul class="tracks">
 				<li><a href="/docs/start/overview"><span>Start</span>The model, install, adoption</a></li>
 				<li>
@@ -469,13 +505,15 @@
 				</li>
 			</ul>
 		</section>
-
-		<SiteFooter meta="ogygia · MIT · named for Calypso's island">
-			{#snippet links()}
-				<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
-				<a href="https://www.npmjs.com/package/ogygia" target="_blank" rel="noreferrer">npm</a>
-				<a href="/tests">Tests</a>
-			{/snippet}
-		</SiteFooter>
 	</div>
+
+	<Waves class="foot-sea" />
+
+	<SiteFooter meta="ogygia · MIT · named for Calypso's island">
+		{#snippet links()}
+			<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
+			<a href="https://www.npmjs.com/package/ogygia" target="_blank" rel="noreferrer">npm</a>
+			<a href="/tests">Tests</a>
+		{/snippet}
+	</SiteFooter>
 </div>

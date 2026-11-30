@@ -22,7 +22,11 @@
 	const looks = ['light', 'dark'] as const;
 </script>
 
-<div class="isle" aria-hidden="true">
+<div
+	class="isle"
+	aria-hidden="true"
+	style="--ratio:{palm.ratio};--crown:{palm.crown.x}% {palm.crown.y}%"
+>
 	{#each looks as look (look)}
 		<div class="look {look}">
 			<img
@@ -35,7 +39,7 @@
 				decoding="async"
 			/>
 			<div class="crown">
-				{#each palm as f, i (i)}
+				{#each palm.fronds as f, i (i)}
 					<span
 						class="frond"
 						style="left:{f.left}%;top:{f.top}%;width:{f.width}%;height:{f.height}%;--o:{f.ox}% {f.oy}%;--i:{i}"
@@ -55,7 +59,7 @@
 		position: relative;
 		width: max(100%, 1000px);
 		margin-left: min(0px, calc(100% - 1000px));
-		aspect-ratio: 1440 / 300;
+		aspect-ratio: var(--ratio);
 		pointer-events: none;
 	}
 	.look,
@@ -113,7 +117,7 @@
 	   sways, and each frond's tip flutters. Only `rotate`, so it all runs off the main thread. */
 	@media (prefers-reduced-motion: no-preference) {
 		.crown {
-			transform-origin: 91.39% 23.33%;
+			transform-origin: var(--crown);
 			animation: gust 11.3s cubic-bezier(0.45, 0, 0.3, 1) infinite;
 		}
 		.frond {

@@ -1,8 +1,10 @@
 /*
- * The homepage: an island at the top, then the page sinks into the sea. The browser's part of the
- * story happens in the shallows; from "going under" on, the server's part happens in deep water,
- * which is dark in both themes. The site's tokens are remapped here, so the shared pieces (the
- * header, the demo cards, the widgets, the footer) take the page's paper and ink.
+ * The homepage: the island at the top, then a loose sheet of boxes on paper. Each idea is a ruled
+ * box with its name on a tab, and its demo in a second box that overlaps the first's corner; the
+ * pair swaps sides as the page goes down. One long rule runs down the page behind them all, and the
+ * sea comes back between the browser's half and the server's, and at the foot. Green is the brand
+ * mark, never the paper. The site's tokens are remapped here, so the shared pieces (the header, the
+ * demo cards, the widgets, the footer) take the page's paper and ink.
  */
 
 :root:has(.sea-home) {
@@ -17,8 +19,6 @@
 	--on-g: #0d110f;
 	--rule: #333b36;
 	--hair: rgb(232 237 233 / 0.1);
-	--shallow-top: #0f2a1f;
-	--shallow-end: #0c2419;
 }
 :root:has(.sea-home):is([data-theme='light'], .__theme-light) {
 	--paper: #f3f4ef;
@@ -32,8 +32,6 @@
 	--on-g: #f3f4ef;
 	--rule: #0c110e;
 	--hair: rgb(12 17 14 / 0.12);
-	--shallow-top: #e1ebe3;
-	--shallow-end: #b4cbbd;
 }
 @media (prefers-color-scheme: light) {
 	:root:has(.sea-home):not([data-theme='dark'], [data-theme='light']) {
@@ -48,14 +46,11 @@
 		--on-g: #f3f4ef;
 		--rule: #0c110e;
 		--hair: rgb(12 17 14 / 0.12);
-		--shallow-top: #e1ebe3;
-		--shallow-end: #b4cbbd;
 	}
 }
 
 /* the site's own tokens, in the page's paper and ink: the shared pieces read these */
-:root:has(.sea-home),
-.sea-home .deep {
+:root:has(.sea-home) {
 	--bg: var(--paper);
 	--bg-raised: var(--paper-2);
 	--bg-sunken: var(--paper);
@@ -72,81 +67,64 @@
 	--shadow-panel: none;
 	--r-sm: 0;
 	--r-md: 0;
-	--display: 650 1em/0.86 var(--font-body);
-}
-
-/* deep water: dark in both themes */
-.sea-home .deep {
-	color-scheme: dark;
-	--paper: #0b1f16;
-	--paper-2: #0f281d;
-	--ink: #e6f3ec;
-	--ink-2: #b4cdbf;
-	--ink-3: #8fb09f;
-	--g: #6fe3b0;
-	--g-ink: #a6f2cf;
-	--g-soft: #1d4a36;
-	--on-g: #06110b;
-	--rule: #2f5c47;
-	--hair: rgb(200 240 220 / 0.13);
 }
 
 .sea-home {
+	--pad: 28px;
+	--rail: 230px;
+	position: relative;
 	color: var(--ink);
 	background: var(--paper);
 	overflow: clip;
 }
-:root:has(.sea-home) .site-brand-word {
-	font: 650 1.4rem/1 var(--font-body);
-	font-stretch: 78%;
-	letter-spacing: -0.035em;
+/* the long rule: from the waterline to the sea at the foot, behind everything */
+.sea-home .sheet::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: var(--rail);
+	width: 1px;
+	background: var(--rule);
+	opacity: 0.55;
 }
 
-.sea-home .col {
-	position: relative;
-	z-index: 1;
-	max-width: 1000px;
-	margin: 0 auto;
-	padding: 0 28px;
-}
 .sea-home p {
 	color: var(--ink-2);
 	max-width: 62ch;
+	margin: 0;
 }
 .sea-home :is(h1, h2, h3) {
 	margin: 0;
+	padding: 0;
 	font-family: var(--font-body);
 	font-weight: 650;
 	font-stretch: 78%;
 	text-transform: lowercase;
 	color: var(--ink);
-	padding: 0;
 }
 .sea-home h1 {
-	margin-top: 28px;
-	font-size: clamp(104px, 18vw, 240px);
+	margin-top: 0;
+	font-size: clamp(104px, 15vw, 220px);
 	letter-spacing: -0.06em;
 	line-height: 0.8;
 	padding-bottom: 0.12em;
 }
 .sea-home h2 {
-	margin-top: 10px;
-	font-size: clamp(52px, 7.5vw, 92px);
+	font-size: clamp(44px, 5vw, 72px);
 	letter-spacing: -0.05em;
 	line-height: 0.88;
 }
 .sea-home h3 {
-	margin-top: 10px;
-	font-size: clamp(34px, 4.2vw, 48px);
-	letter-spacing: -0.04em;
-	line-height: 0.92;
+	font-size: clamp(38px, 4.2vw, 60px);
+	letter-spacing: -0.045em;
+	line-height: 0.9;
 }
-.sea-home h2 + p,
-.sea-home h3 + p {
+.sea-home :is(h2, h3) + p,
+.sea-home p + p {
 	margin-top: 14px;
 }
-.sea-home :is(p, li) :not(pre) > code,
-.sea-home p > code {
+.sea-home :is(p, li, figcaption) > code {
 	font: 0.8125rem var(--font-mono);
 	color: var(--ink);
 	background: var(--g-soft);
@@ -157,37 +135,61 @@
 	color: var(--g-ink);
 }
 
-/* the small mono lines: the label over the name, and each section's depth */
-.sea-home :is(.label, .depth) {
+/* the small mono lines: the label at the top of a block */
+.sea-home .label {
 	display: flex;
 	align-items: center;
+	justify-content: space-between;
 	gap: 12px;
-	margin: 0;
 	max-width: none;
 	font: 0.6875rem/1 var(--font-mono);
 	letter-spacing: 0.02em;
 	text-transform: lowercase;
 	color: var(--ink-3);
 }
-.sea-home .label {
-	justify-content: space-between;
-}
-.sea-home .depth::before {
-	content: '';
-	width: 28px;
-	height: 1px;
-	background: currentColor;
-}
 
-/* ---- the sky ---- */
+/* ---- the island: the name, and the island across the bottom, filling the first screen ---- */
 .sea-home .sky {
-	padding-top: 64px;
+	position: relative;
+	z-index: 1;
+	display: flex;
+	flex-direction: column;
+	min-height: calc(100svh - 3.5rem);
+}
+.sea-home .sky-main {
+	position: relative;
+	z-index: 1;
+	flex: 1;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	margin-bottom: -150px;
+	padding: clamp(var(--pad), 12vh, 160px) var(--pad) 0;
+}
+.sea-home .sky-main > .label {
+	position: absolute;
+	top: var(--pad);
+	left: var(--pad);
+	right: var(--pad);
+}
+.sea-home .tagline {
+	margin-top: 18px;
+	max-width: none;
+	font: 600 clamp(28px, 3vw, 40px) / 1.05 var(--font-body);
+	font-stretch: 85%;
+	letter-spacing: -0.03em;
+	color: var(--g-ink);
 }
 .sea-home .lede {
-	margin-top: 20px;
+	margin-top: 18px;
 	font-size: 1.25rem;
-	line-height: 1.5;
-	max-width: 46ch;
+	line-height: 1.45;
+	letter-spacing: -0.01em;
+	max-width: 40ch;
+}
+.sea-home .lede strong {
+	color: var(--ink);
+	font-weight: 600;
 }
 .sea-home .btns {
 	display: flex;
@@ -200,6 +202,7 @@
 	background: var(--paper);
 	color: var(--ink);
 	font: 600 0.9375rem/1 var(--font-body);
+	text-transform: lowercase;
 	text-decoration: none;
 }
 .sea-home .btn + .btn {
@@ -219,52 +222,190 @@
 	color: var(--on-g);
 }
 .sea-home .sky .isle {
-	margin-top: -40px;
+	margin-top: auto;
 }
 
-/* ---- the water ---- */
-.sea-home .shallow {
-	background: linear-gradient(var(--shallow-top), var(--shallow-end));
-	padding-bottom: 40px;
-}
-.sea-home .deep {
+/* ---- the sheet: boxes on a 12-column grid that overlap each other ---- */
+.sea-home .sheet {
 	position: relative;
-	background: linear-gradient(var(--shallow-end), #0e3b2a 260px, #071a11 55%, #040c08);
-	color: var(--ink);
+	z-index: 1;
+	padding: 0 var(--pad) 90px;
 }
-.sea-home .part {
-	padding-top: 80px;
+.sea-home .intro {
+	padding: 70px 0 0 calc(var(--rail) - var(--pad) + 40px);
 }
-.sea-home .beat {
-	padding-top: 88px;
+.sea-home .intro h2 {
+	margin-top: 22px;
 }
-.sea-home .beat > .demo-block,
-.sea-home .part > .demo-block {
-	margin-top: 28px;
+.sea-home .row {
+	display: grid;
+	grid-template-columns: repeat(12, minmax(0, 1fr));
+	padding-top: 90px;
 }
+.sea-home .row > * {
+	grid-row: 1;
+	min-width: 0;
+}
+/* the four placements, in turn: the text box, then its demo, lower and overlapping */
+.sea-home .r1 .box {
+	grid-column: 1 / 6;
+}
+.sea-home .r1 > :last-child {
+	grid-column: 4 / 13;
+}
+.sea-home .r2 .box {
+	grid-column: 7 / 13;
+}
+.sea-home .r2 > :last-child {
+	grid-column: 1 / 9;
+}
+.sea-home .r3 .box {
+	grid-column: 2 / 7;
+}
+.sea-home .r3 > :last-child {
+	grid-column: 5 / 13;
+}
+.sea-home .r4 .box {
+	grid-column: 6 / 13;
+}
+.sea-home .r4 > :last-child {
+	grid-column: 1 / 8;
+}
+.sea-home .box {
+	position: relative;
+	z-index: 1;
+	align-self: start;
+	padding: 0 var(--pad) 60px;
+	border: 1px solid var(--rule);
+	background: var(--paper);
+}
+/* the label, as a tab on the box's top edge */
+.sea-home .tab {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: max-content;
+	max-width: none;
+	margin-bottom: 4px;
+	padding: 6px 10px;
+	transform: translateY(-50%);
+	border: 1px solid var(--rule);
+	background: var(--paper);
+	font: 0.6875rem/1 var(--font-mono);
+	text-transform: lowercase;
+	color: var(--ink-3);
+}
+.sea-home .dep {
+	padding-left: 10px;
+	border-left: 1px solid var(--hair);
+}
+/* the headline hangs out past its box's left edge */
+.sea-home .box :is(h2, h3) {
+	display: inline-block;
+	margin: 18px 0 0 -46px;
+	padding-right: 12px;
+	background: var(--paper);
+}
+.sea-home .row > :last-child {
+	position: relative;
+	z-index: 2;
+	margin-top: 190px;
+	border: 1px solid var(--rule);
+	background: var(--paper);
+	box-shadow: 10px 10px 0 var(--g-soft);
+}
+
+/* sea life, tucked into the empty corner beside each pair of boxes, swaying with the water */
+.sea-home .row {
+	position: relative;
+}
+.sea-home .row > .life {
+	position: absolute;
+	z-index: 0;
+	top: 40px;
+	pointer-events: none;
+	transform-origin: 50% 100%;
+}
+.sea-home .life--left {
+	left: 2%;
+}
+.sea-home .life--right {
+	right: 2%;
+}
+.sea-home .life--kelp {
+	height: 360px;
+}
+.sea-home .life--coral,
+.sea-home .life--fan {
+	width: 240px;
+	top: -10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.sea-home .life {
+		animation: sway-life 8.3s ease-in-out infinite alternate;
+	}
+	.sea-home .life--fan {
+		animation-duration: 10.9s;
+		animation-delay: -3s;
+	}
+	.sea-home .life--coral {
+		animation-duration: 12.7s;
+		animation-delay: -6s;
+	}
+}
+@keyframes sway-life {
+	from {
+		transform: skewX(-1.8deg);
+	}
+	to {
+		transform: skewX(2.2deg);
+	}
+}
+
+/* a turn in the story: one big line in a box, laid on the sea */
 .sea-home .turn {
-	padding-top: 140px;
+	position: relative;
+	display: grid;
+	place-items: center;
+	margin: 110px calc(-1 * var(--pad)) 0;
+	padding: 40px var(--pad);
+}
+.sea-home .turn .turn-sea {
+	position: absolute;
+	inset: 0;
+	border-block: 1px solid var(--rule);
 }
 .sea-home .turn-line {
-	margin-top: 14px;
-	max-width: 18ch;
-	font: 650 clamp(40px, 6vw, 64px) / 0.95 var(--font-body);
+	position: relative;
+	max-width: 22ch;
+	padding: 20px 28px;
+	border: 1px solid var(--rule);
+	background: var(--paper);
+	font: 650 clamp(38px, 5vw, 70px) / 0.92 var(--font-body);
 	font-stretch: 80%;
-	letter-spacing: -0.04em;
+	letter-spacing: -0.045em;
 	text-transform: lowercase;
 	color: var(--ink);
+}
+.sea-home .turn--quiet {
+	padding-block: 0;
+}
+.sea-home .turn--quiet .turn-line {
+	box-shadow: 10px 10px 0 var(--g-soft);
 }
 
 /* the demo cards and widgets, squared off and set in the page's paper */
 .sea-home .demo-block {
+	display: flex;
+	flex-direction: column;
 	background: var(--paper);
-	border-color: var(--rule);
 }
 .sea-home .demo-header {
 	border-color: var(--rule);
 }
 .sea-home .demo-code {
-	background: color-mix(in srgb, var(--paper-2) 60%, var(--paper));
+	background: var(--paper-2);
+	border-color: var(--rule) !important;
 }
 .sea-home .widget,
 .sea-home .feel {
@@ -294,59 +435,15 @@
 	justify-content: center;
 }
 
-/* kelp, rising from the deep along the sides, swaying with the water */
-.sea-home .kelp {
-	position: absolute;
-	z-index: 0;
-	height: 900px;
-	pointer-events: none;
-	transform-origin: 50% 100%;
-}
-.sea-home .kelp--r {
-	right: 3%;
-	top: 380px;
-}
-.sea-home .kelp--l {
-	left: 2%;
-	top: 1500px;
-	height: 720px;
-	scale: -1 1;
-	opacity: 0.8;
-}
-@media (prefers-reduced-motion: no-preference) {
-	.sea-home .kelp {
-		animation: kelp 9s ease-in-out infinite alternate;
-	}
-	.sea-home .kelp--l {
-		animation-duration: 11.7s;
-		animation-delay: -4s;
-	}
-}
-@keyframes kelp {
-	from {
-		transform: skewX(-1.6deg);
-	}
-	to {
-		transform: skewX(2deg);
-	}
-}
-@media (max-width: 1240px) {
-	.sea-home .kelp {
-		display: none;
-	}
-}
-
-/* content snippets, the shell's parts, the app notes */
+/* content snippets and the shell's parts: a stack of blocks, each its words then its code */
 .sea-home .snippets {
 	display: grid;
 	gap: 1px;
-	margin: 28px 0;
-	background: var(--rule);
-	border: 1px solid var(--rule);
+	background: var(--rule) !important;
 }
 .sea-home .snippets figure {
 	margin: 0;
-	padding: 20px;
+	padding: var(--pad);
 	background: var(--paper);
 	display: grid;
 	grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -361,15 +458,9 @@
 .sea-home .snippets figure > .demo-code {
 	grid-column: 2;
 	grid-row: 1 / span 4;
-}
-@media (max-width: 760px) {
-	.sea-home .snippets figure {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.sea-home .snippets figure > .demo-code {
-		grid-column: 1;
-		grid-row: auto;
-	}
+	padding: 12px;
+	overflow: auto;
+	border: 1px solid var(--rule);
 }
 .sea-home .snippets figcaption {
 	font: 600 1.05rem/1.2 var(--font-body);
@@ -384,20 +475,16 @@
 }
 .sea-home .snippets p {
 	font-size: 0.9375rem;
-	margin: 0;
-}
-.sea-home .snippets .demo-code {
-	padding: 12px;
-	overflow: auto;
-	flex: 1;
 }
 .sea-home .snippets a {
 	font: 0.75rem var(--font-mono);
 }
+
+/* the live playground frame */
 .sea-home .frame {
-	margin: 28px 0 0;
-	border: 1px solid var(--rule);
-	background: var(--paper);
+	display: flex;
+	flex-direction: column;
+	margin-inline: 0;
 }
 .sea-home .frame-bar {
 	display: flex;
@@ -413,13 +500,19 @@
 	height: 620px;
 	border: 0;
 }
+
+/* the app layer's four notes: a 2 by 2 of blocks */
 .sea-home .notes {
 	list-style: none;
-	margin: 28px 0 0;
 	padding: 0;
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-	gap: 32px 40px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1px;
+	background: var(--rule) !important;
+}
+.sea-home .notes li {
+	padding: var(--pad);
+	background: var(--paper);
 }
 .sea-home .notes h3 {
 	font-size: 30px;
@@ -429,38 +522,38 @@
 	font-size: 0.9375rem;
 }
 
-/* the sea floor */
+/* the sea floor: the reef, then where to start */
 .sea-home .reef {
 	display: block;
 	position: relative;
-	z-index: 1;
-	width: 100%;
+	width: calc(100% + 2 * var(--pad));
 	height: auto;
-	margin-top: 120px;
+	margin: 120px calc(-1 * var(--pad)) 0;
 }
 .sea-home .floor {
 	padding-top: 40px;
-	padding-bottom: 40px;
 }
 .sea-home .tracks {
 	list-style: none;
-	margin: 24px 0 0;
 	padding: 0;
-	border-top: 1px solid var(--rule);
 }
 .sea-home .tracks a {
 	display: flex;
 	gap: 18px;
 	align-items: baseline;
-	padding: 14px 0;
+	padding: 18px var(--pad);
 	border-bottom: 1px solid var(--rule);
 	font: 500 1.375rem/1.2 var(--font-body);
 	letter-spacing: -0.02em;
 	color: var(--ink);
 	text-decoration: none;
 }
+.sea-home .tracks li:last-child a {
+	border-bottom: 0;
+}
 .sea-home .tracks a:hover {
 	color: var(--g-ink);
+	background: var(--g-soft);
 }
 .sea-home .tracks span {
 	flex: 0 0 90px;
@@ -469,26 +562,83 @@
 	text-transform: lowercase;
 }
 
-@media (max-width: 760px) {
-	.sea-home .col {
-		padding: 0 20px;
+/* the foot: a strip of sea, then the footer */
+.sea-home .foot-sea {
+	position: relative;
+	z-index: 1;
+	height: 64px;
+	border-top: 1px solid var(--rule);
+}
+.sea-home .site-footer {
+	position: relative;
+	z-index: 1;
+	margin-top: 0;
+	border-top: 1px solid var(--rule);
+	background: var(--paper);
+}
+
+/* a tablet or a phone: the boxes stack, the demo just under its words, nothing overlaps */
+@media (max-width: 1000px) {
+	.sea-home .sheet::before {
+		display: none;
 	}
 	.sea-home .sky {
-		padding-top: 36px;
+		min-height: 0;
+	}
+	.sea-home .sky-main {
+		margin-bottom: 0;
 	}
 	.sea-home .sky .isle {
-		margin-top: 8px;
+		margin-top: 24px;
+	}
+	.sea-home .intro {
+		padding-left: 0;
+	}
+	.sea-home .row {
+		grid-template-columns: minmax(0, 1fr);
+		padding-top: 70px;
+	}
+	.sea-home .row > *,
+	.sea-home .row > :last-child {
+		grid-column: 1 !important;
+		grid-row: auto;
+	}
+	.sea-home .row > :last-child {
+		margin-top: 16px;
+		box-shadow: 6px 6px 0 var(--g-soft);
+	}
+	.sea-home .box :is(h2, h3) {
+		margin-left: 0;
+	}
+	.sea-home .life {
+		display: none;
+	}
+}
+@media (max-width: 760px) {
+	.sea-home {
+		--pad: 20px;
 	}
 	.sea-home .lede {
 		font-size: 1.0625rem;
 	}
-	.sea-home .tiles {
+	.sea-home .tiles,
+	.sea-home .notes {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	.sea-home .snippets figure {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.sea-home .snippets figure > .demo-code {
+		grid-column: 1;
+		grid-row: auto;
 	}
 	.sea-home .tracks span {
 		flex-basis: 64px;
 	}
 	.sea-home .frame iframe {
 		height: 480px;
+	}
+	.sea-home .turn-line {
+		padding: 14px 18px;
 	}
 }

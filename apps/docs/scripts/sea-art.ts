@@ -58,7 +58,7 @@ function svg(view: View, tones: Tones, body: string) {
 // ---------------------------------------------------------------- the island
 
 const HZ = 200;
-const H = 300;
+const H = 420;
 const W0 = -1040;
 const W1 = 400;
 const CROWN: Pt = [276, 70];
@@ -192,9 +192,9 @@ function island(tones: Tones) {
 	const r = rng(11);
 	const clips = `<defs><clipPath id="c-lit"><rect x="0" y="0" width="276" height="300"/></clipPath><clipPath id="c-shade"><rect x="276" y="0" width="200" height="300"/></clipPath></defs>`;
 	const water = [
-		sea(r, HZ, HZ + 22, 'far'),
-		sea(r, HZ + 22, HZ + 58, 'sea'),
-		sea(r, HZ + 58, H + 4, 'deep')
+		sea(r, HZ, HZ + 26, 'far'),
+		sea(r, HZ + 26, HZ + 100, 'sea'),
+		sea(r, HZ + 100, H + 4, 'deep')
 	];
 	const sand = mound(r);
 	const base = svg([W0, 0, W1 - W0, H], tones, `${clips}${water.join('')}${sand}${trunk(r)}`);
@@ -241,6 +241,26 @@ function kelp(r: () => number, x0: number, y0: number, h: number, sway: number, 
 	return { stipe, blades: blades.join('') };
 }
 
+/** A strip of open sea: the island's swells, seen close, for the page to lay along its rules. */
+function waves(tones: Tones) {
+	const r = rng(29);
+	const s: string[] = [];
+	for (let y = 3; y < 62; y += 3 + r() * 1.6) {
+		const k = 30 + r() * 30;
+		const ph = r() * 6.28;
+		const amp = 0.8 + r() * 1.2;
+		for (let x = -10 + r() * 30; x < 1610;) {
+			const x2 = Math.min(1620, x + 60 + r() * 300);
+			const pts: Pt[] = [];
+			for (let xx = x; xx <= x2; xx += 6) pts.push([xx, y + Math.sin(xx / k + ph) * amp]);
+			s.push(`<path d="${line(pts)}" stroke-width="${f1(0.9 + r() * 0.8)}"/>`);
+			x = x2 + 4 + r() * 16;
+		}
+	}
+	return svg([0, 0, 1600, 64], tones, group('sea', s.join('')));
+}
+
+/** A clump of kelp: four swaying strands, for the page to tuck beside its boxes. */
 function kelp_bed(tones: Tones) {
 	const r = rng(3);
 	const stipes: string[] = [];
@@ -260,6 +280,67 @@ function kelp_bed(tones: Tones) {
 		tones,
 		group('kelpb', stipes.join('')) + group('kelp', blades.join(''))
 	);
+}
+
+/** Branching coral: tubes that fork, each tube three parallel lines, a bead at each tip. */
+function coral(tones: Tones) {
+	const r = rng(9);
+	const s: string[] = [];
+	const branch = (x: number, y: number, ang: number, len: number, w: number, depth: number) => {
+		const x2 = x + Math.cos(ang) * len;
+		const y2 = y + Math.sin(ang) * len;
+		const cx = (x + x2) / 2 + (r() - 0.5) * len * 0.3;
+		const cy = (y + y2) / 2 + (r() - 0.5) * len * 0.2;
+		const nx = -Math.sin(ang);
+		const ny = Math.cos(ang);
+		for (const o of [-w / 2, 0, w / 2])
+			s.push(
+				`<path d="M${f1(x + nx * o)} ${f1(y + ny * o)}Q${f1(cx + nx * o)} ${f1(cy + ny * o)} ${f1(x2 + nx * o * 0.75)} ${f1(y2 + ny * o * 0.75)}" stroke-width="${f1(Math.max(0.8, w * 0.34))}"/>`
+			);
+		if (depth <= 0 || len < 10) {
+			s.push(`<circle cx="${f1(x2)}" cy="${f1(y2)}" r="${f1(w * 0.55)}" stroke-width="1.1"/>`);
+			return;
+		}
+		const k = 2 + (r() > 0.7 ? 1 : 0);
+		for (let i = 0; i < k; i++)
+			branch(
+				x2,
+				y2,
+				ang + (i - (k - 1) / 2) * (0.5 + r() * 0.3),
+				len * (0.68 + r() * 0.15),
+				w * 0.78,
+				depth - 1
+			);
+	};
+	branch(150, 300, -Math.PI / 2, 70, 9, 5);
+	branch(110, 300, -Math.PI / 2 - 0.4, 50, 7, 4);
+	branch(196, 300, -Math.PI / 2 + 0.45, 52, 7, 4);
+	return svg([0, 0, 300, 300], tones, group('coral', s.join('')));
+}
+
+/** A sea fan: fine ribs fanning from one foot, crossed by bowed rings. */
+function fan(tones: Tones) {
+	const r = rng(21);
+	const s: string[] = [];
+	const F: Pt = [150, 290];
+	for (let i = 0; i < 26; i++) {
+		const a = -Math.PI + 0.35 + (i / 25) * (Math.PI - 0.7);
+		const L = 210 + r() * 40;
+		s.push(
+			`<path d="M${F[0]} ${F[1]}Q${f1(F[0] + Math.cos(a) * L * 0.5 + (r() - 0.5) * 12)} ${f1(F[1] + Math.sin(a) * L * 0.5)} ${f1(F[0] + Math.cos(a) * L)} ${f1(F[1] + Math.sin(a) * L)}" stroke-width="${f1(1 + r() * 0.5)}"/>`
+		);
+	}
+	for (let k = 1; k < 14; k++) {
+		const pts: Pt[] = [];
+		for (let i = 0; i <= 30; i++) {
+			const a = -Math.PI + 0.35 + (i / 30) * (Math.PI - 0.7);
+			const rr = k * 17 + Math.sin(i * 1.7 + k) * 3;
+			pts.push([F[0] + Math.cos(a) * rr, F[1] + Math.sin(a) * rr]);
+		}
+		s.push(`<path d="${line(pts)}" stroke-width=".8"/>`);
+	}
+	s.push('<path d="M150 290L150 300" stroke-width="5"/>');
+	return svg([0, 0, 300, 300], tones, group('fan', s.join('')));
 }
 
 function reef(tones: Tones) {
@@ -337,6 +418,7 @@ const DEEP: Tones = {
 	kelp: '#5fae6a',
 	kelpb: '#3f8a4c',
 	coral: '#3fbf86',
+	fan: '#4fae8a',
 	sand: '#5a7a66',
 	SHEEN: '#e0fff2'
 };
@@ -353,11 +435,12 @@ async function bake(name: string, source: string, widths: number[]) {
 
 await mkdir(out_dir, { recursive: true });
 
-/** Each frond's box, as percents of the island picture, and the crown it turns about, as percents of
- *  its own box: palm.json, read by the homepage. */
+/** The island picture's width over its height, the crown as percents of it, and each frond's box as
+ *  percents of it with the crown it turns about as percents of its own box: palm.json, read by the
+ *  homepage. */
+const pct = (n: number) => +(n * 100).toFixed(3);
 const palm: { left: number; top: number; width: number; height: number; ox: number; oy: number }[] =
 	[];
-const pct = (n: number) => +(n * 100).toFixed(3);
 for (const look of ['light', 'dark'] as const) {
 	const { base, leaves } = island(ISLAND[look]);
 	await bake(`island-${look}`, base, [1440, 2880]);
@@ -375,6 +458,15 @@ for (const look of ['light', 'dark'] as const) {
 			});
 	}
 }
-await writeFile(new URL('palm.json', out_dir), `${JSON.stringify(palm, null, '\t')}\n`);
-await bake('kelp', kelp_bed(DEEP), [380]);
+const layout = {
+	ratio: +((W1 - W0) / H).toFixed(4),
+	crown: { x: pct((CROWN[0] - W0) / (W1 - W0)), y: pct(CROWN[1] / H) },
+	fronds: palm
+};
+await writeFile(new URL('palm.json', out_dir), `${JSON.stringify(layout, null, '\t')}\n`);
 await bake('reef', reef(DEEP), [1440, 2880]);
+await bake('kelp', kelp_bed(DEEP), [380]);
+await bake('coral', coral(DEEP), [480]);
+await bake('fan', fan(DEEP), [480]);
+for (const look of ['light', 'dark'] as const)
+	await bake(`waves-${look}`, waves(ISLAND[look]), [1440, 2880]);
