@@ -17,10 +17,21 @@ export interface RestoreLogEntry {
 	island?: string;
 }
 
-/** What a restored shadow root still waits for until its host is in the page. It lives on the root,
- *  so the morph's copy of the host takes it along (runtime/morph.ts `carry_shadows`), and
+/** The observer of a `replace` root, armed from the moment the root holds the server's tree. */
+export interface RootWatch {
+	mo: MutationObserver;
+	/** Nodes that are never the component's write: the restorer's, and those a listener added. */
+	sent: Set<Node>;
+	/** Judge records of the root: the first node added while the host is defined hands off. */
+	take: (records: MutationRecord[]) => void;
+}
+
+/** What a restored shadow root still waits for until its host is in the page. The restorer's
+ *  `__og_carry` moves it to the morph's copy of the host, in its place in `__og_waiting`, and
  *  `__og_restore_adopt` applies it once the host is in. */
 export interface RootWait {
+	/** The root it is for: the morph's copy's, once carried. */
+	root: ShadowRoot;
 	/** Sheets to adopt. */
 	sheets: CSSStyleSheet[];
 	/** `og-handoff="replace"`: the server's nodes directly in the root, removed at the component's
@@ -28,11 +39,14 @@ export interface RootWait {
 	replace: Node[] | null;
 	/** The host's `og-h` key, for its `ogygia:restored` event. */
 	key: string;
+	/** When the root was first seen out of the page. */
+	out?: number;
+	/** A `replace` root's observer, until the handoff. */
+	watch?: RootWatch | null;
 }
 
-/** A restored shadow root waiting for its host to go into the page, with the time it was first seen
- *  out. */
-export type PendingShadow = ShadowRoot & { __og_pending?: RootWait; __og_out?: number };
+/** A restored shadow root, with its `RootWait` while it has one. */
+export type PendingShadow = ShadowRoot & { __og_pending?: RootWait };
 
 /** The page-wide hooks, each optional: the bundle that sets it may not be on the page. */
 export interface PageGlobals {
@@ -47,8 +61,14 @@ export interface PageGlobals {
 	__og_restore_adopt?: () => void;
 	/** What the restorer recorded (the devtools and the beacon read it too). */
 	__og_restore_log?: RestoreLogEntry[];
-	/** Shadow roots restored out of the page, each with its `RootWait`, in restore order. */
-	__og_waiting?: PendingShadow[];
+	/** The records of shadow roots restored out of the page, in restore order. */
+	__og_waiting?: RootWait[];
+	/** The restorer's copy of an open root the morph copies with its host (runtime/morph.ts `clone`):
+	 *  for a root it restored that still waits, it builds the copy's root (declarative when the copy
+	 *  is not defined), fills it with `clone` of each child, moves the root's `RootWait` to it, and
+	 *  returns the copy's host, which may be a new element in `to`'s place. Else null: the morph
+	 *  copies the root itself. */
+	__og_carry?: (from: ShadowRoot, to: Element, clone: (node: Node) => Node) => Element | null;
 	/** The rules take the router's head deny as its chunk loads (runtime/rules.ts). */
 	__og_head_deny?: (deny: (node: Element) => boolean) => void;
 	/** The rules hear each parse of an answer or a page (runtime/html-sink.ts → runtime/rules.ts). */

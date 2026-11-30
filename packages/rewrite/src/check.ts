@@ -76,6 +76,6 @@ export async function check(
 	}
 	const w = window as PageGlobals;
 	const own = dom.ownerDocument ?? dom;
-	if (w.__og_waiting) w.__og_waiting = w.__og_waiting.filter((r) => r.ownerDocument !== own);
+	if (w.__og_waiting) w.__og_waiting = w.__og_waiting.filter((r) => r.root.ownerDocument !== own);
 	return { html: out, head, restored, failed, dom, mismatches };
 }

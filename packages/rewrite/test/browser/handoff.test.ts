@@ -687,7 +687,8 @@ test('replace in a hole answer the morph places, its element already defined and
 	);
 	const region = region_with_fallback();
 	const seen: string[] = [];
-	const on = (e: Event) => seen.push((e as CustomEvent<{ root: ShadowRoot }>).detail.root.innerHTML);
+	const on = (e: Event) =>
+		seen.push((e as CustomEvent<{ root: ShadowRoot }>).detail.root.innerHTML);
 	document.addEventListener('ogygia:restored', on);
 	try {
 		morph_children(region, Array.from(fragment.childNodes));

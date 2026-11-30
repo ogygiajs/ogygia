@@ -17,7 +17,7 @@ import {
 	STAND_IN_CSS,
 	type MarkRecord
 } from './reversible.ts';
-import { restore_adopt, restore_with } from './restore.ts';
+import { restore_roots, restore_with } from './restore.ts';
 import {
 	matcher,
 	scan,
@@ -68,7 +68,7 @@ export interface PassOptions {
  *  the document now, and stays as `__og_restore` / `__og_restore_adopt` for later chunks, hole
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
-export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},a=${restore_adopt.toString()},r=function(d,l){return w(u,a,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){a()};r(document)})()`)}</script>`;
+export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
 /** @internal A later chunk's restore: the hosts not restored yet (`lite`: none inside a declarative
  *  shadow root), or every host in the document when the chunk put one inside such a root. */
 export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;

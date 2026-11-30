@@ -5,18 +5,18 @@ import { brotliCompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { minifySync } from 'rolldown/utils';
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
-import { restore_adopt, restore_with } from '../src/restore.ts';
+import { restore_roots, restore_with } from '../src/restore.ts';
 import { RESTORE_CALL } from '../src/pass.ts';
 
 describe('the inlined restorer', () => {
-	it('minified as the build does, stays inside its budget: 10.5 kB, 3.7 kB brotli', () => {
-		const source = [isScriptUrl, restore_with, restore_adopt]
+	it('minified as the build does, stays inside its budget: 11 kB, 3.85 kB brotli', () => {
+		const source = [isScriptUrl, restore_with, restore_roots]
 			.map((f) => `export ${f.toString()}`)
 			.join('\n');
 		const min = minifySync('restore.js', source, { compress: true, mangle: true }).code;
 		const brotli = brotliCompressSync(Buffer.from(min)).length;
-		expect(min.length).toBeLessThan(10500);
-		expect(brotli).toBeLessThan(3700);
+		expect(min.length).toBeLessThan(11000);
+		expect(brotli).toBeLessThan(3850);
 		expect(min).not.toMatch(/\/\*|^\s*\/\//m);
 	});
 

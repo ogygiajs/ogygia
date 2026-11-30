@@ -47,7 +47,13 @@ export type {
 	RuntimeHooks,
 	WarningEvent
 } from '../contract/runtime-hooks.ts';
-export type { PageGlobals, PendingShadow, RestoreLogEntry, RootWait } from '../page-globals.ts';
+export type {
+	PageGlobals,
+	PendingShadow,
+	RestoreLogEntry,
+	RootWait,
+	RootWatch
+} from '../page-globals.ts';
 
 /** What `boot` is told about the page. */
 export interface ClientBootContext {

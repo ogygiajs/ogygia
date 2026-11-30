@@ -2,17 +2,17 @@
 // held (#512).
 import { afterEach, expect, test } from 'vitest';
 import { morph_children } from '../../src/runtime/morph.ts';
-import type { PendingShadow } from '../../src/page-globals.ts';
+import type { PageGlobals } from '../../src/page-globals.ts';
 
 type Restorer = {
 	__og_restore?: unknown;
-	__og_waiting?: PendingShadow[];
+	__og_carry?: PageGlobals['__og_carry'];
 };
 const w = globalThis as Restorer;
 
 afterEach(() => {
 	delete w.__og_restore;
-	delete w.__og_waiting;
+	delete w.__og_carry;
 	document.body.replaceChildren();
 });
 
@@ -42,47 +42,30 @@ test('a copy of a restored host keeps its open shadow root, its children and its
 	expect(copy.shadowRoot?.adoptedStyleSheets[0]).toBe(sheet);
 });
 
-test('a copied shadow root still waiting for its host to go in takes the restorer’s record and its place in the queue; the original keeps neither', () => {
-	w.__og_restore = () => {};
+test('a copied open root goes to the page’s carry hook first: the host it returns is the copy, in place, and its light children are still carried', () => {
 	const host = document.createElement('x-card');
-	const root = host.attachShadow({ mode: 'open' }) as PendingShadow;
-	root.innerHTML = '<b>server</b><i>also</i>';
-	const [b, i] = Array.from(root.childNodes);
-	const before = document.createElement('x-before').attachShadow({ mode: 'open' });
-	const sheet = new CSSStyleSheet();
-	root.__og_pending = { sheets: [sheet], replace: [b, i], key: '3' };
-	w.__og_waiting = [before, root];
+	host.attachShadow({ mode: 'open' }).innerHTML = '<b>server</b>';
+	const inner = document.createElement('x-inner');
+	inner.attachShadow({ mode: 'open' }).innerHTML = '<i>inner</i>';
+	host.append(inner);
+	const seen: [ShadowRoot, Element][] = [];
+	w.__og_carry = (from, to, clone) => {
+		seen.push([from, to]);
+		if (from.host !== host) return null;
+		const made = document.createElement('x-card');
+		made.setAttribute('made', '');
+		while (to.firstChild) made.append(to.firstChild);
+		to.replaceWith(made);
+		const root = made.attachShadow({ mode: 'open' });
+		for (const c of Array.from(from.childNodes)) root.append(clone(c));
+		return made;
+	};
 	const parent = document.createElement('div');
 	morph_children(parent, [host]);
-	const copy = parent.firstElementChild!.shadowRoot! as PendingShadow;
-	expect(w.__og_waiting).toEqual([before, copy]);
-	expect(w.__og_waiting[1]).toBe(copy);
-	expect(root.__og_pending).toBeUndefined();
-	expect(copy.__og_pending).toEqual({
-		sheets: [sheet],
-		replace: [copy.childNodes[0], copy.childNodes[1]],
-		key: '3'
-	});
-	expect(copy.__og_pending!.replace![0]).toBe(copy.firstChild);
-});
-
-test('a copied root’s replace list names only the server nodes still directly in the root, by their copies', () => {
-	w.__og_restore = () => {};
-	const host = document.createElement('x-card');
-	const root = host.attachShadow({ mode: 'open' }) as PendingShadow;
-	root.innerHTML = '<b>server</b><i>moved</i><s>server</s>';
-	const [b, i, s] = Array.from(root.childNodes);
-	root.__og_pending = { sheets: [], replace: [b, i, s], key: '0' };
-	const wrap = document.createElement('div');
-	root.replaceChild(wrap, i);
-	wrap.append(i);
-	root.prepend(document.createElement('u'));
-	const parent = document.createElement('div');
-	morph_children(parent, [host]);
-	const copy = parent.firstElementChild!.shadowRoot! as PendingShadow;
-	expect(copy.innerHTML).toBe('<u></u><b>server</b><div><i>moved</i></div><s>server</s>');
-	const replace = copy.__og_pending!.replace!;
-	expect(replace).toHaveLength(2);
-	expect(replace[0]).toBe(copy.childNodes[1]);
-	expect(replace[1]).toBe(copy.childNodes[3]);
+	const copy = parent.firstElementChild!;
+	expect(copy.hasAttribute('made')).toBe(true);
+	expect(copy.shadowRoot!.innerHTML).toBe('<b>server</b>');
+	expect(seen.map(([from]) => from.host.localName)).toEqual(['x-card', 'x-inner']);
+	expect(copy.firstElementChild!.shadowRoot!.innerHTML).toBe('<i>inner</i>');
+	expect(copy.firstElementChild).not.toBe(inner);
 });

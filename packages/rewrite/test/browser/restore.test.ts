@@ -7,7 +7,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { check_script, STAND_IN_TAGS, transformMarkup } from '../../src/reversible.ts';
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
-import { restore, restore_adopt, restore_with } from '../../src/restore.ts';
+import { restore, restore_adopt, restore_roots, restore_with } from '../../src/restore.ts';
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
 import { init_shadow_registries } from '../../../core/src/runtime/html-sink.ts';
 
@@ -35,6 +35,8 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	for (const t of Array.from(document.head.querySelectorAll('[data-og-head]'))) t.remove();
 	(window as { __og_sheets?: unknown }).__og_sheets = undefined;
+	(window as { __og_waiting?: unknown }).__og_waiting = undefined;
+	vi.restoreAllMocks();
 });
 
 test('the document: a shadow root with the tree, Svelte’s children back exactly, the host’s attributes back', async () => {
@@ -288,7 +290,7 @@ test('a dev check that does not parse checks nothing: the restore goes on, and t
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' hi ');
 });
 
-test('a router swap: a root the swap left in the parsed page is skipped, and every root in this one gets its sheets', async () => {
+test('a router swap: a root the swap left in the parsed page is skipped (it waits, and goes after 30 s), and every root in this one gets its sheets', async () => {
 	// REGRESSION (field report on 4e800c75): after a router navigation every restored header host
 	// lost its sheets — the incoming page's parsed document holds roots the swap did not take (a morph
 	// kept the live host), they count as connected (their document is their root), adopting a page
@@ -305,10 +307,16 @@ test('a router swap: a root the swap left in the parsed page is skipped, and eve
 	const [left, taken] = Array.from(incoming.querySelectorAll('demo-card'));
 	expect(left.isConnected).toBe(true); // (connected to the parsed page, not to this one)
 	document.body.appendChild(taken);
+	const start = performance.now();
 	expect(() => restore_adopt()).not.toThrow();
 	expect(taken.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(left.shadowRoot!.adoptedStyleSheets.length).toBe(0);
-	expect((window as { __og_waiting?: unknown[] }).__og_waiting).toEqual([]); // the leftover is dropped
+	const waiting = () => (window as { __og_waiting?: { root: ShadowRoot }[] }).__og_waiting;
+	expect(waiting()!.map((r) => r.root)).toEqual([left.shadowRoot]);
+	vi.spyOn(performance, 'now').mockReturnValue(start + 31_000);
+	restore_adopt();
+	expect(waiting()).toEqual([]);
+	expect(left.shadowRoot!.adoptedStyleSheets.length).toBe(0);
 });
 
 test('an answer still waiting for its stylesheet keeps its roots while another answer goes in', async () => {
@@ -840,9 +848,9 @@ test('self-contained: the function source runs on its own (the handle inlines it
 	await served('<demo-card class="own"> inline </demo-card>');
 	// oxlint-disable-next-line typescript/no-implied-eval -- the test proves the function's own source runs with no module scope
 	const standalone = new Function(
-		`return [(${restore_with.toString()}), (${isScriptUrl.toString()}), (${restore_adopt.toString()})]`
-	)() as [typeof restore_with, typeof isScriptUrl, typeof restore_adopt];
-	expect(standalone[0](standalone[1], standalone[2], document)).toBe(1);
+		`return [(${restore_with.toString()}), (${isScriptUrl.toString()}), (${restore_roots.toString()})]`
+	)() as [typeof restore_with, typeof isScriptUrl, typeof restore_roots];
+	expect(standalone[0](standalone[1], standalone[2](), document)).toBe(1);
 	expect(document.querySelector('demo-card')!.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' inline ');
 });

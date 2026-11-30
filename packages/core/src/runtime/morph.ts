@@ -1,6 +1,6 @@
 import { warn } from '../messages/core.ts';
 import { closed_root_lost } from './closed-roots.ts';
-import type { PageGlobals, PendingShadow } from '../page-globals.ts';
+import type { PageGlobals } from '../page-globals.ts';
 import {
 	attributes_writer,
 	is_declared_foreign,
@@ -723,56 +723,32 @@ function sync_form_props(from: Element, to: Element): void {
 
 function clone(node: Node): Node {
 	const copy = owner_document(node).importNode(node, true);
-	if (node.nodeType === ELEMENT) carry_shadows_under(node as Element, copy as Element);
-	return copy;
+	return node.nodeType === ELEMENT ? carry_shadows_under(node as Element, copy as Element) : copy;
 }
 
-function carry_shadows_under(src: Element, dst: Element): void {
+function carry_shadows_under(src: Element, dst: Element): Element {
 	if (import.meta.env.DEV && closed_root_lost(src))
 		warn('closed_shadow_root_lost', { element: `<${src.localName}>` });
 	const root = src.shadowRoot;
-	if (root && root.mode === 'open' && !dst.shadowRoot) carry_shadows(root, dst);
+	if (root && root.mode === 'open' && !dst.shadowRoot)
+		dst = (globalThis as PageGlobals).__og_carry?.(root, dst, clone) ?? carry_shadows(root, dst);
 	for (
 		let s = src.firstElementChild, d = dst.firstElementChild;
 		s && d;
 		s = s.nextElementSibling, d = d.nextElementSibling
 	)
-		carry_shadows_under(s, d);
+		d = carry_shadows_under(s, d);
+	return dst;
 }
 
-/** A copy of an open root: its children (each a copy), its adopted sheets, and the restorer's
- *  `RootWait` if the root still waits for its host to go in. The copy takes the record and the
- *  root's place in the queue (the original is left without either), so the events keep restore
- *  order, and its `replace` nodes are named by their copies: the copy's children are the
- *  root's, in order, so a node still directly in the root maps by its position, and one no longer
- *  in it is left out. */
-function carry_shadows(root: ShadowRoot, dst: Element): void {
+function carry_shadows(root: ShadowRoot, dst: Element): Element {
 	const copy = dst.attachShadow({ mode: 'open', delegatesFocus: root.delegatesFocus });
-	const kids = Array.from(root.childNodes);
-	for (const c of kids) copy.appendChild(clone(c));
+	for (const c of Array.from(root.childNodes)) copy.appendChild(clone(c));
 	try {
 		if (root.adoptedStyleSheets.length) copy.adoptedStyleSheets = [...root.adoptedStyleSheets];
-		// oxlint-disable-next-line ogygia/no-silent-failures -- sheets made for another document; the restorer's pending list covers ours
+		// oxlint-disable-next-line ogygia/no-silent-failures -- sheets made for another document; a restored root's come from the restorer's own copy (__og_carry)
 	} catch {}
-	const wait = (root as PendingShadow).__og_pending;
-	if (!wait) return;
-	(root as PendingShadow).__og_pending = undefined;
-	const copies = copy.childNodes;
-	const replace: Node[] = [];
-	if (wait.replace)
-		for (const n of wait.replace) {
-			const at = kids.indexOf(n as ChildNode);
-			if (at !== -1) replace.push(copies[at]);
-		}
-	(copy as PendingShadow).__og_pending = {
-		sheets: wait.sheets,
-		replace: wait.replace ? replace : null,
-		key: wait.key
-	};
-	const waiting = ((globalThis as PageGlobals).__og_waiting ??= []);
-	const at = waiting.indexOf(root);
-	if (at === -1) waiting.push(copy);
-	else waiting[at] = copy;
+	return dst;
 }
 
 function owner_document(node: Node): Document {
