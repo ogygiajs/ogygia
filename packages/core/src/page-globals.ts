@@ -39,8 +39,9 @@ export interface RootWait {
 	replace: Node[] | null;
 	/** The host's `og-h` key, for its `ogygia:restored` event. */
 	key: string;
-	/** When the root was first seen out of the page. */
-	out?: number;
+	/** When the root was restored (`performance.now()`): a record still out of the page 30 s later
+	 *  goes. */
+	out: number;
 	/** A `replace` root's observer, until the handoff. */
 	watch?: RootWatch | null;
 }

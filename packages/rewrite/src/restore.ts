@@ -544,7 +544,9 @@ export function restore_with(
 				root: shadow,
 				sheets: own,
 				replace: handoff === 'replace' ? tree : null,
-				key: k
+				key: k,
+				// oxlint-disable-next-line ogygia/ports -- inlined as text by restore_with.toString() (no imports)
+				out: performance.now()
 			};
 			(shadow as PendingShadow).__og_pending = rec;
 			kit.arm(rec);
@@ -661,7 +663,7 @@ export function restore_roots(
 			for (const rec of g.__og_waiting ?? []) {
 				const host = rec.root.host;
 				if (host.isConnected && host.ownerDocument === page) ready.push(rec);
-				else if (now - (rec.out ??= now) < 30_000) left.push(rec);
+				else if (now - rec.out < 30_000) left.push(rec);
 				else {
 					rec.watch?.mo.disconnect();
 					(rec.root as PendingShadow).__og_pending = undefined;
