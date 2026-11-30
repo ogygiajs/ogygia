@@ -130,7 +130,7 @@ export class ServerChunks {
 							groups: [
 								{ name: SERVER_CHUNK, test: (id) => this.framework(id), priority: 3 },
 								{ name: SHARED_CHUNK, test: (id) => this.shared(id), priority: 2 },
-								{ name: (id) => this.region(id), priority: 1 }
+								{ name: (id) => this.region(id), debugName: 'regions', priority: 1 }
 							]
 						}
 					}
