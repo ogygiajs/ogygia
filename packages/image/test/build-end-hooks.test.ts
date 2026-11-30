@@ -353,12 +353,15 @@ async function kit2(watch: boolean): Promise<Bundle> {
 	return server;
 }
 
-test("on Kit 2, a server leg whose end fails fails its close too, with the same error and before Kit's closeBundle: the adapter never runs, and nothing is deleted", async () => {
+test("on Kit 2, a server leg whose end fails deletes nothing, and its close runs every plugin's closeBundle", async () => {
+	const cleans = vi.fn();
+	app.plugins.push({ name: 'cleans', closeBundle: cleans });
 	const server = await kit2(false);
 	const html = app.html();
 	app.names('gone.jpg');
 	await expect(server.write()).rejects.toThrow('answered 404');
-	await expect(server.close()).rejects.toThrow('answered 404');
+	await server.close();
+	expect(cleans).toHaveBeenCalledOnce();
 	expect(app.html()).toBe(html);
 	expect(build_handoff()!.kind).toBe('ended');
 });
@@ -457,9 +460,7 @@ for (const [what, of] of Object.entries(LISTS))
 					if (gone) await expect(ended_by).rejects.toThrow('answered 404');
 					else await ended_by;
 					if (!gone) expect(app.html()).toBe(UNMARKED);
-					else if (kit === 2 && !watch)
-						await expect(server.close()).rejects.toThrow('answered 404');
-					else await server.close();
+					await server.close();
 				}
 			});
 
@@ -486,17 +487,6 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 		}
 });
 
-test("a bundle another plugin builds with the server leg's own plugins as the leg's code is made does not hide the leg's own failed end from its close", async () => {
-	const server = await kit2(false);
-	app.names('gone.jpg');
-	const nested = server.nested(false, () => true);
-	await nested.start();
-	await nested.generate();
-	await nested.close();
-	await expect(server.write()).rejects.toThrow('answered 404');
-	await expect(server.close()).rejects.toThrow('answered 404');
-});
-
 test("under watch, a bundle another plugin builds with the server leg's own plugins as a rebuild's code is made leaves that rebuild's end late", async () => {
 	const { build, server } = await watched();
 	await build.close();
@@ -507,14 +497,6 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 	await nested.close();
 	await server.write();
 	expect(ended().late).toBe(true);
-});
-
-test("a bundle that closes before its buildStart came to this plugin (another plugin's failed) does not fail with an earlier bundle's image", async () => {
-	const first = await kit2(false);
-	app.names('gone.jpg');
-	await expect(first.write()).rejects.toThrow('answered 404');
-	await expect(first.close()).rejects.toThrow('answered 404');
-	await app.bundle(false).close(new Error('no start'));
 });
 
 test('a server leg whose hooks another plugin calls with options of its own still ends as it is written', async () => {
@@ -553,17 +535,6 @@ test("a writeBundle that fails after the build's end ran ends nothing again", as
 	await server.close();
 	expect(ends.ran).toEqual(['end starts', 'end over']);
 	expect(said).toEqual([]);
-});
-
-test("a build whose end failed, and then another plugin's writeBundle (a second output), fails its close with the first failure", async () => {
-	const broken = breaks();
-	broken.now = '';
-	const server = await kit2(false);
-	app.names('gone.jpg');
-	await expect(server.write()).rejects.toThrow('answered 404');
-	broken.now = 'the other plugin failed';
-	await expect(server.write()).rejects.toThrow('the other plugin failed');
-	await expect(server.close()).rejects.toThrow('answered 404');
 });
 
 test("on Kit 3, another plugin's writeBundle that fails the server leg ends nothing: it has prerendered nothing, and the app build stops there", async () => {
@@ -619,9 +590,8 @@ test('on Kit 3 under watch, a close of the build before that comes late, as the 
 	expect(ends.ran).toEqual(['end starts', 'end over', 'end starts', 'late end over']);
 });
 
-test("Kit's closeBundle comes after the server leg's own, so a failed end stops its adapter", () => {
+test("the server leg's end comes after Kit's writeBundle, which prerenders on Kit 2", () => {
 	const loader = app.bundle(false).plugin('@ogygia/image:load');
-	expect(loader.closeBundle).toMatchObject({ order: 'pre', sequential: true });
 	expect(loader.writeBundle).toMatchObject({ order: 'post', sequential: true });
 });
 
@@ -706,28 +676,6 @@ test("an app without SvelteKit's paths ends nothing, and fails no hook", async (
 	);
 	await app.bundle(false).built();
 	expect(ends.ran).toEqual([]);
-});
-
-test('a server leg that failed to compile fails no close: its own error is the one said', async () => {
-	const server = await kit2(false);
-	await server.close(new Error('no compile'));
-	expect(ends.ran).toEqual([]);
-});
-
-test('closing a server leg whose end is owed, or ran, changes no page and no run', async () => {
-	const build = app.build();
-	await build.open();
-	const server = app.bundle(false);
-	await server.start();
-	await server.write();
-	const env = process.env[BUILD_ENV];
-	app.prerender();
-	const html = app.html();
-	await server.close();
-	expect(app.html()).toBe(html);
-	expect(process.env[BUILD_ENV]).toBe(env);
-	await build.close();
-	expect(app.html()).toBe(UNMARKED);
 });
 
 test('a server build nested in another that shares its run, and that fails to compile, ends nothing of the outer one', async () => {
@@ -885,14 +833,12 @@ test("a later build's run makes AVIF at the app's own effort", async () => {
 	expect(open_run().avif_effort).toBe(5);
 });
 
-test('a client bundle built between a server leg and its close has no part in either', async () => {
+test("a client bundle built before the server leg is written has no part in the leg's end", async () => {
 	const server = await kit2(false);
-	app.names('gone.jpg');
 	await app.bundle(false, 'client').built();
 	expect(ends.ran).toEqual([]);
-	await expect(server.write()).rejects.toThrow('answered 404');
-	await app.bundle(false, 'client').built();
-	await expect(server.close()).rejects.toThrow('answered 404');
+	await server.write();
+	expect(app.html()).toBe(UNMARKED);
 });
 
 test('two watched app builds on one builder, one after the other: each rebuild ends late, as its own', async () => {
@@ -1150,15 +1096,6 @@ test("an end that fails deletes its own marked pages and no page of another buil
 	app.names('gone.jpg');
 	await expect(build.close()).rejects.toThrow('answered 404');
 	expect(fs.existsSync(path.join(app.prerendered, 'pages/index.html'))).toBe(false);
-	expect(app.html('pages/other.html')).toBe(OTHER);
-});
-
-test("a server leg that closes with no end deletes no page of another build's", async () => {
-	const server = app.bundle(false);
-	await server.start();
-	write_other();
-	await server.generate();
-	await server.close();
 	expect(app.html('pages/other.html')).toBe(OTHER);
 });
 

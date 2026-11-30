@@ -50,7 +50,6 @@ const written = (leg: ServerLeg, end: End): Promise<void> => leg.written(end);
 async function built(leg: ServerLeg, end: End): Promise<void> {
 	await leg.start();
 	await written(leg, end);
-	leg.closed();
 }
 
 function state(p: Promise<unknown>): Promise<unknown> {
@@ -182,7 +181,6 @@ test("when an app build hook builds and watches the legs (Kit 3), a rebuild's en
 	for (const name of ['rebuild', 'next rebuild']) {
 		expect(await leg.start()).toBe(true);
 		await written(leg, noted(ran, name));
-		leg.closed();
 	}
 	expect(ran).toEqual(['build', 'rebuild, late', 'next rebuild, late']);
 });
@@ -345,19 +343,6 @@ test('a last hook called with a context no first hook had ends the app build tha
 	expect(ran).toEqual(['end']);
 });
 
-for (const watched of [false, true])
-	test(`a leg that closes unwritten ends nothing, and fails nothing: its own write ends it (${watched ? 'watched' : 'not watched'})`, async () => {
-		const ran: string[] = [];
-		const leg = new BuildEnd().leg(watched);
-		await leg.start();
-		leg.closed();
-		expect(ran).toEqual([]);
-		await leg.written(noted(ran, 'end'));
-		leg.closed();
-		expect(ran).toEqual(['end']);
-		expect(said).toEqual([]);
-	});
-
 test('an end of one leg waits for the one that runs in another of its app build, never beside it', async () => {
 	const ran: string[] = [];
 	const end = new BuildEnd();
@@ -387,19 +372,6 @@ test('when Vite builds and watches the legs (Kit 2), a rebuild after one whose e
 		else await written;
 	}
 	expect(ran).toEqual(['rebuild']);
-});
-
-test("an end that failed fails its bundle's close, each time, so that Kit 2's adapter never runs, and a later one that passes does not", async () => {
-	const leg = new BuildEnd().leg(false);
-	const ran: string[] = [];
-	await leg.start();
-	await expect(leg.written(failing())).rejects.toThrow('a file was not made');
-	expect(() => leg.closed()).toThrow('a file was not made');
-	expect(() => leg.closed()).toThrow('a file was not made');
-	await leg.written(noted(ran, 'second output'));
-	leg.closed();
-	expect(ran).toEqual(['second output']);
-	expect(said).toEqual([]);
 });
 
 test('two ends with no app build hook (two vite.build()s on one plugin, one after the other) each run', async () => {

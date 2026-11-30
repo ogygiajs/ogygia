@@ -6,9 +6,8 @@
  * - Vite, after every app build hook (`buildApp`) has run, or a single `vite.build()`: Kit 2
  *   prerenders inside its server leg's `writeBundle` and adapts in its `closeBundle`, so the end is
  *   the server leg's own `writeBundle` (`order: 'post'`), right after Kit's. Vite closes the bundle
- *   however its write ended, so an end that failed fails the close too, before Kit's, with the same
- *   error: the adapter never runs. Another plugin's `writeBundle` that fails first keeps the end from
- *   running, and this plugin does not hear of it;
+ *   however its write ended, so Kit adapts though the end failed. Another plugin's `writeBundle` that
+ *   fails first keeps the end from running, and this plugin does not hear of it;
  * - an app build hook: Kit 3 builds every leg and prerenders inside its own `buildApp`, then adapts
  *   in a later one (`order: 'post'`, listed after this plugin), so the end is owed until this
  *   plugin's last `buildApp` before that one, which runs between the two;
@@ -31,8 +30,7 @@
  *
  * Under watch one leg builds many times, and a build's hooks, up to its write's, all run before the
  * next build's. Its close may not: Vite does not wait for it, it may come while a later build
- * prerenders, and nothing in it says which build it is of. So under watch no close has a part in an
- * end.
+ * prerenders, and nothing in it says which build it is of. So no close has a part in an end.
  *
  * @packageDocumentation
  */
@@ -55,9 +53,6 @@ export interface ServerLeg {
 	start(): Promise<boolean>;
 	/** It was written: its end runs now, or is owed until the app build hooks reach their last. */
 	written(end: End): Promise<void>;
-	/** Its bundle closes: an end that failed as it was written fails this too, with the same error.
-	 *  Under watch, nothing. */
-	closed(): void;
 }
 
 type EndStates = {
@@ -149,14 +144,12 @@ class AppBuild {
 type LegStates = {
 	new: {};
 	started: {};
-	failed: { error: unknown };
 	rebuilding: { late: boolean };
 };
 
 const LEG_STEPS = {
 	new: ['started'],
-	started: ['failed', 'rebuilding'],
-	failed: ['started', 'rebuilding'],
+	started: ['rebuilding'],
 	rebuilding: ['rebuilding']
 } as const;
 
@@ -179,20 +172,9 @@ class Leg implements ServerLeg {
 		return late;
 	}
 
-	async written(end: End): Promise<void> {
+	written(end: End): Promise<void> {
 		const now = this.#life.now;
-		try {
-			await this.#build.written(end, now.kind === 'rebuilding' && now.late);
-			this.#life.move('failed', 'started');
-		} catch (error) {
-			this.#life.move('started', 'failed', { error });
-			throw error;
-		}
-	}
-
-	closed(): void {
-		const now = this.#life.now;
-		if (now.kind === 'failed' && !this.#watched) throw now.error;
+		return this.#build.written(end, now.kind === 'rebuilding' && now.late);
 	}
 }
 

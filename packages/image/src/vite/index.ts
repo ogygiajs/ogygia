@@ -364,9 +364,6 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			const bundle = bundles.get(input);
 			if (bundle) bundles.set(out, bundle);
 		},
-		options() {
-			if (server_build(this)) last = null;
-		},
 		buildApp: {
 			order: 'pre',
 			async handler() {
@@ -514,9 +511,9 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			sequential: true,
 			async handler(out) {
 				if (!paths || !config || !server_build(this)) return;
-				last = bundles.get(out) ?? last;
-				if (!last?.run) return;
-				const { leg, run } = last;
+				const bundle = bundles.get(out) ?? last;
+				if (!bundle?.run) return;
+				const { leg, run } = bundle;
 				const { watchMode } = this.meta;
 				const app = paths;
 				const dir = out.dir ? path.resolve(config.root, out.dir) : leg_of(this, config).dir;
@@ -541,13 +538,6 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 						throw error;
 					}
 				});
-			}
-		},
-		closeBundle: {
-			order: 'pre',
-			sequential: true,
-			handler() {
-				if (server_build(this)) last?.leg.closed();
 			}
 		}
 	};
