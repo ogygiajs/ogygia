@@ -806,6 +806,33 @@ describe('an island that threw its server HTML away (recovered)', () => {
 		expect(f[0].fix).toMatch(/^Find the rewrite/);
 		expect(f[0].message).not.toContain("ogygia's");
 	});
+	it('a restore log entry that changed no markup (an unknown og-handoff, a missing sheet) still lets the same markup be named; one that did (late, mismatch, invalid) does not', () => {
+		const recovered = (kind: 'handoff' | 'sheet' | 'late' | 'mismatch' | 'invalid') =>
+			analyze_page(
+				page({
+					islands: [
+						{
+							fp: 'b',
+							t0: 10,
+							loaded: 20,
+							done: 30,
+							recovered: true,
+							ssr_bytes: 140,
+							markers: [0, 2]
+						}
+					],
+					restore_events: [{ kind, host: 'demo-card', t: 5, key: 'x' }]
+				}),
+				[region('b', 'Broken')],
+				[],
+				500
+			).findings.filter((x) => x.code === 'recovered' && /^Find the rewrite/.test(x.fix ?? ''));
+		expect(recovered('handoff')).toHaveLength(1);
+		expect(recovered('sheet')).toHaveLength(1);
+		expect(recovered('late')).toHaveLength(0);
+		expect(recovered('mismatch')).toHaveLength(0);
+		expect(recovered('invalid')).toHaveLength(0);
+	});
 });
 
 describe('one package, two copies on the dev server', () => {
