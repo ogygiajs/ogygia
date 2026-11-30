@@ -80,12 +80,7 @@ for (const [kit, name] of [
 				read(built.on.server, f).includes('from "jumpstart-e2e-many-files"')
 			);
 			expect(imports_many, 'the 120-file dependency is bundled in').toEqual([]);
-			const has_f000 = Fixture.js_files(built.on.server).filter((f) =>
-				read(built.on.server, f).includes('jumpstart-e2e-many-files/f000.js')
-			);
-			expect(has_f000, 'only pages load it: bundled, outside the start-up chunk').toEqual([
-				expect.stringMatching(/^chunks\/deps-\d+\.js$/)
-			]);
+			expect(server).toContain('jumpstart-e2e-many-files/f000.js');
 		});
 
 		test('a light page never loads the registry chunk; the CMS page loads it and a handful of files', async () => {
@@ -99,7 +94,7 @@ for (const [kit, name] of [
 			const cms_off = await Fixture.files_loaded(page(built.off.server, 'p/_n_'));
 			const cms_on = await Fixture.files_loaded(page(built.on.server, 'p/_n_'));
 			expect(cms_off).toBeGreaterThan(MANY);
-			expect(cms_on).toBeLessThanOrEqual(12);
+			expect(cms_on).toBeLessThanOrEqual(6);
 		});
 
 		test('the build says, in one coded line, what stayed outside the bundle and why', () => {

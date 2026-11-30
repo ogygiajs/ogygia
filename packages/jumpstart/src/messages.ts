@@ -54,6 +54,22 @@ export const JUMPSTART_WARNINGS = {
 			\`jumpstart({ external })\`, so it stays in \`node_modules\` beside its files.
 		`
 	},
+	jumpstart_run_order: {
+		text: (a: { version: string }): string =>
+			`jumpstart: Rolldown ${a.version} cannot keep when each dependency runs, so every bundled dependency runs at server start (Rolldown 1.3.3 or later, with Vite 8.4, can)`,
+		details: (): string => prose`
+			Without \`jumpstart()\`, a dependency that only some pages import runs when the first of
+			them loads. Bundled, it runs then too, but only on a Rolldown that keeps each module's
+			run time (its \`strictExecutionOrder\`, from Rolldown 1.3.3: an older one never finishes a
+			SvelteKit 2 server build with it). On an older Rolldown, every bundled dependency runs
+			when the server starts, and when Kit's build reads the routes. A module that needs your
+			hooks to run first (a message formatted with a locale they set), or that opens a
+			connection, then runs too early.
+
+			Update Vite to 8.4 or later, which brings a Rolldown that can. Until then, a package
+			that must not run at start goes in \`jumpstart({ external })\`.
+		`
+	},
 	jumpstart_external_none: {
 		text: (): string => `jumpstart: every dependency is inside the server bundle`,
 		details: (): string => prose`

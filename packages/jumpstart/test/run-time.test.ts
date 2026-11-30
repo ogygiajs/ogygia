@@ -86,7 +86,7 @@ async function build(root: string, toy: Toy, jumpstart: boolean): Promise<string
 	const shape: Plugin = {
 		name: 'shape',
 		buildEnd() {
-			chunks.graph(this.getModuleIds(), (id) => this.getModuleInfo(id), input.index ?? null);
+			chunks.graph(this.getModuleIds(), (id) => this.getModuleInfo(id));
 		}
 	};
 	const configure = chunks.plugin().configEnvironment as unknown as (
@@ -136,51 +136,6 @@ async function twin(toy: Toy, steps: readonly string[]): Promise<[string[], stri
 
 const log = (name: string, extra = '') =>
 	`(globalThis.ran ??= []).push(${JSON.stringify(name)}${extra});\n`;
-
-describe('what the deps chunks need from Rolldown', () => {
-	it('groups of one priority are built in name order, each taking the imports no group took before it', async () => {
-		const root = write({
-			files: {
-				'src/r.js': `import 'virtual:a'; import 'm';\n${log('r')}`,
-				'src/s.js': `import 'n';\n${log('s')}`,
-				'node_modules/m/index.js': `import 'n'; import 'virtual:m';\n${log('m')}`,
-				'node_modules/n/index.js': log('n')
-			},
-			inputs: {}
-		});
-		const name = (id: string) =>
-			id.includes('/node_modules/n/')
-				? 'deps-1'
-				: id.includes('/node_modules/m/')
-					? 'deps-2'
-					: null;
-		const b = await rolldown({
-			input: { r: path.join(root, 'src/r.js'), s: path.join(root, 'src/s.js') },
-			plugins: [virtual],
-			logLevel: 'silent'
-		});
-		const { output } = await b.generate({
-			format: 'esm',
-			chunkFileNames: '[name].js',
-			codeSplitting: { groups: [{ name, priority: 3 }] }
-		});
-		await b.close();
-		const modules = Object.fromEntries(
-			output.flatMap((c) =>
-				c.type === 'chunk'
-					? [[c.fileName, c.moduleIds.map((id) => id.replace(root, '').replace('\0', ''))]]
-					: []
-			)
-		);
-		expect(modules['deps-1.js'], 'm imports n, and deps-1 is built first').toEqual([
-			'/node_modules/n/index.js'
-		]);
-		expect(modules['deps-2.js'], 'the virtual module only m imports goes with m').toEqual([
-			'virtual:m',
-			'/node_modules/m/index.js'
-		]);
-	});
-});
 
 describe('when a module runs, with jumpstart and without', () => {
 	it('a dependency one route imports before a dependency several routes share still runs first', async () => {

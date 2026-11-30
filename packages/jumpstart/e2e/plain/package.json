@@ -2,7 +2,7 @@
 	"name": "jumpstart-e2e-plain",
 	"version": "0.0.1",
 	"private": true,
-	"description": "@ogygia/jumpstart's e2e app with no regions (two light pages, and pages whose dependencies log when their modules run), on SvelteKit 2. Also the strictExecutionOrder canary's app (JUMPSTART_STRICT=1).",
+	"description": "@ogygia/jumpstart's e2e app with no regions (two light pages, and pages whose dependencies log when their modules run), on SvelteKit 2.",
 	"type": "module",
 	"scripts": {
 		"build": "vite build",

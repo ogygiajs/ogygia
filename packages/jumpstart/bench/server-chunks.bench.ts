@@ -1,7 +1,8 @@
 // The work jumpstart adds to a server build: Rolldown asks each group about every module (the
-// framework test, the deps name, the shared test, the registry name), the built graph is walked for
-// the shared chunk and from each root for the deps chunks, and the external report reads every
-// chunk's imports. Sized like the research fixture: 225 blocks, about 1,000 modules.
+// framework test, the shared test, the registry name), the built graph is walked once for the shared
+// chunk and each module's code read for a path beside itself, and the build's report reads every
+// chunk's imports and says what it found. Sized like the research fixture: 225 blocks, about 1,000
+// modules.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,9 +13,11 @@ import { ServerChunks } from '../src/server-chunks.ts';
 fs.mkdirSync(path.join(os.tmpdir(), 'jumpstart-bench-app'), { recursive: true });
 const ROOT = fs.realpathSync(path.join(os.tmpdir(), 'jumpstart-bench-app'));
 fs.writeFileSync(path.join(ROOT, 'package.json'), '{}');
-const SERVER_ENTRY = '/x/node_modules/.pnpm/kit/node_modules/kit/src/runtime/server/index.js';
 
-/** An app of `blocks` blocks in one registry, a Svelte page marking one more, its graph and ids. */
+type Info = { isEntry: boolean; importedIds: string[]; code: string };
+
+/** An app of `blocks` blocks in one registry, a Svelte page marking one more, its graph and ids.
+ *  Every 50th dependency module reads a file beside itself. */
 function app(blocks: number) {
 	const src = `${ROOT}/src`;
 	const registry = `${src}/lib/registry.ts`;
@@ -24,30 +27,54 @@ function app(blocks: number) {
 		[registry, new Set(Array.from({ length: blocks }, (_, i) => [wrapper(i), block(i)]).flat())],
 		[`${src}/routes/inline/+page.svelte`, new Set([`${src}/lib/Inline.svelte`])]
 	]);
-	const info = new Map<string, { isEntry: boolean; importedIds: string[] }>();
-	const dep = (i: number) => `/x/node_modules/.pnpm/dep/node_modules/dep/f${i}.js`;
+	const info = new Map<string, Info>();
+	const dep = (i: number) => `/x/node_modules/.pnpm/dep${i % 7}/node_modules/dep${i % 7}/f${i}.js`;
 	const util = (i: number) => `${src}/lib/util/u${i}.js`;
-	info.set(SERVER_ENTRY, {
+	const svelte = (name: string) =>
+		`import { escape } from 'svelte/internal/server';\nexport default function ${name}($$renderer) { $$renderer.push('<p>${name}</p>'); }\n`;
+	info.set(`${src}/routes/p/+page.svelte`, {
 		isEntry: true,
-		importedIds: Array.from({ length: 100 }, (_, i) => dep(200 + i))
+		importedIds: [registry],
+		code: svelte('Page')
 	});
-	info.set(`${src}/routes/p/+page.svelte`, { isEntry: true, importedIds: [registry] });
-	info.set(`${src}/routes/q/+page.svelte`, { isEntry: true, importedIds: [util(0), util(1)] });
 	info.set(`${src}/routes/inline/+page.svelte`, {
 		isEntry: true,
-		importedIds: [`${src}/lib/Inline.svelte`]
+		importedIds: [`${src}/lib/Inline.svelte`],
+		code: svelte('Inline')
 	});
-	info.set(`${src}/lib/Inline.svelte`, { isEntry: false, importedIds: [util(0)] });
+	info.set(`${src}/lib/Inline.svelte`, {
+		isEntry: false,
+		importedIds: [util(0)],
+		code: svelte('Inline')
+	});
 	info.set(registry, {
 		isEntry: false,
-		importedIds: Array.from({ length: blocks }, (_, i) => wrapper(i))
+		importedIds: Array.from({ length: blocks }, (_, i) => wrapper(i)),
+		code: `export const blocks = { ${Array.from({ length: blocks }, (_, i) => `b${i}: () => import('./blocks/B${i}.svelte')`).join(', ')} };\n`
 	});
 	for (let i = 0; i < blocks; i++) {
-		info.set(wrapper(i), { isEntry: false, importedIds: [block(i)] });
-		info.set(block(i), { isEntry: false, importedIds: [util(i % 40), dep(i % 300)] });
+		info.set(wrapper(i), { isEntry: false, importedIds: [block(i)], code: svelte(`W${i}`) });
+		info.set(block(i), {
+			isEntry: false,
+			importedIds: [util(i % 40), dep(i % 300)],
+			code: svelte(`B${i}`)
+		});
 	}
-	for (let i = 0; i < 40; i++) info.set(util(i), { isEntry: false, importedIds: [dep(i)] });
-	for (let i = 0; i < 300; i++) info.set(dep(i), { isEntry: false, importedIds: [] });
+	for (let i = 0; i < 40; i++)
+		info.set(util(i), {
+			isEntry: false,
+			importedIds: [dep(i)],
+			code: `export const u${i} = (n) => n * ${i}; // import.meta.env is not read here\n`
+		});
+	for (let i = 0; i < 300; i++)
+		info.set(dep(i), {
+			isEntry: false,
+			importedIds: [],
+			code:
+				i % 50 === 0
+					? `const here = dirname(fileURLToPath(import.meta.url));\nexport const f${i} = readFileSync(join(here, 'f${i}.wasm'));\n`
+					: `export const f${i} = ${i};\n`
+		});
 	const bundle: Record<string, { type: 'chunk'; imports: string[]; dynamicImports: string[] }> = {};
 	for (let i = 0; i < 250; i++)
 		bundle[`chunks/c${i}.js`] = {
@@ -70,11 +97,10 @@ bench(
 	'jumpstart: the groups asked about every module of a 225-block build, after the graph walk',
 	({ a, chunks }) => {
 		chunks.regions.reset();
-		chunks.graph(a.ids, (id) => a.info.get(id) ?? null, SERVER_ENTRY);
+		chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
 		let n = 0;
 		for (const id of a.ids) {
 			if (chunks.framework(id)) n++;
-			else if (chunks.deps(id) !== null) n++;
 			else if (chunks.shared(id)) n++;
 			else if (chunks.region(id) !== null) n++;
 		}
@@ -83,48 +109,6 @@ bench(
 	{
 		setup: () => shaped(225),
 		scale: (_ctx, k) => shaped(225 * k)
-	}
-);
-
-/** An app of `routes` routes over `modules` dependency modules, each importing up to three later
- *  ones and now and then an earlier one (a cycle), each route five of them. */
-function routes_app(routes: number, modules: number) {
-	let seed = 1;
-	const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-	const info = new Map<string, { isEntry: boolean; importedIds: string[] }>();
-	const dep = (i: number) => `/x/node_modules/.pnpm/d${i % 50}/node_modules/d${i % 50}/f${i}.js`;
-	info.set(SERVER_ENTRY, {
-		isEntry: true,
-		importedIds: Array.from({ length: 50 }, (_, i) => dep(i))
-	});
-	for (let i = 0; i < modules; i++) {
-		const imports: string[] = [];
-		for (let k = 0; k < 3; k++) {
-			const j = i + 1 + Math.floor(random() * 200);
-			if (j < modules) imports.push(dep(j));
-		}
-		if (i > 10 && random() < 0.01) imports.push(dep(i - 5));
-		info.set(dep(i), { isEntry: false, importedIds: imports });
-	}
-	for (let r = 0; r < routes; r++)
-		info.set(`${ROOT}/src/routes/r${r}/+page.svelte`, {
-			isEntry: true,
-			importedIds: Array.from({ length: 5 }, () => dep(Math.floor(random() * modules)))
-		});
-	const chunks = new ServerChunks(new Options());
-	chunks.root(ROOT);
-	return { info, ids: [...info.keys()], chunks };
-}
-
-bench(
-	'jumpstart: the deps chunks of 300 routes over 3,000 dependency modules',
-	({ info, ids, chunks }) => {
-		chunks.graph(ids, (id) => info.get(id) ?? null, SERVER_ENTRY);
-		return chunks.deps(ids[ids.length - 1]!);
-	},
-	{
-		setup: () => routes_app(300, 3000),
-		scale: (_ctx, k) => routes_app(300 * k, 3000 * k)
 	}
 );
 
@@ -156,11 +140,30 @@ bench(
 	{
 		setup: () => {
 			const { a, chunks } = shaped(225);
-			chunks.graph(a.ids, (id) => a.info.get(id) ?? null, SERVER_ENTRY);
-			const env = chunks.environment() as {
+			chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+			const env = chunks.environment('1.3.4') as {
 				build: { rolldownOptions: { output: { codeSplitting: { groups: Group[] } } } };
 			};
 			return { a, groups: env.build.rolldownOptions.output.codeSplitting.groups };
+		}
+	}
+);
+
+bench(
+	"jumpstart: the build's warnings, on Rolldown versions old and new, after a 225-block graph",
+	({ chunks }) => {
+		let n = 0;
+		for (const version of ['1.2.16', '1.3.3-canary.1', '1.3.4', '2.0.0', 'unknown']) {
+			chunks.environment(version);
+			n += chunks.order()?.length ?? 0;
+		}
+		return n + (chunks.beside()?.length ?? 0);
+	},
+	{
+		setup: () => {
+			const { a, chunks } = shaped(225);
+			chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+			return { chunks };
 		}
 	}
 );

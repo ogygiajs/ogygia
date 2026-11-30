@@ -24,8 +24,6 @@ const HOLE_ADDRESS_RE = /__ogygia__\?[^"]+/;
 export interface Variant {
 	jumpstart: boolean;
 	external?: readonly string[];
-	/** Rolldown's strictExecutionOrder on the server build (e2e/plain only: the canary). */
-	strict?: boolean;
 }
 
 /** What a build printed, and where its server output is. */
@@ -205,8 +203,7 @@ export class Fixture {
 				OGYGIA_SECRET: SECRET,
 				JUMPSTART: v.jumpstart ? '1' : '',
 				JUMPSTART_EXTERNAL: (v.external ?? []).join(','),
-				JUMPSTART_OUT: Fixture.out(v),
-				JUMPSTART_STRICT: v.strict ? '1' : ''
+				JUMPSTART_OUT: Fixture.out(v)
 			},
 			stdio: ['ignore', 'pipe', 'pipe']
 		});
