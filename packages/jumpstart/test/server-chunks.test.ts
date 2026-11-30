@@ -176,6 +176,30 @@ describe('the server chunks', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
+	it('a dependency module that only imports and re-exports gets no chunk, so no chunk is empty', () => {
+		const root = app_root();
+		const chunks = new ServerChunks(new Options());
+		chunks.root(root);
+		const dep = (n: string) => `/x/node_modules/lib/${n}.js`;
+		const code: Record<string, string> = {
+			[dep('index')]:
+				`// the entry\nexport { render } from './render.js';\nexport * as x from "./x.js";\nimport './side.js';\n/* end */\n`,
+			[dep('render')]: `export function render() {}\n`,
+			[dep('x')]: `export const x = 1;\nexport { y } from './y.js';\n`,
+			[dep('side')]: ''
+		};
+		const info = (id: string) =>
+			id === `${root}/src/routes/+page.svelte`
+				? { isEntry: true, importedIds: [dep('index')], code: '' }
+				: { isEntry: false, importedIds: [], code: code[id] ?? null };
+		chunks.graph([`${root}/src/routes/+page.svelte`, ...Object.keys(code)], info, null);
+		expect(chunks.deps(dep('index'))).toBeNull();
+		expect(chunks.deps(dep('side')), 'no code at all').toBeNull();
+		expect(chunks.deps(dep('render'))).toBe('deps-1');
+		expect(chunks.deps(dep('x')), 'code of its own beside a re-export').toBe('deps-1');
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
 	it('dependencies that import each other share the set of every route that reaches either, past 32 routes too', () => {
 		const root = app_root();
 		const chunks = new ServerChunks(new Options());
