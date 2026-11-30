@@ -1,5 +1,6 @@
 import type { EnvironmentOptions, Logger, Plugin } from 'vite';
 import type { RegionsSeam } from '@ogygia/compiler/vite';
+import { reads_beside } from './beside.ts';
 import { Dependencies } from './dependencies.ts';
 import { Externals } from './externals.ts';
 import { line } from './messages.ts';
@@ -18,9 +19,6 @@ const NO_REGIONS: Pick<RegionsSeam, 'hosts'> = { hosts: () => new Map() };
 // @why Rolldown before 1.3.3 deadlocks a SvelteKit 2 server build under strictExecutionOrder, rolldown/rolldown#11724 (test: server-chunks.test.ts › keeps when each module runs on Rolldown 1.3.3 or later, and on an older one says, in one coded line, that every bundled dependency runs at server start)
 const STRICT_ORDER_SINCE: readonly number[] = [1, 3, 3];
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(-)?/;
-const BESIDE_HINT_RE = /import\.meta|__dirname|__filename/;
-const BESIDE_RE =
-	/new\s+URL\(\s*(['"`])(?![a-zA-Z][\w+.-]*:|\/)[^'"`]+\1\s*,\s*import\.meta\.url\s*\)|(?:join|resolve)\(\s*(?:__dirname|__filename|import\.meta\.dirname|import\.meta\.filename)\s*,\s*['"`]|(?:__dirname|__filename|import\.meta\.dirname|import\.meta\.filename)\s*\+\s*['"`]/;
 
 /** A server output chunk, as far as the external report reads it. */
 export interface OutputChunk {
@@ -105,7 +103,7 @@ export class ServerChunks {
 			if (!m) continue;
 			graph.set(id, { entry: m.isEntry, imports: m.importedIds });
 			const code = m.code;
-			if (typeof code === 'string' && BESIDE_HINT_RE.test(code) && BESIDE_RE.test(code)) {
+			if (typeof code === 'string' && reads_beside(code)) {
 				const clean = clean_id(id);
 				const name = this.#dependencies?.has(clean) ? this.#dependencies.package(clean) : null;
 				if (name) beside.add(name);
