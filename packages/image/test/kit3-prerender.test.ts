@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
 import { build_env, image_srcs, kit3_app } from './kit3-app.ts';
+import { remove_dir } from './remove-dir.ts';
 
 const BUILD_MS = 180_000;
 
@@ -25,7 +26,7 @@ beforeAll(() => {
 }, BUILD_MS);
 
 afterAll(() => {
-	if (app) fs.rmSync(app, { recursive: true, force: true });
+	if (app) remove_dir(app);
 });
 
 test("on Kit 3, no prerendered page keeps the build's mark, in Kit's output or the adapter's", () => {

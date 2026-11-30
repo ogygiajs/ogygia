@@ -5,10 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import crypto from 'node:crypto';
+import { BroadcastChannel } from 'node:worker_threads';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { card_id } from '../src/card.ts';
 import type { RenderConfig } from '../src/config.ts';
-import { build_handoff } from '../src/handoff.ts';
+import { build_handoff, type EndedRun, type Served } from '../src/handoff.ts';
 import {
 	b64url_encode,
 	recipe_file,
@@ -17,9 +18,18 @@ import {
 	type Recipe
 } from '../src/recipe.ts';
 import { remoteImage } from '../src/remote-image.ts';
-import { FileStore, note_built, note_origin } from '../src/store.ts';
-import { handoff_for, write_built } from '../src/vite/build-files.ts';
+import { built_channel, FileStore, note_built, note_origin } from '../src/store.ts';
+import {
+	drop_run,
+	handoff_for,
+	late_run,
+	remove_marked,
+	start_run,
+	write_built
+} from '../src/vite/build-files.ts';
 import { id_of, make_images } from './fixtures.ts';
+import { open_run } from './open-run.ts';
+import { remove_dir } from './remove-dir.ts';
 
 vi.hoisted(() => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
@@ -42,6 +52,12 @@ beforeAll(async () => {
 
 const random_digest = (): string => crypto.randomUUID();
 
+function ended(): EndedRun {
+	const held = build_handoff();
+	if (held?.kind !== 'ended') throw new Error(`the environment holds no ended run: ${held?.kind}`);
+	return held;
+}
+
 function output(page: string): string {
 	const out = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-out-'));
 	fs.mkdirSync(path.join(out, 'client', '_app', 'immutable', 'assets'), { recursive: true });
@@ -52,42 +68,295 @@ function output(page: string): string {
 }
 
 test("a late end (a Kit 3 watch rebuild) hands its prerender the last build's renamed sources, so a page finds the files the last build named by bytes", async () => {
-	const handoff = await handoff_for(true);
-	const out = output('<p>no image yet</p>');
-	const named = await write_built(handoff, CFG, [], out, undefined, undefined, { url: 'bytes' });
-	expect(named).toEqual({ url: 'bytes' });
-	expect(build_handoff()).toMatchObject({ late: true, renamed: { url: 'bytes' }, mark: '' });
+	const handoff = await open_run();
+	const out = output('<img src="/_app/immutable/og/url-64x43.webp">');
+	const names = new Map([['url', 'bytes']]);
+	await write_built({ ...handoff, mark: '' }, CFG, [], out, undefined, undefined, names, true);
+	expect(fs.readFileSync(path.join(out, 'prerendered', 'pages', 'index.html'), 'utf8')).toBe(
+		'<img src="/_app/immutable/og/bytes-64x43.webp">'
+	);
+	expect(ended()).toMatchObject({ late: true, renamed: { url: 'bytes' } });
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	fs.rmSync(out, { recursive: true, force: true });
+	remove_dir(out);
 });
 
-test('an end handed a handoff whose files are already written (no notes file) writes nothing and deletes no folder, not even the working one', async () => {
-	const handoff = await handoff_for(true);
+test('an ended run and a served one hold no notes path and no mark, so ending one again, or deleting its folder, does not compile', async () => {
 	const out = output('<p>no image</p>');
-	await write_built(handoff, CFG, [], out);
-	const written = build_handoff()!;
-	expect(written.minted).toBe('');
+	await write_built(await open_run(), CFG, [], out);
+	const held = [ended(), await handoff_for(false)];
+	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify({ store: 'store', minted: '' });
+	const served = build_handoff();
+	expect(served?.kind).toBe('served');
+	for (const run of [...held, served]) {
+		expect(run).not.toHaveProperty('minted');
+		expect(run).not.toHaveProperty('mark');
+	}
+	const again = (run: EndedRun | Served): unknown => [
+		// @ts-expect-error -- an ended run cannot be ended again: it has no notes
+		() => write_built(run, CFG, [], out),
+		// @ts-expect-error -- there is no path to delete
+		() => run.minted
+	];
+	expect(again).toBeTypeOf('function');
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	remove_dir(out);
+});
+
+test('an end handed a run with no notes path deletes no folder, not even the working one, and writes nothing', async () => {
+	const open = await open_run();
+	const out = output('<p>no image</p>');
 	const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'og-image-cwd-'));
 	const was = process.cwd();
+	const before = process.env.__OGYGIA_IMAGE_BUILD;
+	const deleted: unknown[] = [];
 	process.chdir(cwd);
+	const rm = vi.spyOn(fs, 'rmSync').mockImplementation((at) => void deleted.push(at));
 	try {
-		fs.writeFileSync(path.join(cwd, 'keep.txt'), 'kept');
-		expect(
-			await write_built(written, CFG, [], out, undefined, undefined, { url: 'bytes' })
-		).toEqual({
-			url: 'bytes'
-		});
-		expect(fs.readFileSync(path.join(cwd, 'keep.txt'), 'utf8')).toBe('kept');
+		const names = new Map([['url', 'bytes']]);
+		await write_built({ ...open, minted: '' }, CFG, [], out, undefined, undefined, names);
+		expect(deleted).toEqual([]);
+		expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(before);
+		expect(Object.fromEntries(names)).toEqual({ url: 'bytes' });
 	} finally {
+		rm.mockRestore();
 		process.chdir(was);
 		delete process.env.__OGYGIA_IMAGE_BUILD;
-		fs.rmSync(cwd, { recursive: true, force: true });
-		fs.rmSync(out, { recursive: true, force: true });
+		remove_dir(path.dirname(open.minted));
+		remove_dir(cwd);
+		remove_dir(out);
 	}
 });
 
+test('a build that takes over from one that never ended holds none of its notes or mark', async () => {
+	const old = await open_run();
+	const before = process.env.__OGYGIA_IMAGE_BUILD;
+	drop_run({ ...old, minted: `${old.minted}.other` });
+	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(before);
+	drop_run(old);
+	expect(build_handoff()).toEqual({
+		kind: 'served',
+		store: old.store,
+		root: old.root,
+		avif_effort: old.avif_effort,
+		remote: old.remote
+	});
+	const out = output('');
+	const next = await start_run(process.cwd(), out);
+	expect(next.minted).not.toBe(old.minted);
+	expect(next.mark).not.toBe(old.mark);
+	await write_built(next, CFG, [], out);
+	const env = process.env.__OGYGIA_IMAGE_BUILD;
+	drop_run(next);
+	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
+	remove_dir(path.dirname(old.minted));
+});
+
+const MARK = '//0123456789abcdef.ogygia.invalid';
+
+test("a run's marked files are removed from the prerendered folder, its pages, data and escaped ones, and no other file", () => {
+	const out = output(`<img src="${MARK}/_app/immutable/og/x.webp">`);
+	const at = (...names: string[]): string => path.join(out, ...names);
+	fs.mkdirSync(at('prerendered', 'data', 'a'), { recursive: true });
+	fs.writeFileSync(at('prerendered', 'data', 'a', 'b.json'), encodeURIComponent(MARK));
+	const other = '//fedcba9876543210.ogygia.invalid/x';
+	fs.writeFileSync(at('prerendered', 'other.html'), other);
+	fs.writeFileSync(at('client', 'marked.html'), MARK);
+	remove_marked(out, MARK);
+	expect(fs.existsSync(at('prerendered', 'pages', 'index.html'))).toBe(false);
+	expect(fs.existsSync(at('prerendered', 'data', 'a', 'b.json'))).toBe(false);
+	expect(fs.readFileSync(at('prerendered', 'other.html'), 'utf8')).toBe(other);
+	expect(fs.readFileSync(at('client', 'marked.html'), 'utf8')).toBe(MARK);
+	remove_marked(path.join(out, 'no-output'), MARK);
+	remove_dir(out);
+});
+
+for (const mark of ['', '//', '//a', '//.ogygia.invalid', `${MARK}/x`, `x${MARK}`])
+	test(`a mark no build makes (${JSON.stringify(mark)}) removes no file`, () => {
+		const out = output(`<p>a ${MARK} .ogygia.invalid //</p>`);
+		remove_marked(out, mark);
+		expect(fs.existsSync(path.join(out, 'prerendered', 'pages', 'index.html'))).toBe(true);
+		remove_dir(out);
+	});
+
+test("a late run is in no environment, has no mark and no folder, and is the held run's in all else", async () => {
+	const held = await open_run();
+	const env = process.env.__OGYGIA_IMAGE_BUILD;
+	const late = late_run(held);
+	expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
+	expect(late).toEqual({ ...held, mark: '', minted: late.minted });
+	expect(late.minted).not.toBe(held.minted);
+	expect(path.dirname(path.dirname(late.minted))).toBe(path.dirname(path.dirname(held.minted)));
+	expect(fs.existsSync(path.dirname(late.minted))).toBe(false);
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	remove_dir(path.dirname(held.minted));
+});
+
+test('an end that fails on a bad note deletes nothing beside it, and the next build starts a run of its own', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const handoff = await open_run();
+	note_built(handoff.minted, 'not a recipe');
+	const beside = path.join(path.dirname(handoff.minted), 'keep.txt');
+	fs.writeFileSync(beside, 'kept');
+	const out = output('<p></p>');
+	await expect(write_built(handoff, CFG, [], out)).rejects.toMatchObject({
+		code: 'image_unsettled'
+	});
+	expect(fs.readFileSync(beside, 'utf8')).toBe('kept');
+	const next = await start_run(process.cwd(), out);
+	expect(next.minted).not.toBe(handoff.minted);
+	expect(next.mark).not.toBe(handoff.mark);
+	remove_dir(path.dirname(handoff.minted));
+});
+
+test("an end removes its run's notes folder, and closes the run's head start: a file noted after it is not made", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const out = output('<p>no images</p>');
+	const handoff = await start_run(process.cwd(), out);
+	await write_built(handoff, CFG, [], out);
+	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
+	const made = vi.spyOn(FileStore.prototype, 'find');
+	const channel = new BroadcastChannel(built_channel(handoff.minted));
+	channel.postMessage(`${id}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
+	await new Promise((resolve) => setTimeout(resolve, 100));
+	channel.close();
+	expect(made).not.toHaveBeenCalled();
+	made.mockRestore();
+});
+
+test('an end that is not late leaves no late handoff, so a page rendered after it may name any file', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	await write_built(await open_run(), CFG, [], output('<p></p>'));
+	expect(ended()).not.toHaveProperty('late');
+	expect(ended()).not.toHaveProperty('renamed');
+});
+
+for (const late of [false, true])
+	test(`${late ? 'a late' : 'an'} ended run is kept by any config that resolves after (the prerender's own, a tool's), and the next server leg's is a run of its own`, async () => {
+		delete process.env.__OGYGIA_IMAGE_BUILD;
+		const out = output('<p></p>');
+		await write_built(await open_run(), CFG, [], out, undefined, undefined, new Map(), late);
+		const env = process.env.__OGYGIA_IMAGE_BUILD;
+		expect((await handoff_for(true)).kind).toBe('ended');
+		expect(process.env.__OGYGIA_IMAGE_BUILD).toBe(env);
+		const elsewhere = await handoff_for(true, path.join(out, 'elsewhere'));
+		expect(elsewhere.kind).toBe(late ? 'ended' : 'open');
+		process.env.__OGYGIA_IMAGE_BUILD = env;
+		const next = await start_run(process.cwd(), out);
+		expect(next.mark).not.toBe('');
+		expect(build_handoff()).toEqual(next);
+		expect(await start_run(process.cwd(), out)).toEqual(next);
+	});
+
+test('a run whose end failed has ended: no mark stays in the environment, and the names of the files it made do', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const handoff = await open_run();
+	const out = output(`<img src="${handoff.mark}/_app/immutable/og/x.webp">`);
+	for (const name of ['made', 'gone']) {
+		const url = `https://images.example.com/${name}.jpg`;
+		const cover = remoteImage(url, { width: 2400, height: 1600 });
+		const recipe: Recipe = { ...cover, width: 64, height: 43, format: 'webp', from: 'remote' };
+		note_built(handoff.minted, recipe_path(recipe, recipe_tail(recipe, [''])));
+	}
+	const names = new Map<string, string>();
+	const fetch = (url: string): Promise<string> =>
+		url.includes('made') ? Promise.resolve(jpg) : Promise.reject(new Error('404'));
+	await expect(write_built(handoff, CFG, [], out, fetch, undefined, names)).rejects.toMatchObject({
+		code: 'image_unsettled'
+	});
+	expect([...names.values()]).toEqual([id]);
+	expect(ended().renamed).toEqual(Object.fromEntries(names));
+	expect(fs.existsSync(path.dirname(handoff.minted))).toBe(false);
+});
+
+test("a config resolved again, the dev server's too, keeps the run a build holds, at its own root; a server leg's start does too", async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const run = await open_run();
+	expect(await handoff_for(true)).toEqual(run);
+	expect(await handoff_for(false)).toEqual(run);
+	const out = output('');
+	for (const moved of [
+		await handoff_for(true, out),
+		build_handoff(),
+		await start_run(run.root, out),
+		build_handoff()
+	])
+		expect(moved).toMatchObject({ minted: run.minted, mark: run.mark });
+	expect(await handoff_for(true, out)).toEqual({ ...run, root: out });
+	expect(build_handoff()).toEqual({ ...run, root: out });
+	expect(await start_run(run.root, out)).toEqual(run);
+	expect(build_handoff()).toEqual(run);
+	await write_built(run, CFG, [], out);
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	expect((await handoff_for(false)).kind).toBe('served');
+	const own = { store: 'own', minted: '', root: process.cwd(), avif_effort: 5, remote: 'own' };
+	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify(own);
+	expect(await handoff_for(false)).toMatchObject({ kind: 'served', store: 'own' });
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	remove_dir(out);
+});
+
+test('a card that shows no remote image keeps its name, so its build names nothing by another', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const run = await open_run();
+	const json = '{"t":1}';
+	const at: Recipe = {
+		id: card_id({ digest: random_digest(), width: 64, height: 32 }, json),
+		src: '',
+		width: 64,
+		height: 32,
+		format: 'png',
+		from: 'card',
+		card: `PlainCard0000000/${b64url_encode(json)}`
+	};
+	note_built(run.minted, recipe_path(at, recipe_tail(at, [''])));
+	const draw = async (): Promise<Uint8Array> => new Uint8Array(fs.readFileSync(jpg));
+	const names = new Map<string, string>();
+	const out = output('');
+	await write_built(run, CFG, [], out, undefined, draw, names);
+	expect(names.size).toBe(0);
+	remove_dir(out);
+});
+
+test('a run whose notes folder is gone is no run to keep: the next start makes its own', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const run = await open_run();
+	remove_dir(path.dirname(run.minted));
+	const env = process.env.__OGYGIA_IMAGE_BUILD;
+	const resolved = await handoff_for(true);
+	expect(resolved).toMatchObject({ kind: 'open' });
+	expect(resolved).not.toEqual(run);
+	process.env.__OGYGIA_IMAGE_BUILD = env;
+	expect((await start_run(process.cwd(), output(''))).minted).not.toBe(run.minted);
+});
+
+test('an ended handoff whose names are null has none', () => {
+	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify({
+		store: 's',
+		minted: '',
+		written: 'w',
+		renamed: null
+	});
+	expect(ended()).not.toHaveProperty('renamed');
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+});
+
+test('a file that could not be written is named by nothing', async () => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	const handoff = await open_run();
+	const out = output('');
+	const cover = remoteImage('https://images.example.com/a.jpg', { width: 2400, height: 1600 });
+	const recipe: Recipe = { ...cover, width: 64, height: 43, format: 'webp', from: 'remote' };
+	note_built(handoff.minted, recipe_path(recipe, recipe_tail(recipe, [''])));
+	fs.writeFileSync(path.join(out, 'client', '_app', 'immutable', 'og'), 'a file in its way');
+	const names = new Map<string, string>();
+	await expect(
+		write_built(handoff, CFG, [], out, () => Promise.resolve(jpg), undefined, names)
+	).rejects.toMatchObject({ code: 'image_unsettled' });
+	expect(names.size).toBe(0);
+});
+
 test("a prerendered page's files are written under the app folder, and its marked URLs name them", async () => {
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	note_built(handoff.minted, `${id}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
 	const marked = `${handoff.mark}/_app/immutable/og/${id}-64x43.webp`;
 	const out = output(`<img src="${marked}" style="background:url(${marked})">`);
@@ -102,20 +371,17 @@ test("a prerendered page's files are written under the app folder, and its marke
 
 test('the build hands what it renders after its end (an SPA fallback) the files it wrote, with no notes and no mark; the next build starts a new run', async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const out = output('<p>no images</p>');
 	await write_built(handoff, CFG, [], out);
-	const after = build_handoff()!;
-	expect(after).toMatchObject({ minted: '', mark: '', written: path.join(out, 'client', '_app') });
-	const next = await handoff_for(true);
-	expect(next.minted).not.toBe('');
+	expect(ended().written).toBe(path.join(out, 'client', '_app'));
+	const next = await start_run(process.cwd(), out);
 	expect(next.minted).not.toBe(handoff.minted);
-	expect(next.written).toBe('');
 });
 
 test("a warmed preset's files are written under the app folder by their recipe", async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const out = output('<p>no images</p>');
 	const desc = { id, width: 2400, height: 1600, format: 'jpeg' as const };
 	await write_built(handoff, CFG, [{ file: jpg, desc, originals: {}, presets: ['thumb'] }], out);
@@ -125,7 +391,7 @@ test("a warmed preset's files are written under the app folder by their recipe",
 
 test("warming a preset warms its twins: a dark file's files are made from that file, and an art crop's from the source", async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const out = output('<p>no images</p>');
 	const dark = path.join(path.dirname(jpg), 'dark-twin.jpg');
 	await sharp(jpg).negate().toFile(dark);
@@ -172,7 +438,7 @@ test("warming a preset warms its twins: a dark file's files are made from that f
 
 test('a page that changed a marked URL before writing it (escaped it) fails the build with a code', async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	note_built(handoff.minted, `${id}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
 	const marked = `${handoff.mark}/_app/immutable/og/${id}-64x43.webp`;
 	const out = output(`<a href="/share?image=${encodeURIComponent(marked)}">share</a>`);
@@ -183,7 +449,7 @@ test('a page that changed a marked URL before writing it (escaped it) fails the 
 
 test('a file the build cannot make fails it with a code that names the source file, not only the made name', async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const out = output('<p>no images</p>');
 	const broken = path.join(out, 'client', '_app', 'immutable', 'assets', 'broken.Cd34.jpg');
 	fs.writeFileSync(broken, 'not a jpeg');
@@ -194,7 +460,7 @@ test('a file the build cannot make fails it with a code that names the source fi
 		message: expect.stringContaining('_app/immutable/assets/broken.Cd34.jpg')
 	});
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const warmed = await handoff_for(true);
+	const warmed = await open_run();
 	const desc = { id: broken_id, width: 2400, height: 1600, format: 'jpeg' as const };
 	await expect(
 		write_built(
@@ -209,7 +475,7 @@ test('a file the build cannot make fails it with a code that names the source fi
 test('a build with many files it cannot make names every one, not only the first', async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const out = output('<p>no images</p>');
 	for (const name of ['one.Aa11.jpg', 'two.Bb22.jpg']) {
 		const broken = path.join(out, 'client', '_app', 'immutable', 'assets', name);
@@ -227,7 +493,7 @@ test('a build with many files it cannot make names every one, not only the first
  *  test's source, after the build's end, with `origin` noted as Kit's prerender origin. */
 async function written(page: (marked: string) => string, origin?: string): Promise<string> {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	note_built(handoff.minted, `${id}-64x43/_app/immutable/assets/h.Ab12.jpg.webp`);
 	if (origin !== undefined) note_origin(handoff.minted, origin);
 	const out = output(page(`${handoff.mark}/_app/immutable/og/${id}-64x43.webp`));
@@ -265,7 +531,7 @@ test('a marked URL after a colon that starts no URL (a CSS custom property) is o
 
 test("a prerendered page's remoteImage() is fetched by the build, its files named by the bytes it got, and every name of them in the pages rewritten to that", async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const url = 'https://images.example.com/hero.jpg';
 	const cover = remoteImage(url, { width: 2400, height: 1600 });
 	const recipe: Recipe = { ...cover, width: 64, height: 43, format: 'webp', from: 'remote' };
@@ -287,7 +553,7 @@ test("a prerendered page's remoteImage() is fetched by the build, its files name
 
 test("a prerendered page's remoteImage() in a build with no image({ remote }) fails it, naming the host to list", async () => {
 	delete process.env.__OGYGIA_IMAGE_BUILD;
-	const handoff = await handoff_for(true);
+	const handoff = await open_run();
 	const cover = remoteImage('https://images.example.com/hero.jpg', { width: 2400, height: 1600 });
 	const recipe: Recipe = { ...cover, width: 64, height: 43, format: 'webp', from: 'remote' };
 	note_built(handoff.minted, recipe_path(recipe, recipe_tail(recipe, [''])));
@@ -317,7 +583,7 @@ describe('a prerendered card that shows a remote image', () => {
 		fetch_remote: (url: string, where?: string) => Promise<string> = () => Promise.resolve(at.file)
 	): Promise<{ name: string; color: number[]; shown: string }> {
 		delete process.env.__OGYGIA_IMAGE_BUILD;
-		const handoff = await handoff_for(true);
+		const handoff = await open_run();
 		const recipe: Recipe = {
 			id: card_id_now,
 			src: '',

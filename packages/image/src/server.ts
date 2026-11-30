@@ -36,7 +36,7 @@ import config from 'virtual:ogygia-image/config';
 import { name } from 'virtual:ogygia-image/namer';
 import { remote as REMOTE } from 'virtual:ogygia-image/remote';
 import { remote } from 'virtual:ogygia-image/sources';
-import { build_handoff, published, type BuildHandoff } from './handoff.ts';
+import { build_handoff, published, type BuildHandoff, type OpenRun } from './handoff.ts';
 import { OgygiaError, said, said_each, warn } from './messages.ts';
 import {
 	built_file,
@@ -119,7 +119,7 @@ function listed(tail: string): boolean {
 
 class DiskHalf {
 	#ready: Promise<void> | null = null;
-	#unnoted: BuildHandoff | null = null;
+	#unnoted: OpenRun | null = null;
 
 	load(then: (disk: OnDisk) => void): void {
 		this.#ready = import('./on-disk.ts').then((disk) => {
@@ -132,7 +132,7 @@ class DiskHalf {
 		if (this.#ready !== null) await this.#ready;
 	}
 
-	note_origin_of(run: BuildHandoff): void {
+	note_origin_of(run: OpenRun): void {
 		this.#unnoted = run;
 	}
 
@@ -165,7 +165,7 @@ function root_relative(url: string): boolean {
 	return url[0] === '/' && url[1] !== '/';
 }
 
-function prerendered(disk: OnDisk, run: BuildHandoff, noted: Set<string>, recipe: Recipe): string {
+function prerendered(disk: OnDisk, run: OpenRun, noted: Set<string>, recipe: Recipe): string {
 	const path = recipe_path(recipe, recipe_tail(recipe, PREFIXES));
 	if (!noted.has(path)) {
 		noted.add(path);
@@ -177,7 +177,7 @@ function prerendered(disk: OnDisk, run: BuildHandoff, noted: Set<string>, recipe
 
 function start(app: ServerApp<unknown>, disk: OnDisk | null): void {
 	const run = building && disk !== null ? build_handoff() : null;
-	if (disk !== null && run?.written) {
+	if (disk !== null && run?.kind === 'ended') {
 		const written = run.written;
 		const renamed = run.renamed ?? {};
 		set_minter((recipe) => {
@@ -190,7 +190,7 @@ function start(app: ServerApp<unknown>, disk: OnDisk | null): void {
 		});
 		return;
 	}
-	if (disk !== null && run?.minted) {
+	if (disk !== null && run?.kind === 'open') {
 		DISK_HALF.note_origin_of(run);
 		const noted = new Set<string>();
 		set_minter((recipe) => prerendered(disk, run, noted, recipe));

@@ -177,11 +177,42 @@ The mark's host left in another form (escaped, encoded) cannot be pointed at a f
 `image_mark_left`, naming the file. A file that cannot be made: `image_unsettled`, naming the made
 URL and the source file.
 
-After the writer, the handoff says so (`written` = the client app folder, no notes, no mark, and
-`renamed`: each URL id the build renamed to its bytes' id, a remote source's): a page rendered
-later in the same process tree (an adapter's SPA fallback, which Kit 2.70 renders `ssr: false`
-anyway) names the files as written (under `renamed` ids), or the original where no prerendered
-page asked for that file, and notes nothing. A `vite build --watch` rebuild starts a new run at `buildStart`.
+When the writer fails, the build fails. Kit 3's adapter never runs. Kit 2's does (Vite closes the
+bundle all the same, and Kit adapts in `closeBundle`), so it publishes pages that hold the mark; a
+`closeBundle` of this plugin's that failed would skip every later plugin's, so there is none. Under
+watch a later rebuild copies `<output>/prerendered/` as it finds it, so there, and only there, the
+files that hold the failed run's own mark are removed: regular files of that folder,
+if it is no link itself, and through no link in it. If one cannot be removed, that is said
+(`image_pages_left`) and the writer's error goes on. A page that quotes such a host, or holds another
+build's mark, is left as it is.
+
+A limit: on Kit 2, another plugin's `writeBundle` that fails the server leg after Kit's prerender and
+before the writer keeps the writer from running, and Kit adapts all the same, so the failed build
+publishes pages that hold the mark. This plugin's own hooks are the only ones that observe a build,
+and Rolldown tells a plugin nothing of another's failed write.
+
+A bundle another plugin builds with the server leg's own plugins has these hooks too, as a leg of its
+own. If it is only generated before the leg is written, it changes nothing. If it is written before
+the prerender, on Kit 2 its end can be the run's: the pages then hold no mark but name the original
+images, and nothing is said. The same comes of a Kit 2 watch whose server environment is built twice.
+On Kit 3 under watch the leg's end is its own from its write to its environment's output folder on,
+and from its first rebuild on: a bundle that starts after has no run and no end, and one that started
+before takes nothing. Not watched, one that is written as the leg's `writeBundle` ends (`order:
+'post'`) or as it closes takes its place, and the pages keep the mark.
+
+A plugin that hands the server leg's `buildStart` a copy of Rolldown's options hides which bundle
+starts. Under watch, once a server bundle comes to `renderStart` with options no `buildStart` had,
+options not seen before are the server bundle that started last, starting again.
+
+After the writer, whether it succeeds or fails, the handoff is an ended run: `written` (the client
+app folder), and `renamed` (each URL id the build renamed to its bytes' id, a remote source's), with
+no notes path and no mark. A page rendered later in the same process tree (an adapter's SPA
+fallback, which Kit 2.70 renders `ssr: false` anyway) names the files as written (under `renamed`
+ids), or the original where no prerendered page asked for that file, and notes nothing. Only a
+server leg's start begins another run: another environment's, or a config resolved again, keeps the
+ended one. A Kit 3 watch rebuild's run is in no environment (its end comes before its prerender).
+Which app build a hook belongs to: `src/vite/build-end.ts`. Two builds that overlap on one builder
+are not promised anything.
 What Kit hashes for a CSP on a `csr = false` page is its inlined CSS, which holds no minted URL,
 so removing the mark breaks no hash.
 

@@ -60,8 +60,8 @@ test("the build's end waits for a file the prerender's head start is still makin
 	fs.mkdirSync(assets, { recursive: true });
 	fs.copyFileSync(encodes.jpg, path.join(assets, 'h.Ab12.jpg'));
 	__set_build_cache_root(path.join(out, 'cache'));
-	const { handoff_for, write_built } = await import('../src/vite/build-files.ts');
-	const handoff = await handoff_for(true, process.cwd(), out);
+	const { start_run, write_built } = await import('../src/vite/build-files.ts');
+	const handoff = await start_run(process.cwd(), out);
 
 	const { default: server } = await import('../src/server.ts');
 	const { mint } = await import('../src/recipe.ts');

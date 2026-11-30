@@ -50,7 +50,7 @@ import { card_shown_id } from '../card.ts';
 import { DEFAULT_AVIF_EFFORT, type RenderConfig } from '../config.ts';
 import type { ImageDescriptor } from '../descriptor.ts';
 import { lay_out, preset_request } from '../layout.ts';
-import { OgygiaError } from '../messages.ts';
+import { OgygiaError, warn } from '../messages.ts';
 import { pixels } from './encoder.ts';
 import {
 	BUILT_DIR,
@@ -63,7 +63,14 @@ import {
 	type ParsedRecipe,
 	type Recipe
 } from '../recipe.ts';
-import { build_handoff, BUILD_ENV, type BuildHandoff } from '../handoff.ts';
+import {
+	build_handoff,
+	leave_handoff,
+	type BuildHandoff,
+	type EndedRun,
+	type OpenRun,
+	type Served
+} from '../handoff.ts';
 import { entry_for } from '../remote-hosts.ts';
 import { source_id } from '../source-id.ts';
 import { built_channel, FileStore, open_build_store, origin_of } from '../store.ts';
@@ -90,52 +97,102 @@ function remove_old_runs(runs: string): void {
 	}
 }
 
-/**
- * The handoff of this process's build or dev server, in the environment of the process and every
- * worker it starts: the store's folder and, for a build, the notes file of its prerender and its
- * mark (a random host: no page names it by chance). A build
- * keeps the one it started until its end removes the notes' folder (Kit and its plugins resolve the
- * config more than once in one build); a dev server or a preview takes any there is, or starts one
- * with no notes. Given Kit's build `output` (by the build's start, never by a config that Kit's
- * workers resolve for themselves), this thread starts each file the prerender notes as the note
- * comes, from the original in that output: one thread makes the build's files.
- */
-export async function handoff_for(
-	build: boolean,
-	root: string = process.cwd(),
-	output: string | null = null,
-	avif_effort: number = DEFAULT_AVIF_EFFORT
-): Promise<BuildHandoff> {
-	const open = build_handoff();
-	if (open && (!build || open.late || (open.minted && fs.existsSync(path.dirname(open.minted))))) {
-		const rooted = open.root === root ? open : { ...open, root };
-		if (rooted !== open) process.env[BUILD_ENV] = JSON.stringify(rooted);
-		if (build && output !== null && !rooted.late) BuildMakes.of(rooted, output);
-		return rooted;
-	}
-	const cache = new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), 'og-img-'));
-	let minted = '';
-	let mark = '';
-	if (build) {
-		remove_old_runs(path.join(cache, 'runs'));
-		const id = random.uuid();
-		const run = path.join(cache, 'runs', id);
-		fs.mkdirSync(run, { recursive: true });
-		minted = path.join(run, 'minted.txt');
-		mark = `//${id.replaceAll('-', '').slice(0, 16)}.ogygia.invalid`;
-	}
-	const handoff: BuildHandoff = {
-		store: open_build_store(path.join(cache, 'files'), (await pixels()).VIPS_VERSION, avif_effort),
-		minted,
-		mark,
-		written: '',
+function cache_dir(): string {
+	return new BuildCache('image').dir() ?? fs.mkdtempSync(path.join(os.tmpdir(), 'og-img-'));
+}
+
+function new_run(cache: string, id: string): string {
+	remove_old_runs(path.join(cache, 'runs'));
+	const run = path.join(cache, 'runs', id);
+	fs.mkdirSync(run, { recursive: true });
+	return path.join(run, 'minted.txt');
+}
+
+async function served(cache: string, root: string, avif_effort: number): Promise<Served> {
+	const { VIPS_VERSION } = await pixels();
+	return {
+		kind: 'served',
+		store: open_build_store(path.join(cache, 'files'), VIPS_VERSION, avif_effort),
 		root,
 		avif_effort,
 		remote: path.join(cache, 'remote')
 	};
-	process.env[BUILD_ENV] = JSON.stringify(handoff);
-	if (build && output !== null) BuildMakes.of(handoff, output);
-	return handoff;
+}
+
+async function opened(cache: string, root: string, avif_effort: number): Promise<OpenRun> {
+	const handed = await served(cache, root, avif_effort);
+	const id = random.uuid();
+	const mark = `//${id.replaceAll('-', '').slice(0, 16)}.ogygia.invalid`;
+	return { ...handed, kind: 'open', minted: new_run(cache, id), mark };
+}
+
+function live_run(held: BuildHandoff | null): OpenRun | null {
+	return held?.kind === 'open' && fs.existsSync(path.dirname(held.minted)) ? held : null;
+}
+
+function rooted<T extends BuildHandoff>(held: T, root: string): T {
+	if (held.root === root) return held;
+	const at = { ...held, root };
+	leave_handoff(at);
+	return at;
+}
+
+/**
+ * The handoff of this process's build or dev server, in the environment of the process and every
+ * worker it starts: the store's folder and, for a build, the notes file of its prerender and its
+ * mark (a random host: no page names it by chance). A build keeps the one it started until its end
+ * (Kit and its plugins resolve the config more than once in one build), and the ended one after:
+ * only a server leg's start ({@link start_run}) starts another, so what runs after the end (an
+ * adapter) finds no live mark. A dev server or a preview takes any there is, or starts one with no
+ * notes.
+ */
+export async function handoff_for(
+	build: boolean,
+	root: string = process.cwd(),
+	avif_effort: number = DEFAULT_AVIF_EFFORT
+): Promise<BuildHandoff> {
+	const held = build_handoff();
+	const ended = held?.kind === 'ended' && (held.late || held.root === root);
+	if (held && (!build || ended || live_run(held))) return rooted(held, root);
+	const started = await (build ? opened : served)(cache_dir(), root, avif_effort);
+	leave_handoff(started);
+	return started;
+}
+
+/**
+ * The run of a server leg that starts: the one the config's resolve started, or a new one. `output`
+ * is Kit's build output: this thread starts each file the prerender notes as the note comes, from the
+ * original in that output (one thread makes the build's files; Kit's workers resolve the config too,
+ * and start none).
+ */
+export async function start_run(
+	root: string,
+	output: string,
+	avif_effort: number = DEFAULT_AVIF_EFFORT
+): Promise<OpenRun> {
+	const live = live_run(build_handoff());
+	const run = live ? rooted(live, root) : await opened(cache_dir(), root, avif_effort);
+	if (!live) leave_handoff(run);
+	BuildMakes.of(run, output);
+	return run;
+}
+
+/** A build that failed is over: its `run` makes no more files ahead, and the environment, if it holds
+ *  that run, holds none, so the next server leg starts one of its own. */
+export function drop_run(run: OpenRun): void {
+	BuildMakes.close(run);
+	const held = build_handoff();
+	if (held?.kind !== 'open' || held.minted !== run.minted) return;
+	const { store, root, avif_effort, remote } = held;
+	leave_handoff({ kind: 'served', store, root, avif_effort, remote });
+}
+
+/** The run of a server leg whose end is late (a Kit 3 watch rebuild), from the handoff its plugin
+ *  holds, in no environment and with no folder: its prerender comes after its end, so nothing notes a
+ *  file or needs a mark before, and an adapter that still runs keeps the handoff the last end left. */
+export function late_run({ store, root, avif_effort, remote }: BuildHandoff): OpenRun {
+	const minted = path.join(cache_dir(), 'runs', random.uuid(), 'minted.txt');
+	return { kind: 'open', store, root, avif_effort, remote, minted, mark: '' };
 }
 
 /** One source a module warmed: its descriptor (no `src`: a built file is named by its recipe), its
@@ -212,7 +269,7 @@ class BuildMakes {
 			in_turn(this.#encodes, () => made(this.#store, key, recipe, original, this.#avif_effort))
 	});
 
-	private constructor(handoff: BuildHandoff, output: string) {
+	private constructor(handoff: OpenRun, output: string) {
 		this.#minted = handoff.minted;
 		this.#store = FileStore.shared(handoff.store);
 		this.#avif_effort = handoff.avif_effort;
@@ -232,13 +289,17 @@ class BuildMakes {
 		this.#scope.defer(() => channel.close());
 	}
 
-	static of(handoff: BuildHandoff, output: string): BuildMakes {
+	static of(handoff: OpenRun, output: string): BuildMakes {
 		let makes = BuildMakes.#open.get(handoff.minted);
 		if (!makes) {
 			makes = new BuildMakes(handoff, output);
 			BuildMakes.#open.set(handoff.minted, makes);
 		}
 		return makes;
+	}
+
+	static close(handoff: OpenRun): void {
+		BuildMakes.#open.get(handoff.minted)?.close();
 	}
 
 	async make(
@@ -345,7 +406,7 @@ interface Job {
 }
 
 function jobs_of(
-	handoff: BuildHandoff,
+	handoff: OpenRun,
 	cfg: RenderConfig,
 	warmed: Iterable<WarmSource>,
 	output: string
@@ -511,48 +572,68 @@ function unmark(
 	}
 }
 
+const MARK_RE = /^\/\/[0-9a-f]{16}\.ogygia\.invalid$/;
+
+function* files_of(dir: string): Generator<string> {
+	for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+		const at = path.join(dir, entry.name);
+		if (entry.isDirectory()) yield* files_of(at);
+		else if (entry.isFile()) yield at;
+	}
+}
+
+/** Deletes every regular file of `output`'s prerendered folder that holds `mark` (one run's own),
+ *  and follows no link: not the folder itself, nor one in it. It comes as a build fails, whose own
+ *  error must stay the one said: if a file cannot be deleted, it warns and stops there. */
+export function remove_marked(output: string, mark: string): void {
+	const dir = path.join(output, 'prerendered');
+	const label = Buffer.from(mark.slice(2));
+	try {
+		if (!MARK_RE.test(mark) || !fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
+		for (const file of files_of(dir))
+			if (fs.readFileSync(file).indexOf(label) !== -1) fs.rmSync(file);
+	} catch (error) {
+		warn('image_pages_left', { reason: (error as Error).message });
+	}
+}
+
 /** The server build's end: write every file the build makes (`warmed`, and the prerender's notes)
- *  under `<output>/client/<appDir>/`, then point every prerendered page at them, and hand the
- *  process (and what it starts after: an adapter's SPA fallback render) a handoff that says so, with
- *  no notes and no mark. `output` is Kit's build output. Gives back the handoff's `renamed`. `last` is
- *  the last build's `renamed` when this build's prerender comes after (a Kit 3 watch rebuild): the
- *  handoff keeps it, so the prerender finds the last build's files, and says it is late, until
- *  {@link rebuild_over}. */
+ *  under `<output>/client/<appDir>/`, then point every prerendered page at them. Whether it fails or
+ *  not, the process (and what it starts after: an adapter's SPA fallback render) is handed a handoff
+ *  that says it ended, with no notes and no mark. `output` is Kit's build output. Each name is added
+ *  to `renamed` once its file is written, and the handoff gives them all. `late`: this build's
+ *  prerender comes after (a Kit 3 watch rebuild), so the handoff says it is late, and the prerender
+ *  finds the files the build has made by `renamed`. */
 export async function write_built(
-	handoff: BuildHandoff,
+	handoff: OpenRun,
 	cfg: RenderConfig,
 	warmed: Iterable<WarmSource>,
 	output: string,
 	fetch_remote: FetchRemote = no_remote,
 	draw_card: DrawCard = no_card,
-	last: Readonly<Record<string, string>> | null = null
-): Promise<Readonly<Record<string, string>>> {
-	if (!handoff.minted) return last ?? {};
+	renamed: Map<string, string> = new Map(),
+	late = false
+): Promise<void> {
+	if (!handoff.minted) return;
 	const makes = BuildMakes.of(handoff, output);
 	const client = path.join(output, 'client', cfg.paths.app_dir);
-	const renamed = new Map<string, string>(Object.entries(last ?? {}));
-	let settled: PromiseSettledResult<void>[];
 	try {
 		const jobs = jobs_of(handoff, cfg, warmed, output);
-		settled = await Promise.allSettled(
+		const settled = await Promise.allSettled(
 			[...jobs].map(async ([name, { recipe, source, original, remote, card }]) => {
 				try {
-					if (card !== undefined) {
-						const made = await makes.card(recipe, card, draw_card, fetch_remote);
-						if (made.recipe.id !== recipe.id) renamed.set(recipe.id, made.recipe.id);
-						const file = built_file(made.recipe);
-						await makes.write(path.join(client, ...file.split('/')), made.data);
+					if (card === undefined && remote === undefined) {
+						const data = await makes.make(recipe, original);
+						await makes.write(path.join(client, ...name.split('/')), data);
 						return;
 					}
-					if (remote !== undefined) {
-						const made = await remote_made(makes, recipe, remote, fetch_remote);
-						renamed.set(recipe.id, made.recipe.id);
-						const file = built_file(made.recipe);
-						await makes.write(path.join(client, ...file.split('/')), made.data);
-						return;
-					}
-					const data = await makes.make(recipe, original);
-					await makes.write(path.join(client, ...name.split('/')), data);
+					const made =
+						card !== undefined
+							? await makes.card(recipe, card, draw_card, fetch_remote)
+							: await remote_made(makes, recipe, remote!, fetch_remote);
+					const file = built_file(made.recipe);
+					await makes.write(path.join(client, ...file.split('/')), made.data);
+					if (made.recipe.id !== recipe.id) renamed.set(recipe.id, made.recipe.id);
 				} catch (e) {
 					throw new OgygiaError('image_unsettled', {
 						url: built_url(cfg.paths, recipe),
@@ -562,37 +643,35 @@ export async function write_built(
 				}
 			})
 		);
+		const origin = origin_of(handoff.minted);
+		fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
+		const failures = settled.flatMap((s) => (s.status === 'rejected' ? [s.reason as Error] : []));
+		if (failures.length) {
+			for (const more of failures.slice(1)) console.error(more.message);
+			throw failures[0];
+		}
+		if (handoff.mark || renamed.size)
+			unmark(path.join(output, 'prerendered'), handoff.mark, origin, renamed);
 	} finally {
 		makes.close();
+		leave_handoff(ended_run(handoff, client, renamed, late));
 	}
-	const origin = origin_of(handoff.minted);
-	fs.rmSync(path.dirname(handoff.minted), { recursive: true, force: true });
-	const failures = settled.flatMap((s) => (s.status === 'rejected' ? [s.reason as Error] : []));
-	if (failures.length) {
-		for (const more of failures.slice(1)) console.error(more.message);
-		throw failures[0];
-	}
-	if (handoff.mark || renamed.size)
-		unmark(path.join(output, 'prerendered'), handoff.mark, origin, renamed);
-	const { late: _, ...rest } = handoff;
-	const named = Object.fromEntries(renamed);
-	const done: BuildHandoff = {
-		...rest,
-		minted: '',
-		mark: '',
-		written: client,
-		...(renamed.size ? { renamed: named } : {}),
-		...(last !== null ? { late: true } : {})
-	};
-	process.env[BUILD_ENV] = JSON.stringify(done);
-	return named;
 }
 
-/** A server leg starts, so a Kit 3 watch rebuild before it is over: this build starts a handoff of
- *  its own. */
-export function rebuild_over(): void {
-	const open = build_handoff();
-	if (!open?.late) return;
-	const { late: _, ...rest } = open;
-	process.env[BUILD_ENV] = JSON.stringify(rest);
+function ended_run(
+	{ store, root, avif_effort, remote }: OpenRun,
+	written: string,
+	renamed: ReadonlyMap<string, string>,
+	late: boolean
+): EndedRun {
+	return {
+		kind: 'ended',
+		store,
+		root,
+		avif_effort,
+		remote,
+		written,
+		...(renamed.size ? { renamed: Object.fromEntries(renamed) } : {}),
+		...(late ? { late: true } : {})
+	};
 }
