@@ -25,10 +25,20 @@
 <div
 	class="isle"
 	aria-hidden="true"
-	style="--ratio:{palm.ratio};--crown:{palm.crown.x}% {palm.crown.y}%"
+	style="--ratio:{palm.ratio};--crown:{palm.crown.x}% {palm.crown.y}%;--sea:{palm.sea}%"
 >
 	{#each looks as look (look)}
 		<div class="look {look}">
+			<div class="sea">
+				<img
+					src={url(`ocean-${look}-1440`)}
+					srcset="{url(`ocean-${look}-1440`)} 1440w, {url(`ocean-${look}-2880`)} 2880w"
+					sizes="(max-width: 760px) 1000px, 100vw"
+					alt=""
+					loading="lazy"
+					decoding="async"
+				/>
+			</div>
 			<img
 				class="base"
 				src={url(`island-${look}-1440`)}
@@ -68,6 +78,18 @@
 		inset: 0;
 	}
 	.base {
+		position: relative;
+		display: block;
+		width: 100%;
+		height: 100%;
+	}
+	/* the sea, under the sand and the palm */
+	.sea {
+		position: absolute;
+		inset: var(--sea) 0 0 0;
+		overflow: hidden;
+	}
+	.sea img {
 		display: block;
 		width: 100%;
 		height: 100%;

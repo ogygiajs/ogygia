@@ -61,10 +61,7 @@
 			</p>
 			<h1>ogygia</h1>
 			<p class="tagline">The missing layer for SvelteKit.</p>
-			<p class="lede">
-				Your pages ship as plain HTML. Only the parts you mark get JavaScript, right when they need
-				it. <strong>And you never leave SvelteKit.</strong>
-			</p>
+			<p class="lede">Islands. Server islands. Lakes. Web components. And more.</p>
 			<div class="btns">
 				<a class="btn btn--main" href="/docs/start/overview">Get started →</a>
 				<a class="btn" href="/docs/start/install">Install</a>
@@ -511,6 +508,7 @@
 
 	<SiteFooter meta="ogygia · MIT · named for Calypso's island">
 		{#snippet links()}
+			<span class="credit">Built with ogygia by <a href="https://puruvj.dev">puruvj.dev</a></span>
 			<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
 			<a href="https://www.npmjs.com/package/ogygia" target="_blank" rel="noreferrer">npm</a>
 			<a href="/tests">Tests</a>

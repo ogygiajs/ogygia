@@ -66,21 +66,54 @@ const CROWN: Pt = [276, 70];
 /** A polyline through the points, as path data. */
 const line = (pts: Pt[]) => `M${pts.map(([x, y]) => `${f1(x)} ${f1(y)}`).join('L')}`;
 
-function sea(r: () => number, y0: number, y1: number, tone: string) {
+/**
+ * One swell line from x0 to x1 that wraps: whatever runs past the right edge comes back in at the
+ * left, and its wave has a whole number of periods across the width, so the strip tiles seamlessly
+ * and the page can slide it forever.
+ */
+function swell(
+	x0: number,
+	x1: number,
+	y: number,
+	amp: number,
+	k: number,
+	ph: number,
+	from: number,
+	to: number
+) {
+	const W = x1 - x0;
+	const at = (x: number): Pt => [x, y + Math.sin(((x - x0) / W) * Math.PI * 2 * k + ph) * amp];
+	const run = (a: number, b: number) => {
+		const pts: Pt[] = [];
+		for (let x = a; x < b; x += 6) pts.push(at(x));
+		pts.push(at(b));
+		return line(pts);
+	};
+	if (to <= x1) return [run(from, to)];
+	return [run(from, x1), run(x0, x0 + (to - x1))];
+}
+
+/** A band of sea, from y0 to y1 and x0 to x1, that tiles left to right. */
+function sea(r: () => number, y0: number, y1: number, tone: string, x0 = W0, x1 = W1) {
 	const s: string[] = [];
+	const W = x1 - x0;
 	let y = y0 + 1.2;
 	while (y < y1) {
 		const depth = (y - HZ) / (H - HZ);
 		const w = 0.6 + depth * 1.4;
 		const amp = 0.4 + depth * 2.2;
-		const k = 26 + r() * 30;
+		const k = Math.round(W / (2 * Math.PI * (26 + r() * 30)));
 		const ph = r() * 6.28;
-		let x = W0 - 10 + r() * 30;
-		while (x < W1 + 10) {
-			const x2 = Math.min(W1 + 20, x + 40 + r() * 220);
-			const pts: Pt[] = [];
-			for (let xx = x; xx <= x2; xx += 6) pts.push([xx, y + Math.sin(xx / k + ph) * amp]);
-			s.push(`<path d="${line(pts)}" stroke-width="${f1(w * (0.75 + r() * 0.5))}"/>`);
+		const start = x0 + r() * W;
+		let x = start;
+		while (x < start + W - 20) {
+			const x2 = Math.min(start + W - 3, x + 40 + r() * 220);
+			const wrap = (v: number) => (v >= x1 ? v - W : v);
+			const a = wrap(x);
+			const b = a + (x2 - x);
+			const sw = f1(w * (0.75 + r() * 0.5));
+			for (const d of swell(x0, x1, y, amp, k, ph, a, b))
+				s.push(`<path d="${d}" stroke-width="${sw}"/>`);
 			x = x2 + 3 + r() * 18 * (1 - depth * 0.6);
 		}
 		y += (1.4 + depth * depth * 3.6) * (0.8 + r() * 0.4);
@@ -186,8 +219,11 @@ function frond(r: () => number, tip: Pt, bend: number, lmax: number, tone: strin
 	};
 }
 
-/** The island in layers: the sea, the sand and the trunk in one picture, and each frond on its own
- *  (with where it sits), so the page can sway the fronds. */
+/** Where the sea picture starts, from the top of the island picture: just above the horizon. */
+const SEA_TOP = HZ - 4;
+
+/** The island in layers: the sea on its own (it tiles, so the page can roll it), the sand and the
+ *  trunk in one picture, and each frond on its own (with where it sits), so the page can sway it. */
 function island(tones: Tones) {
 	const r = rng(11);
 	const clips = `<defs><clipPath id="c-lit"><rect x="0" y="0" width="276" height="300"/></clipPath><clipPath id="c-shade"><rect x="276" y="0" width="200" height="300"/></clipPath></defs>`;
@@ -197,7 +233,8 @@ function island(tones: Tones) {
 		sea(r, HZ + 100, H + 4, 'deep')
 	];
 	const sand = mound(r);
-	const base = svg([W0, 0, W1 - W0, H], tones, `${clips}${water.join('')}${sand}${trunk(r)}`);
+	const ocean = svg([W0, SEA_TOP, W1 - W0, H - SEA_TOP], tones, water.join(''));
+	const base = svg([W0, 0, W1 - W0, H], tones, `${clips}${sand}${trunk(r)}`);
 	const fronds: [Pt, number, number, string][] = [
 		[[186, 128], 30, 17, 'leafb'],
 		[[360, 140], 32, 17, 'leafb'],
@@ -212,7 +249,7 @@ function island(tones: Tones) {
 		const f = frond(r, tip, b, l, t);
 		return { source: svg(f.view, tones, f.body), view: f.view };
 	});
-	return { base, leaves };
+	return { ocean, base, leaves };
 }
 
 // ---------------------------------------------------------------- kelp and the reef
@@ -245,19 +282,22 @@ function kelp(r: () => number, x0: number, y0: number, h: number, sway: number, 
 function waves(tones: Tones) {
 	const r = rng(29);
 	const s: string[] = [];
+	const W = 1600;
 	for (let y = 3; y < 62; y += 3 + r() * 1.6) {
-		const k = 30 + r() * 30;
+		const k = Math.round(W / (2 * Math.PI * (30 + r() * 30)));
 		const ph = r() * 6.28;
 		const amp = 0.8 + r() * 1.2;
-		for (let x = -10 + r() * 30; x < 1610;) {
-			const x2 = Math.min(1620, x + 60 + r() * 300);
-			const pts: Pt[] = [];
-			for (let xx = x; xx <= x2; xx += 6) pts.push([xx, y + Math.sin(xx / k + ph) * amp]);
-			s.push(`<path d="${line(pts)}" stroke-width="${f1(0.9 + r() * 0.8)}"/>`);
+		const start = r() * W;
+		for (let x = start; x < start + W - 20;) {
+			const x2 = Math.min(start + W - 4, x + 60 + r() * 300);
+			const a = x >= W ? x - W : x;
+			const sw = f1(0.9 + r() * 0.8);
+			for (const d of swell(0, W, y, amp, k, ph, a, a + (x2 - x)))
+				s.push(`<path d="${d}" stroke-width="${sw}"/>`);
 			x = x2 + 4 + r() * 16;
 		}
 	}
-	return svg([0, 0, 1600, 64], tones, group('sea', s.join('')));
+	return svg([0, 0, W, 64], tones, group('sea', s.join('')));
 }
 
 /** A clump of kelp: four swaying strands, for the page to tuck beside its boxes. */
@@ -442,8 +482,9 @@ const pct = (n: number) => +(n * 100).toFixed(3);
 const palm: { left: number; top: number; width: number; height: number; ox: number; oy: number }[] =
 	[];
 for (const look of ['light', 'dark'] as const) {
-	const { base, leaves } = island(ISLAND[look]);
+	const { ocean, base, leaves } = island(ISLAND[look]);
 	await bake(`island-${look}`, base, [1440, 2880]);
+	await bake(`ocean-${look}`, ocean, [1440, 2880]);
 	for (const [i, leaf] of leaves.entries()) {
 		const [x, y, w, h] = leaf.view;
 		await bake(`frond-${i}-${look}`, leaf.source, [Math.round(w * (2880 / (W1 - W0)))]);
@@ -461,6 +502,7 @@ for (const look of ['light', 'dark'] as const) {
 const layout = {
 	ratio: +((W1 - W0) / H).toFixed(4),
 	crown: { x: pct((CROWN[0] - W0) / (W1 - W0)), y: pct(CROWN[1] / H) },
+	sea: pct(SEA_TOP / H),
 	fronds: palm
 };
 await writeFile(new URL('palm.json', out_dir), `${JSON.stringify(layout, null, '\t')}\n`);

@@ -246,6 +246,11 @@
 	grid-row: 1;
 	min-width: 0;
 }
+/* the demo sits on the next line and reaches back up only into its text box's empty foot, so a
+   text box that grows taller (a narrow window, longer words) is never covered */
+.sea-home .row > :last-child {
+	grid-row: 2;
+}
 /* the four placements, in turn: the text box, then its demo, lower and overlapping */
 .sea-home .r1 .box {
 	grid-column: 1 / 6;
@@ -275,7 +280,7 @@
 	position: relative;
 	z-index: 1;
 	align-self: start;
-	padding: 0 var(--pad) 60px;
+	padding: 0 var(--pad) 130px;
 	border: 1px solid var(--rule);
 	background: var(--paper);
 }
@@ -309,7 +314,7 @@
 .sea-home .row > :last-child {
 	position: relative;
 	z-index: 2;
-	margin-top: 190px;
+	margin-top: -80px;
 	border: 1px solid var(--rule);
 	background: var(--paper);
 	box-shadow: 10px 10px 0 var(--g-soft);
@@ -607,6 +612,9 @@
 		margin-top: 16px;
 		box-shadow: 6px 6px 0 var(--g-soft);
 	}
+	.sea-home .box {
+		padding-bottom: 40px;
+	}
 	.sea-home .box :is(h2, h3) {
 		margin-left: 0;
 	}
@@ -641,4 +649,12 @@
 	.sea-home .turn-line {
 		padding: 14px 18px;
 	}
+}
+.sea-home .credit {
+	font: 0.8125rem/1 var(--font-body);
+	color: var(--ink-3);
+}
+.sea-home .credit a {
+	text-decoration: underline;
+	text-underline-offset: 0.25em;
 }

@@ -15,24 +15,28 @@
 <div class="waves {cls}" aria-hidden="true">
 	{#each { length: rows }, i (i)}
 		<div class="strip" class:flip={i % 2 === 1}>
-			<img
-				class="light"
-				src={light1440}
-				srcset="{light1440} 1440w, {light2880} 2880w"
-				sizes="100vw"
-				alt=""
-				loading="lazy"
-				decoding="async"
-			/>
-			<img
-				class="dark"
-				src={dark1440}
-				srcset="{dark1440} 1440w, {dark2880} 2880w"
-				sizes="100vw"
-				alt=""
-				loading="lazy"
-				decoding="async"
-			/>
+			<div class="tiles">
+				{#each [0, 1, 2] as copy (copy)}
+					<img
+						class="light"
+						src={light1440}
+						srcset="{light1440} 1440w, {light2880} 2880w"
+						sizes="100vw"
+						alt=""
+						loading="lazy"
+						decoding="async"
+					/>
+					<img
+						class="dark"
+						src={dark1440}
+						srcset="{dark1440} 1440w, {dark2880} 2880w"
+						sizes="100vw"
+						alt=""
+						loading="lazy"
+						decoding="async"
+					/>
+				{/each}
+			</div>
 		</div>
 	{/each}
 </div>
@@ -51,11 +55,22 @@
 	.flip {
 		scale: -1 1;
 	}
+	/* each strip is the tile at its own shape, repeated: it wraps, so the copies join without a seam,
+	   and three of them cover a wide screen */
+	.strip {
+		overflow: hidden;
+	}
+	.tiles {
+		display: flex;
+		width: max-content;
+		height: 100%;
+	}
 	img {
 		display: block;
-		width: 100%;
+		flex: none;
+		width: auto;
 		height: 100%;
-		object-fit: cover;
+		aspect-ratio: 25;
 	}
 	.light {
 		display: none;
