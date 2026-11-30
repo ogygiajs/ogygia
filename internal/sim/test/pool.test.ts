@@ -3,6 +3,7 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Pool, worker_args, type RunResult } from '../src/cli.ts';
+import { died_line, idle_death } from '../src/watchdog.ts';
 
 describe('a worker of the pool', () => {
 	it('gets every option of the batch (a list of the options the pool knew of left out `--paths`, `--name` and `--peers`: a batch’s workers never went to the pages it named, and a federated batch ran its app alone)', () => {
@@ -76,6 +77,19 @@ describe('the pool', () => {
 		expect(p.reruns).toEqual([2]);
 	});
 
+	it('takes no answer from a worker after its exit (its seed already went to a fresh worker)', async () => {
+		const { pool: p, made } = pool(1);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const first = run(p, 1);
+		made[0].answer();
+		await first;
+		const second = run(p, 2);
+		made[0].die(null, 'SIGKILL');
+		expect(() => made[0].answer()).not.toThrow();
+		made[1].answer();
+		expect(await second).toEqual({ result: { seed: 2 }, worker: 2 });
+	});
+
 	it('gives a rerun a new worker even while a used one is idle', async () => {
 		const { pool: p, made } = pool(2);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -102,23 +116,25 @@ describe('the pool', () => {
 		made[0].answer();
 		await first;
 		const second = run(p, 2);
-		made[0].die(1, null, 'TypeError: boom is not a function\n');
+		made[0].die(1, null, `${died_line(new TypeError('boom is not a function'))}\n`);
 		const { result } = await second;
 		expect(result.broken[0].detail.split('\n')[0]).toBe(
-			'its worker exited (1): TypeError: boom is not a function; it last said:'
+			'its worker threw TypeError: boom is not a function; it last said:'
 		);
 		expect(made).toHaveLength(1);
 		expect(p.reruns).toEqual([]);
 	});
 
-	it('says on stderr when an idle worker exits, and gives the next seed a new worker', async () => {
+	it('files a worker that dies between runs as a finding, with the seeds it ran, and gives the next seed a new worker', async () => {
 		const { pool: p, made } = pool(1);
-		const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const first = run(p, 1);
 		made[0].answer();
 		await first;
-		made[0].die(1, null);
-		expect(said).toHaveBeenCalledWith('[sim] worker 1 exited (1) between runs');
+		const said = `${died_line(new TypeError('late timer'))}\n`;
+		made[0].die(1, null, said);
+		expect(p.died_between).toEqual([
+			{ seed: 1, detail: idle_death({ code: 1, signal: null, said, seeds: [1] }) }
+		]);
 		const second = run(p, 2);
 		expect(made[0].sent).toHaveLength(1);
 		expect(made[1].sent.map((j) => j.seed)).toEqual([2]);
@@ -133,8 +149,10 @@ describe('the pool', () => {
 		made[0].answer(60, 100);
 		await first;
 		expect(made[0].killed).toBe(true);
+		expect(p.retired).toBe(1);
 		made[0].die(null, 'SIGTERM');
 		expect(said).not.toHaveBeenCalled();
+		expect(p.died_between).toEqual([]);
 		const second = run(p, 2);
 		expect(made[1].sent.map((j) => j.seed)).toEqual([2]);
 		made[1].answer();

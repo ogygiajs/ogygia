@@ -11,8 +11,10 @@ import {
 	FoundBranches,
 	filing_error_line,
 	free_branch,
+	issue_body,
 	issue_for,
 	quality_line,
+	seeded_test,
 	redact,
 	seen,
 	signature,
@@ -20,7 +22,7 @@ import {
 	waiting_runs
 } from '../src/ci.ts';
 import { hung_head } from '../src/cli.ts';
-import { reruns_finding, worker_death } from '../src/watchdog.ts';
+import { died_line, idle_death, reruns_finding } from '../src/watchdog.ts';
 import { describe as describe_action, type Action } from '../src/workload.ts';
 
 const OUT = JSON.stringify({ findings: [], steps_per_second: 10, replay_leaks: [] });
@@ -128,6 +130,38 @@ describe('a found branch', () => {
 	});
 });
 
+describe('a filed finding', () => {
+	it('of workers rerun in fresh ones is an issue with no seeded test (a property of the batch: no one seed’s test could ever go red), its count and seeds in the body', () => {
+		const heap = reruns_finding([11, 12, 13, 14])!;
+		const f = { ...heap, steps: 40, faults: [], actions: [], trace_tail: [] };
+		expect(seeded_test(f)).toBe(false);
+		const body = issue_body(f, 'abc', [f], null);
+		expect(body).toContain('workers ran out of memory 4 times in one batch');
+		expect(body).toContain('seeds: 11, 12, 13, 14');
+		expect(body).not.toContain('Failing test');
+		expect(body).not.toContain('Replay:');
+		expect(body).toContain('dst-signature: abc');
+	});
+
+	it('of one seed carries its seeded test and its replay', () => {
+		const f = {
+			seed: 7,
+			steps: 40,
+			oracle: 'uncaught',
+			detail: 'TypeError: x',
+			faults: [],
+			actions: ['tab 0: click link #1'],
+			trace_tail: []
+		};
+		expect(seeded_test(f)).toBe(true);
+		const body = issue_body(f, 'abc', [f], 'sim/found-abc');
+		expect(body).toContain(
+			'Failing test: `internal/sim/test/found/abc.test.ts` on branch `sim/found-abc`.'
+		);
+		expect(body).toContain('Replay: `pnpm -C internal/sim sim --seed 7 --steps 40`');
+	});
+});
+
 describe("a finding's signature", () => {
 	it('of a dead worker is how it died, not what it last said (a server log line that changed from run to run made each death its own issue: #2196, #2197, #2198, #2242, #2245, #2248 were all #2195)', () => {
 		const died = (said: string) => ({
@@ -157,52 +191,39 @@ describe("a finding's signature", () => {
 		).not.toBe(base);
 	});
 
-	it('of a dead worker keeps the error it died of: two unrelated crashes are two issues, one crash seen twice is one', () => {
-		const threw = (noise: string, error: string, at: string) =>
-			worker_death({
-				runs: 0,
-				code: 1,
-				signal: null,
-				said: [noise, `${at}:12`, error, `    at tick (${at}:12:3)`, '', 'Node.js v26.4.0'].join(
-					'\n'
-				)
+	it('of a dead worker is the line it wrote as it died: two unrelated crashes are two issues, one crash seen twice is one, whatever the server logged and handled', () => {
+		const threw = (logged: string, error: Error) =>
+			signature({
+				oracle: 'crash',
+				detail: idle_death({
+					code: 1,
+					signal: null,
+					said: `${logged}\n${died_line(error)}\n`,
+					seeds: [1, 2]
+				})
 			});
-		const detail = (d: ReturnType<typeof worker_death>) => (d.again ? '' : d.detail);
-		const one = signature({
-			oracle: 'crash',
-			detail: detail(
-				threw(
-					'[404] GET /static',
-					'TypeError: boom is not a function',
-					'file:///opt/app/.svelte-kit/sim/11-2-v1-server-0/server/index.js'
-				)
-			)
-		});
-		const again = signature({
-			oracle: 'crash',
-			detail: detail(
-				threw(
-					'[ogygia] https://ogygiajs.dev/e/secret_missing\nError: upstream exploded',
-					'TypeError: boom is not a function',
-					'file:///opt/app/.svelte-kit/sim/98-7-v1-server-1/server/index.js'
-				)
-			)
-		});
-		const other = signature({
-			oracle: 'crash',
-			detail: detail(
-				threw(
-					'[404] GET /static',
-					'RangeError: Maximum call stack size exceeded',
-					'file:///opt/app/.svelte-kit/sim/11-2-v1-server-0/server/index.js'
-				)
-			)
-		});
+		const one = threw(
+			'[404] GET /static',
+			new Error("ENOENT: no such file, open '/opt/app/.svelte-kit/sim/11-2-v1-server-0/x.js'")
+		);
+		const again = threw(
+			'[500] GET /error-kit/boom\nError: upstream exploded',
+			new Error("ENOENT: no such file, open '/opt/app/.svelte-kit/sim/98-7-v1-server-1/x.js'")
+		);
+		const other = threw('[404] GET /static', new RangeError('Maximum call stack size exceeded'));
 		expect(again).toBe(one);
 		expect(other).not.toBe(one);
+		const killed = (logged: string) =>
+			signature({
+				oracle: 'crash',
+				detail: idle_death({ code: null, signal: 'SIGKILL', said: logged, seeds: [7] })
+			});
+		expect(killed('[500] GET /error-kit/boom\nError: upstream exploded')).toBe(
+			killed('[404] GET /static')
+		);
 	});
 
-	it('of workers that ran out of heap and passed in fresh ones is one, whatever the count and seeds', () => {
+	it('of workers that ran out of memory and were rerun in fresh ones is one, whatever the count and seeds', () => {
 		const a = reruns_finding([1, 2, 3, 4]);
 		const b = reruns_finding([900, 901, 902, 903, 904, 905, 906]);
 		expect(a).not.toBeNull();
