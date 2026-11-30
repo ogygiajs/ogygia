@@ -163,6 +163,51 @@ answers 404 before any hook (and fails the prerender); a `//` URL is never follo
 `resolve` keeps it as is, `is_root_relative` is false). An absolute `paths.assets` URL is not
 followed either, so it carries no mark.
 
+The run's folder (`node_modules/.ogygia/image/runs/<id>/`; with no cache,
+`<tmp>/ogygia-image-<uid>/runs/<id>/`, under the folder a live server's store uses, checked the
+same way: this user's, owner-only, not a link) is deleted at the build's end. Its path comes from
+the environment, which any process inherits, so the end trusts no folder by its name. It deletes
+the run only if the path is absolute and normal, names a real folder (not a link) in a `runs`
+folder that is not named through a link, and that `runs` folder, its parent's links resolved, is
+one of: the image cache's now, this user's own temporary one (while it is this user's alone), or
+the one this process opened its last run in (in memory, never from the environment, set anew at
+each run's opening: a cache that moved after the run opened keeps it trusted; with no cache, the
+temporary folder the run opened in, this user's own one or, when that is not this user's alone,
+the build's own new one, is trusted only while it is still this user's alone, checked again at the
+end). The trusted `runs` folder must not be a link, and the run must hold neither the working
+folder nor the app. The end deletes the run by the trusted folder's own path, never the path it
+was handed, so a link in that path cannot steer the delete; what is left is a swap of `runs` or
+the run for a link between the check and the delete, in the image cache and in either temporary
+folder alike, which anyone who can write in the trusted `runs` folder or rename a folder above it
+can make, as can anyone who can write in a temporary folder (`TMPDIR`) that is world-writable
+without the sticky bit.
+
+The store's folder and the remote images' folder come from the same environment, and a store
+deletes (files unused for a month, the oldest past its size, writes half done) and both are
+written. A build, a dev server and a maker take either only when it is absolute, normal, and, its
+links resolved, inside a folder the image code owns: one this process vouched for (the image
+cache, a temporary folder its own build made), kept in the threads' own data
+(`setEnvironmentData`), which Kit's prerender worker inherits and no other process can set;
+this user's own temporary folder while it is this user's alone; or the image cache a build run
+from the working folder keeps (`node_modules/.ogygia/image`, when it is there; nothing is made), so
+a separate process the build starts in the app (a test runner's fork, a script) finds the app's own
+cache by where it is, never by the path it inherits. Any other is refused
+(`image_folder_refused`) and the process uses its own: the build's own store and remote folder,
+or a maker's live store. The same swap is left: a folder inside a trusted one swapped for a link
+after the check.
+
+The notes file (`minted`, with `origin.txt` beside it) comes from the same environment, and a
+prerender appends to it and makes its folder. A build, a dev server and Kit's prerender take it
+only when it is absolute, normal, and in a run folder right under the `runs` folder of one of
+those owned folders, that `runs` folder matched by its real path, the run folder not a link, the
+file, if there, a plain file. Any other is refused (`image_run_refused`) and nothing is noted or
+made there: a build or dev server drops it from the environment it hands on (a build then opens a
+run of its own), and a prerender handed it names its images by the endpoint's signed URLs.
+Any other is kept, said (`image_run_kept`), and the build goes on; a delete that fails is said
+the same way: a cleanup fails no build, and the build's own error, if any, stays the one thrown. A
+run left behind is swept a day later by the next build; a live server's tidy of the shared folder
+leaves `runs` alone. A run whose end is late (a Kit 3 watch rebuild) makes no folder.
+
 ONE writer, the server build's `writeBundle` (`order: 'post'`: after Kit's, which runs the client
 build and the prerender; before the adapter, in `closeBundle`), makes every file the build owns:
 the warmed sources the server build read, and every noted recipe. Each goes to

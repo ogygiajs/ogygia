@@ -483,6 +483,55 @@ export const IMAGE_WARNINGS = {
 			build again.
 		`
 	},
+	image_run_kept: {
+		text: (a: { folder: string; reason: string }): string =>
+			`the build did not delete the folder ${a.folder} it was handed for its notes: ${a.reason}`,
+		details: (): string => prose`
+			A build notes the images its prerendered pages name in a folder of its own, under the image
+			cache (\`node_modules/.ogygia/image/runs/\`), or with no cache under your own folder in the
+			system's temporary folder (\`ogygia-image-<uid>/runs/\`), and deletes that folder at its
+			end. The build finds the folder in the environment variable \`__OGYGIA_IMAGE_BUILD\`, which
+			a process inherits from the one that started it. If the reason says the folder is not one
+			of those runs, or that a link is in its way, the build deleted nothing and went on: a
+			process that started this build set the variable, it is left over, or the runs folder is a
+			link or is not yours alone. Unset \`__OGYGIA_IMAGE_BUILD\` before you build, and make sure
+			the runs folder is a real folder only you can open. If the delete itself failed (a
+			permission, a file in use), the build went on too, and its own error, if any, is the one it
+			threw. A run folder a build leaves behind is removed a day later by the next build.
+		`
+	},
+	image_run_refused: {
+		text: (a: { file: string }): string =>
+			`the build was handed the file ${a.file || '(none)'} to note its prerendered images in, which is not in a runs folder the image code owns: it notes nothing there and makes no folder for it, and its images are made without it.`,
+		details: (): string => prose`
+			A build notes the images its prerendered pages name in a run folder of its own, under the
+			image cache (\`node_modules/.ogygia/image/runs/\`), or with no cache under a temporary folder
+			it owns (\`ogygia-image-<uid>/runs/\`, or one it made), and hands that file to the processes it
+			starts in the environment variable \`__OGYGIA_IMAGE_BUILD\`, which a process inherits from the
+			one that started it. A build, a dev server and Kit's prerender take the file from that
+			variable only when it is in a folder right under one of those runs folders, its links
+			resolved and no link in the run's own place. This one was not: a process that started this
+			build set the variable, or it is left over. A build started a run of its own and went on; a
+			prerender that was handed it named its images by the image endpoint's own URLs instead.
+			Unset \`__OGYGIA_IMAGE_BUILD\` before you build.
+		`
+	},
+	image_folder_refused: {
+		text: (a: { folder: string; kind: 'store' | 'remote' }): string =>
+			`the build was handed the image ${a.kind} folder ${a.folder || '(none)'}, which is not inside a folder the image code owns: it uses its own instead, and keeps, writes and deletes nothing there.`,
+		details: (): string => prose`
+			A build keeps the files it makes (its store) and the remote images it fetches in the image
+			cache (\`node_modules/.ogygia/image/\`), or with no cache in a temporary folder of its own,
+			and hands both folders to the processes it starts in the environment variable
+			\`__OGYGIA_IMAGE_BUILD\`, which a process inherits from the one that started it. A store
+			deletes its files unused for a month and its oldest past its size, so a build takes a folder
+			from that variable only when it is inside the image cache, a temporary folder this build
+			made, or your own folder in the system's temporary folder (\`ogygia-image-<uid>/\`) while it
+			is yours alone, its links resolved. This one was not: a process that started this build set
+			the variable, or it is left over. The build used its own folder and went on. Unset
+			\`__OGYGIA_IMAGE_BUILD\` before you build.
+		`
+	},
 	image_remote_stale: {
 		text: (a: { where: string; url: string; reason: string }): string =>
 			`${a.where}: the build could not ask for the image ${a.url} again (${a.reason}): it uses the copy it fetched before, which may be out of date.`,

@@ -3,19 +3,34 @@
 // build. The URL carries the build's mark, so Kit's crawler does not ask for a file that is not
 // there yet, and each recipe is noted for the build's end to make.
 import fs from 'node:fs';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import { startPlugin } from '@ogygia/core/plugin/testing';
+import { remove_dir } from './remove-dir.ts';
 
-const run = vi.hoisted(() => {
-	const dir = `${process.env.TMPDIR ?? '/tmp'}/og-image-prerender-test-${process.pid}-${Date.now()}`;
+const run = await vi.hoisted(async () => {
+	const { default: fs } = await import('node:fs');
+	const { default: os } = await import('node:os');
+	const { default: path } = await import('node:path');
+	const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'og-image-prerender-'));
+	const was = process.env.TMPDIR;
+	process.env.TMPDIR = tmp;
+	const own = path.join(tmp, `ogygia-image-${process.getuid?.() ?? 'user'}`);
+	fs.mkdirSync(own, { mode: 0o700 });
 	const handoff = {
-		store: `${dir}/store`,
-		minted: `${dir}/run/minted.txt`,
+		store: path.join(own, 'store'),
+		minted: path.join(own, 'runs', 'a-run', 'minted.txt'),
 		mark: '//a1b2c3d4e5f6.ogygia.invalid',
-		root: dir
+		root: tmp
 	};
 	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify(handoff);
-	return handoff;
+	return { ...handoff, tmp, was };
+});
+
+afterAll(() => {
+	delete process.env.__OGYGIA_IMAGE_BUILD;
+	if (run.was === undefined) delete process.env.TMPDIR;
+	else process.env.TMPDIR = run.was;
+	remove_dir(run.tmp);
 });
 
 vi.mock('virtual:ogygia-image/sources', () => ({

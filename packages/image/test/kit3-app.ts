@@ -68,6 +68,9 @@ export function build_env(): NodeJS.ProcessEnv {
 	return env;
 }
 
+/** What a build says when its end kept its run's folder: no fixture build may. */
+export const RUN_KEPT = '/e/image_run_kept';
+
 const LOUD_RE =
 	/\/e\/image_|Prerendering failed|Build failed|\[(?:PLUGIN|PARSE|UNRESOLVED)_[A-Z_]*ERROR\]|the first build failed:/;
 
@@ -124,11 +127,15 @@ export class Kit3Watch {
 		return this.log.split(Kit3Watch.ADAPTED).length - 1;
 	}
 
+	/** Stops the watch. Throws if any build of it kept its run's folder ({@link RUN_KEPT}). */
 	async stop(): Promise<void> {
-		if (this.#child.exitCode !== null || this.#child.signalCode !== null) return;
-		const exited = new Promise<void>((resolve) => this.#child.once('exit', () => resolve()));
-		this.#child.kill();
-		await exited;
+		if (this.#child.exitCode === null && this.#child.signalCode === null) {
+			const exited = new Promise<void>((resolve) => this.#child.once('exit', () => resolve()));
+			this.#child.kill();
+			await exited;
+		}
+		if (this.log.includes(RUN_KEPT))
+			throw new Error(`the watch build kept a run's folder:\n${this.log.slice(-4000)}`);
 	}
 }
 

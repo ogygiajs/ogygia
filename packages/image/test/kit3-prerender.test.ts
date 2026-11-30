@@ -6,12 +6,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
-import { build_env, image_srcs, kit3_app } from './kit3-app.ts';
+import { build_env, image_srcs, kit3_app, RUN_KEPT } from './kit3-app.ts';
 import { remove_dir } from './remove-dir.ts';
 
 const BUILD_MS = 180_000;
 
 let app = '';
+let log = '';
 
 beforeAll(() => {
 	app = kit3_app();
@@ -23,10 +24,16 @@ beforeAll(() => {
 	});
 	if (res.status !== 0)
 		throw new Error(`the fixture's build failed:\n${`${res.stdout}${res.stderr}`.slice(-4000)}`);
+	log = `${res.stdout}${res.stderr}`;
 }, BUILD_MS);
 
 afterAll(() => {
 	if (app) remove_dir(app);
+});
+
+test("on Kit 3, the build deletes its run's folder and says nothing of it", () => {
+	expect(log).not.toContain(RUN_KEPT);
+	expect(fs.readdirSync(path.join(app, 'node_modules/.ogygia/image/runs'))).toEqual([]);
 });
 
 test("on Kit 3, no prerendered page keeps the build's mark, in Kit's output or the adapter's", () => {

@@ -288,9 +288,10 @@ test("a config resolved again, the dev server's too, keeps the run a build holds
 	await write_built(run, CFG, [], out);
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	expect((await handoff_for(false)).kind).toBe('served');
-	const own = { store: 'own', minted: '', root: process.cwd(), avif_effort: 5, remote: 'own' };
+	const kept = path.join(path.dirname(run.store), 'own');
+	const own = { store: kept, minted: '', root: process.cwd(), avif_effort: 5, remote: kept };
 	process.env.__OGYGIA_IMAGE_BUILD = JSON.stringify(own);
-	expect(await handoff_for(false)).toMatchObject({ kind: 'served', store: 'own' });
+	expect(await handoff_for(false)).toMatchObject({ kind: 'served', store: kept, remote: kept });
 	delete process.env.__OGYGIA_IMAGE_BUILD;
 	remove_dir(out);
 });

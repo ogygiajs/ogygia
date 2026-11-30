@@ -1,5 +1,15 @@
 # @ogygia/testing
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.2
+  - @ogygia/core@0.16.2
+  - @ogygia/insights@0.16.2
+  - @ogygia/machine@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes
