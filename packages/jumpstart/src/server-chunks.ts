@@ -133,24 +133,119 @@ export class ServerChunks {
 			lazy,
 			(clean) => eager.has(clean) || this.#regions.member(clean)
 		);
-		const loaders = new Map<string, string[]>();
-		for (const root of [...roots].sort())
-			for (const clean of ServerChunks.#closure(graph, [root]))
-				if (claimed.has(clean)) {
-					const by = loaders.get(clean);
-					if (by) by.push(root);
-					else loaders.set(clean, [root]);
-				}
-		const sets = new Map<string, number>();
-		for (const by of loaders.values()) sets.set(by.join('\n'), by.length);
-		const order = [...sets].sort(([a, m], [b, n]) => n - m || Number(a > b) - Number(a < b));
+		const nodes = new Map<string, number>();
+		const edges: number[][] = [];
+		const node = (clean: string): number => {
+			let i = nodes.get(clean);
+			if (i === undefined) {
+				i = edges.length;
+				nodes.set(clean, i);
+				edges.push([]);
+			}
+			return i;
+		};
+		for (const [raw, m] of graph) {
+			const from = node(clean_id(raw));
+			for (const next of m.imports) edges[from]!.push(node(clean_id(next)));
+		}
+		const sorted = [...roots].sort();
+		const reached = ServerChunks.#reached(
+			edges,
+			sorted.map((raw) => node(clean_id(raw)))
+		);
+		const sets = new Map<string, { roots: string; count: number }>();
+		const of = new Map<string, string>();
+		for (const clean of claimed) {
+			const bits = reached(nodes.get(clean)!);
+			const key = bits.join(',');
+			of.set(clean, key);
+			if (sets.has(key)) continue;
+			const by: string[] = [];
+			for (let i = 0; i < sorted.length; i++)
+				if ((bits[i >>> 5]! >>> (i & 31)) & 1) by.push(sorted[i]!);
+			sets.set(key, { roots: by.join('\n'), count: by.length });
+		}
+		const order = [...sets]
+			.filter(([, s]) => s.count > 0)
+			.sort(
+				([, a], [, b]) => b.count - a.count || Number(a.roots > b.roots) - Number(a.roots < b.roots)
+			);
 		const width = String(order.length).length;
 		const names = new Map(
 			order.map(([key], i) => [key, `${DEPS_CHUNK}-${String(i + 1).padStart(width, '0')}`])
 		);
 		const deps = new Map<string, string>();
-		for (const [clean, by] of loaders) deps.set(clean, names.get(by.join('\n'))!);
+		for (const [clean, key] of of) {
+			const name = names.get(key);
+			if (name !== undefined) deps.set(clean, name);
+		}
 		this.#deps = deps;
+	}
+
+	static #reached(
+		edges: readonly (readonly number[])[],
+		roots: readonly number[]
+	): (node: number) => Uint32Array {
+		const n = edges.length;
+		const words = Math.max(1, Math.ceil(roots.length / 32));
+		const index = new Int32Array(n).fill(-1);
+		const low = new Int32Array(n);
+		const comp = new Int32Array(n).fill(-1);
+		const on = new Uint8Array(n);
+		const stack: number[] = [];
+		const call_node = new Int32Array(n);
+		const call_edge = new Int32Array(n);
+		let next = 0;
+		let comps = 0;
+		for (let start = 0; start < n; start++) {
+			if (index[start] !== -1) continue;
+			let depth = 0;
+			call_node[0] = start;
+			call_edge[0] = 0;
+			index[start] = low[start] = next++;
+			stack.push(start);
+			on[start] = 1;
+			while (depth >= 0) {
+				const v = call_node[depth]!;
+				const out = edges[v]!;
+				if (call_edge[depth]! < out.length) {
+					const w = out[call_edge[depth]++]!;
+					if (index[w] === -1) {
+						index[w] = low[w] = next++;
+						stack.push(w);
+						on[w] = 1;
+						depth++;
+						call_node[depth] = w;
+						call_edge[depth] = 0;
+					} else if (on[w]) low[v] = Math.min(low[v]!, index[w]!);
+					continue;
+				}
+				depth--;
+				if (depth >= 0) {
+					const u = call_node[depth]!;
+					low[u] = Math.min(low[u]!, low[v]!);
+				}
+				if (low[v] !== index[v]) continue;
+				let w: number;
+				do {
+					w = stack.pop()!;
+					on[w] = 0;
+					comp[w] = comps;
+				} while (w !== v);
+				comps++;
+			}
+		}
+		const members: number[][] = Array.from({ length: comps }, () => []);
+		for (let v = 0; v < n; v++) members[comp[v]!]!.push(v);
+		const bits = new Uint32Array(comps * words);
+		roots.forEach((root, i) => (bits[comp[root]! * words + (i >>> 5)]! |= 1 << (i & 31)));
+		for (let c = comps - 1; c >= 0; c--)
+			for (const v of members[c]!)
+				for (const w of edges[v]!) {
+					const d = comp[w]!;
+					if (d !== c) for (let k = 0; k < words; k++) bits[d * words + k]! |= bits[c * words + k]!;
+				}
+		return (node) => bits.subarray(comp[node]! * words, comp[node]! * words + words);
 	}
 
 	static #closure(

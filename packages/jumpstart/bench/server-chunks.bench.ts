@@ -86,6 +86,48 @@ bench(
 	}
 );
 
+/** An app of `routes` routes over `modules` dependency modules, each importing up to three later
+ *  ones and now and then an earlier one (a cycle), each route five of them. */
+function routes_app(routes: number, modules: number) {
+	let seed = 1;
+	const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+	const info = new Map<string, { isEntry: boolean; importedIds: string[] }>();
+	const dep = (i: number) => `/x/node_modules/.pnpm/d${i % 50}/node_modules/d${i % 50}/f${i}.js`;
+	info.set(SERVER_ENTRY, {
+		isEntry: true,
+		importedIds: Array.from({ length: 50 }, (_, i) => dep(i))
+	});
+	for (let i = 0; i < modules; i++) {
+		const imports: string[] = [];
+		for (let k = 0; k < 3; k++) {
+			const j = i + 1 + Math.floor(random() * 200);
+			if (j < modules) imports.push(dep(j));
+		}
+		if (i > 10 && random() < 0.01) imports.push(dep(i - 5));
+		info.set(dep(i), { isEntry: false, importedIds: imports });
+	}
+	for (let r = 0; r < routes; r++)
+		info.set(`${ROOT}/src/routes/r${r}/+page.svelte`, {
+			isEntry: true,
+			importedIds: Array.from({ length: 5 }, () => dep(Math.floor(random() * modules)))
+		});
+	const chunks = new ServerChunks(new Options());
+	chunks.root(ROOT);
+	return { info, ids: [...info.keys()], chunks };
+}
+
+bench(
+	'jumpstart: the deps chunks of 300 routes over 3,000 dependency modules',
+	({ info, ids, chunks }) => {
+		chunks.graph(ids, (id) => info.get(id) ?? null, SERVER_ENTRY);
+		return chunks.deps(ids[ids.length - 1]!);
+	},
+	{
+		setup: () => routes_app(300, 3000),
+		scale: (_ctx, k) => routes_app(300 * k, 3000 * k)
+	}
+);
+
 bench(
 	'jumpstart: the external report over 250 server chunks',
 	({ a, chunks }) => chunks.externals(a.bundle, ['pg']).report(),

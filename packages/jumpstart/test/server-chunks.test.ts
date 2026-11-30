@@ -175,4 +175,31 @@ describe('the server chunks', () => {
 		expect(chunks.deps(page('a'))).toBeNull();
 		fs.rmSync(root, { recursive: true, force: true });
 	});
+
+	it('dependencies that import each other share the set of every route that reaches either, past 32 routes too', () => {
+		const root = app_root();
+		const chunks = new ServerChunks(new Options());
+		chunks.root(root);
+		const page = (n: number) => `${root}/src/routes/r${n}/+page.svelte`;
+		const dep = (n: string) => `/x/node_modules/lib/${n}.js`;
+		const info: Record<string, { isEntry: boolean; importedIds: string[] }> = {
+			[dep('x')]: { isEntry: false, importedIds: [dep('y')] },
+			[dep('y')]: { isEntry: false, importedIds: [dep('x'), dep('z')] },
+			[dep('z')]: { isEntry: false, importedIds: [] },
+			[dep('w')]: { isEntry: false, importedIds: [] },
+			[dep('v')]: { isEntry: false, importedIds: [] }
+		};
+		for (let i = 0; i < 40; i++) info[page(i)] = { isEntry: true, importedIds: [dep('w')] };
+		info[page(1)]!.importedIds.push(dep('x'));
+		info[page(2)]!.importedIds.push(dep('y'));
+		info[page(3)]!.importedIds.push(dep('z'));
+		info[page(39)]!.importedIds.push(dep('v'));
+		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
+		expect(chunks.deps(dep('w')), 'all 40 routes').toBe('deps-1');
+		expect(chunks.deps(dep('z')), 'r1, r2 and r3').toBe('deps-2');
+		expect(chunks.deps(dep('x')), 'r1 and r2, through the cycle').toBe('deps-3');
+		expect(chunks.deps(dep('y'))).toBe('deps-3');
+		expect(chunks.deps(dep('v')), 'r39 alone: the 40th bit').toBe('deps-4');
+		fs.rmSync(root, { recursive: true, force: true });
+	});
 });
