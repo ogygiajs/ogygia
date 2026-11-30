@@ -26,18 +26,25 @@ export interface RewriteElement {
 	 *  bytes on every page: a cache can key on `html`. */
 	readonly html: string;
 	/** ogygia puts this element back for Svelte before anything hydrates (it carries `og-h`): render
-	 *  its plan (its children inside `<slot>` wrappers, `og-shadow`, optionally `og-keep`). When
-	 *  `false`, render it any way you like. */
+	 *  its plan (its children inside `<slot>` wrappers, `og-shadow`, optionally `og-keep` and
+	 *  `og-handoff="adopt" | "replace"`). When `false`, render it any way you like. */
 	readonly restored: boolean;
 }
 
-/** A sheet a render needs, sent once per key per response. */
+/** A sheet a render needs, sent once per key per response (the first one with a key wins). A
+ *  restored host names the sheets for its shadow root by key in `og-shadow`, whatever their scope. */
 export interface RewriteSheet {
 	key: string;
 	css: string;
-	/** `'page'`: a `<style>` for the document. `'shadow'`: a sheet a restored host names in
-	 *  `og-shadow`. */
+	/** Does the document apply it too. `'page'`: a `<style>` the document applies (and any shadow
+	 *  root that names it). `'shadow'`: a `<template>` only shadow roots that name it use. */
 	scope: 'page' | 'shadow';
+	/** Attributes written on the sheet's `<style>` or `<template>` tag after its key (a `nonce`, a
+	 *  `media`, a library's own marker), values escaped. A name is a plain attribute name, and never
+	 *  an `on…` handler, an `og-` / `data-og-` / `ogygia-` mark, `is`, `xmlns` or `shadowroot…`: a
+	 *  render that asks for one fails like any invalid result. They are on the tag only: a shadow
+	 *  root that names the sheet adopts its CSS alone. */
+	attrs?: Readonly<Record<string, string>>;
 }
 
 /** One element's render: its HTML and the sheets it needs. A string is shorthand for `{ html }`. */
