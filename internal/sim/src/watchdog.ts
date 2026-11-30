@@ -14,6 +14,35 @@ export function worker_full(heap: Heap): boolean {
 	return heap.used > heap.limit / 2;
 }
 
+/** Where a dead worker's finding stops saying how it died and starts quoting its stderr's tail:
+ *  context, which ci.ts's signature leaves out. */
+export const LAST_SAID = 'it last said:';
+
+/** How V8 says a process ran out of heap, on its way down. */
+const OUT_OF_HEAP = /heap out of memory|Reached heap limit/;
+
+/** A worker that died running a seed: what it had run before (`runs`), how it ended, its stderr's
+ *  tail. */
+export interface Death {
+	runs: number;
+	code: number | null;
+	signal: string | null;
+	said: string;
+}
+
+/** What a worker's death says of the seed it was running. A worker that ran other seeds first
+ *  holds their heap (each keeps its server graph), and one seed's own run may need more than the
+ *  half `worker_full` leaves: its death says nothing of this seed, which runs again in a fresh
+ *  worker. A death there is the seed's finding (test/watchdog.test.ts). */
+export function worker_death(d: Death): { again: true } | { again: false; detail: string } {
+	if (d.runs > 0) return { again: true };
+	const how = OUT_OF_HEAP.test(d.said) ? 'ran out of heap' : `exited (${d.code ?? d.signal})`;
+	return {
+		again: false,
+		detail: `its worker ${how} with no run before this one; ${LAST_SAID}\n${d.said}`
+	};
+}
+
 export class Watchdog {
 	readonly #quiet_ms: number;
 	/** Tasks the loop had run when last asked (-1: no world, no loop yet). */

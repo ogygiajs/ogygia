@@ -36,6 +36,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LAST_SAID } from './watchdog.ts';
 
 const SIM = join(import.meta.dirname, '..');
 const ROOT = join(SIM, '..', '..');
@@ -127,10 +128,13 @@ const DIFF = /^at line \d+:$/;
  * What a finding is about, without what changes from seed to seed: its oracle, and what the oracle
  * said (its first two lines; for two documents compared, the page and the lines that differ),
  * without when it was seen (the action that showed it), deeper than the page's first path segment,
- * or numbers, hashes and a stack frame's file and position (a rebuilt app moves every one).
+ * or numbers, hashes and a stack frame's file and position (a rebuilt app moves every one). A dead
+ * worker's is how it died: what it last said is a server's log, other on every run.
  */
 export function signature(f: Pick<Finding, 'oracle' | 'detail'>): string {
 	const said = f.detail.replace(WHEN, '').split('\n');
+	const quoted = said.findIndex((l) => l.endsWith(LAST_SAID));
+	if (quoted !== -1) said.length = quoted + 1;
 	const about = (
 		DIFF.test(said[1] ?? '')
 			? [said[0], said.find((l) => l.startsWith('- ')), said.find((l) => l.startsWith('+ '))]

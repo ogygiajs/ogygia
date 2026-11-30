@@ -12,9 +12,9 @@
  *   --jobs N                         # worlds at once, each in its own process (default: cores - 1)
  *
  * Seeds run in a pool of worker processes (each world has its own host, and a worker is replaced
- * once its heap is half full: a loaded server graph is never freed). A seed's replay runs in another
- * worker than its first run where the pool has two, so state a process keeps between worlds shows
- * as a replay difference too.
+ * once its heap is half full: a loaded server graph is never freed; a seed whose worker dies after
+ * other runs runs again in a fresh one). A seed's replay runs in another worker than its first run
+ * where the pool has two, so state a process keeps between worlds shows as a replay difference too.
  *
  * Each run: a world from the seed (faults: a random subset, the swarm), one visitor, a workload of
  * actions; after each action the page's errors and ogygia's rules; at the end, with every tab back
@@ -32,7 +32,8 @@ import { availableParallelism } from 'node:os';
 import { clearInterval as clearRealInterval, setInterval as real_interval } from 'node:timers';
 import { basename, join, relative, resolve } from 'node:path';
 import { getHeapStatistics } from 'node:v8';
-import { Watchdog, worker_full, type Heap } from './watchdog.ts';
+import { Watchdog, worker_death, worker_full, type Heap } from './watchdog.ts';
+import { machine } from '@ogygia/machine';
 import { fileURLToPath } from 'node:url';
 import { describe, act, next_action, ACTION_KINDS, type Action, type Mix } from './workload.ts';
 import { html_kept, html_sent } from './html.ts';
@@ -1209,12 +1210,23 @@ interface Job {
 	plan?: Plan;
 	/** A worker not to use (the one that ran the seed first), when another is free. */
 	avoid: number;
+	/** It runs in a worker that has run nothing before it (`worker_death`). */
+	fresh?: true;
 	resolve(r: { result: RunResult; worker: number }): void;
 }
+
+/** A worker's life: waiting for a job, running one, then gone (retired, or dead). */
+const worker_life = machine<{ idle: {}; running: { job: Job }; gone: {} }>()({
+	name: 'sim worker',
+	initial: 'idle',
+	steps: { idle: ['running', 'gone'], running: ['idle', 'gone'], gone: [] }
+});
 
 interface Worker {
 	readonly id: number;
 	readonly child: ChildProcess;
+	readonly life: ReturnType<typeof worker_life.create>;
+	/** The runs it has finished. */
 	runs: number;
 	/** The tail of its stderr. */
 	said: string;
@@ -1230,9 +1242,9 @@ export function worker_args(batch: readonly string[]): string[] {
 /** Worker processes, each running one world at a time. */
 class Pool {
 	readonly #queue: Job[] = [];
-	readonly #idle: Worker[] = [];
+	/** Its workers not yet gone. */
+	readonly #workers = new Set<Worker>();
 	#made = 0;
-	#live = 0;
 	readonly #size: number;
 
 	constructor(size: number) {
@@ -1257,86 +1269,132 @@ class Pool {
 			execArgv: ['--experimental-vm-modules', '--no-warnings'],
 			stdio: ['ignore', 'ignore', 'pipe', 'ipc']
 		});
-		this.#live++;
-		const w: Worker = { id: ++this.#made, child, runs: 0, said: '' };
+		const w: Worker = { id: ++this.#made, child, life: worker_life.create(), runs: 0, said: '' };
+		this.#workers.add(w);
 		// (what it last wrote to stderr: why it died, if it dies)
 		child.stderr?.on('data', (d: Buffer) => {
 			w.said = (w.said + d.toString()).slice(-4000);
 		});
+		child.on('message', (message: Done) => this.#done(w, message));
+		child.once('exit', (code, signal) => this.#exited(w, code, signal));
 		return w;
 	}
 
 	/** Hands queued jobs to free workers. A replay waits for another worker than its first run's
-	 *  (one is always busy or can be made, unless the pool has one). */
+	 *  (one is always busy or can be made, unless the pool has one). A job that needs a fresh worker
+	 *  gets a new one, an idle worker retiring to make room for it. */
 	#pump(): void {
 		next: while (this.#queue.length > 0) {
-			for (const [i, w] of this.#idle.entries()) {
-				const at = this.#queue.findIndex((j) => j.avoid !== w.id || this.#size === 1);
+			for (const w of this.#workers) {
+				if (w.life.now.kind !== 'idle') continue;
+				const at = this.#queue.findIndex((j) => !j.fresh && (j.avoid !== w.id || this.#size === 1));
 				if (at === -1) continue;
-				this.#idle.splice(i, 1);
 				this.#send(w, this.#queue.splice(at, 1)[0]);
 				continue next;
 			}
-			if (this.#live >= this.#size) return;
-			this.#send(this.#spawn(), this.#queue.shift()!);
+			const fresh = this.#queue.findIndex((j) => j.fresh);
+			if (this.#workers.size >= this.#size) {
+				const idle = [...this.#workers].find((w) => w.life.now.kind === 'idle');
+				if (fresh === -1 || idle === undefined) return;
+				this.#retire(idle);
+			}
+			this.#send(this.#spawn(), this.#queue.splice(Math.max(fresh, 0), 1)[0]);
 		}
 	}
 
+	/** A worker goes: its process is ended, and its exit is expected. */
+	#retire(w: Worker): void {
+		if (w.life.now.kind === 'gone') return;
+		w.life.go('gone');
+		this.#workers.delete(w);
+		w.child.kill();
+	}
+
 	#send(w: Worker, job: Job): void {
-		// (a run that throws, or a worker that dies, is the seed's finding: the simulator's own
-		// failure, to be triaged like any other, and the pool goes on)
-		const crashed = (why: string, oracle = 'crash'): { result: RunResult; worker: number } => ({
-			worker: w.id,
-			result: {
-				seed: job.seed,
-				faults: [],
-				actions: [],
-				broken: [{ oracle, detail: why }],
-				steps: 0,
-				ms: 0,
-				log: [`${oracle}: ${why.split('\n')[0]}`],
-				buggified: [],
-				coverage: { steps: {}, points: {} },
-				wire: [],
-				idle: job.plan?.idle ?? true,
-				seen: [],
-				missed: []
-			}
-		});
-		const done = (message: { result?: RunResult; error?: string; hung?: string; heap?: Heap }) => {
-			w.child.off('exit', died);
-			job.resolve(
-				message.hung !== undefined
-					? crashed(message.hung, 'hung')
-					: message.result === undefined
-						? crashed(`the run threw: ${message.error}`)
-						: { result: message.result, worker: w.id }
-			);
-			// (a hung run's worker ends itself)
-			w.runs++;
-			if (message.hung !== undefined || (message.heap !== undefined && worker_full(message.heap))) {
-				w.child.kill();
-				this.#live--;
-			} else this.#idle.push(w);
-			this.#pump();
-		};
-		const died = (code: number | null) => {
-			w.child.off('message', done);
-			this.#live--;
-			job.resolve(
-				crashed(`its worker exited (${code}) after ${w.runs} runs; it last said:\n${w.said}`)
-			);
-			this.#pump();
-		};
-		w.child.once('message', done);
-		w.child.once('exit', died);
+		w.life.go('running', { job });
 		w.child.send({ seed: job.seed, steps: job.steps, stop_at: job.stop_at, plan: job.plan });
 	}
 
-	end(): void {
-		for (const w of this.#idle) w.child.kill();
-		this.#idle.length = 0;
+	/** A run's answer: the seed's result (or what broke it), and whether its worker goes on. */
+	#done(w: Worker, message: Done): void {
+		const now = w.life.now;
+		if (now.kind !== 'running') return;
+		const job = now.job;
+		job.resolve(
+			message.hung !== undefined
+				? crashed(w, job, message.hung, 'hung')
+				: message.result === undefined
+					? crashed(w, job, `the run threw: ${message.error}`)
+					: { result: message.result, worker: w.id }
+		);
+		w.runs++;
+		// (a hung run's worker ends itself)
+		if (message.hung !== undefined || (message.heap !== undefined && worker_full(message.heap)))
+			this.#retire(w);
+		else w.life.move('running', 'idle');
+		this.#pump();
 	}
+
+	/** A worker's process ended. A retired one's was expected. One that dies running a seed after
+	 *  other runs gets the seed run again in a fresh worker (`worker_death`), said on stderr. */
+	#exited(w: Worker, code: number | null, signal: NodeJS.Signals | null): void {
+		const now = w.life.now;
+		if (now.kind === 'gone') return;
+		w.life.go('gone');
+		this.#workers.delete(w);
+		if (now.kind === 'idle')
+			console.error(`[sim] worker ${w.id} exited (${code ?? signal}) between runs`);
+		else {
+			const death = worker_death({ runs: w.runs, code, signal, said: w.said });
+			if (death.again) {
+				console.error(
+					`[sim] seed ${now.job.seed}: its worker exited (${code ?? signal}) after ${w.runs} other runs; it runs again in a fresh worker`
+				);
+				this.#queue.unshift({ ...now.job, fresh: true });
+			} else now.job.resolve(crashed(w, now.job, death.detail));
+		}
+		this.#pump();
+	}
+
+	end(): void {
+		for (const w of [...this.#workers]) if (w.life.now.kind === 'idle') this.#retire(w);
+	}
+}
+
+/** What a worker sends back for a run. */
+interface Done {
+	result?: RunResult;
+	error?: string;
+	hung?: string;
+	heap?: Heap;
+}
+
+/** A run that threw, or whose worker hung or died: the seed's finding, the simulator's own failure
+ *  to be triaged like any other, and the pool goes on. */
+function crashed(
+	w: Worker,
+	job: Job,
+	why: string,
+	oracle = 'crash'
+): { result: RunResult; worker: number } {
+	return {
+		worker: w.id,
+		result: {
+			seed: job.seed,
+			faults: [],
+			actions: [],
+			broken: [{ oracle, detail: why }],
+			steps: 0,
+			ms: 0,
+			log: [`${oracle}: ${why.split('\n')[0]}`],
+			buggified: [],
+			coverage: { steps: {}, points: {} },
+			wire: [],
+			idle: job.plan?.idle ?? true,
+			seen: [],
+			missed: []
+		}
+	};
 }
 
 /** A worker: runs the seeds it is sent, one at a time, and sends each result back. */
