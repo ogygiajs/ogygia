@@ -94,7 +94,7 @@ Most of a page's JavaScript is its islands. These are the settings that cut it, 
 
 These change when bytes move, not how many.
 
-- **Mark your hero image.** Island code waits until the page has painted and every image marked `fetchpriority="high"` has loaded, so islands never compete with your largest paint. See [How the code downloads](/docs/regions/timing-nesting#downloads).
+- **Mark your hero image.** Every wake except `interaction` waits until the page has painted and every `fetchpriority="high"` image has loaded (at most 2.5 s), so island code doesn't compete with your largest paint. See [How the code downloads](/docs/regions/timing-nesting#downloads).
 - **Prefetch the next page.** With the router on, Kit's `data-sveltekit-preload-data` attributes fetch the next page and its islands' code before the click. See [Prefetch the next page](/docs/app/spa-router#link-prefetch).
 - **Warm a hole before it swaps.** `prefetch: 'idle'` on an on-demand server island fetches its HTML early, so the first hover needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
 - **Let navigations batch.** The router fetches every server island of the next page in one request, streamed back as each is ready. That's on with no setup. See [Fetch every hole in one request](/docs/app/spa-router#single-flight).

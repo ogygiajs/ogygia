@@ -13,7 +13,7 @@ It also holds the reference that has no other home: the full list of `ogygia` ex
 
 ## Find the page for an import {#map}
 
-The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@ogygia/compiler` path for path, so an app imports from `ogygia` only.
+The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@ogygia/compiler` (`ogygia/vite` is `@ogygia/compiler/vite`), so an app imports from `ogygia` only.
 
 | Import path                                                                          | What's in it                                                                               | API page                                                                                                                                                                                  | Guide                                          |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
