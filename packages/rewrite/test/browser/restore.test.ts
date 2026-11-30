@@ -308,7 +308,7 @@ test('a router swap: a root the swap left in the parsed page is skipped, and eve
 	expect(() => restore_adopt()).not.toThrow();
 	expect(taken.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(left.shadowRoot!.adoptedStyleSheets.length).toBe(0);
-	expect((window as { __og_adopt?: unknown[] }).__og_adopt).toEqual([]); // the leftover is dropped
+	expect((window as { __og_waiting?: unknown[] }).__og_waiting).toEqual([]); // the leftover is dropped
 });
 
 test('an answer still waiting for its stylesheet keeps its roots while another answer goes in', async () => {
@@ -840,8 +840,9 @@ test('self-contained: the function source runs on its own (the handle inlines it
 	await served('<demo-card class="own"> inline </demo-card>');
 	// oxlint-disable-next-line typescript/no-implied-eval -- the test proves the function's own source runs with no module scope
 	const standalone = new Function(
-		`return [(${restore_with.toString()}), (${isScriptUrl.toString()})]`
-	)() as [typeof restore_with, typeof isScriptUrl];
-	expect(standalone[0](standalone[1], document)).toBe(1);
+		`return [(${restore_with.toString()}), (${isScriptUrl.toString()}), (${restore_adopt.toString()})]`
+	)() as [typeof restore_with, typeof isScriptUrl, typeof restore_adopt];
+	expect(standalone[0](standalone[1], standalone[2], document)).toBe(1);
+	expect(document.querySelector('demo-card')!.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' inline ');
 });

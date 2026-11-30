@@ -15,7 +15,7 @@ function load_restorer(w: PageGlobals): Promise<void> {
 	return import('./restore.ts').then(
 		({ restore, restore_adopt }) => {
 			w.__og_restore ??= restore as NonNullable<PageGlobals['__og_restore']>;
-			w.__og_restore_adopt ??= restore_adopt;
+			w.__og_restore_adopt ??= () => restore_adopt();
 		},
 		(error: unknown) =>
 			void import('./messages.ts').then(

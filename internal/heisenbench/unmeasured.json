@@ -2589,10 +2589,6 @@
 			"reason": "browser only: one dynamic import of the realm's restorer at boot, where the document carried none; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:0~eb0d99",
-			"reason": "browser only: the restorer in, two assignments"
-		},
-		{
 			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f",
 			"reason": "browser only: the restorer's failed load, said once (packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts)"
 		},
@@ -2753,14 +2749,6 @@
 			"reason": "browser only: whether one node under a host is one of Svelte's children (a Set lookup), constant work; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > handoff_on_write",
-			"reason": "browser only: arms one MutationObserver on an og-handoff=replace root (not recorded), linear in the server's top-level nodes; packages/rewrite/test/browser/handoff.test.ts runs it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > handoff_on_write > MutationObserver:0~226eae",
-			"reason": "browser only: the handoff observer's callback over the root's mutation records (not recorded), linear in them, once per root before it disconnects; packages/rewrite/test/browser/handoff.test.ts runs it"
-		},
-		{
 			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
 			"reason": "one check per sheet a render returns, linear in its attrs (none for most sheets); every refused and accepted shape is proven in packages/rewrite/test/rewrite.test.ts › sheet attributes"
 		},
@@ -2790,14 +2778,6 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_adopt > waiting",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_adopt > where",
 			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{

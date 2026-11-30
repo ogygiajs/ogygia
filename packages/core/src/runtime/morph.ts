@@ -740,19 +740,39 @@ function carry_shadows_under(src: Element, dst: Element): void {
 		carry_shadows_under(s, d);
 }
 
+/** A copy of an open root: its children (each a copy), its adopted sheets, and the restorer's
+ *  `RootWait` if the root still waits for its host to go in. The copy takes the record and the
+ *  root's place in the queue (the original is left without either), so the events keep restore
+ *  order, and its `replace` nodes are named by their copies: the copy's children are the
+ *  root's, in order, so a node still directly in the root maps by its position, and one no longer
+ *  in it is left out. */
 function carry_shadows(root: ShadowRoot, dst: Element): void {
 	const copy = dst.attachShadow({ mode: 'open', delegatesFocus: root.delegatesFocus });
-	for (const c of Array.from(root.childNodes)) copy.appendChild(clone(c));
+	const kids = Array.from(root.childNodes);
+	for (const c of kids) copy.appendChild(clone(c));
 	try {
 		if (root.adoptedStyleSheets.length) copy.adoptedStyleSheets = [...root.adoptedStyleSheets];
 		// oxlint-disable-next-line ogygia/no-silent-failures -- sheets made for another document; the restorer's pending list covers ours
 	} catch {}
-	const pending = (root as PendingShadow).__og_pending;
-	if (pending) {
-		(copy as PendingShadow).__og_pending = pending;
-		const w = globalThis as PageGlobals;
-		(w.__og_adopt ??= []).push({ shadow: copy, sheets: pending });
-	}
+	const wait = (root as PendingShadow).__og_pending;
+	if (!wait) return;
+	(root as PendingShadow).__og_pending = undefined;
+	const copies = copy.childNodes;
+	const replace: Node[] = [];
+	if (wait.replace)
+		for (const n of wait.replace) {
+			const at = kids.indexOf(n as ChildNode);
+			if (at !== -1) replace.push(copies[at]);
+		}
+	(copy as PendingShadow).__og_pending = {
+		sheets: wait.sheets,
+		replace: wait.replace ? replace : null,
+		key: wait.key
+	};
+	const waiting = ((globalThis as PageGlobals).__og_waiting ??= []);
+	const at = waiting.indexOf(root);
+	if (at === -1) waiting.push(copy);
+	else waiting[at] = copy;
 }
 
 function owner_document(node: Node): Document {

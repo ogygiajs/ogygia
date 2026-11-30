@@ -39,11 +39,13 @@ export interface RewriteSheet {
 	/** Does the document apply it too. `'page'`: a `<style>` the document applies (and any shadow
 	 *  root that names it). `'shadow'`: a `<template>` only shadow roots that name it use. */
 	scope: 'page' | 'shadow';
-	/** Attributes written on the sheet's `<style>` or `<template>` tag after its key (a `nonce`, a
-	 *  `media`, a library's own marker), values escaped. A name is a plain attribute name, and never
-	 *  an `on…` handler, an `og-` / `data-og-` / `ogygia-` mark, `is`, `xmlns` or `shadowroot…`: a
-	 *  render that asks for one fails like any invalid result. They are on the tag only: a shadow
-	 *  root that names the sheet adopts its CSS alone. */
+	/** Attributes written on the sheet's `<style>` or `<template>` tag after its key (a `media`, a
+	 *  library's own marker), values escaped. A name is a plain attribute name, and never an `on…`
+	 *  handler, an `og-` / `data-og-` / `data-ogygia-` / `ogygia-` mark, `is`, `xmlns` / `xmlns:…`
+	 *  or `shadowroot…`: a render that asks for one fails like any invalid result. A shadow root that
+	 *  names the sheet adopts its CSS and its `media`; the others are on the tag only. A `nonce` is
+	 *  the rendering request's: it fits a document response's own sheets, never a region answer's or
+	 *  an incoming page's, which go into the page's head under the page's nonce. */
 	attrs?: Readonly<Record<string, string>>;
 }
 

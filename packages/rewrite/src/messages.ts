@@ -175,8 +175,8 @@ export const REWRITE_WARNINGS = {
 			host's value is neither, so the restorer treats it as \`adopt\`. If the component renders
 			beside the tree, the server's copy shows twice.
 
-			Write \`og-handoff="adopt"\` or \`og-handoff="replace"\`, or leave it out. Said once per page
-			and element name.
+			Write \`og-handoff="adopt"\` or \`og-handoff="replace"\`, or leave it out (a bare or empty
+			\`og-handoff\` is unknown too). Said once per page, element name and value.
 		`
 	}
 };

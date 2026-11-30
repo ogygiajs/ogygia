@@ -26,7 +26,8 @@ function report(): void {
 			(e) =>
 				(e.kind === 'mismatch' && e.diff) ||
 				((e.kind === 'late' || e.kind === 'invalid') && e.host) ||
-				((e.kind === 'sheet' || e.kind === 'handoff') && e.key)
+				(e.kind === 'sheet' && e.key) ||
+				(e.kind === 'handoff' && e.key !== undefined)
 		)
 	)
 		return;
@@ -44,9 +45,11 @@ function report(): void {
 			} else if (entry.kind === 'invalid' && entry.host) {
 				const host = entry.host;
 				invalid_said.once(host, () => warn('restore_host_invalid', { host }));
-			} else if (entry.kind === 'handoff' && entry.key) {
+			} else if (entry.kind === 'handoff' && entry.key !== undefined) {
 				const { host, key } = entry;
-				handoff_said.once(host, () => warn('restore_handoff_unknown', { host, value: key }));
+				handoff_said.once(`${host} ${key}`, () =>
+					warn('restore_handoff_unknown', { host, value: key })
+				);
 			}
 		}
 	};

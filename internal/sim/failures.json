@@ -807,7 +807,7 @@
 			"name": "a Kit-hydrated page: a watched host that leaves the document leaves the watch, a moved one stays, and the observer goes with the last one"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_with > handoff_on_write > observer:0",
+			"site": "packages/rewrite/src/restore.ts > restore_adopt > observer:0",
 			"reason": "an og-handoff=\"replace\" root's observer: the random app's renders write no og-handoff. It disconnects at the handoff, and a later write into the root changes nothing; proved by hand: the disconnect taken out turns the test red",
 			"test": "packages/rewrite/test/browser/handoff.test.ts",
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"

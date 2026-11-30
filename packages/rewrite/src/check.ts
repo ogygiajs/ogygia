@@ -1,4 +1,5 @@
 import type { RequestEvent } from '@sveltejs/kit';
+import type { PageGlobals } from '@ogygia/core/plugin/client';
 import { rewrite_pass, type Step } from './pass.ts';
 import { restore } from './restore.ts';
 import type { CheckOptions, RewriteCheck } from './types.ts';
@@ -73,5 +74,8 @@ export async function check(
 		restore(box);
 		dom.append(...Array.from(box.childNodes));
 	}
+	const w = window as PageGlobals;
+	const own = dom.ownerDocument ?? dom;
+	if (w.__og_waiting) w.__og_waiting = w.__og_waiting.filter((r) => r.ownerDocument !== own);
 	return { html: out, head, restored, failed, dom, mismatches };
 }

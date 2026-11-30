@@ -62,7 +62,10 @@ export type {
  * its root holds). Each restored host then hears `ogygia:restored` (bubbles, composed,
  * `detail: { host, root }`): its root holds the server's tree and sheets, its light DOM and
  * attributes are Svelte's again. Listen for it rather than hooking `attachShadow`: a host not yet
- * defined gets a declarative root.
+ * defined gets a declarative root. The document's own hosts hear it while the page parses (a
+ * listener must be in a classic `<head>` script to hear it); a region answer's or an incoming
+ * page's hosts once they are in the page, which may be after an already defined host's component
+ * upgraded.
  *
  * Several rewrites run in the order they are listed, on one marking of the HTML: a later one sees an
  * earlier one's output. `.check(html, { kind, csr })` runs the whole round trip on one piece of

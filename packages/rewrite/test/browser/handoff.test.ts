@@ -443,8 +443,9 @@ test('replace in a hole answer the morph places: the copy of the host hears ogyg
 });
 
 test('nested hosts in a hole answer the morph places: their copies hear ogygia:restored in restore order, innermost first', async () => {
-	const fragment = await answer('<demo-hole-out> a <demo-hole-in> b </demo-hole-in></demo-hole-out>', (h) =>
-		plan('demo-hole-out')(plan('demo-hole-in')(h))
+	const fragment = await answer(
+		'<demo-hole-out> a <demo-hole-in> b </demo-hole-in></demo-hole-out>',
+		(h) => plan('demo-hole-out')(plan('demo-hole-in')(h))
 	);
 	const region = region_with_fallback();
 	const roots = await heard_during(() => {
@@ -626,7 +627,8 @@ test('replace with fallback <style> sheets (no adoptable sheets): the server’s
 });
 
 test('a sheet’s media applies to the roots that adopt it: a print sheet does not paint on screen, adopted or as a <style> copy', async () => {
-	const PRINT = '<template data-og-head="print.sheet" media="print">b{color:rgb(0, 0, 255)}</template>';
+	const PRINT =
+		'<template data-og-head="print.sheet" media="print">b{color:rgb(0, 0, 255)}</template>';
 	await page('<demo-print> hi </demo-print>', plan('demo-print', '', 'print.sheet'));
 	document.head.insertAdjacentHTML('beforeend', PRINT);
 	expect(restore(document)).toBe(1);
@@ -650,7 +652,8 @@ test('a sheet’s media applies to the roots that adopt it: a print sheet does n
 test('a page sheet a region answer carries inline goes to the head at the restore’s first step, and a host of the answer that names it adopts it', async () => {
 	const s = await transformMarkup(
 		'<demo-ans-page> hi </demo-ans-page>',
-		(h) => '<style data-og-head="ans.page">b{color:rgb(0, 128, 0)}</style>' + plan('demo-ans-page', '', 'ans.page')(h),
+		(h) =>
+			`<style data-og-head="ans.page">b{color:rgb(0, 128, 0)}</style>${plan('demo-ans-page', '', 'ans.page')(h)}`,
 		{ kind: 'region' }
 	);
 	const tpl = document.createElement('template');
