@@ -129,7 +129,8 @@ for (const [name, folder] of REFUSED)
 		const at = folder({ runs, cache, id });
 		fs.mkdirSync(at, { recursive: true });
 		const deleted = mock_delete();
-		await write_built({ ...run, minted: path.join(at, 'minted.txt') }, CFG, [], output());
+		const minted = `${at.endsWith(path.sep) ? at : at + path.sep}minted.txt`;
+		await write_built({ ...run, minted }, CFG, [], output());
 		expect(deleted).toEqual([]);
 		expect(said).toHaveLength(1);
 		expect(said[0]).toMatch(CODE_RE);
@@ -149,6 +150,25 @@ test('an end deletes nothing when its notes folder is a link in the runs folder,
 	}
 	expect(said).toHaveLength(1);
 	expect(said[0]).toMatch(CODE_RE);
+});
+
+test('an end deletes nothing when its run folder holds the working folder or the app, and says so', async () => {
+	const { run } = await own_run();
+	const folder = path.dirname(run.minted);
+	const inner = path.join(folder, 'app');
+	fs.mkdirSync(inner);
+	const deleted = mock_delete();
+	await write_built({ ...run, root: inner }, CFG, [], output());
+	const was = process.cwd();
+	process.chdir(folder);
+	try {
+		await write_built(run, CFG, [], output());
+	} finally {
+		process.chdir(was);
+	}
+	expect(deleted).toEqual([]);
+	expect(said).toHaveLength(2);
+	for (const line of said) expect(line).toMatch(CODE_RE);
 });
 
 test('an end whose notes folder is gone deletes nothing and says nothing', async () => {
