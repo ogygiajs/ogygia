@@ -420,7 +420,11 @@ export function restore_with(
 	const hosts: Element[] = [];
 	for (const scope of scopes) hosts.push(...Array.from(scope.querySelectorAll('[og-h]')));
 	const declarative = (served: HTMLElement): HTMLElement | null => {
-		if (served.matches(':defined')) return null;
+		// @why jsdom 27 to 30 throw matching `:defined` in a document with no window, where a parsed custom element is undefined (test: test/check-jsdom.test.ts › check() of a region restores its host under jsdom)
+		try {
+			if (served.matches(':defined')) return null;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- an engine that cannot tell: the host is in a windowless document, where it never upgraded
+		} catch {}
 		const inert = (W.__og_inert ??= document.implementation.createHTMLDocument(''));
 		const box = inert.createElement('div') as HTMLElement & {
 			setHTMLUnsafe?: (html: string) => void;
