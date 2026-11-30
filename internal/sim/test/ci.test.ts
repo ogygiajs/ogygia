@@ -143,6 +143,10 @@ describe('a filed finding', () => {
 		expect(body).toContain('dst-signature: abc');
 	});
 
+	it('of a worker that died between runs is an issue with no seeded test (no one seed was running: its test could never go red)', () => {
+		expect(seeded_test({ oracle: 'idle_crash' })).toBe(false);
+	});
+
 	it('of one seed carries its seeded test and its replay', () => {
 		const f = {
 			seed: 7,
@@ -221,6 +225,17 @@ describe("a finding's signature", () => {
 		expect(killed('[500] GET /error-kit/boom\nError: upstream exploded')).toBe(
 			killed('[404] GET /static')
 		);
+	});
+
+	it('of a dead worker keeps its exit code or signal: exits 1, 3 and 7 are three issues, and one exit seen with other seeds and logs is one', () => {
+		const exited = (code: number | null, signal: string | null, said: string, seeds: number[]) =>
+			signature({ oracle: 'idle_crash', detail: idle_death({ code, signal, said, seeds }) });
+		const one = exited(1, null, '[404] GET /static', [1, 2]);
+		expect(exited(1, null, '[500] GET /error-kit/boom 42', [90, 91, 92])).toBe(one);
+		expect(exited(3, null, '[404] GET /static', [1, 2])).not.toBe(one);
+		expect(exited(7, null, '[404] GET /static', [1, 2])).not.toBe(one);
+		expect(exited(3, null, '', [5])).not.toBe(exited(7, null, '', [5]));
+		expect(exited(null, 'SIGKILL', '', [5])).not.toBe(exited(null, 'SIGTERM', '', [5]));
 	});
 
 	it('of workers that ran out of memory and were rerun in fresh ones is one, whatever the count and seeds', () => {

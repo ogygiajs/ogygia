@@ -2,7 +2,7 @@
 // result true to the seed when a worker dies (src/cli.ts).
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Pool, worker_args, type RunResult } from '../src/cli.ts';
+import { die_of, Pool, worker_args, type RunResult } from '../src/cli.ts';
 import { died_line, idle_death } from '../src/watchdog.ts';
 
 describe('a worker of the pool', () => {
@@ -11,6 +11,20 @@ describe('a worker of the pool', () => {
 		const args = worker_args(batch);
 		expect(args[0]).toBe('--worker');
 		expect(args.slice(1)).toEqual(batch);
+	});
+});
+
+describe('a throw in a worker', () => {
+	it('while a world’s handlers listen is the run’s finding, and the worker goes on', () => {
+		const ended: string[] = [];
+		die_of(new TypeError('boom'), 2, (line) => ended.push(line));
+		expect(ended).toEqual([]);
+	});
+
+	it('with no world to hear it ends the worker, named in one marked line', () => {
+		const ended: string[] = [];
+		die_of(new TypeError('boom'), 0, (line) => ended.push(line));
+		expect(ended).toEqual(['[sim-worker-died] TypeError: boom']);
 	});
 });
 
@@ -77,7 +91,7 @@ describe('the pool', () => {
 		expect(p.reruns).toEqual([2]);
 	});
 
-	it('runs a seed again when its worker said it ran out of heap long before it ended (macOS prints a native stack of many kilobytes after the line, past the stderr tail the pool keeps)', async () => {
+	it('runs a seed again when its worker said it ran out of heap long before it ended, the line split across two chunks (macOS prints a native stack of many kilobytes after the line, past the stderr tail the pool keeps)', async () => {
 		const { pool: p, made } = pool(1);
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		const first = run(p, 1);
@@ -88,8 +102,8 @@ describe('the pool', () => {
 			{ length: 200 },
 			(_, i) => `${i}: 0x107a7aaa0 v8::internal::Factory::NewFillerObject [libnode.dylib]`
 		).join('\n');
-		made[0].stderr.emit('data', Buffer.from(`${OOM.slice(0, 40)}`));
-		made[0].stderr.emit('data', Buffer.from(`${OOM.slice(40)}\n`));
+		made[0].stderr.emit('data', Buffer.from('FATAL ERROR: Reached he'));
+		made[0].stderr.emit('data', Buffer.from('ap limit Allocation failed\n'));
 		made[0].die(null, 'SIGABRT', frames);
 		expect(made).toHaveLength(2);
 		expect(p.reruns).toEqual([2]);
@@ -153,7 +167,11 @@ describe('the pool', () => {
 		const said = `${died_line(new TypeError('late timer'))}\n`;
 		made[0].die(1, null, said);
 		expect(p.died_between).toEqual([
-			{ seed: 1, detail: idle_death({ code: 1, signal: null, said, seeds: [1] }) }
+			{
+				seed: 1,
+				oracle: 'idle_crash',
+				detail: idle_death({ code: 1, signal: null, said, seeds: [1] })
+			}
 		]);
 		const second = run(p, 2);
 		expect(made[0].sent).toHaveLength(1);
