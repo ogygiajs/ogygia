@@ -80,7 +80,12 @@ for (const [kit, name] of [
 				read(built.on.server, f).includes('from "jumpstart-e2e-many-files"')
 			);
 			expect(imports_many, 'the 120-file dependency is bundled in').toEqual([]);
-			expect(server).toContain('jumpstart-e2e-many-files/f000.js');
+			const has_f000 = Fixture.js_files(built.on.server).filter((f) =>
+				read(built.on.server, f).includes('jumpstart-e2e-many-files/f000.js')
+			);
+			expect(has_f000, 'only pages load it: bundled, outside the start-up chunk').toEqual([
+				expect.stringMatching(/^chunks\/deps-\d+\.js$/)
+			]);
 		});
 
 		test('a light page never loads the registry chunk; the CMS page loads it and a handful of files', async () => {
@@ -94,7 +99,7 @@ for (const [kit, name] of [
 			const cms_off = await Fixture.files_loaded(page(built.off.server, 'p/_n_'));
 			const cms_on = await Fixture.files_loaded(page(built.on.server, 'p/_n_'));
 			expect(cms_off).toBeGreaterThan(MANY);
-			expect(cms_on).toBeLessThanOrEqual(6);
+			expect(cms_on).toBeLessThanOrEqual(12);
 		});
 
 		test('the build says, in one coded line, what stayed outside the bundle and why', () => {
@@ -107,18 +112,25 @@ for (const [kit, name] of [
 	});
 
 test.describe('SvelteKit 2, the escape hatch, dev and an app with no regions', () => {
-	test('a dependency that reads a file beside itself breaks bundled, and works listed in external', async () => {
+	test('a dependency that reads a file beside itself breaks its page bundled, and works listed in external', async () => {
 		test.setTimeout(300_000);
 		const app = new Fixture('app');
 		const bundled = await app.build({ jumpstart: true });
-		expect(bundled.ok).toBe(false);
-		expect(bundled.log).toMatch(/ENOENT[^\n]*message\.txt/);
+		expect(bundled.ok, 'only its page loads it, and the build never renders the page').toBe(true);
+		expect(await Fixture.ran(bundled.server, ['/about', '/file'])).toEqual([
+			'import the entry: ',
+			'import the manifest: ',
+			'init: ',
+			'/about 200: ',
+			'/file 500: '
+		]);
 		const kept = await app.build(ON);
 		expect(kept.ok, kept.log).toBe(true);
 		const imports = Fixture.js_files(kept.server).some((f) =>
 			read(kept.server, f).includes(`from "${READS_FILE}"`)
 		);
 		expect(imports).toBe(true);
+		expect((await Fixture.ran(kept.server, ['/file'])).at(-1)).toBe('/file 200: ');
 	});
 
 	test('dev is untouched: the dev server serves every page as without jumpstart', async () => {

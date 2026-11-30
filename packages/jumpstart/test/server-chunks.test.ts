@@ -42,13 +42,14 @@ describe('the server chunks', () => {
 		expect(output.strictExecutionOrder).toBeUndefined();
 		expect(
 			output.codeSplitting.groups.map((g) => [
-				typeof g.name === 'string' ? g.name : 'per registry',
+				typeof g.name === 'string' ? g.name : 'by module',
 				g.priority
 			])
 		).toEqual([
 			[SERVER_CHUNK, 3],
+			['by module', 3],
 			['shared', 2],
-			['per registry', 1]
+			['by module', 1]
 		]);
 	});
 
@@ -59,6 +60,19 @@ describe('the server chunks', () => {
 		chunks.attach(
 			seam({ '/x/node_modules/blocks/registry.js': ['/x/node_modules/blocks/A.svelte'] })
 		);
+		const entry = '/x/node_modules/kit/server/index.js';
+		const imports = [
+			'/x/node_modules/svelte/src/index.js',
+			'\0/x/node_modules/svelte/src/index.js?commonjs',
+			`${root}/src/lib/util.js`,
+			'/x/node_modules/blocks/registry.js',
+			'/x/node_modules/blocks/A.svelte'
+		];
+		const info = (id: string) => ({
+			isEntry: id === entry,
+			importedIds: id === entry ? imports : []
+		});
+		chunks.graph([entry, ...imports], info, entry);
 		expect(chunks.framework('/x/node_modules/svelte/src/index.js')).toBe(true);
 		expect(chunks.framework('\0/x/node_modules/svelte/src/index.js?commonjs')).toBe(true);
 		expect(chunks.framework(`${root}/src/lib/util.js`)).toBe(false);
@@ -103,9 +117,62 @@ describe('the server chunks', () => {
 			[`${root}/src/A.svelte`]: { isEntry: false, importedIds: [`${root}/src/util.js`] },
 			[`${root}/src/util.js`]: { isEntry: false, importedIds: [] }
 		};
-		chunks.graph(Object.keys(info), (id) => info[id] ?? null);
+		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
 		expect(chunks.shared(`${root}/src/util.js`)).toBe(true);
 		expect(chunks.shared(`${root}/src/A.svelte`)).toBe(false);
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
+	it('only a dependency the server entry imports statically goes in the framework chunk: one only a route reaches runs when the route loads', () => {
+		const root = app_root();
+		const chunks = new ServerChunks(new Options());
+		chunks.root(root);
+		const entry = '/x/node_modules/kit/server/index.js';
+		const info: Record<string, { isEntry: boolean; importedIds: string[] }> = {
+			[entry]: { isEntry: true, importedIds: ['/x/node_modules/kit/respond.js'] },
+			'/x/node_modules/kit/respond.js': { isEntry: false, importedIds: [] },
+			[`${root}/src/routes/+page.svelte`]: {
+				isEntry: true,
+				importedIds: ['/x/node_modules/i18n/index.js', '/x/node_modules/kit/respond.js']
+			},
+			'/x/node_modules/i18n/index.js': { isEntry: false, importedIds: [] }
+		};
+		chunks.graph(Object.keys(info), (id) => info[id] ?? null, entry);
+		expect(chunks.framework(entry)).toBe(true);
+		expect(chunks.framework('/x/node_modules/kit/respond.js')).toBe(true);
+		expect(chunks.framework('/x/node_modules/i18n/index.js')).toBe(false);
+		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
+		expect(chunks.framework('/x/node_modules/kit/respond.js'), 'no server entry').toBe(false);
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
+	it('a dependency only routes load goes in one chunk per set of routes that load it, the set with the most routes named first', () => {
+		const root = app_root();
+		const chunks = new ServerChunks(new Options());
+		chunks.root(root);
+		const page = (n: string) => `${root}/src/routes/${n}/+page.svelte`;
+		const dep = (n: string) => `/x/node_modules/lib/${n}.js`;
+		const info: Record<
+			string,
+			{ isEntry: boolean; importedIds: string[]; dynamicallyImportedIds?: string[] }
+		> = {
+			[page('a')]: { isEntry: true, importedIds: [dep('m'), dep('only-a')] },
+			[page('b')]: { isEntry: true, importedIds: [dep('m')] },
+			[page('c')]: {
+				isEntry: true,
+				importedIds: [dep('n')],
+				dynamicallyImportedIds: [`${root}/src/lazy.js`]
+			},
+			[`${root}/src/lazy.js`]: { isEntry: false, importedIds: [dep('m')] },
+			[dep('m')]: { isEntry: false, importedIds: [dep('n')] },
+			[dep('n')]: { isEntry: false, importedIds: [] },
+			[dep('only-a')]: { isEntry: false, importedIds: [] }
+		};
+		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
+		expect(chunks.deps(dep('n')), 'a, b, c and lazy.js load it').toBe('deps-1');
+		expect(chunks.deps(dep('m')), 'a, b and lazy.js load it').toBe('deps-2');
+		expect(chunks.deps(dep('only-a')), 'one route: the bundler keeps it with a').toBeNull();
+		expect(chunks.deps(page('a'))).toBeNull();
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 });
