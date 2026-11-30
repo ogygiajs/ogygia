@@ -14,10 +14,12 @@ export type { JumpstartOptions } from './options.ts';
  * ```
  *
  * It changes the SSR build only: dependencies are bundled in (`noExternal`) except the packages in
- * `external`, the framework and every dependency go in one chunk, and each region registry (a
+ * `external`, the framework and every dependency the server loads at start go in one chunk, a
+ * dependency only pages load in a chunk per set of pages that load it, and each region registry (a
  * script module that marks region imports) in a chunk of its own, which only a page that imports it
- * loads. The client build and dev are not touched, and pages are served byte for byte as without
- * it. The build prints one line naming each package left outside the bundle, and why.
+ * loads. The client build and dev are not touched, pages are served byte for byte as without it,
+ * and every module runs when it would without it. The build prints one line naming each package
+ * left outside the bundle, and why.
  */
 export function jumpstart(options: JumpstartOptions = {}): [OgygiaPlugin, Plugin] {
 	const chunks = new ServerChunks(new Options(options));

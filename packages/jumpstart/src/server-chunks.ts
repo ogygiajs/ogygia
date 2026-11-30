@@ -6,8 +6,14 @@ import type { Options } from './options.ts';
 import { RegionGroups, SHARED_CHUNK, clean_id } from './regions.ts';
 
 const SERVER_ENVIRONMENT = 'ssr';
-/** The chunk the framework and every dependency go in. */
+/** The input Kit names its server entry (`output/server/index.js`): the module an adapter imports
+ *  at server start, before any route's. */
+const SERVER_ENTRY = 'index';
+/** The chunk the framework and every dependency the server entry loads go in. */
 export const SERVER_CHUNK = 'server';
+/** The stem of the chunks of the dependencies only routes load, `deps-<n>`: one per set of roots
+ *  that load them. */
+const DEPS_CHUNK = 'deps';
 
 /** The chunks the build names itself: none matches `REGISTRY_CHUNK_RE`, so no registry's group
  *  can share one's name (test/regions.test.ts). */
@@ -30,6 +36,8 @@ export class ServerChunks {
 	readonly #options: Options;
 	#regions = new RegionGroups(NO_REGIONS);
 	#dependencies: Dependencies | null = null;
+	#eager: ReadonlySet<string> = new Set();
+	#deps: ReadonlyMap<string, string> = new Map();
 	#logged: ((line: string) => void) | null = null;
 
 	constructor(options: Options) {
@@ -51,9 +59,18 @@ export class ServerChunks {
 		return this.#regions;
 	}
 
-	/** Does the module `id` go in the framework chunk? A dependency that no region is built from. */
+	/**
+	 * Does the module `id` go in the framework chunk? A dependency that no region is built from, and
+	 * that the server entry imports, through static imports only: the chunk runs at server start, so
+	 * a module there runs no earlier than without jumpstart. A dependency only routes reach goes by
+	 * {@link ServerChunks.deps}, and runs when the first of them loads.
+	 */
 	framework(id: string): boolean {
 		const clean = clean_id(id);
+		return this.#eager.has(clean) && this.#dependency(clean);
+	}
+
+	#dependency(clean: string): boolean {
 		if (this.#dependencies === null || !this.#dependencies.has(clean)) return false;
 		return !this.#regions.member(clean);
 	}
@@ -68,17 +85,76 @@ export class ServerChunks {
 		return this.#regions.shared(clean_id(id));
 	}
 
-	/** Reads the built server graph (`ids`, `info` as Rolldown's `getModuleIds`, `getModuleInfo`). */
+	/**
+	 * The chunk the dependency `id` goes in when the server entry does not load it: one per set of
+	 * load roots (entries and dynamically imported modules) that reach it, so the chunk runs only
+	 * when each of its modules would. Null for a dependency one root alone loads (the bundler keeps
+	 * it with that root) and for every other module. The names count up from the set with the most
+	 * roots, padded so they sort as numbers: a module's imports are loaded by at least its own roots,
+	 * so a dependency's chunk is named, and built, before the chunks of the modules that import it.
+	 */
+	deps(id: string): string | null {
+		return this.#deps.get(clean_id(id)) ?? null;
+	}
+
+	/** Reads the built server graph (`ids`, `info` as Rolldown's `getModuleIds`, `getModuleInfo`),
+	 *  with `entry` the id of the server entry, or null when the build has none (then no module goes
+	 *  in the framework chunk). */
 	graph(
 		ids: Iterable<string>,
-		info: (id: string) => { isEntry: boolean; importedIds: readonly string[] } | null
+		info: (id: string) => {
+			isEntry: boolean;
+			importedIds: readonly string[];
+			dynamicallyImportedIds?: readonly string[];
+		} | null,
+		entry: string | null
 	): void {
 		const graph = new Map<string, { entry: boolean; imports: readonly string[] }>();
+		const roots = new Set<string>();
 		for (const id of ids) {
 			const m = info(id);
-			if (m) graph.set(id, { entry: m.isEntry, imports: m.importedIds });
+			if (!m) continue;
+			graph.set(id, { entry: m.isEntry, imports: m.importedIds });
+			if (m.isEntry) roots.add(id);
+			for (const d of m.dynamicallyImportedIds ?? []) roots.add(d);
 		}
-		this.#regions.shape(graph, (id) => this.framework(id));
+		this.#regions.shape(graph, (id) => this.#dependency(clean_id(id)));
+		this.#eager = entry === null ? new Set() : ServerChunks.#closure(graph, entry);
+		const loaders = new Map<string, string[]>();
+		for (const root of [...roots].sort())
+			for (const clean of ServerChunks.#closure(graph, root))
+				if (!this.#eager.has(clean) && this.#dependency(clean)) {
+					const by = loaders.get(clean);
+					if (by) by.push(root);
+					else loaders.set(clean, [root]);
+				}
+		const sets = new Map<string, number>();
+		for (const by of loaders.values()) if (by.length > 1) sets.set(by.join('\n'), by.length);
+		const order = [...sets].sort(([a, m], [b, n]) => n - m || Number(a > b) - Number(a < b));
+		const width = String(order.length).length;
+		const names = new Map(
+			order.map(([key], i) => [key, `${DEPS_CHUNK}-${String(i + 1).padStart(width, '0')}`])
+		);
+		const deps = new Map<string, string>();
+		for (const [clean, by] of loaders)
+			if (by.length > 1) deps.set(clean, names.get(by.join('\n'))!);
+		this.#deps = deps;
+	}
+
+	static #closure(
+		graph: ReadonlyMap<string, { imports: readonly string[] }>,
+		root: string
+	): Set<string> {
+		const seen = new Set<string>();
+		const stack = [root];
+		while (stack.length > 0) {
+			const raw = stack.pop()!;
+			const clean = clean_id(raw);
+			if (seen.has(clean)) continue;
+			seen.add(clean);
+			for (const next of graph.get(raw)?.imports ?? []) stack.push(next);
+		}
+		return seen;
 	}
 
 	/** What the SSR environment of a build gets. */
@@ -91,6 +167,7 @@ export class ServerChunks {
 						codeSplitting: {
 							groups: [
 								{ name: SERVER_CHUNK, test: (id) => this.framework(id), priority: 3 },
+								{ name: (id) => this.deps(id), priority: 3 },
 								{ name: SHARED_CHUNK, test: (id) => this.shared(id), priority: 2 },
 								{ name: (id) => this.region(id), priority: 1 }
 							]
@@ -121,9 +198,13 @@ export class ServerChunks {
 			this.root(root);
 			this.#logged = info;
 		};
-		const reset = () => this.#regions.reset();
+		let entry: string | null = null;
+		const reset = (id: string | null) => {
+			this.#regions.reset();
+			entry = id;
+		};
 		const graph = (ids: Iterable<string>, info: Parameters<ServerChunks['graph']>[1]) =>
-			this.graph(ids, info);
+			this.graph(ids, info, entry);
 		const report = (bundle: Record<string, OutputChunk>, config: true | readonly string[]) =>
 			this.#logged?.(this.externals(bundle, config).report());
 		return {
@@ -131,8 +212,10 @@ export class ServerChunks {
 			apply: 'build',
 			configEnvironment: (name, _config, env) => environment(name, env.command),
 			configResolved: (config) => resolved(config.root, (line) => config.logger.info(line)),
-			buildStart() {
-				if (this.environment.name === SERVER_ENVIRONMENT) reset();
+			async buildStart(options) {
+				if (this.environment.name !== SERVER_ENVIRONMENT) return;
+				const input = Array.isArray(options.input) ? undefined : options.input[SERVER_ENTRY];
+				reset(input === undefined ? null : ((await this.resolve(input))?.id ?? null));
 			},
 			buildEnd() {
 				if (this.environment.name === SERVER_ENVIRONMENT)

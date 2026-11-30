@@ -1,7 +1,7 @@
 // The work jumpstart adds to a server build: Rolldown asks each group about every module (the
-// framework test, the shared test, the registry name), the built graph is walked once for the shared
-// chunk, and the external report reads every chunk's imports. Sized like the research fixture: 225
-// blocks, about 1,000 modules.
+// framework test, the deps name, the shared test, the registry name), the built graph is walked for
+// the shared chunk and from each root for the deps chunks, and the external report reads every
+// chunk's imports. Sized like the research fixture: 225 blocks, about 1,000 modules.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { ServerChunks } from '../src/server-chunks.ts';
 fs.mkdirSync(path.join(os.tmpdir(), 'jumpstart-bench-app'), { recursive: true });
 const ROOT = fs.realpathSync(path.join(os.tmpdir(), 'jumpstart-bench-app'));
 fs.writeFileSync(path.join(ROOT, 'package.json'), '{}');
+const SERVER_ENTRY = '/x/node_modules/.pnpm/kit/node_modules/kit/src/runtime/server/index.js';
 
 /** An app of `blocks` blocks in one registry, a Svelte page marking one more, its graph and ids. */
 function app(blocks: number) {
@@ -26,7 +27,12 @@ function app(blocks: number) {
 	const info = new Map<string, { isEntry: boolean; importedIds: string[] }>();
 	const dep = (i: number) => `/x/node_modules/.pnpm/dep/node_modules/dep/f${i}.js`;
 	const util = (i: number) => `${src}/lib/util/u${i}.js`;
+	info.set(SERVER_ENTRY, {
+		isEntry: true,
+		importedIds: Array.from({ length: 100 }, (_, i) => dep(200 + i))
+	});
 	info.set(`${src}/routes/p/+page.svelte`, { isEntry: true, importedIds: [registry] });
+	info.set(`${src}/routes/q/+page.svelte`, { isEntry: true, importedIds: [util(0), util(1)] });
 	info.set(`${src}/routes/inline/+page.svelte`, {
 		isEntry: true,
 		importedIds: [`${src}/lib/Inline.svelte`]
@@ -64,10 +70,11 @@ bench(
 	'jumpstart: the groups asked about every module of a 225-block build, after the graph walk',
 	({ a, chunks }) => {
 		chunks.regions.reset();
-		chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+		chunks.graph(a.ids, (id) => a.info.get(id) ?? null, SERVER_ENTRY);
 		let n = 0;
 		for (const id of a.ids) {
 			if (chunks.framework(id)) n++;
+			else if (chunks.deps(id) !== null) n++;
 			else if (chunks.shared(id)) n++;
 			else if (chunks.region(id) !== null) n++;
 		}
@@ -107,7 +114,7 @@ bench(
 	{
 		setup: () => {
 			const { a, chunks } = shaped(225);
-			chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+			chunks.graph(a.ids, (id) => a.info.get(id) ?? null, SERVER_ENTRY);
 			const env = chunks.environment() as {
 				build: { rolldownOptions: { output: { codeSplitting: { groups: Group[] } } } };
 			};
