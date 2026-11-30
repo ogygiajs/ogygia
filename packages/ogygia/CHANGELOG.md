@@ -8,6 +8,14 @@ changeset, written by the release: do not edit by hand.
 
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.3
+  - @ogygia/core@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

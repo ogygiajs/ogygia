@@ -1,5 +1,17 @@
 # @ogygia/devtools
 
+## 0.16.3
+
+### Patch Changes
+
+- [#2261](https://github.com/ogygiajs/ogygia/pull/2261) [`2cdadc8`](https://github.com/ogygiajs/ogygia/commit/2cdadc8cab77badee14832b3672ddba0f361a27c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Dev pages keep working with an ad blocker on: the profiler's page-visit files and the address they send to are no longer named "beacon", a word blockers stop, which stopped the whole runtime from starting.
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.3
+  - @ogygia/core@0.16.3
+  - @ogygia/insights@0.16.3
+  - @ogygia/machine@0.16.3
+  - @ogygia/router@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

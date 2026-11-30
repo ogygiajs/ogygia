@@ -1,5 +1,14 @@
 # @ogygia/cli
 
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.3
+  - @ogygia/core@0.16.3
+  - @ogygia/machine@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes
