@@ -500,6 +500,22 @@ export const IMAGE_WARNINGS = {
 			threw. A run folder a build leaves behind is removed a day later by the next build.
 		`
 	},
+	image_run_refused: {
+		text: (a: { file: string }): string =>
+			`the build was handed the file ${a.file || '(none)'} to note its prerendered images in, which is not in a runs folder the image code owns: it notes nothing there and makes no folder for it, and its images are made without it.`,
+		details: (): string => prose`
+			A build notes the images its prerendered pages name in a run folder of its own, under the
+			image cache (\`node_modules/.ogygia/image/runs/\`), or with no cache under a temporary folder
+			it owns (\`ogygia-image-<uid>/runs/\`, or one it made), and hands that file to the processes it
+			starts in the environment variable \`__OGYGIA_IMAGE_BUILD\`, which a process inherits from the
+			one that started it. A build, a dev server and Kit's prerender take the file from that
+			variable only when it is in a folder right under one of those runs folders, its links
+			resolved and no link in the run's own place. This one was not: a process that started this
+			build set the variable, or it is left over. A build started a run of its own and went on; a
+			prerender that was handed it named its images by the image endpoint's own URLs instead.
+			Unset \`__OGYGIA_IMAGE_BUILD\` before you build.
+		`
+	},
 	image_folder_refused: {
 		text: (a: { folder: string; kind: 'store' | 'remote' }): string =>
 			`the build was handed the image ${a.kind} folder ${a.folder || '(none)'}, which is not inside a folder the image code owns: it uses its own instead, and keeps, writes and deletes nothing there.`,

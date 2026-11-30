@@ -191,10 +191,13 @@ function start(app: ServerApp<unknown>, disk: OnDisk | null): void {
 		return;
 	}
 	if (disk !== null && run?.kind === 'open') {
-		DISK_HALF.note_origin_of(run);
-		const noted = new Set<string>();
-		set_minter((recipe) => prerendered(disk, run, noted, recipe));
-		return;
+		if (disk.run_ours(run.minted)) {
+			DISK_HALF.note_origin_of(run);
+			const noted = new Set<string>();
+			set_minter((recipe) => prerendered(disk, run, noted, recipe));
+			return;
+		}
+		said.once('image_run_refused', () => warn('image_run_refused', { file: run.minted }));
 	}
 	const signed = cache<string, string>({ name: 'image URLs', max: SIGNED_MAX });
 	set_minter((recipe, built) => {

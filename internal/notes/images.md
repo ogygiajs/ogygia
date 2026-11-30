@@ -187,11 +187,22 @@ deletes (files unused for a month, the oldest past its size, writes half done) a
 written. A build, a dev server and a maker take either only when it is absolute, normal, and, its
 links resolved, inside a folder the image code owns: one this process vouched for (the image
 cache, a temporary folder its own build made), kept in the threads' own data
-(`setEnvironmentData`), which Kit's prerender worker inherits and no other process can set; or
-this user's own temporary folder while it is this user's alone. Any other is refused
+(`setEnvironmentData`), which Kit's prerender worker inherits and no other process can set;
+this user's own temporary folder while it is this user's alone; or the image cache a build run
+from the working folder keeps (`node_modules/.ogygia/image`, when it is there; nothing is made), so
+a separate process the build starts in the app (a test runner's fork, a script) finds the app's own
+cache by where it is, never by the path it inherits. Any other is refused
 (`image_folder_refused`) and the process uses its own: the build's own store and remote folder,
 or a maker's live store. The same swap is left: a folder inside a trusted one swapped for a link
 after the check.
+
+The notes file (`minted`, with `origin.txt` beside it) comes from the same environment, and a
+prerender appends to it and makes its folder. A build, a dev server and Kit's prerender take it
+only when it is absolute, normal, and in a run folder right under the `runs` folder of one of
+those owned folders, that `runs` folder matched by its real path, the run folder not a link, the
+file, if there, a plain file. Any other is refused (`image_run_refused`) and nothing is noted or
+made there: a build or dev server drops it from the environment it hands on (a build then opens a
+run of its own), and a prerender handed it names its images by the endpoint's signed URLs.
 Any other is kept, said (`image_run_kept`), and the build goes on; a delete that fails is said
 the same way: a cleanup fails no build, and the build's own error, if any, stays the one thrown. A
 run left behind is swept a day later by the next build; a live server's tidy of the shared folder

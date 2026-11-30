@@ -9253,6 +9253,42 @@
 			"reason": "build time, a few times per build or dev server that takes a held handoff: two folders checked; test/store-folder.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/store.ts > own_homes",
+			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: the few folders the image code owns; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > own_homes > filter:0~f1eef8",
+			"reason": "a few times per build, over the few folders the image code owns: one comparison each; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > run_ours",
+			"reason": "a few times per build, dev server or prerender that is handed an open run: one real path and two stats; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > run_ours > some:0~4de1f9",
+			"reason": "a few times per build, over the few folders the image code owns: one path join each; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > working_cache_home",
+			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: one stat and one real path; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > own_notes",
+			"reason": "build time, a few times per build or dev server that is handed a handoff: one notes file checked; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > vouch_cache",
+			"reason": "build time, a few times per build or dev server that takes a held handoff: one cache folder vouched for; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > text",
+			"reason": "a message's one line for its warning: one template, printed when a build or prerender is handed a notes file outside the image's runs folders; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
 			"id": "packages/image/src/vite/build-files.ts > own_folders > filter:0~2fdc19",
 			"reason": "build time, over two folders; test/store-folder.test.ts runs it"
 		},

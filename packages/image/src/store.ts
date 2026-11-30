@@ -331,10 +331,29 @@ function own_temp_home(): string | null {
 	}
 }
 
+const WORKING_CACHE: readonly string[] = ['node_modules', '.ogygia', 'image'];
+
+function working_cache_home(): string | null {
+	const cache = path.join(process.cwd(), ...WORKING_CACHE);
+	try {
+		return fs.statSync(cache).isDirectory() ? real_path(cache) : null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no cache in the working folder: nothing in it is taken
+	} catch {
+		return null;
+	}
+}
+
+function own_homes(): string[] {
+	return [...homes(), own_temp_home(), working_cache_home()].filter((at) => at !== null);
+}
+
 /** Is `dir`, a store or remote folder the environment names, inside a folder the image code owns:
- *  one this process vouched for ({@link vouch}), or this user's own temporary folder while it is
- *  this user's alone ({@link owned})? It must be absolute and normal, and its links are resolved
- *  first, so a link cannot lead out. */
+ *  one this process vouched for ({@link vouch}), this user's own temporary folder while it is
+ *  this user's alone ({@link owned}), or the image cache a build run from the working folder keeps
+ *  (`node_modules/.ogygia/image`, as `@ogygia/compiler`'s `BuildCache` places it), when it is there:
+ *  a process the build starts in the app (a test runner's fork, a script) finds the app's own cache
+ *  by where it is, never by the path it inherits, and makes nothing. It must be absolute and
+ *  normal, and its links are resolved first, so a link cannot lead out. */
 export function ours(dir: string): boolean {
 	if (!path.isAbsolute(dir) || path.normalize(dir) !== dir) return false;
 	let at: string;
@@ -344,8 +363,27 @@ export function ours(dir: string): boolean {
 	} catch {
 		return false;
 	}
-	const own = own_temp_home();
-	return [...homes(), ...(own === null ? [] : [own])].some((home) => within(home, at));
+	return own_homes().some((home) => within(home, at));
+}
+
+/** Is `minted`, the notes file of a build the environment names, a file in a run folder right
+ *  under the `runs` folder of a folder the image code owns (as {@link ours} finds them), so noting
+ *  in it, and making its folder, writes nothing outside? It must be absolute and normal; the `runs`
+ *  folder is matched by its real path, so neither it nor the run folder may be a link, and the file,
+ *  if it is there, must be a plain file. */
+export function run_ours(minted: string): boolean {
+	if (!path.isAbsolute(minted) || path.normalize(minted) !== minted) return false;
+	const run = path.dirname(minted);
+	try {
+		const runs = real_path(path.dirname(run));
+		if (!own_homes().some((home) => path.join(home, RUNS_DIR) === runs)) return false;
+		const folder = fs.lstatSync(run, { throwIfNoEntry: false });
+		const file = fs.lstatSync(minted, { throwIfNoEntry: false });
+		return (folder === undefined || folder.isDirectory()) && (file === undefined || file.isFile());
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a path that cannot be resolved or read is not taken: the caller says so
+	} catch {
+		return false;
+	}
 }
 
 /** The store of `dir`, the folder a build handed this process, when it is {@link ours}; else said
