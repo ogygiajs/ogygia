@@ -4,12 +4,13 @@
 // cache, a temporary one its own build made, or this user's own temporary folder while it is this
 // user's alone. Any other is refused, said, and the build's own is used. Every test runs with a
 // temporary folder of its own (TMPDIR), and every folder it names is one it made there.
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
-import { __set_build_cache_root } from '@ogygia/compiler';
+import { __set_build_cache_root, BuildCache, configure_build_cache } from '@ogygia/compiler';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RenderConfig } from '../src/config.ts';
 import { leave_handoff, type OpenRun } from '../src/handoff.ts';
@@ -210,6 +211,94 @@ test("a prerender worker the build starts uses the build's own store, and says n
 	} finally {
 		await worker.terminate();
 	}
+});
+
+test("a dev server handed a store and a remote folder in this user's own temporary folder, while it is this user's alone, uses them as they are and says nothing", async () => {
+	const own = path.join(tmp, `ogygia-image-${process.getuid?.() ?? 'user'}`);
+	fs.mkdirSync(own, { mode: 0o700 });
+	const store = path.join(own, 'v0-handed');
+	const remote = path.join(own, 'remote');
+	fs.mkdirSync(store);
+	leave_handoff({ kind: 'served', store, root: process.cwd(), avif_effort: 4, remote });
+	const held = await handoff_for(false);
+	expect([held.store, held.remote]).toEqual([store, remote]);
+	expect(said).toEqual([]);
+});
+
+test('a dev server handed a store and a remote folder in its own image cache, where no run of this process was opened, uses them as they are and says nothing', async () => {
+	const cache = path.join(cache_root, 'image');
+	const store = path.join(cache, 'files', 'v0-handed');
+	const remote = path.join(cache, 'remote');
+	fs.mkdirSync(store, { recursive: true });
+	leave_handoff({ kind: 'served', store, root: process.cwd(), avif_effort: 4, remote });
+	const held = await handoff_for(false);
+	expect([held.store, held.remote]).toEqual([store, remote]);
+	expect(said).toEqual([]);
+});
+
+const IN_CHILD = `
+const said = [];
+console.warn = (m) => said.push(String(m));
+const m = await import(process.env.SHARP_AT);
+const store = m.sharp_maker(4).store;
+process.stdout.write(JSON.stringify({ dir: store && store.dir, said }));
+process.exit(0);
+`;
+
+/** The store the maker of a separate process, started in `cwd` with the handoff `store`, uses. */
+function child_store(cwd: string, store: string): { dir: string | null; said: string[] } {
+	const handoff = { kind: 'served', store, root: cwd, avif_effort: 4, remote: '' } as const;
+	leave_handoff(handoff);
+	const env = {
+		...process.env,
+		SHARP_AT: pathToFileURL(path.resolve(import.meta.dirname, '../src/makers/sharp-at.ts')).href
+	};
+	const got = spawnSync(process.execPath, ['--input-type=module', '-e', IN_CHILD], {
+		cwd,
+		env,
+		encoding: 'utf8',
+		timeout: 60_000
+	});
+	if (got.status !== 0) throw new Error(`the child failed: ${got.stderr}`);
+	return JSON.parse(got.stdout) as { dir: string | null; said: string[] };
+}
+
+/** A folder like an app, its image cache made where the build makes it. */
+function app_with_cache(): { app: string; cache: string } {
+	const app = temp('og-image-app-');
+	configure_build_cache(app);
+	const cache = new BuildCache<never>('image').dir();
+	if (cache === null) throw new Error('no image cache in the app');
+	return { app, cache };
+}
+
+test("a separate process the build starts in the app (a test runner's fork, a script) uses the app's own image cache store it inherits, and says nothing", () => {
+	const { app, cache } = app_with_cache();
+	const store = path.join(cache, 'files', 'v0-handed');
+	fs.mkdirSync(store, { recursive: true });
+	expect(child_store(app, store)).toEqual({ dir: store, said: [] });
+});
+
+test("a separate process started in another app does not use the first app's image cache store it inherits, and says so", () => {
+	const { cache } = app_with_cache();
+	const store = path.join(cache, 'files', 'v0-handed');
+	fs.mkdirSync(store, { recursive: true });
+	const other = app_with_cache();
+	const got = child_store(other.app, store);
+	expect(got.dir).not.toBe(store);
+	expect(got.said).toHaveLength(1);
+	expect(got.said[0]).toMatch(REFUSED_RE);
+});
+
+test("a separate process does not use a store in a folder named like an image cache that the image code did not make in its working folder, and says so", () => {
+	const app = temp('og-image-app-');
+	const store = path.join(temp('og-image-elsewhere-'), 'node_modules', '.ogygia', 'image', 'files');
+	fs.mkdirSync(store, { recursive: true });
+	const got = child_store(app, store);
+	expect(got.dir).not.toBe(store);
+	expect(got.said).toHaveLength(1);
+	expect(got.said[0]).toMatch(REFUSED_RE);
+	expect(fs.existsSync(path.join(app, 'node_modules'))).toBe(false);
 });
 
 test("with no cache folder and a temporary folder that is not this user's alone, a run in the build's own new temporary folder is kept once that folder is open to others, and the build says so", async () => {
