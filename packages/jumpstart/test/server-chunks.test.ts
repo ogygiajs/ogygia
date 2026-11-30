@@ -171,7 +171,7 @@ describe('the server chunks', () => {
 		chunks.graph(Object.keys(info), (id) => info[id] ?? null, null);
 		expect(chunks.deps(dep('n')), 'a, b, c and lazy.js load it').toBe('deps-1');
 		expect(chunks.deps(dep('m')), 'a, b and lazy.js load it').toBe('deps-2');
-		expect(chunks.deps(dep('only-a')), 'one route: the bundler keeps it with a').toBeNull();
+		expect(chunks.deps(dep('only-a')), 'one route: a chunk of its own all the same').toBe('deps-3');
 		expect(chunks.deps(page('a'))).toBeNull();
 		fs.rmSync(root, { recursive: true, force: true });
 	});

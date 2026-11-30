@@ -88,10 +88,11 @@ export class ServerChunks {
 	/**
 	 * The chunk the dependency `id` goes in when the server entry does not load it: one per set of
 	 * load roots (entries and dynamically imported modules) that reach it, so the chunk runs only
-	 * when each of its modules would. Null for a dependency one root alone loads (the bundler keeps
-	 * it with that root) and for every other module. The names count up from the set with the most
-	 * roots, padded so they sort as numbers: a module's imports are loaded by at least its own roots,
-	 * so a dependency's chunk is named, and built, before the chunks of the modules that import it.
+	 * when each of its modules would. A dependency one root alone loads gets a chunk too, so a route
+	 * that imports it before a shared one still runs it first. Null for every other module. The
+	 * names count up from the set with the most roots, padded so they sort as numbers: a module's
+	 * imports are loaded by at least its own roots, so a dependency's chunk is named, and built,
+	 * before the chunks of the modules that import it.
 	 */
 	deps(id: string): string | null {
 		return this.#deps.get(clean_id(id)) ?? null;
@@ -129,15 +130,14 @@ export class ServerChunks {
 					else loaders.set(clean, [root]);
 				}
 		const sets = new Map<string, number>();
-		for (const by of loaders.values()) if (by.length > 1) sets.set(by.join('\n'), by.length);
+		for (const by of loaders.values()) sets.set(by.join('\n'), by.length);
 		const order = [...sets].sort(([a, m], [b, n]) => n - m || Number(a > b) - Number(a < b));
 		const width = String(order.length).length;
 		const names = new Map(
 			order.map(([key], i) => [key, `${DEPS_CHUNK}-${String(i + 1).padStart(width, '0')}`])
 		);
 		const deps = new Map<string, string>();
-		for (const [clean, by] of loaders)
-			if (by.length > 1) deps.set(clean, names.get(by.join('\n'))!);
+		for (const [clean, by] of loaders) deps.set(clean, names.get(by.join('\n'))!);
 		this.#deps = deps;
 	}
 

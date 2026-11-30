@@ -16,7 +16,7 @@ A SvelteKit server build puts nearly every module in its own small file, and lea
 
 - Every dependency is bundled in (Vite's `noExternal`), except the packages listed in `external`.
 - The framework (Svelte, Kit, ogygia) and every dependency the server loads at start go in one chunk, `server`.
-- A dependency that only pages load goes in a chunk shared by exactly the pages that load it (`deps-<n>`), or in the page's own file when one page alone loads it.
+- A dependency that only pages load goes in a chunk of exactly the pages that load it (`deps-<n>`), even when one page alone loads it, so a page runs its dependencies in the order it imports them.
 - Each region registry, a `.ts` or `.js` module that marks region imports (a block registry), gets a chunk of its own, `regions-<name>`, with the blocks it renders. Only a page that imports the registry loads it, so a page with no blocks starts as fast as before.
 - App code that a registry shares with the rest of the app goes in `shared`, so a page outside the registry never loads the registry.
 
