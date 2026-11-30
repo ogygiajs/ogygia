@@ -1,5 +1,30 @@
 # @ogygia/image
 
+## 0.16.2
+
+### Patch Changes
+
+- [#2239](https://github.com/ogygiajs/ogygia/pull/2239) [`6cc9980`](https://github.com/ogygiajs/ogygia/commit/6cc99801fc0ec48e1347d9ae142a431db23afb60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a builder asked for an app build again after one that failed its prerender no longer tries to make the images the failed prerender named, so a page mended in between builds.
+
+- [#2239](https://github.com/ogygiajs/ogygia/pull/2239) [`6cc9980`](https://github.com/ogygiajs/ogygia/commit/6cc99801fc0ec48e1347d9ae142a431db23afb60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a watch rebuild after a first build that failed to compile no longer publishes pages whose image URLs hold the build's mark host: a page that names a file no build made stops the rebuild with `image_watch_rebuild`.
+
+- [#2239](https://github.com/ogygiajs/ogygia/pull/2239) [`6cc9980`](https://github.com/ogygiajs/ogygia/commit/6cc99801fc0ec48e1347d9ae142a431db23afb60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a watch rebuild after a first build that failed its prerender no longer hangs: it makes the images that prerender named, then goes on to the adapter. An image of them that cannot be made is warned about (`image_owed_end`) and stops the rebuild only if a page still names it, and the images that were made keep their names.
+
+- [#2239](https://github.com/ogygiajs/ogygia/pull/2239) [`6cc9980`](https://github.com/ogygiajs/ogygia/commit/6cc99801fc0ec48e1347d9ae142a431db23afb60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An SPA fallback page an adapter renders can no longer hold the build's mark host when another environment was built, a tool resolved the Vite config, or a watch rebuild started, after the build made its images.
+
+- [#2252](https://github.com/ogygiajs/ogygia/pull/2252) [`3adce11`](https://github.com/ogygiajs/ogygia/commit/3adce11e2809ff85415f4b8cf32c01eb776075df) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A build deletes its notes folder at its end only when that folder is a real folder right under a runs folder the image code owns: the image cache's, or with no build cache this user's own owner-only folder in the system's temporary folder (`ogygia-image-<uid>/runs`); any other folder named by an inherited `__OGYGIA_IMAGE_BUILD`, or one reached through a link, is kept, and the build warns (`image_run_kept`) and goes on.
+  A notes folder that cannot be deleted at a build's end no longer replaces the build's own image error: the build warns (`image_run_kept`) and goes on.
+  With no build cache, a Kit 3 watch rebuild no longer leaves an empty temporary folder behind.
+
+- [#2254](https://github.com/ogygiajs/ogygia/pull/2254) [`265a19a`](https://github.com/ogygiajs/ogygia/commit/265a19a06f722ac18b663662c3a7769b628fbba5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A build, a dev server or the image maker uses a store or remote images folder named by an inherited `__OGYGIA_IMAGE_BUILD` only when it is inside a folder the image code owns (the image cache, the build's own temporary folder, or this user's owner-only `ogygia-image-<uid>` folder); any other is refused with a warning (`image_folder_refused`), its own folder is used instead, and nothing in the refused one is deleted or written.
+  With no build cache and a temporary folder that is not this user's alone, a build's end deletes a run in its own new temporary folder only while that folder is still this user's alone.
+
+- [#2239](https://github.com/ogygiajs/ogygia/pull/2239) [`6cc9980`](https://github.com/ogygiajs/ogygia/commit/6cc99801fc0ec48e1347d9ae142a431db23afb60) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Under `vite build --watch`, the prerendered pages of a build that could not make an image are removed from the build output if they still hold that build's mark host, so no later rebuild publishes them. If one cannot be removed, the build warns (`image_pages_left`) beside its own error.
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.2
+  - @ogygia/core@0.16.2
+  - @ogygia/machine@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes
