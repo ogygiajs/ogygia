@@ -32,7 +32,7 @@ import { availableParallelism } from 'node:os';
 import { clearInterval as clearRealInterval, setInterval as real_interval } from 'node:timers';
 import { basename, join, relative, resolve } from 'node:path';
 import { getHeapStatistics } from 'node:v8';
-import { Watchdog, worker_death, worker_full, type Heap } from './watchdog.ts';
+import { reruns_finding, Watchdog, worker_death, worker_full, type Heap } from './watchdog.ts';
 import { machine } from '@ogygia/machine';
 import { fileURLToPath } from 'node:url';
 import { describe, act, next_action, ACTION_KINDS, type Action, type Mix } from './workload.ts';
@@ -1143,6 +1143,11 @@ async function main(): Promise<void> {
 		}
 	}
 	pool.end();
+	const reruns = reruns_finding(pool.reruns);
+	if (reruns !== null) {
+		failed++;
+		console.log(`FAIL [${reruns.oracle}] ${reruns.detail.split('\n').join('\n    ')}`);
+	}
 	const covered = new Coverage();
 	for (const r of results.filter((_, i) => !REPLAY || i % 2 === 0)) covered.add(r.coverage);
 	const coverage = coverage_summary(covered);
@@ -1157,6 +1162,8 @@ async function main(): Promise<void> {
 		known,
 		replay_checked: REPLAY,
 		replay_leaks: leaks.map((l) => l.seed),
+		/** Seeds run again in a fresh worker after theirs ran out of memory (`reruns_finding`). */
+		reruns: pool.reruns,
 		loop_steps: steps,
 		seconds: Math.round(elapsed / 100) / 10,
 		/** Loop steps per real second, over the whole pool (the replay runs included). */
@@ -1184,6 +1191,11 @@ async function main(): Promise<void> {
 						actions: r.actions.map(describe),
 						trace_tail: r.log.slice(-40)
 					}))
+			)
+			.concat(
+				reruns === null
+					? []
+					: [{ ...reruns, steps: STEPS, faults: [], actions: [], trace_tail: [] }]
 			)
 	};
 	writeFileSync(
@@ -1222,9 +1234,26 @@ const worker_life = machine<{ idle: {}; running: { job: Job }; gone: {} }>()({
 	steps: { idle: ['running', 'gone'], running: ['idle', 'gone'], gone: [] }
 });
 
+/** A worker process, as the pool uses it (a `fork`ed child; a test's stand-in). */
+export interface WorkerProcess {
+	send(job: { seed: number; steps: number; stop_at: number; plan?: Plan }): boolean;
+	kill(): boolean;
+	on(event: 'message', listener: (message: Done) => void): unknown;
+	once(event: 'exit', listener: (code: number | null, signal: string | null) => void): unknown;
+	readonly stderr: { on(event: 'data', listener: (d: Buffer) => void): unknown } | null;
+}
+
+/** A worker process running this file with `--worker` and the batch's own options. */
+function fork_worker(): WorkerProcess {
+	return fork(import.meta.filename, worker_args(process.argv.slice(2)), {
+		execArgv: ['--experimental-vm-modules', '--no-warnings'],
+		stdio: ['ignore', 'ignore', 'pipe', 'ipc']
+	}) as ChildProcess & WorkerProcess;
+}
+
 interface Worker {
 	readonly id: number;
-	readonly child: ChildProcess;
+	readonly child: WorkerProcess;
 	readonly life: ReturnType<typeof worker_life.create>;
 	/** The runs it has finished. */
 	runs: number;
@@ -1239,16 +1268,20 @@ export function worker_args(batch: readonly string[]): string[] {
 	return ['--worker', ...batch];
 }
 
-/** Worker processes, each running one world at a time. */
-class Pool {
+/** Worker processes, each running one world at a time (test/pool.test.ts). */
+export class Pool {
 	readonly #queue: Job[] = [];
 	/** Its workers not yet gone. */
 	readonly #workers = new Set<Worker>();
 	#made = 0;
 	readonly #size: number;
+	readonly #make: () => WorkerProcess;
+	/** The seeds run again in a fresh worker, in that order (`reruns_finding`). */
+	readonly reruns: number[] = [];
 
-	constructor(size: number) {
+	constructor(size: number, make: () => WorkerProcess = fork_worker) {
 		this.#size = size;
+		this.#make = make;
 	}
 
 	run(
@@ -1265,10 +1298,7 @@ class Pool {
 	}
 
 	#spawn(): Worker {
-		const child = fork(import.meta.filename, worker_args(process.argv.slice(2)), {
-			execArgv: ['--experimental-vm-modules', '--no-warnings'],
-			stdio: ['ignore', 'ignore', 'pipe', 'ipc']
-		});
+		const child = this.#make();
 		const w: Worker = { id: ++this.#made, child, life: worker_life.create(), runs: 0, said: '' };
 		this.#workers.add(w);
 		// (what it last wrote to stderr: why it died, if it dies)
@@ -1282,7 +1312,7 @@ class Pool {
 
 	/** Hands queued jobs to free workers. A replay waits for another worker than its first run's
 	 *  (one is always busy or can be made, unless the pool has one). A job that needs a fresh worker
-	 *  gets a new one, an idle worker retiring to make room for it. */
+	 *  gets a new one, in the room its dead worker left. */
 	#pump(): void {
 		next: while (this.#queue.length > 0) {
 			for (const w of this.#workers) {
@@ -1293,11 +1323,7 @@ class Pool {
 				continue next;
 			}
 			const fresh = this.#queue.findIndex((j) => j.fresh);
-			if (this.#workers.size >= this.#size) {
-				const idle = [...this.#workers].find((w) => w.life.now.kind === 'idle');
-				if (fresh === -1 || idle === undefined) return;
-				this.#retire(idle);
-			}
+			if (this.#workers.size >= this.#size) return;
 			this.#send(this.#spawn(), this.#queue.splice(Math.max(fresh, 0), 1)[0]);
 		}
 	}
@@ -1335,9 +1361,10 @@ class Pool {
 		this.#pump();
 	}
 
-	/** A worker's process ended. A retired one's was expected. One that dies running a seed after
-	 *  other runs gets the seed run again in a fresh worker (`worker_death`), said on stderr. */
-	#exited(w: Worker, code: number | null, signal: NodeJS.Signals | null): void {
+	/** A worker's process ended. A retired one's was expected. One that ran out of memory running a
+	 *  seed after other runs gets the seed run again in a fresh worker (`worker_death`), said on
+	 *  stderr and counted in `reruns`. */
+	#exited(w: Worker, code: number | null, signal: string | null): void {
 		const now = w.life.now;
 		if (now.kind === 'gone') return;
 		w.life.go('gone');
@@ -1350,6 +1377,7 @@ class Pool {
 				console.error(
 					`[sim] seed ${now.job.seed}: its worker exited (${code ?? signal}) after ${w.runs} other runs; it runs again in a fresh worker`
 				);
+				this.reruns.push(now.job.seed);
 				this.#queue.unshift({ ...now.job, fresh: true });
 			} else now.job.resolve(crashed(w, now.job, death.detail));
 		}
