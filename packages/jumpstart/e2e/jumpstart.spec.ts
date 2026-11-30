@@ -191,4 +191,49 @@ test.describe('SvelteKit 2, the escape hatch, dev and an app with no regions', (
 		);
 		expect(ran[1]).toEqual(ran[0]);
 	});
+
+	test('a server that awaits at its top level under an import cycle builds, again without strictExecutionOrder, and serves its pages as without jumpstart', async () => {
+		test.setTimeout(300_000);
+		const app = new Fixture('await-cycle');
+		const got: string[][] = [];
+		try {
+			for (const v of [OFF, { jumpstart: true }]) {
+				const b = await app.build(v, 120_000);
+				expect(b.timed_out, b.log).toBe(false);
+				expect(b.ok, b.log).toBe(true);
+				if (v.jumpstart)
+					expect(b.log).toContain(
+						'src/lib/server/db.js awaits at its top level under the import cycle src/lib/server/index.js → src/lib/server/auth.js → src/lib/server/index.js'
+					);
+				await app.preview(v);
+				got.push([await app.page('/'), await app.page('/load'), await app.page('/component')]);
+				await app.stop();
+			}
+		} finally {
+			await app.stop();
+		}
+		expect(got[0]![1]).toContain('user of db ready');
+		expect(got[0]![2]).toContain('label of a store');
+		expect(got[1]).toEqual(got[0]);
+	});
+
+	test('on a Rolldown older than 1.3.3, every bundled dependency runs at server start, and the build says so in one coded line', async () => {
+		test.setTimeout(300_000);
+		const app = new Fixture('older');
+		const ran: string[][] = [];
+		const logs: string[] = [];
+		for (const v of [OFF, { jumpstart: true }]) {
+			const b = await app.build(v);
+			expect(b.ok, b.log).toBe(true);
+			logs.push(b.log);
+			ran.push(await Fixture.ran(b.server, ['/', '/lazy']));
+		}
+		expect(logs[1]).toMatch(
+			/jumpstart: every bundled dependency runs at server start: Rolldown 1\.2\.\d+ cannot keep when each one runs/
+		);
+		expect(logs[1]).toContain('https://ogygiajs.dev/e/jumpstart_run_order');
+		expect(ran[0]).toContain('/lazy 200: jumpstart-e2e-load-log/core, jumpstart-e2e-load-log');
+		expect(ran[1]).toContain('/lazy 200: ');
+		expect(ran[1]!.slice(0, 3).join('\n')).toContain('jumpstart-e2e-load-log');
+	});
 });

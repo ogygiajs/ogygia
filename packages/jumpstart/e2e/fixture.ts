@@ -1,5 +1,6 @@
 /**
- * ONE OF JUMPSTART'S COMMITTED FIXTURE APPS (e2e/app, e2e/app-kit3, e2e/plain), built through its
+ * ONE OF JUMPSTART'S COMMITTED FIXTURE APPS (e2e/app, e2e/app-kit3, e2e/plain, e2e/await-cycle,
+ * e2e/older), built through its
  * normal `vite build` with or without `jumpstart()` (the `JUMPSTART*` switches its Vite config
  * reads), each build into its own directory, and served by `vite preview` or Vite's dev server.
  */
@@ -39,7 +40,7 @@ export class Fixture {
 	url = '';
 	#server: ChildProcess | null = null;
 
-	constructor(name: 'app' | 'app-kit3' | 'plain' | 'bench-app') {
+	constructor(name: 'app' | 'app-kit3' | 'plain' | 'bench-app' | 'await-cycle' | 'older') {
 		this.dir = path.join(E2E, name);
 	}
 
