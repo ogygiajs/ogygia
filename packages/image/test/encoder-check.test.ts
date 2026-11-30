@@ -68,9 +68,10 @@ async function resolved(
 		define
 	} as unknown as ResolvedConfig);
 	if (command === 'build')
-		await (plugin.buildStart as (this: unknown) => unknown).call({
-			environment: { name: 'ssr', config: { build: { outDir } } }
-		});
+		await (plugin.buildStart as (this: unknown, input: object) => unknown).call(
+			{ meta: { watchMode: false }, environment: { name: 'ssr', config: { build: { outDir } } } },
+			{}
+		);
 }
 
 test('a node server build fails, coded, when the app does not install sharp itself', async () => {

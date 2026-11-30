@@ -83,7 +83,9 @@ export const IMAGE_ERRORS = {
 			background), and every file of a warmed preset, is made by the build and written under the
 			app folder (\`_app/immutable/og/\`), so any host serves it as a file. This one failed: its
 			original could not be read from the build output, or the encoder (sharp) could not decode
-			it. The build stops rather than ship a page with a missing image.
+			it. The build stops rather than ship a page with a missing image. Under
+			\`vite build --watch\` the pages of that build that still named images with no file are
+			removed from the build output, so that no later rebuild publishes them.
 		`
 	},
 	image_mark_left: {
@@ -454,6 +456,31 @@ export const IMAGE_WARNINGS = {
 			moving source as it is, with no way to keep one frame. List \`sharp()\` after it
 			(\`encoder: [vercel(), sharp()]\`) so the app's endpoint makes stills, or prerender the
 			pages that show moving images.
+		`
+	},
+	image_owed_end: {
+		text: (a: { reason: string }): string =>
+			`a rebuild started before the build it follows had made the images its prerendered pages name, and not all of them could be made: ${a.reason}`,
+		details: (): string => prose`
+			On SvelteKit 3, under \`vite build --watch\`, a build makes the images its prerendered pages
+			name after every plugin has run. If it failed before that, or another plugin still runs, and
+			a rebuild starts, they are made before the rebuild. One of them, or a page that names it,
+			failed for the reason given. If the build still goes on, it fails with the same error. The
+			pages of that build that still named images with no file are removed from the build output,
+			so that no rebuild publishes them. Mend that error, and the one that failed the build if
+			there was one.
+		`
+	},
+	image_pages_left: {
+		text: (a: { reason: string }): string =>
+			`the prerendered pages of a build that could not make their images could not all be removed from the build output: ${a.reason}`,
+		details: (): string => prose`
+			Under \`vite build --watch\` a build that cannot make an image removes the pages that name it
+			from the build output, so that no later rebuild publishes them. One of those files could not
+			be read or deleted, for the reason given, so a later rebuild may publish pages whose images
+			do not load. The build's own error is said beside this warning. Remove the prerendered folder
+			of the build output by hand (SvelteKit's \`.svelte-kit/output/prerendered\`), mend that error and
+			build again.
 		`
 	},
 	image_remote_stale: {

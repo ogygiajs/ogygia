@@ -9053,16 +9053,136 @@
 			"reason": "build only, once per app build: one machine move; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
 		},
 		{
-			"id": "packages/image/src/vite/build-end.ts > BuildEnd > written",
-			"reason": "build only, once per server leg written: one machine move, then the build's end (measured in its own files, write_built); proven in test/build-end.test.ts › when an app build hook builds and watches the legs (Kit 3), a rebuild's end runs late, as its server leg is written"
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
+			"reason": "a message's one line for its warning: one template, printed when a watched build's marked page could not be removed; test/build-end-hooks.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > text",
+			"reason": "a message's one line for its warning: one template, printed when a watched build's end failed; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > #make",
+			"reason": "build only, once per app build: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owes",
+			"reason": "build only, once per app build: reads one machine; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owned",
+			"reason": "build only, once per server leg start and write: reads one machine; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > open",
+			"reason": "build only, once per app build: one machine move; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted",
+			"reason": "build only, once per watch rebuild: one machine move; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted > alone:0~c78c0b",
+			"reason": "build only, once per watch rebuild: the owed end, if any (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > written",
+			"reason": "build only, once per server leg written: one machine move, then the build's end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > close",
+			"reason": "build only, once per app build: two machine moves; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > BuildEnd > leg",
+			"reason": "build only, once per server leg: one object; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > constructor",
+			"reason": "build only, once per server leg: keeps what it is given; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > start",
+			"reason": "build only, once per server leg started: hands on to the app build; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > written",
+			"reason": "build only, once per server leg written: hands on to the app build; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/handoff.ts > leave_handoff",
+			"reason": "build time, a few times per build: writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > cache_dir",
+			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > BuildMakes > static close",
+			"reason": "build time, at most once per build that failed: one map lookup; test/build-end-hooks.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > drop_run",
+			"reason": "build time, at most once per build: writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > files_of",
+			"reason": "build time, once per watched build whose end failed: reads the prerendered folders; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > ended_run",
+			"reason": "build time, once per build: one object; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > late_run",
+			"reason": "build time, once per watch rebuild: a folder made; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > live_run",
+			"reason": "build time, a few times per build: one file system check; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > new_run",
+			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > opened",
+			"reason": "build time, once per build: a folder made, with a random name; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > remove_marked",
+			"reason": "build time, once per build that failed or rebuild: reads every prerendered file; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > rooted",
+			"reason": "build time, a few times per build: one comparison, or writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > served",
+			"reason": "build time, once per build or dev server: loads sharp and opens a store; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > start_run",
+			"reason": "build time, once per server leg started: writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > #end_owed",
+			"reason": "build only, once per app build: two machine moves around the build's end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > #alone",
+			"reason": "build only, a few times per app build: a lock taken and freed; test/build-end.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-end.ts > BuildEnd > close",
 			"reason": "build only, once per app build: one machine move and a waiting end; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > BuildEnd > #rebuilt",
-			"reason": "build only, once per Kit 3 watch rebuild: two machine moves around the late end (measured in its own files, write_built); proven in test/build-end.test.ts › a watch rebuild (Kit 3) gets what the last end named its files by, so its pages find the last build files"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > handoff_for",

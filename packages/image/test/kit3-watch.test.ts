@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { marked_files } from '../e2e/marks.ts';
 import { image_srcs, kit3_app, Kit3Watch } from './kit3-app.ts';
+import { remove_dir } from './remove-dir.ts';
 
 const BUILD_MS = 240_000;
 const EDITED = '<h1>images, edited</h1>';
@@ -25,7 +26,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
 	await watch?.stop();
-	if (app) fs.rmSync(app, { recursive: true, force: true });
+	if (app) remove_dir(app);
 });
 
 test("on Kit 3, a watch rebuild leaves no prerendered page with the build's mark", () => {

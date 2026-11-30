@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { test, expect } from '@ogygia/tooling/e2e';
 import { server_log_since, server_log_size } from '@ogygia/tooling/e2e/server-log.ts';
+import { remove_dir } from '../test/remove-dir.ts';
 import { photo_card_misses } from './card-pixels.ts';
 
 const APP = fileURLToPath(new URL('./app/', import.meta.url));
@@ -264,6 +265,6 @@ test('the Worker wrangler would deploy holds the binding maker and none of sharp
 		expect(worker).not.toMatch(/(?:from |import\()["'](?:satori|@resvg\/resvg-js)["']/);
 		expect(worker).toContain('web_get');
 	} finally {
-		fs.rmSync(out, { recursive: true, force: true });
+		remove_dir(out);
 	}
 });

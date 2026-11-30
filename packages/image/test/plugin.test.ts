@@ -12,6 +12,7 @@ import { image_specifier } from '../src/vite/macro.ts';
 import { source_id } from '../src/source-id.ts';
 import { build_handoff, BUILD_ENV } from '../src/handoff.ts';
 import { app_with_sharp, make_images } from './fixtures.ts';
+import { remove_dir } from './remove-dir.ts';
 
 let root: string;
 beforeAll(async () => {
@@ -162,10 +163,12 @@ async function server_build(
 			__SVELTEKIT_ADAPTER_NAME__: JSON.stringify(adapter)
 		}
 	} as unknown as ResolvedConfig);
-	return (plugin.buildStart as (this: unknown) => unknown).call(
+	const meta = { watchMode: false };
+	return (plugin.buildStart as (this: unknown, input: object) => unknown).call(
 		leg.environment === undefined
-			? {}
-			: { environment: { name: leg.environment, config: { build: { outDir } } } }
+			? { meta }
+			: { meta, environment: { name: leg.environment, config: { build: { outDir } } } },
+		{}
 	);
 }
 
@@ -196,10 +199,12 @@ test("Kit 3's service worker leg, built after the build's end, starts no handoff
 		define: { __SVELTEKIT_APP_DIR__: '"_app"' }
 	} as unknown as ResolvedConfig);
 	const started = build_handoff()!;
+	const { store, remote } = started;
 	const ended = JSON.stringify({
-		...started,
+		store,
+		remote,
+		root,
 		minted: '',
-		mark: '',
 		written: path.join(outDir, '_app')
 	});
 	process.env[BUILD_ENV] = ended;
@@ -210,7 +215,7 @@ test("Kit 3's service worker leg, built after the build's end, starts no handoff
 		expect(process.env[BUILD_ENV]).toBe(ended);
 	} finally {
 		delete process.env[BUILD_ENV];
-		fs.rmSync(path.dirname(started.minted), { recursive: true, force: true });
+		if (started.kind === 'open') remove_dir(path.dirname(started.minted));
 	}
 });
 

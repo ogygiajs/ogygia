@@ -36,9 +36,17 @@ import {
 	type RenderConfig
 } from '../config.ts';
 import { OgygiaError, warn } from '../messages.ts';
-import { UNPUBLISHED_RE, type BuildHandoff } from '../handoff.ts';
-import { handoff_for, rebuild_over, write_built, type WarmSource } from './build-files.ts';
-import { BuildEnd } from './build-end.ts';
+import { UNPUBLISHED_RE, type BuildHandoff, type OpenRun } from '../handoff.ts';
+import {
+	drop_run,
+	handoff_for,
+	late_run,
+	remove_marked,
+	start_run,
+	write_built,
+	type WarmSource
+} from './build-files.ts';
+import { BuildEnd, type ServerLeg } from './build-end.ts';
 import {
 	avif_effort_of,
 	check_encoder,
@@ -179,6 +187,12 @@ const LEG_OF_ENV: ReadonlyMap<string, LegKind> = new Map<string, LegKind>([
 	['serviceWorker', 'worker']
 ]);
 
+interface ServerBundle {
+	leg: ServerLeg | null;
+	run: OpenRun | null;
+	watched: boolean;
+}
+
 function leg_of(ctx: unknown, c: ResolvedConfig): { kind: LegKind; dir: string; output: string } {
 	const env = (ctx as LegContext | null)?.environment;
 	const by_config: LegKind = c.build.ssr ? 'server' : 'client';
@@ -270,6 +284,9 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 	let config: ResolvedConfig | undefined;
 	let paths: AppPaths | null = null;
 	let handoff: BuildHandoff | null = null;
+	const bundles = new WeakMap<object, ServerBundle>();
+	let last: ServerBundle | null = null;
+	let copied = false;
 	let preview = false;
 	const warmed = new Map<string, WarmSource>();
 	const cards = new Cards();
@@ -321,28 +338,47 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			const at = c.command === 'serve' ? encoder_runtime(c.command, false, preview, adapter) : null;
 			if (at !== null)
 				check_encoder(c.root, at, adapter, maker_of(encoders), opts.encoder !== undefined);
-			handoff = await handoff_for(build(), c.root, null, avif_effort);
+			handoff = await handoff_for(build(), c.root, avif_effort);
 		},
-		async buildStart() {
+		// @why Rolldown hands every hook of one bundle one object of its options, in every rebuild too, and another bundle another, so a rebuild is told from a bundle built with the same plugins (test: packages/image/test/kit-build-races.test.ts › on Kit 3 under watch, a bundle another plugin builds with the server leg's own plugins is no rebuild of it: the first build adapts, and so does an edit)
+		async buildStart(input) {
 			if (!config || !build()) return;
 			const leg = leg_of(this, config);
 			if (leg.kind === 'worker') return;
-			if (leg.kind === 'server') rebuild_over();
 			const at = runtime_of(this);
 			check_encoder(config.root, at, adapter, maker_of(encoders), opts.encoder !== undefined);
-			if (leg.kind === 'server') {
-				check_platform(encoders, adapter, originals_of(paths), opts.remote?.hosts ?? []);
-				if (!stills)
-					warn('image_still_left_out', {
-						encoders: encoders.map((e) => `${e.name}()`).join(', ')
-					});
-			}
-			handoff = await handoff_for(true, config.root, leg.output, avif_effort);
+			if (leg.kind !== 'server') return;
+			check_platform(encoders, adapter, originals_of(paths), opts.remote?.hosts ?? []);
+			if (!stills)
+				warn('image_still_left_out', {
+					encoders: encoders.map((e) => `${e.name}()`).join(', ')
+				});
+			const { watchMode: watched } = this.meta;
+			const bundle = bundles.get(input) ??
+				(copied && watched && last?.watched ? last : null) ?? {
+					leg: end.leg(watched),
+					run: null,
+					watched
+				};
+			bundles.set(input, bundle);
+			if (!bundle.leg) return;
+			if (watched || !last?.watched) last = bundle;
+			const late = await bundle.leg.start();
+			if (late && bundle.run) drop_run(bundle.run);
+			const run = late ? late_run(handoff!) : await start_run(config.root, leg.output, avif_effort);
+			bundle.run = run;
+			handoff = run;
+		},
+		renderStart(out, input) {
+			const bundle = bundles.get(input);
+			if (bundle) bundles.set(out, bundle);
+			else if (server_build(this)) copied = true;
 		},
 		buildApp: {
 			order: 'pre',
 			async handler() {
-				if (build()) end.open();
+				if (end.open(this) && last?.run) drop_run(last.run);
+				last = null;
 			}
 		},
 		configureServer(server) {
@@ -485,28 +521,35 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 			order: 'post',
 			sequential: true,
 			async handler(out) {
-				if (!handoff || !paths || !config || !server_build(this)) return;
-				const written = handoff;
+				if (!paths || !config || !server_build(this)) return;
+				const bundle = bundles.get(out) ?? last;
+				if (!bundle?.leg || !bundle.run) return;
+				const { leg, run } = bundle;
+				const { watchMode } = this.meta;
 				const app = paths;
-				const leg = leg_of(this, config);
-				const dir = out.dir ? path.resolve(config.root, out.dir) : leg.dir;
+				const own = leg_of(this, config).dir;
+				const dir = out.dir ? path.resolve(config.root, out.dir) : own;
 				cards.written(dir, (ref) => this.getFileName(ref));
 				const output = path.dirname(dir);
 				const prefixes = [app.assets, app.base];
-				await end.written(
-					(last) =>
-						write_built(
-							written,
+				await leg.written(async (names, late) => {
+					try {
+						await write_built(
+							run,
 							render_config(opts, app, true, widths, stills),
 							warmed.values(),
 							output,
-							remote ? (url, where) => remote.file(written.remote, url, where) : undefined,
+							remote ? (url, where) => remote.file(run.remote, url, where) : undefined,
 							(tail, id, fetch) =>
 								cards.draw(tail, id, build_card_images(output, prefixes, remote ? fetch : null)),
-							last
-						),
-					this.meta.watchMode
-				);
+							names,
+							late
+						);
+					} catch (error) {
+						if (watchMode) remove_marked(output, run.mark);
+						throw error;
+					}
+				}, dir === own);
 			}
 		}
 	};
@@ -516,7 +559,9 @@ export function image(options?: ImagePluginOptions): VitePlugin[] {
 		apply: 'build',
 		buildApp: {
 			order: 'post',
-			handler: () => end.close()
+			handler() {
+				return end.close(this);
+			}
 		}
 	};
 
