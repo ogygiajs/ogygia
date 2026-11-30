@@ -54,6 +54,9 @@ const releaseDates = (): Plugin => {
 // the value-free `extensions()` / `preprocess()` from `@ogygia/content/vite` in svelte.config.js
 // resolve to the full markdown pipeline for the build.
 export default defineConfig(({ command }) => ({
+	server: {
+		fs: { allow: [fileURLToPath(new URL('../../packages/', import.meta.url))] }
+	},
 	optimizeDeps: {
 		include: [
 			// Reached only from code-split islands (the search palette, the section switcher), so the

@@ -242,39 +242,40 @@
 	}
 }
 
-/* ── search trigger — dressed as the old panel's INPUT (`.side-search-input` recipe), so the
-      floating panel reads the same: full-width bordered field, quiet placeholder, kbd at right. ── */
+/* ── search trigger: a ruled field, square, in the page's paper, with a mono hint and the key at
+      its right, like the site's other ruled blocks. ── */
 .og-search-trigger {
 	display: flex;
 	width: 100%;
 	align-items: center;
-	gap: 0.5rem;
-	padding: 0.4rem 0.5rem 0.4rem 0.65rem;
-	border: 1px solid color-mix(in srgb, var(--accent-line) 45%, var(--line));
-	border-radius: 9px;
-	background: color-mix(in srgb, var(--bg-sunken) 60%, transparent);
+	gap: 0.6rem;
+	padding: 0.45rem 0.5rem 0.45rem 0.7rem;
+	border: 1px solid var(--line-strong);
+	border-radius: 0;
+	background: var(--bg);
 	color: var(--text-faint);
-	font: 500 0.84375rem/1.25 var(--font-body);
-	letter-spacing: -0.014em;
+	font: 0.75rem/1.25 var(--font-mono);
+	letter-spacing: 0.01em;
+	text-transform: lowercase;
 	text-decoration: none;
 	transition:
 		border-color 140ms ease,
-		background 140ms ease;
+		box-shadow 140ms ease;
 }
 .og-search-trigger:hover,
 .og-search-trigger:focus-visible {
 	border-color: var(--accent);
-	background: var(--bg-raised);
+	box-shadow: 4px 4px 0 var(--accent-deep);
 }
 .og-search-trigger-label {
 	color: var(--text-faint);
 }
 .og-search-kbd {
 	margin-left: auto;
-	padding: 0.1rem 0.35rem;
+	padding: 0.15rem 0.4rem;
 	border: 1px solid var(--line);
-	border-radius: 4px;
-	background: var(--bg-sunken);
+	border-radius: 0;
+	background: transparent;
 	font: 500 0.6875rem/1 var(--font-mono);
 	color: var(--text-faint);
 }
@@ -286,8 +287,8 @@
 	position: fixed;
 	inset: 0;
 	z-index: 100;
-	background: rgb(0 0 0 / 0.5);
-	backdrop-filter: blur(3px);
+	background: color-mix(in srgb, var(--bg) 70%, transparent);
+	backdrop-filter: blur(2px);
 }
 .og-search-panel {
 	position: fixed;
@@ -302,9 +303,9 @@
 	max-height: 70vh;
 	overflow: hidden;
 	border: 1px solid var(--line-strong);
-	border-radius: var(--r-md);
-	background: var(--bg-raised);
-	box-shadow: var(--shadow-panel);
+	border-radius: 0;
+	background: var(--bg);
+	box-shadow: 10px 10px 0 var(--accent-deep);
 	color: var(--text);
 	font-family: var(--font-body);
 }
@@ -323,8 +324,8 @@
 	display: flex;
 	align-items: center;
 	gap: 0.6rem;
-	padding: 0.85rem 1rem;
-	border-bottom: 1px solid var(--line);
+	padding: 1rem 1.1rem;
+	border-bottom: 1px solid var(--line-strong);
 	color: var(--text-faint);
 }
 .og-search-scene-input {
@@ -333,7 +334,8 @@
 	border: 0;
 	background: none;
 	color: var(--text);
-	font: 400 0.95rem/1.4 var(--font-body);
+	font: 500 1.125rem/1.4 var(--font-body);
+	letter-spacing: -0.015em;
 	outline: none;
 }
 .og-search-scene-input::placeholder {
@@ -343,7 +345,7 @@
 	flex: 1;
 	min-height: 0;
 	overflow-y: auto;
-	padding: 0.4rem;
+	padding: 0;
 }
 .og-search-results {
 	list-style: none;
@@ -353,9 +355,11 @@
 .og-search-hit {
 	display: flex;
 	flex-direction: column;
-	gap: 0.15rem;
-	padding: 0.55rem 0.7rem;
-	border-radius: var(--r-sm);
+	gap: 0.2rem;
+	padding: 0.75rem 1.1rem;
+	border-bottom: 1px solid var(--line);
+	border-left: 3px solid transparent;
+	border-radius: 0;
 	text-decoration: none;
 	color: var(--text-dim);
 	transition: background-color 140ms ease;
@@ -363,13 +367,15 @@
 .og-search-hit:hover,
 .og-search-hit[data-selected],
 .og-search-hit[aria-selected='true'] {
+	border-left-color: var(--accent);
 	background: color-mix(in srgb, var(--accent-deep) 55%, transparent);
 	color: var(--text);
 }
 .og-search-hit-title {
 	color: var(--text);
 	font-weight: 600;
-	font-size: 0.84375rem;
+	font-size: 0.9375rem;
+	letter-spacing: -0.01em;
 }
 .og-search-hit-heading {
 	font-weight: 400;
@@ -382,9 +388,15 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+.og-search-hit mark {
+	background: var(--accent-deep);
+	color: var(--text);
+	padding: 0 0.1em;
+}
 .og-search-hit-section {
-	font-size: 0.625rem;
-	color: var(--text-faint);
+	font: 0.6875rem/1 var(--font-mono);
+	text-transform: lowercase;
+	color: var(--accent);
 }
 .og-search-empty,
 .og-search-hint,
