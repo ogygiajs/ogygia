@@ -4,7 +4,7 @@
 	import { getCount, bump, reset } from '$lib/demos/counter.remote';
 
 	// This doc page is prerendered, so a query cannot run during its SSR. Read it in the browser only
-	// (onMount) — the island hydrates, then fetches. `.current` stays put while a call is in flight.
+	// (onMount): the island hydrates, then fetches. `.current` stays put while a call is in flight.
 	let c = $state<ReturnType<typeof getCount> | null>(null);
 	let busy = $state(false);
 	onMount(() => {
@@ -32,7 +32,7 @@
 		<button type="button" class="ghost" onclick={() => run(reset)} disabled={busy}>Reset</button>
 	</div>
 	<p class="widget-meta">
-		Every click is a real round-trip. Open this page in two tabs — the count is shared.
+		Every click is a real round-trip. Open this page in two tabs, and the count is shared.
 	</p>
 </div>
 

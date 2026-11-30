@@ -192,7 +192,7 @@ If an island already imports your store module, you may not need a boot island a
 
 With `keep: 'name'`, an island survives an SPA navigation. When the next page places an island with the same name, the live element and its state move into the new spot instead of remounting, so a music player keeps playing. The new page's props are pushed into the live component, so a prop that changes per route still updates.
 
-`keep` needs the [SPA router](/docs/app/spa-router). With `ogygia({ router: false })` every navigation is a full page load, so nothing is kept, and dev warns ([`keep_without_router`](/e/keep_without_router)). Use a different name for each kind of thing you keep. [Persistent islands](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands) has more.
+`keep` needs the [SPA router](/docs/app/spa-router). With `ogygia({ router: false })` every navigation is a full page load, so nothing is kept, and dev warns ([`keep_without_router`](/e/keep_without_router)). Use a different name for each kind of thing you keep. [Keep a whole island](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands) has more.
 
 In the example, a player in the root layout keeps playing as the visitor moves between pages, and takes each page's track as a prop.
 

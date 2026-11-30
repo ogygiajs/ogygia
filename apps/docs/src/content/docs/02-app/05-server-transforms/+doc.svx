@@ -139,9 +139,10 @@ List them in order, all before `ogygia.handle()`. They run in that order on one 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
-import { faq, components } from '$lib/server/rewrites';
+import { components } from '$lib/server/components';
+import { print } from '$lib/server/print';
 
-export const handle = sequence(+++faq, components+++, ogygia.handle());
+export const handle = sequence(+++components, print+++, ogygia.handle());
 ```
 
 ## Rewrite the whole page {#page}
@@ -167,7 +168,7 @@ Kit's `resolve(event, { transformPageChunk })` sees only the page, never a hole'
 
 ## Test a rewrite {#check}
 
-`.check(html, { kind, csr })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'` and `csr` to `false`.
+`.check(html, { kind, csr, event })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'`, `csr` to `false`, and `event` (the request your render sees) to a GET for `/`.
 
 It returns `html` (what ogygia would send), `head`, `restored` (how many elements ogygia restores), `failed` (each element whose render failed, with the reason), `dom` (the restored DOM, or `null` without a DOM) and `mismatches` (each restored element whose light DOM isn't exactly what Svelte rendered; empty without a DOM).
 

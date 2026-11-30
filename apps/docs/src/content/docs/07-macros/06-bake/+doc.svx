@@ -1,6 +1,6 @@
 ---
-title: bake
-summary: import.meta.og.bake(fn) runs a function at build time and writes its result into the module as a constant, even in browser code. Imports that only fed the function are dropped, so its server-only dependencies never ship. It comes with @ogygia/bake.
+title: Compute values at build time
+summary: import.meta.og.bake(fn) from @ogygia/bake runs a function at build time and writes its result into the module as a constant, even in browser code. Imports that only fed the function are dropped, so its server-only dependencies never ship.
 related:
   - macros/overview
   - content/macros/loaders

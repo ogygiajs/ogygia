@@ -1,6 +1,6 @@
 ---
 title: Build a dashboard
-summary: A recipe for a dashboard with ogygia's own pieces. The shell stays server HTML, each tile is an island or a server island, one wired class holds the filters every tile reads, and remote functions keep the data fresh. No store library and no new API.
+summary: A recipe for a dashboard built only from ogygia's own pieces, with no store library. The shell stays server HTML, each tile is an island or a server island, one wired class holds the filters every tile reads, and remote functions keep the data fresh.
 related:
   - data-state/state-context
   - data-state/remote-functions
@@ -115,7 +115,7 @@ export const getTopProducts = query(
 </style>
 ```
 
-What you get for free here:
+This tile gets four things without extra code.
 
 - **The first paint has the number.** The `await` runs in the server render, and in a production build its result is seeded into the page, so the tile hydrates without fetching again. In dev, the tile fetches again when it wakes.
 - **No refetch wiring.** `$derived` calls the query again when `filters.range` changes. That's plain Svelte.
@@ -177,7 +177,7 @@ A server island renders on its own endpoint, so it doesn't see the page's contex
 
 ### Keep heavy content out of a tile's bundle {#lakes}
 
-An interactive tile can hold a big server-rendered SVG chart. Mark the chart's import `wake: 'none'` inside the tile, and it becomes a [lake](/docs/regions/lakes): the tile's controls hydrate, and the chart's code never enters the client bundle. With `render: 'live'` added, the lake fetches fresh HTML when the tile mounts it again.
+An interactive tile can hold a big server-rendered SVG chart. Mark the chart's import `wake: 'none'` inside the tile, and it becomes a [lake](/docs/regions/lakes): the tile's controls hydrate, and the chart's code never enters the client bundle. To refresh it, mark it `render: 'live'` with a `wake` schedule (say `wake: 'idle'`) instead of `wake: 'none'`, and the lake fetches fresh HTML when the tile mounts it again (see [Keep a lake fresh](/docs/regions/lakes#live)).
 
 ### Let the server pick the tiles {#server-picked}
 

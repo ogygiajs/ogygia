@@ -1,6 +1,6 @@
 ---
-title: wire
-summary: static wire = import.meta.og.wire({ encode, decode }) tells a class how its instances cross into islands. Every island that gets an instance gets the same live object, and a codec with an id keeps it across navigations. There's nothing to import, and every misuse fails the build.
+title: Send class instances into islands
+summary: static wire = import.meta.og.wire({ encode, decode }) tells a class how its instances cross into islands, and every island that gets one gets the same live object. A codec with an id keeps it across navigations.
 related:
   - data-state/state-context
   - data-state/boundary
@@ -53,7 +53,7 @@ An island that only receives an instance doesn't need to import the class: the b
 
 ## Why a call, not a key {#why-a-call}
 
-You might expect a computed key, `static [import.meta.og.wire] = …`. TypeScript doesn't allow it: a computed class key must be a plain name, and `import.meta.og.wire` is meta syntax, so it could never type-check. The call form type-checks. The build replaces the whole member and writes the real key into the compiled output:
+You might expect a computed key, `static [import.meta.og.wire] = …`. TypeScript doesn't allow it: a computed key on a class property must have a literal type or a `unique symbol` type, and `import.meta.og.wire` has neither, so it could never type-check. The call form type-checks. The build replaces the whole member and writes the real key into the compiled output:
 
 ```ts title="what the build writes"
 static [Symbol.for('ogygia.wire')] = { encode, decode };
@@ -65,7 +65,7 @@ The key never appears in your source, so there's nothing to import, alias or lea
 
 By default an instance lasts as long as the page. Give the codec an `id`, and it lasts for the session: the same live object follows the visitor across [SPA router](/docs/app/spa-router) navigations in the tab. On each new page the browser joins the server's fresh copy to the instance it already has and calls `merge`. Without `merge` the live instance wins, so a cart mid-edit beats a fresh read. Write `merge` to pull in what the server knows better.
 
-Each `id` must be unique per class; two classes with one `id` warn ([`continuity_id_collision`](/e/continuity_id_collision)). [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) covers the whole behavior.
+Each `id` must be unique per class; two classes with one `id` log an error in the browser, in every build ([`continuity_id_collision`](/e/continuity_id_collision)). [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) covers the whole behavior.
 
 ```ts title=src/lib/cart.svelte.ts
 export class Cart {

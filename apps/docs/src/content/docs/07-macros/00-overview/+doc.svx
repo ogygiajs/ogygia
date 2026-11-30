@@ -1,6 +1,6 @@
 ---
 title: Build-time macros
-summary: import.meta.og.* is one namespace for work the build does once instead of every request. Each call reads like code, but the Vite plugin rewrites it before your app runs, and no import.meta.og object exists at runtime. This page lists every macro, which package compiles it, and the rules they share.
+summary: import.meta.og.* is one namespace for work the build does once instead of on every request. The Vite plugin rewrites each call before your app runs, so no import.meta.og object exists at runtime.
 related:
   - macros/wire
   - macros/bake
@@ -47,13 +47,19 @@ A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [W
 
 ## Add the types {#types}
 
-TypeScript needs to know the macros exist. `ogygia/types` declares the core ones, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
+TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$` and `source`, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
+
+`ogygia/types` doesn't declare `store` yet. If you use it, declare it yourself in the same file, as the last lines below do. Keep the file free of `import` and `export`, so the declaration merges into the global one.
 
 ```ts title=src/ogygia.d.ts
 /// <reference types="ogygia/types" />
 /// <reference types="@ogygia/bake/types" />
 /// <reference types="@ogygia/content/types" />
 /// <reference types="@ogygia/image/types" />
+
+interface ImportMetaOg {
+  +++store<F extends (...args: never[]) => unknown>(factory: F): F;+++
+}
 ```
 
 ## Why it looks like import.meta.glob {#why-import-meta}
@@ -75,6 +81,4 @@ Three errors apply to every package's macros:
 - A macro works in your app's own source, and in the files an installed package lists in `"ogygia.files"`. Anywhere else it fails with [`macro_outside_app`](/e/macro_outside_app).
 - A package's macro is compiled in a module and in a component's `<script>`, not in a template expression. A call in markup fails with [`macro_in_markup`](/e/macro_in_markup): call it in the `<script>` and use the value in the markup. (`$` from `ogygia` is the exception: it works in markup.)
 
----
-
-_Each macro above respects one boundary, and [the constraints](/docs/reference/constraints) describe the rules._
+[Constraints](/docs/reference/constraints) lists every rule about what can cross into an island.

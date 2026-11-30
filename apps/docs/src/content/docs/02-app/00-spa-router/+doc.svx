@@ -89,7 +89,7 @@ The router fetches the next page first, and gives the navigation back to the bro
 
 ## Prefetch the next page {#link-prefetch}
 
-The router follows Kit's preload grammar, so your `data-sveltekit-preload-data` and `data-sveltekit-preload-code` attributes work unchanged. The nearest element that carries one decides:
+The router follows Kit's preload grammar, so your `data-sveltekit-preload-data` and `data-sveltekit-preload-code` attributes work unchanged. For each attribute, the nearest element that carries it decides, and when both apply, the more eager value wins. Unlike Kit, `preload-code` also fetches the whole page, since a page's code arrives with the page:
 
 | Value             | When the page is fetched                    |
 | ----------------- | ------------------------------------------- |
@@ -101,7 +101,7 @@ The router follows Kit's preload grammar, so your `data-sveltekit-preload-data` 
 
 A link with no preload attribute above it isn't prefetched. A new Kit app's `src/app.html` already puts `data-sveltekit-preload-data="hover"` on `<body>`, so every link there prefetches on hover.
 
-A prefetch also loads the code of the islands on that page, so the click has nothing left to download. A prefetched page is kept for 8 seconds, at most 32 pages or 4 MB. It isn't kept at all when its response says `Cache-Control: private`, `no-store` or `no-cache`, or sets a cookie. Every kept page is dropped when a remote `command` or `form` succeeds, so a click after a change never shows the old page.
+A prefetch also loads the code of the islands on that page, so the click has nothing left to download. A prefetched page is kept for 8 seconds, at most 32 pages or 4 MB. It isn't kept at all when its response says `Cache-Control: private`, `no-store` or `no-cache`, or sets a cookie (`spa_html_cacheable(cacheControl, setCookie)` from `ogygia/app` is that rule as a function). Every kept page is dropped when a remote `command` or `form` succeeds, so a click after a change never shows the old page.
 
 In the example, the sidebar's links prefetch as they scroll into view, and the logout link never prefetches.
 
@@ -134,6 +134,8 @@ An island can navigate, refresh or listen to navigations with the functions from
 | `afterNavigate(fn)`       | Calls `fn` after each navigation, and once right away with `type: 'enter'`.                                                        |
 | `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. Dev says so ([`scroll_handling_noop`](/e/scroll_handling_noop)).           |
 | `bust_page_cache()`       | Drops every prefetched page, say after a sign-in.                                                                                  |
+
+`$app/navigation` in an island also reaches three functions `ogygia/app` doesn't export. `refreshAll()` refreshes every query the page's islands hold, then the page's data. `onNavigate` and `snapshot` do nothing on a `csr = false` page, with no message: the router runs its own view transitions and keeps no Kit history to restore.
 
 `beforeNavigate` and `afterNavigate` unsubscribe when the island is destroyed. Their `from` and `to` carry the `url`. `params` is always `{}` and `route.id` is always `null`, because without Kit's client there's no route table in the browser.
 
@@ -214,13 +216,15 @@ The router names the reason in an `x-ogygia-purpose` request header:
 
 The header is advisory: a server that ignores it still renders correctly.
 
-In the example, a server load counts a view only on a real visit.
+A click on a page that was prefetched in the last 8 seconds sends no request of its own: the router shows the prefetched page. So a missing header doesn't mean every visit reaches the server. Use the header to skip work for fetches that may not be visits, and count views in the browser with [`og:page-load`](#lifecycle), which fires once for every page view.
+
+In the example, a server load skips a "last seen" write when the fetch may not be a visit.
 
 ```ts title=src/routes/posts/[slug]/+page.server.ts
-import { countView } from '$lib/server/stats';
+import { markSeen } from '$lib/server/stats';
 
 export async function load({ params, request }) {
-  if (+++!request.headers.has('x-ogygia-purpose')+++) await countView(params.slug);
+  if (+++!request.headers.has('x-ogygia-purpose')+++) await markSeen(params.slug);
   return { slug: params.slug };
 }
 ```
@@ -365,12 +369,8 @@ Two settings make deploys cheap:
 
 - **Do** wrap chrome that must stay (a sidebar, a player, a header) in `data-ogygia-keep`.
 - **Do** use the `data-sveltekit-preload-*` attributes you already know.
-- **Do** read `x-ogygia-purpose` before a server load does something a prefetch shouldn't trigger.
+- **Do** read `x-ogygia-purpose` before a server load does something a prefetch shouldn't trigger, and count page views in the browser with `og:page-load`.
 - **Do** set a stable `OGYGIA_SECRET` before you ship prerendered holes.
 - **Don't** expect `<script>` tags in the next page's body to run after a swap. Use an island or `og:page-load`.
 - **Don't** import `$app/navigation` functions and expect shallow routing. Use `goto()` and keep state in the URL.
 - **Don't** keep the router if a plain multi-page site is enough. `router: false` removes it and turns on speculation.
-
----
-
-_Next chapter: much of what a site does never changes between requests, and [the `import.meta.og.*` macros](/docs/macros/overview) settle it at build time._

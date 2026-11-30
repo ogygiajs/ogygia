@@ -1,6 +1,6 @@
 ---
 title: Web components that render on the server
-summary: A web component can paint before its JavaScript loads when the server renders it. Put its server output inside {@html} in a host that stays Svelte markup, and the island around it still hydrates. This page shows the pattern, which components fit it, and when to use rewrite() instead.
+summary: A web component can paint before its JavaScript loads when the server renders it. Put its server output inside {@html} in a host that stays Svelte markup, and the island around it still hydrates.
 related:
   - regions/dom-ownership
   - app/server-transforms
@@ -81,6 +81,13 @@ Svelte writes the whole `class` attribute of a custom element when the island hy
 Add those classes to your own `class` list, so Svelte writes them too. A class that depends on the component's props has to be worked out the same way on the server and in the browser, without the renderer.
 
 ```svelte title=src/lib/Card.svelte
+<script lang="ts">
+  import { browser } from '$app/environment';
+  import { renderCard } from '$lib/x-card/render';
+
+  let { title, active = false }: { title: string; active?: boolean } = $props();
+</script>
+
 <x-card class={['card', active && 'active', +++'hydrated'+++]}>
   {@html browser ? '' : renderCard({ title })}
 </x-card>
@@ -91,6 +98,13 @@ Add those classes to your own `class` list, so Svelte writes them too. A class t
 Some libraries adopt a server shadow root only when the host carries an id their server render wrote (an attribute such as `data-render-id`, with matching ids inside the template). Without it, the component renders again over the server root, and its content shows twice. If your library's server output puts an attribute on the host, write it on the host in Svelte, from the same inputs.
 
 ```svelte title=src/lib/Card.svelte
+<script lang="ts">
+  import { browser } from '$app/environment';
+  import { renderCard } from '$lib/x-card/render';
+
+  let { title, id }: { title: string; id: string } = $props();
+</script>
+
 <x-card +++data-render-id={id}+++>
   {@html browser ? '' : renderCard({ title }, { id })}
 </x-card>

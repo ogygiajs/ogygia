@@ -74,6 +74,11 @@ export const bump = command(async () => {
   count += 1;
   return count;
 });
+
+export const reset = command(async () => {
+  count = 0;
+  return count;
+});
 ```
 
 ## Change data with command {#command}
@@ -107,8 +112,33 @@ In the example, a button bumps the count on the server, then reads it again.
 After a command or a form changes data on the server, the queries that read it need new values. There are three ways, cheapest last:
 
 - Call **`.refresh()`** on the query in the island, after the command returns. That's a second request.
-- Send the refresh with the change: **`submit().updates(query)`** on a form, or `command(…).updates(query)`, **paired with** `requested(query).refreshAll()` inside the command or form on the server. The new value comes back in the same response. `updates` alone sends the query's key but doesn't fill the response.
+- Send the refresh with the change: **`submit().updates(query)`** on a form, or `command(…).updates(query)`, **paired with** `requested(query, limit).refreshAll()` inside the command or form on the server. The new value comes back in the same response. `updates` alone sends the query's key but doesn't fill the response. `limit` caps how many of the query's instances one request may refresh.
 - Return a **held region** from the command. Any `<Region>` on the page that shows the same region repaints from the command's own response. See [Repaint after a command](/docs/regions/live-regions#repaint-after-command). When two commands can return the same region, give it the data's version so the newest data stays on screen: [Order answers with a version](/docs/regions/live-regions#version).
+
+In the example, a like button sends the refresh with the command, so one request both adds the like and brings back the new count.
+
+```ts title=src/lib/likes.remote.ts
+import { query, command, requested } from '$app/server';
+
+let likes = 0;
+
+export const getLikes = query(async () => likes);
+
+export const like = command(async () => {
+  likes += 1;
+  await +++requested(getLikes, 1).refreshAll()+++;
+});
+```
+
+```svelte title=src/lib/LikeButton.svelte
+<script>
+  import { getLikes, like } from '$lib/likes.remote';
+</script>
+
+<button onclick={() => like().+++updates(getLikes)+++}>
+  {await getLikes()} likes
+</button>
+```
 
 ## Submit forms {#forms}
 
@@ -147,12 +177,8 @@ A `query.live` keeps a connection open and sends a new value each time the serve
 
 ## Do and don't
 
-- **Do** refresh a query after a mutation, with `.refresh()` or `updates` plus `requested(…).refreshAll()`.
+- **Do** refresh a query after a mutation, with `.refresh()` or `updates` plus `requested(…, limit).refreshAll()`.
 - **Do** keep remote calls that only feed the server render in the page, a lake or a server island, so their data isn't shipped.
 - **Do** check data flows against a production build, since dev doesn't seed results.
-- **Don't** rely on `updates` alone: without `requested(…).refreshAll()` on the server, the response carries no new value.
+- **Don't** rely on `updates` alone: without `requested(…, limit).refreshAll()` on the server, the response carries no new value.
 - **Don't** fetch in `onMount` to load data an `await` could read during the server render.
-
----
-
-_Next chapter: [collections](/docs/content/collections) turn your content into typed entries._
