@@ -2316,6 +2316,33 @@ describe('the dev server', () => {
 		expect(s.sent).toEqual([]);
 	});
 
+	it('a server module on the browser leg fails with virtual_wrong_realm when module info carries no importers, as on Vite 8', async () => {
+		app();
+		const { p } = await setup('serve');
+		const importer = write('src/lib/a.ts', 'export {};\n');
+		const id = (await resolve(p, 'ogygia:server/region-deps', 'ssr', importer)) as string;
+		/** A module's info as Vite 8's dev server hands it: a key it does not carry throws. */
+		const vite8_info = (of: string) =>
+			new Proxy(
+				{ id: of, meta: {} },
+				{
+					get(info, key) {
+						if (key in info) return info[key as keyof typeof info];
+						if (key === 'then') return undefined;
+						throw new Error(`[vite] The "${String(key)}" property of ModuleInfo is not supported.`);
+					}
+				}
+			);
+		const client = { ...hook_this('client'), getModuleInfo: vite8_info };
+		const refused = { code: 'virtual_wrong_realm', message: expect.stringContaining('src/lib/a.ts') };
+		await expect(
+			p.resolveId.call(client, 'ogygia:server/region-deps', importer, { ssr: false })
+		).rejects.toMatchObject(refused);
+		await expect(p.load.call(client, id, { ssr: false })).rejects.toMatchObject({
+			code: 'virtual_wrong_realm'
+		});
+	});
+
 	it("an edit to a style-bearing file drops the router's inlined CSS module; a script edit does not", async () => {
 		app();
 		const { p } = await setup('serve');
