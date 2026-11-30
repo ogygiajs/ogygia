@@ -96,6 +96,23 @@ function define_reusing(tag: string, render?: (root: ShadowRoot) => void): void 
 	);
 }
 
+type Painting = HTMLElement & { paint(): void };
+
+/** A component that renders only when told (`paint()`): into the root it finds, else its own. */
+function define_painting(tag: string): void {
+	customElements.define(
+		tag,
+		class extends HTMLElement {
+			paint() {
+				const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+				const own = document.createElement('i');
+				own.textContent = 'own';
+				root.append(own);
+			}
+		}
+	);
+}
+
 /** One microtask turn: a mutation observer's callback has run. */
 const microtask = () => Promise.resolve();
 
@@ -837,7 +854,7 @@ test('ogygia:restored: the root its listener gets has its sheets already, in the
 	expect(at_event).toEqual([1, 1]);
 });
 
-test('replace: a listener that defines the element, whose component writes as it connects: that write is the component’s, and the server’s tree goes', async () => {
+test('replace, the limit: a listener that defines the element, whose component writes as it connects: that write is the listener’s, and the server’s tree stays', async () => {
 	await page('<demo-ev-def> hi </demo-ev-def>', plan('demo-ev-def', ' og-handoff="replace"'));
 	const on = () => {
 		if (!customElements.get('demo-ev-def')) define_reusing('demo-ev-def');
@@ -849,9 +866,136 @@ test('replace: a listener that defines the element, whose component writes as it
 		document.removeEventListener('ogygia:restored', on);
 	}
 	const root = document.querySelector('demo-ev-def')!.shadowRoot!;
-	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.querySelector('b')).not.toBeNull();
+	expect(root.querySelector('i.own')).not.toBeNull();
+});
+
+test('replace: a listener that defines the element after the event (queueMicrotask), whose component writes as it connects: the server’s tree goes', async () => {
+	await page(
+		'<demo-ev-def-late> hi </demo-ev-def-late>',
+		plan('demo-ev-def-late', ' og-handoff="replace"')
+	);
+	const on = () => queueMicrotask(() => define_reusing('demo-ev-def-late'));
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(1);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const root = document.querySelector('demo-ev-def-late')!.shadowRoot!;
+	await microtask();
 	await microtask();
 	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+});
+
+test('replace: a listener that adds a node and defines an element whose component renders later: the node is the listener’s, and the server’s tree stays until the component’s first write', async () => {
+	await page(
+		'<demo-ev-def-lazy> hi </demo-ev-def-lazy>',
+		plan('demo-ev-def-lazy', ' og-handoff="replace"')
+	);
+	const on = (e: Event) => {
+		(e as CustomEvent<{ root: ShadowRoot }>).detail.root.append(document.createElement('style'));
+		define_painting('demo-ev-def-lazy');
+	};
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(1);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const host = document.querySelector('demo-ev-def-lazy') as Painting;
+	const root = host.shadowRoot!;
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.querySelector('b')).not.toBeNull();
+	host.paint();
+	await microtask();
+	expect(root.querySelector('b')).toBeNull();
+	expect(root.querySelector('style')).not.toBeNull();
+	expect(root.querySelector('i')).not.toBeNull();
+});
+
+test('replace: an element defined before the restore whose listener makes it render after the event (queueMicrotask): the server’s tree goes', async () => {
+	define_painting('demo-paint-late');
+	await page(
+		'<demo-paint-late> hi </demo-paint-late>',
+		plan('demo-paint-late', ' og-handoff="replace"')
+	);
+	const on = (e: Event) => {
+		const host = e.target as Painting;
+		queueMicrotask(() => host.paint());
+	};
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(1);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const root = document.querySelector('demo-paint-late')!.shadowRoot!;
+	await microtask();
+	await microtask();
+	expect(root.innerHTML).toBe('<i>own</i>');
+});
+
+test('replace, the limit: an element defined before the restore whose listener makes it render during the event: that render is the listener’s, and the server’s tree stays', async () => {
+	define_painting('demo-paint-now');
+	await page(
+		'<demo-paint-now> hi </demo-paint-now>',
+		plan('demo-paint-now', ' og-handoff="replace"')
+	);
+	const on = (e: Event) => (e.target as Painting).paint();
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(1);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const root = document.querySelector('demo-paint-now')!.shadowRoot!;
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.querySelector('b')).not.toBeNull();
+	expect(root.querySelector('i')).not.toBeNull();
+});
+
+test.each([
+	['siblings', (a: string, b: string) => `<${a}> a </${a}><${b}> b </${b}>`],
+	['nested', (a: string, b: string) => `<${a}> a <${b}> b </${b}></${a}>`]
+])(
+	'replace, %s: an element defined before the restore that renders during ANOTHER host’s ogygia:restored listener hands off',
+	async (name, markup) => {
+		const a = `demo-other-a-${name}`;
+		const b = `demo-other-b-${name}`;
+		define_painting(b);
+		await page(markup(a, b), (h) =>
+			plan(a, ' og-handoff="replace"')(plan(b, ' og-handoff="replace"')(h))
+		);
+		const on = (e: Event) => {
+			if ((e.target as Element).localName === a) (document.querySelector(b) as Painting).paint();
+		};
+		document.addEventListener('ogygia:restored', on);
+		try {
+			expect(restore(document)).toBe(2);
+		} finally {
+			document.removeEventListener('ogygia:restored', on);
+		}
+		const root_b = document.querySelector(b)!.shadowRoot!;
+		const root_a = document.querySelector(a)!.shadowRoot!;
+		await microtask();
+		expect(root_b.innerHTML).toBe('<i>own</i>');
+		expect(root_a.querySelector('b')).not.toBeNull();
+	}
+);
+
+test('an answer restored but never placed goes 30 s after its restore, though no restore_adopt() ran in between', async () => {
+	const start = performance.now();
+	vi.spyOn(performance, 'now').mockReturnValue(start);
+	await answer('<demo-gone-early> hi </demo-gone-early>', plan('demo-gone-early'));
+	expect(w.__og_waiting).toHaveLength(1);
+	vi.spyOn(performance, 'now').mockReturnValue(start + 31_000);
+	restore_adopt();
+	expect(w.__og_waiting).toEqual([]);
 });
 
 test('the morph keeps the live host of a second answer: that answer’s record waits with no event, and goes after 30 s', async () => {
