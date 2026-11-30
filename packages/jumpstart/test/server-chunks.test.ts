@@ -101,6 +101,13 @@ describe('the server chunks', () => {
 		expect(now.filter((l) => l.includes('jumpstart_run_order'))).toEqual([]);
 	});
 
+	it('a group named by module carries a debugName, so Rolldown prints no line asking for one', () => {
+		const p = new ServerChunks(new Options()).plugin();
+		const groups = (configure(p, 'ssr', BUILD) as Shaped).build.rolldownOptions.output.codeSplitting
+			.groups as { name: unknown; debugName?: string }[];
+		expect(groups.filter((g) => typeof g.name === 'function' && !g.debugName)).toEqual([]);
+	});
+
 	it('a dependency goes in the framework chunk, unless a region is built from it', () => {
 		const root = app_root();
 		const chunks = new ServerChunks(new Options());
