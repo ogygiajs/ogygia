@@ -22,6 +22,7 @@ declare module 'vitest/browser' {
 const WAKES = '/fixtures/online-retry-island.ts';
 const LEFT = '/fixtures/online-retry-left.ts';
 const ONCE = '/fixtures/online-retry-once.ts';
+const CLICK = '/fixtures/online-retry-click.ts';
 const HYDRATED = 'ogygia-region[data-hydrated]';
 /** The dev runtime's guard against reloading a tab twice in a row (runtime/stale-deps.ts): set, an
  *  island that fails to load stays failed here instead of reloading the test's frame. */
@@ -45,7 +46,7 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 	delete (navigator as unknown as Record<string, unknown>).onLine;
 	document.body.innerHTML = '';
-	for (const file of [WAKES, LEFT, ONCE]) await commands.keep_downloads(file);
+	for (const file of [WAKES, LEFT, ONCE, CLICK]) await commands.keep_downloads(file);
 });
 
 function island(entry: string): HTMLElement {
@@ -121,3 +122,32 @@ test('an island whose code the server answered for (a 404) says so at once, with
 	await expect.poll(() => moves.includes('waking -> failed'), { timeout: 10_000 }).toBe(true);
 	expect(moves).not.toContain('waking -> retrying');
 });
+
+it_with_network_routes(
+	'a visitor’s click on an island whose code waits to try again is not held for the network, and the island still wakes after its backoff',
+	async () => {
+		const said: string[] = [];
+		vi.spyOn(console, 'error').mockImplementation((...a: unknown[]) => {
+			said.push(a.map(String).join(' '));
+		});
+		await commands.drop_downloads(CLICK, 2);
+		document.body.innerHTML = from_b64(inject('counter_ssr_b64')).replace(
+			'wake="load"',
+			'wake="interaction"'
+		);
+		const el = document.querySelector<HTMLElement>('ogygia-region')!;
+		el.setAttribute('entry', `/test/browser${CLICK}`);
+		bootDev();
+		el.querySelector('button')!.dispatchEvent(
+			new MouseEvent('click', { bubbles: true, cancelable: true })
+		);
+		await expect.poll(() => moves.includes('waking -> retrying'), { timeout: 10_000 }).toBe(true);
+		await expect
+			.poll(() => said.some((s) => s.includes('interaction_hydrate_failed')), {
+				timeout: 5_000,
+				message: 'the held click was let go, not kept for the network'
+			})
+			.toBe(true);
+		await expect.poll(() => el.hasAttribute('data-hydrated'), { timeout: 10_000 }).toBe(true);
+	}
+);
