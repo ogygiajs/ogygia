@@ -1,6 +1,10 @@
 {
 	"exempt": [
 		{
+			"id": "packages/devtools/src/profiler/profiler-router.ts > build_profiler_router > routes:0~71c217 > /amondin > POST",
+			"reason": "the profiler's page-visit route: one call that hands the request to Profiler > #beacon, whose cost is the handler's; takes a live request context, so it can't be cloned; proven in packages/devtools/test/profiler-routes.test.ts"
+		},
+		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > some:0~0d9b89",
 			"reason": "build time, once per client build: finds the chunk that bundles the hydrate core among the bundle's chunks; proven in packages/compiler/test/island-deps.test.ts"
 		},
