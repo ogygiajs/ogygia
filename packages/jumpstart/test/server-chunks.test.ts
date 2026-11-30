@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ConfigEnv, Plugin } from 'vite';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
 import { ServerChunks, SERVER_CHUNK } from '../src/server-chunks.ts';
 
@@ -215,5 +216,55 @@ describe('the server chunks', () => {
 			code: code['/x/node_modules/kit/server.js']!
 		}));
 		expect(chunks.beside(), 'its own location alone reads nothing').toBeNull();
+	});
+
+	it('names a package for each common shape of a read beside its own module, and not for a package read by name or a read inside a comment', () => {
+		const root = app_root();
+		const chunks = new ServerChunks(new Options());
+		chunks.root(root);
+		const named = (code: string) => {
+			chunks.graph(['/x/node_modules/pkg/index.js'], () => ({
+				isEntry: false,
+				importedIds: [],
+				code
+			}));
+			return chunks.beside()?.includes(': pkg') ?? false;
+		};
+		const reads: Record<string, string> = {
+			'its folder in a variable, then joined': dedent`
+				const here = dirname(fileURLToPath(import.meta.url));
+				export const data = readFileSync(join(here, 'data.json'), 'utf8');
+			`,
+			'its folder in a variable, minified': `const e=n.dirname(t.fileURLToPath(import.meta.url));r.readFileSync(n.resolve(e,"x.bin"));`,
+			'a __dirname of its own, then joined': dedent`
+				const __dirname = path.dirname(fileURLToPath(import.meta.url));
+				fs.readFileSync(path.join(__dirname, 'message.txt'));
+			`,
+			'its folder from new URL, in a variable': `const dir = fileURLToPath(new URL('.', import.meta.url));\nreaddirSync(dir + '/templates');`,
+			'createRequire called at once on a relative path': `const pkg = createRequire(import.meta.url)('./package.json');`,
+			'a require from createRequire, on a relative path': dedent`
+				const require = createRequire(import.meta.url);
+				const pkg = require('../package.json');
+			`,
+			'import.meta.resolve of a relative path': `const p = import.meta.resolve('./data.json');`,
+			'new URL of a name in a variable': `const u = new URL(file, import.meta.url);`,
+			'new URL of a template': 'const u = new URL(`./${name}.wasm`, import.meta.url);',
+			'join(__dirname, a name in a variable)': `fs.readFileSync(path.join(__dirname, name));`,
+			'a template that starts with __dirname': 'const f = `${__dirname}/x.node`;',
+			'after a string that holds a comment marker': `const s = "http://a//b /*"; const u = new URL('./x', import.meta.url);`
+		};
+		for (const [shape, code] of Object.entries(reads)) expect(named(code), shape).toBe(true);
+		const quiet: Record<string, string> = {
+			'createRequire for a package by name': dedent`
+				const require = createRequire(import.meta.url);
+				const x = require('some-pkg');
+			`,
+			'new URL of an absolute address': `const u = new URL('https://example.com/x', import.meta.url);`,
+			'import.meta.resolve of a package by name': `const p = import.meta.resolve('some-pkg');`,
+			'its own folder, never joined': 'export const SRC_ROOT = import.meta.dirname;',
+			'a line comment': `// see new URL('./worker.js', import.meta.url)\nexport const a = 1;`,
+			'a block comment': `/* path.join(__dirname, 'x.json') */\nexport const a = 1;`
+		};
+		for (const [shape, code] of Object.entries(quiet)) expect(named(code), shape).toBe(false);
 	});
 });
