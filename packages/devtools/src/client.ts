@@ -1,16 +1,16 @@
 /**
  * The BROWSER half of `devtools()` with the dock on: the realm (realm.ts: the hook record the dock's
  * readers read, the profiler's beacon, the leftovers watch) and the dock's launcher.
- * `devtools({ dock: false })` registers client-beacon.ts instead, so its build keeps the beacon's
+ * `devtools({ dock: false })` registers client-amondin.ts instead, so its build keeps the beacon's
  * hooks alone.
  */
 import { defineClient, type ClientPlugin } from '@ogygia/core/plugin/client';
 import { devtools_switched_on } from '@ogygia/core/internal/instruments';
 import { install_devtools_ui } from './devtools/ui.ts';
-import { install_beacon } from './profiler/beacon.ts';
-import { standalone_beacon } from './profiler/beacon-standalone.ts';
+import { install_beacon } from './profiler/amondin.ts';
+import { standalone_beacon } from './profiler/amondin-standalone.ts';
 import { realm_boot, realm_hook } from './realm.ts';
-import { start_page_beacon } from './page-beacon-start.ts';
+import { start_page_beacon } from './page-amondin-start.ts';
 
 const BEACON_KEY = Symbol.for('ogygia.beacon');
 const LAZY = typeof __OGYGIA_DEVTOOLS_LAZY__ !== 'undefined' ? __OGYGIA_DEVTOOLS_LAZY__ : false;

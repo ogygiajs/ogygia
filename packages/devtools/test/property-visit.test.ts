@@ -1,4 +1,4 @@
-// Properties of the profiler's beacon ingest (`/beacon` POST: profiler/visit.ts), over generated
+// Properties of the profiler's beacon ingest (`/amondin` POST: profiler/visit.ts), over generated
 // bodies rather than picked ones. The body is JSON the browser wrote, so any JSON at all may come:
 // - `parse_visit` never throws; what it keeps is plain data (it survives JSON as itself), with no
 //   string or list past its bounds, and Object.prototype untouched;
