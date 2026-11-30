@@ -1278,7 +1278,7 @@ class OgygiaRegion extends HTMLElement {
 					.then((v) => (this.isConnected ? (v as Fresh<T> | Stale) : STALE))
 		};
 		let failure: { error: unknown } | null = null;
-		let again: { error: unknown; next: number | typeof WAIT_ONLINE } | null = null;
+		let again: { error: unknown; next: number } | null = null;
 		const t0 = now_ms();
 		const times: WakeTimes = { t0, loaded: t0, turn: undefined };
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'region.hydrate.start', ...dt_ids(this) });
@@ -1365,7 +1365,7 @@ class OgygiaRegion extends HTMLElement {
 		}
 	}
 
-	#wake_again(error: unknown, next: number | typeof WAIT_ONLINE, tries: number): void {
+	#wake_again(error: unknown, next: number, tries: number): void {
 		const online = next === WAIT_ONLINE;
 		const rewake = () => {
 			this.#wake.go('armed', { tries: online ? 0 : tries });

@@ -23,20 +23,16 @@ export function no_response(err: unknown): boolean {
 }
 
 /** {@link next_try}: wait for the browser's `online` event, then try with fresh tries. */
-export const WAIT_ONLINE = 'online';
+export const WAIT_ONLINE = -1;
 /** {@link next_try}: the tries ran out; the failure is final, and said. */
-export const GIVE_UP = 'give-up';
+export const GIVE_UP = -2;
 
 /**
  * What a download that failed does next, once `tries` of `rule` failed: wait for the network when
  * the failure was the network's (`network`) and the browser is offline, else try again after the
- * rule's backoff (the ms returned) while tries are left, else give up.
+ * rule's backoff (the ms returned, never negative) while tries are left, else give up.
  */
-export function next_try(
-	network: boolean,
-	tries: number,
-	rule: Policy
-): typeof WAIT_ONLINE | typeof GIVE_UP | number {
+export function next_try(network: boolean, tries: number, rule: Policy): number {
 	if (network && browser_offline()) return WAIT_ONLINE;
 	if (tries >= rule.attempts) return GIVE_UP;
 	return backoffAfter(rule, tries);
