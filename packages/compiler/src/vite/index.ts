@@ -150,6 +150,7 @@ import { Compiler } from '../driver.ts';
 import { compiler_of, configured, new_session, resolve } from './session.ts';
 import { core_defines } from '../virtual/core.ts';
 import { import_chain } from '../virtual/resolver.ts';
+import { importers_in } from './importers.ts';
 import { CompileCtx, type PackageScan } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
@@ -936,7 +937,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				return compiler_of(session, 'resolveId').resolve_id(source, importer, {
 					ssr,
 					resolve: (s, i, o) => this.resolve(s, i, o),
-					importers_of: (id) => this.getModuleInfo(id)?.importers
+					importers_of: importers_in(this)
 				});
 			},
 
@@ -978,7 +979,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					resolve: bundler_resolve(this),
 					exports: css_walk_index(this.environment.name),
 					kitCodec: kit_transport_init,
-					via: () => import_chain(id, (m) => this.getModuleInfo(m)?.importers, root),
+					via: () => import_chain(id, importers_in(this), root),
 					...(is_build && ssr ? { compiled: (skip) => graph_compiled(this, skip) } : {})
 				});
 			},
@@ -1105,7 +1106,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 								id: wrong[0].replace('\0', ''),
 								realm: wrong[1],
 								leg: server_leg ? 'server' : 'browser',
-								via: import_chain(wrong[0], (m) => this.getModuleInfo(m)?.importers, root)
+								via: import_chain(wrong[0], importers_in(this), root)
 							})
 						);
 				}

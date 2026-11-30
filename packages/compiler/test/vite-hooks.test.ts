@@ -2334,7 +2334,10 @@ describe('the dev server', () => {
 				}
 			);
 		const client = { ...hook_this('client'), getModuleInfo: vite8_info };
-		const refused = { code: 'virtual_wrong_realm', message: expect.stringContaining('src/lib/a.ts') };
+		const refused = {
+			code: 'virtual_wrong_realm',
+			message: expect.stringContaining('src/lib/a.ts')
+		};
 		await expect(
 			p.resolveId.call(client, 'ogygia:server/region-deps', importer, { ssr: false })
 		).rejects.toMatchObject(refused);
