@@ -54,6 +54,8 @@ The same rules apply to island props, context values and the props of a held reg
 
 A function can't be serialized: there's no way to read what it closed over. What can cross is where its code lives plus what it captured. `import.meta.og.$(fn)` marks a function for that. The build moves the function into a module of its own, turns each local it captures into a parameter, and the island rebuilds the function from that module and the captured values. Its source is never written into the page.
 
+Write the function inline in the mark. A function passed by name is checked as a value and refused ([`boundary_refused`](/e/boundary_refused)).
+
 In the example, a layout provides a price formatter that captures the tax rate, and any island calls it as an ordinary function.
 
 ```svelte title=src/routes/+layout.svelte
@@ -89,7 +91,7 @@ The rules:
 
 ### Check a value where it crosses {#check}
 
-Give `import.meta.og.$` something other than a function, and it checks the value where you wrote it. A store, a wired instance or plain data passes, and you get the same value back. A DOM node, a bare function inside an object or a class with no codec throws on that line when it runs ([`boundary_refused`](/e/boundary_refused)), with the path inside the value that failed, instead of failing later inside a serializer. You never need this for values that cross on their own, but it shows the next reader where the page splits.
+Give `import.meta.og.$` something other than an inline function, and it checks the value where you wrote it. A store, a wired instance or plain data passes, and you get the same value back. A DOM node, a bare function inside an object or a class with no codec throws on that line when it runs ([`boundary_refused`](/e/boundary_refused)), with the path inside the value that failed, instead of failing later inside a serializer. You never need this for values that cross on their own, but it shows the next reader where the page splits.
 
 ```svelte title=src/routes/shop/+page.svelte
 <script>

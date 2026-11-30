@@ -56,7 +56,7 @@ Once a function is baked, an import that **only** fed it is dead code, so `bake`
 
 ## The contract {#contract}
 
-`fn` must be **self-contained**, like a [Bun macro](https://bun.sh/docs/bundler/macros):
+`fn` must be **self-contained**:
 
 - It takes **exactly one argument**, written inline as a function ([`macro_bake_arity`](/e/macro_bake_arity), [`macro_bake_not_function`](/e/macro_bake_not_function)).
 - It can use the module's **imports** and literals, and `await` freely: `async` functions and `Promise.all` work.

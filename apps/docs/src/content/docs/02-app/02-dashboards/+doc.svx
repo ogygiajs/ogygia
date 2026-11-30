@@ -142,6 +142,8 @@ A click on a chart bar sets `filters.segment`, and `TopProducts` passes `filters
 </ul>
 ```
 
+Render it inside a tile, such as `Revenue`, so it runs in that island and can read the filters.
+
 ```svelte title=src/lib/dashboard/BarChart.svelte
 <script>
   import { getFilters } from './filters.svelte';

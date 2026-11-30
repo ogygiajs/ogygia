@@ -132,7 +132,7 @@ An island can navigate, refresh or listen to navigations with the functions from
 | `preloadCode(url)`        | Does nothing with the router on: a page's code arrives with the page.                                                              |
 | `beforeNavigate(fn)`      | Calls `fn` before each navigation. Call `nav.cancel()` to stop it.                                                                 |
 | `afterNavigate(fn)`       | Calls `fn` after each navigation, and once right away with `type: 'enter'`.                                                        |
-| `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. Dev says so ([`scroll_handling_noop`](/e/scroll_handling_noop)).           |
+| `disableScrollHandling()` | Does nothing: the router always sets the scroll itself. The console says so ([`scroll_handling_noop`](/e/scroll_handling_noop)).   |
 | `bust_page_cache()`       | Drops every prefetched page, say after a sign-in.                                                                                  |
 
 `$app/navigation` in an island also reaches functions `ogygia/app` doesn't export: `refreshAll()`, `onNavigate`, `snapshot`, and `pushState`/`replaceState` (below). `refreshAll()` refreshes every query the page's islands hold and the page's data, at the same time. `onNavigate` and `snapshot` do nothing on a `csr = false` page, with no message: the router runs its own view transitions and keeps no Kit history to restore.
@@ -141,7 +141,7 @@ An island can navigate, refresh or listen to navigations with the functions from
 
 `goto()` returns a promise that rejects for a URL it won't take: one that isn't `http:` or `https:` ([`goto_not_http`](/e/goto_not_http)), or one on another origin without `external: true` ([`goto_cross_origin`](/e/goto_cross_origin)).
 
-Kit's shallow routing, `pushState` and `replaceState`, has no equivalent. A call does nothing, and dev says so ([`shallow_routing_unsupported`](/e/shallow_routing_unsupported)). Navigate with `goto()`, or keep the state in the URL.
+Kit's shallow routing, `pushState` and `replaceState`, has no equivalent. A call does nothing, and the console says so ([`shallow_routing_unsupported`](/e/shallow_routing_unsupported)). Navigate with `goto()`, or keep the state in the URL.
 
 With `router: false`, `goto()` is a full page load, `preloadData()` and `preloadCode()` add [speculation](#speculate) hints, and `beforeNavigate` and `afterNavigate` never fire.
 
@@ -210,13 +210,13 @@ The router names the reason in an `x-ogygia-purpose` request header:
 
 | Value      | When                                                                |
 | ---------- | ------------------------------------------------------------------- |
-| _(absent)_ | A real visit: a click, or `goto()`.                                 |
+| _(absent)_ | A click, `goto()`, or a soft refresh of the same page.              |
 | `prefetch` | Fetched early, on hover, tap, viewport, `eager` or `preloadData()`. |
 | `history`  | Back or Forward.                                                    |
 
 The header is advisory: a server that ignores it still renders correctly.
 
-A click on a page that was prefetched in the last 8 seconds sends no request of its own: the router shows the prefetched page. So a missing header doesn't mean every visit reaches the server. Use the header to skip work for fetches that may not be visits, and count views in the browser with [`og:page-load`](#lifecycle), which fires once for every page view.
+A click on a page that was prefetched in the last 8 seconds sends no request of its own: the router shows the prefetched page. So a missing header doesn't mean every visit reaches the server, and a soft refresh (`invalidateAll()`, or a remote form's submit) isn't a new visit either. Use the header to skip work for fetches that may not be visits, and count views in the browser with [`og:page-load`](#lifecycle), which fires once for every page view.
 
 In the example, a server load skips a "last seen" write when the fetch may not be a visit.
 
@@ -253,7 +253,7 @@ The attribute also tells ogygia that the live DOM owns the subtree. [Who owns th
 
 ## Run code on every navigation {#lifecycle}
 
-A swap doesn't run `<script>` tags from the next page, in its `<head>` or its body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`, named after Astro's with an `og:` prefix:
+A swap doesn't run `<script>` tags from the next page, in its `<head>` or its body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`:
 
 | Event            | When                                                                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
