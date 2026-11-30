@@ -4173,20 +4173,12 @@
 			"reason": "browser only, an error path: an island whose code failed to download waits for the window's online event or its backoff (a live element and window, not cloneable), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891) and island-code-online-retry.test.ts (#2271)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #wake_again > listen:2~9d258e",
-			"reason": "browser only: the online listener, one machine step and one wake, constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #wake_again > later:0~607725",
-			"reason": "browser only: the backoff's timer, one machine step and one wake, constant work; proven in packages/core/test/browser/island-code-online-retry.test.ts (#2271)"
+			"id": "packages/core/src/runtime/import-again.ts > import_dropped",
+			"reason": "an error path, constant work: one WeakMap read; it returns a promise (not cloneable); proven in packages/core/test/import-again.test.ts and test/browser/island-code-online-retry.test.ts (#2271)"
 		},
 		{
 			"id": "packages/core/src/runtime/network.ts > next_try",
 			"reason": "an error path, constant work: two comparisons and one backoffAfter (itself measured); reads navigator.onLine and the backoff's randomness, so a replay sees hidden state; proven in packages/core/test/network-next-try.test.ts (#2271)"
-		},
-		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #rewake",
-			"reason": "browser only, an error path: arms a live element's wake again and fires it (not cloneable), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891) and island-code-online-retry.test.ts (#2271)"
 		},
 		{
 			"id": "packages/core/src/runtime/network.ts > browser_offline",
@@ -4297,19 +4289,19 @@
 			"reason": "a live Vite transform hook (its this.resolve is the plugin context, not recorded); returns at once for a module without import_again or a file token; proven in packages/compiler/test/lazy-files.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~878965",
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10",
 			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~878965 > wait",
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > wait",
 			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~878965 > then:0~85ee5e",
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > then:0~85ee5e",
 			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~878965 > then:0~85ee5e > once:1~b3964f",
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > then:0~85ee5e > once:1~b3964f",
 			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
 		},
 		{

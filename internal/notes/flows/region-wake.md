@@ -66,11 +66,12 @@ stateDiagram-v2
 - **awake**: hydrated; the island is live.
 - **offline** `{error}`: its code failed to download while the browser is offline. It is armed again
   when the `online` event fires, with fresh tries.
-- **retrying** `{error, tries}`: its code failed to download while the browser is online. It is armed
-  again after the `region_fetch` backoff, the same rule a hole's fetch follows (`network.ts`
-  `next_try`).
-- **failed** `{error}`: hydrating threw, or its code's tries ran out. The server markup stays as it
-  is.
+- **retrying** `{error}`: its code got no response while the browser is online (a network failure,
+  `import_dropped`). It is armed again after the `region_fetch` backoff, the same rule a hole's
+  fetch follows (`network.ts` `next_try`). A file the server answered for (a 404) or a stuck loader
+  fails at once: no retry heals it.
+- **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
+  server markup stays as it is.
 
 Where each move is made (all in `core.ts`):
 
@@ -80,7 +81,7 @@ Where each move is made (all in `core.ts`):
 | `cold`/`armed → waking`              | `#hydrate()`                              | the schedule fired, or a visitor touched it first                              |
 | `waking → awake` / `failed` / `cold` | `#hydrate()` `finally`                    | hydrated; threw; or nothing was mounted (not this region's to wake)            |
 | `waking → offline` / `retrying`      | `#wake_again()`                           | its code failed to download: offline, or online with tries left                |
-| `offline`/`retrying → armed`         | `#rewake()`                               | back online; or the backoff ran out                                            |
+| `offline`/`retrying → armed`         | `#wake_again()`, its `rewake`             | back online; or the backoff ran out                                            |
 | any → `cold`                         | teardown                                  | the region left the page: its schedules and capture go with the visit          |
 
 ## 4. Scenarios

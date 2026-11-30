@@ -142,7 +142,7 @@ type WakeStates = {
 	waking: { tries: number };
 	awake: {};
 	offline: { error: unknown };
-	retrying: { error: unknown; tries: number };
+	retrying: { error: unknown };
 	failed: { error: unknown };
 };
 
@@ -167,9 +167,10 @@ const wake_definition = $machine<WakeStates>()({
  *  came back). `waking`: its module and the hydrate core load, then its hydrate step runs.
  *  `awake`: hydrated. `offline`: its code failed to download while the browser is offline; it wakes
  *  again once the browser is back online, its server markup staying meanwhile (`error`: the failed
- *  download, #891). `retrying`: its code failed to download online; it wakes again after the
- *  `region_fetch` backoff, as a hole's fetch does (#2271). `failed`: hydrating threw, or its code's
- *  tries ran out; its server markup stays as it is. */
+ *  download, #891). `retrying`: its code got no response online; it wakes again after the
+ *  `region_fetch` backoff, as a hole's fetch does (#2271). `failed`: hydrating threw, its code
+ *  could not load (a 404, a stuck loader), or its code's tries ran out; its server markup stays as
+ *  it is. */
 export type Wake = Run<WakeStates, typeof wake_steps>;
 
 /** The wake machine's states and steps, as data (internal/notes/flows/region-wake.md draws it). */

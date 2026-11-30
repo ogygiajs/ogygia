@@ -6,6 +6,7 @@ import { flights, observe } from '@ogygia/machine';
 import {
 	downloaded,
 	import_again,
+	import_dropped,
 	is_failed_import,
 	on_reload_needed,
 	retry_url
@@ -78,6 +79,20 @@ describe('import_again', () => {
 			'https://shop.test/_app/immutable/chunks/DmQpvhkC.js?og-retry=1',
 			'https://shop.test/_app/immutable/chunks/DmQpvhkC.js?og-retry=2'
 		]);
+	});
+
+	it('a retry whose own download got no response reads as dropped; a first failure and a thrown module do not (#2271)', async () => {
+		const retried = new TypeError('Failed to fetch dynamically imported module: x?og-retry=1');
+		const load = import_again(
+			() => Promise.reject(CHROMIUM),
+			() => Promise.reject(retried),
+			'https://shop.test/_app/immutable/chunks/Dropped1.js'
+		);
+		await expect(load()).rejects.toBe(CHROMIUM);
+		await expect(load()).rejects.toBe(retried);
+		await expect(import_dropped(retried)).resolves.toBe(true);
+		await expect(import_dropped(CHROMIUM)).resolves.toBe(false);
+		await expect(import_dropped(new TypeError('undefined is not a function'))).resolves.toBe(false);
 	});
 
 	it('when the failure names no URL (Safari), tries the plain load again', async () => {
