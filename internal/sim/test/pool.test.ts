@@ -2,7 +2,7 @@
 // result true to the seed when a worker dies (src/cli.ts).
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { die_of, Pool, worker_args, type RunResult } from '../src/cli.ts';
+import { batch_verdict, die_of, Pool, worker_args, type RunResult } from '../src/cli.ts';
 import { died_line, idle_death } from '../src/watchdog.ts';
 
 describe('a worker of the pool', () => {
@@ -15,16 +15,53 @@ describe('a worker of the pool', () => {
 });
 
 describe('a throw in a worker', () => {
-	it('while a world’s handlers listen is the run’s finding, and the worker goes on', () => {
+	it('while a world runs is the run’s finding, and the worker goes on', () => {
 		const ended: string[] = [];
-		die_of(new TypeError('boom'), 2, (line) => ended.push(line));
+		die_of(
+			new TypeError('boom'),
+			() => true,
+			(line) => ended.push(line)
+		);
 		expect(ended).toEqual([]);
 	});
 
-	it('with no world to hear it ends the worker, named in one marked line', () => {
-		const ended: string[] = [];
-		die_of(new TypeError('boom'), 0, (line) => ended.push(line));
-		expect(ended).toEqual(['[sim-worker-died] TypeError: boom']);
+	it('with no world running ends the worker, named in one marked line, even while another module keeps a listener for uncaught throws', () => {
+		const lasting = (): void => {};
+		process.on('uncaughtException', lasting);
+		process.on('unhandledRejection', lasting);
+		try {
+			const ended: string[] = [];
+			die_of(
+				new TypeError('boom'),
+				() => false,
+				(line) => ended.push(line)
+			);
+			expect(ended).toEqual(['[sim-worker-died] TypeError: boom']);
+		} finally {
+			process.off('uncaughtException', lasting);
+			process.off('unhandledRejection', lasting);
+		}
+	});
+});
+
+describe('a batch', () => {
+	it('fails for each finding of its pool: a worker that died between runs, and workers that died of memory past the limit', () => {
+		const died = {
+			seed: 8,
+			oracle: 'idle_crash' as const,
+			detail: 'its worker exited (1) between runs'
+		};
+		const verdict = batch_verdict(2, {
+			died_between: [died],
+			reruns: [1, 2, 3],
+			idle_memory_deaths: [4]
+		});
+		expect(verdict.failed).toBe(4);
+		expect(verdict.findings.map((f) => f.oracle)).toEqual(['idle_crash', 'heap']);
+		expect(batch_verdict(0, { died_between: [], reruns: [1], idle_memory_deaths: [] })).toEqual({
+			failed: 0,
+			findings: []
+		});
 	});
 });
 
@@ -50,10 +87,11 @@ class FakeWorker extends EventEmitter {
 		this.emit('message', { result: { seed } as RunResult, heap: { used, limit } });
 	}
 
-	/** It dies, having said `said`. */
+	/** It dies, having said `said`: its process exits, then its pipes close. */
 	die(code: number | null, signal: string | null, said = ''): void {
 		if (said) this.stderr.emit('data', Buffer.from(said));
 		this.emit('exit', code, signal);
+		this.emit('close', code, signal);
 	}
 }
 
@@ -109,6 +147,55 @@ describe('the pool', () => {
 		expect(p.reruns).toEqual([2]);
 		made[1].answer();
 		await second;
+	});
+
+	it('runs a seed again once only: out of heap in its fresh worker too, it is filed as running out of heap alone', async () => {
+		const { pool: p, made } = pool(1);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const first = run(p, 1);
+		made[0].answer();
+		await first;
+		const second = run(p, 2);
+		made[0].die(null, 'SIGABRT', OOM);
+		made[1].die(null, 'SIGABRT', OOM);
+		const { result } = await second;
+		expect(result.broken[0].detail.split('\n')[0]).toBe(
+			'its worker ran out of heap running this seed alone; it last said:'
+		);
+		expect(made).toHaveLength(2);
+		expect(p.reruns).toEqual([2]);
+	});
+
+	it('reads all a worker said, and its last answer, before it hears the worker end (a process exits before its pipes close)', async () => {
+		const { pool: p, made } = pool(1);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const first = run(p, 1);
+		made[0].emit('exit', 0, null);
+		made[0].answer();
+		made[0].emit('close', 0, null);
+		expect(await first).toEqual({ result: { seed: 1 }, worker: 1 });
+		const second = run(p, 2);
+		made[1].answer();
+		await second;
+		const third = run(p, 3);
+		made[1].emit('exit', null, 'SIGABRT');
+		made[1].stderr.emit('data', Buffer.from(OOM));
+		made[1].emit('close', null, 'SIGABRT');
+		expect(p.reruns).toEqual([3]);
+		made[2].answer();
+		await third;
+	});
+
+	it('counts a worker that died of memory between runs toward the heap limit, never as a crash', async () => {
+		const { pool: p, made } = pool(2);
+		const one = [run(p, 1), run(p, 2)];
+		made[0].answer();
+		made[1].answer();
+		await Promise.all(one);
+		made[0].die(null, 'SIGKILL');
+		made[1].die(null, 'SIGABRT', OOM);
+		expect(p.died_between).toEqual([]);
+		expect(p.idle_memory_deaths).toEqual([1, 2]);
 	});
 
 	it('takes no answer from a worker after its exit (its seed already went to a fresh worker)', async () => {

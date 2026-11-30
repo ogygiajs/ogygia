@@ -22,7 +22,7 @@ import {
 	waiting_runs
 } from '../src/ci.ts';
 import { hung_head } from '../src/cli.ts';
-import { died_line, idle_death, reruns_finding } from '../src/watchdog.ts';
+import { died_line, idle_death, memory_finding } from '../src/watchdog.ts';
 import { describe as describe_action, type Action } from '../src/workload.ts';
 
 const OUT = JSON.stringify({ findings: [], steps_per_second: 10, replay_leaks: [] });
@@ -132,12 +132,13 @@ describe('a found branch', () => {
 
 describe('a filed finding', () => {
 	it('of workers rerun in fresh ones is an issue with no seeded test (a property of the batch: no one seed’s test could ever go red), its count and seeds in the body', () => {
-		const heap = reruns_finding([11, 12, 13, 14])!;
+		const heap = memory_finding([11, 12, 13], [14])!;
 		const f = { ...heap, steps: 40, faults: [], actions: [], trace_tail: [] };
 		expect(seeded_test(f)).toBe(false);
 		const body = issue_body(f, 'abc', [f], null);
 		expect(body).toContain('workers ran out of memory 4 times in one batch');
-		expect(body).toContain('seeds: 11, 12, 13, 14');
+		expect(body).toContain('seeds rerun: 11, 12, 13');
+		expect(body).toContain('died between runs: 14');
 		expect(body).not.toContain('Failing test');
 		expect(body).not.toContain('Replay:');
 		expect(body).toContain('dst-signature: abc');
@@ -238,9 +239,9 @@ describe("a finding's signature", () => {
 		expect(exited(null, 'SIGKILL', '', [5])).not.toBe(exited(null, 'SIGTERM', '', [5]));
 	});
 
-	it('of workers that ran out of memory and were rerun in fresh ones is one, whatever the count and seeds', () => {
-		const a = reruns_finding([1, 2, 3, 4]);
-		const b = reruns_finding([900, 901, 902, 903, 904, 905, 906]);
+	it('of workers that ran out of memory is one, whatever the counts and seeds', () => {
+		const a = memory_finding([1, 2, 3, 4], []);
+		const b = memory_finding([900, 901, 902, 903, 904], [905, 906]);
 		expect(a).not.toBeNull();
 		expect(signature(b!)).toBe(signature(a!));
 	});

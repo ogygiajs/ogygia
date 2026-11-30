@@ -5,8 +5,9 @@ import {
 	died_line,
 	idle_death,
 	LAST_SAID,
-	RERUNS_ALLOWED,
-	reruns_finding,
+	MEMORY_DEATHS_ALLOWED,
+	memory_death,
+	memory_finding,
 	Watchdog,
 	worker_death,
 	worker_full
@@ -94,18 +95,29 @@ describe('a worker that dies between runs', () => {
 	});
 });
 
-describe('seeds run again in fresh workers', () => {
-	it(`are a finding of their own past ${RERUNS_ALLOWED} in a batch: a leak big enough to kill workers within a batch goes red`, () => {
-		expect(reruns_finding([])).toBeNull();
-		expect(reruns_finding([5, 6, 7].slice(0, RERUNS_ALLOWED))).toBeNull();
-		const seeds = Array.from({ length: RERUNS_ALLOWED + 1 }, (_, i) => 5 + i);
-		expect(reruns_finding(seeds)).toEqual({
+describe('workers that die of memory', () => {
+	it(`are a finding of their own past ${MEMORY_DEATHS_ALLOWED} in a batch, a rerun or a death between runs alike: a leak big enough to kill workers within a batch goes red`, () => {
+		expect(memory_finding([], [])).toBeNull();
+		expect(memory_finding([5, 6], [9].slice(0, MEMORY_DEATHS_ALLOWED - 2))).toBeNull();
+		const reruns = Array.from({ length: MEMORY_DEATHS_ALLOWED - 1 }, (_, i) => 5 + i);
+		expect(memory_finding(reruns, [40, 41])).toEqual({
 			seed: 5,
 			oracle: 'heap',
-			detail: `workers ran out of memory ${seeds.length} times in one batch; their seeds were rerun in fresh workers
-the heap rule let workers fill up: a server that leaks memory, or seeds that need more than half the heap
-seeds: ${seeds.join(', ')}`
+			detail: dedent`
+				workers ran out of memory ${reruns.length + 2} times in one batch: ${reruns.length} seeds rerun in fresh workers, 2 workers between runs
+				the heap rule let workers fill up: a server that leaks memory, or seeds that need more than half the heap
+				seeds rerun: ${reruns.join(', ')}
+				last seeds of the workers that died between runs: 40, 41
+			`
 		});
+		expect(memory_finding([], [1, 2, 3, 4])?.seed).toBe(1);
+	});
+
+	it('are told apart by the same rule while running a seed and between runs: out of heap, or SIGKILL', () => {
+		expect(memory_death({ signal: 'SIGKILL' })).toBe(true);
+		expect(memory_death({ signal: 'SIGABRT', out_of_heap: true })).toBe(true);
+		expect(memory_death({ signal: 'SIGABRT' })).toBe(false);
+		expect(memory_death({ signal: null })).toBe(false);
 	});
 });
 
