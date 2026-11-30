@@ -64,7 +64,7 @@ export type {
  * `queueMicrotask`, to hand off). Each restored host then hears `ogygia:restored` (bubbles, composed,
  * `detail: { host, root }`): its root holds the server's tree and sheets, its light DOM and
  * attributes are Svelte's again. Listen for it rather than hooking `attachShadow`: a host not yet
- * defined gets a declarative root. The document's own hosts hear it while the page parses (a
+ * defined gets a declarative root (in browsers that can make one). The document's own hosts hear it while the page parses (a
  * listener must be in a classic `<head>` script to hear it); a region answer's or an incoming
  * page's hosts once they are in the page, which may be after an already defined host's component
  * upgraded.

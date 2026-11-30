@@ -79,15 +79,15 @@ export interface RestoreRoots {
  *  than `adopt` or `replace` (an empty one too) is adopt, logged (`handoff`). */
 export function restore_with(
 	is_script_url: (value: string) => boolean,
-	kit: RestoreRoots,
+	roots: RestoreRoots,
 	root: Document | DocumentFragment | Element,
 	lite?: number
 ): number {
 	const doc: Document = (root as Node).ownerDocument ?? (root as Document);
-	const page = kit.page;
+	const page = roots.page;
 	const head = page.head;
-	const W = kit.g;
-	const sheets = kit.data('__og_sheets', () => new Map());
+	const W = roots.g;
+	const sheets = roots.data('__og_sheets', () => new Map());
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
 	const esc = (s: string) =>
 		typeof CSS !== 'undefined' && CSS.escape
@@ -114,7 +114,7 @@ export function restore_with(
 	const watch_classes =
 		live && page.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
 	const watch = (el: Element) => {
-		const w = kit.data('__og_class_watch', () => {
+		const w = roots.data('__og_class_watch', () => {
 			const hosts = new Set<Element>();
 			// oxlint-disable-next-line ogygia/owned-effects -- one class watch for the document (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself once no host is left
 			const mo = new MutationObserver((records) => {
@@ -430,7 +430,7 @@ export function restore_with(
 		diff?: string,
 		key?: string
 	) => {
-		const list = kit.data('__og_restore_log', () => []);
+		const list = roots.data('__og_restore_log', () => []);
 		if (list.length >= 50) return;
 		if (
 			key !== undefined &&
@@ -476,7 +476,7 @@ export function restore_with(
 		// Svelte's form below, and the server's rendered copy is dropped instead of moved into a root:
 		// slotted beside the component's own render, it would show twice. Said, never silent.
 		const late = served.shadowRoot !== null;
-		const host = late ? served : (kit.declarative(served) ?? served);
+		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
 		const keys = (host.getAttribute('og-shadow') ?? '').split(' ').filter(Boolean);
 		let shadow: ShadowRoot | null = null;
@@ -550,12 +550,12 @@ export function restore_with(
 				out: performance.now()
 			};
 			(shadow as PendingShadow).__og_pending = rec;
-			kit.arm(rec);
+			roots.arm(rec);
 			waits.push(rec);
 		}
 		// Svelte's children are the RENDER's (ownership.ts `render_made`): a later morph may remove one
 		// the render stops producing; what the element's runtime adds beside them stays its own
-		const made = kit.data('__og_rendered', () => new WeakSet());
+		const made = roots.data('__og_rendered', () => new WeakSet());
 		for (const c of children) {
 			host.appendChild(c.node);
 			made.add(c.node);
@@ -574,8 +574,8 @@ export function restore_with(
 		verify(host, k);
 		if (!late) restored++;
 	}
-	if (live) kit.adopt(waits);
-	else kit.data('__og_waiting', () => []).push(...waits);
+	if (live) roots.adopt(waits);
+	else roots.data('__og_waiting', () => []).push(...waits);
 	return restored;
 }
 

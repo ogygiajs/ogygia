@@ -73,11 +73,11 @@ A write counts when it adds a node to the root while the element is defined, as 
 
 ### `ogygia:restored`
 
-Each restored element hears `ogygia:restored` once the whole restore is done (bubbles, composed, `detail: { host, root }`). The root holds the server's tree and its sheets; the element's light DOM is Svelte's again, and its attributes are Svelte's plus `og-keep` (and, on a custom element, the class tokens your render added).
+Each restored element hears `ogygia:restored` once the whole restore is done (bubbles, composed, `detail: { host, root }`), in restore order: an element inside another before the one it is in, sibling elements in reverse document order. The root holds the server's tree and its sheets; the element's light DOM is Svelte's again, and its attributes are Svelte's plus `og-keep` (and, on a custom element, the class tokens your render added).
 
 - A region answer's or an incoming page's elements hear it once they are in the page (one not in it within about 30 s never does). An element already defined is upgraded as it goes in, so its component has run by then (with `replace`, its first write has handed off).
 - The document's own elements are restored while the page parses, before module scripts, and the event is not replayed: register the listener in a classic script in `<head>` (`ogygia.script(() => document.addEventListener('ogygia:restored', …))`).
-- A root restored onto an element that is not defined yet is declarative, and so is every root of a region answer's or an incoming page's elements (they are restored before they go in, and the copy a morph inserts gets one too), so a component that always calls `attachShadow()` gets it back emptied. Listen for this event rather than hooking `attachShadow`.
+- In browsers that can make one, a root restored onto an element that is not defined yet is declarative, and so is every root of a region answer's or an incoming page's elements (they are restored before they go in, and the copy a morph inserts gets one too), so a component that always calls `attachShadow()` gets it back emptied. Listen for this event rather than hooking `attachShadow`, which sees only the roots made through it (an element of the page that is defined already, or any element where no declarative root can be made).
 - A morph that keeps the element already in the page fires no event for the answer's copy of it.
 
 ### Sheets

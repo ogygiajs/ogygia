@@ -117,7 +117,7 @@ Each key goes out once per response, the first sheet with that key. While the he
 
 ## What ogygia restores, and when
 
-For each restored element, innermost first and in one task:
+For each restored element, in one task, in restore order: an element inside another before the one it is in, and sibling elements last to first (reverse document order):
 
 1. an open shadow root, with its sheets;
 2. the rendered tree moved into it, so its `<slot>` wrappers become real slots;
@@ -128,7 +128,7 @@ It runs before anything reads the markup: inline, right after the chunk that has
 
 A tag the HTML parser would restructure where your render made it (an `<a>` in the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
 
-When the element is not defined yet, its root is a declarative one, so a later `attachShadow()` by the component gets it back emptied. A region answer's or an incoming page's elements always get one (in browsers that can make one), even when their component is defined already: they are restored before they go in, and where the runtime morphs them in, the copy it inserts gets one too. Code that hooked `attachShadow` to see restored roots sees none: listen for `ogygia:restored` instead.
+When the element is not defined yet, its root is a declarative one, so a later `attachShadow()` by the component gets it back emptied. A region answer's or an incoming page's elements always get one (in browsers that can make one), even when their component is defined already: they are restored before they go in, and where the runtime morphs them in, the copy it inserts gets one too. So code that hooked `attachShadow` sees only the roots ogygia makes with `attachShadow()` (an element of the page that is defined already, or any element in a browser that cannot make a declarative root), never a declarative one: listen for `ogygia:restored` instead.
 
 ## Handing the root to the component
 
@@ -145,7 +145,7 @@ What counts as the component's write: a node added to the root while the element
 
 ## The `ogygia:restored` event
 
-Each restored element hears `ogygia:restored` once the whole restore is done, in restore order (innermost first):
+Each restored element hears `ogygia:restored` once the whole restore is done, in restore order (an element inside another before the one it is in, sibling elements in reverse document order):
 
 ```ts
 document.addEventListener('ogygia:restored', (e) => {
