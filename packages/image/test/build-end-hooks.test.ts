@@ -470,6 +470,7 @@ test("under watch, a bundle another plugin builds with the server leg's own plug
 			ends.ran.length = 0;
 			const build = app.build();
 			await build.open();
+			await app.bundle(true, 'client').built();
 			const server = app.bundle(true);
 			await server.start();
 			const run = open_run();
@@ -527,7 +528,23 @@ function copied_options(): void {
 	};
 }
 
-for (const first of ['nested', 'server'])
+test("under watch, a bundle another plugin starts with the server leg's own plugins before the leg is written, and writes to another folder after, ends nothing: every page is the leg's end's", async () => {
+	for (const watch of [false, true]) {
+		const build = app.build();
+		await build.open();
+		const server = app.bundle(true);
+		await server.start();
+		const nested = server.nested(watch, () => true);
+		await nested.start();
+		await server.write();
+		await nested.write();
+		app.prerender();
+		await build.close();
+		expect(app.html()).toBe(UNMARKED);
+	}
+});
+
+for (const first of ['nested', 'server', 'server, its code made,'])
 	test(`under watch, a server leg whose buildStart another plugin hands a copy of the options rebuilds as itself, though another plugin generated a bundle with its plugins beside it (the ${first} one started first)`, async () => {
 		copied_options();
 		await app.build().open();
@@ -540,7 +557,9 @@ for (const first of ['nested', 'server'])
 		if (first === 'nested') await generated();
 		await server.start();
 		if (first === 'server') await generated();
-		await server.write();
+		await server.generate();
+		if (first === 'server, its code made,') await generated();
+		await server.write_hooks();
 		app.prerender();
 		await server.start();
 		expect(app.html()).toBe(UNMARKED);
