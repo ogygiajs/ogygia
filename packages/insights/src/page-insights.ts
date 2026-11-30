@@ -21,6 +21,7 @@ import {
 	type IslandHazard,
 	type RegionRefusal
 } from '@ogygia/core/internal/instruments';
+import type { RestoreLogEntry } from '@ogygia/core/plugin/client';
 import { barrel_left_fix, barrel_left_words, type IslandBarrel } from './barrel-left.ts';
 
 /** markup as a visitor's eyes compare it: no comments (Svelte's re-anchored block markers), no
@@ -329,19 +330,11 @@ export interface PageInput {
 	bfcache?: { unload: string[]; not_restored?: string[] };
 }
 
-/** A restored host that went wrong: upgraded by its component before the restore reached it
- *  (`late`), or restored to markup that does not match Svelte's (`mismatch`, the dev check). */
-export interface RestoreEvent {
-	kind: 'late' | 'mismatch';
-	/** the host's tag */
-	host: string;
-	/** page time */
-	t: number;
-	/** the first difference (mismatch) */
-	diff?: string;
-	/** the island holding it, when one does */
-	island?: string;
-}
+/** A restored host that went wrong, as the restorer logged it: upgraded by its component before the
+ *  restore reached it (`late`), restored to markup that does not match Svelte's (`mismatch`, the
+ *  dev check), naming a sheet the page lacks (`sheet`), unable to hold a root (`invalid`), or with
+ *  an `og-handoff` value the restorer does not know (`handoff`). */
+export type RestoreEvent = RestoreLogEntry;
 
 export interface PreloadMiss {
 	url: string;
