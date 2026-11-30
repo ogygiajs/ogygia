@@ -274,7 +274,7 @@ export const prerender = true;
 - **A render has 10 seconds.** Past that, it's abandoned: the endpoint answers `500`, the page keeps the fallback, and the server logs [`region_render_failed`](/e/region_render_failed) (and [`region_render_abandoned`](/e/region_render_abandoned) the first time). Give a slow upstream fetch a timeout of its own.
 - **A redirected answer keeps the fallback.** When a handle in front of `ogygia.handle()` answers the hole's request itself, say an auth redirect to `/login` or a 404 page, the browser refuses the answer, doesn't retry, and warns [`region_answer_redirected`](/e/region_answer_redirected). Let the endpoint path (`/__ogygia__` by default) through that handle.
 - **The endpoint is rate limited** per client address, 60 requests a minute by default. Each hole counts as one request, including each hole in a batch. A request with no client address gets `429`. Behind a proxy, tell your adapter which header holds the visitor's address. Change the limit with `ogygia({ rateLimit: { max, windowMs } })`, or turn it off with `rateLimit: false`. See [`rateLimit`](/docs/reference/api#ogygiavite-ratelimit).
-- **Context set by the page doesn't reach it.** The hole renders alone, so it sees only a context's default. Read context in a nested `wake` island instead. See [Context](/docs/data-state/state-context#context).
+- **Context set by the page doesn't reach it.** The hole renders alone, so it doesn't see the page's context. Read context in a nested `wake` island instead. See [Context](/docs/data-state/state-context#context).
 
 When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygia:server` event. A kept fallback fires the same event.
 

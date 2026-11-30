@@ -1,81 +1,101 @@
 ---
 title: Server transforms
-summary: Render custom elements on the server, or rewrite the whole page, even inside islands. `rewrite()` from `@ogygia/rewrite` is a Kit handle; before anything hydrates, ogygia puts back whatever your render moved in Svelte's markup.
+summary: Run your own pass over the HTML ogygia sends, such as a server render of web components or a rewrite of the whole page, even inside islands. rewrite() from @ogygia/rewrite is a Kit handle, and before anything hydrates ogygia puts back whatever your pass moved in Svelte's markup.
 related:
+  - app/web-components
+  - regions/dom-ownership
   - regions/server-islands
-  - regions/lakes
-  - reference/constraints
 ---
 
-Some apps run one more pass over the HTML after rendering: a server render for web components, a translation proxy, a tool that edits markup. Islands make this hard, because an island hydrates against the exact markup Svelte rendered. A pass that moves a node, trims a space or wraps a child breaks the hydration walk, and the island throws its server DOM away.
+Some apps run one more pass over the HTML after Svelte renders it: a server render for web components, a translation proxy, a tool that edits markup. Islands make that hard. An island hydrates against the exact markup Svelte rendered, so a pass that moves a node, trims a space or wraps a child breaks the hydration walk, and the island throws its server DOM away.
 
-`@ogygia/rewrite` lets that pass run anyway. ogygia marks the HTML before your render, reads what it did after, and in the browser puts back exactly what hydration needs before anything hydrates. Apps without such a pass don't install it and ship none of this.
+`@ogygia/rewrite` lets that pass run anyway. ogygia marks the HTML before your pass, reads what it did after, and in the browser puts back exactly what hydration needs before anything hydrates. Apps without such a pass don't install the package and ship none of this.
+
+Install it, then list its Vite plugin beside `ogygia()`. The plugin takes no options. If you leave it out, every request that runs a rewrite fails with [`rewrite_plugin_missing`](/e/rewrite_plugin_missing).
 
 ```bash
 pnpm add @ogygia/rewrite
 ```
 
-```ts
-// vite.config.ts
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { rewrite } from '@ogygia/rewrite/vite';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), rewrite(), sveltekit()]
+  plugins: [ogygia(), +++rewrite()+++, sveltekit()]
 });
 ```
 
-`rewrite()` in vite.config takes no options. Leave it out and every request fails with `rewrite_plugin_missing`.
+## Render custom elements on the server {#render}
 
-## Rendering custom elements
+`rewrite({ match, render })` from `@ogygia/rewrite` makes a Kit handle that sends the custom elements `match` picks to your `render` function, and puts what it returns in their place. List it before `ogygia.handle()` in `sequence()`.
 
-```ts
-// src/lib/server/components.ts
+- **`match`** picks the elements: a tag prefix (`'my-'`), a list of tag names (`['my-card', 'my-nav']`), or a function that takes the name and returns `true` or `false`. Only the outermost match is sent; a match inside it goes along inside its `html`.
+- **`render(elements, ctx)`** is called once per chunk of a streamed page with every match in that chunk, and once per region answer. Each element has `name`, `html` (its outer HTML) and `restored` (see [Render an element ogygia restores](#restored)). Return one result per element, in order: `{ html, sheets }`, or the HTML string alone. It may be async.
+- **`ctx`** has `kind` (`'document'` for a page, `'region'` for a region answer), `csr` (Kit hydrates the whole page; always `false` for a region answer), `url`, `event` (Kit's `RequestEvent`), and `signal`, which aborts when the request is cancelled.
+- A chunk with no match goes out byte for byte, and `render` isn't called.
+
+Each element's `html` has ogygia's marks numbered from 0, so the same element has the same bytes on every page, and a cache can key on it. Elements with equal `html` in one call are sent once. ogygia has no cache of its own.
+
+In the example, a handle renders every `my-*` element in one batch through the design system's server renderer.
+
+```ts title=src/lib/server/components.ts
 import { rewrite } from '@ogygia/rewrite';
 import { renderBatch } from '$lib/server/renderer';
 
 export const components = rewrite({
   match: 'my-',
   async render(elements, ctx) {
-    const rendered = await renderBatch(elements.map((el) => el.html), { signal: ctx.signal });
+    const rendered = await renderBatch(
+      elements.map((el) => el.html),
+      { signal: ctx.signal }
+    );
     return rendered.map((r) => ({ html: r.html, sheets: r.sheets }));
   }
 });
 ```
 
-```ts
-// src/hooks.server.ts
+```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { components } from '$lib/server/components';
 
-export const handle = sequence(components, ogygia.handle());
+export const handle = sequence(+++components+++, ogygia.handle());
 ```
 
-- **`match`** picks the elements: a tag prefix (`'my-'`), a list of tags (`['my-card', 'my-nav']`), or a test on the name. Only the outermost match is sent. A match inside it goes with it.
-- **`render(elements, ctx)`** is called once per chunk of the page, with every match in that chunk, and once per region answer. It returns one result per element, in order: `{ html, sheets }`, or just the HTML string.
-- **`ctx`** has `kind` (`'document'` or `'region'`), `csr` (Kit hydrates the page), `url`, `event`, and `signal`, which fires when the request is cancelled.
-- A chunk with no match goes out byte for byte, and `render` is not called.
+### When the page streams {#streaming}
 
-Each element's `html` has ogygia's marks numbered from 0, so the same element has the same bytes on every page. A cache can key on it. Equal elements in one call are sent once.
+A streamed page goes out chunk by chunk, and each chunk's matches are rendered in one call and sent with that chunk. An element that starts in one chunk and ends in a later one (an `{#await}` inside it) goes out as ogygia rendered it and renders in the browser. Dev says [`rewrite_element_split`](/e/rewrite_element_split). Keep streamed blocks out of matched elements, or put the element inside the streamed block.
 
-### The page streams
+### When a render fails {#failures}
 
-A streamed page goes chunk by chunk. Each chunk's matches are rendered in one call and sent with that chunk. An element that starts in one chunk and ends in a later one (an `{#await}` inside it) goes out unrendered, and dev says `rewrite_element_split`.
-
-### When a render fails
+A failed render never breaks the page:
 
 - If the batch throws or returns the wrong number of results, each element is tried again on its own.
-- An element that still fails goes out as ogygia rendered it and renders in the browser. Only that element is affected. ogygia warns `rewrite_element_failed` once per response and element name, in every build.
-- A result that drops `og-h` from an element ogygia restores goes out the same way, with `rewrite_marks_lost`.
-- A result whose HTML does not close what it opens fails too: it would take in the rest of the page.
+- An element that still fails goes out as ogygia rendered it and renders in the browser. Only that element is affected. ogygia warns [`rewrite_element_failed`](/e/rewrite_element_failed) once per response and element name, in every build.
+- A result that drops `og-h` from an element ogygia restores goes out the same way, with [`rewrite_marks_lost`](/e/rewrite_marks_lost).
+- A result whose HTML doesn't close what it opens fails too, since it would swallow the rest of the page.
 - When the request was cancelled, nothing is retried and nothing is said.
 
-## Rendering an element ogygia restores
+## Render an element ogygia restores {#restored}
 
-An element `render` gets with `restored: true` carries `og-h`. ogygia puts it back for Svelte before anything hydrates, so render it in "scoped" form with three additions:
+An element `render` gets with `restored: true` carries `og-h`. It sits in markup Svelte will hydrate, so ogygia puts it back for Svelte before anything hydrates. Render it in "scoped" form, with three additions:
 
-```html
+- **`<slot>` wrappers.** Where the component would show the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it weren't there, so the page paints exactly like your scoped render.
+- **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Send the CSS a render needs](#sheets)).
+- **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
+
+An `og-h` element without `og-shadow` is left exactly as Svelte wrote it. Every other `og-*` mark is ogygia's: carry it along wherever you move a node, and don't put a marker of your own between an ogygia mark comment and its node.
+
+An element with `restored: false` is yours: render it any way you like.
+
+ogygia restores an element when it sits in markup Svelte owns (an island, or the whole body of a page Kit hydrates), when Svelte-owned markup or a hole sits inside it, and always in a region answer.
+
+In the example, a `my-button` comes back with its children inside a `<slot>`, its root's sheet named, and one added attribute kept.
+
+```html title="what render returns"
 <my-button og-h="0" og-shadow="my-button.shadow" og-keep="icon-name" icon-name="star" class="sc-my-button-h">
   <span class="btn sc-my-button">
     <slot class="sc-my-button sc-my-button-s"><!--og-c 0.0 t-->Sign in</slot>
@@ -83,60 +103,81 @@ An element `render` gets with `restored: true` carries `og-h`. ogygia puts it ba
 </my-button>
 ```
 
-- **`<slot>` wrappers.** Where the component would slot the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it were not there, so the page paints exactly like your scoped render.
-- **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Sheets](#sheets)).
-- **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
+## Send the CSS a render needs {#sheets}
 
-An `og-h` element without `og-shadow` is left exactly as Svelte wrote it. Every other `og-*` mark is ogygia's: carry it along wherever you move a node. Don't put a marker of your own between an ogygia mark comment and its node.
+A result's `sheets` is a list of `{ key, css, scope }`:
 
-An element with `restored: false` is yours: render it any way you like.
+- `scope: 'page'` becomes a `<style>` for the document.
+- `scope: 'shadow'` is a sheet a restored element names in `og-shadow`. It's built once and adopted by every shadow root that names its key.
 
-ogygia restores an element when it sits in markup Svelte owns (an island, or the whole body of a [Kit-hydrated page](/docs/regions/client-islands)), when Svelte-owned markup or a hole sits inside it, and always in a region answer.
+Each key goes out once per response. While the `<head>` is still open, a sheet goes there. After that, it goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
 
-## Sheets
+A restored element that names a key no sheet carries paints without it, and the browser warns [`restore_sheet_missing`](/e/restore_sheet_missing).
 
-A result's `sheets` are `{ key, css, scope }`:
+## What ogygia restores, and when {#restore}
 
-- `scope: 'page'` becomes a `<style>` for the document;
-- `scope: 'shadow'` is a sheet a restored element names in `og-shadow`, built once and adopted by every root that names its key.
+For each restored element, innermost first and in one task, ogygia:
 
-Each key goes out once per response. While the head is still open, a sheet goes into `<head>`. Once it has gone out, a sheet goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
+1. opens a shadow root with its sheets;
+2. moves the rendered tree into it, so its `<slot>` wrappers become real slots;
+3. puts Svelte's children back in the light DOM, exactly as Svelte rendered them;
+4. sets the element's attributes back to Svelte's, except those in `og-keep`.
 
-## What ogygia restores, and when
+This runs before anything reads the markup: inline, right after the chunk that has the element; on a region answer before it goes in; on the next page before a router swap. A page where nothing was restored ships no restorer, and loads it later only when a region answer needs it. If that download fails, answers go in as they came ([`restorer_unloaded`](/e/restorer_unloaded)).
 
-For each restored element, innermost first and in one task:
+A tag the HTML parser would restructure where your render put it (an `<a>` inside the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
 
-1. an open shadow root, with its sheets;
-2. the rendered tree moved into it, so its `<slot>` wrappers become real slots;
-3. Svelte's children back in the light DOM, exactly as Svelte rendered them;
-4. the element's attributes back to Svelte's, except those in `og-keep`.
+Two things can still go wrong in the browser:
 
-It runs before anything reads the markup: inline, right after the chunk that has the element (the first one carries the restorer, a later one a short call); on a region answer before it goes in; on an incoming page before a router swap. A page where nothing was restored ships no restorer.
+- **A component runtime upgrades the element first.** Then the element already has its own shadow root. ogygia keeps that root, puts the light DOM back into Svelte's form and drops the server's rendered copy ([`restore_late`](/e/restore_late)). Load the component runtime after the page, so the restore reaches the element first.
+- **The element can't have a shadow root.** Its name isn't a valid custom element name, or it's a built-in element. It keeps the server markup with ogygia's marks taken off ([`restore_host_invalid`](/e/restore_host_invalid)).
 
-A tag the HTML parser would restructure where your render made it (an `<a>` in the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
+## Run several rewrites {#several}
 
-## Several rewrites
+List them in order, all before `ogygia.handle()`. They run in that order on one marking of the HTML: a later one sees an earlier one's output, marks intact. A rewrite listed after `ogygia.handle()` fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia).
 
-```ts
-export const handle = sequence(faq, components, ogygia.handle());
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { faq, components } from '$lib/server/rewrites';
+
+export const handle = sequence(+++faq, components+++, ogygia.handle());
 ```
 
-They run in the order listed, on one marking of the HTML: a later one sees an earlier one's output, marks intact. A rewrite listed after `ogygia.handle()` fails with `rewrite_after_ogygia`.
+## Rewrite the whole page {#page}
 
-## The whole page
+`rewrite({ page })` gets the whole document, or the whole region answer, as one string. A document it runs on is held until its last chunk, so a streamed page stops streaming. A `page` function that throws, or that drops ogygia's marks, sends the HTML as ogygia rendered it and says [`rewrite_page_failed`](/e/rewrite_page_failed). In dev it throws instead, so a broken rewrite shows at once.
 
-```ts
-export const pdf = rewrite({
-  page: async (html, ctx) => toPrintable(html)
+A whole-page rewrite also has `.html(str)`, which runs the function on a plain string outside any request, with no marks: for a proxy or a script.
+
+In the example, a rewrite runs every page through a print formatter.
+
+```ts title=src/lib/server/print.ts
+import { rewrite } from '@ogygia/rewrite';
+import { toPrintable } from '$lib/server/printable';
+
+export const print = rewrite({
+  page: async (html, ctx) => (ctx.kind === 'document' ? toPrintable(html) : html)
 });
 ```
 
-`page` gets the whole document or region answer. A document it runs on is held until its last chunk. A `page` function that throws, or drops ogygia's marks, sends the HTML as ogygia rendered it and says `rewrite_page_failed` (dev throws it). `pdf.html(str)` runs the function on a plain string, outside any request.
+### Why not transformPageChunk {#transform-page-chunk}
 
-## Testing a rewrite
+Kit's `resolve(event, { transformPageChunk })` sees only the page, never a hole's answer, and whatever it reshapes inside an island breaks hydration with nothing to put it back. Use `rewrite()` for any pass over ogygia's HTML. The old `ogygia.handle({ transform })` option is gone: it fails with [`handle_transform_moved`](/e/handle_transform_moved).
 
-```ts
-import { components } from '$lib/server/components';
+## Test a rewrite {#check}
+
+`.check(html, { kind, csr })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'` and `csr` to `false`.
+
+It returns `html` (what ogygia would send), `head`, `restored` (how many elements ogygia restores), `failed` (each element whose render failed, with the reason), `dom` (the restored DOM, or `null` without a DOM) and `mismatches` (each restored element whose light DOM isn't exactly what Svelte rendered; empty without a DOM).
+
+In the example, a test checks that every element renders and comes back exactly.
+
+```ts title=src/lib/server/components.test.ts
+import { expect, it } from 'vitest';
+import { components } from './components';
+
+const markup = '<my-button><span>Sign in</span></my-button>';
 
 it('restores the light DOM exactly', async () => {
   const r = await components.check(markup, { kind: 'region' });
@@ -146,12 +187,10 @@ it('restores the light DOM exactly', async () => {
 });
 ```
 
-`.check(html, { kind, csr })` runs the whole round trip: mark, your render, settle, then (with a DOM, as in vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `failed` lists each element whose render failed. Without a DOM, `dom` is `null` and `mismatches` is empty.
+## The dev check {#dev-check}
 
-## The dev check
+In dev, ogygia sends each restored element's original children with the page, and the restore compares them: node types, tags, text, comments and attributes. A difference is an error in the console that names the first node that differs ([`restore_markup_broken`](/e/restore_markup_broken)), and an `ogygia:restore-mismatch` event.
 
-In dev, ogygia sends each restored element's original children with the page, and the restore compares them: node types, tags, text, comments and attributes. A difference is an error in the console naming the first node that differs, and an `ogygia:restore-mismatch` event:
-
-```
+```text
 [ogygia] the rewrite broke hydration markup: <my-button> > [1]: Svelte has <i>, the restored markup has nothing
 ```

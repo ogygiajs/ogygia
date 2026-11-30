@@ -1,59 +1,58 @@
 ---
-title: Building dashboards
-summary: A recipe for dashboards with a static shell, tiles as islands, one shared filter object and server data that stays in sync, without a store library.
+title: Build a dashboard
+summary: A recipe for a dashboard with ogygia's own pieces. The shell stays server HTML, each tile is an island or a server island, one wired class holds the filters every tile reads, and remote functions keep the data fresh. No store library and no new API.
 related:
   - data-state/state-context
   - data-state/remote-functions
-  - regions/held-regions
+  - regions/live-regions
   - app/spa-router
 ---
 
-Dashboards are the worst case for the usual choice between a static page and an SPA. Rendered statically, a dashboard is dead weight, but shipped as an SPA it hydrates a whole application to show a dozen tiles that are mostly read-only. They are also the best case for ogygia, because a dashboard divides _exactly_ along island lines, and the only real work is knowing which primitive owns which job. This page introduces no new API. It is a map of how the existing pieces, each documented on its own page, combine into filters, cross-filtering tiles, live data and drill-down.
+A dashboard is a bad fit for both usual answers. Rendered as a static page, it's dead. Shipped as an SPA, it hydrates a whole app to show a dozen tiles that are mostly read-only. With ogygia it splits along island lines: the shell is server HTML, each tile wakes on its own, and one shared object holds the filters.
 
-## The anatomy
+This page adds no new API. It shows which piece owns which job, and links to the page that explains each one.
 
-| Dashboard piece                                       | ogygia primitive                                                             |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Shell: nav, headers, layout chrome                    | Plain page markup (zero JS), [prerendered](/docs/app/spa-router)             |
-| Interactive tile: chart with tooltips, sortable table | [Client island](/docs/regions/client-islands) (`wake`)                       |
-| Read-only tile: personal or per-request HTML          | [Server island](/docs/regions/server-islands) (`render: 'deferred'`)         |
-| Heavy static content inside a tile                    | [Lake](/docs/regions/lakes) (`wake: 'none'`)                                 |
-| Global filters: date range, tenant, segment           | One [wire class](/docs/data-state/state-context) provided through context    |
-| Tile data                                             | [Remote functions](/docs/data-state/remote-functions) called inside the tile |
-| Ticking tile: live numbers, feeds                     | `query.live` that yields [held regions](/docs/regions/held-regions)          |
-| Tile that the _server_ selects                        | [Held region](/docs/regions/held-regions) from a registry                    |
+| Dashboard piece                                           | ogygia piece                                                                        |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Shell: nav, headers, layout                               | Plain page markup. It ships no JavaScript.                                          |
+| Interactive tile: a chart with tooltips, a sortable table | [Client island](/docs/regions/client-islands) (`wake`)                              |
+| Read-only tile: personal or per-request HTML              | [Server island](/docs/regions/server-islands) (`render: 'deferred'`)                |
+| Heavy static content inside a tile                        | [Lake](/docs/regions/lakes) (`wake: 'none'`)                                        |
+| Global filters: date range, tenant, segment               | One [wired class](/docs/data-state/state-context#sharing-state) set through context |
+| Tile data                                                 | [Remote functions](/docs/data-state/remote-functions) called inside the tile        |
+| Ticking tile: live numbers, a feed                        | [`query.live` yielding held regions](/docs/regions/live-regions#live-regions)       |
+| A tile the server picks                                   | [Held region](/docs/regions/held-regions)                                           |
 
-The sections below build a dashboard from this table, from the top down.
+The sections below build a dashboard from the top down. It uses remote functions and top-level `await` in components, so turn on `kit.experimental.remoteFunctions` and Svelte's `compilerOptions.experimental.async` in `svelte.config.js`, and add [`transport`](/docs/start/install#add-the-transport-hook) to `src/hooks.ts`.
 
-## One filter object, everywhere
+## Share one filter object with every tile {#filters}
 
-Every dashboard has one core gesture: you change the date range, and all the tiles update. Model the filters as one wire class, and put **all** shared UI state on it, including cross-filter selections:
+Every dashboard has one core gesture: you change the date range and every tile follows. Model the filters as one wired class, and put all shared UI state on it, including the segment a click on a chart selects. A typed context hands it to every tile.
 
-```ts title=filters.svelte.ts
-import * as ogygia from 'ogygia';
+```ts title=src/lib/dashboard/filters.svelte.ts
+import { createContext } from 'ogygia';
 
 export class Filters {
   range = $state('30d');
-  segment = $state<string | null>(null);   // set by clicking a chart bar
+  segment = $state<string | null>(null);
 
   static wire = import.meta.og.wire({
-    encode: (f: Filters) => $state.snapshot({ range: f.range, segment: f.segment }),
-    decode: (d) => Object.assign(new Filters(), d),
+    encode: (f: Filters) => ({ range: f.range, segment: f.segment }),
+    decode: (d: { range: string; segment: string | null }) => Object.assign(new Filters(), d)
   });
 }
 
-export const [getFilters, setFilters] = ogygia.createContext<Filters>('filters');
+export const [getFilters, setFilters] = createContext<Filters>('dashboard-filters');
 ```
 
-Set it once, above the tiles:
+Set it once in the page, above the tiles. The page's script runs only on the server, so it creates one instance per request, and nothing is shared between visitors.
 
-```svelte title=+page.svelte
-<!-- this page ships no JS of its own -->
+```svelte title=src/routes/dashboard/+page.svelte
 <script>
-  import RangePicker from './RangePicker.svelte' with { wake: 'load' };
-  import Revenue from './Revenue.svelte' with { wake: 'load' };
-  import TopProducts from './TopProducts.svelte' with { wake: 'visible' };
-  import { Filters, setFilters } from './filters.svelte.js';
+  import RangePicker from '$lib/dashboard/RangePicker.svelte' with { wake: 'load' };
+  import Revenue from '$lib/dashboard/Revenue.svelte' with { wake: 'load' };
+  import TopProducts from '$lib/dashboard/TopProducts.svelte' with { wake: 'visible' };
+  import { Filters, +++setFilters+++ } from '$lib/dashboard/filters.svelte';
 
   setFilters(new Filters());
 </script>
@@ -65,26 +64,50 @@ Set it once, above the tiles:
 </div>
 ```
 
-Each tile is a separate bundle, but all of them hold **one live object**. When the picker writes `filters.range`, every tile that read the context sees the change, without a store library, an event bus or props threaded through the tree. A `visible` tile that hydrates later joins the _current_ instance, selections included. [State & context](/docs/data-state/state-context) explains how the wire contract makes this work.
+Each tile is a separate bundle, but they all hold **one live object**. When the picker writes `filters.range`, every tile that read it updates, with no props threaded through and no event bus. A `visible` tile that wakes later joins the current instance, selections included. [State and context](/docs/data-state/state-context) explains how.
 
-## Tiles fetch their own data
+```svelte title=src/lib/dashboard/RangePicker.svelte
+<script>
+  import { getFilters } from './filters.svelte';
+  const filters = getFilters();
+</script>
 
-Each tile owns its query. If you derive the call from the shared filters, the tile fetches again by itself whenever the filters change:
+<select bind:value={filters.range}>
+  <option value="7d">Last 7 days</option>
+  <option value="30d">Last 30 days</option>
+  <option value="90d">Last 90 days</option>
+</select>
+```
 
-```svelte title=Revenue.svelte
+## Let each tile fetch its own data {#tile-data}
+
+Each tile calls its own query. Derive the call from the shared filters, and the tile fetches again by itself when they change.
+
+```ts title=src/lib/dashboard/dashboard.remote.ts
+import { query } from '$app/server';
+import * as v from 'valibot';
+import { revenueFor, topProducts } from '$lib/server/metrics';
+
+export const getStats = query(v.string(), (range) => revenueFor(range));
+
+export const getTopProducts = query(
+  v.object({ range: v.string(), segment: v.nullable(v.string()) }),
+  ({ range, segment }) => topProducts(range, segment)
+);
+```
+
+```svelte title=src/lib/dashboard/Revenue.svelte
 <script>
   import { getStats } from './dashboard.remote';
-  import { getFilters } from './filters.svelte.js';
+  import { getFilters } from './filters.svelte';
 
   const filters = getFilters();
   const stats = $derived(getStats(filters.range));
 </script>
 
 <article class:stale={stats.loading}>
-  {#if stats.current}
-    <h3>Revenue</h3>
-    <strong>{stats.current.revenue}</strong>
-  {/if}
+  <h3>Revenue</h3>
+  <strong>{(await stats).revenue}</strong>
 </article>
 
 <style>
@@ -92,85 +115,133 @@ Each tile owns its query. If you derive the call from the shared filters, the ti
 </style>
 ```
 
-Several things here come without any work on your part:
+What you get for free here:
 
-- **No refetch wiring.** `$derived` runs the query again when `filters.range` changes, which is plain Svelte rather than a dashboard framework.
-- **No hydration flash.** The SSR pass awaited the query on the server, and the result is seeded into the client cache, so the tile hydrates onto correct HTML without fetching again. This holds in production; in dev it degrades to a refetch.
-- **No loading-state plumbing.** The query keeps `.current` (the last settled value) while a new call is in flight, so the old number stays on screen and the tile only dims. Skeletons are for the first paint, not for every filter change.
+- **The first paint has the number.** The `await` runs in the server render, and in a production build its result is seeded into the page, so the tile hydrates without fetching again. In dev, the tile fetches again when it wakes.
+- **No refetch wiring.** `$derived` calls the query again when `filters.range` changes. That's plain Svelte.
+- **No spinner on every change.** While the new call is out, Svelte keeps the old number on screen, and `stats.loading` dims the tile.
+- **Shared data is fetched once.** Two tiles that call `getStats('30d')` share one request and one cache entry, because every island on the page shares one client runtime. Put an expensive aggregate in one query and let the number, the chart and the table all read it.
 
-**Cross-filtering is a field write.** The bar chart sets `filters.segment` in its click handler, and `TopProducts` includes `filters.segment` in its query arguments. The two tiles know nothing about each other, because the shared object does the coordinating:
+### Cross-filter with a field write {#cross-filter}
 
-```svelte
-<!-- inside BarChart.svelte -->
-<rect onclick={() => (filters.segment = bucket.name)} … />
-```
+A click on a chart bar sets `filters.segment`, and `TopProducts` passes `filters.segment` to its query. The two tiles know nothing about each other: the shared object coordinates them.
 
-**Shared data is deduplicated for you.** Two tiles that call `getStats(filters.range)` with the same arguments share one cache entry and one request, because Kit's query cache is app-wide and all islands share the one client runtime. Put the expensive aggregate in one query and let the KPI tile, the chart and the table all read it, instead of building a distribution layer.
-
-## Tiles that ship zero JS
-
-Not every tile needs hydration. A "recent orders" list that nobody interacts with can be a [server island](/docs/regions/server-islands), which is per-request HTML with no client bundle:
-
-```svelte
+```svelte title=src/lib/dashboard/TopProducts.svelte
 <script>
-  import RecentOrders from './RecentOrders.svelte' with { render: 'deferred' };
-  import AuditLog from './AuditLog.svelte' with { render: 'deferred', fetch: 'visible' };
+  import { getTopProducts } from './dashboard.remote';
+  import { getFilters } from './filters.svelte';
+
+  const filters = getFilters();
+  const top = $derived(getTopProducts({ range: filters.range, segment: filters.segment }));
 </script>
+
+<ul class:stale={top.loading}>
+  {#each await top as product}
+    <li>{product.name}</li>
+  {/each}
+</ul>
 ```
 
-Each `render: 'deferred'` hole fetches its own HTML on load, and on an SPA navigation [single-flight navigation](/docs/app/spa-router#single-flight) pulls all of them down in one batch request. Tiles below the fold with `render: 'deferred', fetch: 'visible'` cost the server no render until you scroll to them.
+```svelte title=src/lib/dashboard/BarChart.svelte
+<script>
+  import { getFilters } from './filters.svelte';
+  let { buckets } = $props();
+  const filters = getFilters();
+</script>
 
-For the tiles you _do_ hydrate, two refinements help:
+{#each buckets as bucket, i}
+  <rect
+    x={i * 24} y={100 - bucket.value} width="20" height={bucket.value}
+    onclick={() => (+++filters.segment = bucket.name+++)}
+  />
+{/each}
+```
 
-- **Lakes for heavy content inside.** An interactive tile can hold a large server-rendered SVG chart. If you mark the chart `wake: 'none'` inside the island, the controls hydrate while the chart's markup never enters the client bundle, and `render: 'live'` can refresh it in the background. See [Lakes](/docs/regions/lakes).
-- **Held regions when the server chooses the tile.** On a dashboard users can configure, the backend knows the layout, so the client needs no widget registry. A remote returns `region(…)` for each slot from a server-side registry, the page renders `<Region of={…}>` for whatever arrives, and the client never imports widgets the user did not place. See [Held regions](/docs/regions/held-regions).
+## Ship read-only tiles as server islands {#server-tiles}
 
-Keep the trade-off in mind: a server island's props are captured when it is signed, and it renders again per _request_, not per filter change. A tile that has to react to filters is a client island with a query (as above), which can still keep its heavy static parts in a lake.
+Not every tile needs JavaScript. A "recent orders" list nobody interacts with can be a [server island](/docs/regions/server-islands): HTML rendered per request, with no client code. A tile below the fold can wait until it scrolls into view before it costs the server a render.
 
-## Live tiles
+On a full page load each server island is its own request. On a client navigation, [single-flight navigation](/docs/app/spa-router#single-flight) fetches all the `load` ones in one request.
 
-For data that ticks, such as active users or a status feed, `query.live` pushes updates and the tile subscribes. If you yield a held region on each tick, the _server_ renders the update:
+A server island renders on its own endpoint, so it doesn't see the page's context and doesn't react to the filters. Its props are fixed when the page renders. A tile that has to follow the filters is a client island with a query, as above.
 
-```ts title=dashboard.remote.ts
+```svelte title=src/routes/dashboard/+page.svelte
+<script>
+  import RecentOrders from '$lib/dashboard/RecentOrders.svelte' with { render: 'deferred' };
+  import AuditLog from '$lib/dashboard/AuditLog.svelte' with { render: 'deferred', +++fetch: 'visible'+++ };
+</script>
+
+<RecentOrders />
+<AuditLog />
+```
+
+### Keep heavy content out of a tile's bundle {#lakes}
+
+An interactive tile can hold a big server-rendered SVG chart. Mark the chart's import `wake: 'none'` inside the tile, and it becomes a [lake](/docs/regions/lakes): the tile's controls hydrate, and the chart's code never enters the client bundle. With `render: 'live'` added, the lake fetches fresh HTML when the tile mounts it again.
+
+### Let the server pick the tiles {#server-picked}
+
+On a dashboard users arrange, the server knows the layout, so the browser needs no widget registry. A remote returns a `region(…)` for each slot, the page renders `<Region of={…}>` for whatever comes back, and the browser never downloads a widget the user didn't place. See [Held regions](/docs/regions/held-regions).
+
+## Stream live numbers {#live}
+
+For data that ticks, like active users or a status feed, a `query.live` pushes updates. Yield a held region on each tick, and the server renders the update.
+
+```ts title=src/lib/dashboard/live.remote.ts
+import { query } from '$app/server';
+import { region } from 'ogygia';
+import * as v from 'valibot';
+import LiveStat from './LiveStat.svelte' with { region: 'raw' };
+import { watchActiveUsers } from '$lib/server/metrics';
+
 export const activeUsers = query.live(v.string(), async function* (range) {
-  for await (const n of metrics(range)) yield region(LiveStat, { n });
+  for await (const n of watchActiveUsers(range)) yield region(LiveStat, { n });
 });
 ```
 
-```svelte
+```svelte title=src/lib/dashboard/ActiveUsers.svelte
+<script>
+  import { Region } from 'ogygia';
+  import { activeUsers } from './live.remote';
+  import { getFilters } from './filters.svelte';
+
+  const filters = getFilters();
+</script>
+
 <Region of={activeUsers(filters.range).current} />
 ```
 
-A raw (HTML-only) held region **morphs** in, so focus, typed text and open popovers stay. An interactive one is **kept alive** and receives the new props in the mounted island, so its local state, such as a hovered point or an expanded row, survives the tick. [Live regions](/docs/regions/live-regions#live-regions) covers this in detail.
+A region with no schedule morphs in place on each tick, so focus and open popovers stay. An interactive one stays mounted and gets the new props, so a hovered point or an expanded row survives. [Keep held regions fresh](/docs/regions/live-regions#live-regions) covers both.
 
-## Drill-down and navigation
+Use `query.live` only for data that changes on its own. Data that changes because the user acted is cheaper as a plain query that `$derived` calls again.
 
-Dashboards navigate, for example from an overview to orders to an order's detail. With the [SPA router](/docs/app/spa-router), those are real routes with URLs, a working back button and `load` functions, rather than modal state.
+## Drill down with real pages {#drill-down}
 
-- **Filters can follow you.** Give the codec an `id`, and the same live `Filters` instance survives navigation for the length of the session, so the detail page opens already set to the range the user chose. Without the `id`, filters reset on each page. Either is one line, so choose the behaviour your users expect. For dashboards people share, mirror the filters into the URL and merge them in `load`. [State & context](/docs/data-state/state-context#continuity-surviving-navigation) explains the `id`.
-- **Expensive tiles can carry over.** `keep: 'chart'` moves the live island across a navigation instead of remounting it, so a rendered chart keeps its zoom level and fetched data, and the new page's props are pushed in.
-- **Half-filled forms already carry over.** A settings form left mid-edit is restored when you come back, because continuity is on by default.
+Dashboards navigate: from the overview to orders to one order. With the [SPA router](/docs/app/spa-router) those are real routes with URLs, a working Back button and `load` functions, not modal state.
 
-## What you don't need to build
+- **Filters can follow the visitor.** Give the codec an `id`, and the same live `Filters` instance follows the visitor from page to page within the tab, so the detail page opens with the range they chose. Without an `id`, each page starts fresh. For dashboards people share by link, keep the filters in the URL and read them in `load`. See [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation).
+- **An expensive tile can come along.** `with { wake: 'load', keep: 'chart' }` moves the live island into the next page instead of mounting it again, so a chart keeps its zoom and its fetched data, and the next page's props are pushed in. See [Client islands](/docs/regions/client-islands#keep).
+- **Half-filled forms come back.** A settings form left mid-edit is filled in again when the visitor returns to it in the same tab. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
 
-If you find yourself building one of these by hand, a primitive already covers it:
+## What you don't need to build {#dont-build}
 
-| If you're writing…                                | Use instead                                                |
-| ------------------------------------------------- | ---------------------------------------------------------- |
-| A store library or an event bus between tiles     | One wire class through context                             |
-| Refetch-on-filter-change effects                  | `$derived(query(filters.x))`                               |
-| A "share this data between tiles" layer           | One query, many readers. The cache dedupes                 |
-| Skeleton or spinner state per tile                | `.current` + `.loading` (stale-while-refetch comes free)   |
-| WebSocket plumbing plus diff/patch for live tiles | `query.live` that yields held regions (morph / keep-alive) |
-| A client-side widget registry for user layouts    | Held regions: the server selects, the client paints        |
-| Lazy tile loading                                 | `wake: 'visible'` / `render: 'deferred', fetch: 'visible'` |
-| "Keep the chart alive across pages" hacks         | `keep`                                                     |
+If you find yourself writing one of these, a piece above already does it:
 
-## Do / don't
+| If you're writing…                             | Use instead                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| A store library or an event bus between tiles  | One wired class through context                              |
+| An effect that refetches when a filter changes | `$derived(query(filters.x))`                                 |
+| A layer to share data between tiles            | One query, many readers                                      |
+| Spinner state per tile                         | `await` for the value, `.loading` to dim                     |
+| WebSocket code plus diffing for live tiles     | `query.live` that yields held regions                        |
+| A client-side widget registry for user layouts | Held regions: the server picks, the browser paints           |
+| Lazy tile loading                              | `wake: 'visible'`, or `render: 'deferred', fetch: 'visible'` |
+| Code to keep a chart alive across pages        | `keep`                                                       |
 
-- **Do** put every piece of shared UI state (range, segment, selection) on the one wire class, because two sources of truth make tiles drift apart.
-- **Do** set tiles to `wake: 'visible'` and below-the-fold server islands to `render: 'deferred', fetch: 'visible'`. Most of a dashboard's cost is below the fold.
-- **Do** dim on `.loading` instead of unmounting to a spinner. Keeping the last value visible is what makes filter changes feel immediate.
-- **Don't** make a tile a server island because it "feels server-like". If it has to react to filters, it is a client island with a query, since a server island trades reactivity for per-request HTML with no JavaScript.
-- **Don't** use `query.live` for data that only changes when the user acts. A plain query that refetches through `$derived` is cheaper and simpler.
-- **Don't** judge data flows only in dev, where SSR query seeding degrades to a refetch. Check a production build before you judge any flash. See [Constraints & patterns](/docs/reference/constraints).
+## Do and don't
+
+- **Do** put every piece of shared UI state (range, segment, selection) on the one wired class. Two sources of truth make tiles disagree.
+- **Do** use `wake: 'visible'` for tiles and `fetch: 'visible'` for server islands below the fold.
+- **Do** dim on `.loading` instead of swapping to a spinner.
+- **Don't** make a tile a server island because it feels server-side. If it reacts to filters, it's a client island with a query.
+- **Don't** judge data flows in dev, where query results aren't seeded. Check a production build before you judge a flash.

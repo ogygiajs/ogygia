@@ -1,63 +1,90 @@
 ---
 title: wire
-summary: The transportable mark, with which a class declares how its instances cross an island boundary through static wire = import.meta.og.wire({ encode, decode }). It has one strict contract, and the macro creates the codec key, so there is nothing to import or leak.
+summary: static wire = import.meta.og.wire({ encode, decode }) tells a class how its instances cross into islands. Every island that gets an instance gets the same live object, and a codec with an id keeps it across navigations. There's nothing to import, and every misuse fails the build.
 related:
   - data-state/state-context
-  - reference/constraints
+  - data-state/boundary
   - macros/overview
 ---
 
-What crosses between islands is a **serialized copy** of a prop, not a reference to it. A plain object survives that copy intact, but a live class instance such as a store or an orchestrator does not. A class opts in by declaring **how it travels**:
+What crosses into an island is a **serialized copy** of a prop, not a reference. A plain object survives that copy. A class instance doesn't: its prototype and methods are lost. A class opts in by declaring how it travels, with a codec in a static member named `wire`.
 
-```ts title=cart.svelte.ts
+`encode` turns an instance into data that can be serialized, and `decode` builds an instance back from that data. You write both, so nothing is guessed from the class's shape. Once a class has a codec, its instances can be island props and context values, and every island that holds one shares **one live object**, whose `$state` is reactive across all of them. [Share one live object](/docs/data-state/state-context#sharing-state) shows it in a page.
+
+```ts title=src/lib/cart.svelte.ts
 export class Cart {
   items = $state<string[]>([]);
-  add(item: string) { this.items.push(item); }
+  add(item: string) {
+    this.items.push(item);
+  }
 
-  static wire = import.meta.og.wire({
+  static wire = +++import.meta.og.wire+++({
     encode: (c: Cart) => $state.snapshot(c.items),
     decode: (items: string[]) => Object.assign(new Cart(), { items })
   });
 }
 ```
 
-`encode` says what leaves and `decode` says how to rebuild it. You write both, so nothing happens behind your back. A `Cart` instance can now be passed to islands as a prop, and every island that holds it shares **one live object** whose `$state` is reactive across all of them. [Sharing state](/docs/data-state/state-context#sharing-state) explains how the object stays live and why the server never shares it between visitors.
+## Write the codec {#codec}
 
-## Why a call, not a key
+The codec has two required fields and two optional ones:
 
-You might expect to write `static [import.meta.og.wire]` as a computed key, but TypeScript's grammar forbids it: a computed class key must be a plain dotted name, and `import.meta.og.wire` is meta-syntax, so it could never typecheck. The call form is the strict, typechecked equivalent. The macro **consumes the whole member** and writes the real symbol key into the compiled output:
+| Field                | What it does                                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `encode(instance)`   | Returns the data that crosses. It's serialized like any prop, so return plain data: use `$state.snapshot()` on `$state` fields.   |
+| `decode(data)`       | Builds an instance from that data. It runs in the browser once per instance, and on the server when a server island receives one. |
+| `id`                 | A name that keeps the instance alive across navigations in the tab. See [Keep it across navigations](#continuity).                |
+| `merge(live, fresh)` | With `id`: folds the next page's server copy (`fresh`) into the instance the visitor already has (`live`).                        |
 
-```ts
+`encode` and `decode` are typed from each other, and `merge` from them, so a mistake shows in your editor.
+
+## Where the macro is allowed {#contract}
+
+`wire` is valid in exactly one place: a **static class member named `wire`**, set to the call, with exactly one argument. Everything else fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), which names the file, the line and what was written:
+
+- a bare value (`const k = import.meta.og.wire`);
+- a call anywhere but a static member: an object property, a spread, an argument, an instance member;
+- a static member with another name;
+- a call with no argument, or more than one.
+
+The class also has to be **exported** from a module your app compiles: `export class Cart`, `export { Cart }`, or `export default class Cart`. That's how the build finds it and registers it under its file and export name. An anonymous `export default class` with a codec fails the build ([`wire_class_anonymous`](/e/wire_class_anonymous)): give it a name. A `<script module>` in a `.svelte` file works too. A class declared somewhere the plugin doesn't compile, such as an installed package that doesn't list the file in `"ogygia.files"`, can't be sent ([`transportable_unregistered`](/e/transportable_unregistered)).
+
+An island that only receives an instance doesn't need to import the class: the build makes sure it loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there.
+
+## Why a call, not a key {#why-a-call}
+
+You might expect a computed key, `static [import.meta.og.wire] = …`. TypeScript doesn't allow it: a computed class key must be a plain name, and `import.meta.og.wire` is meta syntax, so it could never type-check. The call form type-checks. The build replaces the whole member and writes the real key into the compiled output:
+
+```ts title="what the build writes"
 static [Symbol.for('ogygia.wire')] = { encode, decode };
 ```
 
-The key never appears in your source, so there is nothing to import, alias or leak. Naming the static `wire` is a convention; the call is what marks the class.
+The key never appears in your source, so there's nothing to import, alias or leak. The member's name `wire` is what the build looks for.
 
-## One contract, strictly enforced
+## Keep it across navigations {#continuity}
 
-`wire` is valid in exactly one position: a **static member named `wire`**, initialized with the call, inside a class body, with exactly one argument (the codec). Every other use is a build error that names the file, the line and the fix:
+By default an instance lasts as long as the page. Give the codec an `id`, and it lasts for the session: the same live object follows the visitor across [SPA router](/docs/app/spa-router) navigations in the tab. On each new page the browser joins the server's fresh copy to the instance it already has and calls `merge`. Without `merge` the live instance wins, so a cart mid-edit beats a fresh read. Write `merge` to pull in what the server knows better.
 
-- a bare value (`const k = import.meta.og.wire`)
-- a call outside a static member (an object property, a spread, an argument)
-- a member with the wrong name, or a non-static member
-- a call with no argument, or with more than one argument
+Each `id` must be unique per class; two classes with one `id` warn ([`continuity_id_collision`](/e/continuity_id_collision)). [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation) covers the whole behavior.
 
-Nothing is inferred from the shape of the class. You always state what leaves and how it comes back, so nothing breaks silently.
+```ts title=src/lib/cart.svelte.ts
+export class Cart {
+  items = $state<string[]>([]);
+  updatedAt = $state(0);
 
-## Continuity across navigation
-
-The codec accepts two optional fields for state that should last for the whole session:
-
-```ts
-static wire = import.meta.og.wire({
-  encode, decode,
-  id: 'session-cart',                       // promote to a tab-scoped singleton
-  merge: (live, fresh) => {                  // reconcile on navigation
-    live.serverStamp = fresh.serverStamp;    // pull server truth in; user edits win
-  }
-});
+  static wire = import.meta.og.wire({
+    +++id: 'cart'+++,
+    encode: (c: Cart) => ({ items: $state.snapshot(c.items), updatedAt: c.updatedAt }),
+    decode: (d: { items: string[]; updatedAt: number }) => Object.assign(new Cart(), d),
+    merge: (live, fresh) => {
+      if (fresh.updatedAt > live.updatedAt) live.items = fresh.items;
+    }
+  });
+}
 ```
 
-Giving the codec a name (`id`) makes the instance survive SPA navigations, so the same live object follows the visitor across pages within the tab. `merge` reconciles the two when a new page's server snapshot arrives, applying whatever should carry over into the live instance. By default the live instance wins, because a cart in the middle of an edit should beat a fresh read. [Continuity](/docs/data-state/state-context#continuity-surviving-navigation) covers the behaviour in full.
+## Limits {#limits}
 
-[State & context](/docs/data-state/state-context) is the full guide to sharing one instance across islands and providing it to a subtree with `<Provide>` or a drop-in `setContext`.
+- **The server never remembers an instance.** Each request decodes fresh, so one visitor's object can't reach another's page. Create instances per request, in the page or in `load`.
+- **It doesn't cross into another app.** A wired instance can't pass into a [federated](/docs/federation/overview) fragment from another build ([`wired_class_foreign`](/e/wired_class_foreign)): pass its data instead.
+- **It's for classes.** A function crosses with [`import.meta.og.$`](/docs/data-state/boundary#functions), a store crosses on its own, and a component is a [held region](/docs/regions/held-regions).
