@@ -8,7 +8,7 @@
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 import { observe } from '@ogygia/machine';
-import { it_with_network_routes } from './_browsers.ts';
+import { it_with_network_routes, PLAYWRIGHT } from './_browsers.ts';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
 
@@ -46,7 +46,8 @@ afterEach(async () => {
 	vi.restoreAllMocks();
 	delete (navigator as unknown as Record<string, unknown>).onLine;
 	document.body.innerHTML = '';
-	for (const file of [WAKES, LEFT, ONCE, CLICK]) await commands.keep_downloads(file);
+	if (PLAYWRIGHT)
+		for (const file of [WAKES, LEFT, ONCE, CLICK]) await commands.keep_downloads(file);
 });
 
 function island(entry: string): HTMLElement {
