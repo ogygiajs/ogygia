@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { transformMarkup } from '../../src/reversible.ts';
 import { restore, restore_adopt } from '../../src/restore.ts';
 import { report_restores } from '../../src/restore-report.ts';
+import { morph_children } from '../../../core/src/runtime/morph.ts';
 
 const SHEET = '<template data-og-head="demo-card.shadow">b{color:rgb(255, 0, 0)}</template>';
 const doc = (body: string) =>
@@ -14,7 +15,7 @@ const doc = (body: string) =>
 
 type W = {
 	__og_restore_log?: { kind: string; host: string; key?: string }[];
-	__og_restored?: unknown[];
+	__og_waiting?: unknown[];
 	__og_sheets?: unknown;
 };
 const w = window as W;
@@ -23,9 +24,29 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	for (const t of Array.from(document.head.querySelectorAll('[data-og-head]'))) t.remove();
 	w.__og_sheets = undefined;
-	w.__og_restored = undefined;
+	w.__og_waiting = undefined;
 	vi.restoreAllMocks();
 });
+
+/** The roots a restore heard `ogygia:restored` for, while `run` runs. */
+async function heard_during(run: () => unknown): Promise<ShadowRoot[]> {
+	const roots: ShadowRoot[] = [];
+	const on = (e: Event) => roots.push((e as CustomEvent<{ root: ShadowRoot }>).detail.root);
+	document.addEventListener('ogygia:restored', on);
+	try {
+		await run();
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	return roots;
+}
+
+/** A browser without adoptable sheets: each root gets a `<style>` copy instead. */
+function no_adoptable_sheets(): void {
+	vi.spyOn(ShadowRoot.prototype, 'adoptedStyleSheets', 'get').mockReturnValue(
+		undefined as unknown as CSSStyleSheet[]
+	);
+}
 
 /** A planned host's render: the server tree before Svelte's children (in a slot), plus `extra` on
  *  the host (`og-handoff`). */
@@ -196,7 +217,7 @@ test('replace: the observer goes at the handoff; a server node put back after it
 	expect(disconnect).toHaveBeenCalledTimes(1);
 });
 
-test('an og-handoff value neither adopt nor replace is adopt, logged once per element name and said once with its code', async () => {
+test('an og-handoff value neither adopt nor replace is adopt, logged and said with its code once per element name and value', async () => {
 	w.__og_restore_log = [];
 	await page('<demo-odd> a </demo-odd><demo-odd2> b </demo-odd2>', (h) =>
 		plan('demo-odd2', ' og-handoff="swap"')(plan('demo-odd', ' og-handoff="swap"')(h))
@@ -218,13 +239,17 @@ test('an og-handoff value neither adopt nor replace is adopt, logged once per el
 		{ host: 'demo-odd2', key: 'swap' }
 	]);
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
-	w.__og_restore_log.push({ kind: 'handoff', host: 'demo-odd', key: 'other' });
+	w.__og_restore_log.push(
+		{ kind: 'handoff', host: 'demo-odd', key: 'other' },
+		{ kind: 'handoff', host: 'demo-odd', key: 'swap' }
+	);
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(2));
+	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(3));
 	await new Promise((r) => setTimeout(r, 50));
 	const lines = said.mock.calls.map((c) => String(c[0]));
-	expect(lines.filter((l) => l.includes('restore_handoff_unknown'))).toHaveLength(2);
-	expect(lines.some((l) => l.includes('<demo-odd>'))).toBe(true);
+	expect(lines.filter((l) => l.includes('restore_handoff_unknown'))).toHaveLength(3);
+	expect(lines.filter((l) => l.includes('<demo-odd> has og-handoff="swap"'))).toHaveLength(1);
+	expect(lines.filter((l) => l.includes('<demo-odd> has og-handoff="other"'))).toHaveLength(1);
 	expect(lines.some((l) => l.includes('<demo-odd2>'))).toBe(true);
 	w.__og_restore_log = [];
 	report_restores();
@@ -334,7 +359,7 @@ test('ogygia:restored for an answer: not during the restore of its inert fragmen
 	try {
 		const fragment = await answer('<demo-ans> hi </demo-ans>', plan('demo-ans'));
 		expect(heard).toEqual([]);
-		expect(w.__og_restored).toHaveLength(1);
+		expect(w.__og_waiting).toHaveLength(1);
 		restore_adopt();
 		expect(heard).toEqual([]);
 		document.body.appendChild(fragment);
@@ -351,10 +376,10 @@ test('ogygia:restored for an answer never inserted is dropped after 30 s, like i
 	const fragment = await answer('<demo-gone> hi </demo-gone>', plan('demo-gone'));
 	const start = performance.now();
 	restore_adopt();
-	expect(w.__og_restored).toHaveLength(1);
+	expect(w.__og_waiting).toHaveLength(1);
 	vi.spyOn(performance, 'now').mockReturnValue(start + 31_000);
 	restore_adopt();
-	expect(w.__og_restored).toEqual([]);
+	expect(w.__og_waiting).toEqual([]);
 	let heard = 0;
 	const on = () => heard++;
 	document.addEventListener('ogygia:restored', on);
@@ -381,4 +406,262 @@ test('an og-shadow key may name a page sheet (`<style data-og-head>`): the root 
 	expect(w.__og_restore_log.map(({ kind, key }) => ({ kind, key }))).toEqual([
 		{ kind: 'sheet', key: 'missing.sheet' }
 	]);
+});
+
+// ---- the real ways an answer and a page enter the document: the runtime's morph inserts a COPY
+// of each new host (runtime/morph.ts `clone`), its open root copied by `carry_shadows`
+
+/** A region on the page showing its fallback, as a hole answer finds it. */
+function region_with_fallback(): HTMLElement {
+	const region = document.createElement('div');
+	region.innerHTML = '<p>fallback</p>';
+	document.body.append(region);
+	return region;
+}
+
+test('replace in a hole answer the morph places: the copy of the host hears ogygia:restored, and its server tree goes at the first write', async () => {
+	const fragment = await answer(
+		'<demo-hole-swap> hi </demo-hole-swap>',
+		plan('demo-hole-swap', ' og-handoff="replace"')
+	);
+	const original = fragment.querySelector('demo-hole-swap')!;
+	const region = region_with_fallback();
+	const roots = await heard_during(() => {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+	});
+	const host = region.querySelector('demo-hole-swap')!;
+	expect(host).not.toBe(original);
+	expect(roots).toEqual([host.shadowRoot]);
+	expect(host.shadowRoot!.querySelector('b')!.textContent).toBe('server');
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+	define_reusing('demo-hole-swap');
+	await microtask();
+	expect(host.shadowRoot!.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+	expect(host.innerHTML).toBe(' hi ');
+	expect(await heard_during(() => restore_adopt())).toEqual([]);
+});
+
+test('nested hosts in a hole answer the morph places: their copies hear ogygia:restored in restore order, innermost first', async () => {
+	const fragment = await answer('<demo-hole-out> a <demo-hole-in> b </demo-hole-in></demo-hole-out>', (h) =>
+		plan('demo-hole-out')(plan('demo-hole-in')(h))
+	);
+	const region = region_with_fallback();
+	const roots = await heard_during(() => {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+	});
+	expect(roots.map((r) => r.host.localName)).toEqual(['demo-hole-in', 'demo-hole-out']);
+	expect(roots.every((r) => r.host.isConnected && r.host.ownerDocument === document)).toBe(true);
+});
+
+test('adopt in a hole answer the morph places: the copy hears ogygia:restored once, the original never', async () => {
+	const fragment = await answer('<demo-hole-keep> hi </demo-hole-keep>', plan('demo-hole-keep'));
+	const region = region_with_fallback();
+	const roots = await heard_during(() => {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+	});
+	const host = region.querySelector('demo-hole-keep')!;
+	expect(roots).toEqual([host.shadowRoot]);
+	const start = performance.now();
+	vi.spyOn(performance, 'now').mockReturnValue(start + 31_000);
+	expect(await heard_during(() => restore_adopt())).toEqual([]);
+	expect(w.__og_waiting).toEqual([]);
+});
+
+test('replace in an incoming page the router morphs in: the copy hears ogygia:restored, and its server tree goes at the first write', async () => {
+	const s = await transformMarkup(
+		doc('<demo-nav-swap> hi </demo-nav-swap>'),
+		plan('demo-nav-swap', ' og-handoff="replace"'),
+		{ kind: 'document' }
+	);
+	// oxlint-disable-next-line ogygia/html-sink -- the incoming page, parsed as the router parses it: a document of its own, never run
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	expect(restore(incoming)).toBe(1);
+	const live = document.createElement('main');
+	live.innerHTML = '<p>the page we leave</p>';
+	document.body.append(live);
+	const roots = await heard_during(() => {
+		morph_children(live, Array.from(incoming.body.childNodes));
+		restore_adopt();
+	});
+	const host = live.querySelector('demo-nav-swap')!;
+	expect(host.ownerDocument).toBe(document);
+	expect(roots).toEqual([host.shadowRoot]);
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+	define_reusing('demo-nav-swap');
+	await microtask();
+	expect(host.shadowRoot!.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+});
+
+test('the copy’s handoff names the copies of the server nodes still in the root at the copy: one already gone stays gone, a node another added stays', async () => {
+	const fragment = await answer(
+		'<demo-hole-map> hi </demo-hole-map>',
+		plan('demo-hole-map', ' og-handoff="replace"')
+	);
+	const root = fragment.querySelector('demo-hole-map')!.shadowRoot!;
+	root.querySelector('slot')!.remove();
+	const added = document.createElement('u');
+	added.textContent = 'added';
+	root.prepend(added);
+	const region = region_with_fallback();
+	morph_children(region, Array.from(fragment.childNodes));
+	restore_adopt();
+	const copy = region.querySelector('demo-hole-map')!.shadowRoot!;
+	expect(copy.innerHTML).toBe('<u>added</u><b>server</b>');
+	define_reusing('demo-hole-map');
+	await microtask();
+	expect(copy.innerHTML).toBe('<u>added</u><i class="own">own</i><slot></slot>');
+});
+
+test('a bare or empty og-handoff is adopt, logged with its empty value once per element name, and said with its code', async () => {
+	w.__og_restore_log = [];
+	await page('<demo-bare> a </demo-bare><demo-bare> b </demo-bare>', (h) =>
+		h.replace(
+			/(<demo-bare[^>]*)>([\s\S]*?)<\/demo-bare>/g,
+			'$1 og-shadow="demo-card.shadow" og-handoff><b>server</b><slot>$2</slot></demo-bare>'
+		)
+	);
+	expect(restore(document)).toBe(2);
+	const log = w.__og_restore_log.filter((e) => e.kind === 'handoff');
+	expect(log.map(({ host, key }) => ({ host, key }))).toEqual([{ host: 'demo-bare', key: '' }]);
+	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	report_restores();
+	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(1));
+	expect(String(said.mock.calls[0][0])).toContain('restore_handoff_unknown');
+	expect(String(said.mock.calls[0][0])).toContain('og-handoff=""');
+	w.__og_restore_log = [];
+	report_restores();
+});
+
+test('replace: a node an ogygia:restored listener adds is never the component’s, even when the element is defined in the same task', async () => {
+	await page('<demo-c2> hi </demo-c2>', plan('demo-c2', ' og-handoff="replace"'));
+	const later: (() => void)[] = [];
+	const roots = await heard_during(() => {
+		const on = (e: Event) => {
+			const style = document.createElement('style');
+			style.textContent = 'u{}';
+			(e as CustomEvent<{ root: ShadowRoot }>).detail.root.append(style);
+		};
+		document.addEventListener('ogygia:restored', on);
+		try {
+			restore(document);
+		} finally {
+			document.removeEventListener('ogygia:restored', on);
+		}
+		customElements.define(
+			'demo-c2',
+			class extends HTMLElement {
+				connectedCallback() {
+					later.push(() => {
+						const own = document.createElement('i');
+						own.textContent = 'own';
+						this.shadowRoot!.append(own);
+					});
+				}
+			}
+		);
+	});
+	const root = document.querySelector('demo-c2')!.shadowRoot!;
+	expect(roots).toEqual([root]);
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.querySelector('b')).not.toBeNull();
+	expect(root.querySelector('style')).not.toBeNull();
+	for (const f of later) f();
+	await microtask();
+	expect(root.querySelector('b')).toBeNull();
+	expect(root.querySelector('style')).not.toBeNull();
+	expect(root.querySelector('i')!.textContent).toBe('own');
+});
+
+test('replace: on an element defined before the restore (its component makes its root later), a listener’s node leaves the server’s tree; the component’s own render replaces it', async () => {
+	customElements.define(
+		'demo-lazy',
+		class extends HTMLElement {
+			paint() {
+				const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+				const own = document.createElement('i');
+				own.textContent = 'own';
+				root.append(own);
+			}
+		}
+	);
+	await page('<demo-lazy> hi </demo-lazy>', plan('demo-lazy', ' og-handoff="replace"'));
+	const host = document.querySelector('demo-lazy') as HTMLElement & { paint(): void };
+	expect(host.matches(':defined')).toBe(true);
+	const on = (e: Event) =>
+		(e as CustomEvent<{ root: ShadowRoot }>).detail.root.append(document.createElement('style'));
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(1);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const root = host.shadowRoot!;
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.querySelector('b')).not.toBeNull();
+	host.paint();
+	await microtask();
+	expect(root.querySelector('b')).toBeNull();
+	expect(root.querySelector('style')).not.toBeNull();
+	expect(root.querySelector('i')).not.toBeNull();
+});
+
+test('replace with fallback <style> sheets (no adoptable sheets): the server’s tree goes, the sheets stay', async () => {
+	no_adoptable_sheets();
+	await page('<demo-styled> hi </demo-styled>', plan('demo-styled', ' og-handoff="replace"'));
+	expect(restore(document)).toBe(1);
+	const root = document.querySelector('demo-styled')!.shadowRoot!;
+	expect(root.querySelectorAll('style').length).toBe(1);
+	define_reusing('demo-styled');
+	await microtask();
+	expect(root.querySelector('b')).toBeNull();
+	expect(root.innerHTML).toBe(
+		'<style>b{color:rgb(255, 0, 0)}</style><i class="own">own</i><slot></slot>'
+	);
+});
+
+test('a sheet’s media applies to the roots that adopt it: a print sheet does not paint on screen, adopted or as a <style> copy', async () => {
+	const PRINT = '<template data-og-head="print.sheet" media="print">b{color:rgb(0, 0, 255)}</template>';
+	await page('<demo-print> hi </demo-print>', plan('demo-print', '', 'print.sheet'));
+	document.head.insertAdjacentHTML('beforeend', PRINT);
+	expect(restore(document)).toBe(1);
+	const root = document.querySelector('demo-print')!.shadowRoot!;
+	expect(root.adoptedStyleSheets.length).toBe(1);
+	expect(root.adoptedStyleSheets[0].media.mediaText).toBe('print');
+	expect(getComputedStyle(root.querySelector('b')!).color).not.toBe('rgb(0, 0, 255)');
+
+	document.body.innerHTML = '';
+	w.__og_sheets = undefined;
+	no_adoptable_sheets();
+	await page('<demo-print2> hi </demo-print2>', plan('demo-print2', '', 'print.sheet'));
+	expect(restore(document)).toBe(1);
+	const copy = document.querySelector('demo-print2')!.shadowRoot!.querySelector('style')!;
+	expect(copy.getAttribute('media')).toBe('print');
+	expect(
+		getComputedStyle(document.querySelector('demo-print2')!.shadowRoot!.querySelector('b')!).color
+	).not.toBe('rgb(0, 0, 255)');
+});
+
+test('a page sheet a region answer carries inline goes to the head at the restore’s first step, and a host of the answer that names it adopts it', async () => {
+	const s = await transformMarkup(
+		'<demo-ans-page> hi </demo-ans-page>',
+		(h) => '<style data-og-head="ans.page">b{color:rgb(0, 128, 0)}</style>' + plan('demo-ans-page', '', 'ans.page')(h),
+		{ kind: 'region' }
+	);
+	const tpl = document.createElement('template');
+	tpl.innerHTML = s.html;
+	restore(tpl.content);
+	expect(document.head.querySelector('style[data-og-head="ans.page"]')).not.toBeNull();
+	expect(tpl.content.querySelector('style')).toBeNull();
+	const region = region_with_fallback();
+	morph_children(region, Array.from(tpl.content.childNodes));
+	restore_adopt();
+	const root = region.querySelector('demo-ans-page')!.shadowRoot!;
+	expect(root.adoptedStyleSheets.length).toBe(1);
+	expect(getComputedStyle(root.querySelector('b')!).color).toBe('rgb(0, 128, 0)');
 });

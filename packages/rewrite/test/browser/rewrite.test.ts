@@ -45,6 +45,23 @@ test('check(): a document, its restored hosts compared with Svelte’s', async (
 	expect(r.dom!.querySelector('demo-card')!.innerHTML).toBe(' a <b>b</b> ');
 });
 
+test('check(): the roots it restores in its own documents leave no entry in the page’s queues', async () => {
+	const g = window as unknown as Record<string, unknown>;
+	const queues = () =>
+		Object.keys(g).filter(
+			(k) => k.startsWith('__og_') && k !== '__og_restore_log' && Array.isArray(g[k])
+		);
+	for (const k of queues()) g[k] = undefined;
+	const steps = rewrite(scoped);
+	const region = await steps.check('<demo-card> a </demo-card>');
+	const page = await steps.check(
+		`<!doctype html><html><head></head><body>${island('<demo-card> b </demo-card>')}</body></html>`,
+		{ kind: 'document' }
+	);
+	expect(region.restored + page.restored).toBe(2);
+	for (const k of queues()) expect([k, g[k]]).toEqual([k, []]);
+});
+
 test('check(): a render that changes Svelte’s children is named in mismatches', async () => {
 	const careless: ElementRewrite = {
 		match: 'demo-',
