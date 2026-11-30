@@ -20,15 +20,17 @@ export function worker_full(heap: Heap): boolean {
  *  context, which ci.ts's signature leaves out. */
 export const LAST_SAID = 'it last said:';
 
-/** How V8 says a process ran out of heap, on its way down. */
-const OUT_OF_HEAP = /heap out of memory|Reached heap limit/;
+/** How V8 says a process ran out of heap, on its way down (a native stack of many kilobytes may
+ *  follow it, so it is heard as stderr comes, not read from a tail: test/pool.test.ts). */
+export const OUT_OF_HEAP = /heap out of memory|Reached heap limit/;
 
-/** A worker that died running a seed: what it had run before (`runs`), how it ended, its stderr's
- *  tail. */
+/** A worker that died running a seed: what it had run before (`runs`), how it ended, whether its
+ *  stderr ever said it ran out of heap, and its stderr's tail. */
 export interface Death {
 	runs: number;
 	code: number | null;
 	signal: string | null;
+	out_of_heap?: true;
 	said: string;
 }
 
@@ -64,16 +66,15 @@ function how_died(d: Omit<Death, 'runs'>): string {
  *  a throw never ends a process by a signal) says nothing of this seed, which runs again in a fresh
  *  worker. Every other death is the seed's finding (test/watchdog.test.ts). */
 export function worker_death(d: Death): { again: true } | { again: false; detail: string } {
-	const out_of_heap = OUT_OF_HEAP.test(d.said);
-	if (d.runs > 0 && (out_of_heap || d.signal === 'SIGKILL')) return { again: true };
-	const how = out_of_heap ? 'ran out of heap running this seed alone' : how_died(d);
+	if (d.runs > 0 && (d.out_of_heap || d.signal === 'SIGKILL')) return { again: true };
+	const how = d.out_of_heap ? 'ran out of heap running this seed alone' : how_died(d);
 	return { again: false, detail: `its worker ${how}; ${LAST_SAID}\n${d.said}` };
 }
 
 /** A worker that died between runs: a finding of its own, named as a death during a run is, with
  *  the seeds it ran (test/watchdog.test.ts). */
 export function idle_death(d: Omit<Death, 'runs'> & { seeds: readonly number[] }): string {
-	const how = OUT_OF_HEAP.test(d.said) ? 'ran out of heap' : how_died(d);
+	const how = d.out_of_heap ? 'ran out of heap' : how_died(d);
 	return dedent`
 		its worker ${how} between runs; ${LAST_SAID}
 		${d.said}

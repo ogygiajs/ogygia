@@ -23,7 +23,9 @@ const THREW = `${HANDLED}\n${died_line(new TypeError('boom is not a function'))}
 
 describe('a worker that dies running a seed', () => {
 	it('runs the seed again in a fresh worker when it ran out of memory after other runs: out of heap, or killed by SIGKILL as the kernel kills, whatever errors the server logged and handled before (seed 1000024075, about 900 MB at its height, met a worker at 713 MB of a 1.7 GB heap, and the earlier runs’ heap was filed as its crash: #2195, #2242, #2245, #2248)', () => {
-		expect(worker_death({ runs: 15, code: null, signal: 'SIGABRT', said: OOM })).toEqual({
+		expect(
+			worker_death({ runs: 15, code: null, signal: 'SIGABRT', out_of_heap: true, said: OOM })
+		).toEqual({
 			again: true
 		});
 		expect(worker_death({ runs: 3, code: null, signal: 'SIGKILL', said: '[404] GET /x' })).toEqual({
@@ -60,7 +62,9 @@ describe('a worker that dies running a seed', () => {
 	});
 
 	it("is the seed's finding when its worker had run nothing before it, said by how it died", () => {
-		expect(worker_death({ runs: 0, code: null, signal: 'SIGABRT', said: OOM })).toEqual({
+		expect(
+			worker_death({ runs: 0, code: null, signal: 'SIGABRT', out_of_heap: true, said: OOM })
+		).toEqual({
 			again: false,
 			detail: `its worker ran out of heap running this seed alone; ${LAST_SAID}\n${OOM}`
 		});

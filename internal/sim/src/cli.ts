@@ -42,6 +42,7 @@ import { getHeapStatistics } from 'node:v8';
 import {
 	died_line,
 	idle_death,
+	OUT_OF_HEAP,
 	reruns_finding,
 	Watchdog,
 	worker_death,
@@ -1284,7 +1285,12 @@ interface Worker {
 	readonly ran: number[];
 	/** The tail of its stderr. */
 	said: string;
+	/** Its stderr said it ran out of heap (heard as it came: what follows may push it out of `said`). */
+	out_of_heap?: true;
 }
+
+/** Stderr's tail a worker keeps, in characters. */
+const SAID_KEPT = 4000;
 
 /** A worker's arguments: the batch's own, every one (a worker reads its options as the batch
  *  does: a list of the ones it needs left out `--paths`, `--name` and `--peers`), the batch's
@@ -1333,7 +1339,9 @@ export class Pool {
 		this.#workers.add(w);
 		// (what it last wrote to stderr: why it died, if it dies)
 		child.stderr?.on('data', (d: Buffer) => {
-			w.said = (w.said + d.toString()).slice(-4000);
+			const chunk = d.toString();
+			if (OUT_OF_HEAP.test(w.said.slice(-100) + chunk)) w.out_of_heap = true;
+			w.said = (w.said + chunk).slice(-SAID_KEPT);
 		});
 		child.on('message', (message: Done) => this.#done(w, message));
 		child.once('exit', (code, signal) => this.#exited(w, code, signal));
@@ -1404,10 +1412,16 @@ export class Pool {
 		if (now.kind === 'idle')
 			this.died_between.push({
 				seed: w.ran.at(-1) ?? -1,
-				detail: idle_death({ code, signal, said: w.said, seeds: w.ran })
+				detail: idle_death({ code, signal, out_of_heap: w.out_of_heap, said: w.said, seeds: w.ran })
 			});
 		else {
-			const death = worker_death({ runs: w.ran.length, code, signal, said: w.said });
+			const death = worker_death({
+				runs: w.ran.length,
+				code,
+				signal,
+				out_of_heap: w.out_of_heap,
+				said: w.said
+			});
 			if (death.again) {
 				console.error(
 					`[sim] seed ${now.job.seed}: its worker exited (${code ?? signal}) after ${w.ran.length} other runs; it runs again in a fresh worker`
