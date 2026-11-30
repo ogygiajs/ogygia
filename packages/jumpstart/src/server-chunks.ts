@@ -1,7 +1,8 @@
-import type { EnvironmentOptions, Plugin } from 'vite';
+import type { EnvironmentOptions, Logger, Plugin } from 'vite';
 import type { RegionsSeam } from '@ogygia/compiler/vite';
 import { Dependencies } from './dependencies.ts';
 import { Externals } from './externals.ts';
+import { line } from './messages.ts';
 import type { Options } from './options.ts';
 import { RegionGroups, SHARED_CHUNK, clean_id } from './regions.ts';
 
@@ -20,6 +21,9 @@ const DEPS_CHUNK = 'deps';
 export const RESERVED_CHUNKS: readonly string[] = [SERVER_CHUNK, SHARED_CHUNK];
 
 const NO_REGIONS: Pick<RegionsSeam, 'hosts'> = { hosts: () => new Map() };
+const BESIDE_HINT_RE = /import\.meta|__dirname|__filename/;
+const BESIDE_RE =
+	/new\s+URL\(\s*(['"`])(?![a-zA-Z][\w+.-]*:|\/)[^'"`]+\1\s*,\s*import\.meta\.url\s*\)|(?:join|resolve)\(\s*(?:__dirname|__filename|import\.meta\.dirname|import\.meta\.filename)\s*,\s*['"`]|(?:__dirname|__filename|import\.meta\.dirname|import\.meta\.filename)\s*\+\s*['"`]/;
 const QUIET_RE =
 	/\s*(?:export\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(?:'[^']*'|"[^"]*")|import\s*(?:'[^']*'|"[^"]*")|\/\/[^\n]*|\/\*(?:[^*]|\*(?!\/))*\*\/|;)/y;
 
@@ -40,8 +44,9 @@ export class ServerChunks {
 	#dependencies: Dependencies | null = null;
 	#eager: ReadonlySet<string> = new Set();
 	#start: ReadonlySet<string> = new Set();
+	#beside: ReadonlySet<string> = new Set();
 	#deps: ReadonlyMap<string, string> = new Map();
-	#logged: ((line: string) => void) | null = null;
+	#logged: Pick<Logger, 'info' | 'warn'> | null = null;
 
 	constructor(options: Options) {
 		this.#options = options;
@@ -122,12 +127,19 @@ export class ServerChunks {
 		const roots = new Set<string>();
 		const quiet = new Set<string>();
 		const loud = new Set<string>();
+		const beside = new Set<string>();
+		this.#beside = beside;
 		for (const id of ids) {
 			const m = info(id);
 			if (!m) continue;
 			graph.set(id, { entry: m.isEntry, imports: m.importedIds });
 			if (typeof m.code === 'string' && ServerChunks.#quiet(m.code)) quiet.add(clean_id(id));
 			else loud.add(clean_id(id));
+			if (typeof m.code === 'string' && BESIDE_HINT_RE.test(m.code) && BESIDE_RE.test(m.code)) {
+				const clean = clean_id(id);
+				const name = this.#dependencies?.has(clean) ? this.#dependencies.package(clean) : null;
+				if (name) beside.add(name);
+			}
 			if (m.isEntry) roots.add(id);
 			for (const d of m.dynamicallyImportedIds ?? []) roots.add(d);
 		}
@@ -337,6 +349,15 @@ export class ServerChunks {
 		};
 	}
 
+	/** The build's line naming the bundled packages whose code reads a path beside its own module
+	 *  (`jumpstart_file_beside`), or null when none does. */
+	beside(): string | null {
+		if (this.#beside.size === 0) return null;
+		const n = this.#beside.size;
+		const count = `${n} bundled ${n === 1 ? 'package' : 'packages'}`;
+		return line('jumpstart_file_beside', { count, list: [...this.#beside].sort().join(', ') });
+	}
+
 	/** The externals the server output `bundle` kept, with `config` the environment's own
 	 *  `resolve.external`. */
 	externals(bundle: Record<string, OutputChunk>, config: true | readonly string[]): Externals {
@@ -353,9 +374,9 @@ export class ServerChunks {
 	plugin(): Plugin {
 		const environment = (name: string, command: string) =>
 			name === SERVER_ENVIRONMENT && command === 'build' ? this.environment() : undefined;
-		const resolved = (root: string, info: (line: string) => void) => {
+		const resolved = (root: string, logger: Pick<Logger, 'info' | 'warn'>) => {
 			this.root(root);
-			this.#logged = info;
+			this.#logged = logger;
 		};
 		let entry: string | null = null;
 		const reset = (id: string | null) => {
@@ -364,13 +385,16 @@ export class ServerChunks {
 		};
 		const graph = (ids: Iterable<string>, info: Parameters<ServerChunks['graph']>[1]) =>
 			this.graph(ids, info, entry);
-		const report = (bundle: Record<string, OutputChunk>, config: true | readonly string[]) =>
-			this.#logged?.(this.externals(bundle, config).report());
+		const report = (bundle: Record<string, OutputChunk>, config: true | readonly string[]) => {
+			this.#logged?.info(this.externals(bundle, config).report());
+			const beside = this.beside();
+			if (beside !== null) this.#logged?.warn(beside);
+		};
 		return {
 			name: '@ogygia/jumpstart:server',
 			apply: 'build',
 			configEnvironment: (name, _config, env) => environment(name, env.command),
-			configResolved: (config) => resolved(config.root, (line) => config.logger.info(line)),
+			configResolved: (config) => resolved(config.root, config.logger),
 			async buildStart(options) {
 				if (this.environment.name !== SERVER_ENVIRONMENT) return;
 				const input = Array.isArray(options.input) ? undefined : options.input[SERVER_ENTRY];

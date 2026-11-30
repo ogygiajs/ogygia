@@ -6761,6 +6761,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_file_beside > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/jumpstart/src/regions.ts > RegionGroups > constructor",
 			"reason": "stores the region seam, constant work"
 		},
