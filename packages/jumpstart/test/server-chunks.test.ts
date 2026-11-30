@@ -212,6 +212,37 @@ describe('the server chunks', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
+	it('the build names, in one coded line, each bundled package that may read a file beside its own module', () => {
+		const root = app_root();
+		const chunks = new ServerChunks(new Options());
+		chunks.root(root);
+		const code: Record<string, string> = {
+			[`${root}/src/routes/+page.svelte`]: `const a = new URL('./a.txt', import.meta.url);`,
+			'/x/node_modules/reads/index.js': `readFileSync(new URL('./m.txt', import.meta.url), 'utf8');`,
+			'/x/node_modules/reads/other.js': `readFileSync(new URL("../n.txt", import.meta.url));`,
+			'/x/node_modules/.pnpm/@s+cjs@1/node_modules/@s/cjs/lib/index.js': `fs.readFileSync(path.join(__dirname, 'a.wasm'));`,
+			'/x/node_modules/plus/index.js': `load(__filename + '.map');`,
+			'/x/node_modules/kit/server.js': 'export const SRC_ROOT = import.meta.dirname;',
+			'/x/node_modules/finds/index.js': 'let dir = path.dirname(fileURLToPath(import.meta.url));'
+		};
+		chunks.graph(
+			Object.keys(code),
+			(id) => ({ isEntry: id.includes('+page'), importedIds: [], code: code[id] ?? null }),
+			null
+		);
+		const line = chunks.beside();
+		expect(line).toContain('https://ogygiajs.dev/e/jumpstart_file_beside');
+		expect(line).toContain('3 bundled packages');
+		expect(line).toContain(': @s/cjs, plus, reads');
+		chunks.graph(
+			['/x/node_modules/kit/server.js'],
+			() => ({ isEntry: true, importedIds: [], code: code['/x/node_modules/kit/server.js']! }),
+			null
+		);
+		expect(chunks.beside(), 'its own location alone reads nothing').toBeNull();
+		fs.rmSync(root, { recursive: true, force: true });
+	});
+
 	it('dependencies that import each other share the set of every route that reaches either, past 32 routes too', () => {
 		const root = app_root();
 		const chunks = new ServerChunks(new Options());

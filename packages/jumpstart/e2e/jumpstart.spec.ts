@@ -117,6 +117,9 @@ test.describe('SvelteKit 2, the escape hatch, dev and an app with no regions', (
 		const app = new Fixture('app');
 		const bundled = await app.build({ jumpstart: true });
 		expect(bundled.ok, 'only its page loads it, and the build never renders the page').toBe(true);
+		expect(bundled.log, 'the build names it all the same').toMatch(
+			/jumpstart_file_beside[^\n]*jumpstart-e2e-reads-file/
+		);
 		expect(await Fixture.ran(bundled.server, ['/about', '/file'])).toEqual([
 			'import the entry: ',
 			'import the manifest: ',
