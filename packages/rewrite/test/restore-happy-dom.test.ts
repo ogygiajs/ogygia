@@ -44,7 +44,7 @@ const DATA = [
 test('a page element named after each of the restorer’s data globals, which happy-dom makes an own property of the window, leaves the restore of the page and of an answer working', () => {
 	const doc = win.document as unknown as Document;
 	doc.head.innerHTML = '<meta name="ogygia-csr" content="true">';
-	doc.body.innerHTML = HOST + DATA.map((n) => `<div id="${n}"></div>`).join('');
+	doc.body.innerHTML = `${HOST}${DATA.map((n) => `<div id="${n}"></div>`).join('')}`;
 	const w = win as unknown as Record<string, unknown>;
 	for (const n of DATA) expect(Object.prototype.hasOwnProperty.call(w, n)).toBe(true);
 	expect(restore(doc)).toBe(1);
