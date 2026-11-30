@@ -47,7 +47,7 @@
 
 <PageHead
 	home
-	description="The islands library for SvelteKit. No Kit client bootstrap — a lightweight runtime (custom element + router), and JS only for the components you mark. Server islands, lakes, held regions, and content collections are all the same region."
+	description="SSR islands for SvelteKit. Your pages ship as HTML, and only the components you mark get JavaScript. Server islands, lakes, held regions and content collections all work the same way, as regions."
 />
 
 <div id="top"></div>
@@ -62,9 +62,9 @@
 				<span class="hero-say" aria-label="pronounced oh-jee-jee-ya">oh-jee-jee-ya</span>
 			</p>
 			<p>
-				Your pages are HTML. Nothing hydrates until you say so. Mark a component and it wakes: on
-				load, on scroll, on whatever cue you pick. Everything else stays static. No Kit client to
-				boot, so you ship JavaScript only for what you marked.
+				Most of a page never needs JavaScript, so with ogygia it doesn't get any. You mark the few
+				components that should be interactive, and only those wake up in the browser, when you want
+				them to. The rest stays plain HTML, and SvelteKit's own client never loads.
 			</p>
 			<div class="btn-row">
 				<a class="btn btn--primary" href="/docs/start/overview">Getting started</a>
@@ -86,20 +86,20 @@
 <section class="shell story" aria-labelledby="story">
 	<div class="story-intro">
 		<span class="story-kicker">How it works</span>
-		<h2 id="story">Your pages are static HTML. You pick what hydrates.</h2>
+		<h2 id="story">Start with one button</h2>
 		<p>
-			Every demo below is real, running on this page as you scroll. It starts with one island and
-			keeps building, one idea at a time, until a whole site runs on nothing more than this.
+			Every demo below is live, right here on this page. It starts with a single button, then adds
+			one idea at a time until you have a whole site.
 		</p>
 	</div>
 
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">01</span>
-			<h3>One attribute wakes a component</h3>
+			<h3>Mark one import</h3>
 			<p>
-				Add <code>wake: 'load'</code> to an import. That one component wakes up. Everything around it
-				is just HTML. Kill the JavaScript and only the island stops.
+				Add <code>wake: 'load'</code> to an import, and that component wakes up in the browser. The page
+				around it stays HTML. Flip the JS switch off and only the counter stops working.
 			</p>
 		</div>
 		<ShowcaseCard title="Client island" tag="wake: 'load'" code={loadCode}>
@@ -107,7 +107,7 @@
 				<Counter start={10} label="Load island" />
 			{/snippet}
 			{#snippet frozen()}
-				<FrozenCounter start={10} note="Static HTML — JS is off" />
+				<FrozenCounter start={10} note="Static HTML, JavaScript is off" />
 			{/snippet}
 		</ShowcaseCard>
 	</div>
@@ -115,10 +115,11 @@
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">02</span>
-			<h3>It wakes when you decide, not all at once</h3>
+			<h3>Then pick when it wakes</h3>
 			<p>
-				Same attribute, different cue: <code>load</code>, <code>idle</code>, <code>visible</code>, a
-				media query. Each island's JavaScript waits for its own. Mostly-static pages stay cheap.
+				<code>load</code> is only one choice. There's also <code>idle</code>, <code>visible</code>
+				and any media query, and each component waits for its own moment. So a page that's mostly text
+				stays cheap, because nothing loads before it's needed.
 			</p>
 		</div>
 		<ShowcaseCard
@@ -142,10 +143,11 @@
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">03</span>
-			<h3>Freeze what never moves</h3>
+			<h3>Some parts never need to wake</h3>
 			<p>
-				Renders once and never moves? Mark it <code>wake: 'none'</code>. Server HTML, and not a byte
-				in the client bundle. That is a <strong>lake</strong>.
+				If a component renders once and never changes, mark it <code>wake: 'none'</code>. The server
+				still renders it, but none of its code goes to the browser. We call that a
+				<strong>lake</strong>.
 			</p>
 		</div>
 		<ShowcaseCard title="Lake" tag="wake: 'none'" marker="frozen · 0 KB JS" code={lakeCode}>
@@ -155,15 +157,17 @@
 		</ShowcaseCard>
 	</div>
 
-	<p class="story-turn">That is the whole client side. Now hand the work to the server.</p>
+	<p class="story-turn">
+		That's everything the browser does. The rest of the story is the server's.
+	</p>
 
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">04</span>
-			<h3>Hand a hole to the server</h3>
+			<h3>Let the server fill a gap</h3>
 			<p>
-				<code>render: 'deferred'</code> makes a server island. Rendered per request, personalized, no
-				client bundle. It fetches its own HTML after the shell paints.
+				<code>render: 'deferred'</code> makes a server island. The page shows up first, then the island
+				fetches its own HTML, made fresh for each visitor. It ships no code to the browser.
 			</p>
 		</div>
 		<ShowcaseCard
@@ -185,10 +189,11 @@
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">05</span>
-			<h3>Let the server choose the component</h3>
+			<h3>Let the server pick the component</h3>
 			<p>
-				A <strong>held region</strong> goes further. The server picks <em>which</em> component, signs
-				the HTML, and sends it. The client paints it and never imports the options.
+				A <strong>held region</strong> goes one step further. The server decides <em>which</em>
+				component to show, signs the HTML and sends it over. The browser just paints it, and never has
+				to import any of the options.
 			</p>
 		</div>
 		<ShowcaseCard
@@ -207,10 +212,11 @@
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">06</span>
-			<h3>And push it, live</h3>
+			<h3>Keep it up to date</h3>
 			<p>
-				<code>query.live</code> re-renders on every tick. The server pushes HTML down the wire; the
-				client <strong>morphs</strong> it in place. No fetch code, no polling.
+				With <code>query.live</code>, the server sends fresh HTML every time it renders again, and
+				the region updates in place. We call that a <strong>morph</strong>. You don't write any
+				fetching or polling code.
 			</p>
 		</div>
 		<ShowcaseCard
@@ -227,16 +233,17 @@
 	</div>
 
 	<p class="story-turn">
-		Every region so far stands on its own. They can also share one live object.
+		So far, every region has worked alone. But two of them can share state too.
 	</p>
 
 	<div class="beat">
 		<div class="beat-head">
 			<span class="beat-num">07</span>
-			<h3>Share one object across islands</h3>
+			<h3>Share one object between islands</h3>
 			<p>
-				Two island bundles, one live object passed as a prop. The button writes, the counter reads.
-				No store, no event bus.
+				These are two separate islands, each with its own bundle, and both get the same live object
+				as a prop. The button changes it and the counter shows it. You don't need a store or an
+				event bus for this.
 			</p>
 		</div>
 		<ShowcaseCard
@@ -278,12 +285,12 @@
 <section class="shell content-story" aria-labelledby="content-story">
 	<div class="content-head">
 		<span class="story-kicker">Content</span>
-		<h2 id="content-story">Your content is a collection</h2>
+		<h2 id="content-story">Your writing works the same way</h2>
 		<p>
-			The same idea covers your writing. Define a collection once with <code>content()</code>,
-			backed by markdown, JSON, or a CMS. You query it over the wire like any other remote function,
-			and the bodies never ship to the client. What you render is a region, so your content wakes on
-			the same schedules as everything else. These docs run on it.
+			Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You query
+			it like any other remote function, and the text itself never ships to the browser. Whatever
+			you render from it is a region, so it wakes on the same schedules as everything else. These
+			docs are built this way.
 		</p>
 	</div>
 
@@ -302,7 +309,7 @@
 	</div>
 
 	<p class="content-lead">
-		One <code>content()</code> definition; the source decides where it comes from.
+		You write one <code>content()</code> definition, and the source decides where the data comes from.
 	</p>
 
 	<div class="content-beats">
@@ -310,7 +317,7 @@
 			<div class="beat-head">
 				<span class="beat-num">01</span>
 				<span class="content-eyebrow">Markdown &amp; islands</span>
-				<h3>Prose with live components in it</h3>
+				<h3>Markdown with live components in it</h3>
 			</div>
 			<figure class="content-code">
 				<div class="demo-code"><Region of={contentMarkdownCode} /></div>
@@ -334,7 +341,7 @@
 			<div class="beat-head">
 				<span class="beat-num">03</span>
 				<span class="content-eyebrow">Any source, even live</span>
-				<h3>A CMS, a REST API, a push feed</h3>
+				<h3>A CMS, an API, or a live feed</h3>
 			</div>
 			<figure class="content-code">
 				<div class="demo-code"><Region of={contentCustomCode} /></div>
@@ -348,13 +355,13 @@
 	<div class="shell">
 		<div class="content-head live-shell-head">
 			<span class="story-kicker">Site kit</span>
-			<h2 id="live-shell-h">Everything above becomes a whole site</h2>
+			<h2 id="live-shell-h">Put it together and you have a site</h2>
 			<p>
-				This is where it lands. Hand <code>site()</code> a collection and <code>DocsShell</code>
-				gives you the rest: nav built from filenames, prev/next, full-text search, versioning and translations,
+				Give <code>site()</code> a collection and <code>DocsShell</code> builds the rest: the nav
+				from your file names, previous and next links, full-text search, versions and translations,
 				<code>sitemap.xml</code>
-				and <code>llms.txt</code>. The frame below is live. Search it (hit <kbd>/</kbd>), switch the
-				version or language, restyle it. This whole site runs on it.
+				and <code>llms.txt</code>. The frame below is live. Search it (press <kbd>/</kbd>), switch
+				the version or the language, or restyle it. This whole site runs on the same thing.
 			</p>
 		</div>
 	</div>
@@ -381,12 +388,12 @@
 
 <section class="shell content-story" aria-labelledby="blocks-story">
 	<div class="content-head">
-		<span class="story-kicker">Too opinionated?</span>
-		<h2 id="blocks-story">Then take it apart</h2>
+		<span class="story-kicker">Your own shell</span>
+		<h2 id="blocks-story">Or build your own from the parts</h2>
 		<p>
-			DocsShell is one composition of public parts. Keep it and swap a single region for a snippet,
-			or drop to <code>Frame</code> and build your own shell from the same bricks. Versioning and
-			translations aren't bolted on either: they're one primitive, <code>dimensions</code>.
+			<code>DocsShell</code> is just one way to put the public parts together. You can keep it and
+			swap out a single region, or start from <code>Frame</code> and build your own shell. Versions
+			and translations come from one small primitive too, called <code>dimensions</code>.
 		</p>
 	</div>
 
@@ -395,10 +402,11 @@
 			<div class="beat-head">
 				<span class="beat-num">01</span>
 				<span class="content-eyebrow">Dimensions</span>
-				<h3>Versioning and i18n, one primitive</h3>
+				<h3>Versions and languages, from one primitive</h3>
 				<p>
-					The V2 and EN switchers you just used? Declare the axes and hand back one outline per
-					coordinate. The URLs, the switchers, and per-locale fallback come with it.
+					Remember the V2 and EN switchers you just tried? You declare the axes and return one
+					outline for each combination. The URLs, the switchers and the fallback for pages that
+					aren't translated yet all come with it.
 					<a href="/docs/content/sites/dimensions">Dimensions →</a>
 				</p>
 			</div>
@@ -413,9 +421,9 @@
 				<span class="content-eyebrow">Composition</span>
 				<h3>Swap a region, or the whole shell</h3>
 				<p>
-					Every region of the shell is a snippet prop: leave it out for the built-in, pass a snippet
-					to replace it, pass <code>null</code> to remove it. Want to start from nothing?
-					<code>Frame</code> is the same shell with none of the decisions made for you.
+					Every region of the shell is a snippet prop. Leave it out to get the built-in one, pass a
+					snippet to replace it, or pass <code>null</code> to remove it. And if you'd rather start
+					from nothing, <code>Frame</code> is the same shell with none of the choices made.
 					<a href="/docs/content/sites/shell">Shells →</a>
 				</p>
 			</div>
@@ -431,8 +439,8 @@
 				<h3>Every part imports on its own</h3>
 				<p>
 					<code>Sidebar</code>, <code>OnThisPage</code>, <code>Search</code>, <code>Switcher</code>,
-					<code>Pager</code>, <code>ThemeToggle</code>, <code>Doc</code>, <code>TabGroup</code>.
-					Each one is tree-shakeable, and ships zero CSS until you import it.
+					<code>Pager</code>, <code>ThemeToggle</code>, <code>Doc</code>, <code>TabGroup</code>. You
+					only pay for the ones you import, and their CSS ships only when you do.
 					<a href="/docs/content/sites/shell">Components →</a>
 				</p>
 			</div>
@@ -440,18 +448,19 @@
 	</div>
 
 	<p class="content-lead">
-		Start with everything: <code>npx ogygia site init</code>. Keep only what you use.
+		To try it, run <code>npx ogygia site init</code>. It gives you everything, and you delete what
+		you don't need.
 	</p>
 </section>
 
 <section class="shell applayer" aria-labelledby="applayer">
 	<div class="story-intro">
 		<span class="story-kicker">The app layer</span>
-		<h2 id="applayer">And it is still a fast app</h2>
+		<h2 id="applayer">And it still feels like an app</h2>
 		<p>
-			The shell is what you see. Underneath, ogygia makes the page itself fast: prerender the shell,
-			batch the server holes, and navigate like a single-page app, all without writing extra client
-			code.
+			All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders the
+			shell, fetches the server islands in one batch, and moves between pages like a single-page
+			app, without any extra client code from you.
 		</p>
 	</div>
 
@@ -459,10 +468,11 @@
 		<div class="beat">
 			<div class="beat-head">
 				<span class="beat-num">01</span>
-				<h3>Bake the shell, fill the holes</h3>
+				<h3>Serve the shell from the CDN</h3>
 				<p>
-					Partial prerendering serves a static file from the CDN, with server islands fetched live
-					per visitor. A reload demo shows one page telling two times.
+					With partial prerendering, the shell is a static file on the CDN, and the server islands
+					are fetched fresh for each visitor. There's a demo where you reload one page and it shows
+					two different times.
 					<a href="/docs/app/spa-router#ppr">Partial prerendering →</a>
 				</p>
 			</div>
@@ -473,8 +483,10 @@
 				<span class="beat-num">02</span>
 				<h3>One request per navigation</h3>
 				<p>
-					The SPA router pulls a whole page's server-island holes down one batch, out of order, with
-					no waterfall. <a href="/docs/app/spa-router#single-flight">Single-flight navigation →</a>
+					When you move to a new page, the SPA router fetches all of its server islands in one
+					request. Each one arrives as soon as it's ready, and none of them waits on another. <a
+						href="/docs/app/spa-router#single-flight">Single-flight navigation →</a
+					>
 				</p>
 			</div>
 		</div>
@@ -482,10 +494,10 @@
 		<div class="beat">
 			<div class="beat-head">
 				<span class="beat-num">03</span>
-				<h3>Mutate and repaint in one trip</h3>
+				<h3>Change data and repaint in one trip</h3>
 				<p>
-					A command returns its re-rendered region in the same response, so the mounted region
-					morphs with no follow-up fetch. <a href="/docs/regions/held-regions">Single-flight →</a>
+					A command sends back the updated region in the same response, so the region on the page
+					updates without a second fetch. <a href="/docs/regions/held-regions">Single-flight →</a>
 				</p>
 			</div>
 		</div>
@@ -495,8 +507,9 @@
 				<span class="beat-num">04</span>
 				<h3>Prerender the next page on hover</h3>
 				<p>
-					Native Speculation Rules run the next page's JS and holes in a hidden tab, so the click is
-					instant. <a href="/docs/app/spa-router#speculate">Speculation →</a>
+					While you hover a link, the browser's Speculation Rules load the next page in a hidden
+					tab, so the click feels instant. <a href="/docs/app/spa-router#speculate">Speculation →</a
+					>
 				</p>
 			</div>
 		</div>
@@ -507,7 +520,10 @@
 <section class="shell home-docs" aria-label="Start here">
 	<div class="home-docs-head">
 		<h2>Start here</h2>
-		<p>The full guide moved into the docs, split by topic with live demos inline. Pick a track.</p>
+		<p>
+			The full guide lives in the docs, split by topic, with live demos on every page. Pick a place
+			to start.
+		</p>
 	</div>
 	<div class="home-docs-grid">
 		<a class="home-docs-card" href="/docs/start/overview">
@@ -524,7 +540,9 @@
 		</a>
 		<a class="home-docs-card" href="/docs/content/collections">
 			<span class="home-docs-kicker">Content</span>
-			<span class="home-docs-title">Collections, markdown, site() — outline, shells, search</span>
+			<span class="home-docs-title"
+				>Collections, markdown, and site() for outlines, shells and search</span
+			>
 		</a>
 		<a class="home-docs-card" href="/docs/reference/constraints">
 			<span class="home-docs-kicker">Reference</span>
