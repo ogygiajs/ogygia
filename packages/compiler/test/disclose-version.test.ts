@@ -4,13 +4,14 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 type Own = { __ogygia?: { v?: Set<string> } };
 
+const win = globalThis as Own;
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.resetModules();
+	delete win.__ogygia;
 });
 
 test('the version the plugin defined joins window.__ogygia.v', async () => {
-	const win: Own = {};
 	vi.stubGlobal('window', win);
 	vi.stubGlobal('__OGYGIA_VERSION__', '0.12.4');
 	const { disclose_version } = await import('../../core/src/runtime/disclose-version.ts');
@@ -20,7 +21,7 @@ test('the version the plugin defined joins window.__ogygia.v', async () => {
 });
 
 test("another runtime's version joins the same Set", async () => {
-	const win: Own = { __ogygia: { v: new Set(['0.8.12']) } };
+	win.__ogygia = { v: new Set(['0.8.12']) };
 	vi.stubGlobal('window', win);
 	vi.stubGlobal('__OGYGIA_VERSION__', '0.12.4');
 	const { disclose_version } = await import('../../core/src/runtime/disclose-version.ts');
@@ -29,7 +30,6 @@ test("another runtime's version joins the same Set", async () => {
 });
 
 test('nothing is written without a defined version (a plain import of the module)', async () => {
-	const win: Own = {};
 	vi.stubGlobal('window', win);
 	const { disclose_version } = await import('../../core/src/runtime/disclose-version.ts');
 	disclose_version();

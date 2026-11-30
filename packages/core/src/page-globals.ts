@@ -74,6 +74,9 @@ export interface PageGlobals {
 	 *  returns the copy's host, which may be a new element in `to`'s place. Else null: the morph
 	 *  copies the root itself. */
 	__og_carry?: (from: ShadowRoot, to: Element, clone: (node: Node) => Node) => Element | null;
+	/** Which ogygia this page is on: each runtime's version, and a Kit page's app's
+	 *  (runtime/disclose-version.ts; the compiler's Kit patch writes the same shape inline). */
+	__ogygia?: { v: Set<string> };
 	/** The rules take the router's head deny as its chunk loads (runtime/rules.ts). */
 	__og_head_deny?: (deny: (node: Element) => boolean) => void;
 	/** The rules hear each parse of an answer or a page (runtime/html-sink.ts → runtime/rules.ts). */
