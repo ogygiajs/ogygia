@@ -198,6 +198,44 @@ describe('the pool', () => {
 		expect(p.idle_memory_deaths).toEqual([1, 2]);
 	});
 
+	it('gives its new worker the rerun, not a replay that waits for a busy one (else the rerun waits behind it, and with every worker idle and used, waits forever)', async () => {
+		const { pool: p, made } = pool(2);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const one = [run(p, 1), run(p, 2)];
+		made[0].answer();
+		made[1].answer();
+		await Promise.all(one);
+		const three = run(p, 3);
+		const four = run(p, 4);
+		made[1].answer();
+		await four;
+		const replay = p.run(4, 1, Infinity, 2);
+		expect(made[1].sent.map((j) => j.seed)).toEqual([2, 4]);
+		made[0].die(null, 'SIGABRT', OOM);
+		expect(made).toHaveLength(3);
+		expect(made[2].sent.map((j) => j.seed)).toEqual([3]);
+		made[2].answer();
+		expect((await three).worker).toBe(3);
+		expect(made[2].sent.map((j) => j.seed)).toEqual([3, 4]);
+		made[2].answer();
+		expect((await replay).worker).toBe(3);
+	}, 2000);
+
+	it('retires a worker whose run hung, and hears its exit as expected', async () => {
+		const { pool: p, made } = pool(1);
+		const first = run(p, 1);
+		made[0].emit('message', { hung: 'after tab 0: click link #1: the loop ran no task' });
+		const { result } = await first;
+		expect(result.broken[0].oracle).toBe('hung');
+		expect(made[0].killed).toBe(true);
+		made[0].die(3, null);
+		expect(p.died_between).toEqual([]);
+		const second = run(p, 2);
+		expect(made[1].sent.map((j) => j.seed)).toEqual([2]);
+		made[1].answer();
+		await second;
+	});
+
 	it('takes no answer from a worker after its exit (its seed already went to a fresh worker)', async () => {
 		const { pool: p, made } = pool(1);
 		vi.spyOn(console, 'error').mockImplementation(() => {});

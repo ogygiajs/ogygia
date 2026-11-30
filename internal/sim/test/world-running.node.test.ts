@@ -10,6 +10,31 @@ const OUTPUT = fileURLToPath(
 );
 const built = existsSync(`${OUTPUT}/server/index.js`);
 
+describe('a world that fails to make', () => {
+	it('runs no more, and puts back what it installed (one that stayed running kept a worker alive through every later throw)', async () => {
+		const before = {
+			setTimeout: globalThis.setTimeout,
+			fetch: globalThis.fetch,
+			error: console.error,
+			uncaught: process.listenerCount('uncaughtException'),
+			rejections: process.listenerCount('unhandledRejection'),
+			keys: Reflect.ownKeys(globalThis).length
+		};
+		await expect(
+			World.make({ seed: 1, builds: [{ id: 'v1', output: '/no/such/build/output' }] })
+		).rejects.toThrow();
+		expect(World.running()).toBe(false);
+		expect({
+			setTimeout: globalThis.setTimeout,
+			fetch: globalThis.fetch,
+			error: console.error,
+			uncaught: process.listenerCount('uncaughtException'),
+			rejections: process.listenerCount('unhandledRejection'),
+			keys: Reflect.ownKeys(globalThis).length
+		}).toEqual(before);
+	});
+});
+
 describe.skipIf(!built)('a world', () => {
 	it('runs from its making to its end, and none runs after', async () => {
 		expect(World.running()).toBe(false);
