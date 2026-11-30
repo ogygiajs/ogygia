@@ -9077,6 +9077,10 @@
 			"reason": "build only, once per app build: reads one machine; test/build-end.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owned",
+			"reason": "build only, once per server leg start and write: reads one machine; test/build-end.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/vite/build-end.ts > AppBuild > open",
 			"reason": "build only, once per app build: one machine move; test/build-end.test.ts runs it"
 		},
@@ -9099,10 +9103,6 @@
 		{
 			"id": "packages/image/src/vite/build-end.ts > BuildEnd > leg",
 			"reason": "build only, once per server leg: one object; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > Leg > closed",
-			"reason": "build only, once per server leg: one machine move; test/build-end.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-end.ts > Leg > constructor",
