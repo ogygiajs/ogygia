@@ -58,7 +58,7 @@ test("Kit's prerender handed a notes file outside the image's runs folders names
 	const url = mint(recipe, false);
 	mint({ ...recipe, width: 640, height: 427 }, false);
 	await server.request!(ctx(new Request('https://example.com/blog/a')));
-	expect(url.startsWith('/shop/__ogygia__/i/')).toBe(true);
+	expect(url?.startsWith('/shop/__ogygia__/i/')).toBe(true);
 	expect(fs.existsSync(path.dirname(run.minted))).toBe(false);
 	expect(fs.readdirSync(run.dir)).toEqual([]);
 	expect(said).toHaveLength(1);

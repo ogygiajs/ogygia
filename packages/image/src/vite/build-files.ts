@@ -82,6 +82,7 @@ import {
 	ours,
 	own_temp_root,
 	owned,
+	run_ours,
 	RUNS_DIR,
 	vouch
 } from '../store.ts';
@@ -229,9 +230,13 @@ async function opened(cache: string, root: string, avif_effort: number): Promise
 	return { ...handed, kind: 'open', minted: new_run(cache, id), mark };
 }
 
-async function own_folders<T extends BuildHandoff>(held: T): Promise<T> {
+function vouch_cache(): void {
 	const cached = new BuildCache('image').dir();
 	if (cached !== null) vouch(cached);
+}
+
+async function own_folders<T extends BuildHandoff>(held: T): Promise<T> {
+	vouch_cache();
 	const refused = (['store', 'remote'] as const).filter((kind) => !ours(held[kind]));
 	if (refused.length === 0) return held;
 	for (const kind of refused) warn('image_folder_refused', { folder: held[kind], kind });
@@ -241,6 +246,17 @@ async function own_folders<T extends BuildHandoff>(held: T): Promise<T> {
 		store: refused.includes('store') ? own.store : held.store,
 		remote: refused.includes('remote') ? own.remote : held.remote
 	};
+	leave_handoff(at);
+	return at;
+}
+
+function own_notes(held: BuildHandoff | null): BuildHandoff | null {
+	if (held?.kind !== 'open') return held;
+	vouch_cache();
+	if (run_ours(held.minted)) return held;
+	warn('image_run_refused', { file: held.minted });
+	const { store, root, avif_effort, remote } = held;
+	const at: Served = { kind: 'served', store, root, avif_effort, remote };
 	leave_handoff(at);
 	return at;
 }
@@ -270,7 +286,7 @@ export async function handoff_for(
 	root: string = process.cwd(),
 	avif_effort: number = DEFAULT_AVIF_EFFORT
 ): Promise<BuildHandoff> {
-	const held = build_handoff();
+	const held = own_notes(build_handoff());
 	const ended = held?.kind === 'ended' && (held.late || held.root === root);
 	if (held && (!build || ended || live_run(held))) return rooted(await own_folders(held), root);
 	const started = await (build ? opened : served)(cache_dir(), root, avif_effort);
@@ -289,7 +305,7 @@ export async function start_run(
 	output: string,
 	avif_effort: number = DEFAULT_AVIF_EFFORT
 ): Promise<OpenRun> {
-	const live = live_run(build_handoff());
+	const live = live_run(own_notes(build_handoff()));
 	const run = live
 		? rooted(await own_folders(live), root)
 		: await opened(cache_dir(), root, avif_effort);

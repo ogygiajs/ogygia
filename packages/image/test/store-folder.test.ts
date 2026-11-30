@@ -290,7 +290,7 @@ test("a separate process started in another app does not use the first app's ima
 	expect(got.said[0]).toMatch(REFUSED_RE);
 });
 
-test("a separate process does not use a store in a folder named like an image cache that the image code did not make in its working folder, and says so", () => {
+test('a separate process does not use a store in a folder named like an image cache that the image code did not make in its working folder, and says so', () => {
 	const app = temp('og-image-app-');
 	const store = path.join(temp('og-image-elsewhere-'), 'node_modules', '.ogygia', 'image', 'files');
 	fs.mkdirSync(store, { recursive: true });
