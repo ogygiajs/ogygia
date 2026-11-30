@@ -5,7 +5,7 @@
  */
 import { hook_entries } from './hook-entries.ts';
 import { OG_RECOVERED, type AttrChange } from '@ogygia/core/internal/instruments';
-import { beacon_page } from '../profiler/beacon.ts';
+import { beacon_page } from '../profiler/amondin.ts';
 import { all_regions, region_name } from './regions.ts';
 import { html_diff, type HtmlDiff } from '@ogygia/insights';
 import type { HydrationStatus } from '@ogygia/insights';

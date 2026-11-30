@@ -1,16 +1,16 @@
-// A full list of the visit makes room for the page in view (profiler/beacon.ts `make_room`): after
+// A full list of the visit makes room for the page in view (profiler/amondin.ts `make_room`): after
 // the document's first in-app navigation, the oldest of the LATER pages' entries goes — never the
 // first page's (the profiler's report is about that one). One 320-island page once left every
 // later page with no islands at all, and the Page tab found nothing there.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { _restart_page_beacon, type PageBeacon } from '../src/profiler/beacon-standalone.ts';
+import { _restart_page_beacon, type PageBeacon } from '../src/profiler/amondin-standalone.ts';
 
 const g = globalThis as Record<string, unknown>;
 beforeEach(() => {
 	vi.useFakeTimers();
 	g.document = {
 		querySelector: (s: string) =>
-			s.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/beacon' } : null,
+			s.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/amondin' } : null,
 		querySelectorAll: () => [],
 		addEventListener: () => {},
 		visibilityState: 'visible',
@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 /** the regions' half, joined to a fresh page beacon */
 async function fresh() {
-	const b = await import('../src/profiler/beacon.ts');
+	const b = await import('../src/profiler/amondin.ts');
 	b._reset_beacon();
 	_restart_page_beacon();
 	b.install_beacon(false);

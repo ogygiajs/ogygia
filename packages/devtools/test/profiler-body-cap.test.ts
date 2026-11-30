@@ -60,7 +60,7 @@ afterEach(() => {
 const KEY = { 'x-profiler-key': SECRET };
 const routes: [string, string, Record<string, string>][] = [
 	['the login, open before sign-in', '/__profiler/login', { 'content-type': 'application/json' }],
-	['the beacon', '/__profiler/beacon', { ...KEY, 'content-type': 'text/plain' }],
+	['the beacon', '/__profiler/amondin', { ...KEY, 'content-type': 'text/plain' }],
 	['an uploaded .ogp', '/__profiler/view', { ...KEY, 'content-type': 'application/octet-stream' }],
 	[
 		'a posted report',

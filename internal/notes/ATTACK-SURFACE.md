@@ -53,8 +53,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/devtools/page.ts` | `varies` | `headers.get('vary')` | 1 |
 | `packages/devtools/src/document-request.ts` | `is_document_request` | `headers.get('accept')` | 1 |
 | `packages/devtools/src/document-request.ts` | `is_document_request` | `headers.get('sec-fetch-dest')` | 1 |
-| `packages/devtools/src/profiler/beacon-standalone.ts` | `build_visit_now` | `searchParams('id')` | 1 |
-| `packages/devtools/src/profiler/beacon.ts` | `(module)` | `searchParams('id')` | 2 |
+| `packages/devtools/src/profiler/amondin-standalone.ts` | `build_visit_now` | `searchParams('id')` | 1 |
+| `packages/devtools/src/profiler/amondin.ts` | `(module)` | `searchParams('id')` | 2 |
 | `packages/devtools/src/profiler/busy.ts` | `busy_wait` | `headers.get('retry-after')` | 1 |
 | `packages/devtools/src/profiler/compress.ts` | `gzip_large` | `headers.get('accept-encoding')` | 1 |
 | `packages/devtools/src/profiler/compress.ts` | `gzip_large` | `headers.get('content-length')` | 1 |

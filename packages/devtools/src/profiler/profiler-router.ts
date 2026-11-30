@@ -177,7 +177,7 @@ export function build_profiler_router(d: ProfilerDeps): Router<{
 	readonly '/page': { readonly POST: CtxFn<Promise<Response>> };
 	readonly '/reset': { readonly POST: CtxFn<Response> };
 	readonly '/status.json': { readonly GET: CtxFn<Response> };
-	readonly '/beacon': { readonly POST: CtxFn<Promise<Response>> };
+	readonly '/amondin': { readonly POST: CtxFn<Promise<Response>> };
 	readonly '/window/start': { readonly POST: CtxFn<Promise<Response>> };
 	readonly '/window/stop': { readonly POST: CtxFn<Promise<Response>> };
 	readonly '/login': ProfilerPage<
@@ -226,7 +226,7 @@ export function build_profiler_router(d: ProfilerDeps): Router<{
 			'/page': { POST: (c) => d.record_page(c) },
 			'/reset': { POST: (c) => d.reset(c) },
 			'/status.json': { GET: (c) => c.json(d.status(c)) },
-			'/beacon': { POST: (c) => d.beacon(c) },
+			'/amondin': { POST: (c) => d.beacon(c) },
 			'/window/start': { POST: (c) => d.window_start(c) },
 			'/window/stop': { POST: (c) => d.window_stop(c) },
 			'/login': page(Login, {

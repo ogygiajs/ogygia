@@ -8,7 +8,7 @@ import {
 	without_runtime_marks
 } from '@ogygia/core/internal/instruments';
 import { fuzz, html_arb, inner_html } from '@ogygia/config/html-fuzz';
-import { _restart_page_beacon, type PageBeacon } from '../src/profiler/beacon-standalone.ts';
+import { _restart_page_beacon, type PageBeacon } from '../src/profiler/amondin-standalone.ts';
 
 let page: PageBeacon;
 beforeEach(() => {

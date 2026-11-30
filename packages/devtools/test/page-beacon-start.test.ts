@@ -2,7 +2,7 @@
 // that fails to download leaves the page unmeasured: the app author hears it, once per page, with its
 // code, instead of the failure passing in silence.
 import { afterEach, expect, test, vi } from 'vitest';
-import { start_page_beacon } from '../src/page-beacon-start.ts';
+import { start_page_beacon } from '../src/page-amondin-start.ts';
 
 afterEach(() => {
 	vi.restoreAllMocks();
@@ -32,7 +32,7 @@ test('a beacon that throws as it starts is warned with the same code, and the st
 		throw broke;
 	});
 	vi.resetModules();
-	const fresh = await import('../src/page-beacon-start.ts');
+	const fresh = await import('../src/page-amondin-start.ts');
 	await expect(fresh.start_page_beacon(() => Promise.resolve({ standalone_beacon }))).resolves.toBe(
 		false
 	);

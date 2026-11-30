@@ -34,7 +34,7 @@ const MARKERS: Internal = {
 		'packages/core/src/runtime/svelte-markers.ts',
 		'packages/core/src/runtime/hydrate-core.ts (the region envelope, neutralize_head_hydration_markers)',
 		'packages/core/src/runtime/region-attrs.ts (region_ssr_truncated)',
-		'packages/devtools/src/profiler/beacon.ts (the markers counted)'
+		'packages/devtools/src/profiler/amondin.ts (the markers counted)'
 	],
 	issue: 1715
 };

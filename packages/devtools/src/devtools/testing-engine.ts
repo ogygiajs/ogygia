@@ -27,7 +27,7 @@ import { testing_lean } from '@ogygia/insights';
 import type { PageFinding, PageReport } from '@ogygia/insights';
 import type { CpuSummary } from '@ogygia/insights';
 import type { AttrChange } from '@ogygia/core/internal/instruments';
-import type { BeaconPage } from '../profiler/beacon.ts';
+import type { BeaconPage } from '../profiler/amondin.ts';
 
 type EngineStamp = { version: number; lean: boolean };
 type HydrationIsland = ReturnType<typeof hydration_report>['islands'][number];
