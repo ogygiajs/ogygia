@@ -490,10 +490,12 @@ export const IMAGE_WARNINGS = {
 			A build notes the images its prerendered pages name in a folder of its own, under the image
 			cache (\`node_modules/.ogygia/image/runs/\`), and deletes that folder at its end. The build
 			finds the folder in the environment variable \`__OGYGIA_IMAGE_BUILD\`, which a process
-			inherits from the one that started it. This folder is not one of the cache's runs, so the
-			build deleted nothing and went on: a process that started this build set the variable, or
-			it is left over. Unset \`__OGYGIA_IMAGE_BUILD\` before you build. A run folder a build leaves
-			in the cache is removed a day later by the next build.
+			inherits from the one that started it. If the reason says the folder is not one of the
+			cache's runs, the build deleted nothing and went on: a process that started this build set
+			the variable, or it is left over. Unset \`__OGYGIA_IMAGE_BUILD\` before you build. If the
+			delete itself failed (a permission, a file in use), the build went on too, and its own
+			error, if any, is the one it threw. A run folder a build leaves in the cache is removed a
+			day later by the next build.
 		`
 	},
 	image_remote_stale: {

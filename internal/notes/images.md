@@ -166,10 +166,12 @@ followed either, so it carries no mark.
 The run's folder (`node_modules/.ogygia/image/runs/<id>/`, with no cache a temporary one) is
 deleted at the build's end. Its path comes from the environment, which any process inherits, so
 the end deletes it only if it is an absolute, normal path to a real folder right under the runs
-folder of the image cache, or of a run this process started (the parent's links resolved), and
-holds neither the working folder nor the app. Any other is kept, said (`image_run_kept`), and the
-build goes on: a refused cleanup fails no build, and the build's own error, if any, stays the one
-thrown. A run left in the cache is swept a day later by the next build.
+folder of the image cache, or of a temporary cache this process made (its name holds the pid; the
+parent's links resolved), and holds neither the working folder nor the app. Any other is kept,
+said (`image_run_kept`), and the build goes on; a delete that fails is said the same way: a
+cleanup fails no build, and the build's own error, if any, stays the one thrown. A run left in the
+cache is swept a day later by the next build. A run whose end is late (a Kit 3 watch rebuild)
+makes no folder, not even a temporary cache.
 
 ONE writer, the server build's `writeBundle` (`order: 'post'`: after Kit's, which runs the client
 build and the prerender; before the adapter, in `closeBundle`), makes every file the build owns:

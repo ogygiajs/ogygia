@@ -9142,7 +9142,7 @@
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > late_run",
-			"reason": "build time, once per watch rebuild: a folder made; test/build-write.test.ts runs it"
+			"reason": "build time, once per watch rebuild: one path, no folder made; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > live_run",
@@ -9177,20 +9177,16 @@
 			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > real_runs",
-			"reason": "build time, once per build's end: the runs folders this process started in, and the cache's; test/run-folder.test.ts runs it"
+			"id": "packages/image/src/vite/build-files.ts > is_runs",
+			"reason": "build time, once per build's end: two paths resolved and compared; test/run-folder.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/vite/build-files.ts > real_runs > flatMap:0~c9e627",
-			"reason": "build time, once per build's end, over one or two folders; test/run-folder.test.ts runs it"
+			"id": "packages/image/src/vite/build-files.ts > temp_prefix",
+			"reason": "build time, once per build with no cache and once per end: one string; test/run-folder.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/vite/build-files.ts > holds",
 			"reason": "build time, once per build's end, two path comparisons; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > runs_of",
-			"reason": "build time, once per build: one path joined and remembered; test/build-write.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > text",
