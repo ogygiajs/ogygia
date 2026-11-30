@@ -668,3 +668,139 @@ test('a page sheet a region answer carries inline goes to the head at the restor
 	expect(root.adoptedStyleSheets.length).toBe(1);
 	expect(getComputedStyle(root.querySelector('b')!).color).toBe('rgb(0, 128, 0)');
 });
+
+// ---- an element ALREADY defined when its answer or page goes in (the usual case after the page
+// loads): going in upgrades it, and a component that writes as it connects writes before
+// restore_adopt() runs
+
+/** A component already defined, that renders into the root it finds as it connects, at once. */
+function define_writing_now(tag: string): void {
+	define_reusing(tag);
+	expect(customElements.get(tag)).toBeDefined();
+}
+
+test('replace in a hole answer the morph places, its element already defined and writing as it connects: the server’s tree goes, and ogygia:restored sees the component’s render alone', async () => {
+	define_writing_now('demo-now-morph');
+	const fragment = await answer(
+		'<demo-now-morph> hi </demo-now-morph>',
+		plan('demo-now-morph', ' og-handoff="replace"')
+	);
+	const region = region_with_fallback();
+	const seen: string[] = [];
+	const on = (e: Event) => seen.push((e as CustomEvent<{ root: ShadowRoot }>).detail.root.innerHTML);
+	document.addEventListener('ogygia:restored', on);
+	try {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	const root = region.querySelector('demo-now-morph')!.shadowRoot!;
+	expect(seen).toEqual(['<i class="own">own</i><slot></slot>']);
+	await microtask();
+	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+	expect(root.adoptedStyleSheets.length).toBe(1);
+});
+
+test('replace in a hole answer inserted as it is, its element already defined and writing as it connects: the server’s tree goes', async () => {
+	define_writing_now('demo-now-insert');
+	const fragment = await answer(
+		'<demo-now-insert> hi </demo-now-insert>',
+		plan('demo-now-insert', ' og-handoff="replace"')
+	);
+	const region = region_with_fallback();
+	region.replaceChildren(fragment);
+	restore_adopt();
+	const root = region.querySelector('demo-now-insert')!.shadowRoot!;
+	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+	await microtask();
+	await new Promise((r) => setTimeout(r));
+	expect(root.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+});
+
+test('replace in an incoming page swapped in whole, its element already defined and writing as it connects: the server’s tree goes', async () => {
+	define_writing_now('demo-now-swap');
+	const s = await transformMarkup(
+		doc('<demo-now-swap> hi </demo-now-swap>'),
+		plan('demo-now-swap', ' og-handoff="replace"'),
+		{ kind: 'document' }
+	);
+	// oxlint-disable-next-line ogygia/html-sink -- the incoming page, parsed as the router parses it: a document of its own, never run
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	expect(restore(incoming)).toBe(1);
+	const live = document.createElement('main');
+	document.body.append(live);
+	live.append(...Array.from(incoming.body.childNodes));
+	restore_adopt();
+	expect(live.querySelector('demo-now-swap')!.shadowRoot!.innerHTML).toBe(
+		'<i class="own">own</i><slot></slot>'
+	);
+});
+
+test('a component that always calls attachShadow() in its constructor, defined after a hole answer the morph placed: its root is the restored one, emptied, and nothing throws', async () => {
+	const fragment = await answer('<demo-always> hi </demo-always>', plan('demo-always'));
+	const region = region_with_fallback();
+	morph_children(region, Array.from(fragment.childNodes));
+	restore_adopt();
+	const host = region.querySelector('demo-always')!;
+	const restored = host.shadowRoot!;
+	expect(restored.querySelector('b')!.textContent).toBe('server');
+	const errors = upgrade_errors();
+	customElements.define(
+		'demo-always',
+		class extends HTMLElement {
+			constructor() {
+				super();
+				this.attachShadow({ mode: 'open' }).append(document.createElement('em'));
+			}
+		}
+	);
+	errors.stop();
+	expect(errors.list).toEqual([]);
+	expect(host.shadowRoot).toBe(restored);
+	expect(restored.innerHTML).toBe('<em></em>');
+	expect(restored.adoptedStyleSheets.length).toBe(1);
+});
+
+test('an incoming page restored while a hole answer’s restore_adopt() runs before it goes in (the router awaits between): its hosts keep waiting, and swapped in they get their sheets and ogygia:restored', async () => {
+	const s = await transformMarkup(
+		doc('<demo-gap-swap> hi </demo-gap-swap>'),
+		plan('demo-gap-swap', ' og-handoff="replace"'),
+		{ kind: 'document' }
+	);
+	// oxlint-disable-next-line ogygia/html-sink -- the incoming page, parsed as the router parses it: a document of its own, never run
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	expect(restore(incoming)).toBe(1);
+	restore_adopt();
+	const live = document.createElement('main');
+	document.body.append(live);
+	live.append(...Array.from(incoming.body.childNodes));
+	const roots = await heard_during(() => restore_adopt());
+	const host = live.querySelector('demo-gap-swap')!;
+	expect(roots).toEqual([host.shadowRoot]);
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+});
+
+test('an incoming page restored while a hole answer’s restore_adopt() runs before it goes in: morphed in, its copies get their sheets and ogygia:restored, in restore order', async () => {
+	const s = await transformMarkup(
+		doc('<demo-gap-a> a <demo-gap-b> b </demo-gap-b></demo-gap-a>'),
+		(h) => plan('demo-gap-a')(plan('demo-gap-b')(h)),
+		{ kind: 'document' }
+	);
+	// oxlint-disable-next-line ogygia/html-sink -- the incoming page, parsed as the router parses it: a document of its own, never run
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	expect(restore(incoming)).toBe(2);
+	restore_adopt();
+	const live = document.createElement('main');
+	document.body.append(live);
+	const roots = await heard_during(() => {
+		morph_children(live, Array.from(incoming.body.childNodes));
+		restore_adopt();
+	});
+	expect(roots.map((r) => r.host.localName)).toEqual(['demo-gap-b', 'demo-gap-a']);
+	expect(roots.every((r) => r.host.ownerDocument === document)).toBe(true);
+	expect(roots.map((r) => r.adoptedStyleSheets.length)).toEqual([1, 1]);
+});
