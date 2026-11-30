@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { REMOTE_NAME_RE } from './handoff.ts';
 
-export { note_built, note_origin } from './store.ts';
+export { note_built, note_origin, run_ours } from './store.ts';
 
 /** Is `tail` (an original's path from the app's root, or `@fs/` and an absolute path) a remote
  *  image's file in the folder `remote`, there now? */

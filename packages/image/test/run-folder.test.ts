@@ -10,11 +10,11 @@ import path from 'node:path';
 import { __set_build_cache_root } from '@ogygia/compiler';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { RenderConfig } from '../src/config.ts';
-import { leave_handoff, type OpenRun } from '../src/handoff.ts';
+import { build_handoff, leave_handoff, type OpenRun } from '../src/handoff.ts';
 import { recipe_path, recipe_tail, type Recipe } from '../src/recipe.ts';
 import { remoteImage } from '../src/remote-image.ts';
 import { note_built } from '../src/store.ts';
-import { late_run, start_run, write_built } from '../src/vite/build-files.ts';
+import { handoff_for, late_run, start_run, write_built } from '../src/vite/build-files.ts';
 import { open_run } from './open-run.ts';
 import { remove_dir } from './remove-dir.ts';
 
@@ -31,6 +31,7 @@ const CFG: RenderConfig = {
 };
 
 const CODE_RE = /\/e\/image_run_kept/;
+const REFUSED_RE = /\/e\/image_run_refused/;
 
 let said: string[] = [];
 const made: string[] = [];
@@ -91,41 +92,86 @@ function marked(dir: string): string {
 	return marker;
 }
 
-/** The run the next server leg starts when the environment names `minted`, as an inherited one would. */
-async function inherited(run: OpenRun, minted: string): Promise<OpenRun> {
+/** The run the next server leg starts when the environment names `minted`, which is not the image's:
+ *  a run of its own. */
+async function refused(run: OpenRun, minted: string): Promise<OpenRun> {
 	leave_handoff({ ...run, minted });
 	const started = await start_run(process.cwd(), output());
-	expect(started.minted).toBe(minted);
+	expect(started.minted).not.toBe(minted);
+	made.push(path.dirname(started.minted));
 	return started;
 }
 
-test("a notes folder the environment names outside the image cache's runs folder is kept, and the build says so and goes on", async () => {
+test("a notes file the environment names outside the image's runs folders is not used: the build notes in a run of its own, writes nothing there, says so, and its end deletes nothing there", async () => {
 	const { run } = await own_run();
 	const outside = temp('og-image-outside-');
-	const marker = marked(outside);
-	const started = await inherited(run, path.join(outside, 'minted.txt'));
-	await write_built(started, CFG, [], output());
-	expect(fs.readFileSync(marker, 'utf8')).toBe('kept');
-	expect(said).toHaveLength(1);
-	expect(said[0]).toMatch(CODE_RE);
+	marked(outside);
+	const minted = path.join(outside, 'minted.txt');
+	const started = await refused(run, minted);
+	expect(fs.existsSync(path.dirname(started.minted))).toBe(true);
+	await write_built({ ...run, minted }, CFG, [], output());
+	expect(fs.readdirSync(outside)).toEqual(['marker.txt']);
+	expect(said).toHaveLength(2);
+	expect(said[0]).toMatch(REFUSED_RE);
+	expect(said[1]).toMatch(CODE_RE);
 });
 
-test('a relative notes path the environment names is kept, though it names a folder of the working one', async () => {
+test('a relative notes path the environment names is not used, though it names a folder of the working one, and its end deletes nothing there', async () => {
 	const { run } = await own_run();
 	const cwd = temp('og-image-cwd-');
 	fs.mkdirSync(path.join(cwd, 'run'));
-	const marker = marked(path.join(cwd, 'run'));
+	marked(path.join(cwd, 'run'));
+	const minted = path.join('run', 'minted.txt');
 	const was = process.cwd();
 	process.chdir(cwd);
 	try {
-		const started = await inherited(run, path.join('run', 'minted.txt'));
-		await write_built(started, CFG, [], output());
+		await refused(run, minted);
+		await write_built({ ...run, minted }, CFG, [], output());
 	} finally {
 		process.chdir(was);
 	}
-	expect(fs.readFileSync(marker, 'utf8')).toBe('kept');
+	expect(fs.readdirSync(path.join(cwd, 'run'))).toEqual(['marker.txt']);
+	expect(said).toHaveLength(2);
+	expect(said[0]).toMatch(REFUSED_RE);
+	expect(said[1]).toMatch(CODE_RE);
+});
+
+test("a dev server handed a notes file outside the image's runs folders keeps its store and says so, and the environment it hands on names no notes", async () => {
+	const { run } = await own_run();
+	const outside = temp('og-image-outside-');
+	leave_handoff({ ...run, minted: path.join(outside, 'minted.txt') });
+	const held = await handoff_for(false);
+	expect(held).toMatchObject({ kind: 'served', store: run.store, remote: run.remote });
+	expect(build_handoff()?.kind).toBe('served');
+	expect(fs.readdirSync(outside)).toEqual([]);
 	expect(said).toHaveLength(1);
-	expect(said[0]).toMatch(CODE_RE);
+	expect(said[0]).toMatch(REFUSED_RE);
+});
+
+test("a notes file in a run folder that is a link in the image's runs folder is not used, and the build says so", async () => {
+	const { run, runs } = await own_run();
+	const target = temp('og-image-target-');
+	const link = path.join(runs, `link-${path.basename(target)}`);
+	fs.symlinkSync(target, link);
+	try {
+		await refused(run, path.join(link, 'minted.txt'));
+	} finally {
+		fs.unlinkSync(link);
+	}
+	expect(fs.readdirSync(target)).toEqual([]);
+	expect(said).toHaveLength(1);
+	expect(said[0]).toMatch(REFUSED_RE);
+});
+
+test("a notes file in a run another build opened in the image cache's runs folder is used as it is, and nothing is said", async () => {
+	const { run, runs } = await own_run();
+	const other = path.join(runs, 'other-run');
+	fs.mkdirSync(other);
+	made.push(other);
+	leave_handoff({ ...run, minted: path.join(other, 'minted.txt') });
+	const started = await start_run(process.cwd(), output());
+	expect(started.minted).toBe(path.join(other, 'minted.txt'));
+	expect(said).toEqual([]);
 });
 
 function mock_delete(): string[] {
@@ -425,17 +471,19 @@ test('with no cache folder, every watch rebuild whose end is late makes no folde
 	expect(said).toEqual([]);
 });
 
-test("with no cache folder, a run folder the environment names in another process's temporary cache is kept, and the build says so", async () => {
+test("with no cache folder, a run folder the environment names in another process's temporary cache is not used, and its end deletes nothing there, and the build says so", async () => {
 	const { run } = await own_run();
 	__set_build_cache_root(null);
 	const other = path.join(temp(`og-img-${process.pid + 1}-`), 'runs', 'a-run');
 	fs.mkdirSync(other, { recursive: true });
-	const marker = marked(other);
-	const out = output();
-	await write_built(await inherited(run, path.join(other, 'minted.txt')), CFG, [], out);
-	expect(fs.readFileSync(marker, 'utf8')).toBe('kept');
-	expect(said).toHaveLength(1);
-	expect(said[0]).toMatch(CODE_RE);
+	marked(other);
+	const minted = path.join(other, 'minted.txt');
+	await refused(run, minted);
+	await write_built({ ...run, minted }, CFG, [], output());
+	expect(fs.readdirSync(other)).toEqual(['marker.txt']);
+	expect(said).toHaveLength(2);
+	expect(said[0]).toMatch(REFUSED_RE);
+	expect(said[1]).toMatch(CODE_RE);
 });
 
 function throwing_delete(): void {
