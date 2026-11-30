@@ -82,9 +82,9 @@ test('a link picked in the mobile sheet closes it; the bar stays, with the new p
 
 	await next_nav(page);
 	await page.locator(MENU).click({ timeout: 10_000 });
-	await page.locator('.og-sheet a[href="/docs/regions/regions"]').first().click();
+	await page.locator('.og-sheet a[href="/docs/regions/overview"]').first().click();
 	await nav_done(page);
-	await expect(page).toHaveURL(/\/docs\/regions\/regions$/);
+	await expect(page).toHaveURL(/\/docs\/regions\/overview$/);
 
 	await expect(page.locator('.og-sheet')).toHaveCount(0);
 	await expect(page.locator(MENU)).toHaveAttribute('aria-expanded', 'false');
@@ -95,7 +95,7 @@ test('a link picked in the mobile sheet closes it; the bar stays, with the new p
 	).toBe(true);
 	await page.locator(MENU).press('Enter');
 	await expect(
-		page.locator('.og-sheet a[href="/docs/regions/regions"][aria-current="page"]').first()
+		page.locator('.og-sheet a[href="/docs/regions/overview"][aria-current="page"]').first()
 	).toBeVisible();
 	expect(errors).toEqual([]);
 });

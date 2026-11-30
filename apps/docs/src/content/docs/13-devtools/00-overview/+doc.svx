@@ -78,7 +78,7 @@ test('home stays light', async ({ page, ogygia }) => {
 
 **[@ogygia/cli](/docs/cli/overview)** runs the profiler in CI: `npx ogygia perf --url <origin> --pages /,/docs` renders each page under the profiler and fails when a budget is missed, and `ogygia bisect` finds the commit that made a page slower ([In CI](/docs/devtools/profiler/recording#in-ci-budgets-and-the-first-bad-commit)).
 
-**`ogygia`'s regions** are what the dock is about: each [kind of region](/docs/regions/regions) shows with its schedule, and an island that changed its markup while hydrating is flagged in the Hydration tab.
+**`ogygia`'s regions** are what the dock is about: each [kind of region](/docs/regions/overview) shows with its schedule, and an island that changed its markup while hydrating is flagged in the Hydration tab.
 
 ## Where to go next
 

@@ -141,7 +141,7 @@ export const activeUsers = query.live(v.string(), async function* (range) {
 <Region of={activeUsers(filters.range).current} />
 ```
 
-A raw (HTML-only) held region **morphs** in, so focus, typed text and open popovers stay. An interactive one is **kept alive** and receives the new props in the mounted island, so its local state, such as a hovered point or an expanded row, survives the tick. [Held regions](/docs/regions/held-regions#live-regions) covers this in detail.
+A raw (HTML-only) held region **morphs** in, so focus, typed text and open popovers stay. An interactive one is **kept alive** and receives the new props in the mounted island, so its local state, such as a hovered point or an expanded row, survives the tick. [Live regions](/docs/regions/live-regions#live-regions) covers this in detail.
 
 ## Drill-down and navigation
 

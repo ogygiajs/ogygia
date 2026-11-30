@@ -1,32 +1,32 @@
 ---
 title: Lakes
-summary: Static HTML inside an island. A lake is a frozen region that ships no client JavaScript even though it sits in an interactive tree.
+summary: Static HTML inside an island. A lake renders on the server and ships no JavaScript, even though the island around it is interactive. It also keeps site chrome static on pages Kit hydrates.
 related:
   - regions/timing-nesting
   - regions/client-islands
+  - regions/held-regions
 ---
 
-Static markup on a `csr = false` page already costs nothing, because unmarked markup ships no JavaScript. The cost appears once that markup sits _inside_ an island: everything in a hydrating component compiles into the island's client bundle, including long prose, a prerendered chart, a highlighted code block or an image gallery that will never change. A **lake** is static HTML inside an island that stays out of that bundle. The island around it is interactive, but the lake itself never ships JavaScript. You mark it with `wake: 'none'` inside the island's `.svelte` file.
+Unmarked markup on a `csr = false` page already costs nothing. The cost appears once that markup sits **inside** an island: everything a hydrating component renders compiles into the island's client bundle. That includes long prose, a prerendered chart, a highlighted code block or a gallery that never changes.
 
-```svelte
-<!-- inside an island -->
+A **lake** takes a subtree back out. You mark its import with `wake: 'none'` inside the island's own file. The lake renders on the server like anything else, but its code ships in no bundle. When the island hydrates, ogygia lifts the lake's HTML out of the way, lets the island hydrate around it, and puts it back.
+
+```svelte title=src/lib/Dashboard.svelte
 <script>
-  import HeavyChart from './HeavyChart.svelte' with { wake: 'none' };
+  import Filters from '$lib/Filters.svelte';
+  import Report from '$lib/Report.svelte' with { +++wake: 'none'+++ };
+  let { rows } = $props();
 </script>
 
-<section>
-  <LiveControls />        <!-- interactive -->
-  <HeavyChart data={rows} /> <!-- frozen: rendered once on the server, never hydrated -->
-</section>
+<Filters />
+<Report {rows} />
 ```
 
-The lake renders on the server. When the island around it hydrates, ogygia lifts the lake's DOM out, keeps it aside and puts it back in place afterwards, so an expensive static subtree adds no JavaScript to a live component.
+Here `Dashboard` is an island, so `Filters` hydrates with it. `Report` is a lake: rendered once on the server and never hydrated.
 
-## Why not render it inline?
+## Watch a lake inside an island
 
-Inside a hydrating island, ordinary markup compiles into the island's client bundle, and a lake is how you take a subtree back out of it. That matters most for content that is expensive to ship but never changes, such as prose, a large prerendered chart or a syntax-highlighted code block.
-
-The island below is interactive, and its counter counts. The snapshot inside it is a lake: server HTML that is lifted out and restored around the island's hydration, with no JavaScript of its own.
+The island below is interactive, and its counter counts. The snapshot inside it is a lake: server HTML, lifted out and put back around the island's hydration, with no JavaScript of its own.
 
 <script>
   import LakeDemo from '$lib/demos/LakeDemo.svelte' with { wake: 'load' };
@@ -36,27 +36,90 @@ The island below is interactive, and its counter counts. The snapshot inside it 
   <LakeDemo />
 </div>
 
-## Keeping a lake fresh: render: live
+## When to use a lake
 
-By default, a lake is baked once and restored unchanged. When its content has to refresh in the background, make it `render: 'live'`. A live lake serves its baked static content first and then revalidates:
+Use one when a subtree inside an island is expensive to ship and never changes on the client: prose, a large server-rendered chart, a code block highlighted on the server, a list of cards.
 
-```svelte
+Outside an island, you don't need one. Unmarked markup on a `csr = false` page is already static. A lake at the top of such a page renders as plain HTML, the same as if you hadn't marked it.
+
+A lake can't be interactive. Its buttons and inputs do nothing, because none of its code ships. For an interactive part inside a lake, put an island in the lake: an island inside a lake gets its own JavaScript and wakes on its own schedule. See [nesting](/docs/regions/timing-nesting#nesting).
+
+In the example, `Article` is an island, so `Reactions` hydrates with it. `Prose` is a lake, so the article text ships no code, and `CopyButton` inside it is an island of its own again.
+
+```svelte title=src/lib/Article.svelte
 <script>
-  import HeavyChart from './HeavyChart.svelte' with { render: 'live', wake: 'visible' };
+  import Prose from '$lib/Prose.svelte' with { wake: 'none' };
+  import Reactions from '$lib/Reactions.svelte';
+  let { post } = $props();
 </script>
 
-<HeavyChart data={rows} />
+<Prose html={post.html} />
+<Reactions id={post.id} />
 ```
 
-On a live lake, `wake` is the revalidation schedule (`load`, `idle`, `visible` or a media query), and `maxAge` and `onExpire`, set in a preset, control how stale it may get. The baked content shows immediately, and the refresh happens in the background through the signed island endpoint.
+```svelte title=src/lib/Prose.svelte
+<script>
+  import CopyButton from '$lib/CopyButton.svelte' with { wake: 'visible' };
+  let { html } = $props();
+</script>
 
-> After an SPA navigation, a lake restored inside kept layout chrome is marked as settled again, so an island nested in that lake can wake. See [SPA router](/docs/app/spa-router).
+<CopyButton text={html} />
+<div class="prose">{@html html}</div>
+```
 
-## A lake on a Kit page (csr = true)
+## Keep a lake fresh with render: 'live' {#live}
 
-A lake also works at the top of a page as site chrome, and it survives on a page that Kit hydrates. Mark the header import in a layout with `wake: 'none'`. On a `csr = false` page the header is plain server HTML. On a `csr = true` page Kit hydrates the document but **adopts** the lake, so the server element stays exactly as it was, byte for byte, and the header's code ships in no bundle, not even Kit's.
+A plain lake keeps the HTML it was rendered with. When the island around it hides the lake and shows it again (an `{#if}`, a tab switch), the lake comes back with that same HTML.
 
-```svelte title=+layout.svelte
+A **live** lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/guide)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
+
+In the example, `Sidebar` is an island, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
+
+Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
+
+- **`maxAge`**: how old the remembered HTML may get before it counts as expired. Use a duration string (`'10m'`). A bare number here means milliseconds, unlike a server island's `maxAge`, which is seconds.
+- **`onExpire`**: what an expired lake does when it mounts again. `'fetch'` (the default for a live lake) fetches fresh HTML; `'empty'` mounts empty.
+- **`revalidate`**: the revalidation schedule, used only when the preset sets no `wake` (a `wake` always wins). Use `false`, with no `wake`, to turn revalidation off.
+
+A live lake needs an island around it, because it refreshes when that island mounts it. A live lake at the top of a page has no host, so on normal pages it never revalidates, and dev warns ([`live_region_no_host`](/e/live_region_no_host)). `render: 'live'` is for `.svelte` files; a `.ts` module can't take it ([`held_render_live`](/e/held_render_live)).
+
+A live lake isn't a live region. For HTML that the server sends again as data changes, a held region over `query.live`, see [live regions](/docs/regions/live-regions#live-regions) instead.
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [
+    ogygia({ presets: { ticker: { render: 'live', wake: 'idle', maxAge: '10m' } } }),
+    sveltekit()
+  ]
+});
+```
+
+```svelte title=src/lib/Sidebar.svelte
+<script>
+  import Prices from '$lib/Prices.svelte' with { preset: 'ticker' };
+  let open = $state(true);
+</script>
+
+<button onclick={() => (open = !open)}>Prices</button>
+{#if open}<Prices />{/if}
+```
+
+## Use a lake for site chrome on a Kit page {#on-a-kit-page}
+
+A lake also works at the top of a layout, as site chrome, and it keeps working on pages Kit hydrates. Mark the header's import with `wake: 'none'`:
+
+- On a `csr = false` page, the header is plain server HTML.
+- On a `csr = true` page, Kit hydrates the document but **adopts** the lake: the server element stays exactly as it was, and the header's code ships in no bundle, not even Kit's.
+
+Everything inside the lake stays on ogygia's runtime on both kinds of page. A [server island](/docs/regions/server-islands) inside the header (an account menu, a cart count) still fetches, and a `wake: 'interaction'` search box inside it still wakes on the first click. Kit never hydrates inside a lake.
+
+That gives a site header its usual shape: static markup for the menu, holes for the personal parts, and one small island for search. Anonymous visitors download none of the header's code, and the same header works on the few pages that need `csr = true`.
+
+```svelte title=src/routes/+layout.svelte
 <script>
   import Header from '$lib/Header.svelte' with { wake: 'none' };
   let { children } = $props();
@@ -66,16 +129,43 @@ A lake also works at the top of a page as site chrome, and it survives on a page
 {@render children()}
 ```
 
-Everything _inside_ the lake stays in ogygia's world on both kinds of page. A [server island](/docs/regions/server-islands) inside the header, such as the account menu or the cart count, still fetches, and a `wake: 'interaction'` search box inside it still wakes on the first click. Kit never hydrates the inside of a lake, so ogygia's runtime does.
+```svelte title=src/lib/Header.svelte
+<script>
+  import Search from '$lib/Search.svelte' with { wake: 'interaction' };
+  import Account from '$lib/Account.svelte' with { render: 'deferred' };
+</script>
 
-This gives you the usual shape of a static site header: static markup for the menu, holes for the personal parts and one small island for the search. Anonymous visitors download none of the header's JavaScript, and the same header keeps working on the few pages that need `csr = true`.
+<header>
+  <a href="/">Home</a>
+  <Search />
+  <Account>
+    {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+  </Account>
+</header>
+```
 
-::: warning A lake needs server HTML
-A lake that Kit mounts fresh during a client-side navigation has no server HTML to adopt, so it renders empty and dev mode warns. Keep chrome lakes in a layout that persists across navigations, or serve that route with `csr = false`.
-:::
+## A lake needs server HTML {#server-html}
 
-## Do / don't
+A lake is server HTML, so it needs a server render to adopt. If Kit mounts a lake fresh during a client-side navigation, there's no HTML for it. ogygia restores it when the document rendered it before; otherwise it stays empty, and dev warns ([`lake_mounted_without_html`](/e/lake_mounted_without_html)).
 
-- **Do** put your heaviest static content (long prose, large charts, code) in a lake when it sits inside an island.
-- **Do** use `render: 'live'` when a lake's server HTML has to refresh in the background.
-- **Don't** put interactive UI in a lake. A lake ships no JavaScript, so buttons and inputs in it are inert; use a nested [client island](/docs/regions/client-islands) instead.
+So keep chrome lakes in a layout that stays across navigations, or serve those routes with `csr = false`. To refresh a lake's content after something changes on the server, such as a saved language, render it as a held region instead: see [Refresh a site header](/docs/regions/live-regions#refresh-a-header).
+
+After an SPA navigation with ogygia's router, a lake inside kept layout chrome settles again, so the islands inside it can wake. See [SPA router](/docs/app/spa-router#keep).
+
+## Do and don't
+
+- **Do** put the heaviest static content inside an island (prose, charts, code) in a lake.
+- **Do** use `render: 'live'`, inside an island, when a lake's HTML has to refresh.
+- **Do** mark a header `wake: 'none'` in a layout to keep it static on `csr = true` pages too.
+- **Don't** put interactive UI in a lake directly. Nest a [client island](/docs/regions/client-islands) inside it.
+- **Don't** mark static markup that isn't inside an island. It ships no code without a mark.
+
+<style>
+  .doc-demo {
+    margin: 1.5rem 0;
+    padding: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md, 12px);
+    background: var(--bg-sunken);
+  }
+</style>

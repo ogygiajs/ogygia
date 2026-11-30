@@ -7,7 +7,7 @@ related:
   - regions/held-regions
 ---
 
-`@ogygia/content` is where an ogygia app keeps what it publishes. A **collection** turns a folder of markdown, a JSON file or a CMS into typed entries, each with an `id`, its `data` (checked by your schema) and a `body`. The collection lives on the server, only plain data crosses the wire, and a body renders as a [region](/docs/regions/regions), so islands inside a markdown file hydrate like any other island.
+`@ogygia/content` is where an ogygia app keeps what it publishes. A **collection** turns a folder of markdown, a JSON file or a CMS into typed entries, each with an `id`, its `data` (checked by your schema) and a `body`. The collection lives on the server, only plain data crosses the wire, and a body renders as a [region](/docs/regions/overview), so islands inside a markdown file hydrate like any other island.
 
 On top of collections, `site()` arranges them into a site: a nav tree, prev/next, full-text search, a sitemap, `llms.txt` and a shell around each page. This docs site is built with it.
 

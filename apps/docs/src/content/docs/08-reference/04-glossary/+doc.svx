@@ -18,9 +18,9 @@ This page collects the vocabulary used across the docs, so if a word is unfamili
 
 ## Attributes & schedules
 
-- **`wake`**: the import attribute that schedules an island, meaning when its JS runs. On a `live` region it sets when the region revalidates, and `'none'` makes a lake.
+- **`wake`**: the import attribute that schedules an island, meaning when its JS runs. On a live lake it sets when the lake revalidates, and `'none'` makes a lake.
 - **`fetch`**: the schedule of a `render: 'deferred'` hole, meaning when its HTML arrives, as in `with { render: 'deferred', fetch: 'visible' }`. A hole never takes `wake`.
-- **`render`**: the delivery mode: `static` (inline HTML, the default), `deferred` (a server-island hole that is fetched) or `live` (a hole that revalidates).
+- **`render`**: the delivery mode: `static` (inline HTML, the default), `deferred` (a server-island hole that is fetched) or `live` (a live lake, refreshed when its island mounts it again).
 - **`region: 'raw'`**: marks a held region chosen on the server (passed to `region()` where the transform cannot see the call).
 - **`keep`**: keeps a live island's node and state across SPA navigation (formerly `persist`).
 - **`preset`**: a named bundle of attributes defined in the plugin config and applied with `with { preset: 'name' }`.
@@ -28,8 +28,8 @@ This page collects the vocabulary used across the docs, so if a word is unfamili
 
 ## Mechanics
 
-- **Region**: the DOM element (`<ogygia-region>`) that the runtime manages for each island, lake or server island.
-- **Runtime**: the ~7.6 KB runtime (~11.7 KB with the SPA router) that boots on a Page and wakes regions on schedule.
+- **Region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs: a client island, a server island, a lake or a held region. In the page, the runtime finds each one by its `<ogygia-region>` element. See [Regions](/docs/regions/overview).
+- **Runtime**: the script that boots on a Page and wakes regions on schedule. Its boot chunk is about 21 KB brotli-compressed with the SPA router off, and about 26 KB with the router on (the default), measured by `pnpm bundle-size`.
 - **Portable binding**: a marked import whose _binding_ is the island, so you can pass it around like a component. See [Client islands](/docs/regions/client-islands).
 - **Nearest-boundary rule**: nesting is decided by the closest marked parent. See [Timing & nesting](/docs/regions/timing-nesting).
 - **Dedupe**: the same component with the same strategy produces one client chunk, however many times it is used.
@@ -37,7 +37,8 @@ This page collects the vocabulary used across the docs, so if a word is unfamili
 ## Data & state
 
 - **Remote function**: a Kit `query`, `command`, `form` or similar that you can call from inside islands. See [Remote functions](/docs/data-state/remote-functions).
-- **Live region**: a held region that `query.live` emits again over time, morphed or kept alive in place. See [Held regions](/docs/regions/held-regions).
+- **Live region**: a held region that `query.live` emits again over time, morphed or kept alive in place. See [Live regions](/docs/regions/live-regions).
+- **Live lake**: a lake marked `render: 'live'`, which fetches fresh HTML when its island mounts it again. Not the same as a live region. See [Lakes](/docs/regions/lakes#live).
 - **Transportable**: a class that can cross an island boundary as a prop because it declares `static wire = import.meta.og.wire({ encode, decode })`. See [Shared state](/docs/data-state/state-context#sharing-state).
 - **Codec**: the `{ encode, decode }` pair on a transportable class that says how its instances travel.
 - **Wire tag**: the stable identity (`module#Class`) under which a transportable is registered on both sides.

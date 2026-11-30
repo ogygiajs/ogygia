@@ -9,20 +9,18 @@ related:
 
 An island is a real boundary, and some things cross it while others quietly don't. Each rule below states the constraint, the mistake people usually run into first, and the way around it.
 
-## Props cross. Children and snippets do not.
+## Props and snippets cross. Callbacks do not.
 
-Props are serialized with devalue and cross into the island. Host children, snippets and callbacks **do not**, because they live in the host's scope rather than the island's, so you cannot give an island a snippet or a function from the page.
+Props are serialized with devalue and cross into the island. Children and snippets cross too, as regions: plain children freeze to server HTML, and a named snippet hydrates inside the island ([Snippets](/docs/regions/snippets) has the rules). A callback **does not**, because a function can't be serialized, so you cannot give an island a function from the page.
 
 ```svelte
-<!-- ✗ the island never sees this snippet or callback -->
-<Island onselect={handleSelect}>
-  {#snippet row(item)}<Row {item} />{/snippet}
-</Island>
+<!-- ✗ fails: a function can't cross into the island -->
+<Island onselect={handleSelect} />
 ```
 
 Model the interaction with props and remote functions, or move the UI into the island's own `.svelte` file.
 
-The one reserved exception is `ogygiaFallback` on a [server island](/docs/regions/server-islands), which that page describes.
+A [server island](/docs/regions/server-islands) is stricter: it takes no children at all except its reserved `ogygiaFallback` snippet.
 
 ## Captured host state is a snapshot
 
@@ -74,7 +72,7 @@ On a `csr = false` page the page module never runs on the client, so top-level `
 </script>
 ```
 
-When you reach for `onMount`, what you actually want is an island, so move everything that has to run in the browser into one. For initialization, telemetry or listeners that render no UI, use a [boot island](/docs/regions/client-islands#the-boot-island-run-code-not-ui), a headless component whose only job is its `$effect`.
+When you reach for `onMount`, what you actually want is an island, so move everything that has to run in the browser into one. For initialization, telemetry or listeners that render no UI, use a [boot island](/docs/regions/client-islands#boot-island), a headless component whose only job is its `$effect`.
 
 Inline `<script>` tags in page markup are a related trap. They run **once**, on the first load, and not on each navigation, because the router swaps `<body>` without executing them. Code that should run per navigation belongs in an island; [the router](/docs/app/spa-router) explains why.
 

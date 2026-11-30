@@ -2,7 +2,7 @@
 title: The dock
 summary: A dock on the page that shows the island graph, with each region outlined in place, its real JS cost, what crossed the wire, and when each island woke.
 related:
-  - regions/regions
+  - regions/overview
   - devtools/profiler/overview
   - reference/performance
 ---
