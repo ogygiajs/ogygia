@@ -1,5 +1,65 @@
 # @ogygia/compiler
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.16.2
+  - @ogygia/machine@0.16.2
+
+## 0.16.1
+
+### Patch Changes
+
+- [#2232](https://github.com/ogygiajs/ogygia/pull/2232) [`dbd9fd9`](https://github.com/ogygiajs/ogygia/commit/dbd9fd973e28eb873102ab35919bd2c374e7bcda) Thanks [@PuruVJ](https://github.com/PuruVJ)! - One ogygia plugin serving two open dev servers at once (a restart that opens the new server before the old one closes, or two servers made with one plugin list) now updates both: an edit to a route's options, a style or an island's imports, and a deleted island's page reload, reach every open server, not only the first to hear it; closing one server leaves the other serving, and a second ogygia() on the same root never touches the first one's servers.
+
+- [#2220](https://github.com/ogygiajs/ogygia/pull/2220) [`87e6c94`](https://github.com/ogygiajs/ogygia/commit/87e6c94f8b2769fe31633553f3b223d428d39aa6) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A client build no longer names its client chunks by bundler order: before any module loads, it follows each island's imports through package imports, so a package module both a page and an island import always reads the `$app/*` shims an island needs. Two builds of the same source write the same client files for every import the build can read up front (static imports other than a nameless `export {} from`, and `import()` of a literal string in `.svelte`, `.js`, `.ts`, `.jsx` and `.tsx` files and their `.mjs`, `.cjs`, `.mts` and `.cts` forms; imports in comments and whole `import type`/`export type` statements left out, while an import whose names are each `type` is followed, since `verbatimModuleSyntax` keeps it); a build made with `OGYGIA_RULES=1` stops with `island_graph_late` on a module that reads `$app/*` and is reached only another way. On a csr=true page such a shared module now always goes through the shim: there `page`, `navigating` and `$app/navigation` are Kit's own, while `updated` reads `false` and `updated.check()` resolves `false`.
+
+- [#2192](https://github.com/ogygiajs/ogygia/pull/2192) [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a region on a `csr = false` page that imports `$app/env/public` now hydrates and reads its dynamic public variables (`static: false`), in a build and in `vite dev`, in `vite dev` also when every variable is static ([#2177](https://github.com/ogygiajs/ogygia/issues/2177)), on streamed pages and on server-router pages, where it threw on import before. An island the server renders later (a `defer` hole, a remote call's region) or one a prefetch loads ahead of its page (a hover preload, on by default in Kit's `app.html`, or the router's) reads an empty env and warns `kit_env_missing` instead of throwing; carrying the env there is [#2219](https://github.com/ogygiajs/ogygia/issues/2219). A federated peer's region on the host's page reads an empty env and warns `kit_env_missing`, never the host app's values, unless the peer has the host's package name, `paths.base` and app dir and either pins the same `version.name` or is built in the same process ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Apps are told apart only by those values, never by their source; the identity each page carries is a short digest of them, so a guess at the package name can be checked against it; an app whose `version.name` ogygia cannot read (no `sveltekit()` plugin in its Vite config) warns `kit_env_version_unread`.
+- Updated dependencies [[`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b), [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b)]:
+  - @ogygia/core@0.16.1
+  - @ogygia/machine@0.16.1
+
+## 0.16.0
+
+### Patch Changes
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A plugin macro call that its plugin does not compile now fails the build with `macro_in_markup` instead of reaching the page and throwing there: a call in a component's template expression, in a markdown page's (`.svx`, `.md`) prose expression (`{…}`), or in a markdown page's `<script>` for a macro that does not compile there. A markdown page's prose expression without the plugin listed fails with `macro_needs_plugin`, like a script call.
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A plugin macro call shown as text (a docs page writing `import.meta.og.image(path)` in prose, a code span or a fenced code sample, wherever it sits: a list item, a block quote, any indent, a span over two lines, a markdown page's frontmatter) no longer fails with `macro_needs_plugin`, while a real call still does: in a component's `<script>` or template expression, and in a markdown page's (`.svx`, `.md`) `<script>` or markup, whatever brace its frontmatter or prose leaves open.
+
+- [#2200](https://github.com/ogygiajs/ogygia/pull/2200) [`0e044f2`](https://github.com/ogygiajs/ogygia/commit/0e044f2d9e57da362f29241b82cfb4422fb77716) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The server build no longer waits forever on an external that a plugin marks external only for the module that imports it.
+
+- [#2200](https://github.com/ogygiajs/ogygia/pull/2200) [`0e044f2`](https://github.com/ogygiajs/ogygia/commit/0e044f2d9e57da362f29241b82cfb4422fb77716) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The server build no longer fixes its runtime features while the bundler has parsed a module but not yet started loading its imports, which could stop the build with `server_features_late` for a feature the server's code would have carried.
+- Updated dependencies [[`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44), [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44)]:
+  - @ogygia/core@0.16.0
+  - @ogygia/machine@0.16.0
+
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`617b3c7`](https://github.com/ogygiajs/ogygia/commit/617b3c74f1ac68adfe5598e664fbc5adba3a0689)]:
+  - @ogygia/machine@0.15.1
+  - @ogygia/core@0.15.1
+
+## 0.15.0
+
+### Minor Changes
+
+- [#2189](https://github.com/ogygiajs/ogygia/pull/2189) [`9c12103`](https://github.com/ogygiajs/ogygia/commit/9c12103b2ba2a63328716420da98c71c62b1b386) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A smaller boot and a faster server: the compiler now builds each page's runtime with only the features its regions use, so a static page's boot is about 28% smaller (brotli), a plain server's output about 25% smaller, server requests do about half the work, plain servers answer about 20% more requests a second, and router navigations are about 30% faster.
+
+### Patch Changes
+
+- [#2150](https://github.com/ogygiajs/ogygia/pull/2150) [`2d05423`](https://github.com/ogygiajs/ogygia/commit/2d05423ff383db7ac873fa5f3d25d30df7de9c56) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region placed by a component outside `src/` (an installed package such as `@ogygia/content`'s `DocsShell`, or a workspace package) now gets the runtime features it needs: the server build names the runtime its pages load once it has compiled every module, and the client build ships exactly that runtime, also when one compiler builds both. A kept region's next-page props reach it, and the build no longer warns `runtime_marks_late` for such a component. If the client build's scan finds a feature that runtime lacks, the build stops with `runtime_features_unnamed`; a handoff that names no runtime stops it with `server_runtime_unnamed`; and a handoff the server build cannot write now stops the build instead of only warning.
+
+- [#2155](https://github.com/ogygiajs/ogygia/pull/2155) [`594e3e9`](https://github.com/ogygiajs/ogygia/commit/594e3e93953e6ba7834611fd36b1430c4bf830d5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A build stops with `server_features_late` when a component the server build reached only while bundling (an installed package's component it does not list in `"ogygia.files"`) needs a runtime feature the server's own code was built without, naming the feature and the component, instead of rendering that region without its code.
+
+- [#2167](https://github.com/ogygiajs/ogygia/pull/2167) [`fc5a003`](https://github.com/ogygiajs/ogygia/commit/fc5a00371ad6e2ea954edaf9d5486774d4f03aab) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The server build fixes which runtime features its code carries only once it has compiled every other module of its bundle, so a component outside the app's `src/` that it reaches while bundling (such as `@ogygia/router`'s layout chain in an app that uses `@ogygia/federation`) is counted, instead of stopping the build with `server_features_late`.
+- Updated dependencies [[`9c12103`](https://github.com/ogygiajs/ogygia/commit/9c12103b2ba2a63328716420da98c71c62b1b386)]:
+  - @ogygia/core@0.15.0
+
 ## 0.14.2
 
 ### Patch Changes

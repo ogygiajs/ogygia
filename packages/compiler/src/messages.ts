@@ -99,6 +99,19 @@ export const BUILD_ERRORS = {
 			\`plugins\` (before \`sveltekit()\`).
 		`
 	},
+	macro_in_markup: {
+		text: (a: { file: string; macro: string; place: string; plugin: string }): string =>
+			`${a.file} — import.meta.og.${a.macro}() sits in ${a.place}, where \`${a.plugin}\` does not compile it: it would reach the page as is and fail there.`,
+		details: (): string => prose`
+			A plugin's \`import.meta.og.*\` macro is compiled where the module's code is: a JS or TS
+			module, and the \`<script>\` of a \`.svelte\` component (\`image()\` compiles a markdown
+			page's \`<script>\` too). A call in a template expression (\`{…}\` in markup or in a
+			markdown page's prose), or in a markdown page's \`<script>\` for a macro that does not
+			compile there, is not rewritten. Call the macro in the component's \`<script>\` (or in a
+			\`.ts\` module it imports) and use its value in the markup. A call written as text (a code
+			span, fenced code, plain prose) is no call and needs no change.
+		`
+	},
 
 	kit_config_not_literal: {
 		text: (a: { file: string; key: string }): string =>
@@ -107,6 +120,27 @@ export const BUILD_ERRORS = {
 			ogygia reads some keys of a route's \`export const config\` while it builds, from the
 			source. This one is an expression (a variable, a call), which only has a value when the
 			app runs. Write the value itself: \`true\`, \`false\`, a number, a string or \`null\`.
+		`
+	},
+	island_graph_late: {
+		text: (a: { modules: string }): string => prose`
+			An island reaches ${a.modules} only through an import ogygia could not read before the
+			build loaded it, so whether it reads the island's \`$app/*\` or Kit's hung on load order.
+		`,
+		details: (): string => prose`
+			Before a client build loads any module, ogygia follows each island's imports so that every
+			module an island reaches reads the island's \`$app/*\`, whichever page or island the
+			bundler meets first. It reads the imports a module spells out: static imports and
+			\`import()\` of a literal string, in \`.svelte\`, \`.js\`, \`.ts\`, \`.jsx\`, \`.tsx\`
+			and their \`.mjs\`/\`.cjs\`/\`.mts\`/\`.cts\` forms. An \`import()\` of a computed
+			string, an \`import.meta.glob\`, an \`export {} from\` with no names, an import a plugin
+			writes, and any import made by a file
+			of another kind (a markdown page or other source a plugin compiles) is only seen when the
+			bundler loads it, and here that came after the module was already built as page code.
+
+			Import the module with a static import (or a literal \`import()\`) from an island-side
+			file of a kind listed above, so the build sees it up front. This check runs in builds made
+			with \`OGYGIA_RULES=1\`.
 		`
 	},
 	island_import_unresolved: {
@@ -224,7 +258,7 @@ export const BUILD_ERRORS = {
 		`
 	},
 	as_region_removed: {
-		until: '0.15',
+		until: '0.17',
 		text: (a: { host: string; fixes: string }): string =>
 			`${a.host}: import.meta.og.asRegion is gone. Mark the import itself; a named import takes the same options:\n${a.fixes}`,
 		details: (): string => prose`
@@ -391,7 +425,7 @@ export const BUILD_ERRORS = {
 		`
 	},
 	hole_wake_removed: {
-		until: '0.15',
+		until: '0.17',
 		text: (a: {
 			host: string;
 			said?: string;
@@ -457,7 +491,7 @@ export const BUILD_ERRORS = {
 		`
 	},
 	barrels_option_removed: {
-		until: '0.15',
+		until: '0.17',
 		text: (): string => prose`
 			\`ogygia({ barrels })\` is gone: the barrel rewrite is a plugin now. Install
 			\`@ogygia/barrels\` and list \`barrels({ … })\` (from \`@ogygia/barrels\`) beside
@@ -813,6 +847,39 @@ const WARNED = {
 
 			If the branch guards an environment (the server), return a store there too, such as
 			\`writable(seed)\`, and guard the side effects inside the factory.
+		`
+	},
+	kit_env_unpatched: {
+		text: (a: { file: string }): string => prose`
+			${a.file}: SvelteKit's browser \`$app/env/public\` module is not in the shape ogygia knows,
+			so it still reads only Kit's boot payload. A region that imports it on a \`csr = false\`
+			page will fail to hydrate. ${BUG}
+		`,
+		details: (): string => prose`
+			SvelteKit's browser module for \`$app/env/public\` reads its dynamic public variables
+			from the payload Kit's client boot writes. A \`csr = false\` page never boots Kit's
+			client, so ogygia makes that module fall back to the env the server writes into the
+			page. This time it could not: the module did not read the payload the way ogygia
+			expects. A newer SvelteKit may have changed the module.
+		`
+	},
+	kit_env_version_unread: {
+		text: (a: { name: string }): string => prose`
+			${a.name}: ogygia found no SvelteKit Vite plugin holding a \`version.name\`, so the
+			identity on its public env channel is made without it or Kit's \`paths.base\`. Another
+			app with the same package name and app dir that also has no \`sveltekit()\` plugin
+			reads this app's public env as its own. Add
+			\`sveltekit()\` to the plugins in vite.config.
+		`,
+		details: (): string => prose`
+			On a \`csr = false\` page ogygia writes Kit's public env into the page beside an
+			identity of the build, and an island takes that env only when the identity is its own
+			build's. The identity is made from the app's package name, Kit's \`paths.base\`, the app
+			dir and Kit's \`version.name\`, which ogygia reads off SvelteKit's own Vite plugin (the
+			one \`sveltekit()\` adds) in the resolved plugin list. This time that list held none, so
+			a federated app with the same package name and app dir is not told apart. Add
+			\`sveltekit()\` to the plugins in vite.config; pass it \`version: { name }\` (a commit
+			hash, say) to pin the name.
 		`
 	},
 	scoped_css_failed: {

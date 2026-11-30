@@ -14,6 +14,11 @@ import { prose } from '../contract/prose.ts';
 import { OG_PREFIX, OGYGIA_KEEP, OGYGIA_PREFIX } from '../wire-markup.ts';
 
 const BUG = 'An ogygia bug: please report it with the page that shows it.';
+const KIT_ENV_MISSING_WHY: Readonly<Record<'absent' | 'unreadable' | 'other-build', string>> = {
+	absent: 'carries no public env from the server',
+	unreadable: 'carries a public env that does not read back',
+	'other-build': "carries another app's public env"
+};
 const PROMISE_UNRESOLVED: ReadonlyMap<string, string> = new Map([
 	['stream', 'a streamed page.data promise never got its value: the page loaded without it.'],
 	[
@@ -976,6 +981,25 @@ export const WARNINGS = {
 			(hooks.ts), or pass plain data.
 		`
 	},
+	kit_env_missing: {
+		text: (a: { why: keyof typeof KIT_ENV_MISSING_WHY }): string => prose`
+			an island imports SvelteKit's \`$app/env/public\` on a page Kit does not start, and the
+			page ${KIT_ENV_MISSING_WHY[a.why]}:
+			its dynamic public variables read \`undefined\`.
+		`,
+		details: (): string => prose`
+			On a \`csr = false\` page Kit's client never starts, so it never hands its public env to
+			\`$app/env/public\`. The server writes that env into the page instead, for every region
+			whose code imports the module, and the module reads it from there, as the module first
+			runs. Known cases where it finds none of its own: an island inside a region the server
+			renders later (a \`defer\` hole) or a remote call's answer, an island a router prefetch
+			warms before its page is open (both #2219, https://github.com/ogygiajs/ogygia/issues/2219),
+			and a federated peer's island on the host's page, which reads an empty env rather than
+			the host's (#2221, https://github.com/ogygiajs/ogygia/issues/2221). Outside those, a page
+			whose own region imports the module and carries no env, or one that does not decode, is an
+			ogygia bug: please report it with the page that shows it.
+		`
+	},
 	store_not_extensible: {
 		text: (a: { tag: string }): string => prose`
 			store "${a.tag}": the store object is not extensible (frozen/sealed), so it cannot carry
@@ -1189,6 +1213,16 @@ export const WARNINGS = {
 			ships only those. Island code read a key the server had and the seed left out, so it saw
 			\`undefined\`. A read the analysis missed: please report it with the island's code.
 			Removing \`dataShake()\` ships all of \`page.data\` again.
+		`
+	},
+	rule_transition_name_unique: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a view-transition name is one element's: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e only. A view transition pairs an element of the old page with one of the new by
+			its \`view-transition-name\`. When two elements on a page share a name, the browser skips
+			the whole transition, not only that pair. Give each element its own name, or name only one:
+			two \`<Img morph>\` of one source on a page share \`og-img-<id>\`, so keep \`morph\` on one.
 		`
 	},
 	rule_region_program_shipped: {

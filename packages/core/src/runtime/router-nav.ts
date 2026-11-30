@@ -25,6 +25,7 @@ import {
 	OG_FP,
 	OG_LATE,
 	OG_LOCATIONS,
+	OG_MARK,
 	OG_OWNER,
 	OG_SLOT,
 	OGYGIA_ANNOUNCER,
@@ -64,6 +65,7 @@ import {
 	L_RUNTIME_SESSION,
 	L_SHEETS_IN_USE,
 	L_SOFT,
+	L_SRCSET_CANDIDATES,
 	L_STALE,
 	L_VOUCH_PAGE_ANSWER,
 	L_WARM_ISLAND_MODULE,
@@ -255,27 +257,13 @@ function own_live_head(page: URL): void {
 }
 
 function resolve_srcset(value: string, page: URL): string {
-	// @why the HTML spec splits a srcset at a comma only after whitespace or at a URL's end: a comma inside a URL is the URL's (test: test/browser/head-urls.test.ts › a candidate URL with a comma inside it stays one URL)
-	const out: string[] = [];
-	const space = (c: number) => c <= 32;
-	let i = 0;
-	while (i < value.length) {
-		while (i < value.length && (space(value.charCodeAt(i)) || value[i] === ',')) i++;
-		if (i >= value.length) break;
-		const start = i;
-		while (i < value.length && !space(value.charCodeAt(i))) i++;
-		let url = value.slice(start, i);
-		let descriptor = '';
-		if (url.endsWith(',')) url = url.replace(/,+$/, '');
-		else {
-			const from = i;
-			while (i < value.length && value[i] !== ',') i++;
-			descriptor = value.slice(from, i).trim();
-		}
-		const resolved = page_relative_resolved(url, page);
-		out.push(descriptor ? `${resolved} ${descriptor}` : resolved);
-	}
-	return out.join(', ');
+	return boot_link()
+		[L_SRCSET_CANDIDATES](value)
+		.map(({ url, descriptor }) => {
+			const resolved = page_relative_resolved(url, page);
+			return descriptor ? `${resolved} ${descriptor}` : resolved;
+		})
+		.join(', ');
 }
 
 const NOT_PAGE_RELATIVE = /^(?:[a-z][a-z0-9+.-]*:|\/)/i;
@@ -312,7 +300,7 @@ export function head_node_key(node: Element): string {
 		case 'SCRIPT': {
 			const src = url_of(node, 'src');
 			if (src) return `SCRIPT:src:${src}:${node.getAttribute('type') || ''}`;
-			return `SCRIPT:inline:${node.getAttribute('type') || ''}:${node.textContent || ''}`;
+			return `SCRIPT:inline:${node.getAttribute('type') || ''}:${node.getAttribute(OG_MARK) || ''}:${node.textContent || ''}`;
 		}
 		case 'STYLE': {
 			// @why SvelteKit writes one `<style data-sveltekit>` per document, holding that page's own CSS (test: test/browser/router-nav-claims.test.ts › the FOUC bag is a fresh node on every page, even with the same CSS)

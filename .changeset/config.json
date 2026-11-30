@@ -3,8 +3,8 @@
 	"baseBranch": "main",
 	"access": "public",
 	"ignore": [],
-	"fixed": [],
-	"linked": [
+	"linked": [],
+	"fixed": [
 		[
 			"ogygia",
 			"@ogygia/core",
@@ -21,6 +21,7 @@
 			"@ogygia/machine",
 			"@ogygia/barrels",
 			"@ogygia/bake",
+			"@ogygia/image",
 			"@ogygia/insights",
 			"@ogygia/data-shake",
 			"@ogygia/jumpstart"

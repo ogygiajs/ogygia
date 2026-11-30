@@ -255,6 +255,66 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/kit-env.ts > kit_env > catch:0",
+			"reason": "the server's env channel whose text does not decode reads as an empty env, said with kit_env_missing, so Kit's patched $app/env/public still evaluates and the island hydrates; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/browser/side-channel-seeds.test.ts",
+			"name": "Kit's public env whose text does not read back reads empty, and says kit_env_missing"
+		},
+		{
+			"site": "packages/core/src/runtime/kit-env.ts > missing > import:0",
+			"reason": "the warning's chunk, loaded only when the reader has something to say; a download that fails leaves the env empty and nothing unhandled (the test's network drops the chunk in 3 engines)",
+			"test": "packages/core/test/browser/kit-env-warning-lost.test.ts",
+			"name": "a page with no env channel whose warning chunk does not load still reads an empty env, and leaves nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/runtime/kit-env.ts > missing > reject:0",
+			"reason": "the import's rejection, as above; proved by hand: with the handler gone the test fails on an unhandled rejection in 3 engines",
+			"test": "packages/core/test/browser/kit-env-warning-lost.test.ts",
+			"name": "a page with no env channel whose warning chunk does not load still reads an empty env, and leaves nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/server/env-seed.ts > EnvText > of > catch:0",
+			"reason": "a public env value devalue cannot carry writes no env channel and says kit_env_unshipped, so the page still renders; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/server-seed-word.test.ts",
+			"name": "a value devalue cannot carry ships nothing, and says kit_env_unshipped"
+		},
+		{
+			"site": "packages/compiler/src/kit-patches.ts > package_name > parse:0",
+			"reason": "the app's package.json, read once per build for the env channel's identity: text that does not parse names no package, and the identity is made from the base, app dir and version.name",
+			"test": "packages/compiler/test/kit-env-build.test.ts",
+			"name": "an app with no package.json, or one with no name, is named by its base, app dir and version.name"
+		},
+		{
+			"site": "packages/compiler/src/kit-patches.ts > package_name > catch:0",
+			"reason": "as above; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-env-build.test.ts",
+			"name": "an app with no package.json, or one with no name, is named by its base, app dir and version.name"
+		},
+		{
+			"site": "packages/compiler/src/macros/pipeline.ts > template_calls > catch:0",
+			"reason": "markup Svelte cannot parse names no template call: the macro check passes it on and the Svelte compile reports it; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/macros-need-plugin.test.ts",
+			"name": "markup Svelte cannot parse names no template call: the check passes it on, for the Svelte compile to report"
+		},
+		{
+			"site": "packages/compiler/src/vite/graph-compiled.ts > (module) > policy:0",
+			"reason": "the server build's wait checks again for a module the bundler named but has not begun, after growing pauses; a module the bundler never begins (its importer failed in moduleParsed) keeps the wait from moving until its quiet time ends, and the wait settles so the build reports that failure",
+			"test": "packages/compiler/test/graph-compiled.test.ts",
+			"name": "a waiting module settles when an importer fails in moduleParsed, so the build reports that failure"
+		},
+		{
+			"site": "packages/compiler/src/vite/graph-compiled.ts > BegunModules > info_once_begun > check > timer:0",
+			"reason": "an import the bundler named but has not listed yet is checked again on this timer until its task begins, then waited on",
+			"test": "packages/compiler/test/graph-compiled.test.ts",
+			"name": "a waiting module waits for the imports of a module the bundler has parsed but whose imports it has not yet started (#2192: on CI the feature word read only main.js)"
+		},
+		{
+			"site": "packages/compiler/src/vite/graph-compiled.ts > graph_compiled > walk > stale:0",
+			"reason": "a module the bundler never begins reads STALE once the wait's quiet time ends, and the walk stops there instead of loading it",
+			"test": "packages/compiler/test/graph-compiled.test.ts",
+			"name": "a waiting module settles when an importer fails in moduleParsed, so the build reports that failure"
+		},
+		{
 			"site": "packages/core/src/runtime/island-warm.ts > warm_key > catch:0",
 			"reason": "a fetched page's module link whose href no URL parser takes is its own key, so the router's warmed-module ask answers no instead of throwing out of the swap; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/browser/island-warm-key.test.ts",
@@ -3837,6 +3897,18 @@
 			"name": "a source the parser refuses outright (a read that came back null) is a failed parse, never a throw"
 		},
 		{
+			"site": "packages/compiler/src/parse/oxc.ts > module_record > catch:0",
+			"reason": "`catch { return null; }`: proved: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/oxc-parse.test.ts",
+			"name": "a source the parser refuses outright has no import record, never a throw"
+		},
+		{
+			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:0",
+			"reason": "the rule's own refusal: a module that read $app/* joined the island graph after its client transform; proved: the throw removed turns the test red",
+			"test": "packages/compiler/test/island-closure-packages.test.ts",
+			"name": "one that joins after its client transform ran fails the rule"
+		},
+		{
 			"site": "packages/compiler/src/parse/oxc.ts > parse_module > result:1",
 			"reason": "`false`: proved: { ok: false } made ok: true turns the test red, twice",
 			"test": "packages/compiler/test/oxc-parse.test.ts",
@@ -4057,6 +4129,12 @@
 			"reason": "`throw new Error('resolve_plugins: no region table without ogygia()');`: proved: the throw removed turns the test red, twice",
 			"test": "packages/compiler/test/plugins.test.ts",
 			"name": "without ogygia() a plugin reading the region table is told so"
+		},
+		{
+			"site": "packages/compiler/src/vite/plugin-api.ts > routes_dir > throw:0",
+			"reason": "`throw new Error('resolve_plugins: no routes folder without ogygia()');`: proved: with no throw (the old src/routes fallback) the test is red (v4f-test-nit5-red.log)",
+			"test": "packages/compiler/test/plugins.test.ts",
+			"name": "without ogygia() a plugin reading the routes folder is told so, never handed src/routes (an app's files.routes may name another)"
 		},
 		{
 			"site": "packages/compiler/src/vite/plugin-api.ts > client_hook_names > throw:0",
@@ -4411,6 +4489,12 @@
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/macros-pipeline.test.ts",
 			"name": "one whose plugin is not listed fails the build, naming the package to list"
+		},
+		{
+			"site": "packages/compiler/src/macros/pipeline.ts > run_module_macros > throw:1",
+			"reason": "a listed plugin's call left where no macro compiles it fails the build (macro_in_markup); proved by its red run: before the throw existed the test failed (the build passed)",
+			"test": "packages/compiler/test/macros-need-plugin.test.ts",
+			"name": "with the plugin listed, a call in a component's template fails the build with macro_in_markup"
 		},
 		{
 			"site": "packages/compiler/src/macros/source.ts > misuse > throw:0",
@@ -5149,6 +5233,18 @@
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/content/test/markdown.test.ts",
 			"name": "unknown preset on a variant errors listing the configured names"
+		},
+		{
+			"site": "packages/content/src/markdown/index.ts > all_exist > import:0",
+			"reason": "node:fs, a Node built-in the markdown preprocessor (a build and dev step, run in Node) always has; the test reaches it with a kept compile whose read file is gone, and the compile runs again",
+			"test": "packages/content/test/markdown-extensions.test.ts",
+			"name": "a file the extension’s output reads, gone since the document was kept, compiles it again so the extension says so"
+		},
+		{
+			"site": "packages/content/src/markdown/extensions.ts > hold_markdown_extensions > throw:0",
+			"reason": "an offer content cannot read fails the config with content_markdown_extension_invalid, naming the plugin; the test holds the code and the name",
+			"test": "packages/content/test/markdown-extensions.test.ts",
+			"name": "an offer content cannot read fails with a code, naming the plugin"
 		},
 		{
 			"site": "packages/content/src/markdown/render-md.ts > render_markdown > throw:0",

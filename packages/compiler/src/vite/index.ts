@@ -1,7 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { dedent } from '@ogygia/core/contract';
 import { isMainThread } from 'node:worker_threads';
 import { loadEnv, type Plugin, type Rolldown, type ViteDevServer } from 'vite';
 import { configure_build_cache } from '../build-cache.ts';
@@ -53,13 +52,16 @@ export {
 } from '../region/transform.ts';
 export { rewrite_lake_import_to_placeholder } from '../region/emit.ts';
 export type { ImportKeys } from '../region/transform.ts';
-export { definePlugin } from './plugin-api.ts';
+export { definePlugin, MARKDOWN_EXTENSION_API } from './plugin-api.ts';
 export type {
+	MarkdownExtension,
+	MarkdownFinish,
 	OgygiaPlugin,
 	PluginDefinition,
 	BuildContext,
 	MacroHandler,
 	MacroContext,
+	MacroResult,
 	PrescanHook,
 	MarkupSource,
 	MarkupRegions,
@@ -107,7 +109,7 @@ import {
 	type KitConfig
 } from '../kit.ts';
 import { node_fs } from '../fs.ts';
-import { load_kit_config } from './kit-dirs.ts';
+import { kit_identity, load_kit_config } from './kit-dirs.ts';
 import {
 	buildFoucCssModuleSource,
 	collectFoucCssReachable,
@@ -130,7 +132,6 @@ import { derive_css_scope_owners, type DevGraphModule } from '../dev/css-scope.t
 import {
 	collectIslandDepModulepreloads,
 	collect_inline_css,
-	DEV_FN_MANIFEST_KEY,
 	remote_hash_of,
 	summarize_chunk_contents
 } from '../link/island-deps.ts';
@@ -152,15 +153,10 @@ import { import_chain } from '../virtual/resolver.ts';
 import { CompileCtx, type PackageScan } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
+import { patch_kit_module } from '../kit-patches.ts';
+import { dev_servers, serve_dev, type DevServed } from '../dev-bridge.ts';
 import { app_compile_options, svelte_compile, type SvelteCompile } from './svelte-options.ts';
 
-const KIT_CLIENT_APP_RE = /\/generated\/(?:build\/|dev\/)?client(-optimized)?\/app\.js$/;
-const KIT_PAGE_THREAD = `\n${dedent`
-	import { page as __og_kit_page, navigating as __og_kit_nav } from '$app/state';
-	import * as __og_kit_navigation from '$app/navigation';
-	globalThis[Symbol.for('ogygia.kit-page')] = { page: __og_kit_page, navigating: __og_kit_nav, navigation: __og_kit_navigation };
-`}\n`;
-const KIT_DISCLOSE_VERSION = `((globalThis.__ogygia ??= {}).v ??= new Set()).add(${JSON.stringify(OGYGIA_VERSION)});\n`;
 import {
 	scan_entry_pattern,
 	KIT_REMOTE_CLIENT,
@@ -295,7 +291,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 	let root: string;
 	let kit: KitConfig;
-	let base = '';
 	let app_dir = '_app';
 	let libDir: string;
 	let is_dev = false;
@@ -310,7 +305,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		return { name: env.name, server: env.name === 'ssr' || env.config?.consumer === 'server' };
 	};
 	const leg_of = (ctx: unknown): BuildLeg => compiler_of(session, 'leg').leg(env_of(ctx));
-	let vite_server: ViteDevServer | null = null;
 	let kit_wire_path: string | null = null;
 	let kit_remote_index: string | null = null;
 	let universal_hooks: string | null = null;
@@ -361,7 +355,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			names: () => compiler_of(session, 'regions.names').region_names(),
 			hosts: () => compiler_of(session, 'regions.hosts').region_hosts(),
 			whyStayed: (file, importers) => why_stayed(file, importers)
-		}
+		},
+		routes_dir: () => kit.dirs.routes_dir
 	};
 	const why_stayed = (file: string, importers: Iterable<string>): BarrelLeftReason[] => {
 		const ids = [...importers];
@@ -440,28 +435,42 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	};
 
 	const dev_owner = scope();
-	const route_watch = new RouteWatch(
-		dev_owner,
+	const env_of_hook = (ctx: unknown): object | undefined =>
+		(ctx as { environment?: object } | null)?.environment;
+	const open_server_holding = (env: object): DevServed | undefined => {
+		for (const at of dev_servers(root)?.open.snapshot() ?? [])
+			if (at.plugin === dev_owner && at.environments.has(env)) return at;
+		return undefined;
+	};
+	const serving = (ctx: unknown): DevServed | null => {
+		const env = env_of_hook(ctx);
+		return (env && open_server_holding(env)) || dev_servers(root)?.newest(dev_owner) || null;
+	};
+	const on_every_open_server = (each: (server: ViteDevServer) => void) => {
+		for (const at of dev_servers(root)?.open.snapshot() ?? [])
+			if (at.plugin === dev_owner) each(at.server);
+	};
+	const drop_on_every_open_server = (id: string, also?: ViteDevServer) => {
+		on_every_open_server((server) => {
+			if (server !== also) invalidate_module_id(server, id);
+		});
+		if (also) invalidate_module_id(also, id);
+	};
+	const route_watch = new RouteWatch<ViteDevServer>(
 		(file, event) => compiler_of(session, 'watchChange').routes_changed(file, event),
-		(id) => {
-			if (vite_server) invalidate_module_id(vite_server, id);
-		},
-		(file) => {
-			vite_server?.watcher.emit('change', file);
+		(id) => drop_on_every_open_server(id),
+		(server, file) => {
+			server.watcher.emit('change', file);
 		}
 	);
 
 	const invalidate_islands_for_file = (
 		file: string,
-		{
-			deleted = false,
-			server = vite_server
-		}: { deleted?: boolean; server?: ViteDevServer | null } = {}
+		{ deleted = false, server }: { deleted?: boolean; server?: ViteDevServer }
 	) => {
-		if (!server) return false;
 		return compiler_of(session, 'invalidate').invalidate_for_file(file, {
 			deleted,
-			invalidate: (id) => invalidate_module_id(server, id)
+			invalidate: (id) => drop_on_every_open_server(id, server)
 		});
 	};
 
@@ -580,7 +589,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			configResolved(config) {
 				root = config.root;
 				kit ??= { dirs: default_kit_dirs(root), inline_style_threshold: 0 };
-				base = config.base || '';
+				const identity = kit_identity(config.plugins);
 				svelte = svelte_compile(config.plugins);
 				svelte_async = svelte_async_enabled(svelte);
 				if (config.command === 'serve') {
@@ -645,8 +654,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					const ctx = new CompileCtx({
 						root,
 						kit_dirs: kit.dirs,
-						base,
+						base: identity.base,
 						app_dir,
+						kit_version: identity.version,
 						libDir,
 						pkg_scan,
 						page_importers,
@@ -664,6 +674,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						resolve_alias,
 						component_css,
 						macros,
+						markdown_exts: markup.flatMap((m) => m.extensions),
 						page_reads,
 						prescans,
 						plugins: listed_plugins,
@@ -682,6 +693,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						client_binding_stub_file: CLIENT_BINDING_STUB_FILE,
 						app_shims: APP_SHIMS,
 						is_build,
+						rules: process.env.OGYGIA_RULES === '1',
 						devtools: devtools_effective
 					});
 					return prev
@@ -731,6 +743,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				}
 
 				if (is_build && !server_leg) {
+					await compiler.follow_island_closure(bundler_resolve(this));
 					const emit_runtime =
 						!standalone &&
 						(hasAnyCsrFalseRoute(compiler.ctx.routes, kit.dirs.routes_dir) ||
@@ -767,9 +780,16 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 			configureServer(server) {
 				const compiler = compiler_of(session, 'configureServer');
-				vite_server = server;
-				(globalThis as Record<symbol, unknown>)[Symbol.for(DEV_FN_MANIFEST_KEY)] = () =>
-					compiler.fn_manifest();
+				const served = dev_owner.child();
+				const at: DevServed = {
+					scope: served,
+					server,
+					environments: new Set(Object.values(server.environments ?? {})),
+					plugin: dev_owner,
+					bridge: { fn_manifest: () => compiler_of(session, 'fn_manifest').fn_manifest() }
+				};
+				serve_dev(root, at);
+				if (server.httpServer) served.on(server.httpServer, 'close', () => served.close());
 				if (measure) {
 					install_dev_maps(server);
 					install_dev_client_maps(server);
@@ -788,15 +808,18 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 			watchChange(id, change) {
 				shapes.invalidate(id, change.event);
-				if (is_dev) route_watch.heard(id, change.event);
-				if (!is_dev || change.event !== 'delete' || !vite_server) return;
-				if (!invalidate_islands_for_file(id, { deleted: true, server: vite_server })) return;
-				vite_server.ws.send({ type: 'full-reload', path: '*' });
+				if (!is_dev) return;
+				const at = serving(this);
+				route_watch.heard(id, change.event, at);
+				if (change.event !== 'delete' || !at) return;
+				if (!invalidate_islands_for_file(id, { deleted: true })) return;
+				on_every_open_server((server) => server.ws.send({ type: 'full-reload', path: '*' }));
 			},
 
-			buildEnd() {
+			buildEnd(error) {
 				const compiler = compiler_of(session, 'buildEnd');
 				const server_leg = leg_of(this).server;
+				if (is_build && !server_leg && !error) compiler.check_island_order();
 				if (is_build && server_leg && !standalone) {
 					const json = server_handoff_json(
 						compiler.ssr_transformed_hosts(),
@@ -833,10 +856,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			handleHotUpdate({ file, server }) {
 				const compiler = compiler_of(session, 'handleHotUpdate');
 				if (!is_dev) return;
-				vite_server = server;
 
 				if (STYLE_BEARING_FILE_RE.test(file))
-					for (const mid of compiler.changed('styles')) invalidate_module_id(server, mid);
+					for (const mid of compiler.changed('styles')) drop_on_every_open_server(mid, server);
 
 				if (DEV_CSS_FILE_RE.test(file) && !file.includes('/node_modules/')) {
 					const src_prefix = `${path.join(root, 'src')}${path.sep}`;
@@ -966,9 +988,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				let source = code;
 
 				const leg = leg_of(this);
-				if (!leg.server && KIT_CLIENT_APP_RE.test(id)) {
-					source += KIT_PAGE_THREAD + KIT_DISCLOSE_VERSION;
-				}
+				if (!leg.server) source = patch_kit_module(source, id);
 				source = compiler.split_realm_imports(source) ?? source;
 
 				const result = await compiler.transform_module(source, id, {
@@ -976,11 +996,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					emitFile: (chunk) => this.emitFile(chunk),
 					watch: (file) => this.addWatchFile(file)
 				});
-				if (is_dev && vite_server)
-					for (const mid of compiler.moved()) invalidate_module_id(vite_server, mid);
-				if (is_dev && vite_server) {
-					for (const marked of compiler.drain_closure_marks())
-						invalidate_module_id(vite_server, marked);
+				if (is_dev) {
+					for (const mid of compiler.moved()) drop_on_every_open_server(mid);
+					for (const marked of compiler.drain_closure_marks()) drop_on_every_open_server(marked);
 				}
 				if (result) return result as { code: string; map: Rolldown.SourceMapInput | null };
 				return source === code ? null : { code: source, map: null };
@@ -1067,7 +1085,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			},
 
 			closeBundle() {
-				if (is_dev) dev_owner.close();
+				const env = is_dev ? env_of_hook(this) : undefined;
+				if (env) open_server_holding(env)?.scope.close();
 				compiler_of(session, 'closeBundle').end_leg(env_of(this)?.name ?? null);
 			},
 

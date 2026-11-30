@@ -89,7 +89,7 @@ export const SERVER_ERRORS = {
 		`
 	},
 	handle_transform_moved: {
-		until: '0.15',
+		until: '0.17',
 		text: (): string => prose`
 			handle({ transform }) moved to @ogygia/rewrite: list rewrite() beside ogygia() in
 			vite.config, and put rewrite({ page: transform }) before ogygia.handle() in sequence().
@@ -227,6 +227,19 @@ export const SERVER_WARNINGS = {
 			cannot be cancelled) until what it awaits ends. Renders that outlive their deadline usually
 			await an upstream that hangs: give that fetch a timeout of its own. Said once each time a
 			render is abandoned while no other is.
+		`
+	},
+	kit_env_unshipped: {
+		text: (a: { reason: string }): string => prose`
+			SvelteKit's public env could not be written into a \`csr = false\` page (${a.reason}), so
+			its islands read their dynamic public variables as \`undefined\`.
+		`,
+		details: (): string => prose`
+			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env into
+			the page for the islands that import \`$app/env/public\`. A variable's value could not be
+			serialized: a schema returned a value devalue cannot carry (a function, a class
+			instance). Return plain data from the variable's \`schema\`: Kit itself cannot send that
+			value to a \`csr = true\` page either.
 		`
 	},
 	page_promise_pending: {

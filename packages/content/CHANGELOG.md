@@ -1,5 +1,61 @@
 # @ogygia/content
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.2
+  - @ogygia/core@0.16.2
+  - @ogygia/machine@0.16.2
+
+## 0.16.1
+
+### Patch Changes
+
+- Updated dependencies [[`dbd9fd9`](https://github.com/ogygiajs/ogygia/commit/dbd9fd973e28eb873102ab35919bd2c374e7bcda), [`87e6c94`](https://github.com/ogygiajs/ogygia/commit/87e6c94f8b2769fe31633553f3b223d428d39aa6), [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b), [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b)]:
+  - @ogygia/compiler@0.16.1
+  - @ogygia/core@0.16.1
+  - @ogygia/machine@0.16.1
+
+## 0.16.0
+
+### Minor Changes
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - With `content({ markdown })` and `image()` listed, a local markdown image (`![alt](./photo.jpg)`, relative to the post, spaces and accents included) renders through `<Img>` with the `prose` preset (or `image({ markdown: { width } })`), and a frontmatter value starting with `./` or `../` that names an image becomes a descriptor (accept it in a schema with `v.custom<ImageDescriptor>(isImage)`). A missing file, an HTML `<img>` naming a local file (`image_markdown_html`) and a local image in `import.meta.og.md(text)` (`image_markdown_no_file`) fail the build. `image({ markdown: false })` leaves markdown images as plain `<img>`, and `image({ markdown: { animated: 'motion' } })` shows a moving markdown image (an animated GIF or WebP) with that preset instead, so its width and `sizes` pick narrower files (a name `image({ presets })` does not declare fails the build with `image_option_invalid`). `import.meta.og.image()` works in a markdown page's `<script>` too.
+
+### Patch Changes
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `<` in markdown prose that cannot start a tag (`if it is < 512KB`, `I <3 it`) is text, as CommonMark reads it: the page shows it instead of failing the build with Svelte's `tag_invalid_name`. A `<` before a letter, `/`, `!` or `?` is left as written, so an inline component (`A <Badge count={n + 1}/> here`) stays a component, and a `<` inside a `{…}` expression is left to Svelte. A remark or rehype plugin that puts a `<` that cannot start a tag into a text node now gets that character as text.
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A markdown route page (`+page.svx`, `+layout.md` under `kit.files.routes`) no longer warns `content_leaked_to_client`: it is the page itself, not a collection's document shipped to the browser. A collection's document named like one outside the routes folder still warns.
+- Updated dependencies [[`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44), [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44), [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44), [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44), [`0e044f2`](https://github.com/ogygiajs/ogygia/commit/0e044f2d9e57da362f29241b82cfb4422fb77716), [`0e044f2`](https://github.com/ogygiajs/ogygia/commit/0e044f2d9e57da362f29241b82cfb4422fb77716)]:
+  - @ogygia/compiler@0.16.0
+  - @ogygia/core@0.16.0
+  - @ogygia/machine@0.16.0
+
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`617b3c7`](https://github.com/ogygiajs/ogygia/commit/617b3c74f1ac68adfe5598e664fbc5adba3a0689)]:
+  - @ogygia/machine@0.15.1
+  - @ogygia/compiler@0.15.1
+  - @ogygia/core@0.15.1
+
+## 0.15.0
+
+### Patch Changes
+
+- [#2155](https://github.com/ogygiajs/ogygia/pull/2155) [`594e3e9`](https://github.com/ogygiajs/ogygia/commit/594e3e93953e6ba7834611fd36b1430c4bf830d5) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Its site components (`DocsShell`, `BlogShell` and the rest) are read by ogygia's scan before the server build fixes its features, so their regions' features (the page they read, a kept region) are in the server's code from the start.
+
+- [#2152](https://github.com/ogygiajs/ogygia/pull/2152) [`8e1fc0d`](https://github.com/ogygiajs/ogygia/commit/8e1fc0de824162018da25b4cc6fcbf0ce0b0f11a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Sidebar labels no longer look doubled during a navigation's view transition: the sidebar is now one view-transition layer (`og-sidebar`, named on its `<nav>`) that shows its new state at once, instead of one layer per row with the old and new snapshots stacked; the active chip still glides beneath the labels (a custom skin that styled the `phnav` row layers styles `::view-transition-group(og-sidebar)` instead).
+
+- [#2154](https://github.com/ogygiajs/ogygia/pull/2154) [`3f7ea05`](https://github.com/ogygiajs/ogygia/commit/3f7ea05c7be0047ad7680e9f66d73080644d8e85) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A sidebar in a scrolled panel no longer paints its scrolled-out rows over the page during a navigation's view transition: the themes make the sidebar's panel (its parent) a view-transition layer (`og-sidebar-panel`) that holds the sidebar and chip layers and clips them to its box, in browsers with nested view-transition groups (Chromium today).
+- Updated dependencies [[`2d05423`](https://github.com/ogygiajs/ogygia/commit/2d05423ff383db7ac873fa5f3d25d30df7de9c56), [`594e3e9`](https://github.com/ogygiajs/ogygia/commit/594e3e93953e6ba7834611fd36b1430c4bf830d5), [`fc5a003`](https://github.com/ogygiajs/ogygia/commit/fc5a00371ad6e2ea954edaf9d5486774d4f03aab), [`9c12103`](https://github.com/ogygiajs/ogygia/commit/9c12103b2ba2a63328716420da98c71c62b1b386)]:
+  - @ogygia/compiler@0.15.0
+  - @ogygia/core@0.15.0
+
 ## 0.14.4
 
 ### Patch Changes

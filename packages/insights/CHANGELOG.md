@@ -1,5 +1,45 @@
 # @ogygia/insights
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.16.2
+  - @ogygia/machine@0.16.2
+
+## 0.16.1
+
+### Patch Changes
+
+- Updated dependencies [[`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b), [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b)]:
+  - @ogygia/core@0.16.1
+  - @ogygia/machine@0.16.1
+
+## 0.16.0
+
+### Patch Changes
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `lcp-lazy` finding's fix now says that an `<Img>` from `@ogygia/image` drops lazy loading and raises the fetch priority when it is given `priority`.
+- Updated dependencies [[`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44), [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44)]:
+  - @ogygia/core@0.16.0
+  - @ogygia/machine@0.16.0
+
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`617b3c7`](https://github.com/ogygiajs/ogygia/commit/617b3c74f1ac68adfe5598e664fbc5adba3a0689)]:
+  - @ogygia/machine@0.15.1
+  - @ogygia/core@0.15.1
+
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [[`9c12103`](https://github.com/ogygiajs/ogygia/commit/9c12103b2ba2a63328716420da98c71c62b1b386)]:
+  - @ogygia/core@0.15.0
+
 ## 0.14.0
 
 ### Minor Changes

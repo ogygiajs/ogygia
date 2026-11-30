@@ -57,6 +57,9 @@ export interface CompileCtxInit {
 	root: string;
 	/** the app's Kit dirs, as the plugin read them (default: `default_kit_dirs(root)`) */
 	kit_dirs?: KitDirs;
+	/** Kit's resolved `paths.base`, as the plugin read it off Kit's own plugin (vite/kit-dirs.ts
+	 *  `kit_identity`), never Vite's `base` (Kit sets that to './' in a build); `''` when none was
+	 *  read. It names the app on Kit's env channel (`Compiler.kit_env_build`). */
 	base: string;
 	/** SvelteKit `config.kit.appDir` (default `_app`) — the dir Kit emits AND serves its immutable
 	 *  assets under. ogygia's runtime + island chunks MUST land here too: a custom appDir otherwise
@@ -66,6 +69,9 @@ export interface CompileCtxInit {
 	 *  `asset()`'s job — `Region.svelte` runs every baked entry / runtime URL through it at SSR — so
 	 *  ogygia never bakes a base into these URLs (doing so double-applies it). */
 	app_dir: string;
+	/** Kit's resolved `version.name`, as the plugin read it off Kit's own plugin (vite/kit-dirs.ts
+	 *  `kit_identity`); `null` (the default) when it read none. */
+	kit_version?: string | null;
 	libDir: string;
 	/** A plugin asked for the build's measurement data (`b.measure()`: the profiler) — embedded maps,
 	 *  per-island detail. */
@@ -104,6 +110,9 @@ export interface CompileCtxInit {
 	component_css?: ComponentCss;
 	/** The plugins' `import.meta.og.*` macros (`b.macro`), in plugin order. Optional (default none). */
 	macros?: readonly PluginMacro[];
+	/** The markdown formats' extensions (`b.markup()`), whose scripts the macro check reads.
+	 *  Optional (default none). */
+	markdown_exts?: readonly string[];
 	/** The plugin that reads which `page.data` keys a module reads (`b.pageReads`), handed each
 	 *  module the build compiles. Optional (default none: every region gets all of `page.data`). */
 	page_reads?: PageReadsSink | null;
@@ -140,6 +149,8 @@ export interface CompileCtxInit {
 	app_shims: Record<string, string>;
 	/** `command === 'build'` — gates the transform-time deterministic island-chunk emit. */
 	is_build: boolean;
+	/** A build made with `OGYGIA_RULES=1`: the build-time rules run (`island_graph_late`). */
+	rules?: boolean;
 	/** Core's event emits compiled in (a plugin's `b.events()`: devtools). Bakes the standalone dock
 	 *  boot for csr=true pages into `ogygia:server/devtools-boot-url`. */
 	devtools: boolean;
@@ -155,8 +166,11 @@ export class CompileCtx {
 	readonly root: string;
 	/** The app's Kit dirs (`kit.files.routes`, `kit.outDir`). */
 	readonly kit_dirs: KitDirs;
+	/** Kit's resolved `paths.base` (`''` when it was not read), never Vite's `base`. */
 	readonly base: string;
 	readonly app_dir: string;
+	/** Kit's resolved `version.name`, `null` when it was not read. */
+	readonly kit_version: string | null;
 	readonly libDir: string;
 	readonly pkg_scan: PackageScan[];
 	readonly page_importers: readonly string[];
@@ -183,6 +197,7 @@ export class CompileCtx {
 	}
 	readonly component_css: ComponentCss | undefined;
 	readonly macros: readonly PluginMacro[];
+	readonly markdown_exts: readonly string[];
 	readonly page_reads: PageReadsSink | null;
 	readonly prescans: readonly PrescanHook[];
 	readonly plugins: readonly string[];
@@ -201,6 +216,7 @@ export class CompileCtx {
 	readonly client_binding_stub_file: string;
 	readonly app_shims: Record<string, string>;
 	readonly is_build: boolean;
+	readonly rules: boolean;
 	readonly devtools: boolean;
 	/** `with { … }` hint matcher — a node_modules `.svelte` is only transformed when it carries one
 	 *  (so a library can declare its own islands). Built once from the resolved import keys. */
@@ -220,6 +236,7 @@ export class CompileCtx {
 		this.kit_dirs = init.kit_dirs ?? default_kit_dirs(init.root);
 		this.base = init.base;
 		this.app_dir = init.app_dir;
+		this.kit_version = init.kit_version ?? null;
 		this.libDir = init.libDir;
 		this.pkg_scan = init.pkg_scan ?? [];
 		this.page_importers = init.page_importers ?? [];
@@ -237,6 +254,7 @@ export class CompileCtx {
 		this.resolve_alias = init.resolve_alias;
 		this.component_css = init.component_css;
 		this.macros = init.macros ?? [];
+		this.markdown_exts = init.markdown_exts ?? [];
 		this.page_reads = init.page_reads ?? null;
 		this.prescans = init.prescans ?? [];
 		this.plugins = init.plugins ?? [];
@@ -255,6 +273,7 @@ export class CompileCtx {
 		this.client_binding_stub_file = init.client_binding_stub_file;
 		this.app_shims = init.app_shims;
 		this.is_build = init.is_build;
+		this.rules = init.rules ?? false;
 		this.devtools = init.devtools;
 		const hint_keys = Object.values(init.import_keys).filter(
 			(v) => typeof v === 'string'

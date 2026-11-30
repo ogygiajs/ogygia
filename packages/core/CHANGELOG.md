@@ -1,5 +1,45 @@
 # @ogygia/core
 
+## 0.16.2
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.16.2
+
+## 0.16.1
+
+### Patch Changes
+
+- [#2192](https://github.com/ogygiajs/ogygia/pull/2192) [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On SvelteKit 3, a region on a `csr = false` page that imports `$app/env/public` now hydrates and reads its dynamic public variables (`static: false`), in a build and in `vite dev`, in `vite dev` also when every variable is static ([#2177](https://github.com/ogygiajs/ogygia/issues/2177)), on streamed pages and on server-router pages, where it threw on import before. An island the server renders later (a `defer` hole, a remote call's region) or one a prefetch loads ahead of its page (a hover preload, on by default in Kit's `app.html`, or the router's) reads an empty env and warns `kit_env_missing` instead of throwing; carrying the env there is [#2219](https://github.com/ogygiajs/ogygia/issues/2219). A federated peer's region on the host's page reads an empty env and warns `kit_env_missing`, never the host app's values, unless the peer has the host's package name, `paths.base` and app dir and either pins the same `version.name` or is built in the same process ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Apps are told apart only by those values, never by their source; the identity each page carries is a short digest of them, so a guess at the package name can be checked against it; an app whose `version.name` ogygia cannot read (no `sveltekit()` plugin in its Vite config) warns `kit_env_version_unread`.
+
+- [#2192](https://github.com/ogygiajs/ogygia/pull/2192) [`df5ae7b`](https://github.com/ogygiajs/ogygia/commit/df5ae7b96600f838216bf6a819103a340baa164b) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The SPA router no longer keeps the last page's marked side channel in the head (a server-router page's page seed or Kit env) when the next page carries one with the same text, so the next page's islands read their own page's channel.
+- Updated dependencies []:
+  - @ogygia/machine@0.16.1
+
+## 0.16.0
+
+### Patch Changes
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Island code no longer waits up to 2.5 s for a priority image preload that carries both `href` and `imagesrcset` when the browser fetched one of its `imagesrcset` candidates (a cached hero on a repeat visit, for example): any candidate, or the `href`, counts as the preload's download. A candidate whose URL holds commas (an image CDN link such as `/cdn-cgi/image/width=640,height=360/…`) is read as one URL.
+
+- [#2161](https://github.com/ogygiajs/ogygia/pull/2161) [`c109084`](https://github.com/ogygiajs/ogygia/commit/c1090845d74defac73935634c65c90571a9aee44) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A new dev and e2e rule, `rule_transition_name_unique`: two rendered elements on a page with one inline `view-transition-name` (two `<Img morph>` of one source, say) are reported with a code, since the browser then skips the whole view transition without a word. The rule runs in browsers without `checkVisibility` too (Safari before 17.4).
+- Updated dependencies []:
+  - @ogygia/machine@0.16.0
+
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`617b3c7`](https://github.com/ogygiajs/ogygia/commit/617b3c74f1ac68adfe5598e664fbc5adba3a0689)]:
+  - @ogygia/machine@0.15.1
+
+## 0.15.0
+
+### Minor Changes
+
+- [#2189](https://github.com/ogygiajs/ogygia/pull/2189) [`9c12103`](https://github.com/ogygiajs/ogygia/commit/9c12103b2ba2a63328716420da98c71c62b1b386) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A smaller boot and a faster server: the compiler now builds each page's runtime with only the features its regions use, so a static page's boot is about 28% smaller (brotli), a plain server's output about 25% smaller, server requests do about half the work, plain servers answer about 20% more requests a second, and router navigations are about 30% faster.
+
 ## 0.14.4
 
 ### Patch Changes
