@@ -60,8 +60,6 @@ export interface RestoreRoots {
 	arm: (rec: RootWait) => void;
 	/** Apply restored roots' records: `recs`, or each waiting one whose host is in the page now. */
 	adopt: (recs?: RootWait[]) => void;
-	/** The copy of a waiting root with its host (`PageGlobals.__og_carry`). */
-	carry: NonNullable<PageGlobals['__og_carry']>;
 }
 
 /* oxlint-disable ogygia/markup-from-vocabulary -- restore_with() ships as its own source (restore_with.toString()): it may name nothing outside itself, so it spells its markers */
@@ -275,6 +273,10 @@ export function restore_with(
 		return out;
 	};
 
+	const drop_marks = (host: Element) => {
+		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff', 'og-r'])
+			host.removeAttribute(name);
+	};
 	const unmark = (host: Element, k: string) => {
 		const tag = `${k}.`;
 		for (const el of Array.from(host.querySelectorAll('[og-c]')))
@@ -284,8 +286,7 @@ export function restore_with(
 			}
 		for (const mark of comments(host, `og-c ${tag}`)) mark.remove();
 		for (const mark of comments(host, `og-t ${tag}`)) mark.remove();
-		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff', 'og-r'])
-			host.removeAttribute(name);
+		drop_marks(host);
 	};
 
 	// Only the tags the server pass writes as stand-ins (./reversible.ts `implied_close`, kept
@@ -566,7 +567,7 @@ export function restore_with(
 		// deeper text inside the children the render trimmed or dropped
 		for (const mark of comments(host, `og-t ${tag}`)) fix_text(mark);
 		reset(host);
-		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff']) host.removeAttribute(name);
+		drop_marks(host);
 		verify(host, k);
 		if (!late) restored++;
 	}
@@ -724,5 +725,5 @@ export function restore_roots(
 		return host;
 	};
 	if (typeof g.__og_carry !== 'function') g.__og_carry = carry;
-	return { g, page, declarative, arm, adopt, carry };
+	return { g, page, declarative, arm, adopt };
 }
