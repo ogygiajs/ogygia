@@ -144,6 +144,40 @@ const NESTS = dedent`
 	];
 `;
 
+// The same, but written, as the leg closes.
+const NESTS_LATE = NESTS.replace('async generateBundle()', 'async closeBundle()').replace(
+	'bundle.generate({})',
+	"bundle.write({ dir: '.svelte-kit/nested/server' })"
+);
+
+// A plugin that calls the image plugin's `buildStart` with a copy of the bundle's options.
+const COPIES_OPTIONS = dedent`
+	const extra = [
+		{
+			name: 'copies',
+			configResolved({ plugins }) {
+				const loader = plugins.find((p) => p.name === '@ogygia/image:load');
+				const own = loader.buildStart;
+				loader.buildStart = function (options) {
+					return own.call(this, { ...options });
+				};
+			}
+		}
+	];
+`;
+
+// A plugin that frees what it holds as the server leg's bundle closes.
+const CLEANS = dedent`
+	const extra = [
+		{
+			name: 'cleans',
+			closeBundle() {
+				if (this.environment.name === 'ssr') console.log('cleaned');
+			}
+		}
+	];
+`;
+
 // A plugin that gives the server leg's bundle the plugins it had before any other `options` hook.
 const RESTORES = dedent`
 	let kept;
@@ -464,7 +498,7 @@ for (const kit of [2, 3] as const)
 			const gone = await built();
 			expect(gone.code).not.toBe(0);
 			expect(gone.log).toContain(GONE);
-			expect(gone.log).not.toContain(Kit3Watch.ADAPTED);
+			if (kit === 3) expect(gone.log).not.toContain(Kit3Watch.ADAPTED);
 		},
 		BUILD_MS
 	);
@@ -487,14 +521,49 @@ test(
 );
 
 test(
-	'on Kit 2, a build whose image cannot be made says so, and the adapter does not run',
+	"on Kit 2, a build whose image cannot be made fails, and runs every other plugin's closeBundle",
 	async () => {
-		made(2);
+		made(2, CLEANS);
 		gone_page();
 		const { log, code } = await built();
 		expect(code).not.toBe(0);
 		expect(log).toContain(GONE);
-		expect(fs.existsSync(path.join(app, 'build'))).toBe(false);
+		expect(log).toContain('cleaned');
+	},
+	BUILD_MS
+);
+
+test(
+	"on Kit 3 under watch, a bundle another plugin writes with the server leg's own plugins as the leg closes does not take the place of its end: the first build adapts with no marked page, and so does an edit",
+	async () => {
+		made(3, NESTS_LATE);
+		const w = started();
+		await seen(w, () => w.adapted() === 1 && w.log.includes('nested bundle over'));
+		expect(published('images')).toBe(true);
+		expect(marked('build')).toEqual([]);
+		await settled();
+		edit('two');
+		await seen(w, () => published('two'));
+		expect(marked('build')).toEqual([]);
+		expect(w.log).not.toContain('image_watch_rebuild');
+	},
+	BUILD_MS
+);
+
+test(
+	'on Kit 3 under watch, a server leg whose buildStart another plugin hands a copy of its options rebuilds as one it does not: a page that names an image no build made stops the rebuild',
+	async () => {
+		made(3, COPIES_OPTIONS);
+		const w = started();
+		await seen(w, () => w.adapted() === 1);
+		await settled();
+		fs.writeFileSync(
+			page,
+			source.replace('<h1>images</h1>', '<Img of={hero} width={123} alt="" />')
+		);
+		await seen(w, () => w.adapted() === 2 || w.log.includes('image_watch_rebuild'));
+		expect(w.log).toContain('image_watch_rebuild');
+		expect(published('images')).toBe(true);
 	},
 	BUILD_MS
 );
