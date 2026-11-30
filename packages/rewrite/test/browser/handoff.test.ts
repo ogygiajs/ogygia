@@ -988,6 +988,30 @@ test.each([
 	}
 );
 
+test('replace: an element defined before the restore that renders during an EARLIER host’s ogygia:restored listener, its own event still to come, hands off', async () => {
+	define_painting('demo-ahead-a');
+	await page('<demo-ahead-a> a </demo-ahead-a><demo-ahead-b> b </demo-ahead-b>', (h) =>
+		plan('demo-ahead-a', ' og-handoff="replace"')(plan('demo-ahead-b', ' og-handoff="replace"')(h))
+	);
+	const order: string[] = [];
+	const on = (e: Event) => {
+		order.push((e.target as Element).localName);
+		if (order.length === 1) (document.querySelector('demo-ahead-a') as Painting).paint();
+	};
+	document.addEventListener('ogygia:restored', on);
+	try {
+		expect(restore(document)).toBe(2);
+	} finally {
+		document.removeEventListener('ogygia:restored', on);
+	}
+	expect(order).toEqual(['demo-ahead-b', 'demo-ahead-a']);
+	const root_a = document.querySelector('demo-ahead-a')!.shadowRoot!;
+	const root_b = document.querySelector('demo-ahead-b')!.shadowRoot!;
+	await microtask();
+	expect(root_a.innerHTML).toBe('<i>own</i>');
+	expect(root_b.querySelector('b')).not.toBeNull();
+});
+
 test('an answer restored but never placed goes 30 s after its restore, though no restore_adopt() ran in between', async () => {
 	const start = performance.now();
 	vi.spyOn(performance, 'now').mockReturnValue(start);
