@@ -176,27 +176,39 @@ describe('the server chunks', () => {
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
-	it('a dependency module that only imports and re-exports gets no chunk, so no chunk is empty', () => {
+	it('a dependency module that only imports and re-exports goes with its imports, so no chunk is empty', () => {
 		const root = app_root();
 		const chunks = new ServerChunks(new Options());
 		chunks.root(root);
+		const page = (n: string) => `${root}/src/routes/${n}/+page.svelte`;
 		const dep = (n: string) => `/x/node_modules/lib/${n}.js`;
-		const code: Record<string, string> = {
-			[dep('index')]:
-				`// the entry\nexport { render } from './render.js';\nexport * as x from "./x.js";\nimport './side.js';\n/* end */\n`,
-			[dep('render')]: `export function render() {}\n`,
-			[dep('x')]: `export const x = 1;\nexport { y } from './y.js';\n`,
-			[dep('side')]: ''
+		const info: Record<string, { isEntry: boolean; importedIds: string[]; code: string }> = {
+			[page('p')]: { isEntry: true, importedIds: [dep('index')], code: '' },
+			[page('q')]: { isEntry: true, importedIds: [dep('render'), dep('x')], code: '' },
+			[dep('index')]: {
+				isEntry: false,
+				importedIds: [dep('render'), dep('x'), dep('side')],
+				code: `// the entry\nexport { render } from './render.js';\nexport * as x from "./x.js";\nimport './side.js';\n/* end */\n`
+			},
+			[dep('render')]: { isEntry: false, importedIds: [], code: 'export function render() {}\n' },
+			[dep('x')]: {
+				isEntry: false,
+				importedIds: [dep('y')],
+				code: `export const x = 1;\nexport { y } from './y.js';\n`
+			},
+			[dep('y')]: { isEntry: false, importedIds: [], code: 'export const y = 2;\n' },
+			[dep('side')]: { isEntry: false, importedIds: [], code: '' }
 		};
-		const info = (id: string) =>
-			id === `${root}/src/routes/+page.svelte`
-				? { isEntry: true, importedIds: [dep('index')], code: '' }
-				: { isEntry: false, importedIds: [], code: code[id] ?? null };
-		chunks.graph([`${root}/src/routes/+page.svelte`, ...Object.keys(code)], info, null);
-		expect(chunks.deps(dep('index'))).toBeNull();
-		expect(chunks.deps(dep('side')), 'no code at all').toBeNull();
-		expect(chunks.deps(dep('render'))).toBe('deps-1');
+		const ids = Object.keys(info);
+		chunks.graph(ids, (id) => info[id] ?? null, null);
+		expect(chunks.deps(dep('render')), 'p and q load it').toBe('deps-1');
 		expect(chunks.deps(dep('x')), 'code of its own beside a re-export').toBe('deps-1');
+		expect(chunks.deps(dep('index')), 'p alone loads it: it goes with its imports').toBe('deps-1');
+		expect(chunks.deps(dep('side')), 'no code and no imports: nothing to run').toBeNull();
+		expect(chunks.framework(dep('side'))).toBe(true);
+		expect(new Set(ids.map((id) => chunks.deps(id)).filter((n) => n !== null))).toEqual(
+			new Set(['deps-1'])
+		);
 		fs.rmSync(root, { recursive: true, force: true });
 	});
 
