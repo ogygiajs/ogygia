@@ -35,7 +35,7 @@ import {
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { heisenbench_dir, bench_packages, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
@@ -59,7 +59,7 @@ const PRELOAD = fileURLToPath(new URL('./preload.ts', import.meta.url));
 const EXEMPT = fileURLToPath(new URL('../unmeasured.json', import.meta.url));
 const SOURCE_EXT = ['.ts', '.js', '.mts', '.mjs'];
 
-const out = join(REPO_ROOT, values.out ?? '.heisenbench/unmeasured');
+const out = resolve(REPO_ROOT, values.out ?? '.heisenbench/unmeasured');
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 const log = (line: string) => console.log(`[unmeasured] ${line}`);
