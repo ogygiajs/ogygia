@@ -20,6 +20,7 @@ import {
 	waiting_runs
 } from '../src/ci.ts';
 import { hung_head } from '../src/cli.ts';
+import { reruns_finding, worker_death } from '../src/watchdog.ts';
 import { describe as describe_action, type Action } from '../src/workload.ts';
 
 const OUT = JSON.stringify({ findings: [], steps_per_second: 10, replay_leaks: [] });
@@ -128,13 +129,10 @@ describe('a found branch', () => {
 });
 
 describe("a finding's signature", () => {
-	// a dead worker's finding was keyed on the first line its stderr's tail held, a server's log
-	// line that changes from run to run, so each worker that ran out of heap opened an issue of its
-	// own (#2196, #2197, #2198, #2242, #2245, #2248 were all #2195)
-	it('of a dead worker is how it died, not what it last said', () => {
+	it('of a dead worker is how it died, not what it last said (a server log line that changed from run to run made each death its own issue: #2196, #2197, #2198, #2242, #2245, #2248 were all #2195)', () => {
 		const died = (said: string) => ({
 			oracle: 'crash',
-			detail: `its worker ran out of heap with no run before this one; it last said:\n${said}`
+			detail: `its worker ran out of heap running this seed alone; it last said:\n${said}`
 		});
 		const base = signature(
 			died(dedent`
@@ -154,9 +152,61 @@ describe("a finding's signature", () => {
 		expect(
 			signature({
 				oracle: 'crash',
-				detail: 'its worker exited (7) with no run before this one; it last said:\nbye'
+				detail: 'its worker exited (7); it last said:\nbye'
 			})
 		).not.toBe(base);
+	});
+
+	it('of a dead worker keeps the error it died of: two unrelated crashes are two issues, one crash seen twice is one', () => {
+		const threw = (noise: string, error: string, at: string) =>
+			worker_death({
+				runs: 0,
+				code: 1,
+				signal: null,
+				said: [noise, `${at}:12`, error, `    at tick (${at}:12:3)`, '', 'Node.js v26.4.0'].join(
+					'\n'
+				)
+			});
+		const detail = (d: ReturnType<typeof worker_death>) => (d.again ? '' : d.detail);
+		const one = signature({
+			oracle: 'crash',
+			detail: detail(
+				threw(
+					'[404] GET /static',
+					'TypeError: boom is not a function',
+					'file:///opt/app/.svelte-kit/sim/11-2-v1-server-0/server/index.js'
+				)
+			)
+		});
+		const again = signature({
+			oracle: 'crash',
+			detail: detail(
+				threw(
+					'[ogygia] https://ogygiajs.dev/e/secret_missing\nError: upstream exploded',
+					'TypeError: boom is not a function',
+					'file:///opt/app/.svelte-kit/sim/98-7-v1-server-1/server/index.js'
+				)
+			)
+		});
+		const other = signature({
+			oracle: 'crash',
+			detail: detail(
+				threw(
+					'[404] GET /static',
+					'RangeError: Maximum call stack size exceeded',
+					'file:///opt/app/.svelte-kit/sim/11-2-v1-server-0/server/index.js'
+				)
+			)
+		});
+		expect(again).toBe(one);
+		expect(other).not.toBe(one);
+	});
+
+	it('of workers that ran out of heap and passed in fresh ones is one, whatever the count and seeds', () => {
+		const a = reruns_finding([1, 2, 3, 4]);
+		const b = reruns_finding([900, 901, 902, 903, 904, 905, 906]);
+		expect(a).not.toBeNull();
+		expect(signature(b!)).toBe(signature(a!));
 	});
 
 	// (a mutant is a rebuilt app: every file name and position in a stack moves, and each mutant's

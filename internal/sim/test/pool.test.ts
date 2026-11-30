@@ -1,15 +1,143 @@
-// A batch's worker processes run with the batch's own options (src/cli.ts).
-import { describe, expect, it } from 'vitest';
-import { worker_args } from '../src/cli.ts';
+// A batch's worker processes run with the batch's own options, and the pool keeps each seed's
+// result true to the seed when a worker dies (src/cli.ts).
+import { EventEmitter } from 'node:events';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Pool, worker_args, type RunResult } from '../src/cli.ts';
 
 describe('a worker of the pool', () => {
-	// the pool passed its workers a list of the options it knew of, and `--paths`, `--name` and
-	// `--peers` were not on it: a batch's workers never went to the pages it named (a programmatic
-	// router's), and a federated batch ran its app alone
-	it('gets every option of the batch', () => {
+	it('gets every option of the batch (a list of the options the pool knew of left out `--paths`, `--name` and `--peers`: a batch’s workers never went to the pages it named, and a federated batch ran its app alone)', () => {
 		const batch = ['--paths', '/a,/b', '--app', 'apps/x', '--calm', '--name', 'shell'];
 		const args = worker_args(batch);
 		expect(args[0]).toBe('--worker');
 		expect(args.slice(1)).toEqual(batch);
+	});
+});
+
+/** A worker process as the pool sees it: what it was sent, whether it was killed. */
+class FakeWorker extends EventEmitter {
+	readonly stderr = new EventEmitter();
+	readonly sent: Array<{ seed: number }> = [];
+	killed = false;
+
+	send(job: { seed: number }): boolean {
+		this.sent.push(job);
+		return true;
+	}
+
+	kill(): boolean {
+		this.killed = true;
+		return true;
+	}
+
+	/** Its run of the last seed sent comes back, its heap `used` of `limit`. */
+	answer(used = 0, limit = 100): void {
+		const seed = this.sent.at(-1)!.seed;
+		this.emit('message', { result: { seed } as RunResult, heap: { used, limit } });
+	}
+
+	/** It dies, having said `said`. */
+	die(code: number | null, signal: string | null, said = ''): void {
+		if (said) this.stderr.emit('data', Buffer.from(said));
+		this.emit('exit', code, signal);
+	}
+}
+
+const OOM = 'FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory';
+
+function pool(size: number): { pool: Pool; made: FakeWorker[] } {
+	const made: FakeWorker[] = [];
+	const p = new Pool(size, () => {
+		const w = new FakeWorker();
+		made.push(w);
+		return w;
+	});
+	return { pool: p, made };
+}
+
+const run = (p: Pool, seed: number) => p.run(seed, 1, Infinity);
+
+describe('the pool', () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it('runs a seed again in a new worker, and counts it, when its worker ran out of heap after other runs', async () => {
+		const { pool: p, made } = pool(1);
+		const first = run(p, 1);
+		made[0].answer();
+		await first;
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const second = run(p, 2);
+		made[0].die(null, 'SIGABRT', OOM);
+		expect(made).toHaveLength(2);
+		expect(made[1].sent.map((j) => j.seed)).toEqual([2]);
+		made[1].answer();
+		expect(await second).toEqual({ result: { seed: 2 }, worker: 2 });
+		expect(p.reruns).toEqual([2]);
+	});
+
+	it('gives a rerun a new worker even while a used one is idle', async () => {
+		const { pool: p, made } = pool(2);
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+		const one = [run(p, 1), run(p, 2)];
+		made[0].answer();
+		made[1].answer();
+		await Promise.all(one);
+		const three = run(p, 3);
+		const four = run(p, 4);
+		made[0].answer();
+		await three;
+		expect(made[1].sent.at(-1)!.seed).toBe(4);
+		made[1].die(null, 'SIGABRT', OOM);
+		expect(made).toHaveLength(3);
+		expect(made[2].sent.map((j) => j.seed)).toEqual([4]);
+		expect(made[0].sent.map((j) => j.seed)).toEqual([1, 3]);
+		made[2].answer();
+		expect((await four).worker).toBe(3);
+	});
+
+	it('files the seed when a used worker dies of an error, and runs it nowhere else', async () => {
+		const { pool: p, made } = pool(1);
+		const first = run(p, 1);
+		made[0].answer();
+		await first;
+		const second = run(p, 2);
+		made[0].die(1, null, 'TypeError: boom is not a function\n');
+		const { result } = await second;
+		expect(result.broken[0].detail.split('\n')[0]).toBe(
+			'its worker exited (1): TypeError: boom is not a function; it last said:'
+		);
+		expect(made).toHaveLength(1);
+		expect(p.reruns).toEqual([]);
+	});
+
+	it('says on stderr when an idle worker exits, and gives the next seed a new worker', async () => {
+		const { pool: p, made } = pool(1);
+		const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const first = run(p, 1);
+		made[0].answer();
+		await first;
+		made[0].die(1, null);
+		expect(said).toHaveBeenCalledWith('[sim] worker 1 exited (1) between runs');
+		const second = run(p, 2);
+		expect(made[0].sent).toHaveLength(1);
+		expect(made[1].sent.map((j) => j.seed)).toEqual([2]);
+		made[1].answer();
+		await second;
+	});
+
+	it('retires a worker whose heap is half full, and hears its exit as expected', async () => {
+		const { pool: p, made } = pool(1);
+		const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const first = run(p, 1);
+		made[0].answer(60, 100);
+		await first;
+		expect(made[0].killed).toBe(true);
+		made[0].die(null, 'SIGTERM');
+		expect(said).not.toHaveBeenCalled();
+		const second = run(p, 2);
+		expect(made[1].sent.map((j) => j.seed)).toEqual([2]);
+		made[1].answer();
+		await second;
 	});
 });

@@ -1,36 +1,76 @@
 // A run is hung when its loop stops, never only because it is slow.
 import { describe, expect, it } from 'vitest';
-import { LAST_SAID, Watchdog, worker_death, worker_full } from '../src/watchdog.ts';
+import {
+	LAST_SAID,
+	RERUNS_ALLOWED,
+	reruns_finding,
+	Watchdog,
+	worker_death,
+	worker_full
+} from '../src/watchdog.ts';
 
 const OOM = `<--- Last few GCs --->
 FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory`;
 
+/** A server's log, then an uncaught throw that ends the process. */
+const THREW = `[404] GET /static
+file:///opt/app/.svelte-kit/sim/1-2-v1-server-0/server/index.js:12
+TypeError: boom is not a function
+    at tick (file:///opt/app/.svelte-kit/sim/1-2-v1-server-0/server/index.js:12:3)
+
+Node.js v26.4.0`;
+
 describe('a worker that dies running a seed', () => {
-	// a worker at 713 MB, under half of a 1.7 GB heap, got seed 1000024075, whose own run holds
-	// about 900 MB at its height (a large CMS page open in two tabs): the worker ran out of heap,
-	// and the earlier runs' heap was filed as that seed's crash (#2195, #2242, #2245, #2248)
-	it('runs the seed again in a fresh worker when it had run other seeds first', () => {
+	it('runs the seed again in a fresh worker when it ran out of memory after other runs: out of heap, or killed by a signal with no error of its own, as the kernel kills (seed 1000024075, about 900 MB at its height, met a worker at 713 MB of a 1.7 GB heap, and the earlier runs’ heap was filed as its crash: #2195, #2242, #2245, #2248)', () => {
 		expect(worker_death({ runs: 15, code: null, signal: 'SIGABRT', said: OOM })).toEqual({
 			again: true
 		});
-		expect(worker_death({ runs: 1, code: 1, signal: null, said: '' })).toEqual({ again: true });
+		const killed = worker_death({ runs: 3, code: null, signal: 'SIGKILL', said: '[404] GET /x' });
+		expect(killed).toEqual({ again: true });
 	});
 
-	it("is the seed's finding when the seed was its first run, said by how it died", () => {
-		const oom = worker_death({ runs: 0, code: null, signal: 'SIGABRT', said: OOM });
-		expect(oom).toEqual({
+	it("is the seed's finding when a worker that ran other seeds dies of an error, not of memory (a throw from a timer an earlier world left is still a bug, never hidden by a rerun)", () => {
+		expect(worker_death({ runs: 4, code: 1, signal: null, said: THREW })).toEqual({
 			again: false,
-			detail: `its worker ran out of heap with no run before this one; ${LAST_SAID}\n${OOM}`
+			detail: `its worker exited (1): TypeError: boom is not a function; ${LAST_SAID}\n${THREW}`
 		});
-		const exited = worker_death({ runs: 0, code: 7, signal: null, said: 'bye' });
-		expect(exited).toEqual({
+		expect(worker_death({ runs: 1, code: 1, signal: null, said: '' })).toEqual({
 			again: false,
-			detail: `its worker exited (7) with no run before this one; ${LAST_SAID}\nbye`
+			detail: `its worker exited (1); ${LAST_SAID}\n`
 		});
-		const killed = worker_death({ runs: 0, code: null, signal: 'SIGKILL', said: '' });
-		expect(killed).toEqual({
+		expect(worker_death({ runs: 2, code: null, signal: 'SIGABRT', said: THREW })).toEqual({
 			again: false,
-			detail: `its worker exited (SIGKILL) with no run before this one; ${LAST_SAID}\n`
+			detail: `its worker exited (SIGABRT): TypeError: boom is not a function; ${LAST_SAID}\n${THREW}`
+		});
+	});
+
+	it("is the seed's finding when its worker had run nothing before it, said by how it died", () => {
+		expect(worker_death({ runs: 0, code: null, signal: 'SIGABRT', said: OOM })).toEqual({
+			again: false,
+			detail: `its worker ran out of heap running this seed alone; ${LAST_SAID}\n${OOM}`
+		});
+		expect(worker_death({ runs: 0, code: 7, signal: null, said: 'bye' })).toEqual({
+			again: false,
+			detail: `its worker exited (7); ${LAST_SAID}\nbye`
+		});
+		expect(worker_death({ runs: 0, code: null, signal: 'SIGKILL', said: '' })).toEqual({
+			again: false,
+			detail: `its worker exited (SIGKILL); ${LAST_SAID}\n`
+		});
+	});
+});
+
+describe('seeds run again in fresh workers', () => {
+	it(`are a finding of their own past ${RERUNS_ALLOWED} in a batch, so a server that leaks memory never reads as green`, () => {
+		expect(reruns_finding([])).toBeNull();
+		expect(reruns_finding([5, 6, 7].slice(0, RERUNS_ALLOWED))).toBeNull();
+		const seeds = Array.from({ length: RERUNS_ALLOWED + 1 }, (_, i) => 5 + i);
+		expect(reruns_finding(seeds)).toEqual({
+			seed: 5,
+			oracle: 'heap',
+			detail: `workers ran out of heap ${seeds.length} times in one batch; each seed passed in a fresh worker
+the heap rule let workers fill up: a server that leaks memory, or seeds that need more than half the heap
+seeds: ${seeds.join(', ')}`
 		});
 	});
 });
