@@ -20,6 +20,8 @@ const DEPS_CHUNK = 'deps';
 export const RESERVED_CHUNKS: readonly string[] = [SERVER_CHUNK, SHARED_CHUNK];
 
 const NO_REGIONS: Pick<RegionsSeam, 'hosts'> = { hosts: () => new Map() };
+const QUIET_RE =
+	/\s*(?:export\s*(?:\*(?:\s*as\s+[\w$]+)?|\{[^}]*\})\s*from\s*(?:'[^']*'|"[^"]*")|import\s*(?:'[^']*'|"[^"]*")|\/\/[^\n]*|\/\*(?:[^*]|\*(?!\/))*\*\/|;)/y;
 
 /** A server output chunk, as far as the external report reads it. */
 export interface OutputChunk {
@@ -37,6 +39,7 @@ export class ServerChunks {
 	#regions = new RegionGroups(NO_REGIONS);
 	#dependencies: Dependencies | null = null;
 	#eager: ReadonlySet<string> = new Set();
+	#start: ReadonlySet<string> = new Set();
 	#deps: ReadonlyMap<string, string> = new Map();
 	#logged: ((line: string) => void) | null = null;
 
@@ -63,11 +66,12 @@ export class ServerChunks {
 	 * Does the module `id` go in the framework chunk? A dependency that no region is built from, and
 	 * that the server entry imports, through static imports only: the chunk runs at server start, so
 	 * a module there runs no earlier than without jumpstart. A dependency only routes reach goes by
-	 * {@link ServerChunks.deps}, and runs when the first of them loads.
+	 * {@link ServerChunks.deps}, and runs when the first of them loads. A module that only imports
+	 * and re-exports, whose imports all run at start, goes here too: it runs no code of its own.
 	 */
 	framework(id: string): boolean {
 		const clean = clean_id(id);
-		return this.#eager.has(clean) && this.#dependency(clean);
+		return (this.#eager.has(clean) && this.#dependency(clean)) || this.#start.has(clean);
 	}
 
 	#dependency(clean: string): boolean {
@@ -94,7 +98,8 @@ export class ServerChunks {
 	 * imports are loaded by at least its own roots, so a dependency's chunk is named, and built,
 	 * before the chunks of the modules that import it. A module such a dependency imports that is
 	 * not a dependency (a virtual module, app code) and that neither the server entry nor a region
-	 * claims goes the same way, so a route that imports it alone never runs the dependency.
+	 * claims goes the same way, so a route that imports it alone never runs the dependency. A module
+	 * that only imports and re-exports goes in the chunk all its imports share, so no chunk is empty.
 	 */
 	deps(id: string): string | null {
 		return this.#deps.get(clean_id(id)) ?? null;
@@ -109,18 +114,24 @@ export class ServerChunks {
 			isEntry: boolean;
 			importedIds: readonly string[];
 			dynamicallyImportedIds?: readonly string[];
+			code?: string | null;
 		} | null,
 		entry: string | null
 	): void {
 		const graph = new Map<string, { entry: boolean; imports: readonly string[] }>();
 		const roots = new Set<string>();
+		const quiet = new Set<string>();
+		const loud = new Set<string>();
 		for (const id of ids) {
 			const m = info(id);
 			if (!m) continue;
 			graph.set(id, { entry: m.isEntry, imports: m.importedIds });
+			if (typeof m.code === 'string' && ServerChunks.#quiet(m.code)) quiet.add(clean_id(id));
+			else loud.add(clean_id(id));
 			if (m.isEntry) roots.add(id);
 			for (const d of m.dynamicallyImportedIds ?? []) roots.add(d);
 		}
+		for (const clean of loud) quiet.delete(clean);
 		this.#regions.shape(graph, (id) => this.#dependency(clean_id(id)));
 		const eager = entry === null ? new Set<string>() : ServerChunks.#closure(graph, [entry]);
 		this.#eager = eager;
@@ -153,14 +164,44 @@ export class ServerChunks {
 			edges,
 			sorted.map((raw) => node(clean_id(raw)))
 		);
-		const sets = new Map<string, { roots: string; count: number }>();
 		const of = new Map<string, string>();
-		for (const clean of claimed) {
-			const bits = reached(nodes.get(clean)!);
-			const key = bits.join(',');
-			of.set(clean, key);
+		for (const clean of claimed) of.set(clean, reached(nodes.get(clean)!).join(','));
+		const cleans = [...nodes.keys()];
+		const start = new Set<string>();
+		const settled = new Map<string, string | null | undefined>();
+		const settle = (clean: string, trail: Set<string>): string | null | undefined => {
+			if (eager.has(clean)) return null;
+			if (!claimed.has(clean)) return undefined;
+			if (!quiet.has(clean) || trail.has(clean)) return of.get(clean);
+			if (settled.has(clean)) return settled.get(clean);
+			trail.add(clean);
+			let key: string | null | undefined = null;
+			for (const next of edges[nodes.get(clean)!]!) {
+				const k = settle(cleans[next]!, trail);
+				if (k === null) continue;
+				if (k === undefined || (key !== null && k !== key)) {
+					key = of.get(clean);
+					break;
+				}
+				key = k;
+			}
+			trail.delete(clean);
+			settled.set(clean, key);
+			return key;
+		};
+		for (const clean of quiet) {
+			const key = settle(clean, new Set());
+			if (key === null) {
+				start.add(clean);
+				of.delete(clean);
+			} else if (key !== undefined) of.set(clean, key);
+		}
+		this.#start = start;
+		const sets = new Map<string, { roots: string; count: number }>();
+		for (const key of of.values()) {
 			if (sets.has(key)) continue;
 			const by: string[] = [];
+			const bits = key.split(',').map(Number);
 			for (let i = 0; i < sorted.length; i++)
 				if ((bits[i >>> 5]! >>> (i & 31)) & 1) by.push(sorted[i]!);
 			sets.set(key, { roots: by.join('\n'), count: by.length });
@@ -180,6 +221,16 @@ export class ServerChunks {
 			if (name !== undefined) deps.set(clean, name);
 		}
 		this.#deps = deps;
+	}
+
+	static #quiet(code: string): boolean {
+		let at = 0;
+		for (;;) {
+			QUIET_RE.lastIndex = at;
+			if (!QUIET_RE.test(code) || QUIET_RE.lastIndex === at) break;
+			at = QUIET_RE.lastIndex;
+		}
+		return code.slice(at).trim() === '';
 	}
 
 	static #reached(
