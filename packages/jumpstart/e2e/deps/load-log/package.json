@@ -2,9 +2,10 @@
 	"name": "jumpstart-e2e-load-log",
 	"version": "0.0.0",
 	"private": true,
-	"description": "A dependency of jumpstart's plain fixture app, installed from a folder like any npm package, whose module body writes its name to a log when it runs: the twin check of when modules run.",
+	"description": "A dependency of jumpstart's plain fixture app, installed from a folder like any npm package, whose modules each write their name to a log when they run (core.js, which index.js imports, is also imported alone): the twin check of when modules run.",
 	"type": "module",
 	"exports": {
-		".": "./index.js"
+		".": "./index.js",
+		"./core": "./core.js"
 	}
 }
