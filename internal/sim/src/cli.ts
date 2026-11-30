@@ -956,7 +956,8 @@ async function guided(): Promise<void> {
 		};
 		pump();
 	});
-	pool.end();
+	const verdict = end_pool(pool, failed);
+	failed = verdict.failed;
 	const coverage = coverage_summary(covered);
 	const seconds = Math.round((wall() - started) / 100) / 10;
 	writeFileSync(
@@ -970,7 +971,11 @@ async function guided(): Promise<void> {
 				plan_leaks: leaks,
 				seconds,
 				kept: kept.length,
-				coverage
+				coverage,
+				reruns: pool.reruns,
+				idle_memory_deaths: pool.idle_memory_deaths,
+				retired: pool.retired,
+				findings: verdict.findings
 			},
 			null,
 			'\t'
@@ -1017,7 +1022,7 @@ async function shrink(file: string): Promise<void> {
 	const bad =
 		first.broken.find((b) => b.oracle !== 'known') ?? (KNOWN_TOO ? first.broken[0] : undefined);
 	if (bad === undefined) {
-		pool.end();
+		end_pool(pool, 0);
 		console.log(
 			`seed ${seed}: its ${plan.actions.length} actions find nothing new: nothing to shrink (\`--known\` shrinks a filed bug's)`
 		);
@@ -1036,7 +1041,7 @@ async function shrink(file: string): Promise<void> {
 	runs++;
 	const a = await ran(items);
 	const b = await ran(items, a.worker);
-	pool.end();
+	if (end_pool(pool, 0).failed > 0) process.exitCode = 1;
 	const diff = trace_difference(a.result.log, b.result.log);
 	const found = a.result.broken.find((k) => signature(k) === target);
 	if (found === undefined || diff !== '') {
@@ -1159,12 +1164,9 @@ async function main(): Promise<void> {
 				console.log(`  [${b.oracle}] ${b.detail.split('\n').join('\n    ')}`);
 		}
 	}
-	pool.end();
-	const verdict = batch_verdict(failed, pool);
+	const verdict = end_pool(pool, failed);
 	failed = verdict.failed;
 	const pool_findings = verdict.findings;
-	for (const f of pool_findings)
-		console.log(`FAIL [${f.oracle}] ${f.detail.split('\n').join('\n    ')}`);
 	const covered = new Coverage();
 	for (const r of results.filter((_, i) => !REPLAY || i % 2 === 0)) covered.add(r.coverage);
 	const coverage = coverage_summary(covered);
@@ -1252,6 +1254,16 @@ export function batch_verdict(
 	const memory = memory_finding(pool.reruns, pool.idle_memory_deaths);
 	const findings = [...pool.died_between, ...(memory === null ? [] : [memory])];
 	return { failed: seeds_failed + findings.length, findings };
+}
+
+/** Ends a mode's pool and says its findings (`batch_verdict`): every mode that runs seeds, so none
+ *  drops a worker dead between runs or workers dead of memory. */
+function end_pool(pool: Pool, seeds_failed: number): ReturnType<typeof batch_verdict> {
+	pool.end();
+	const verdict = batch_verdict(seeds_failed, pool);
+	for (const f of verdict.findings)
+		console.log(`FAIL [${f.oracle}] ${f.detail.split('\n').join('\n    ')}`);
+	return verdict;
 }
 
 const JOBS = Math.max(
@@ -1370,7 +1382,8 @@ export class Pool {
 
 	/** Hands queued jobs to free workers. A replay waits for another worker than its first run's
 	 *  (one is always busy or can be made, unless the pool has one). A job that needs a fresh worker
-	 *  gets a new one, in the room its dead worker left. */
+	 *  gets a new one, in the room its dead worker left, ahead of every other job waiting there: a
+	 *  used worker never takes it (test/pool.test.ts). */
 	#pump(): void {
 		next: while (this.#queue.length > 0) {
 			for (const w of this.#workers) {
@@ -1452,7 +1465,7 @@ export class Pool {
 					`[sim] seed ${now.job.seed}: its worker exited (${code ?? signal}) after ${w.ran.length} other runs; it runs again in a fresh worker`
 				);
 				this.reruns.push(now.job.seed);
-				this.#queue.unshift({ ...now.job, fresh: true });
+				this.#queue.push({ ...now.job, fresh: true });
 			} else now.job.resolve(crashed(w, now.job, death.detail));
 		}
 		this.#pump();

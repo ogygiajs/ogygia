@@ -376,18 +376,23 @@ export class World {
 			for (const key of Reflect.ownKeys(globalThis))
 				if (!globals.has(key)) delete (globalThis as Record<PropertyKey, unknown>)[key];
 		};
-		await w.deploy(o.builds[0]);
-		for (const peer of o.peers ?? []) {
-			const scratch = o.scratch ?? join(peer.build.output, '..', 'sim');
-			w.peers.set(
-				peer.origin,
-				await start_server(
-					`peer-${new URL(peer.origin).hostname}`,
-					peer.build,
+		try {
+			await w.deploy(o.builds[0]);
+			for (const peer of o.peers ?? []) {
+				const scratch = o.scratch ?? join(peer.build.output, '..', 'sim');
+				w.peers.set(
 					peer.origin,
-					scratch
-				)
-			);
+					await start_server(
+						`peer-${new URL(peer.origin).hostname}`,
+						peer.build,
+						peer.origin,
+						scratch
+					)
+				);
+			}
+		} catch (error) {
+			await w.end();
+			throw error;
 		}
 		return w;
 	}
