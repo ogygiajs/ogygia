@@ -1108,9 +1108,8 @@ test('a page with an element named after each of the restorer’s data globals: 
 	csr.content = 'true';
 	document.head.append(csr);
 	try {
-		await page(
-			'<demo-named-a> a </demo-named-a><demo-named-b> b </demo-named-b>',
-			(h) => plan('demo-named-a')(plan('demo-named-b', '', 'missing.sheet')(h))
+		await page('<demo-named-a> a </demo-named-a><demo-named-b> b </demo-named-b>', (h) =>
+			plan('demo-named-a')(plan('demo-named-b', '', 'missing.sheet')(h))
 		);
 		document.body.insertAdjacentHTML(
 			'beforeend',

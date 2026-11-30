@@ -2601,11 +2601,11 @@
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~f49396 > boot > report",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~650ccc > boot > report",
 			"reason": "browser only: one call of the restore report at boot, or once the realm's restorer is in"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~f49396 > hooks > answerParsed > then:0~12d5f6",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~650ccc > hooks > answerParsed > then:0~fb4610",
 			"reason": "browser only: one restore of an answer that waited for the realm's restorer; the restore itself is measured (packages/rewrite/bench/restore.bench.ts)"
 		},
 		{
@@ -2741,8 +2741,24 @@
 			"reason": "browser only: adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > watch > MutationObserver:0~19a5fb",
+			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:1~66e0d9 > MutationObserver:0~19a5fb",
 			"reason": "browser only: the class watch's callback over the DOM's mutation records (not recorded), linear in them"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~2b9b37",
+			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~3c379a",
+			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~9ea8b1",
+			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:1~9ea8b1",
+			"reason": "browser only: makes the page's restore log (an empty array) the first time a host is logged, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
@@ -6899,6 +6915,18 @@
 		{
 			"id": "packages/core/src/page-globals.ts > page_hook",
 			"reason": "browser only: one window read and one typeof check per hook call, constant work; proven in packages/core/test/browser/page-hook-named-element.test.ts"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > page_data",
+			"reason": "browser only: one own-property check and one window read per datum read, constant work; proven in packages/core/test/browser/page-data-named-element.test.ts"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > restore_log",
+			"reason": "browser only: one page_data read and one Array.isArray check, constant work; proven in packages/core/test/browser/page-data-named-element.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/beacon.ts > restores_part",
+			"reason": "browser only: the first 20 entries of the restorer's log, once per beacon visit record, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
