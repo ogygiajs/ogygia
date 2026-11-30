@@ -21,7 +21,9 @@
  * or replay. Fails on stale exemptions; with `--base`, lists the new functions no exemption names
  * (each needs a bench, a replayable unit test or an exemption, or the full gate fails on it).
  * Writes to --out (default .heisenbench/unmeasured): gate.md (also the job summary in CI), gate.json
- * (every function with its sources), and what each step produced. Exit 1 when the gate fails.
+ * (every function with its sources), and what each step produced. Exit 1 when the gate fails. It
+ * clears --out first only when it is new, empty or its own (it holds the gate's `.unmeasured-gate`
+ * mark); any other folder is refused, untouched.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -35,7 +37,7 @@ import {
 	writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { heisenbench_dir, bench_packages, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
@@ -59,10 +61,22 @@ const PRELOAD = fileURLToPath(new URL('./preload.ts', import.meta.url));
 const EXEMPT = fileURLToPath(new URL('../unmeasured.json', import.meta.url));
 const SOURCE_EXT = ['.ts', '.js', '.mts', '.mjs'];
 
+const MARK = '.unmeasured-gate';
 const out = resolve(REPO_ROOT, values.out ?? '.heisenbench/unmeasured');
+if (existsSync(out) && readdirSync(out).length > 0 && !existsSync(join(out, MARK))) {
+	console.error(
+		`[unmeasured] --out ${out} holds files the gate did not write (it has no ${MARK}), so the gate will not clear it: name a new or empty folder, or remove this one yourself`
+	);
+	process.exit(1);
+}
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
+writeFileSync(join(out, MARK), '');
 const log = (line: string) => console.log(`[unmeasured] ${line}`);
+const shown = (file: string): string => {
+	const rel = relative(REPO_ROOT, file);
+	return rel.startsWith('..') || isAbsolute(rel) ? file : rel;
+};
 
 const heisenbench = heisenbench_dir();
 link_heisenbench(heisenbench);
@@ -207,9 +221,7 @@ if (ids_only) {
 		parts.push(['', ...lines, ''].join('\n'));
 	}
 	writeFileSync(join(out, 'gate.md'), parts.join(''));
-	log(
-		`ids only: ${gone.length} stale exemption(s); see ${relative(REPO_ROOT, join(out, 'gate.md'))}`
-	);
+	log(`ids only: ${gone.length} stale exemption(s); see ${shown(join(out, 'gate.md'))}`);
 	process.exit(gone.length ? 1 : 0);
 }
 
