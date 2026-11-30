@@ -261,6 +261,15 @@ export class World {
 		return true;
 	}
 
+	/** The worlds whose handlers hear this process's uncaught throws: from making to ending. */
+	static readonly #live = new Set<World>();
+
+	/** Whether a world runs in this process: its handlers hear every uncaught throw as its run's
+	 *  finding (cli.ts `die_of`; test/world-running.node.test.ts). */
+	static running(): boolean {
+		return World.#live.size > 0;
+	}
+
 	/** Makes a world from `o` and starts its servers. */
 	static async make(o: WorldOptions): Promise<World> {
 		use_v8_modules();
@@ -326,6 +335,7 @@ export class World {
 				typeof stack === 'string' ? stack.split('\n').slice(0, 6).join('\n') : String(error)
 			);
 		};
+		World.#live.add(w);
 		process.on('unhandledRejection', uncaught);
 		process.on('uncaughtException', uncaught);
 		// (a page's console is its window's own: the host's is the servers')
@@ -358,6 +368,7 @@ export class World {
 			else process.env.OGYGIA_SECRET = host_secret;
 			process.off('unhandledRejection', uncaught);
 			process.off('uncaughtException', uncaught);
+			World.#live.delete(w);
 			console.warn = host_console.warn;
 			console.error = host_console.error;
 			globalThis.fetch = real_fetch;

@@ -43,7 +43,8 @@ import {
 	died_line,
 	idle_death,
 	OUT_OF_HEAP,
-	reruns_finding,
+	memory_death,
+	memory_finding,
 	Watchdog,
 	worker_death,
 	worker_full,
@@ -1159,12 +1160,11 @@ async function main(): Promise<void> {
 		}
 	}
 	pool.end();
-	const reruns = reruns_finding(pool.reruns);
-	const pool_findings = [...pool.died_between, ...(reruns === null ? [] : [reruns])];
-	for (const f of pool_findings) {
-		failed++;
+	const verdict = batch_verdict(failed, pool);
+	failed = verdict.failed;
+	const pool_findings = verdict.findings;
+	for (const f of pool_findings)
 		console.log(`FAIL [${f.oracle}] ${f.detail.split('\n').join('\n    ')}`);
-	}
 	const covered = new Coverage();
 	for (const r of results.filter((_, i) => !REPLAY || i % 2 === 0)) covered.add(r.coverage);
 	const coverage = coverage_summary(covered);
@@ -1179,8 +1179,10 @@ async function main(): Promise<void> {
 		known,
 		replay_checked: REPLAY,
 		replay_leaks: leaks.map((l) => l.seed),
-		/** Seeds run again in a fresh worker after theirs ran out of memory (`reruns_finding`). */
+		/** Seeds run again in a fresh worker after theirs ran out of memory (`memory_finding`). */
 		reruns: pool.reruns,
+		/** The last seed of each worker that died of memory between runs (`memory_finding`). */
+		idle_memory_deaths: pool.idle_memory_deaths,
 		/** Workers retired with their heap half full: a slow leak shows as this growing. */
 		retired: pool.retired,
 		loop_steps: steps,
@@ -1233,6 +1235,25 @@ async function main(): Promise<void> {
 	process.exitCode = failed || leaks.length ? 1 : 0;
 }
 
+/** What a batch's pool leaves for its verdict (`Pool`). */
+export interface PoolOutcome {
+	readonly died_between: readonly { seed: number; oracle: string; detail: string }[];
+	readonly reruns: readonly number[];
+	readonly idle_memory_deaths: readonly number[];
+}
+
+/** A batch's failures: its failed seeds (`seeds_failed`), and one more for each finding its pool
+ *  makes (a worker dead between runs; workers dead of memory past the limit), with those findings
+ *  (test/pool.test.ts). */
+export function batch_verdict(
+	seeds_failed: number,
+	pool: PoolOutcome
+): { failed: number; findings: Array<{ seed: number; oracle: string; detail: string }> } {
+	const memory = memory_finding(pool.reruns, pool.idle_memory_deaths);
+	const findings = [...pool.died_between, ...(memory === null ? [] : [memory])];
+	return { failed: seeds_failed + findings.length, findings };
+}
+
 const JOBS = Math.max(
 	1,
 	Number(arg('--jobs') ?? Math.min(RUNS * (REPLAY ? 2 : 1), availableParallelism() - 1))
@@ -1262,7 +1283,7 @@ export interface WorkerProcess {
 	send(job: { seed: number; steps: number; stop_at: number; plan?: Plan }): boolean;
 	kill(): boolean;
 	on(event: 'message', listener: (message: Done) => void): unknown;
-	once(event: 'exit', listener: (code: number | null, signal: string | null) => void): unknown;
+	once(event: 'close', listener: (code: number | null, signal: string | null) => void): unknown;
 	readonly stderr: { on(event: 'data', listener: (d: Buffer) => void): unknown } | null;
 }
 
@@ -1304,13 +1325,15 @@ export class Pool {
 	#made = 0;
 	readonly #size: number;
 	readonly #make: () => WorkerProcess;
-	/** The seeds run again in a fresh worker, in that order (`reruns_finding`). */
+	/** The seeds run again in a fresh worker, in that order (`memory_finding`). */
 	readonly reruns: number[] = [];
 	/** Workers retired by `worker_full`: each one is a worker whose heap filled up, so a leak too
 	 *  slow to kill one shows as this number growing. */
 	retired = 0;
 	/** Workers that died between runs: each a finding, at the last seed it ran (`idle_death`). */
 	readonly died_between: Array<{ seed: number; oracle: 'idle_crash'; detail: string }> = [];
+	/** The last seed of each worker that died of memory between runs (`memory_finding`). */
+	readonly idle_memory_deaths: number[] = [];
 
 	constructor(size: number, make: () => WorkerProcess = fork_worker) {
 		this.#size = size;
@@ -1341,7 +1364,7 @@ export class Pool {
 			w.said = (w.said + chunk).slice(-SAID_KEPT);
 		});
 		child.on('message', (message: Done) => this.#done(w, message));
-		child.once('exit', (code, signal) => this.#exited(w, code, signal));
+		child.once('close', (code, signal) => this.#exited(w, code, signal));
 		return w;
 	}
 
@@ -1398,15 +1421,19 @@ export class Pool {
 		this.#pump();
 	}
 
-	/** A worker's process ended. A retired one's was expected. One that ran out of memory running a
-	 *  seed after other runs gets the seed run again in a fresh worker (`worker_death`), said on
-	 *  stderr and counted in `reruns`; one that died between runs is a finding (`died_between`). */
+	/** A worker's process ended, its pipes closed (all it said and sent read first). A retired one's
+	 *  was expected. One that ran out of memory running a seed after other runs gets the seed run
+	 *  again in a fresh worker (`worker_death`), said on stderr and counted in `reruns`; one that
+	 *  died of memory between runs is counted in `idle_memory_deaths`; any other death between runs
+	 *  is a finding (`died_between`). */
 	#exited(w: Worker, code: number | null, signal: string | null): void {
 		const now = w.life.now;
 		if (now.kind === 'gone') return;
 		w.life.go('gone');
 		this.#workers.delete(w);
-		if (now.kind === 'idle')
+		if (now.kind === 'idle' && memory_death({ signal, out_of_heap: w.out_of_heap }))
+			this.idle_memory_deaths.push(w.ran.at(-1) ?? -1);
+		else if (now.kind === 'idle')
 			this.died_between.push({
 				seed: w.ran.at(-1) ?? -1,
 				oracle: 'idle_crash',
@@ -1472,12 +1499,16 @@ function crashed(
 	};
 }
 
-/** A throw nothing else hears (`others`: the other listeners for it) ends a worker: `end` gets one
- *  marked line that names it (`died_line`, which the pool's findings are named by). While a world
- *  runs, its own handlers hear every throw as the run's finding, and the worker goes on
- *  (test/pool.test.ts). */
-export function die_of(error: unknown, others: number, end: (line: string) => void): void {
-	if (others > 0) return;
+/** A throw while no world runs (`world_running`: `World.running`) ends a worker: `end` gets one
+ *  marked line that names it (`died_line`, which the pool's findings are named by), whatever other
+ *  listener a module keeps. While a world runs, its own handlers hear every throw as the run's
+ *  finding, and the worker goes on (test/pool.test.ts). */
+export function die_of(
+	error: unknown,
+	world_running: () => boolean,
+	end: (line: string) => void
+): void {
+	if (world_running()) return;
 	end(died_line(error));
 }
 
@@ -1487,10 +1518,14 @@ function worker(): void {
 	process.on('disconnect', () => process.exit(0));
 	for (const event of ['uncaughtException', 'unhandledRejection'] as const)
 		process.on(event, (error: unknown) =>
-			die_of(error, process.listenerCount(event) - 1, (line) => {
-				writeSync(2, `${line}\n`);
-				process.exit(1);
-			})
+			die_of(
+				error,
+				() => World.running(),
+				(line) => {
+					writeSync(2, `${line}\n`);
+					process.exit(1);
+				}
+			)
 		);
 	process.on('message', (job: { seed: number; steps: number; stop_at: number; plan?: Plan }) => {
 		// THE WATCHDOG (src/watchdog.ts): a run whose loop has run no task for HANG_MS of real time
