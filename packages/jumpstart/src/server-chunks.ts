@@ -92,7 +92,9 @@ export class ServerChunks {
 	 * that imports it before a shared one still runs it first. Null for every other module. The
 	 * names count up from the set with the most roots, padded so they sort as numbers: a module's
 	 * imports are loaded by at least its own roots, so a dependency's chunk is named, and built,
-	 * before the chunks of the modules that import it.
+	 * before the chunks of the modules that import it. A module such a dependency imports that is
+	 * not a dependency (a virtual module, app code) and that neither the server entry nor a region
+	 * claims goes the same way, so a route that imports it alone never runs the dependency.
 	 */
 	deps(id: string): string | null {
 		return this.#deps.get(clean_id(id)) ?? null;
@@ -120,11 +122,21 @@ export class ServerChunks {
 			for (const d of m.dynamicallyImportedIds ?? []) roots.add(d);
 		}
 		this.#regions.shape(graph, (id) => this.#dependency(clean_id(id)));
-		this.#eager = entry === null ? new Set() : ServerChunks.#closure(graph, entry);
+		const eager = entry === null ? new Set<string>() : ServerChunks.#closure(graph, [entry]);
+		this.#eager = eager;
+		const lazy = [...graph.keys()].filter((raw) => {
+			const clean = clean_id(raw);
+			return !eager.has(clean) && this.#dependency(clean);
+		});
+		const claimed = ServerChunks.#closure(
+			graph,
+			lazy,
+			(clean) => eager.has(clean) || this.#regions.member(clean)
+		);
 		const loaders = new Map<string, string[]>();
 		for (const root of [...roots].sort())
-			for (const clean of ServerChunks.#closure(graph, root))
-				if (!this.#eager.has(clean) && this.#dependency(clean)) {
+			for (const clean of ServerChunks.#closure(graph, [root]))
+				if (claimed.has(clean)) {
 					const by = loaders.get(clean);
 					if (by) by.push(root);
 					else loaders.set(clean, [root]);
@@ -143,14 +155,15 @@ export class ServerChunks {
 
 	static #closure(
 		graph: ReadonlyMap<string, { imports: readonly string[] }>,
-		root: string
+		seeds: readonly string[],
+		skip: (clean: string) => boolean = () => false
 	): Set<string> {
 		const seen = new Set<string>();
-		const stack = [root];
+		const stack = [...seeds];
 		while (stack.length > 0) {
 			const raw = stack.pop()!;
 			const clean = clean_id(raw);
-			if (seen.has(clean)) continue;
+			if (seen.has(clean) || skip(clean)) continue;
 			seen.add(clean);
 			for (const next of graph.get(raw)?.imports ?? []) stack.push(next);
 		}
