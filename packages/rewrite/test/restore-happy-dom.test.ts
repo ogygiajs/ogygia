@@ -36,7 +36,7 @@ test('a restore runs, and its roots wait, in a browser with no Object.hasOwn (Sa
 	const has_own = Object.hasOwn;
 	Reflect.deleteProperty(Object, 'hasOwn');
 	try {
-		const incoming = win.document.implementation.createHTMLDocument('');
+		const incoming = win.document.implementation.createHTMLDocument();
 		incoming.body.innerHTML = HOST;
 		expect(restore(incoming as unknown as Document)).toBe(1);
 		expect((win as unknown as { __og_waiting: unknown[] }).__og_waiting.length).toBe(1);
@@ -77,7 +77,7 @@ test('a list of waiting roots the window only inherits is not the restorer’s: 
 	const inherited: unknown[] = [];
 	proto.__og_waiting = inherited;
 	try {
-		const incoming = win.document.implementation.createHTMLDocument('');
+		const incoming = win.document.implementation.createHTMLDocument();
 		incoming.body.innerHTML = HOST;
 		expect(restore(incoming as unknown as Document)).toBe(1);
 		const w = win as unknown as Record<string, unknown>;
