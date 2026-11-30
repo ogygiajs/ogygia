@@ -134,17 +134,31 @@ function real_parent(at: string): string {
 }
 
 class RunsFolders {
-	static #opened: string | null = null;
+	static #opened: { runs: string; root: string | null } | null = null;
 
-	static home(): string | null {
-		const runs = cache_runs() ?? own_temp_runs(true);
-		if (runs !== null) RunsFolders.#opened = real_parent(runs);
+	static home(cache: string): string {
+		const cached = cache_runs();
+		const temp = cached === null ? own_temp_runs(true) : null;
+		const runs = cached ?? temp ?? path.join(cache, RUNS_DIR);
+		const root = temp === null ? null : path.dirname(temp);
+		RunsFolders.#opened = { runs: real_parent(runs), root };
 		return runs;
 	}
 
 	static trusts(runs: string): boolean {
 		const now = [cache_runs(), own_temp_runs(false)].filter((at) => at !== null);
-		return [...now.map(real_parent), RunsFolders.#opened].includes(runs);
+		return now.map(real_parent).includes(runs) || RunsFolders.#remembers(runs);
+	}
+
+	static #remembers(runs: string): boolean {
+		const opened = RunsFolders.#opened;
+		if (opened?.runs !== runs) return false;
+		try {
+			return opened.root === null || owned(opened.root);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a temporary folder that is gone or cannot be read is not this user's alone: no run in it is deleted
+		} catch {
+			return false;
+		}
 	}
 }
 
@@ -185,7 +199,7 @@ function remove_run({ minted, root }: OpenRun): void {
 }
 
 function new_run(cache: string, id: string): string {
-	const runs = RunsFolders.home() ?? path.join(cache, RUNS_DIR);
+	const runs = RunsFolders.home(cache);
 	remove_old_runs(runs);
 	const run = path.join(runs, id);
 	fs.mkdirSync(run, { recursive: true });

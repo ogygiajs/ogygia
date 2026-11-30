@@ -9181,6 +9181,10 @@
 			"reason": "build time, once per run opened: one folder made and checked, one real path; test/run-folder.test.ts runs it"
 		},
 		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static #remembers",
+			"reason": "build time, once per build's end: one path compared, at most one folder checked; test/run-folder.test.ts runs it"
+		},
+		{
 			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts",
 			"reason": "build time, once per build's end: two folders checked and resolved, three paths compared; test/run-folder.test.ts runs it"
 		},

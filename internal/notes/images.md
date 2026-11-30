@@ -170,12 +170,16 @@ the environment, which any process inherits, so the end trusts no folder by its 
 the run only if the path is absolute and normal, names a real folder (not a link) in a `runs`
 folder that is not named through a link, and that `runs` folder, its parent's links resolved, is
 one of: the image cache's now, this user's own temporary one (while it is this user's alone), or
-the one this process opened its last run in (in memory, never from the environment: a cache that
-moved after the run opened keeps it trusted). The trusted `runs` folder must not be a link, and
-the run must hold neither the working folder nor the app. The end deletes the run by the trusted
-folder's own path, never the path it was handed, so a link in that path cannot steer the delete;
-what is left is a swap of `runs` or the run for a link between the check and the delete, which
-only a user who can write in the image cache or in this user's own owner-only folder can make.
+the one this process opened its last run in (in memory, never from the environment, set anew at
+each run's opening: a cache that moved after the run opened keeps it trusted, and with no cache
+and a temporary folder that is not this user's alone, the run's own new temporary folder is
+trusted; when it is this user's own temporary one, it is trusted only while that folder is still
+this user's alone). The trusted `runs` folder must not be a link, and the run must hold neither
+the working folder nor the app. The end deletes the run by the trusted folder's own path, never
+the path it was handed, so a link in that path cannot steer the delete; what is left is a swap of
+`runs` or the run for a link between the check and the delete, which anyone who can write in the
+trusted `runs` folder or rename a folder above it can make, as can anyone who can write in a
+temporary folder (`TMPDIR`) that is world-writable without the sticky bit.
 Any other is kept, said (`image_run_kept`), and the build goes on; a delete that fails is said
 the same way: a cleanup fails no build, and the build's own error, if any, stays the one thrown. A
 run left behind is swept a day later by the next build; a live server's tidy of the shared folder
