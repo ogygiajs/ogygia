@@ -2601,16 +2601,24 @@
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~d6eb93 > boot > report",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > boot > report",
 			"reason": "browser only: one call of the restore report at boot, or once the realm's restorer is in"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~d6eb93 > hooks > answerParsed > then:0~fb4610",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > hooks > answerParsed > then:0~fb4610",
 			"reason": "browser only: one restore of an answer that waited for the realm's restorer; the restore itself is measured (packages/rewrite/bench/restore.bench.ts)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~d6eb93 > hooks > answerParsed > pageData:1~a699ae",
-			"reason": "a shape check (instanceof Promise), constant work; test/restore-happy-dom.test.ts › \"an answer parsed while happy-dom holds a page element named __og_restore_ready …\" runs it"
+			"id": "packages/core/src/page-globals.ts > restore_ready",
+			"reason": "one page_data read with a thenable check, constant work, once per answer or page built while the page has no restorer yet; proven in packages/core/test/page-data-inherited.test.ts and packages/rewrite/test/browser/client-restorer.test.ts"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > restore_ready > page_data:1~853e51",
+			"reason": "a shape check (a thenable), constant work; packages/core/test/page-data-own-element.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > adopt > data:2~9ea8b1",
+			"reason": "off the restorer bench's path (its restores hand their records to adopt, which reads no list): makes the list of waiting roots on an adopt before any root waited, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > keep_pristine",
@@ -2714,103 +2722,59 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > describe",
-			"reason": "browser only, on a found difference: names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
+			"reason": "off the restorer bench's path (its page restores clean): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > differ",
-			"reason": "browser only: compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its page restores clean): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm",
-			"reason": "browser only: one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
+			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~543c6f",
-			"reason": "browser only: one style declaration trimmed for the compare, constant work"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > drop_marks",
-			"reason": "browser only: removes the plan's five attributes from one host, constant work; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
-			"reason": "browser only: drops one key's og-c markers from a host's elements, linear in the marked elements; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path: only for a host that refuses a shadow root, drops one key's og-c markers from its elements, linear in the marked elements; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unsafe_attr",
-			"reason": "browser only: one attribute's handler and script-URL check (is_script_url, benched in packages/core/bench/markup.bench.ts), constant work; test/browser/script-url.test.ts runs it"
+			"reason": "off the restorer bench's path (its hosts carry no attribute diff): one attribute's handler and script-URL check (is_script_url, benched in packages/core/bench/markup.bench.ts), constant work; test/browser/script-url.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > watch",
-			"reason": "browser only: adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (a Kit-hydrated page only, csr = true): adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~66e0d9 > MutationObserver:0~19a5fb",
-			"reason": "browser only: the class watch's callback over the DOM's mutation records (not recorded), linear in them"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~2b9b37",
-			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~3c379a",
-			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
+			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
-			"reason": "browser only: makes one of the page's restorer data (an empty Map, WeakSet or array) the first time it is read, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~c28d1f",
-			"reason": "a shape check (instanceof WeakSet), constant work; test/restore-happy-dom.test.ts › \"a page element named after each of the restorer’s data globals …\" runs it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:1~def3ea",
-			"reason": "a shape check (instanceof Map), constant work; test/restore-happy-dom.test.ts › \"a page element named after each of the restorer’s data globals …\" runs it"
+			"reason": "off the restorer bench's path (it restores the page itself, so no root waits): makes the list of waiting roots the first time a root restored out of the page is recorded, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/ownership.ts > rendered > page_data:1~c28d1f",
 			"reason": "a shape check (instanceof WeakSet), constant work; test/page-data-own-element.test.ts › \"the nodes the render placed are recorded and found …\" runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:2~9ea8b1",
-			"reason": "browser only: makes the page's restore log (an empty array) the first time a host is logged, constant work; test/browser/handoff.test.ts › \"a page with an element named after each of the restorer’s data globals …\" runs it"
-		},
-		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
-			"reason": "browser only: whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > filter:0~dc9d35",
-			"reason": "browser only: whether one node under a host is one of Svelte's children (a Set lookup), constant work; the restorer's browser tests run it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots",
-			"reason": "browser only: makes the restorer's four closures for one page and sets __og_carry once, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > adopt",
-			"reason": "browser only: applies root records (sheets adopted, observer records judged, ogygia:restored dispatched), linear in the roots and their pending records; test/browser/handoff.test.ts runs it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > arm",
-			"reason": "browser only: one MutationObserver per replace root (not recorded), linear in the root's children; test/browser/handoff.test.ts runs it"
+			"reason": "off the restorer bench's path (its page restores clean): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > arm > take",
-			"reason": "browser only: an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
+			"reason": "off the restorer bench's path (no component writes into a root there): an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry",
-			"reason": "browser only: the morph's copy of a waiting root (a declarative root, each child copied by core's clone, the record moved), linear in the root's children; test/browser/handoff.test.ts runs it"
+			"reason": "off the restorer bench's path (no morph there): the morph's copy of a waiting root (a declarative root, each child copied by core's clone, the record moved), linear in the root's children; test/browser/handoff.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry > flatMap:0~992beb",
-			"reason": "browser only: one replace node mapped to its copy (a Map lookup), constant work"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > declarative",
-			"reason": "browser only: an empty declarative root for one host, made in an inert document (moved from restore_with), linear in the host's attributes and children; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (no morph there): one replace node mapped to its copy (a Map lookup), constant work"
 		},
 		{
 			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
