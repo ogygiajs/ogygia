@@ -682,9 +682,11 @@ export class Network {
 		const opened = loop.now;
 		let last = loop.now;
 		let piece = 0;
-		const send = (label: string, deliver: () => void): void => {
+		const send = (label: string, deliver: () => void, now = false): void => {
 			const quiet = piece === 1 ? midway : 0;
-			const at = Math.max(last, loop.now + (piece === 0 ? 0 : this.#latency(fate, pace)) + quiet);
+			const at = now
+				? loop.now
+				: Math.max(last, loop.now + (piece === 0 ? 0 : this.#latency(fate, pace)) + quiet);
 			// (a body still coming LIVE_AFTER_MS after its head, each piece soon after the one before,
 			// is a live answer: it never ends, and rest does not wait on it. A stalled body's quiet
 			// piece is written with its head, so it is never one)
@@ -706,11 +708,15 @@ export class Network {
 		const stop = (why: string, offline = false): void => {
 			if (offline) ex.lost = true;
 			else ex.cut = true;
-			send('cut', () => {
-				to.error(new TypeError(`network error: ${why}`));
-				end();
-				done(false);
-			});
+			send(
+				'cut',
+				() => {
+					to.error(new TypeError(`network error: ${why}`));
+					end();
+					done(false);
+				},
+				offline
+			);
 			hang_up();
 			void source.cancel().catch(() => {});
 		};
