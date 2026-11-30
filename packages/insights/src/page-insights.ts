@@ -336,6 +336,8 @@ export interface PageInput {
  *  an `og-handoff` value the restorer does not know (`handoff`). */
 export type RestoreEvent = RestoreLogEntry;
 
+const TOUCHED_MARKUP: ReadonlySet<RestoreEvent['kind']> = new Set(['late', 'mismatch', 'invalid']);
+
 export interface PreloadMiss {
 	url: string;
 	/** what the preload fetched as (font, fetch, script, css, img…) */
@@ -979,7 +981,7 @@ export function analyze_page(
 	// WHO CHANGED IT: a script that edited the island before it woke (the runtime put the server
 	// markup back: `healed`), or a server transform the restorer reported. Neither seen: nothing
 	// touched the markup — the component itself drew another tree in the browser
-	const touched_page = !!page.restore_events?.length;
+	const touched_page = !!page.restore_events?.some((e) => TOUCHED_MARKUP.has(e.kind));
 	// THE SAME MARKUP CAME BACK: what it drew in the browser, comments aside, is what it threw away
 	// (the beacon compared them) — its code drew no other tree, so no line of it is to blame: only
 	// Svelte's hidden block markers disagreed. A kept island's host once did exactly this
