@@ -109,7 +109,7 @@ A restored element names the sheets for its root by key in `og-shadow`, whatever
 { key: 'print', css, scope: 'page', attrs: { media: 'print' } }
 ```
 
-A shadow root that names the sheet adopts its CSS, and its `media` with it: a print sheet does not paint on screen there either. The other attributes are on the tag only. A name must be a plain attribute name, and never an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, `xmlns` or `xmlns:…`, or `shadowroot…`. A render that asks for one fails like any invalid result (`rewrite_element_failed`).
+A shadow root that names the sheet adopts its CSS, and its `media` with it: a print sheet does not paint on screen there either. The other attributes are on the tag only. A name must be a plain attribute name, and never an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, a name that starts with `xmlns`, or `shadowroot…`. A render that asks for one fails like any invalid result (`rewrite_element_failed`).
 
 A `nonce` in `attrs` is the nonce of the request that rendered the sheet. That only matches the page's policy for a document response's own sheets. A region answer or an incoming page is another request: its sheets go into the page's head, where the page's policy checks them against the page's nonce, so a nonce-based `style-src` blocks them. Don't rely on a sheet nonce outside the document response.
 
@@ -128,7 +128,7 @@ It runs before anything reads the markup: inline, right after the chunk that has
 
 A tag the HTML parser would restructure where your render made it (an `<a>` in the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
 
-When the element is not defined yet, its root is a declarative one, so a later `attachShadow()` by the component gets it back emptied. Code that hooked `attachShadow` to see restored roots sees none: listen for `ogygia:restored` instead.
+When the element is not defined yet, its root is a declarative one, so a later `attachShadow()` by the component gets it back emptied. A region answer's or an incoming page's elements always get one (in browsers that can make one), even when their component is defined already: the runtime inserts a copy of each, made before it goes in. Code that hooked `attachShadow` to see restored roots sees none: listen for `ogygia:restored` instead.
 
 ## Handing the root to the component
 
@@ -141,7 +141,7 @@ Most component libraries look for a root before they make one (`this.shadowRoot 
 <my-card og-h="0" og-shadow="my-card.shadow" og-handoff="replace">…</my-card>
 ```
 
-What counts as the component's write: a node added to the root while the element is defined, as seen when the observer's callback runs. Nodes an `ogygia:restored` listener adds never count. Nodes another script adds before the element is defined, in the same task as its `customElements.define()`, do count, so they can start the handoff before the component renders. An element that was upgraded before the restore reached it keeps its own root and ignores `og-handoff`. Any other value, an empty one too, is `adopt`, said once per element name and value, `restore_handoff_unknown`.
+What counts as the component's write: a node added to the root while the element is defined, as seen when the observer's callback runs. The root is watched from the moment it holds your tree, before a region answer or an incoming page goes in, so a component that is defined already and renders as its element goes in counts too: its root holds its render alone by the time `ogygia:restored` fires. Nodes an `ogygia:restored` listener adds never count, with one limit: when a listener defines the element (or makes its component render), the nodes added during that event count as the component's write, the listener's own nodes too, because the two cannot be told apart. Nodes another script adds before the element is defined, in the same task as its `customElements.define()`, do count, so they can start the handoff before the component renders. An element that was upgraded before the restore reached it keeps its own root and ignores `og-handoff`. Any other value, an empty one too, is `adopt`, said once per element name and value, `restore_handoff_unknown`.
 
 ## The `ogygia:restored` event
 
@@ -153,9 +153,9 @@ document.addEventListener('ogygia:restored', (e) => {
 });
 ```
 
-It bubbles and is composed, so the document hears it from an element inside a shadow root too. When it fires, `root` holds the server's tree and its sheets, the element's light DOM is Svelte's again, and its attributes are Svelte's (plus `og-keep`). `host` is the element's restore key. An element upgraded before the restore reached it, or one that cannot have a root, gets none.
+It bubbles and is composed, so the document hears it from an element inside a shadow root too. When it fires, `root` holds the server's tree and its sheets, the element's light DOM is Svelte's again, and its attributes are Svelte's (plus `og-keep`, and on a custom element the class tokens your render added). `host` is the element's restore key. An element upgraded before the restore reached it, or one that cannot have a root, gets none.
 
-For a region answer or an incoming page, restored before it goes in, the event fires once the element is in the page. When the element is already defined (the usual case after the page loads), going in upgrades it first: the event then comes after its component ran, and after its constructor saw the root.
+For a region answer or an incoming page, restored before it goes in, the event fires once the element is in the page. When the element is already defined (the usual case after the page loads), going in upgrades it first: the event then comes after its component ran, and after its constructor saw the root (with `replace`, after its first write handed off). An element that does not go into the page within about 30 s never hears it.
 
 The document's own elements are restored while the page parses, before any module script runs, and the event is not replayed. To hear it for them, register the listener in a classic script in `<head>`, for example with `script()`:
 
@@ -214,7 +214,7 @@ it('restores the light DOM exactly', async () => {
 });
 ```
 
-`.check(html, { kind, csr })` runs the whole round trip: mark, your render, settle, then (with a DOM, as in vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `failed` lists each element whose render failed. Without a DOM, `dom` is `null` and `mismatches` is empty.
+`.check(html, { kind, csr })` runs the whole round trip: mark, your render, settle, then (with a DOM, as in vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. It restores into a document of its own and leaves nothing in the page running the test: no sheets in its head, no logged restore warnings. `failed` lists each element whose render failed. Without a DOM, `dom` is `null` and `mismatches` is empty.
 
 ## The dev check
 

@@ -69,19 +69,19 @@ How the restored root is handed to the component:
 - `adopt` (the default): the server's tree stays for the component to hydrate or keep.
 - `replace`: the server's tree is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render that are still directly in the root (a component that wraps or moves them keeps them). That runs in the mutation observer's microtask after the write, so before paint. The sheets stay. Use it for a library that renders into the root it finds (`this.shadowRoot ?? this.attachShadow()`) next to whatever is there.
 
-A write counts when it adds a node to the root while the element is defined, as seen when the observer's callback runs. Nodes an `ogygia:restored` listener adds never count; nodes another script adds before the element's `customElements.define()` in the same task do. Any other value, an empty one too, is `adopt`, said once per element name and value as `restore_handoff_unknown`.
+A write counts when it adds a node to the root while the element is defined, as seen when the observer's callback runs. The root is watched from the moment it holds your tree, before a region answer or an incoming page goes in, so an element already defined that renders as it goes in hands off before `ogygia:restored`. Nodes an `ogygia:restored` listener adds never count, except while a listener defines the element (or makes it render): then everything added during that event counts, the listener's own nodes too. Nodes another script adds before the element's `customElements.define()` in the same task do count. Any other value, an empty one too, is `adopt`, said once per element name and value as `restore_handoff_unknown`.
 
 ### `ogygia:restored`
 
-Each restored element hears `ogygia:restored` once the whole restore is done (bubbles, composed, `detail: { host, root }`). The root holds the server's tree and its sheets; the element's light DOM and attributes are Svelte's again.
+Each restored element hears `ogygia:restored` once the whole restore is done (bubbles, composed, `detail: { host, root }`). The root holds the server's tree and its sheets; the element's light DOM is Svelte's again, and its attributes are Svelte's plus `og-keep` (and, on a custom element, the class tokens your render added).
 
-- A region answer's or an incoming page's elements hear it once they are in the page. An element already defined is upgraded as it goes in, so its component has run by then.
+- A region answer's or an incoming page's elements hear it once they are in the page (one not in it within about 30 s never does). An element already defined is upgraded as it goes in, so its component has run by then (with `replace`, its first write has handed off).
 - The document's own elements are restored while the page parses, before module scripts, and the event is not replayed: register the listener in a classic script in `<head>` (`ogygia.script(() => document.addEventListener('ogygia:restored', …))`).
-- A root restored onto an element that is not defined yet is declarative, so listen for this event rather than hooking `attachShadow`.
+- A root restored onto an element that is not defined yet is declarative, and so is every root of a region answer's or an incoming page's elements (the runtime inserts copies, made before they go in), so a component that always calls `attachShadow()` gets it back emptied. Listen for this event rather than hooking `attachShadow`.
 
 ### Sheets
 
-`sheets` are `{ key, css, scope, attrs? }`, each key sent once per response. `scope: 'page'` is a `<style>` the document applies, `scope: 'shadow'` a `<template>` it does not; `og-shadow` may name either. `attrs` are written on the tag (a `media`, a library's marker), values escaped; handler, `og-`, `data-ogygia-`, `xmlns` and structural names are refused. A shadow root that adopts the sheet keeps its `media`. A `nonce` there is the rendering request's: it fits a document response's own sheets, not a region answer's or an incoming page's, which go into the page's head under the page's nonce.
+`sheets` are `{ key, css, scope, attrs? }`, each key sent once per response. `scope: 'page'` is a `<style>` the document applies, `scope: 'shadow'` a `<template>` it does not; `og-shadow` may name either. `attrs` are written on the tag (a `media`, a library's marker), values escaped; a name that is not plain, an `on…` handler, ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, a name that starts with `xmlns`, and `shadowroot…` are refused (the element fails, `rewrite_element_failed`). A shadow root that adopts the sheet keeps its `media`. A `nonce` there is the rendering request's: it fits a document response's own sheets, not a region answer's or an incoming page's, which go into the page's head under the page's nonce.
 
 ## Testing
 
@@ -91,6 +91,6 @@ expect(r.failed).toEqual([]);
 expect(r.mismatches).toEqual([]);
 ```
 
-`.check(html, { kind, csr })` runs the round trip: mark, your render, settle, then (with a DOM) restore and compare each restored element with Svelte's original.
+`.check(html, { kind, csr })` runs the round trip: mark, your render, settle, then (with a DOM) restore and compare each restored element with Svelte's original. It restores into a document of its own and leaves nothing in the page running the test.
 
 Docs: [Server transforms](https://ogygiajs.dev/docs/app/server-transforms).
