@@ -900,6 +900,32 @@ test('a navigation called off while it waits for the page’s restorer swaps not
 	}
 });
 
+test('a page built while the page loads its restorer waits for it and comes out restored, though another script swapped window.Promise after the restorer’s promise was written', async () => {
+	const page = globalThis as PageGlobals;
+	const native = globalThis.Promise;
+	let release!: () => void;
+	page.__og_restore_ready = new Promise<void>((r) => (release = r));
+	globalThis.Promise = class Swapped<T> extends native<T> {} as PromiseConstructor;
+	pages['/rn-restorer-swapped'] = { body: '<p id="rn-swapped">swapped</p>' };
+	const restored: (Element | null)[] = [];
+	try {
+		const nav = r.navigate(new URL('/rn-restorer-swapped', location.href));
+		await expect.poll(() => fetched.includes('/rn-restorer-swapped')).toBe(true);
+		page.__og_restore = (root) => {
+			restored.push((root as Document).getElementById?.('rn-swapped') ?? null);
+			return 0;
+		};
+		release();
+		await nav;
+		expect(restored.length).toBe(1);
+		expect(restored[0]).not.toBe(null);
+	} finally {
+		globalThis.Promise = native;
+		delete page.__og_restore_ready;
+		delete page.__og_restore;
+	}
+});
+
 test("a page's marked side channel in the head is that page's, after a page that carried the same text", async () => {
 	const { kit_env } = await import('../../src/runtime/kit-env.ts');
 	const src = `${location.origin}/_app/og-runtime-env.js`;

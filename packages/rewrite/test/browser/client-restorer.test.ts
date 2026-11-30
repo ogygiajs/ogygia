@@ -49,6 +49,22 @@ test('a page with no restorer of its own loads the realm’s after the boot, and
 	expect(next.querySelector('demo-card')!.shadowRoot).not.toBeNull();
 });
 
+test('an answer parsed before the realm’s restorer is in waits for it and comes out restored, though another script swapped window.Promise after the boot', async () => {
+	delete w.__og_restore;
+	const native = globalThis.Promise;
+	client.boot!({ kitPage: false });
+	globalThis.Promise = class Swapped<T> extends native<T> {} as PromiseConstructor;
+	try {
+		const frag = await answer();
+		const wait = client.hooks!.answerParsed!({ fragment: frag });
+		expect(typeof (wait as PromiseLike<void> | undefined)?.then).toBe('function');
+		await wait;
+		expect(frag.querySelector('demo-card')!.shadowRoot).not.toBeNull();
+	} finally {
+		globalThis.Promise = native;
+	}
+});
+
 test('a page whose document carried the restorer uses that one and loads none', async () => {
 	let runs = 0;
 	w.__og_restore = (root, lite) => (runs++, restore(root as Element, lite));
