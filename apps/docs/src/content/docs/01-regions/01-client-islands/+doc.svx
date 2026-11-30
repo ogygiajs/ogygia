@@ -65,7 +65,7 @@ In the example, the menu wakes at once, the comments when they scroll into view,
 
 Props work as they do on any component, with one difference: the server serializes them into the page, and the browser reads them back when the island wakes. So a prop has to be data:
 
-- **Crosses:** strings, numbers, booleans, `null`, plain objects and arrays, `Date`, `Map`, `Set`, `BigInt`, and nested mixes of these.
+- **Crosses:** anything [devalue](https://github.com/sveltejs/devalue) serializes: strings, numbers, booleans, `null`, `undefined`, plain objects and arrays, `Date`, `Map`, `Set`, `BigInt`, `URL`, `RegExp`, typed arrays, and repeated or circular references.
 - **Crosses live:** an instance of a class that declares a wire codec. Every island that gets it shares one live object. See [Sharing state](/docs/data-state/state-context#sharing-state).
 - **Crosses as a region:** children and snippets. Plain children freeze to HTML, and a named `{#snippet}` hydrates inside the island. See [Snippets](/docs/regions/snippets).
 - **Doesn't cross:** functions (an `onSave` callback) and promises. Do the work inside the island, or call a [remote function](/docs/data-state/remote-functions). The build or the server stops with [`prop_not_serializable`](/e/prop_not_serializable) or [`function_prop_cannot_cross`](/e/function_prop_cannot_cross).
@@ -103,6 +103,8 @@ When you mark an import, ogygia replaces the **binding itself** with an island w
 
 A marked import used a thousand times on a page makes **one** wrapper module and **one** client chunk. Each placement still gets its own region and its own props. The three demos below are one marked import placed three times; each hydrates into its own state.
 
+In the example, the page keeps `Chart` and `Table` in a `views` object and picks one from the load's data, and each pick is still an island that wakes when visible.
+
 <div class="doc-demo-row">
   <div class="doc-demo"><LoadLive /></div>
   <div class="doc-demo"><LoadLive /></div>
@@ -139,13 +141,14 @@ A component library can ship marked components of its own. [Packaging](/docs/ref
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import { Header, Footer } from '@acme/ui' with { wake: 'load' };
+  import { Header, Footer, Ticker } from '@acme/ui' with { wake: 'load' };
   import { Ticker as SlowTicker } from '@acme/ui' with { wake: 'idle' };
   import { formatDate } from '@acme/ui';
   let { children } = $props();
 </script>
 
 <Header />
+<Ticker />
 {@render children()}
 <SlowTicker />
 <Footer updated={formatDate(new Date())} />

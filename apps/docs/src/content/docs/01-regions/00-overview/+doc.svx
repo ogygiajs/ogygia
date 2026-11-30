@@ -34,20 +34,22 @@ Three import attributes set a region's behavior. Each answers one question:
 | `wake`    | Does it ship JavaScript, and when does it run? | `'load'` · `'idle'` · `'visible'` · `'interaction'` · a media query · `'none'` (never: a lake)                                                                                                        |
 | `fetch`   | When does a deferred region's HTML arrive?     | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · a media query                                                                                                                         |
 
-`wake` and `fetch` share one set of timing words, explained in [Timing and nesting](/docs/regions/timing-nesting). A deferred region has no JavaScript of its own, so it takes `fetch`, never `wake`. Writing both fails the build, and so does `fetch` without `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). `render: 'static'` on its own marks nothing and fails the build too: it's what you get when you leave `render` out.
+`wake` and `fetch` share one set of timing words, explained in [Timing and nesting](/docs/regions/timing-nesting). A deferred region has no JavaScript of its own, so it takes `fetch`, never `wake`. Writing both fails the build ([`hole_wake_removed`](/e/hole_wake_removed)), and so does `fetch` without `render: 'deferred'` ([`region_import_invalid`](/e/region_import_invalid)). `render: 'static'` on its own marks nothing and fails the build too: it's what you get when you leave `render` out.
 
 `render: 'live'` goes on a lake inside an island, so it belongs in the island's own file. With `render: 'live'`, `wake` is when the lake refetches its HTML; it ships no JavaScript. [Lakes](/docs/regions/lakes#live) shows it.
 
-In the example, the page places a chart that wakes when it scrolls into view and an unread count the server fills when the browser is idle. `Sidebar` is an island, and inside it `Ticker` is a live lake and `Prose` a plain one.
+In the example, the page places a chart that wakes when it scrolls into view and an unread count the server fills when the browser is idle. `Sidebar` is an island that wakes at once, and inside it `Ticker` is a live lake and `Prose` a plain one.
 
 ```svelte title=src/routes/+page.svelte
 <script>
   import Chart from '$lib/Chart.svelte' with { wake: 'visible' };
   import Unread from '$lib/Unread.svelte' with { render: 'deferred', fetch: 'idle' };
+  import Sidebar from '$lib/Sidebar.svelte' with { wake: 'load' };
 </script>
 
 <Chart />
 <Unread />
+<Sidebar />
 ```
 
 ```svelte title=src/lib/Sidebar.svelte

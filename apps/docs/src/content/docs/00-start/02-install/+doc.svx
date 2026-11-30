@@ -98,12 +98,12 @@ export const handle = sequence(auth, ogygia.handle({ endpoint: '/_server/api/__o
 
 A [held region](/docs/regions/held-regions) can travel from a remote function or a server load to the browser. Kit sends values of custom types from the server to the browser through the `transport` hook in `src/hooks.ts` (the universal hooks file, not the server one). Add ogygia's codecs (the code that turns a region into text and back) to it.
 
-An app that never sends a region to the browser this way doesn't need it. Adding it anyway is safe, because the build only includes the codecs your app uses.
+An app that never sends a region to the browser this way doesn't need it. Adding it anyway is safe, because the build only includes the codecs your app uses. If you already have a `transport` of your own, spread ogygia's into it: `{ ...ogygia.transport, ...yours }`.
 
 ```ts title=src/hooks.ts
 import * as ogygia from 'ogygia';
 
-export const transport = { ...ogygia.transport };
+export const transport = ogygia.transport;
 ```
 
 ## Add the types

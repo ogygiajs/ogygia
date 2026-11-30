@@ -10,7 +10,7 @@ related:
 
 Sometimes the server, not the page, knows which component should appear. A search returns a result card or an empty state. A feed mixes several item types. A CMS decides which blocks make up a page. A [server island](/docs/regions/server-islands) can't help here, because it fills a fixed hole with a fixed component.
 
-A **held region** lets the server choose. `region(Component, props)` packs a component and its props into a value. You can return that value from a load or a remote function, put it in an array, pass it around, and render it with `<Region of={value} />`. The props are type-checked against the component, and the page that renders it never imports the component, so its code isn't in the page's bundle.
+A **held region** lets the server choose. `region(Component, props)` packs a component and its props into a value. You can return that value from a load or a remote function, put it in an array, pass it around, and render it with `<Region of={value} />`. The props are type-checked against the component. When the region comes from a load or a remote function, the page that renders it never imports the component, so its code isn't in the page's bundle.
 
 ```svelte title=src/routes/+page.svelte
 <script>
@@ -30,12 +30,12 @@ A region made and rendered in the same server pass, like this one, renders inlin
 
 How you import the component decides what the region can do once it leaves the server:
 
-| Import                                                         | What the region is                                                                                                                                   |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import Card from './Card.svelte'`                             | HTML only. It can travel when it's awaited, as its rendered HTML.                                                                                    |
-| `import Card from './Card.svelte' with { region: 'raw' }`      | HTML only, with a signed address, so the browser can also fetch it later. No schedule unless the `region()` call gives one.                          |
-| `import Card from './Card.svelte' with { wake: 'load' }`       | Interactive. It travels with a signed address and hydrates on that schedule.                                                                         |
-| `import Card from './Card.svelte' with { render: 'deferred' }` | A server island, in `.ts` modules only. Where it's placed, it shows its fallback and fetches its HTML on its `fetch` schedule (`'load'` by default). |
+| Import                                                         | What the region is                                                                                                                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `import Card from './Card.svelte'`                             | HTML only. It can travel when it's awaited, as its rendered HTML.                                                                                                                    |
+| `import Card from './Card.svelte' with { region: 'raw' }`      | HTML only, with a signed address, so the browser can also fetch it later. No schedule unless the `region()` call gives one.                                                          |
+| `import Card from './Card.svelte' with { wake: 'load' }`       | Interactive. It travels with a signed address and hydrates on that schedule.                                                                                                         |
+| `import Card from './Card.svelte' with { render: 'deferred' }` | In a `.ts` module, a server island you can place or hand to `region()`. Where it's placed, it shows its fallback and fetches its HTML on its `fetch` schedule (`'load'` by default). |
 
 A plain import is enough when the region is returned straight from a remote function, because the return awaits it. When a plain-import region ends up somewhere that isn't awaited (inside an array, say), nothing can fetch it, and it fails with [`held_region_plain_import`](/e/held_region_plain_import). Mark the import `region: 'raw'` or `wake` to fix that.
 
@@ -319,7 +319,7 @@ export const GET: RequestHandler = async ({ url }) => {
 - **Do** use a held region when the server decides _which_ component to show, and a [server island](/docs/regions/server-islands) when the component is fixed.
 - **Do** import result components `region: 'raw'` when they never need interaction. They ship no JavaScript.
 - **Do** pass the promise to `of` and use `placeholder`.
-- **Don't** import the result components in the page. The server sends them.
+- **Don't** import the result components in a page that gets its regions from a load or a remote. The server sends them.
 
 <style>
   .doc-demo {

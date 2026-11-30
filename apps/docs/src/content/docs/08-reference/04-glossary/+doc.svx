@@ -29,7 +29,7 @@ This page collects the vocabulary used across the docs, so if a word is unfamili
 ## Mechanics
 
 - **Region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs: a client island, a server island, a lake or a held region. In the page, the runtime finds each one by its `<ogygia-region>` element. See [Regions](/docs/regions/overview).
-- **Runtime**: the script that boots on a Page and wakes regions on schedule. Its boot chunk is about 21 KB brotli-compressed with the SPA router off, and about 26 KB with the router on (the default), measured by `pnpm bundle-size`.
+- **Runtime**: the script that boots on a Page and wakes regions on schedule. Its boot chunk is 20.1 KB brotli-compressed with the SPA router off (the `Static content` profile of `pnpm bundle-size`), and 25.4 KB with the router on, the default (the `SPA router` profile).
 - **Portable binding**: a marked import whose _binding_ is the island, so you can pass it around like a component. See [Client islands](/docs/regions/client-islands).
 - **Nearest-boundary rule**: nesting is decided by the closest marked parent. See [Timing & nesting](/docs/regions/timing-nesting).
 - **Dedupe**: the same component with the same strategy produces one client chunk, however many times it is used.

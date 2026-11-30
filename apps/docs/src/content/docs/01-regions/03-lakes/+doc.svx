@@ -82,7 +82,7 @@ A plain lake keeps the HTML it was rendered with. When the island around it hide
 
 A **live** lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/guide)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
 
-In the example, `Sidebar` is an island, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
+In the example, `Sidebar` is an island the page places with `wake: 'load'`, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
 
 Tune a live lake in a [preset](/docs/reference/api#ogygiavite-presets):
 
@@ -119,6 +119,14 @@ export default defineConfig({
 
 <button onclick={() => (open = !open)}>Prices</button>
 {#if open}<Prices />{/if}
+```
+
+```svelte title=src/routes/+page.svelte
+<script>
+  import Sidebar from '$lib/Sidebar.svelte' with { wake: 'load' };
+</script>
+
+<Sidebar />
 ```
 
 ## Use a lake for site chrome on a Kit page {#on-a-kit-page}

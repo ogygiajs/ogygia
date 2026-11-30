@@ -59,6 +59,8 @@ A `command` that returns a held region sends the re-rendered HTML in its own res
 
 In the example, `badge` and `bump` both return `region(Badge, {})`. `BadgePanel` is an island, because its button runs in the browser. It places the query's region and calls the command, and the badge repaints from the command's answer. The demo below does the same thing.
 
+`Badge` reads the count from `$lib/badge-count`, not `$lib/server`. A `region: 'raw'` component still gets a client chunk, because `region()` can give it a `wake` at the call, so Kit refuses a `$lib/server` import in it.
+
 <script>
   import SingleFlightDemo from './SingleFlightDemo.svelte' with { wake: 'load' };
 </script>
@@ -71,22 +73,28 @@ In the example, `badge` and `bump` both return `region(Badge, {})`. `BadgePanel`
 import { query, command } from '$app/server';
 import { region } from 'ogygia';
 import Badge from '$lib/Badge.svelte' with { region: 'raw' };
-import { db } from '$lib/server/db';
+import { addOne } from '$lib/badge-count';
 
 export const badge = query(async () => region(Badge, {}));
 
 export const bump = command(async () => {
-  await db.increment();
+  addOne();
   return region(Badge, {});
 });
 ```
 
+```ts title=src/lib/badge-count.ts
+let count = 0;
+export const readCount = () => count;
+export const addOne = () => count++;
+```
+
 ```svelte title=src/lib/Badge.svelte
 <script>
-  import { db } from '$lib/server/db';
+  import { readCount } from '$lib/badge-count';
 </script>
 
-<strong>{db.count()}</strong>
+<strong>{readCount()}</strong>
 ```
 
 ```svelte title=src/lib/BadgePanel.svelte

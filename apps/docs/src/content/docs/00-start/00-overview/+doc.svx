@@ -40,13 +40,15 @@ What you keep:
 
 - **Ordinary Svelte.** An island is a normal component. The import attribute is the only new syntax.
 - **SvelteKit.** Server loads, form actions and remote functions work as usual, and islands read `page.data`.
-- **Server HTML first.** A client island or a lake renders its real HTML on the server, and JavaScript attaches to that HTML instead of replacing it. A server island renders its fallback, and its HTML arrives once JavaScript runs.
+- **Server HTML first.** Every region starts as HTML from the server. [What every region promises](/docs/regions/overview#what-every-region-promises) says how each kind does it.
 
 ## How a page works
 
 A normal Kit page starts the Kit client, which hydrates the whole tree. With `csr = false`, Kit sends no client at all, and the page is only HTML.
 
-ogygia puts a small runtime in its place: a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. The runtime's boot script is about 25 KB brotli-compressed with the [SPA router](/docs/app/spa-router), which is on by default, and about 20 KB with `ogygia({ router: false })`. That's the script every page loads, without Svelte or your islands' own code. The code that hydrates an island (about 3 KB more) loads at the first wake. Features add their code only when your app uses them: an app that uses server islands, lakes or live regions boots about 27 to 30 KB. [Performance](/docs/reference/performance) has the measurements.
+ogygia puts a small runtime in its place: a custom element, `<ogygia-region>`, which wraps each marked component in the server HTML. The runtime's boot script is 25.4 KB brotli-compressed with the [SPA router](/docs/app/spa-router), which is on by default, and 20.1 KB with `ogygia({ router: false })`. That's the script every page loads, without Svelte or your islands' own code. The code that hydrates an island (about 3 KB more) loads at the first wake.
+
+Features add their code only when your app uses them. With the router off, an app with server islands boots 29.3 KB, one with lakes 26.6 KB, and one with live regions (held regions that `query.live` sends) 29.9 KB. These numbers are the `SPA router`, `Static content`, `Deferred regions`, `Frozen regions` and `Live regions` profiles of `pnpm bundle-size`, and [Performance](/docs/reference/performance) has the rest.
 
 When an island's moment comes, the runtime loads that island's code and hydrates it in place, against the HTML that is already there. Nothing else on the page runs.
 
@@ -68,7 +70,14 @@ export const csr = false;
 
 ## The kinds of region
 
-Every marked import becomes a **region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds: a [client island](/docs/regions/client-islands) (`wake`) hydrates on a schedule, a [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole the server fills after the page loads, a [lake](/docs/regions/lakes) (`wake: 'none'`) is static HTML inside an island, and a [held region](/docs/regions/held-regions) (`region()`) is a component the server picks at runtime. Children and [snippets](/docs/regions/snippets) passed into an island cross as regions too.
+Every marked import becomes a **region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds:
+
+- a [client island](/docs/regions/client-islands) (`wake`) hydrates on a schedule;
+- a [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole the server fills after the page loads;
+- a [lake](/docs/regions/lakes) (`wake: 'none'`) is static HTML inside an island;
+- a [held region](/docs/regions/held-regions) (`region()`) is a component the server picks at runtime.
+
+Children and [snippets](/docs/regions/snippets) passed into an island cross as regions too.
 
 [Regions](/docs/regions/overview) compares them side by side, and [Timing and nesting](/docs/regions/timing-nesting) covers the schedules. The example places three: a menu that wakes at once, a greeting the server fills after the page loads, and a chart that wakes when it scrolls into view.
 

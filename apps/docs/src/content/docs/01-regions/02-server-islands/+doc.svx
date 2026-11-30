@@ -78,7 +78,7 @@ Call it during setup, before the first `await`, the way you'd call `getContext`.
 
 The hole's request isn't the page's request, but `page.url`, `page.route`, `page.params` and `page.data` still read the page the hole sits on: ogygia looks that page up through Kit's own data request, with the visitor's cookies. Only server loads count there. A key from a universal load (`+page.ts`, `+layout.ts`) isn't in it, and dev names the key a hole reads ([`outside_page_data_key`](/e/outside_page_data_key)).
 
-The example below reads `locals.user`, so declare `user` on `App.Locals` in `src/app.d.ts`. It also uses top-level `await`, which needs Svelte's async mode: set `compilerOptions: { experimental: { async: true } }` in `svelte.config.js`. A new `sv create` app doesn't have it. Each hole's render has 10 seconds; past that, the endpoint answers with the fallback and logs [`region_render_abandoned`](/e/region_render_abandoned), so give a slow upstream fetch a timeout of its own.
+The example below reads `locals.user`, so declare `user` on `App.Locals` in `src/app.d.ts`. It also uses top-level `await`, which needs Svelte's async mode: set `compilerOptions: { experimental: { async: true } }` in `svelte.config.js`. A new `sv create` app doesn't have it. Each hole's render has 10 seconds. Past that, the render is abandoned: the endpoint answers `500`, the page keeps the fallback, and the server logs [`region_render_failed`](/e/region_render_failed) (and [`region_render_abandoned`](/e/region_render_abandoned) the first time). Give a slow upstream fetch a timeout of its own.
 
 ```ts title=src/app.d.ts
 declare global {
@@ -143,7 +143,7 @@ Call it as soon as you know, before any other work. It throws a signal the serve
 
 A server island fetches on its `fetch` schedule, which uses the same words as an island's `wake`: `load` (the default), `idle`, `visible`, `interaction` or a media query. [Timing and nesting](/docs/regions/timing-nesting) defines each one. A hole below the fold with `fetch: 'visible'` costs no request until the visitor scrolls to it.
 
-`fetch` is when the HTML arrives. `wake` is when an island's JavaScript runs, and a hole has none, so `render: 'deferred'` with `wake` fails the build and names the `fetch` to write instead. A hole always fetches, so `fetch: 'none'` isn't allowed.
+`fetch` is when the HTML arrives. `wake` is when an island's JavaScript runs, and a hole has none, so `render: 'deferred'` with `wake` fails the build ([`hole_wake_removed`](/e/hole_wake_removed)) and names the `fetch` to write instead. A hole always fetches, so `fetch: 'none'` isn't allowed.
 
 On a full page load, each hole is its own request. On an SPA navigation, the router fetches the next page's `load` holes together, up to 32 in one request, streamed back in whatever order they finish, so many holes don't make a waterfall. See [single-flight navigation](/docs/app/spa-router#single-flight).
 
@@ -227,7 +227,7 @@ Like `AccountMenu` above, `Cart` uses top-level `await`, so it needs Svelte's as
 
 A server island is fresh on every request. Its HTML is sent with `Cache-Control: no-store`, which is right for a per-request clock or data tied to a cookie.
 
-To let the browser cache a hole, give it a `maxAge` in a [preset](/docs/reference/api#ogygiavite-presets), as a duration string (`'30s'`, `'5m'`, `'1h'`) or seconds. With `'1h'`, the hole is sent with `Cache-Control: private, max-age=3600`. The `maxAge` is signed into the hole's URL, so nobody can point a stolen URL at a longer cache. `maxAge` isn't allowed inline in `with { … }`; it lives in presets only.
+To let the browser cache a hole, give it a `maxAge` in a [preset](/docs/reference/api#ogygiavite-presets), as a duration string (`'30s'`, `'5m'`, `'1h'`) or seconds. With `'1h'`, the hole is sent with `Cache-Control: private, max-age=3600`. The `maxAge` is signed into the hole's URL, so nobody can point a stolen URL at a longer cache. `maxAge` isn't allowed inline in `with { … }` ([`region_attribute_unknown`](/e/region_attribute_unknown)); it lives in presets only.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';

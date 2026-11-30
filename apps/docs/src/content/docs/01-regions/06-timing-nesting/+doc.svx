@@ -150,6 +150,8 @@ The schedule decides when an island's code downloads, not only when it runs. Non
 
 On a `csr = true` page, Kit hydrates the islands instead of the runtime, so a `load` island keeps a `fetchpriority="low"` modulepreload hint at the end of the body.
 
+In the examples, the hero image is marked `fetchpriority="high"`, once on an `<img>` and once as a preload for a CSS background or a `<picture>`, so island downloads wait for it.
+
 ```svelte title=src/routes/+page.svelte
 <img src="/hero.jpg" fetchpriority="high" alt="The harbour at dawn" />
 ```
