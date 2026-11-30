@@ -6,7 +6,7 @@ const R = {
 	heavy: 'http://127.0.0.1:4183/src/lib/dtlab/Heavy.svelte?t=1',
 	svelte: 'http://127.0.0.1:4183/node_modules/.vite/deps/svelte_internal_client.js?v=abc',
 	runtime: 'http://127.0.0.1:4183/@fs/Users/x/sk/packages/ogygia/src/runtime/core.ts',
-	beacon: 'http://127.0.0.1:4183/@fs/Users/x/sk/packages/devtools/src/profiler/beacon.ts',
+	beacon: 'http://127.0.0.1:4183/@fs/Users/x/sk/packages/devtools/src/profiler/amondin.ts',
 	lib: 'http://127.0.0.1:4183/node_modules/.vite/deps/@codemirror_view.js?v=1'
 };
 
@@ -70,7 +70,7 @@ describe('clean_file / kind_of', () => {
 			kind_of('http://127.0.0.1:4183/node_modules/@ogygia/core/dist/insights/cpu.js', PAGE)
 		).toBe('devtools');
 		expect(
-			kind_of('http://127.0.0.1:4183/node_modules/@ogygia/devtools/dist/profiler/beacon.js', PAGE)
+			kind_of('http://127.0.0.1:4183/node_modules/@ogygia/devtools/dist/profiler/amondin.js', PAGE)
 		).toBe('devtools');
 		expect(kind_of('', PAGE)).toBe('browser');
 	});

@@ -37,7 +37,7 @@ import { charge } from '@ogygia/core/internal/instruments';
 import { scope } from '@ogygia/machine';
 import { resume_session, take_saved_session } from './session.ts';
 
-import { standalone_beacon } from '../profiler/beacon-standalone.ts';
+import { standalone_beacon } from '../profiler/amondin-standalone.ts';
 import { realm_boot, realm_hook } from '../realm.ts';
 
 /** Where `@ogygia/testing`'s `testing()` client finds this engine's realm (its client.ts reads the

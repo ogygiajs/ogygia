@@ -41,12 +41,12 @@ async function record_posts(page: Page): Promise<void> {
 		(window as unknown as { __posts: string[] }).__posts = posts;
 		const beacon = navigator.sendBeacon.bind(navigator);
 		navigator.sendBeacon = (url, body) => {
-			if (String(url).endsWith('/beacon')) posts.push(String(body));
+			if (String(url).endsWith('/amondin')) posts.push(String(body));
 			return beacon(url, body);
 		};
 		const fetch_ = window.fetch.bind(window);
 		window.fetch = (input, init) => {
-			if (String(input).endsWith('/beacon') && init?.method === 'POST')
+			if (String(input).endsWith('/amondin') && init?.method === 'POST')
 				posts.push(String(init.body));
 			return fetch_(input, init);
 		};

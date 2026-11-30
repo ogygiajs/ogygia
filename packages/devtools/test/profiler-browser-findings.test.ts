@@ -297,14 +297,14 @@ test("a lazy island's code counts at start only when it loaded before the load e
 const tag_code = (tag: string) => tag.slice(tag.indexOf('>') + 1, tag.lastIndexOf('</script>'));
 
 test('the inline beacon for pages without the runtime is one valid script tag', async () => {
-	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/beacon-tag.ts');
+	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/amondin-tag.ts');
 	expect(BEACON_STANDALONE_TAG.startsWith('<script data-ogygia-beacon>')).toBe(true);
 	// oxlint-disable-next-line typescript/no-implied-eval -- parses the shipped script tag's code
 	expect(() => new Function(tag_code(BEACON_STANDALONE_TAG))).not.toThrow();
 }, 30_000);
 
 test('the inline beacon names a preload the browser downloaded again (a Kit page has no runtime beacon)', async () => {
-	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/beacon-tag.ts');
+	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/amondin-tag.ts');
 	const BEACON_STANDALONE_JS = tag_code(BEACON_STANDALONE_TAG);
 	const font = 'https://a.test/f.woff2';
 	const res = (
@@ -341,7 +341,7 @@ test('the inline beacon names a preload the browser downloaded again (a Kit page
 	const doc = {
 		visibilityState: 'hidden',
 		querySelector: (s: string) =>
-			s.startsWith('head > meta') ? { getAttribute: () => '/__profiler/beacon' } : null,
+			s.startsWith('head > meta') ? { getAttribute: () => '/__profiler/amondin' } : null,
 		querySelectorAll: () => links,
 		addEventListener: (t: string, f: () => void) => (listeners[t] = f)
 	};
@@ -399,7 +399,7 @@ test("the inline beacon names a reloaded file's region, past a region whose src 
 	const unhandled = vi.fn();
 	process.on('unhandledRejection', unhandled);
 	onTestFinished(() => void process.off('unhandledRejection', unhandled));
-	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/beacon-tag.ts');
+	const { BEACON_STANDALONE_TAG } = await import('../src/profiler/amondin-tag.ts');
 	const file = 'https://a.test/_app/immutable/entry.js';
 	const region = (src: string, entry: string) => ({
 		parentElement: null,
@@ -412,7 +412,7 @@ test("the inline beacon names a reloaded file's region, past a region whose src 
 		visibilityState: 'hidden',
 		baseURI: 'https://a.test/p',
 		querySelector: (s: string) =>
-			s.startsWith('head > meta') ? { getAttribute: () => '/__profiler/beacon' } : null,
+			s.startsWith('head > meta') ? { getAttribute: () => '/__profiler/amondin' } : null,
 		querySelectorAll: (s: string) => (s.startsWith('ogygia-region') ? regions : []),
 		addEventListener: (t: string, f: () => void) => (listeners[t] = f)
 	};

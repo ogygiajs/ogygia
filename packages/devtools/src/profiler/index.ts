@@ -110,7 +110,7 @@ import {
 	type Weight,
 	type AssetRef
 } from '@ogygia/insights';
-import { BEACON_STANDALONE_TAG } from './beacon-tag.ts';
+import { BEACON_STANDALONE_TAG } from './amondin-tag.ts';
 import { is_document_request } from '../document-request.ts';
 import { build_river, load_return_keys, seed_key_bytes, type River } from './river.ts';
 import { SinkBuffer, type SinkRow } from './sink.ts';
@@ -1198,9 +1198,9 @@ class Profiler {
 	// ---- state ------------------------------------------------------------
 	readonly #ring: RequestEntry[] = [];
 	readonly #reports = new Map<string, StoredReport>();
-	/** the browser's hydration timings, by island fingerprint (`/beacon`) — joined into reports at view time */
+	/** the browser's hydration timings, by island fingerprint (`/amondin`) — joined into reports at view time */
 	readonly #beacons = new Map<string, BeaconAgg>();
-	/** the browser's web vitals per page path (`/beacon`), the profiler user's own visits */
+	/** the browser's web vitals per page path (`/amondin`), the profiler user's own visits */
 	readonly #vitals = new Map<string, { samples: VitalsSample[]; last: number }>();
 	/** the app's own browser marks per page path, per name (`mark()` from ogygia/profiler/client) */
 	readonly #marks = new Map<
@@ -2843,7 +2843,7 @@ class Profiler {
 
 	/** The BEACON FLAG: a second cookie, site-wide, carrying no secret — it only tells the handle
 	 *  "this browser is the profiler's user, put the beacon tag in its documents". The session
-	 *  cookie stays scoped to the profiler's own path (the `/beacon` POST is under it, so the
+	 *  cookie stays scoped to the profiler's own path (the `/amondin` POST is under it, so the
 	 *  runtime's post still carries the real session). Set with the session, cleared with it. */
 	async #beacon_cookie(
 		session: { nonce: string; exp: string } | null,
@@ -6705,7 +6705,7 @@ class Profiler {
 		return true;
 	}
 
-	/** `/beacon` (POST, authed): the runtime's hydration timings — `{ islands: [{ fp, entry, ms, load }] }`.
+	/** `/amondin` (POST, authed): the runtime's hydration timings — `{ islands: [{ fp, entry, ms, load }] }`.
 	 *  Bounded every way (body, islands per post, fingerprints kept, samples per fingerprint). */
 	async #beacon(ctx: RouteCtx): Promise<Response> {
 		let body: unknown;
@@ -6918,7 +6918,7 @@ class Profiler {
 	}
 
 	/** The page the profiler's own user is about to view gets the beacon tag: the runtime posts its
-	 *  hydration timings to `/beacon` when it sees it, and does nothing otherwise. The flag cookie
+	 *  hydration timings to `/amondin` when it sees it, and does nothing otherwise. The flag cookie
 	 *  (set at login, site-wide, no secret) or the key header says it is that user; dev is open. The
 	 *  tag goes at the end of `<head>` so the runtime bootstrap stays the first script. A visitor
 	 *  never sees it; a stray flag with no session posts to a guarded route and gets nothing. */
@@ -6931,7 +6931,7 @@ class Profiler {
 			const key = event.request.headers.get('x-profiler-key');
 			if (key ? !(await this.#key_ok(key, event)) : !(await this.#flag_ok(event))) return null;
 		}
-		return `<meta name="${BEACON_META}" content="${this.base}/beacon">${BEACON_STANDALONE_TAG}`;
+		return `<meta name="${BEACON_META}" content="${this.base}/amondin">${BEACON_STANDALONE_TAG}`;
 	}
 
 	// ---- the handle -------------------------------------------------------

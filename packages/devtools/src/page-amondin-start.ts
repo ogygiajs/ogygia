@@ -12,7 +12,7 @@ type BeaconChunk = { standalone_beacon(): void };
 let failure_said = false;
 
 export function start_page_beacon(
-	load: () => Promise<BeaconChunk> = () => import('./profiler/beacon-standalone.ts')
+	load: () => Promise<BeaconChunk> = () => import('./profiler/amondin-standalone.ts')
 ): Promise<boolean> {
 	return load()
 		.then((m) => {

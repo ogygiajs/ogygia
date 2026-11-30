@@ -1,12 +1,12 @@
-// THE HYDRATION BEACON (devtools profiler/beacon.ts) in a real browser: with the profiler's meta tag in the
+// THE HYDRATION BEACON (devtools profiler/amondin.ts) in a real browser: with the profiler's meta tag in the
 // document, an island that wakes reports `{ fp, entry, ms, load }` in ONE batched sendBeacon (on
 // idle / pagehide), keyed by its server-minted fingerprint; an island with no fingerprint (a
 // standalone render) and a page without the tag send nothing.
 import { expect, inject, test } from 'vitest';
 import { from_b64 } from './b64.ts';
 import { bootDev } from '../../src/runtime/full.ts';
-import { _reset_beacon, _beacon_state } from '../../../devtools/src/profiler/beacon.ts';
-import { _restart_page_beacon } from '../../../devtools/src/profiler/beacon-standalone.ts';
+import { _reset_beacon, _beacon_state } from '../../../devtools/src/profiler/amondin.ts';
+import { _restart_page_beacon } from '../../../devtools/src/profiler/amondin-standalone.ts';
 import devtools_client from '../../../devtools/src/client.ts';
 import { scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
@@ -26,7 +26,7 @@ test('a fingerprinted island reports its hydration timing to the profiler beacon
 	_reset_beacon();
 	const meta = document.createElement('meta');
 	meta.name = 'ogygia-profiler-beacon';
-	meta.content = '/__profiler/beacon';
+	meta.content = '/__profiler/amondin';
 	document.head.appendChild(meta);
 	_restart_page_beacon();
 	const sent: { url: string; body: string }[] = [];
@@ -44,7 +44,7 @@ test('a fingerprinted island reports its hydration timing to the profiler beacon
 				timeout: 20_000
 			})
 			.toBe(true);
-		expect(_beacon_state().target).toBe('/__profiler/beacon');
+		expect(_beacon_state().target).toBe('/__profiler/amondin');
 		// the batch goes out on idle (an idle browser fires it at once) or when the page hides —
 		// force the latter; either way exactly one beacon leaves
 		dispatchEvent(new Event('pagehide'));
@@ -64,7 +64,7 @@ test('a fingerprinted island reports its hydration timing to the profiler beacon
 					visit?: Visit;
 				}
 		);
-		expect(sent.every((s) => s.url === '/__profiler/beacon')).toBe(true);
+		expect(sent.every((s) => s.url === '/__profiler/amondin')).toBe(true);
 		const island_posts = bodies.filter((b) => b.islands);
 		const vitals_posts = bodies.filter((b) => b.vitals);
 		const visit_posts = bodies.filter((b) => b.visit);
@@ -142,7 +142,7 @@ test('islands without a fingerprint (a standalone render) queue nothing', async 
 	_reset_beacon();
 	const meta = document.createElement('meta');
 	meta.name = 'ogygia-profiler-beacon';
-	meta.content = '/__profiler/beacon';
+	meta.content = '/__profiler/amondin';
 	document.head.appendChild(meta);
 	_restart_page_beacon();
 	try {
@@ -152,7 +152,7 @@ test('islands without a fingerprint (a standalone render) queue nothing', async 
 		document.addEventListener('ogygia:hydrated', () => hydrated++);
 		bootDev(devtools);
 		await expect.poll(() => hydrated, { timeout: 20_000 }).toBe(total);
-		expect(_beacon_state()).toMatchObject({ target: '/__profiler/beacon', queued: 0 });
+		expect(_beacon_state()).toMatchObject({ target: '/__profiler/amondin', queued: 0 });
 	} finally {
 		meta.remove();
 	}

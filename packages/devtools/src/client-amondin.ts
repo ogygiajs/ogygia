@@ -15,7 +15,7 @@ import {
 	beacon_nav,
 	beacon_warning,
 	install_beacon
-} from './profiler/beacon.ts';
+} from './profiler/amondin.ts';
 import { first_handling } from './devtools/hook-once.ts';
 
 type Payload<K extends RuntimeHookName> = Parameters<RuntimeHooks[K]>[0];

@@ -77,12 +77,12 @@ describe('the profiler routes', () => {
 		const app = build_profiler_router(
 			deps({ auth_guard: async () => new Response('no', { status: 401 }), beacon, window_start })
 		);
-		expect((await app.fetch(req('/beacon', { method: 'POST' })))?.status).toBe(401);
+		expect((await app.fetch(req('/amondin', { method: 'POST' })))?.status).toBe(401);
 		expect((await app.fetch(req('/window/start', { method: 'POST' })))?.status).toBe(401);
 		expect(beacon).not.toHaveBeenCalled();
 		expect(window_start).not.toHaveBeenCalled();
 		const open = build_profiler_router(deps({ beacon }));
-		expect(await (await open.fetch(req('/beacon', { method: 'POST' })))?.text()).toBe('beacon');
+		expect(await (await open.fetch(req('/amondin', { method: 'POST' })))?.text()).toBe('beacon');
 	});
 
 	it('the bare report page gives server data only to a logged-in visitor', async () => {

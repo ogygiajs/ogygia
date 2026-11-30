@@ -2,16 +2,16 @@
 // runtimes) hand their data to the first, and `ogygia/profiler/client` carries no beacon of its own.
 // Two beacons once split the browser's CPU samples and sent every visit twice.
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { _restart_page_beacon, type PageBeacon } from '../src/profiler/beacon-standalone.ts';
+import { _restart_page_beacon, type PageBeacon } from '../src/profiler/amondin-standalone.ts';
 
-type Beacon = typeof import('../src/profiler/beacon.ts');
+type Beacon = typeof import('../src/profiler/amondin.ts');
 
 const g = globalThis as Record<string, unknown>;
 beforeEach(() => {
 	vi.useFakeTimers();
 	g.document = {
 		querySelector: (s: string) =>
-			s.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/beacon' } : null,
+			s.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/amondin' } : null,
 		querySelectorAll: () => [],
 		addEventListener: () => {},
 		visibilityState: 'visible',
@@ -32,9 +32,9 @@ afterEach(() => {
 
 test("the second copy of the regions' half hands its hydrations to the first", async () => {
 	// @ts-expect-error a query makes a second module instance
-	const a: Beacon = await import('../src/profiler/beacon.ts?copy=a');
+	const a: Beacon = await import('../src/profiler/amondin.ts?copy=a');
 	// @ts-expect-error a query makes a second module instance
-	const b: Beacon = await import('../src/profiler/beacon.ts?copy=b');
+	const b: Beacon = await import('../src/profiler/amondin.ts?copy=b');
 	a._reset_beacon();
 	b._reset_beacon();
 	const page = _restart_page_beacon();

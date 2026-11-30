@@ -15,7 +15,7 @@ import type {
 	NavigatedEvent,
 	WarningEvent
 } from '@ogygia/core/plugin/client';
-import type { CpuKept, PageBeacon, PagePart, PageShift, RegionPart } from './beacon-standalone.ts';
+import type { CpuKept, PageBeacon, PagePart, PageShift, RegionPart } from './amondin-standalone.ts';
 
 export type { CpuKept };
 
