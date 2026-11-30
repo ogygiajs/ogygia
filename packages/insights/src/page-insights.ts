@@ -981,7 +981,8 @@ export function analyze_page(
 	// WHO CHANGED IT: a script that edited the island before it woke (the runtime put the server
 	// markup back: `healed`), or a server transform the restorer reported. Neither seen: nothing
 	// touched the markup — the component itself drew another tree in the browser
-	const touched_page = !!page.restore_events?.some((e) => TOUCHED_MARKUP.has(e.kind));
+	let touched_page = false;
+	for (const e of page.restore_events ?? []) if (TOUCHED_MARKUP.has(e.kind)) touched_page = true;
 	// THE SAME MARKUP CAME BACK: what it drew in the browser, comments aside, is what it threw away
 	// (the beacon compared them) — its code drew no other tree, so no line of it is to blame: only
 	// Svelte's hidden block markers disagreed. A kept island's host once did exactly this
