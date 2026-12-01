@@ -19,13 +19,19 @@
 
 /* ── the sidebar: paper, a rule on its right, mono group names, the current page marked green ── */
 .og-shell .og-cside {
-	padding: 1.25rem 0 2rem;
+	--side-top: 1.25rem;
+	padding: var(--side-top) 0 2rem;
 	border-right: 1px solid var(--rule);
 	background: var(--paper);
 }
+/* the top row (the Shell's `side` snippet, the section switcher) sticks flush to the sidebar's top,
+   over its top padding, so the rows scrolled under it never show above it */
 .og-shell .og-cside > .og-cside-brand {
-	margin: -1.25rem 0 0.75rem;
-	padding: 1.25rem 1.25rem 1rem;
+	position: sticky;
+	top: calc(-1 * var(--side-top));
+	z-index: 3;
+	margin: calc(-1 * var(--side-top)) 0 0.75rem;
+	padding: var(--side-top) 1.25rem 1rem;
 	border-bottom: 1px solid var(--hair);
 	background: var(--paper);
 }
