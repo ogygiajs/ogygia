@@ -115,7 +115,7 @@ On a Mac, **Option+O** types `ø`, and the dock checks for the letter `o`, so th
 | **Timeline**  | When did each island connect, wake and finish hydrating?              | [Timeline](/docs/devtools/dock/regions#timeline)       |
 | **Profiler**  | Where did this page's server render spend its time?                   | [Profiler tab](/docs/devtools/dock/page-load#profiler) |
 
-Clicking a region in the Lens, Hydration, Page or Profiler tab opens its [island card](/docs/devtools/dock/regions#card), which pulls every tab's numbers for that one region together.
+Clicking a region in the Lens, Page or Profiler tab, or a Hydration row with no difference, opens its [island card](/docs/devtools/dock/regions#card), which pulls every tab's numbers for that one region together.
 
 <DockMock pair tab="lens" />
 

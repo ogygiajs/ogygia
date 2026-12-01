@@ -9,7 +9,7 @@ related:
 
 Most questions about an ogygia page are about one region. Is this part of the page an island? Why did it wake so late? What did it cost? Did it flash as it woke? The dock answers each one from a different angle, in its own tab, and joins them on one card per island.
 
-Every tab here reads the page as it is now. In the Lens, Hydration, Page and Profiler tabs, hovering a row lights its region up on the page (in the Lens, while the overlay is on), and clicking it opens the region's [card](#card).
+Every tab here reads the page as it is now. Hovering a row in the Hydration tab lights its region up on the page. In the Lens, Page and Profiler tabs it does too, while the overlay is on. Clicking a row in those four tabs opens the region's [card](#card).
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };

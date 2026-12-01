@@ -114,7 +114,9 @@
 	let running = $state(false);
 	let jitter = $state(1);
 	let recording = $state(false);
-	let clicks = $state<{ name: string; at: number; dead: boolean }[]>([]);
+	let clicks = $state<{ name: string; at: number; note: string }[]>([]);
+	/** the region `scroll to it ›` just flashed */
+	let flashed = $state<string | null>(null);
 
 	let run_scope: Scope | null = null;
 	let started = 0;
@@ -136,9 +138,14 @@
 	const total_js = $derived(islands.filter(awake).reduce((s, r) => s + r.js, 0) * jitter);
 	const hydration_of = (r: Region) =>
 		!awake(r) ? 'asleep' : r.changed ? 'markup changed' : 'clean';
+	/** the Hydration tab's order: worst first */
+	const RANK: readonly string[] = ['markup changed', 'asleep', 'clean'];
+	const by_rank = $derived(
+		[...islands].sort((a, b) => RANK.indexOf(hydration_of(a)) - RANK.indexOf(hydration_of(b)))
+	);
 	const hydration_counts = $derived.by(() => {
 		const c: Record<string, number> = {};
-		for (const r of islands) c[hydration_of(r)] = (c[hydration_of(r)] ?? 0) + 1;
+		for (const r of by_rank) c[hydration_of(r)] = (c[hydration_of(r)] ?? 0) + 1;
 		return Object.entries(c);
 	});
 	function press_hydration(r: Region) {
@@ -170,24 +177,42 @@
 		woke = { ...woke, cart: Math.round(performance.now() - started) || 1500 };
 	}
 
-	/** A click on the page: recorded while recording, opens the card only in pick mode (as the dock). */
+	/** A click on the page. In pick mode it opens the card (as the dock). Otherwise a press on a cold
+	 *  island wakes it and its click is replayed, and while recording every click is logged. */
 	function poke(r: Region) {
-		if (recording) {
-			const dead = r.kind === 'island' && woke[r.id] === undefined;
-			clicks = [...clicks, { name: r.name, at: Math.round(performance.now() - started), dead }];
+		if (picking && !recording) {
+			picking = false;
+			overlay = false;
+			picked = r.id;
 			return;
 		}
-		if (!picking) return;
-		picking = false;
-		overlay = false;
-		picked = r.id;
+		const at = Math.round(performance.now() - started);
+		let note = '';
+		if (r.kind === 'island' && woke[r.id] === undefined) {
+			woke = { ...woke, [r.id]: at };
+			note = 'woke it, click replayed';
+		}
+		if (recording) clicks = [...clicks, { name: r.name, at, note }];
 	}
 
-	/** the run's timers belong to the mock: let them go when it leaves the page. The page before any
-	 *  run reads as a run that started when the mock mounted. */
+	function scroll_to(r: Region) {
+		flashed = r.id;
+		run_scope?.timeout(() => (flashed = null), 700);
+	}
+
+	/** the run's timers and the Esc key belong to the mock: let them go when it leaves the page. The
+	 *  page before any run reads as a run that started when the mock mounted. */
 	function owner(_: HTMLElement) {
 		started = performance.now();
-		return () => run_scope?.close();
+		run_scope = scope();
+		const keys = scope();
+		keys.on(window, 'keydown', (e: KeyboardEvent) => {
+			if (e.key === 'Escape' && picking) picking = false;
+		});
+		return () => {
+			keys.close();
+			run_scope?.close();
+		};
 	}
 
 	const current = $derived(REGIONS.find((r) => r.id === picked) ?? null);
@@ -227,35 +252,38 @@
 			{#each TABS as t (t.id)}
 				<button
 					role="tab"
-					aria-selected={active === t.id && !current}
-					class:on={active === t.id && !current}
-					onclick={() => {
-						active = t.id;
-						picked = null;
-					}}>{t.label}</button
+					aria-selected={active === t.id}
+					class:on={active === t.id}
+					onclick={() => (active = t.id)}>{t.label}</button
 				>
 			{/each}
 		</div>
 
 		<div class="panel" role="tabpanel">
 			{#if current}
-				<button class="back" onclick={() => (picked = null)}>‹ back</button>
+				<div class="actions">
+					<button class="back" onclick={() => (picked = null)}>‹ back</button>
+					<button class="back" onclick={() => scroll_to(current)}>scroll to it ›</button>
+				</div>
 				<p class="card-title">
 					<i class="sw {current.kind}"></i>{current.name}
-					<span>{current.kind} · {current.wake}</span>
+					<span>{current.kind}{current.kind === 'island' ? ` · ${current.wake}` : ''}</span>
 				</p>
 				{#if current.kind === 'island'}
 					<ol class="steps">
 						<li>connected <b>+0 ms</b></li>
-						<li>scheduled <b>{current.wake}</b></li>
+						<li>scheduled <b>+0 ms</b></li>
 						{#if woke[current.id] !== undefined}
 							<li>woke <b>+{woke[current.id]} ms</b></li>
-							<li>hydrate <b>{ms(current.hydrate)}</b></li>
+							<li>hydrate <b>+{woke[current.id]} ms</b></li>
 							<li>done <b>+{Math.round(woke[current.id] + current.hydrate * jitter)} ms</b></li>
 						{:else}
 							<li class="wait">waiting for {current.wake}…</li>
 						{/if}
 					</ol>
+					{#if woke[current.id] !== undefined}
+						<p class="kv"><span>hydrated in</span><b>{ms(current.hydrate)}</b></p>
+					{/if}
 					<p class="kv"><span>js + deps</span><b>{js_of(current)}</b></p>
 					<p class="kv"><span>props</span><code>{current.props}</code></p>
 				{:else}
@@ -274,8 +302,10 @@
 						}}>{picking ? 'click an island…' : 'pick on page'}</button
 					>
 					<span class="sum"
-						>{islands.length} islands · 1 lake · 1 hole · <b>{total_js.toFixed(1)} KB</b> JS · {cold}
-						cold</span
+						>{islands.length} islands · 1 lake · 1 hole{#if total_js > 0}{' · '}<b
+								>{total_js.toFixed(1)} KB</b
+							>
+							JS · {cold} cold{/if}</span
 					>
 				</div>
 				{@render table(['island', 'wake', 'js + deps', 'state'], true, (r) => [
@@ -304,7 +334,7 @@
 					{/each}
 				</div>
 				<div class="grid">
-					{#each islands as r (r.id)}
+					{#each by_rank as r (r.id)}
 						{@const s = hydration_of(r)}
 						<button
 							class="tr hy"
@@ -317,7 +347,9 @@
 								>{s}</span
 							>
 							<span>{r.name} <span class="wait">{r.wake}</span></span>
-							<span class="wait">{s === 'markup changed' ? '· click for the difference' : ''}</span>
+							{#if s === 'markup changed'}
+								<span class="wait hint-line">click for the difference</span>
+							{/if}
 						</button>
 						{#if diff_open === r.id && r.changed}
 							<div class="diff">
@@ -364,8 +396,8 @@
 				<ul class="findings">
 					{#each clicks as c, i (i)}
 						<li>
-							<code>{c.at} ms</code> click on {c.name}{#if c.dead}<em>
-									dead click: it was still cold</em
+							<code>{c.at} ms</code> click on {c.name}{#if c.note}<span class="wait"
+									>{` · ${c.note}`}</span
 								>{/if}
 						</li>
 					{:else}
@@ -388,10 +420,17 @@
 							<span>{r.name}</span>
 							<span class="t-track">
 								{#if woke[r.id] !== undefined}
-									<i
-										style:left="{(woke[r.id] / end) * 100}%"
-										style:width="{Math.max(1.5, ((r.hydrate * jitter * 8) / end) * 100)}%"
-									></i>
+									{@const done = woke[r.id] + r.hydrate * jitter}
+									<i style:left="0%" style:width="{(done / end) * 100}%"></i>
+									{@const pct = (done / end) * 100}
+									<span
+										class="dur"
+										class:inside={pct > 60}
+										style:left={pct > 60 ? null : `${pct}%`}
+										style:right={pct > 60 ? `${100 - pct}%` : null}>{Math.round(done)} ms</span
+									>
+								{:else}
+									<i class="open" style:left="0%" style:width="100%"></i>
 								{/if}
 							</span>
 						</div>
@@ -407,7 +446,8 @@
 	<button
 		class="box {r.kind} {size}"
 		class:dashed={r.kind === 'island' && woke[r.id] === undefined}
-		class:lit={hovered === r.id || picked === r.id}
+		class:lit={hovered === r.id || picked === r.id || flashed === r.id}
+		class:hl={(hovered === r.id && active === 'hydration' && !current) || flashed === r.id}
 		onclick={() => poke(r)}
 		onpointerenter={() => (hovered = r.id)}
 		onpointerleave={() => (hovered = null)}
@@ -557,6 +597,11 @@
 		border-color: transparent;
 		background: none;
 	}
+	/* the Hydration tab (and scroll to it ›) light a region with or without the overlay */
+	.plain .box.hl {
+		border-color: var(--k);
+		background: color-mix(in srgb, var(--k) 22%, transparent);
+	}
 	.tag {
 		position: absolute;
 		top: 0;
@@ -688,7 +733,10 @@
 		color: var(--k-cold);
 	}
 	.tr.hy {
-		grid-template-columns: 7.5rem 1fr 1.4fr;
+		grid-template-columns: auto 1fr;
+	}
+	.hint-line {
+		grid-column: 1 / -1;
 	}
 	.badge {
 		padding: 0.05rem 0.35rem;
@@ -799,10 +847,6 @@
 		font: inherit;
 		color: var(--g-ink);
 	}
-	.findings em {
-		color: var(--k-lake);
-		font-style: normal;
-	}
 	.b-row,
 	.t-row {
 		display: grid;
@@ -830,6 +874,22 @@
 		top: 0;
 		bottom: 0;
 		background: var(--k-island);
+	}
+	.t-track i.open {
+		background: color-mix(in srgb, var(--k-island) 35%, transparent);
+		border-right: 2px dashed var(--k-island);
+	}
+	.t-track .dur {
+		position: absolute;
+		top: -0.15rem;
+		margin-left: 0.3rem;
+		color: var(--ink-3);
+		font-size: 0.5625rem;
+		white-space: nowrap;
+	}
+	.t-track .dur.inside {
+		margin: 0 0.3rem 0 0;
+		color: #08110c;
 	}
 	.t-track i.dot {
 		width: 0.4rem;

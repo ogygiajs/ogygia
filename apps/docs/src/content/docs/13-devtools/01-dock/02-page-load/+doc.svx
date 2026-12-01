@@ -9,7 +9,7 @@ related:
 
 A slow page has a cause you can point at: the server took long to answer, a file held the first paint, an island hydrated in one long task, or a hole showed its skeleton for two seconds. The **Page** tab collects what the browser measured while the page loaded and turns it into those answers, each one named on its island.
 
-It reads the same visit data the [profiler](/docs/devtools/profiler/overview) collects from browsers, but live, on your own page. The tab sends nothing off your site. It asks your own server a few things to explain what it measured: a `HEAD` per island file to read its cache header (in a build), a `HEAD` for each file the browser fetched again, and the stylesheets again, from the cache, to look for unscoped CSS. (With the profiler on, the page also posts its visit to the profiler, as every measured page does.) Open the dock, press **Page**, and read it top to bottom: the vitals, then the findings, then the parts that explain them.
+It reads the same visit data the [profiler](/docs/devtools/profiler/overview) collects from browsers, but live, on your own page. To explain what it measured, the tab asks a few things of the servers your page already loads from: a `HEAD` per island file and the runtime, to read their cache headers (in a build); a `HEAD` for a preloaded font the browser downloaded again, to read its `Vary` header; your own stylesheets again, from the cache, to look for unscoped CSS; and, on the dev server, Vite's list of pre-bundled packages. (With the profiler on, the page also posts its visit to the profiler, as every measured page does.) Open the dock, press **Page**, and read it top to bottom: the vitals, then the findings, then the parts that explain them.
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
@@ -35,7 +35,7 @@ On the dev server, modules load one at a time and a page compiles on its first r
 
 ## Findings {#findings}
 
-**Findings** lists what the browser measured going wrong, worst first. Each one says what happened, with numbers, and how to fix it. Each one names its islands: hover the finding to light them up on the page, or click an island's chip to open [its card](/docs/devtools/dock/regions#card). When nothing looks wrong, the tab says "Nothing the browser measured looks wrong on this visit."
+**Findings** lists what the browser measured going wrong, worst first. Each one says what happened, with numbers, and how to fix it. Each one names its islands: hover the finding to light them up on the page (while the Lens overlay is on), or click an island's chip to open [its card](/docs/devtools/dock/regions#card). When nothing looks wrong, the tab says "Nothing the browser measured looks wrong on this visit."
 
 [Page findings](/docs/devtools/dock/page-findings) lists every finding the tab can raise, what triggers it and what to do.
 
