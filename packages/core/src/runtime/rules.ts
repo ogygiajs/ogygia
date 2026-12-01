@@ -24,8 +24,8 @@
  *   happen (#1132). Read from a task after its teardown.
  * - `rule_lake_restored`: an island's hydrate keeps every lake it held (./lakes.ts `release` finds
  *   them by lake key, its identity and place: a lake not found again loses its content).
- * - `rule_head_adopted`: the head never gains a `<base>` or a refresh / CSP / cookie meta after the
- *   first document (SPA-HEAD, ./head-deny.ts).
+ * - `rule_head_adopted`: the head never gains a `<base>`, a refresh / CSP / cookie meta or a runtime
+ *   script after the first document (SPA-HEAD, ./head-deny.ts, ./router-nav.ts `never_adopted`).
  * - `rule_turns_counted`: the hydration scheduler's count of pending turns is the turns it holds,
  *   each in the heap its snapshot names (./schedule.ts `turns_counted`: the drain's pick rests on it).
  * - `rule_transition_name_unique`: no two rendered elements on the page carry one inline
@@ -44,7 +44,7 @@ import type { Life, Run } from '@ogygia/machine';
 import { Rules, type BrokenRule } from '../rules.ts';
 import { warn } from '../messages/core.ts';
 import type { PageGlobals } from '../page-globals.ts';
-import { OG_PREFIX, OGYGIA_PREFIX, unknown_markers } from '../wire-markup.ts';
+import { OG_PREFIX, OGYGIA_PREFIX, OGYGIA_RUNTIME, unknown_markers } from '../wire-markup.ts';
 import { F_FRAMES, F_LIVE } from '../contract/features.ts';
 
 type RuntimeRule =
@@ -449,26 +449,29 @@ function programs_shipped(): string | null {
 	return null;
 }
 
-// ── the head gains no <base>, refresh, CSP or cookie meta (SPA-HEAD) ──
+// ── the head gains no <base>, refresh, CSP or cookie meta, nor a runtime script (SPA-HEAD) ──
 
 type HeadDeny = Parameters<NonNullable<PageGlobals['__og_head_deny']>>[0];
 
 /** The first document's own candidates (its server sent them, as `outerHTML`): never counted.
  *  Null: not watched yet. */
 let first_head: ReadonlySet<string> | null = null;
+/** The first document's own candidate nodes: never counted, whatever is written on them since (the
+ *  runtime script takes each answer's mark). */
+let first_nodes: ReadonlySet<Element> = new Set();
 /** The router's deny (./head-deny.ts), handed in as its lazy chunk loads (a lazy chunk never
  *  imports a boot module: test/runtime-boot-svelte-free.test.ts). Null: no navigation can have
  *  adopted anything yet. */
 let head_deny: HeadDeny | null = null;
 
 const head_candidates = (): Element[] =>
-	Array.from(document.head.querySelectorAll('base, meta[http-equiv]'));
+	Array.from(document.head.querySelectorAll(`base, meta[http-equiv], script[${OGYGIA_RUNTIME}]`));
 
 function head_not_adopted(): string | null {
 	if (head_deny === null || first_head === null) return null;
 	for (const node of head_candidates()) {
 		const html = node.outerHTML;
-		if (head_deny(node) && !first_head.has(html))
+		if (head_deny(node) && !first_nodes.has(node) && !first_head.has(html))
 			return `${html.slice(0, 160)} came into the head after the first document`;
 	}
 	return null;
@@ -479,6 +482,7 @@ function head_not_adopted(): string | null {
 export function watch_head(): void {
 	if (first_head === null) runtime_rules.add('rule_head_adopted', head_not_adopted);
 	first_head = new Set(head_candidates().map((n) => n.outerHTML));
+	first_nodes = new Set(head_candidates());
 	(globalThis as PageGlobals).__og_head_deny = (deny) => (head_deny = deny);
 }
 

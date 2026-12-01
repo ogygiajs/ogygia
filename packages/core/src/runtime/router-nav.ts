@@ -112,7 +112,7 @@ const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS_
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 const arm_head_deny: () => void = $rules(function arm_head_deny(): void {
-	page_hook('__og_head_deny')?.(is_dangerous_head_node);
+	page_hook('__og_head_deny')?.(never_adopted);
 });
 arm_head_deny();
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
@@ -348,6 +348,15 @@ export function document_head_node(node: Element): boolean {
 		return true;
 	}
 	return false;
+}
+
+/**
+ * A fetched page's head node a swap never adopts: a dangerous one (./head-deny.ts), or one the
+ * document owns (`document_head_node`). The rules check the head against it (`rule_head_adopted`).
+ * @internal
+ */
+export function never_adopted(node: Element): boolean {
+	return is_dangerous_head_node(node) || document_head_node(node);
 }
 
 /**
@@ -1021,7 +1030,7 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 	}
 	const live = new Map(current_nodes);
 	for (const node of Array.from(new_head.children)) {
-		if (is_dangerous_head_node(node) || document_head_node(node)) continue;
+		if (never_adopted(node)) continue;
 		const key = head_node_key(node);
 		const existing = current_nodes.get(key);
 		if (key === 'STYLE:data-sveltekit') {

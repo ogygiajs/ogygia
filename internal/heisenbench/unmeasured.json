@@ -3249,6 +3249,10 @@
 			"reason": "browser only: reads a head element's tag and three attributes (a DOM node, not replayable), constant work; proven in packages/core/test/browser/router-nav-claims.test.ts (#2236)"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > never_adopted",
+			"reason": "browser only: two constant reads of a head element's tag and attributes (a DOM node, not replayable), constant work; proven in packages/core/test/browser/router-nav-load.test.ts and router-nav-claims.test.ts (#2236)"
+		},
+		{
 			"id": "packages/core/src/runtime/router-nav.ts > adopt_title",
 			"reason": "browser only: reads the parsed document's title and writes the live document's (not cloneable), constant work; proven in packages/core/test/browser/nav-no-title.test.ts"
 		},
@@ -3338,11 +3342,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > head_candidates",
-			"reason": "browser only, dev and e2e builds: one query of the live head (DOM nodes, not cloneable), linear in its base and http-equiv nodes; proven in packages/core/test/browser/spa-head-deny.test.ts"
+			"reason": "browser only, dev and e2e builds: one query of the live head (DOM nodes, not cloneable), linear in its base, http-equiv and runtime script nodes; proven in packages/core/test/browser/spa-head-deny.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > head_not_adopted",
-			"reason": "browser only, dev and e2e builds: the rule's answer over the live head (DOM nodes, not cloneable), linear in its base and http-equiv nodes; proven in packages/core/test/browser/spa-head-deny.test.ts and read at the end of every palaestra e2e spec"
+			"reason": "browser only, dev and e2e builds: the rule's answer over the live head (DOM nodes, not cloneable), linear in its base, http-equiv and runtime script nodes; proven in packages/core/test/browser/spa-head-deny.test.ts and read at the end of every palaestra e2e spec"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > watch_head",
