@@ -6237,6 +6237,14 @@
 			"reason": "browser only: the first 20 entries of the restorer's log, once per beacon visit record, constant work"
 		},
 		{
+			"id": "packages/core/src/runtime/html-sink.ts > note_parsed",
+			"reason": "rules tier only ($rules), folded out of production: hands a parsed tree to the rules' parse check, one call per parse, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > arm_head_deny",
+			"reason": "rules tier only ($rules), folded out of production: hands the head deny list to the rules once per boot, constant work"
+		},
+		{
 			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
 			"reason": "browser only: copies one open shadow root onto a morph's fresh copy (the unit tests' DOM shim has no shadow roots); proven in packages/core/test/browser/page-dsd-parse.test.ts and apps/palaestra/e2e/router-dsd.spec.ts"
 		},
