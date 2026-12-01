@@ -8,7 +8,7 @@ related:
   - content/sites/shell
 ---
 
-`@ogygia/content` compiles `.md` and `.svx` files to Svelte components at build time, through [mdsvex](https://mdsvex.com) and [Shiki](https://shiki.style). On top of plain markdown you get frontmatter, heading ids and a table of contents, callouts, tab groups, highlighted code with file names, and marked island imports, so an interactive component can sit in the middle of the prose. The content file imports nothing: when a page uses a tab group, the compiler adds the import for it.
+`@ogygia/content` compiles `.md` and `.svx` files to Svelte components at build time, through [mdsvex](https://mdsvex.com) and [Shiki](https://shiki.style). On top of plain markdown you get frontmatter, heading ids and a table of contents, callouts, tab groups, highlighted code with file names, and marked island imports, so an interactive component can sit in the middle of the prose. You don't import anything for the dialect: when a page uses a tab group, the compiler adds the import for it.
 
 Everything on this page is rendered by the dialect it describes.
 
@@ -51,7 +51,7 @@ The block between the `---` lines at the top of a file becomes the entry's `data
 
 - block mappings and lists at any consistent indent, one-line `[a, b]` and `{ a: 1 }`, and `|` and `>` block text;
 - single and double quotes, `#` comments after a space;
-- numbers, `null` and `~`, and only `true` and `false` as booleans, so `country: no` stays the text `'no'`;
+- numbers, `null` and `~`, and `true`/`false` in any of their YAML cases as booleans; `yes`, `no`, `on` and `off` stay text, so `country: no` stays `'no'`;
 - dates stay text (`2026-01-01` is a string; let the schema turn it into a `Date`);
 - a value in braces with no `:` inside, like `title: {@const}`, is the text it looks like, and so is a markdown link like `[docs](/docs)`;
 - anchors, aliases, tags and merge keys stay text.
@@ -95,7 +95,7 @@ With the default settings, every heading gets an `id`, so it can be linked to. W
 
 ## Add callouts {#callouts}
 
-A `:::` block makes a callout: `tip`, `info`, `note` (styled as info), `important`, `warning`, `caution` (styled as warning) and `danger`. Text after the name on the opening line is the title; without one, the name in capitals is (`details` shows `Details`). `details` makes a native `<details>` disclosure whose title is its summary.
+A `:::` block makes a callout: `tip`, `info`, `note` (styled as info), `important`, `warning`, `caution` (styled as warning) and `danger`. Text after the name on the opening line is the title; without one, the title is the name in capitals (`TIP`, `WARNING`), except `details`, which shows `Details`. `details` makes a native `<details>` disclosure whose title is its summary.
 
 The body is ordinary markdown, with code, lists and links. It needs no blank lines around it, callouts can nest, and one you forget to close is closed at the end of the file. A `:::` inside a code block is left alone.
 
@@ -122,7 +122,7 @@ Two kinds of block become tabs. Both compile to the `TabGroup` and `Tab` compone
 - **`::: code-group`** holds code blocks, one tab each. The label goes in brackets after the language (`bash [npm]`) and is taken out before highlighting. A block with no label is `Tab 1`, `Tab 2` and so on. Anything between the code blocks is ignored.
 - **`::: tabs`** holds any markdown, with a `== Label` line starting each tab.
 
-The choice a reader makes is shared and remembered. Every code group with the same set of labels on a page switches together (pick pnpm once, and every install block follows), and the choice is saved in `localStorage`, so later pages open on it. Each `::: tabs` block is on its own unless you name a group. A name after the opener puts blocks in one group: `::: code-group install`, `::: tabs platform`.
+The choice a reader makes is shared and remembered. Every code group with the same set of labels on a page switches together (pick pnpm once, and every install block follows), and the choice is saved in `localStorage`, so later pages open on it. Each `::: tabs` block on a page is on its own unless you name a group. Unnamed blocks are numbered per file (`tabs0`, `tabs1`), so the first unnamed `::: tabs` on every page shares one remembered choice; name groups that shouldn't share. A name after the opener puts blocks in one group: `::: code-group install`, `::: tabs platform`.
 
 A tab group is a small island that wakes on load, so a page with tabs ships a little JavaScript; the panels themselves are server HTML. In a `.svelte` file, use the components directly: `<TabGroup group="install"><Tab label="npm">…</Tab></TabGroup>`, from `@ogygia/content`. `markdown.tabs: false` turns the syntax off.
 

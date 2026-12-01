@@ -286,7 +286,7 @@ export const load = async ({ params }) => {
 
 An entry's id is its address within the collection, and usually part of its URL. The file loaders make it from the file's path:
 
-- the folder every matched file shares is taken off the front, and so is one extension: `../content/posts/2026/hello.svx` becomes `2026/hello`;
+- the folder every matched file shares is taken off the front, and so is one extension: `../content/posts/2026/hello.svx` becomes `2026/hello` when other posts sit outside `2026/`, and `hello` when every post is under it;
 - a [folder](/docs/content/macros/loaders#folder) source also drops each segment's `NN-` ordering prefix and the `+doc.svx` file name: `03-routing/01-basics/+doc.svx` becomes `routing/basics`.
 
 To choose ids yourself, pass `id: (key) => string` in the loader's options. `key` is the file's path as Vite's glob gives it, relative to the module.
@@ -345,7 +345,7 @@ export const press = content({
 
 There's no loader for YAML or plain-text files. Build one in a few lines with the same pieces the built-in loaders use:
 
-- **`toRawSource(input, { id }?)`** turns an `import.meta.glob` map (or a source you wrote) into a raw source of unparsed values, with ids made [as above](#ids).
+- **`toRawSource(input, { id }?)`** turns an `import.meta.glob` map into a raw source of unparsed values, with ids made [as above](#ids). An object that already has `refs` and `get` is passed through unchanged and treated as raw (`{ id, value }` records).
 - **`defineSource(raw, format, extra?)`** applies a **format**, `(value, id) => ({ data, meta?, body?, source? })`, to each raw value. `extra` can add an `init` and `groups`.
 - **`mapRaw(raw, fn)`** changes every raw value before the format sees it, for example to reshape a CMS's JSON.
 - **`glob(map, { id }?)`** is the glob half of `toRawSource` on its own.
@@ -390,7 +390,7 @@ A source with `live()` pushes changes. `live()` returns an async iterable (an `a
 
 Pair it with `withRemotes(c).live.list({ map, filter })` or `live.get({ map, filter, notFound })`. Both make Kit `query.live` remotes that send a fresh mapped value every time the collection changes. `live.get` takes the id as its argument and answers `notFound` (default `null`) for a missing or hidden entry. A page reads them like any [`query.live`](/docs/data-state/remote-functions#live) remote.
 
-The collection subscribes on its first read, before it reads the source, so a change made during that read isn't missed. When something goes wrong, it keeps going:
+The collection subscribes on its first full read (`refs()`, a remote, or a read that resolves relations), before it reads the source, so a change made during that read isn't missed. When something goes wrong, it keeps going:
 
 - An entry that fails its schema during a live update keeps its last good version (a new one stays out), the rest update, and [`content_live_change_failed`](/e/content_live_change_failed) is logged.
 - When `live()` throws, the connection has dropped: [`content_live_source_failed`](/e/content_live_source_failed) is logged, and the collection subscribes again after 1 second, then 2, 4 and so on up to a minute, with up to a fifth taken off each wait at random. It reads the whole source again each time, so nothing changed meanwhile is lost. It never gives up while the app runs.

@@ -72,7 +72,7 @@ content/docs/
 
 Prefixes are checked as the collection starts. Once one sibling has a prefix, they all need one, padded to the same width; two siblings can't share a number. `{ "ordered": false }` in a folder's `+meta.json` turns the check off for that folder. A failed check throws [`content_folder_invalid`](/e/content_folder_invalid), listing every folder at fault.
 
-Two pages whose ids match once the prefixes are gone (`01-intro` and `02-intro`) throw [`content_folder_duplicate_id`](/e/content_folder_duplicate_id). Keep every page in a folder of its own. A `+doc.svx` at the very top of the collection doesn't fail today: it quietly becomes an entry with the id `+doc.svx`. Move it into a folder, such as `00-intro/+doc.svx`. A file the glob matched that is neither a page nor a section file throws [`content_folder_unexpected_file`](/e/content_folder_unexpected_file), so a too-wide glob can't drag components that sit next to a page into the collection.
+Two pages whose ids match once the prefixes are gone (`01-intro` and `02-intro`) throw [`content_folder_duplicate_id`](/e/content_folder_duplicate_id). Keep every page in a folder of its own. A `+doc.svx` at the very top of the collection doesn't fail today: it quietly becomes an entry with the id `+doc.svx`. Move it into a folder, such as `00-intro/+doc.svx`. With a custom `page` pattern, a path that ends up empty throws [`content_folder_empty_id`](/e/content_folder_empty_id). A file the glob matched that is neither a page nor a section file throws [`content_folder_unexpected_file`](/e/content_folder_unexpected_file), so a too-wide glob can't drag components that sit next to a page into the collection.
 
 ### Folder options {#folder-options}
 

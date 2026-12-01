@@ -69,7 +69,7 @@ export const posts = content({
 });
 ```
 
-A page can't import a server module, so it reads a post through a [remote function](/docs/data-state/remote-functions). Awaiting the body renders it to HTML on the server, which is the form of a body that can cross to the browser. This needs Kit's remote functions, Svelte's async mode, and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook):
+A page can't import a server module, so it reads a post through a [remote function](/docs/data-state/remote-functions). Awaiting the body renders it to HTML on the server, which is the form of a body that can cross to the browser. This needs Kit's remote functions (`kit.experimental.remoteFunctions`), Svelte's async mode (`compilerOptions.experimental.async`), and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook):
 
 ```ts title=src/lib/posts.remote.ts
 import { query } from '$app/server';

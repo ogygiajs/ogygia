@@ -13,7 +13,7 @@ related:
 
 Some pages aren't written by developers. A marketing team lays out a landing page in a visual editor, or a CMS decides which components appear and in what order, and your app renders what it's given. That page is data: a tree of **blocks**, where each block names a component `type`, its `props` and its `children`.
 
-`blocks()` renders that tree. It's a [collection](/docs/content/collections) source, like `markdown()`: each entry's `body` is the whole tree, rendered, and you place it with `<Region of={entry.body} />`. You decide which component each `type` means in a **registry**, and the CMS owns the arrangement. Each block is its own [held region](/docs/regions/held-regions), so a page loads the styles of only the block types it uses, and the JavaScript of only the interactive ones.
+`blocks()` renders that tree. It's a [collection](/docs/content/collections) source, like `markdown()`: each entry's `body` is the whole tree, rendered, and you place it with `<Region of={entry.body} />`. You decide which component each `type` means in a **registry**, and the CMS owns the arrangement. Each block imported with a mark is its own [held region](/docs/regions/held-regions), so a page loads the styles of only the block types it uses, and the JavaScript of only the interactive ones.
 
 The panel below is a block tree (a `Hero`, a `Grid` of two `Feature`s, and an interactive counter) rendered from data with this page's registry.
 
@@ -88,7 +88,7 @@ A block component renders its children like any Svelte component: `{@render chil
 
 ## Render it {#render}
 
-Point a collection at the page files with `blocks(pages, registry, options?)`. `pages` is an `import.meta.glob` map or a [source of your own](/docs/content/collections#sources); ids come from the file names, as for any [file source](/docs/content/collections#ids). `options` takes `id` to choose ids yourself and `schedule` (see [below](#schedule)).
+Point a collection at the page files with `blocks(pages, registry, options?)`. `pages` is an `import.meta.glob` map or a raw source of your own (`refs()` and `get()` returning `{ id, value }` records), as in [Load pages from a headless CMS](#cms); ids come from the file names, as for any [file source](/docs/content/collections#ids). `options` takes `id` to choose ids yourself and `schedule` (see [below](#schedule)).
 
 Then read an entry with `get()` and render its `body` with `<Region>`, as you would a markdown body. On a `csr = false` page, the simplest place is a universal `+page.ts` load (or the page component itself): both run only on the server there, so the body reaches the render as it is and renders in the same pass.
 
@@ -133,7 +133,7 @@ The page never imports `Hero` or `Feature`, so their styles are in none of the p
 
 ## Choose a block's schedule from its data {#schedule}
 
-A `wake` mark gives every block of that type one schedule. When the data should decide (an editor ticks "interactive"), import the block `with { region: 'raw' }` and pass `schedule`. It gets each node's props and returns `{ wake, margin? }`, or `{ wake: undefined }` for HTML only. It applies to every node in the tree.
+A `wake` mark gives every block of that type one schedule. When the data should decide (an editor ticks "interactive"), import the block `with { region: 'raw' }` and pass `schedule`. It gets each node's props and returns `{ wake, margin? }`. A `wake` it returns replaces the import's mark; `undefined` keeps the mark, so only a `region: 'raw'` block stays HTML only. It applies to every node in the tree.
 
 ```ts title=src/lib/pages.ts
 import { content, blocks } from '@ogygia/content';
