@@ -1,5 +1,5 @@
 // A csr=true route host: Kit compiles and hydrates the page, so its own wake islands become plain
-// imports (`asRegion` is refused, as everywhere). Checked on the compiled text itself, plus a
+// imports. Checked on the compiled text itself, plus a
 // property over generated import blocks: every wake import loses its `with` clause, every other
 // import stays byte for byte, and the output still parses.
 import { describe, expect, it, vi } from 'vitest';
@@ -94,26 +94,6 @@ describe('csr=true host: region imports become plain imports', () => {
 		expect(out.code).toContain(`import B from './B.svelte' with { type: 'wake' };`);
 	});
 
-	it('refuses `asRegion(Comp, …)` as a csr=false page does, printing the import to write', () => {
-		const src = host(
-			dedent`
-				import Counter from './Counter.svelte';
-				let later;
-				const n = 1;
-				const Live = import.meta.og.asRegion(Counter, { wake: 'load' });
-			`,
-			'<Live />'
-		);
-		expect(() => transformHost(src, HOST, ctx())).toThrow(
-			expect.objectContaining({
-				code: 'as_region_removed',
-				message: expect.stringContaining(
-					`import Live from './Counter.svelte' with { wake: 'load' };`
-				)
-			})
-		);
-	});
-
 	it('strips the mark off a named import too', () => {
 		const out = transformHost(
 			host(`import { Counter } from './parts' with { wake: 'load' };`, '<Counter />'),
@@ -144,7 +124,7 @@ describe('csr=true host: region imports become plain imports', () => {
 		}
 	});
 
-	it('returns null for a host with no region import and no asRegion', () => {
+	it('returns null for a host with no region import', () => {
 		expect(transformHost(host(`import Plain from './Plain.svelte';`), HOST, ctx())).toBeNull();
 	});
 });
@@ -188,7 +168,7 @@ describe('csr=true host: property over import blocks', () => {
 				const src = host(lines.map((l) => l.text).join('\n'), '<p>page</p>');
 				const out = transformHost(src, HOST, ctx());
 				if (!lines.some((l) => l.has_region)) {
-					// no hint, no asRegion: the host is not touched at all
+					// no hint: the host is not touched at all
 					expect(out).toBeNull();
 					return;
 				}

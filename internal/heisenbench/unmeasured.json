@@ -3265,14 +3265,6 @@
 			"reason": "a table constructor: called once per entry as core.ts loads, returns its argument with its kind"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > barrels_option_removed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > barrels_option_removed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/compiler/src/vite/route-watch.ts > RouteWatch > constructor",
 			"reason": "dev only, once per plugin: keeps three fields; proven in packages/compiler/test/vite-hooks.test.ts (#1825)"
 		},
@@ -5153,14 +5145,6 @@
 			"reason": "one string compare in the server regions' sort, constant work, once per build"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > as_region_removed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > as_region_removed > text",
-			"reason": "a message table entry: wording only"
-		},
-		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > build_leg_unclear > details",
 			"reason": "a message table entry: wording only"
 		},
@@ -5247,18 +5231,6 @@
 		{
 			"id": "packages/compiler/src/region/marked-imports.ts > misuse_of > some:0~49a88e",
 			"reason": "error path only: names how a refused binding is used"
-		},
-		{
-			"id": "packages/compiler/src/region/marked-imports.ts > refuse_as_region > walk:1~703860",
-			"reason": "error path only: runs when the source holds 'asRegion' (the removed spelling), to list its replacements"
-		},
-		{
-			"id": "packages/compiler/src/region/marked-imports.ts > refuse_as_region > walk:1~ca52a2",
-			"reason": "error path only: runs when the source holds 'asRegion' (the removed spelling), to list its replacements"
-		},
-		{
-			"id": "packages/compiler/src/region/marked-imports.ts > refuse_as_region > walk:1~ca52a2 > find:0~20e58c",
-			"reason": "error path only: one specifier test while listing an asRegion call's replacement"
 		},
 		{
 			"id": "packages/compiler/src/region/transform.ts > TsRegionCompilation > run > OgygiaError:1~5017d8 > map:0~58bf65",

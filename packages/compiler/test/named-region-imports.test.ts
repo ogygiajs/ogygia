@@ -1,7 +1,6 @@
 // A region mark on a NAMED import (`import { A } from 'x' with { wake }`) is a region, in a `.svelte`
-// host and in a `.ts` / `.js` module, exactly as `import.meta.og.asRegion(A, …)` made one: the
-// entry imports the named export from the same specifier, and identity keys on `spec#Export`.
-// `asRegion` itself is a build error that prints the import to write instead. The shapes a mark
+// host and in a `.ts` / `.js` module: the entry imports the named export from the same specifier,
+// and identity keys on `spec#Export`. The shapes a mark
 // cannot turn into regions (a namespace, a bare import, a type-only import), and a marked binding
 // used as anything but a component, are coded build errors.
 import { describe, expect, test } from 'vitest';
@@ -283,85 +282,6 @@ describe('a marked named import in a .ts module is a region', () => {
 		)!;
 		expect(r.islands[0].kind).toBe('defer');
 		expect(String(r.islands[0].source)).toMatch(/\{ Chart as __OgygiaComp_/);
-	});
-});
-
-describe('import.meta.og.asRegion is a build error that prints the replacement', () => {
-	test('in a .svelte host: a named import with the same options, aliased to the const', () => {
-		const e = thrown(() =>
-			host(
-				dedent`
-					import { Header, brand } from '@acme/ui';
-					const H = import.meta.og.asRegion(Header, { wake: 'load' });
-				`,
-				'<H />{brand}'
-			)
-		);
-		expect(e?.code).toBe('as_region_removed');
-		expect(e?.message).toContain(`import { Header as H } from '@acme/ui' with { wake: 'load' };`);
-	});
-
-	test('a default import keeps the default form; same-name skips the alias', () => {
-		const e = thrown(() =>
-			host(
-				dedent`
-					import Card from './Card.svelte';
-					import { Ticker } from '@acme/ui';
-					const C = import.meta.og.asRegion(Card, { wake: 'idle' });
-					const Ticker2 = import.meta.og.asRegion(Ticker, { render: 'deferred', fetch: 'load' });
-				`,
-				'<C /><Ticker2 />'
-			)
-		);
-		expect(e?.code).toBe('as_region_removed');
-		expect(e?.message).toContain(`import C from './Card.svelte' with { wake: 'idle' };`);
-		expect(e?.message).toContain(
-			`import { Ticker as Ticker2 } from '@acme/ui' with { render: 'deferred', fetch: 'load' };`
-		);
-	});
-
-	test('in a .ts module', () => {
-		const e = thrown(() =>
-			ts(dedent`
-				import { Block } from '@design/system';
-				const BlockRegion = import.meta.og.asRegion(Block, { region: 'raw' });
-				export const f = () => region(BlockRegion, {});
-			`)
-		);
-		expect(e?.code).toBe('as_region_removed');
-		expect(e?.message).toContain(
-			`import { Block as BlockRegion } from '@design/system' with { region: 'raw' };`
-		);
-	});
-
-	test('anywhere: nested, in markup, in a csr=true host, in <script module>', () => {
-		const nested = `import { H } from 'x';\nfunction f() { return import.meta.og.asRegion(H, { wake: 'load' }); }`;
-		expect(thrown(() => host(nested, '<div />'))?.code).toBe('as_region_removed');
-		expect(thrown(() => ts(nested))?.code).toBe('as_region_removed');
-		expect(
-			thrown(() =>
-				host(
-					`import { H } from 'x';\nconst A = import.meta.og.asRegion(H, { wake: 'load' });`,
-					'<A />',
-					host_ctx({ routeCsr: true })
-				)
-			)?.code
-		).toBe('as_region_removed');
-		expect(
-			thrown(() =>
-				transformHost(
-					dedent`
-						<script module>
-						import { H } from 'x';
-						export const A = import.meta.og.asRegion(H, { wake: 'load' });
-						</script>
-						<div />
-					`,
-					HOST,
-					host_ctx()
-				)
-			)?.code
-		).toBe('as_region_removed');
 	});
 });
 

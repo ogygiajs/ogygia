@@ -508,12 +508,6 @@
 		},
 		{
 			"site": "packages/compiler/src/vite/options.ts > assert_known_options > throw:0",
-			"reason": "the barrels option points at its plugin until 0.15",
-			"test": "packages/compiler/test/config-surface.test.ts",
-			"name": "rejects barrels (now the @ogygia/barrels plugin), any value"
-		},
-		{
-			"site": "packages/compiler/src/vite/options.ts > assert_known_options > throw:1",
 			"reason": "a key ogygia() does not have fails the build instead of doing nothing",
 			"test": "packages/compiler/test/config-surface.test.ts",
 			"name": "`%s` is an unknown option, named with the keys there are"
@@ -4603,12 +4597,6 @@
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/named-region-imports.fuzz.test.ts",
 			"name": "every generated case"
-		},
-		{
-			"site": "packages/compiler/src/region/marked-imports.ts > refuse_as_region > throw:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/named-region-imports.test.ts",
-			"name": "in a .svelte host: a named import with the same options, aliased to the const"
 		},
 		{
 			"site": "packages/compiler/src/region/marked-imports.ts > check_marked_uses > fail > throw:0",
