@@ -73,15 +73,15 @@ A flag can carry a payload written in the vendor's dashboard rather than in code
 
 The payload comes from the source, so `.value(c)` returns something other than the fallback only when a source sends values: `ofrep()` does whenever the service answers with a non-boolean value, while `openfeature()` needs `values: true` ([OpenFeature](/docs/flags/openfeature)). Without a `value` schema, `.value(c)` hands back whatever the source sent, unchecked and typed `unknown`, or the `fallback` (else `undefined`) when it sent nothing. Declare a schema for anything you render.
 
-A vendor can send each visitor a different payload, but `.value(c)` doesn't mark the render as belonging to one visitor today: only calling the flag, `pick` and `stamp` do ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A page whose only read is `.value(c)` can be stored by postrender, or cached, with the first visitor's payload. Until that's fixed, [opt such routes out of postrender](/docs/postrender/choose#opt-out) with `config = { postrender: false }` and send `Cache-Control: private` yourself, since an opted-out route gets none ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Calling the flag in the same load marks the render too. This layout does all three:
+A vendor can send each visitor a different payload, but `.value(c)` doesn't mark the render as belonging to one visitor today: only calling the flag, `pick` and `stamp` do ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A page whose only read is `.value(c)` can be stored by postrender, or cached, with the first visitor's payload. Until that's fixed, [opt such routes out of postrender](/docs/postrender/choose#opt-out) with `config = { postrender: false }` and send `Cache-Control: private` yourself, since an opted-out route gets none ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Calling the flag in the same load marks the render too. This page does all three. Kit refuses a header set twice, so set `cache-control` in the page's own load rather than a layout every page shares:
 
-```ts title=src/routes/+layout.server.ts
+```ts title=src/routes/promo/+page.server.ts
 import { banner } from '$lib/flags';
-import type { LayoutServerLoad } from './$types';
+import type { PageServerLoad } from './$types';
 
 export const config = { postrender: false };
 
-export const load: LayoutServerLoad = (event) => {
+export const load: PageServerLoad = (event) => {
   event.setHeaders({ 'cache-control': 'private, no-store' });
   return {
     show: +++banner(event)+++, // a read that marks the render per visitor
@@ -116,7 +116,7 @@ export const load: PageServerLoad = (event) => ({ stamp: hero.stamp(event) });
 Flags decide on the server, while the request is being answered:
 
 - **Server loads, form actions and endpoints** (`+page.server.ts`, `+layout.server.ts`, `+server.ts`), and the server router's loads, handlers and gates.
-- **Hooks**, from a handle that runs after `ogygia.handle()` in `sequence()`. The source runs inside `ogygia.handle()`. A read in a handle before it decides the flag for the whole request without the source: every later read in that request returns that answer, so a vendor's kill switch doesn't apply to it ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). The server says [`flags_source_unprimed`](/e/flags_source_unprimed) only once per process, so read flags only after `ogygia.handle()`.
+- **Hooks**, from a handle that runs after `ogygia.handle()` in `sequence()`. The source runs inside `ogygia.handle()`. A read in a handle listed before it decides the flag for the whole request without the source: every later read in that request returns that answer, so a vendor's kill switch doesn't apply to it ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Read flags only after `ogygia.handle()`. The server says [`flags_source_unprimed`](/e/flags_source_unprimed) only once per process, so later requests show nothing. That message asks you to list the plugin; if `flags()` is listed, look for a flag read in a handle before `ogygia.handle()` ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
 - **Server-rendered components**, through [`requestEvent()`](/docs/regions/server-islands#request-event) from `ogygia`, which returns the request's `RequestEvent` during a server render and `null` in the browser. In a [server island](/docs/regions/server-islands) that's the island's own request, so the island decides per visitor even on a stored page ([Caching](/docs/flags/caching#postrender)).
 
 Build a server island's context the same way the page does. The island's request has no router `c.visitor`, so passing the raw event keys a signed-in visitor on their `og-vid` cookie, or on nobody, and they can see one variant in the page and another in the island. Use your own [`flagContext`](/docs/flags/visitor#where-the-id-comes-from), as `Offer.svelte` does below.

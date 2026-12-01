@@ -87,7 +87,7 @@ The [`flags()` plugin](/docs/flags/overview#install) runs the source for each re
 
 The source runs on every request the handle sees whenever at least one flag is registered, whether or not the page reads a flag, so its time becomes part of every response's time to first byte. Keep it fast, and cache inside it when you can. Without the plugin, nothing primes the request: every read ignores the source and the server says [`flags_source_unprimed`](/e/flags_source_unprimed) once.
 
-Read flags only after `ogygia.handle()` has run. A flag read before priming, in a handle earlier in `sequence()`, is decided without the source and stays decided for the rest of that request, so a vendor's answer, a kill switch included, never reaches it ([#2310](https://github.com/ogygiajs/ogygia/issues/2310), [Where to read](/docs/flags/reading#where-to-read)).
+Read flags only after `ogygia.handle()` has run. A flag read before priming, in a handle earlier in `sequence()`, is decided without the source and stays decided for the rest of that request, so a vendor's answer, a kill switch included, never reaches it ([#2310](https://github.com/ogygiajs/ogygia/issues/2310), [Where to read](/docs/flags/reading#where-to-read)). It also says `flags_source_unprimed`, whose message asks only for the plugin: if `flags()` is listed, look for such an early read.
 
 ## Deadline
 
