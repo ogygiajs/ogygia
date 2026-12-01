@@ -97,7 +97,9 @@
 	/* three blocks with 1px rules between them: the rule colour shows through the gaps */
 	.site-nav-inner {
 		display: grid;
-		grid-template-columns: var(--side-w) minmax(0, 1fr) var(--rail-w);
+		/* each 1px gap sits on the page's own rule below it: the sidebar's right border and the
+		   rail's left rule, so the lines run straight through */
+		grid-template-columns: calc(var(--side-w) - 1px) minmax(0, 1fr) calc(var(--rail-w) - 1px);
 		gap: 1px;
 		height: calc(3.5rem - 1px);
 	}
