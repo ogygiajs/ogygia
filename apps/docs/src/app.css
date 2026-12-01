@@ -115,16 +115,19 @@ body {
 	color: var(--text);
 	background: var(--bg);
 	-webkit-font-smoothing: antialiased;
+	position: relative;
 }
 
 /* the paper itself: a fine grain, a few smudges and hairline scratches over every page, the way
-   printed paper is never flat. It sits on top, takes no clicks, and stays still while you scroll. */
+   printed paper is never flat. It covers the whole document and moves with it as you scroll, sits
+   under the fixed header and takes no clicks. */
 body::after {
 	content: '';
-	position: fixed;
+	position: absolute;
 	inset: 0;
-	z-index: 200;
+	z-index: 50;
 	pointer-events: none;
+	opacity: 0.6;
 	background: var(--grain) 0 0 / 320px 320px repeat;
 }
 @media print {
