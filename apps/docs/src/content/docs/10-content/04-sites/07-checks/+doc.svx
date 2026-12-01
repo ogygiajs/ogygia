@@ -29,7 +29,7 @@ export const docs = site({ outline: guides, checks: [+++links()+++] });
 
 It leaves alone what it can't judge: links with a scheme (`https:`, `mailto:`), `//host` links, paths outside the mount prefix (`/blog/…` on a site mounted at `/docs`), and relative links such as `./diagram.png` or `routing`, which include the bare addresses [`Link`](/docs/content/sites/shell#overrides) resolves. Those bare addresses go unchecked today ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).
 
-On a site mounted at the root, every path starting with `/` is a site address to the check, so a link to another route of your app (`/blog`, `/about`) is a missing page. Skip those with `ignore: (href) => href.startsWith('/blog')`.
+On a site mounted at the root, every path starting with `/` is a site address to the check, so a link to another route of your app (`/blog`, `/about`) is a missing page. Skip those with `ignore: (href) => href === '/blog' || href.startsWith('/blog/')`. A bare `startsWith('/blog')` would also skip your own pages, such as `/blogging`.
 
 It knows every address of the site, so it understands old addresses and, on a [site with dimensions](/docs/content/sites/dimensions), every version and language.
 

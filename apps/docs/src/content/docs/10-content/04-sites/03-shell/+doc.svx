@@ -353,7 +353,7 @@ Both shells add a script to the `<head>` that applies the stored choice before t
 <ThemeToggle />
 ```
 
-To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`. The markup mirrors `Frame`'s: `.og-shell` paints the page (its background, text color and font, and border-box sizing inside it), and `.og-header`, `.og-frame`, `.og-side` and `.og-main` lay it out, all from `theme.css`. `tabindex="-1"` keeps `<main>` focusable for a skip link, as in `Frame`:
+To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`. The markup mirrors `Frame`'s: `.og-shell` paints the page (its background, text color and font, and border-box sizing inside it), and `.og-header`, `.og-frame`, `.og-side` and `.og-main` lay it out, all from `theme.css`. The `.og-skip` link is `Frame`'s skip link, and `tabindex="-1"` keeps `<main>` focusable so the link can move focus there:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -367,6 +367,7 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
 </script>
 
 <div class="og-shell">
+  <a class="og-skip" href="#og-main">Skip to content</a>
   <header class="og-header"><a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle /></header>
   <div class="og-frame">
     <aside class="og-side"><Sidebar nav={shell.nav} base="/docs" /></aside>

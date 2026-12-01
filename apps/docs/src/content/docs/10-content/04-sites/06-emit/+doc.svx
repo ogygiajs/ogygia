@@ -65,7 +65,7 @@ export const GET = docs.emit.llms({
 });
 ```
 
-The file starts like this. After the quote, each group's links follow under that group's `##` heading (`## Getting started`), which the sample leaves out:
+Here's the start of the file, with one line left out of the sample: in the real file, each group's links follow under that group's `##` heading (`## Getting started`), which sits between the quote and the links:
 
 ```md title=llms.txt
 # Example
@@ -121,7 +121,7 @@ export const GET = blog.emit.rss({
 ## Know what the emissions skip {#limits}
 
 - On a site with dimensions, the sitemap and `llms.txt` list only the default version and language.
-- Each emission is built when it's requested, from the public view. Prerender them, or they rebuild on every request.
+- Each emission is built when it's requested. Prerender them, or they rebuild on every request.
 - `emit.search()` takes no options; the search box applies `base` when it shows hits.
 
 ## Do and don't
