@@ -2113,6 +2113,14 @@
 			"reason": "build time, once per content file: hands the mdsvex call to the heading-line scope (its answer is a preprocessor result, not cloneable); run by packages/content/test/search-sections.test.ts"
 		},
 		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > map:0~d78491",
+			"reason": "build time, once per content file with both tab groups and containers: one array lookup per output line (a closure over the tab rewrite's map); run by packages/content/test/search-sections.test.ts"
+		},
+		{
+			"id": "packages/content/src/formats.ts > markdown_format > every:0~198c49",
+			"reason": "once per compiled page read: checks each heading line is a whole number or null, constant work per heading; run by packages/content/test/content.test.ts"
+		},
+		{
 			"id": "packages/content/src/markdown/heading-lines.ts > collecting_heading_lines",
 			"reason": "build time, once per content file: runs one compile in an AsyncLocalStorage scope, constant work; run by packages/content/test/search-sections.test.ts"
 		},
