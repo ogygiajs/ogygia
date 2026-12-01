@@ -197,6 +197,23 @@ li :not(pre) > code {
 	border-radius: var(--r-sm, 4px);
 }
 
+/* One press feedback for every button on the site: a small scale-down while held, back on release.
+   It uses `scale`, not `transform`, so it stacks on a button's own transform, and `:where()` keeps
+   it at 0 specificity. A button that sets its own `transition` adds `scale` to it to keep the ease. */
+:where(button, [role='button'], summary, .btn) {
+	transition: scale 90ms ease-out;
+}
+:where(button, [role='button'], summary, .btn):where(
+		:not(:disabled, [aria-disabled='true'])
+	):active {
+	scale: 0.97;
+}
+@media (prefers-reduced-motion: reduce) {
+	:where(button, [role='button'], summary, .btn):active {
+		scale: none;
+	}
+}
+
 a {
 	color: var(--accent);
 	text-decoration: none;

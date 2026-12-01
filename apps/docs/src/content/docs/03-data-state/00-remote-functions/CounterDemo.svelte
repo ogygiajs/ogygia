@@ -23,29 +23,24 @@
 </script>
 
 <div class="widget widget--counter" data-remote-counter>
-	<div class="counter-top">
+	<div class="widget-head">
 		<span class="widget-label">server count</span>
-		<strong class="counter-value" class:is-busy={busy}>{c?.current ?? '—'}</strong>
+		<span class="widget-state">{busy ? 'saving…' : 'on the server'}</span>
 	</div>
-	<div class="counter-actions">
-		<button type="button" onclick={() => run(bump)} disabled={busy}>+1 on the server</button>
-		<button type="button" class="ghost" onclick={() => run(reset)} disabled={busy}>Reset</button>
+	<div class="widget-row">
+		<strong class="widget-value counter-value" class:is-busy={busy}>{c?.current ?? '—'}</strong>
+		<span class="counter-actions">
+			<button type="button" onclick={() => run(bump)} disabled={busy}>+1</button>
+			<button type="button" class="ghost" onclick={() => run(reset)} disabled={busy}>Reset</button>
+		</span>
 	</div>
 	<p class="widget-meta">
-		Every click is a real round-trip. Open this page in two tabs, and the count is shared.
+		Every click is a real round trip. Open this page in two tabs, and the count is shared.
 	</p>
 </div>
 
 <style>
-	.counter-top {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-	}
 	.counter-value {
-		font: 700 2rem/1 var(--font-mono, monospace);
-		font-variant-numeric: tabular-nums;
 		transition: opacity 140ms ease;
 	}
 	.counter-value.is-busy {
@@ -54,23 +49,10 @@
 	.counter-actions {
 		display: flex;
 		gap: 0.5rem;
-		margin: 0.75rem 0 0.4rem;
-	}
-	.counter-actions button {
-		font: 600 0.85rem/1 var(--font-body, sans-serif);
-		padding: 0.5rem 0.8rem;
-		border-radius: 8px;
-		border: 1px solid color-mix(in srgb, var(--accent, #4ade80) 55%, var(--line, #333));
-		background: color-mix(in srgb, var(--accent, #4ade80) 14%, transparent);
-		color: var(--text, #e6eee9);
-		cursor: pointer;
 	}
 	.counter-actions button.ghost {
-		border-color: var(--line, #333);
-		background: transparent;
-	}
-	.counter-actions button:disabled {
-		opacity: 0.5;
-		cursor: default;
+		border-color: var(--rule);
+		background: var(--paper);
+		color: var(--ink);
 	}
 </style>

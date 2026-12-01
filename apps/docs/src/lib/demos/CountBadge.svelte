@@ -8,7 +8,7 @@
 
 <style>
 	.count-badge {
-		font: 700 2rem/1 var(--font-mono, monospace);
+		font: inherit;
 		font-variant-numeric: tabular-nums;
 	}
 </style>

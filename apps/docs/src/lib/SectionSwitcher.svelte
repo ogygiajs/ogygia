@@ -86,7 +86,9 @@
 		font: inherit;
 		text-align: left;
 		cursor: pointer;
-		transition: background 140ms ease;
+		transition:
+			background 140ms ease,
+			scale 90ms ease-out;
 	}
 	:global(.sec-sw-trigger:hover),
 	:global(.sec-sw-trigger[data-state='open']) {

@@ -44,7 +44,9 @@
 	border-radius: 999px;
 	background: var(--accent-deep);
 	cursor: pointer;
-	transition: background-color 120ms ease;
+	transition:
+		background-color 120ms ease,
+		scale 90ms ease-out;
 }
 
 .js-toggle-thumb {
@@ -103,9 +105,9 @@
 	place-items: center;
 	min-height: 200px;
 	min-width: 0;
-	background-color: var(--bg-raised);
-	background-image: radial-gradient(circle at 1px 1px, var(--line-strong) 1px, transparent 0);
-	background-size: 24px 24px;
+	background-color: var(--paper-2);
+	background-image: radial-gradient(circle at 1px 1px, var(--hair) 1px, transparent 0);
+	background-size: 20px 20px;
 }
 
 .demo-body--stack .demo-preview {

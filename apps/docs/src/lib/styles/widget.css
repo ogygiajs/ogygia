@@ -1,19 +1,68 @@
+/*
+ * The one look for every live demo widget, on the homepage and in the docs: a square, ruled card on
+ * solid paper (so the dotted demo stage never shows through), a mono label, a big value, a small
+ * mono note, and green buttons. Each demo picks pieces from here; none restyles them on its own.
+ */
+
 .widget {
+	box-sizing: border-box;
+	display: grid;
+	align-content: start;
+	gap: 0.9rem;
 	width: 100%;
 	max-width: 280px;
 	padding: 1.25rem 1.35rem;
-	border: 1px solid var(--line-strong);
-	border-radius: var(--r-md);
-	background: var(--bg-sunken);
-	box-shadow: var(--shadow-panel);
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper);
+	color: var(--ink);
+	text-align: left;
+}
+
+.widget--wide {
+	max-width: 520px;
+}
+
+.widget--greeting {
+	max-width: 340px;
+}
+
+.widget--fill {
+	max-width: none;
+}
+
+/* a widget inside a widget (a lake in an island, a block in a tree) is an inner box */
+.widget .widget {
+	max-width: none;
+	background: var(--paper-2);
+	border-color: var(--hair);
+}
+
+.widget--asleep {
+	border-style: dashed;
+}
+
+/* the label line: the widget's name on the left, a reload or a state on the right */
+.widget-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	min-height: 26px;
 }
 
 .widget-label {
 	display: block;
-	margin-bottom: 0.9rem;
+	margin: 0;
 	font: 500 0.75rem/1 var(--font-mono);
-	color: var(--text-dim);
 	letter-spacing: 0.04em;
+	color: var(--ink-2);
+}
+
+.widget-head .widget-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
 }
 
 .widget-row {
@@ -21,58 +70,211 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: 0.875rem;
+	min-width: 0;
 }
 
 .widget-value {
-	font: 400 1.5rem/1 var(--font-display);
-	font-synthesis: none;
-	color: var(--text);
+	font: 650 2.5rem/0.9 var(--font-body);
+	font-stretch: 78%;
+	letter-spacing: -0.05em;
+	font-variant-numeric: tabular-nums;
+	color: var(--ink);
 }
 
+.widget-value--time {
+	font-size: 1.6rem;
+	letter-spacing: -0.03em;
+}
+
+.widget-title {
+	display: block;
+	margin: 0;
+	font: 650 1.5rem/1.1 var(--font-body);
+	font-stretch: 82%;
+	letter-spacing: -0.03em;
+	color: var(--ink);
+}
+
+.widget-meta,
+.widget p.widget-meta {
+	margin: 0;
+	max-width: none;
+	font: 400 0.6875rem/1.45 var(--font-mono);
+	color: var(--ink-3);
+}
+
+.widget-meta code {
+	font: inherit;
+	color: var(--g-ink);
+	background: none;
+	padding: 0;
+}
+
+.widget-state {
+	font: 500 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.04em;
+	color: var(--g-ink);
+}
+
+.widget--asleep .widget-state {
+	color: var(--ink-3);
+}
+
+/* buttons: green on paper; the solid one is the main action */
 .widget button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
 	height: 34px;
 	padding-inline: 0.95rem;
-	border-radius: var(--r-sm);
-	border: 1px solid var(--accent-line);
-	background: var(--accent-deep);
-	color: var(--accent);
+	border-radius: 0;
+	border: 1px solid var(--g);
+	background: var(--g-soft);
+	color: var(--g-ink);
 	font: 500 0.8125rem/1 var(--font-body);
+	white-space: nowrap;
 	cursor: pointer;
 	transition:
 		background-color 120ms ease,
-		border-color 120ms ease;
+		border-color 120ms ease,
+		color 120ms ease,
+		scale 90ms ease-out;
 }
 
-.widget button:hover {
-	background: var(--accent);
-	color: var(--text-on-invert);
-	border-color: var(--accent);
-}
-
-.widget button:active {
-	transform: scale(0.98);
+.widget button:hover:not(:disabled) {
+	background: var(--g);
+	border-color: var(--g);
+	color: var(--on-g);
 }
 
 .widget button:disabled {
-	opacity: 0.55;
+	opacity: 0.5;
 	cursor: default;
-	transform: none;
 }
 
-.widget-meta {
-	margin: 0.85rem 0 0;
-	font: 400 0.6875rem/1.45 var(--font-mono);
-	color: var(--text-faint);
+/* the small square reload (↻) in a widget's head */
+.widget button.widget-reload {
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	font: 500 0.9375rem/1 var(--font-body);
 }
 
-.widget--greeting {
-	max-width: 340px;
+.widget button.widget-reload[aria-busy='true'] {
+	cursor: progress;
 }
 
-.widget--greeting strong {
-	display: block;
-	font: 400 1.2rem/1.35 var(--font-display);
-	font-synthesis: none;
-	color: var(--text);
-	margin-bottom: 0.45rem;
+.widget-input {
+	box-sizing: border-box;
+	flex: 1;
+	min-width: 0;
+	height: 34px;
+	padding: 0 0.7rem;
+	border: 1px solid var(--rule);
+	border-radius: 0;
+	background: var(--paper-2);
+	color: var(--ink);
+	font: 400 0.875rem/1 var(--font-body);
+}
+
+.widget-input::placeholder {
+	color: var(--ink-3);
+}
+
+.widget-input:focus-visible {
+	outline: 2px solid var(--g);
+	outline-offset: -1px;
+}
+
+/* an inner box: a result, a list row, a server-sent piece inside the card */
+.widget-box {
+	box-sizing: border-box;
+	padding: 0.75rem 0.85rem;
+	border: 1px solid var(--hair);
+	background: var(--paper-2);
+	color: var(--ink);
+}
+
+.widget-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	border: 1px solid var(--hair);
+}
+
+.widget-list > li {
+	display: grid;
+	grid-template-columns: 5.5rem minmax(0, 1fr);
+	align-items: baseline;
+	gap: 0.6rem;
+	padding: 0.45rem 0.65rem;
+	background: var(--paper-2);
+}
+
+.widget-list > li + li {
+	border-top: 1px solid var(--hair);
+}
+
+.widget-list .widget-key {
+	font: 600 0.625rem/1.2 var(--font-mono);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--g-ink);
+}
+
+.widget-list a {
+	font: 500 0.9rem/1.3 var(--font-body);
+	color: var(--ink);
+	text-decoration: none;
+}
+
+.widget-list a:hover {
+	color: var(--g-ink);
+	text-decoration: underline;
+}
+
+/* waiting: a small square spinner, used in a result area and inside a busy button */
+.widget-wait {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	margin: 0;
+	font: 400 0.75rem/1.45 var(--font-mono);
+	color: var(--ink-3);
+}
+
+.widget-spinner {
+	flex: none;
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	border: 2px solid color-mix(in srgb, currentColor 25%, transparent);
+	border-top-color: currentColor;
+	border-radius: 50%;
+	animation: widget-spin 700ms linear infinite;
+}
+
+@keyframes widget-spin {
+	to {
+		rotate: 1turn;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.widget-spinner {
+		animation: widget-pulse 1.2s ease-in-out infinite !important;
+		animation-duration: 1.2s !important;
+		animation-iteration-count: infinite !important;
+		border-top-color: color-mix(in srgb, currentColor 25%, transparent);
+		background: currentColor;
+		background-clip: content-box;
+	}
+}
+
+@keyframes widget-pulse {
+	50% {
+		opacity: 0.35;
+	}
 }

@@ -15,7 +15,7 @@
 <div class="widget">
 	<span class="widget-label">Idle clock</span>
 	<div class="widget-row">
-		<span class="widget-value" style="font-size:1.15rem">{time}</span>
+		<span class="widget-value widget-value--time">{time}</span>
 		<button type="button" onclick={() => (ticks += 1)}>Tick {ticks}</button>
 	</div>
 	<p class="widget-meta">Hydrated after idle</p>

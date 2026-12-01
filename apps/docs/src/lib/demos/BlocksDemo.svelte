@@ -4,6 +4,7 @@
 	 * `with { region: 'raw' }`, so they ship no JS, and one block `with { wake: 'load' }`, the only
 	 * chunk this page fetches. The `tree` is plain data, the same shape a CMS sends.
 	 */
+	import '$lib/styles/widget.css';
 	import BlockTree from './blocks/BlockTree.svelte';
 	import type { BlockNode } from '@ogygia/content';
 	import { registry } from './blocks/registry';
@@ -39,13 +40,16 @@
 	];
 </script>
 
-<div class="blocks-demo">
+<div class="widget widget--fill blocks-demo">
+	<div class="widget-head">
+		<span class="widget-label">Block tree</span>
+		<span class="widget-state">from JSON</span>
+	</div>
 	<BlockTree {tree} {registry} />
 </div>
 
 <style>
 	.blocks-demo {
-		display: grid;
 		gap: 0.6rem;
 	}
 </style>

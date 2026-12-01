@@ -6,7 +6,6 @@
 	import { Region, type RegionValue } from 'ogygia';
 	import '$lib/styles/demo-block.css';
 	import '$lib/styles/widget.css';
-	import '$lib/styles/feel.css';
 
 	let {
 		title,

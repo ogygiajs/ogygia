@@ -25,20 +25,28 @@ The demo below is a real server island. Its time stamp is set when the hole's HT
 
 <script>
   import ServerGreeting from '$lib/demos/ServerGreeting.svelte' with { render: 'deferred' };
-  import DeferredFrame from '$lib/DeferredFrame.svelte' with { wake: 'load' };
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'load' };
 </script>
 
 <div class="doc-demo">
   <ServerGreeting salutation="Aloha">
     {#snippet ogygiaFallback()}
-      <p class="doc-demo-fallback">Loading from the server…</p>
+      <div class="widget widget--greeting widget--asleep">
+        <div class="widget-head">
+          <span class="widget-label">Server island</span>
+          <span class="widget-state">fallback</span>
+        </div>
+        <p class="widget-wait"><span class="widget-spinner"></span>fetching from the server…</p>
+      </div>
     {/snippet}
   </ServerGreeting>
 </div>
 
-To watch the round trip, click **Fetch again**. The hole goes back to its fallback, fetches fresh HTML and swaps it in. The time changes every time, because a server island isn't cached by default.
+To watch the round trip, press **↻** below. The frame loads the same server island again: the hole goes back to its fallback, fetches fresh HTML and swaps it in. The time changes every time, because a server island isn't cached by default. The server in this demo waits 600ms before it renders, so the fallback stays long enough to see.
 
-<DeferredFrame />
+<div class="doc-demo">
+  <ReplayFrame src="/demo/deferred" title="Server island demo" label="/demo/deferred · a server island" note="press ↻ to fetch the hole again" />
+</div>
 
 ## Fallbacks {#fallback}
 
@@ -285,18 +293,3 @@ When the HTML lands, the region gets `data-hydrated` and fires a bubbling `ogygi
 - **Do** use `keepFallback()` when the fallback is right for most visitors.
 - **Don't** use a server island for interactive UI. That's a [client island](/docs/regions/client-islands). For content that is personal and interactive, nest a `wake` island inside it.
 - **Don't** pass whole records as props. Pass ids.
-
-<style>
-  .doc-demo {
-    margin: 1.5rem 0;
-    padding: 1.5rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md, 12px);
-    background: var(--bg-sunken);
-  }
-  .doc-demo-fallback {
-    margin: 0;
-    color: var(--text-faint);
-    font: 400 0.85rem/1.5 var(--font-mono);
-  }
-</style>

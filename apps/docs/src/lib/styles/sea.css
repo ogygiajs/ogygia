@@ -349,26 +349,15 @@
 	background: var(--paper-2);
 	border-color: var(--rule) !important;
 }
-.sea-home .widget,
-.sea-home .feel {
-	box-shadow: none;
-	border-radius: 0;
-}
-.sea-home .widget-value {
-	font: 650 2.5rem/0.9 var(--font-body);
-	font-stretch: 78%;
-	letter-spacing: -0.05em;
-}
-.sea-home .widget--greeting strong {
-	font: 650 1.5rem/1.1 var(--font-body);
-	font-stretch: 82%;
-	letter-spacing: -0.03em;
-}
 .sea-home .tiles {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0.75rem;
 	width: 100%;
+}
+.sea-home .tiles .widget {
+	max-width: none;
+	height: 100%;
 }
 .sea-home .pair {
 	display: flex;

@@ -266,7 +266,8 @@
 	text-decoration: none;
 	transition:
 		border-color 140ms ease,
-		box-shadow 140ms ease;
+		box-shadow 140ms ease,
+		scale 90ms ease-out;
 }
 .og-search-trigger:hover,
 .og-search-trigger:focus-visible {
@@ -443,7 +444,8 @@
 	cursor: pointer;
 	transition:
 		color 140ms ease,
-		background 140ms ease;
+		background 140ms ease,
+		scale 90ms ease-out;
 }
 .og-shell .og-cside .og-theme-toggle:hover {
 	color: var(--text);
@@ -464,7 +466,9 @@
 	background: none;
 	color: var(--text-dim);
 	cursor: pointer;
-	transition: color 140ms ease;
+	transition:
+		color 140ms ease,
+		scale 90ms ease-out;
 }
 .og-shell .og-bottombar .og-cbar-btn:hover,
 .og-shell .og-bottombar .og-theme-toggle:hover {
@@ -712,7 +716,8 @@
 	text-decoration: none;
 	transition:
 		color 0.15s ease,
-		background 0.15s ease;
+		background 0.15s ease,
+		scale 90ms ease-out;
 }
 .og-code-actions :is(button, a):hover,
 .og-code-actions :is(button, a):focus-visible {

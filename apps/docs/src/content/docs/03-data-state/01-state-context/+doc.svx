@@ -311,18 +311,3 @@ Password fields are kept like any other field. Put `data-ogygia-no-keep` on ever
 - Context needs a key the browser can rebuild, shared by the provider and every reader: the name passed to `createContext`, a string, or `Symbol.for('name')`.
 
 See [Constraints](/docs/reference/constraints) for every boundary rule.
-
-<style>
-  .doc-demo-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 1rem;
-    margin: 1.5rem 0;
-  }
-  .doc-demo {
-    padding: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md, 12px);
-    background: var(--bg-sunken);
-  }
-</style>

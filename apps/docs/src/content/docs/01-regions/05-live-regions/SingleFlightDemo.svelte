@@ -25,40 +25,22 @@
 </script>
 
 <div class="widget widget--badge" data-single-flight>
-	<div class="badge-row">
+	<div class="widget-head">
 		<span class="widget-label">server badge</span>
-		{#if badge?.current}
-			<Region of={badge.current} />
-		{:else}
-			<span class="widget-meta" data-badge-pending>connecting…</span>
-		{/if}
+		<span class="widget-state">{busy ? 'one round trip…' : 'server HTML'}</span>
 	</div>
-	<button type="button" class="badge-bump" onclick={bump} disabled={busy}>Add one</button>
+	<div class="widget-row">
+		{#if badge?.current}
+			<span class="widget-value"><Region of={badge.current} /></span>
+		{:else}
+			<p class="widget-wait" data-badge-pending><span class="widget-spinner"></span>connecting…</p>
+		{/if}
+		<button type="button" onclick={bump} disabled={busy}>
+			{#if busy}<span class="widget-spinner"></span>{/if}Add one
+		</button>
+	</div>
 	<p class="widget-meta">
 		The command changes the count and returns the region in the same response, so there's no second
 		fetch.
 	</p>
 </div>
-
-<style>
-	.badge-row {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-	}
-	.badge-bump {
-		margin: 0.75rem 0 0.4rem;
-		font: 600 0.85rem/1 var(--font-body, sans-serif);
-		padding: 0.5rem 0.8rem;
-		border-radius: 8px;
-		border: 1px solid color-mix(in srgb, var(--accent, #4ade80) 55%, var(--line, #333));
-		background: color-mix(in srgb, var(--accent, #4ade80) 14%, transparent);
-		color: var(--text, #e6eee9);
-		cursor: pointer;
-	}
-	.badge-bump:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
-</style>

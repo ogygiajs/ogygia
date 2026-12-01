@@ -153,14 +153,3 @@ Read these in order. Each builds on the one before.
 3. [Packages](/docs/start/packages): what else you can install. Skim it, and come back when you need a feature.
 4. [Regions](/docs/regions/overview): the one idea behind every kind of region.
 5. [Client islands](/docs/regions/client-islands): what you'll write most.
-
-<style>
-  .doc-demo {
-    margin: 1.5rem 0;
-    padding: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md, 12px);
-    background: var(--bg-sunken);
-    max-width: 24rem;
-  }
-</style>

@@ -107,11 +107,11 @@ export const search = query(v.string(), async (q) => {
 The demo below is that search box, as an island on this page. Try `svelte`, `kit`, `vite` or `ogygia`; anything else returns the empty state. This page never imports either result component.
 
 <script>
-  import SearchDemo from './SearchDemo.svelte' with { wake: 'load' };
+  import PartialSearch from '$lib/demos/PartialSearch.svelte' with { wake: 'load' };
 </script>
 
 <div class="doc-demo">
-  <SearchDemo />
+  <PartialSearch />
 </div>
 
 The card's star button works, which shows it hydrated. The empty state ships as HTML only: the page source has no JavaScript for it.
@@ -322,13 +322,3 @@ export const GET: RequestHandler = async ({ url }) => {
 - **Do** import result components `region: 'raw'` when they never need interaction. They ship no JavaScript.
 - **Do** pass the promise to `of` and use `placeholder`.
 - **Don't** import the result components in a page that gets its regions from a load or a remote. The server sends them.
-
-<style>
-  .doc-demo {
-    margin: 1.5rem 0;
-    padding: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md, 12px);
-    background: var(--bg-sunken);
-  }
-</style>

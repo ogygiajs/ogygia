@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { remarkPairs } from './remark-pairs.ts';
 
-type N = { type: string; depth?: number; value?: string; children?: N[]; data?: unknown };
+type N = {
+	type: string;
+	depth?: number;
+	value?: string;
+	children?: N[];
+	data?: Record<string, unknown>;
+};
 
 const h2 = (t: string): N => ({
 	type: 'heading',

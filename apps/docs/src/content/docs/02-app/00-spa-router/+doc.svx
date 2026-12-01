@@ -29,7 +29,7 @@ All router settings live in one place, the `router` option of `ogygia()`:
 
 | Setting                              | What it does                                                                                                                            |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `router: true` (default)             | Router on, view transitions on, [form continuity](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms) on.                                 |
+| `router: true` (default)             | Router on, view transitions on, [form continuity](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms) on. |
 | `router: false`                      | No router. Same-origin links are full page loads, the router's code is left out of the build, and the browser [speculates](#speculate). |
 | `router: { viewTransitions: false }` | Router on, no view transitions.                                                                                                         |
 | `router: { forms: false }`           | Router on, but half-filled form fields in islands aren't carried across navigations.                                                    |
@@ -334,10 +334,12 @@ export const prerender = true;
 The frame below is a real prerendered page, `/demo/ppr`. Its **shell** clock is baked into the static file and never moves. Its **hole** clock is a server island that renders on every request. Reload, and the one page shows two different times.
 
 <script>
-  import PprFrame from '$lib/PprFrame.svelte' with { wake: 'load' };
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'load' };
 </script>
 
-<PprFrame />
+<div class="doc-demo">
+  <ReplayFrame src="/demo/ppr" title="Partial prerendering demo" label="/demo/ppr · a prerendered page" note="press ↻: the shell time stays, the hole time moves" wide />
+</div>
 
 ### Keep holes valid across deploys {#ppr-secret}
 

@@ -31,7 +31,8 @@
 	import VisibleWidget from '$lib/demos/VisibleWidget.svelte' with { wake: 'visible' };
 	import MediaWidget from '$lib/demos/MediaWidget.svelte' with { wake: '(max-width: 600px)' };
 	import InteractionWidget from '$lib/demos/InteractionWidget.svelte' with { wake: 'interaction' };
-	import ServerGreeting from '$lib/demos/ServerGreeting.svelte' with { render: 'deferred' };
+	// The server island runs in a frame of /demo/deferred, so ↻ can load it again for real.
+	import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'load' };
 	import FrozenCounter from '$lib/demos/FrozenCounter.svelte';
 	import PartialSearch from '$lib/demos/PartialSearch.svelte' with { wake: 'load' };
 	import LivePartialDemo from '$lib/demos/LivePartialDemo.svelte' with { wake: 'visible' };
@@ -173,11 +174,13 @@
 				code={serverCode}
 			>
 				{#snippet demo()}
-					<ServerGreeting salutation="Aloha">
-						{#snippet ogygiaFallback()}
-							<p class="widget-meta">fetching…</p>
-						{/snippet}
-					</ServerGreeting>
+					<ReplayFrame
+						src="/demo/deferred"
+						title="Server island demo"
+						label="/demo/deferred"
+						note="press ↻: the fallback shows, then fresh server HTML"
+						height={150}
+					/>
 				{/snippet}
 			</ShowcaseCard>
 		</section>

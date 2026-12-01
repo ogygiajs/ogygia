@@ -24,12 +24,14 @@ The server renders `Counter` into the page like any component, wrapped in an `<o
 
 The word you give `wake` decides when the island's JavaScript loads and runs: `load`, `idle`, `visible`, `interaction` or a media query like `'(max-width: 600px)'`. [Timing and nesting](/docs/regions/timing-nesting#schedules) defines each one, with `visible` margins, how downloads are queued and what a replayed click can't do.
 
-Each demo below is a real island with a different schedule. Each one shows when it woke, so you can see the `idle` and `visible` islands wake after the `load` one. With JavaScript off, the markup is still there and nothing responds.
+Each demo below is a real island with a different schedule. Each one shows when it woke, so you can see the `idle` and `visible` islands wake after the `load` one, and the `interaction` one stay asleep until you press it. Your first press still counts: it's replayed once the island is live. With JavaScript off, the markup is still there and nothing responds.
 
 <script>
   import LoadLive from '$lib/demos/LoadLive.svelte' with { wake: 'load' };
   import IdleLive from '$lib/demos/IdleLive.svelte' with { wake: 'idle' };
   import VisibleLive from '$lib/demos/VisibleLive.svelte' with { wake: 'visible' };
+  import InteractionWidget from '$lib/demos/InteractionWidget.svelte' with { wake: 'interaction' };
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'visible' };
 </script>
 
 <div class="doc-demo-row">
@@ -44,6 +46,10 @@ Each demo below is a real island with a different schedule. Each one shows when 
   <figure class="doc-demo">
     <figcaption><code>wake: 'visible'</code></figcaption>
     <VisibleLive />
+  </figure>
+  <figure class="doc-demo">
+    <figcaption><code>wake: 'interaction'</code></figcaption>
+    <InteractionWidget />
   </figure>
 </div>
 
@@ -101,14 +107,14 @@ In the example, the layout passes the cart's size to a badge island, which copie
 
 When you mark an import, ogygia replaces the **binding itself** with an island wrapper. The template still says `<Counter />`, but `Counter` is now a component that carries its island settings wherever it goes. You can assign it, pass it as a prop, put it in an object, or render it from a list, and it's still an island.
 
-A marked import used a thousand times on a page makes **one** wrapper module and **one** client chunk. Each placement still gets its own region and its own props. The three demos below are one marked import placed three times; each hydrates into its own state.
+A marked import used a thousand times on a page makes **one** wrapper module and **one** client chunk. Each placement still gets its own region and its own props.
 
 In the example, the page keeps `Chart` and `Table` in a `views` object and picks one from the load's data, and each pick is still an island that wakes when visible.
 
-<div class="doc-demo-row">
-  <div class="doc-demo"><LoadLive /></div>
-  <div class="doc-demo"><LoadLive /></div>
-  <div class="doc-demo"><LoadLive /></div>
+The demo below is that page. Four panels come from a list, and each picks its component from the `views` map by its `kind`. Each one is its own island with its own state: add a bar to one chart, or sort one table, and the others don't change. Press **show as table** under a panel: the server picks the other component for it, and the new one hydrates as an island too.
+
+<div class="doc-demo">
+  <ReplayFrame src="/demo/views" title="Islands as values demo" label="/demo/views · views[panel.kind]" note="↻ starts over with the first set of kinds" height={420} wide />
 </div>
 
 ```svelte title=src/routes/+page.svelte
@@ -259,27 +265,3 @@ An island that can't load stays as its server HTML. It doesn't break the page:
 - **Do** put browser-only code in a boot island.
 - **Don't** pass callbacks or class instances without a codec as props. Move the logic inside, or use shared state.
 - **Don't** wrap the whole page in one island. One island around the whole page ships all of its code, like `csr = true`.
-
-<style>
-  .doc-demo-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: 1rem;
-    margin: 1.5rem 0;
-  }
-  .doc-demo {
-    margin: 0;
-    padding: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md, 12px);
-    background: var(--bg-sunken);
-  }
-  .doc-demo figcaption {
-    margin-bottom: 0.75rem;
-    font: 400 0.75rem/1 var(--font-mono);
-    color: var(--text-faint);
-  }
-  .doc-demo figcaption code {
-    color: var(--accent);
-  }
-</style>
