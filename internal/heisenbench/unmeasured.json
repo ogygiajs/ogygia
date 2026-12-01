@@ -873,6 +873,14 @@
 			"reason": "browser only, once per navigation or applied soft refresh (#2289): hands its give-ups to the page, one per seed class (a short list); proven in packages/core/test/browser/wire-classes.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/wire-classes.ts > given_up_for",
+			"reason": "browser only, an error path (#2289): two give-up lookups (the holder's, its page's) over a class's few open give-ups, constant work; proven in packages/core/test/browser/wire-classes.test.ts (a soft refresh honors its page's give-up)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > settled_now",
+			"reason": "browser only, an error path (#2289): one Map read and the give-up lookups after a failed load's verdict, constant work; proven in packages/core/test/browser/class-download-late-success.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/wire-classes.ts > given_up_failure",
 			"reason": "browser only, an error path (#2289): a wake's failed download matched against the class modules the build names (a short fixed list), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts (said exactly twice) and packages/core/test/browser/wire-classes.test.ts"
 		},
