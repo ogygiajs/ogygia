@@ -845,6 +845,122 @@
 			"reason": "browser only: yields a task, then the dynamic import of a transportable class's chunk; its download, failure and retry are proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/wire-classes.ts > attempt",
+			"reason": "browser only (#2289): one try of a page value's class, driving its `page class` machine through a dynamic import and the shared rule; its cost is the import's, its steps a few moves; proven in packages/core/test/browser/wire-classes.test.ts and apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > attempt > later:0~005dbb",
+			"reason": "browser only, an error path (#2289): the backoff's timer callback, which starts the next try (a timer, not replayable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts (every download dropped for 300 ms)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > attempt > listen:2~f63062",
+			"reason": "browser only, an error path (#2289): the window's `online` listener, which starts fresh tries (a live window, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (while the browser is offline …)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > attempt > task:0~194e53",
+			"reason": "browser only (#2289): the visit's task around the class's load (a promise, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > attempt > task:0~747a63",
+			"reason": "browser only, an error path (#2289): the visit's task around the shared rule's verdict (a promise, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > beside",
+			"reason": "browser only (#2289): finds the other holder's settle of a class on one page (two WeakMap reads), constant work; proven in packages/core/test/browser/wire-classes.test.ts (a soft refresh and the page do not download one class at once)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > commit",
+			"reason": "browser only, once per navigation or applied soft refresh (#2289): hands its give-ups to the page, one per seed class (a short list); proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > given_up_failure",
+			"reason": "browser only, an error path (#2289): a wake's failed download matched against the class modules the build names (a short fixed list), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts (said exactly twice) and packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > owe",
+			"reason": "browser only (#2289): notes each given-up class a page read, one Map write each (a short list); proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_applied",
+			"reason": "browser only, once per page swap, applied refresh or region read (#2289): says what the page read given up, once each; takes a live page visit (not cloneable); proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_classes_for",
+			"reason": "browser only, once per navigation, soft refresh or page facts (#2289): settles the classes a seed holds; takes a live document and page visit (not cloneable); proven in packages/core/test/browser/wire-classes.test.ts and page-facts-seed-classes-nav.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_classes_for > then:0~9f065b",
+			"reason": "browser only (#2289): page facts' settle landing (a promise callback, not replayable), owes its give-ups to the page, constant work; proven in packages/core/test/browser/page-facts-seed-classes-nav.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_holder",
+			"reason": "browser only (#2289): one small object per call, constant work; proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_paths",
+			"reason": "browser only, once per region wake (#2289): walks the region's ancestors for provided contexts and scans their payloads for the class modules the build names; takes a live element (not cloneable); proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_values_ready",
+			"reason": "browser only, once per region wake (#2289): waits on its page's settle of the classes its page values hold; takes a live element (not cloneable); proven in packages/core/test/browser/wire-classes.test.ts and live-region-page-value.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > page_values_ready > then:0~9e665f",
+			"reason": "browser only (#2289): the settle landing (a promise callback, not replayable): settles again for the page on screen, or owes and says, constant work; proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > pending_holder",
+			"reason": "browser only, once per navigation or soft refresh (#2289): one holder and a child life of the page's (a live scope, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > scan_seeds",
+			"reason": "browser only, once per document (#2289): scans its seed scripts for the class modules the build names; takes a live document (not cloneable); proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > seed_classes_of",
+			"reason": "browser only (#2289): the page's seed classes, kept per page visit (one WeakMap read, or one scan_seeds), constant work; proven in packages/core/test/browser/wire-classes.test.ts and page-facts-seed-classes-nav.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > settle",
+			"reason": "browser only (#2289): makes a class's `page class` machine on its holder's life and starts its first try (a live scope, not cloneable), constant work; proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > settle > defer:0~e8f8e8",
+			"reason": "browser only (#2289): the holder's end stops the machine (a scope's cleanup, not replayable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (a page that ends while its class loads …)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > settled",
+			"reason": "browser only (#2289): one shared settle per holder and class (a Map read or write each, a short list); proven in packages/core/test/browser/wire-classes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > settled > then:0~e6c912",
+			"reason": "browser only (#2289): the other holder's settle landing, which starts this holder's (a promise callback, not replayable), constant work; proven in packages/core/test/browser/wire-classes.test.ts (a soft refresh and the page do not download one class at once)"
+		},
+		{
+			"id": "packages/core/src/class-downloads.ts > page_value_reviver",
+			"reason": "browser only, once per seed or context decode (#2289): wraps the hub's reviver (a closure, not cloneable); the wrapper is measured by packages/core/bench/runtime.bench.ts (page values); proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/context-bridge.ts > page_value",
+			"reason": "browser only, once per context decode (#2289): picks the boot link's page-value reviver, or the hub's (a closure, not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/seeds.ts > seed_revivers",
+			"reason": "browser only, once per seed parse (#2289): the defer revivers with the page-value reviver over the wired one (a few keys), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > seeds_ready",
+			"reason": "browser only, once per navigation or soft refresh (#2289): devalue and the seed's classes, loaded together (live documents and page visits, not cloneable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/network.ts > download_next",
+			"reason": "an error path (#2289): the one rule for a failed download, reading navigator.onLine and a failed import's verdict (hidden state, a promise), constant work; proven in packages/core/test/browser/wire-classes.test.ts, wake-unknown-verdict.test.ts and island-code-online-retry.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_unknown",
+			"reason": "an error path (#2289): one WeakSet read, constant work; proven in packages/core/test/browser/wake-unknown-verdict.test.ts and wire-classes.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/router.ts > import_again:0~9dfac0",
 			"reason": "browser only: the dynamic import of the router's navigation chunk; its download, failure and retry are proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},

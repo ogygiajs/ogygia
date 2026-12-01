@@ -87,45 +87,50 @@ function owe(visit: PageVisit, want: Iterable<string>): void {
 }
 
 type Holder = {
-	readonly key: PageVisit | Document;
+	readonly key: object;
 	readonly life: Life;
 	readonly visit: PageVisit;
+	readonly doc?: Document;
 };
 
 const page_holder = (visit: PageVisit): Holder => ({ key: visit, life: visit.scope, visit });
-const refreshes = new WeakMap<Document, Holder>();
-const latest_refresh = new WeakMap<PageVisit, Holder>();
+const pendings = new WeakMap<Document, Holder>();
+const latest_pending = new WeakMap<PageVisit, Holder>();
 
-function refresh_holder(doc: Document, visit: PageVisit): Holder {
-	let holder = refreshes.get(doc);
-	if (holder) return holder;
-	latest_refresh.get(visit)?.life.close();
-	holder = { key: doc, life: visit.scope.child(), visit };
-	refreshes.set(doc, holder);
-	latest_refresh.set(visit, holder);
+function pending_holder(doc: Document, visit: PageVisit): Holder {
+	let holder = pendings.get(doc);
+	if (holder && holder.visit === visit && !holder.life.closed) return holder;
+	latest_pending.get(visit)?.life.close();
+	holder = { key: {}, life: visit.scope.child(), visit, doc };
+	pendings.set(doc, holder);
+	latest_pending.set(visit, holder);
 	return holder;
+}
+
+function commit(holder: Holder): void {
+	const visit = holder.visit;
+	const want = classes_in_seeds(holder.doc!);
+	page_seeds.set(visit, want);
+	for (const path of want) {
+		const how = class_give_up(path, holder.life);
+		if (how !== null) give_up_class(path, how, how === 'failed' ? null : visit.scope);
+	}
+	holder.life.close();
+	if (latest_pending.get(visit) === holder) latest_pending.delete(visit);
+	owe(visit, want);
 }
 
 /**
  * `visit` (a page) applied what it read: a navigation's page swapped in, a soft refresh of `doc`
- * applied (its seeds' classes are the page's from now on), or a region read its values. Says
- * `transportable_class_missing` for each class it read given up, once per page; a tab-wide
- * give-up is said by every page that reads the class, as a dropped one is by its own.
+ * applied, or a region read its values. A navigation's or a refresh's give-ups were its own until
+ * now (a called-off or refused one leaves none); they become the page's, and its seeds' classes
+ * the page's. Says `transportable_class_missing` for each class the page read given up, once per
+ * page; a tab-wide give-up is said by every page that reads the class, as a dropped one is by its
+ * own.
  */
 export function page_applied(visit: PageVisit, doc?: Document): void {
-	const refresh = doc && refreshes.get(doc);
-	if (doc) {
-		const want = classes_in_seeds(doc);
-		page_seeds.set(visit, want);
-		if (refresh) {
-			for (const path of want) {
-				const how = class_give_up(path, refresh.life);
-				if (how !== null) give_up_class(path, how, how === 'failed' ? null : visit.scope);
-			}
-			refresh.life.close();
-		}
-		owe(visit, want);
-	}
+	const pending = doc ? pendings.get(doc) : undefined;
+	if (pending && pending.visit === visit && !pending.life.closed) commit(pending);
 	const page = owed.get(visit);
 	owed.delete(visit);
 	if (!page || visit.scope.closed) return;
@@ -143,7 +148,10 @@ export function page_applied(visit: PageVisit, doc?: Document): void {
 
 if (typeof document !== 'undefined')
 	// oxlint-disable-next-line ogygia/owned-effects -- on each page swap, the page the navigation brought applies what it read (said once it shows); added once per module, it lives as long as the document
-	document.addEventListener('og:after-swap', () => page_applied(runtime_session.visit));
+	document.addEventListener('og:after-swap', () => {
+		const visit = runtime_session.visit;
+		page_applied(visit, latest_pending.get(visit)?.doc);
+	});
 
 function page_paths(region: Element, want: Set<string>): Set<string> {
 	for (let el = region.parentElement; el; el = el.parentElement)
@@ -213,14 +221,19 @@ async function attempt(m: PageClass, path: string, holder: Holder, tries: number
 function settle(path: string, holder: Holder): Promise<unknown> {
 	const m: PageClass = fsm.createRun(page_class_definition);
 	holder.life.defer(() => m.stop());
-	if (class_given_up(path, null)) m.go('settled');
+	if (class_given_up(path, holder.life)) m.go('settled');
 	// oxlint-disable-next-line ogygia/no-silent-failures -- an attempt never rejects: it moves its machine, which its waiters read
 	else void attempt(m, path, holder, 0);
 	return m.wait('settled');
 }
 
 // oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each holder's one settle of each class, which never rejects, shared by the regions that wait on it and gone with the holder
-const settles = new WeakMap<PageVisit | Document, Map<string, Promise<unknown>>>();
+const settles = new WeakMap<object, Map<string, Promise<unknown>>>();
+
+function beside(holder: Holder, path: string): Promise<unknown> | undefined {
+	const other = holder.key === holder.visit ? latest_pending.get(holder.visit)?.key : holder.visit;
+	return other === undefined ? undefined : settles.get(other)?.get(path);
+}
 
 function settled(holder: Holder, want: Set<string>): Promise<unknown> | null {
 	if (!want.size) return null;
@@ -229,7 +242,11 @@ function settled(holder: Holder, want: Set<string>): Promise<unknown> | null {
 	const pending: Promise<unknown>[] = [];
 	for (const p of want) {
 		let one = page.get(p);
-		if (!one) page.set(p, (one = settle(p, holder)));
+		if (!one) {
+			const first = beside(holder, p);
+			one = first ? first.then(() => settle(p, holder)) : settle(p, holder);
+			page.set(p, one);
+		}
 		pending.push(one);
 	}
 	return Promise.all(pending);
@@ -261,12 +278,11 @@ export function page_values_ready(region: Element): Promise<unknown> | null {
 /**
  * The classes the seeds of `doc` (a navigation's or a soft refresh's incoming document) hold,
  * settled as {@link page_values_ready} settles them, for `visit` (the page `doc` brings, or the
- * page a soft refresh refreshes), before the router reads them. A navigation's page takes them as
- * its seeds' classes; a soft refresh's, once it applies. A class given up is owed to `visit`, said
- * by {@link page_applied} once the page or the refresh applies: a soft refresh's give-ups are its
- * own until it applies, so one that is refused leaves none. `kind` says which: a navigation's
- * incoming page, a soft refresh of the page on screen, or the page on screen's own seed (its page
- * facts, `doc` the live document). `null` when they hold none.
+ * page a soft refresh refreshes), before the router reads them. A navigation's or a refresh's
+ * give-ups are its own until it applies ({@link page_applied}): one called off or refused leaves
+ * none, even for a class whose download got an answer. `kind` says which: a navigation's incoming
+ * page, a soft refresh of the page on screen, or the page on screen's own seed (its page facts,
+ * `doc` the live document, settled and owed for the page itself). `null` when they hold none.
  */
 export function page_classes_for(
 	doc: Document,
@@ -274,12 +290,11 @@ export function page_classes_for(
 	kind: 'navigation' | 'refresh' | 'facts'
 ): Promise<unknown> | null {
 	if (!paths.length) return null;
-	const want = kind === 'facts' ? seed_classes_of(visit, doc) : classes_in_seeds(doc);
-	if (kind === 'navigation') page_seeds.set(visit, want);
-	const holder = kind === 'refresh' ? refresh_holder(doc, visit) : page_holder(visit);
+	if (kind !== 'facts') return settled(pending_holder(doc, visit), classes_in_seeds(doc));
+	const want = seed_classes_of(visit, doc);
 	return (
-		settled(holder, want)?.then((all) => {
-			if (kind !== 'refresh') owe(visit, want);
+		settled(page_holder(visit), want)?.then((all) => {
+			owe(visit, want);
 			return all;
 		}) ?? null
 	);
@@ -314,8 +329,8 @@ export function wire_classes_for(region: Element): Promise<unknown> | null {
 		if (stamp) for (const p of stamp.split(' ')) if (p) want.add(p);
 	}
 	for (const p of page) want.delete(p);
-	if (!want.size) return null;
+	const scope = runtime_session.visit.scope;
 	const pending: Promise<unknown>[] = [];
-	for (const p of want) pending.push(load(p));
-	return Promise.all(pending);
+	for (const p of want) if (!class_given_up(p, scope)) pending.push(load(p));
+	return pending.length ? Promise.all(pending) : null;
 }

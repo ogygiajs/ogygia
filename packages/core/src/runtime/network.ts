@@ -46,10 +46,11 @@ export type DownloadVerdict = 'dropped' | 'answered' | 'unknown';
 
 /**
  * THE rule for a download `error` that failed after `tries` tries of `rule`: an island's code (its
- * wake, core.ts) and a page's classes (./wire-classes.ts) both follow it. One that got an answer is
- * given up at once, as no try heals it; one that dropped, or whose loader cannot tell, waits for
+ * wake, core.ts) and a page's classes (./wire-classes.ts) both follow it. One that dropped waits for
  * the network while the browser is offline and is tried again on the rule's backoff
- * ({@link next_try}) until its tries run out.
+ * ({@link next_try}) until its tries run out. One that got an answer is given up at once, as no try
+ * heals it; so is one whose loader cannot tell, as its loader can only ask for the same specifier
+ * again, which the browser keeps failed.
  */
 export async function download_next(
 	error: unknown,
@@ -59,5 +60,5 @@ export async function download_next(
 	let verdict: DownloadVerdict = 'answered';
 	if (browser_offline() || (await import_dropped(error))) verdict = 'dropped';
 	else if (import_unknown(error)) verdict = 'unknown';
-	return { verdict, next: verdict === 'answered' ? GIVE_UP : next_try(true, tries, rule) };
+	return { verdict, next: verdict === 'dropped' ? next_try(true, tries, rule) : GIVE_UP };
 }

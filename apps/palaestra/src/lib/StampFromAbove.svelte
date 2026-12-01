@@ -9,10 +9,9 @@
 	import type { RetryStamp } from './retry-stamp.svelte.ts';
 
 	let { from, label }: { from: 'context' | 'seed' | 'none'; label: string } = $props();
-	const provided =
-		from === 'context' ? getContext<RetryStamp | undefined>('retry-stamp') : undefined;
+	const provided = getContext<RetryStamp | undefined>('retry-stamp');
 	const data = $derived(page.data as { stamp?: RetryStamp; round?: string });
-	const stamp = $derived(from === 'seed' ? data.stamp : provided);
+	const stamp = $derived(from === 'seed' ? data.stamp : from === 'context' ? provided : undefined);
 	let count = $state(0);
 </script>
 
