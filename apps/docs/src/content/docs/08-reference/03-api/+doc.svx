@@ -31,19 +31,19 @@ Each other package has its own import paths. Install the package, then import fr
 | Import path                                                                                                                               | What's in it                                                                                                            | API page                                                                                                                                                                                                            | Guide                                                       |
 | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | `@ogygia/content`, `/server`, `/markdown`, `/vite`, `/docs-shell`, `/slot`, `/types`, CSS                                                 | `content()`, the loaders, `blocks()`, `site()`, `withRemotes()`, the markdown pipeline, the docs shell.                 | [content](/docs/content/api/content), [server](/docs/content/api/server), [markdown](/docs/content/api/markdown), [vite](/docs/content/api/vite)                                                                    | [Entry points & config](/docs/content/api/config)           |
-| `@ogygia/image`, `/vite`, `/Img.svelte`, `/types`                                                                                         | `Img`, `getImage`, `isImage`, `remoteImage`; the plugin `image()` with `sharp()`, `cloudflare()`, `vercel()`.           | none                                                                                                                                                                                                                | [Images](/docs/content/images/overview)                     |
+| `@ogygia/image`, `/vite`, `/Img.svelte`, `/types`                                                                                         | `Img`, `getImage`, `isImage`, `remoteImage`; the plugin `image()` with `sharp()`, `cloudflare()`, `vercel()`.           | [image](/docs/image/api/image), [vite](/docs/image/api/vite)                                                                                                                                                        | [Image](/docs/image/overview)                               |
 | `@ogygia/router`, `/api`, `/vite`                                                                                                         | `routes`, `page`, `layout`, `load`, `action`, the verbs, `when`, `redirect`, `error`, `fail`; the typed `api()` client. | [router](/docs/router/api/router), [api](/docs/router/api/client)                                                                                                                                                   | [Server router](/docs/router/overview)                      |
 | `@ogygia/postrender`, `/vite`                                                                                                             | `postrender` and its stores (`MemoryStore`, `ValkeyStore`, …) and CDN edges (`AkamaiEdge`, …).                          | [postrender](/docs/postrender/api/postrender)                                                                                                                                                                       | [Postrender](/docs/postrender/overview)                     |
 | `@ogygia/flags`, `/openfeature`, `/vite`                                                                                                  | `flag`, `decide`; `openfeature`, `ofrep`; `flags`.                                                                      | [flags](/docs/flags/api/flags), [openfeature](/docs/flags/api/openfeature), [vite](/docs/flags/api/vite)                                                                                                            | [Feature flags](/docs/flags/overview)                       |
 | `@ogygia/federation`, `/shared`, `/vite`                                                                                                  | `federate`, `mount`, `user`; `SharedState`.                                                                             | [federation](/docs/federation/api/federation), [shared](/docs/federation/api/shared), [vite](/docs/federation/api/vite)                                                                                             | [Federation](/docs/federation/overview)                     |
 | `@ogygia/devtools`, `/vite`, `/report`, `/profiler`, `/profiler/client`, `/profiler/storage`, `/profiler/storage/{sqlite,redis,postgres}` | The dock and profiler plugin, profiler reports, `span` and `instrument`, `mark`, report stores.                         | [devtools](/docs/devtools/api/devtools), [report](/docs/devtools/api/report), [profiler](/docs/devtools/api/profiler), [client](/docs/devtools/api/profiler-client), [storage](/docs/devtools/api/profiler-storage) | [Devtools](/docs/devtools/overview)                         |
 | `@ogygia/testing`, `/vite`                                                                                                                | `withOgygia`, `Ogygia`, the matchers, `compare`; `testing`.                                                             | [testing](/docs/testing/api/testing), [vite](/docs/testing/api/vite)                                                                                                                                                | [Testing](/docs/testing/overview)                           |
-| `@ogygia/rewrite`, `/vite`                                                                                                                | `rewrite()`, a Kit handle for your own pass over the HTML.                                                              | [rewrite](/docs/api/rewrite)                                                                                                                                                                                        | [Server transforms](/docs/app/server-transforms)            |
+| `@ogygia/rewrite`, `/vite`                                                                                                                | `rewrite()`, a Kit handle for your own pass over the HTML.                                                              | [rewrite](/docs/rewrite/api/rewrite), [vite](/docs/rewrite/api/vite)                                                                                                                                                | [Rewrite](/docs/rewrite/overview)                           |
 | `@ogygia/insights`                                                                                                                        | The analysis behind the dock, the profiler and `@ogygia/testing`, for your own tools.                                   | [insights](/docs/api/insights)                                                                                                                                                                                      | [Measure your own app](/docs/reference/performance#measure) |
-| `@ogygia/data-shake/vite`                                                                                                                 | `dataShake()`.                                                                                                          | none                                                                                                                                                                                                                | [Below](#ogygiavite-datashake)                              |
-| `@ogygia/bake`, `/types`                                                                                                                  | `bake()`, the plugin behind `import.meta.og.bake`.                                                                      | none                                                                                                                                                                                                                | [Build-time values](/docs/macros/bake)                      |
-| `@ogygia/barrels`                                                                                                                         | `barrels()`.                                                                                                            | none                                                                                                                                                                                                                | [Below](#ogygiavite-barrels)                                |
-| `@ogygia/jumpstart`                                                                                                                       | `jumpstart()`.                                                                                                          | [jumpstart](/docs/api/jumpstart)                                                                                                                                                                                    | [Below](#ogygiavite-jumpstart)                              |
+| `@ogygia/data-shake/vite`                                                                                                                 | `dataShake()`.                                                                                                          | [vite](/docs/datashake/api/vite)                                                                                                                                                                                    | [Datashake](/docs/datashake/overview)                       |
+| `@ogygia/bake`, `/types`                                                                                                                  | `bake()`, the plugin behind `import.meta.og.bake`.                                                                      | [bake](/docs/bake/api/bake)                                                                                                                                                                                         | [Bake](/docs/bake/overview)                                 |
+| `@ogygia/barrels`                                                                                                                         | `barrels()`.                                                                                                            | [barrels](/docs/barrels/api/barrels)                                                                                                                                                                                | [Barrels](/docs/barrels/overview)                           |
+| `@ogygia/jumpstart`                                                                                                                       | `jumpstart()`.                                                                                                          | [jumpstart](/docs/jumpstart/api/jumpstart)                                                                                                                                                                          | [Jumpstart](/docs/jumpstart/overview)                       |
 | `@ogygia/tsdown-plugin-svelte`                                                                                                            | `svelte()`, a tsdown plugin for component libraries. Nothing in an app imports it.                                      | [tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte)                                                                                                                                         | [Overview](/docs/tsdown-plugin-svelte/overview)             |
 | `@ogygia/cli`                                                                                                                             | The `ogygia` command. Nothing to import.                                                                                | none                                                                                                                                                                                                                | [Commands](/docs/cli/commands)                              |
 | `@ogygia/machine`, `/testing`                                                                                                             | The state machines ogygia's runtime is built on. An app doesn't import it.                                              | none                                                                                                                                                                                                                | [Packages](/docs/start/packages#the-tools)                  |
@@ -348,7 +348,7 @@ import * as ogygia from 'ogygia/server';
 export const handle = ogygia.handle();
 ```
 
-An HTML pass of your own is not a handle option: it's [`rewrite()`](/docs/app/server-transforms) from `@ogygia/rewrite`, listed before `ogygia.handle()`. Passing `transform` throws [`handle_transform_moved`](/e/handle_transform_moved).
+An HTML pass of your own is not a handle option: it's [`rewrite()`](/docs/rewrite/overview) from `@ogygia/rewrite`, listed before `ogygia.handle()`. Passing `transform` throws [`handle_transform_moved`](/e/handle_transform_moved).
 
 ## `ogygia/app`
 
@@ -364,73 +364,24 @@ The event layer: a typed stream of what ogygia did (island wakes, server renders
 
 ## Build helper plugins {#build-helpers}
 
-These change how your app is built, not what a page can do. Each is a package of its own, listed beside `ogygia()`. Note where each factory is imported from.
+These change how your app is built, not what a page can do. Each is a package of its own, listed beside `ogygia()`, with its own section in these docs. Note where each factory is imported from.
 
 ### dataShake() {#ogygiavite-datashake}
 
-`dataShake()` from `@ogygia/data-shake/vite` ships only the `page.data` keys your islands read. It takes no options.
-
-Without it, an island that reads `page.data` gets all of it in the page seed, and every server island looks the page up. With it, the build reads each island's code for the top-level keys it reaches, and a page ships only those. A server island that reads none skips the lookup. A read the build can't pin to a literal key ships everything, and the build's seed report names the file and line. `postrender()` requires it ([`plugin_needs_plugin`](/e/plugin_needs_plugin)). See [What the page ships](/docs/data-state/page-data#seed).
-
-```ts title=vite.config.ts
-import { sveltekit } from '@sveltejs/kit/vite';
-import { ogygia } from 'ogygia/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  plugins: [ogygia(), dataShake(), sveltekit()]
-});
-```
+`dataShake()` from `@ogygia/data-shake/vite` ships only the `page.data` keys your islands read, and lets a server island that reads none skip the page lookup. No options. `postrender()` requires it. See [Datashake](/docs/datashake/overview).
 
 ### barrels() {#ogygiavite-barrels}
 
-`barrels()` from `@ogygia/barrels` rewrites barrel imports to the files they name. A barrel is a module that only re-exports others (an `index.ts`, an `export * from` fan-out). Importing one name from it pulls in the whole graph: in dev every module behind it is transformed, and in a build the chunk graph follows it. With `barrels()`, `import { Button } from '$lib/components'` becomes `import Button from '$lib/components/Button.svelte'` before Svelte or ogygia see the file.
-
-```ts title=vite.config.ts
-import { sveltekit } from '@sveltejs/kit/vite';
-import { ogygia } from 'ogygia/vite';
-import { barrels } from '@ogygia/barrels';
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  plugins: [ogygia(), barrels({ packages: ['@acme/ui'] }), sveltekit()]
-});
-```
-
-- **Your own barrels need no listing.** Every module outside `node_modules` is a candidate, and a barrel is rewritten when it's _pure_: every top-level statement is an import, a re-export, a type or `export {}`. `force` rewrites an impure one and keeps a bare `import 'barrel'` so its own code still runs.
-- **Dependencies are opt-in** with `packages`, because in dev Vite pre-bundles them, and a leaf import beside a pre-bundled copy makes two instances of one module.
-- **Region imports are never rewritten.** An import with region marks keeps its specifier, so the region means what it meant.
-- **Left alone:** `import * as`, `import 'x'`, dynamic imports, and names it can't follow (two `export *` that disagree, JSON, CommonJS, `?raw`).
-
-Options: `packages`, `force`, `keep` (each a list of package names or prefixes, `*` globs, regexes or functions), `importers: { include, exclude }`, `followPackages` (default `true`), `report` (`true`: the eight biggest barrels; `'all'`; `false`), `debug`. `barrels(true)` is the same as `barrels()`. The old `ogygia({ barrels })` option fails the build ([`barrels_option_removed`](/e/barrels_option_removed)).
+`barrels()` from `@ogygia/barrels` rewrites barrel imports to the files they name. Options: `packages`, `force`, `keep`, `importers`, `followPackages`, `report`, `debug`. The old `ogygia({ barrels })` option fails the build ([`barrels_option_removed`](/e/barrels_option_removed)). See [Barrels](/docs/barrels/overview).
 
 ### bake() {#ogygiavite-bake}
 
-`bake()` from `@ogygia/bake` compiles `import.meta.og.bake(fn)`. Without it, a call fails the build ([`macro_needs_plugin`](/e/macro_needs_plugin)). See [Build-time values](/docs/macros/bake).
+`bake()` from `@ogygia/bake` compiles `import.meta.og.bake(fn)`. No options. See [Bake](/docs/bake/overview).
 
 ### image() {#ogygiavite-image}
 
-`image()` from `@ogygia/image/vite` compiles `import.meta.og.image()`, `.glob()` and `.card()`, and serves the files. `<Img>` from `@ogygia/image` renders them. See [Images](/docs/content/images/overview), and [Image options](/docs/content/images/options) for every option and export.
+`image()` from `@ogygia/image/vite` compiles `import.meta.og.image()`, `.glob()` and `.card()`, and serves the files. `<Img>` from `@ogygia/image` renders them. See [Image](/docs/image/overview), and [Options](/docs/image/options) for every option.
 
 ### jumpstart() {#ogygiavite-jumpstart}
 
-`jumpstart()` from `@ogygia/jumpstart` builds the server into a few files, for a fast cold start on a slow serverless box. Kit's server build puts nearly every module in a file of its own and leaves dependencies in `node_modules`, and on a slow disk loading those one by one is most of a cold start.
-
-```ts title=vite.config.ts
-import { sveltekit } from '@sveltejs/kit/vite';
-import { ogygia } from 'ogygia/vite';
-import { jumpstart } from '@ogygia/jumpstart';
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  plugins: [ogygia(), jumpstart({ external: ['sharp'] }), sveltekit()]
-});
-```
-
-- Dependencies are bundled in, except the packages in `external`.
-- ogygia and every dependency go in one chunk, `server`.
-- Each region registry (a `.ts` module that marks region imports, such as a block registry) gets a chunk of its own, `regions-<name>`, loaded only by pages that import it. Code a registry shares with the rest of the app goes in `shared`.
-- The client build, dev and every page's HTML are unchanged.
-
-`external` takes package names. List one that can't be bundled: a native addon, a package that reads files beside its own module, or one that must be a single instance in the process; the deploy then needs it installed. Each build prints which packages stayed outside and why ([`jumpstart_external`](/e/jumpstart_external)). `adapter-node` and `adapter-vercel` keep the chunks as built; an adapter that bundles the server again may merge them.
+`jumpstart()` from `@ogygia/jumpstart` builds the server into a few files, for a fast cold start. One option, `external`. See [Jumpstart](/docs/jumpstart/overview).

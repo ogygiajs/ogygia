@@ -2,9 +2,9 @@
 title: Images
 summary: '@ogygia/image turns your image files into responsive images: AVIF and WebP at the widths a layout needs, real crops, a blur placeholder and no layout shift, rendered as plain server HTML. The same package makes markdown images, images from a CMS and share cards.'
 related:
-  - content/images/show
-  - content/images/files
-  - content/images/deploy
+  - image/show
+  - image/files
+  - image/deploy
 ---
 
 A good image on the web is a lot of work. You need the file in two or three formats, at several widths, cut to the shape the page shows. Then a `srcset` and a `sizes` that match the layout, a `width` and `height` so nothing jumps, lazy loading for everything but the hero, and something to look at while the bytes arrive. Get one of these wrong and the page is slow, blurry or jumpy.
@@ -33,7 +33,7 @@ What you get:
 
 ## Install
 
-Install the package and [sharp](https://sharp.pixelplumbing.com), the encoder. Then list the `image()` plugin beside `ogygia()`, before `sveltekit()`, with the presets your site uses. A preset is a name for how an image is shown; [Img component](/docs/content/images/show#presets) covers what goes in one.
+Install the package and [sharp](https://sharp.pixelplumbing.com), the encoder. Then list the `image()` plugin beside `ogygia()`, before `sveltekit()`, with the presets your site uses. A preset is a name for how an image is shown; [Img component](/docs/image/show#presets) covers what goes in one.
 
 ```bash
 pnpm add @ogygia/image sharp
@@ -88,7 +88,7 @@ Where it's listed depends on who makes files:
 - **A server that makes files on request** (adapter-node, adapter-vercel with `sharp()`) needs sharp in `dependencies`. A server adapter may bundle every package that isn't there, and a bundled sharp can't find its native binary, so every image would answer 500. The build checks this and fails with `image_sharp_missing` when sharp is only in `devDependencies`.
 - **A fully prerendered site** (adapter-static), and an app whose live files come from Cloudflare or Vercel alone, uses sharp only at build. `devDependencies` is enough.
 
-On a live server, only the image endpoint loads sharp, on the first image request. [Deployment](/docs/content/images/deploy) covers each host.
+On a live server, only the image endpoint loads sharp, on the first image request. [Deployment](/docs/image/deploy) covers each host.
 
 ## How it works {#how}
 
@@ -108,25 +108,27 @@ When a page renders, `<Img>` works out which files the layout needs (a width, a 
 <img src="/_app/immutable/og/Xk2jQ81mZaPq0Lw7-1280x720.webp" … />
 ```
 
-Every file name starts with the source's id. A changed image gets a new id, so new URLs, and every file can be cached forever. [Image files](/docs/content/images/files) has the details: signing, the file store, the build's files, cache headers and limits.
+Every file name starts with the source's id. A changed image gets a new id, so new URLs, and every file can be cached forever. [Image files](/docs/image/files) has the details: signing, the file store, the build's files, cache headers and limits.
 
 ## Package contents {#map}
 
-| Page                                               | What it covers                                                                                                            |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| [Img component](/docs/content/images/show)         | `import.meta.og.image()`, `.glob()`, `<Img>` and its props, presets, layouts, `priority`, `morph`, `getImage()`, islands. |
-| [Art direction](/docs/content/images/twins)        | Other files for the same image, picked by a media query: a dark file, a crop for phones, a still frame of a GIF.          |
-| [Markdown images](/docs/content/images/markdown)   | `![alt](./photo.jpg)` in a post, frontmatter covers, images a JSON collection names.                                      |
-| [Remote images](/docs/content/images/remote)       | Images on a CDN fetched at build, and `remoteImage()` for a URL a CMS gives you at request time.                          |
-| [Social cards](/docs/content/images/cards)         | `import.meta.og.image.card()`: a Svelte component drawn as a PNG for `og:image`.                                          |
-| [Absolute URLs](/docs/content/images/urls)         | `og:image` and RSS URLs: absolute, at your site's origin, in a format every reader shows.                                 |
-| [Image files](/docs/content/images/files)          | The image endpoint, signed URLs, the file store, the build's static files, `warm`, cache headers and limits.              |
-| [Deployment](/docs/content/images/deploy)          | Node, static hosts, Cloudflare Workers with `cloudflare()`, Vercel with `vercel()`, and what each encoder can make.       |
-| [Options](/docs/content/images/options)            | Every plugin option, preset key and source option, formats and quality, pixel operations, and every message code.         |
-| [Migrating from Astro](/docs/content/images/astro) | `astro:assets` mapped to ogygia, and what differs.                                                                        |
+| Page                                         | What it covers                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [Img component](/docs/image/show)            | `import.meta.og.image()`, `.glob()`, `<Img>` and its props, presets, layouts, `priority`, `morph`, `getImage()`, islands. |
+| [Art direction](/docs/image/twins)           | Other files for the same image, picked by a media query: a dark file, a crop for phones, a still frame of a GIF.          |
+| [Markdown images](/docs/image/markdown)      | `![alt](./photo.jpg)` in a post, frontmatter covers, images a JSON collection names.                                      |
+| [Remote images](/docs/image/remote)          | Images on a CDN fetched at build, and `remoteImage()` for a URL a CMS gives you at request time.                          |
+| [Social cards](/docs/image/cards)            | `import.meta.og.image.card()`: a Svelte component drawn as a PNG for `og:image`.                                          |
+| [Absolute URLs](/docs/image/urls)            | `og:image` and RSS URLs: absolute, at your site's origin, in a format every reader shows.                                 |
+| [Image files](/docs/image/files)             | The image endpoint, signed URLs, the file store, the build's static files, `warm`, cache headers and limits.              |
+| [Deployment](/docs/image/deploy)             | Node, static hosts, Cloudflare Workers with `cloudflare()`, Vercel with `vercel()`, and what each encoder can make.       |
+| [Options](/docs/image/options)               | Every plugin option, preset key and source option, formats and quality, pixel operations, and every message code.         |
+| [Migrating from Astro](/docs/image/astro)    | `astro:assets` mapped to ogygia, and what differs.                                                                        |
+| [`@ogygia/image`](/docs/image/api/image)     | The generated API reference for `<Img>`, `getImage()`, `isImage()`, `remoteImage()` and the types.                        |
+| [`@ogygia/image/vite`](/docs/image/api/vite) | The generated API reference for `image()` and the encoders.                                                               |
 
 ## Integrations {#with-others}
 
-- **[@ogygia/content](/docs/content/overview).** With both plugins listed, a local image in markdown renders through `<Img>`, and a frontmatter path to an image becomes a descriptor. See [Markdown images](/docs/content/images/markdown).
+- **[@ogygia/content](/docs/content/overview).** With both plugins listed, a local image in markdown renders through `<Img>`, and a frontmatter path to an image becomes a descriptor. See [Markdown images](/docs/image/markdown).
 - **[SPA router](/docs/app/spa-router).** `morph` on two images of the same source names them for a view transition, so a thumbnail glides into the post's hero when you navigate.
 - **[@ogygia/devtools](/docs/devtools/overview).** The profiler's page insights flag a largest paint that's still lazy (the `lcp-lazy` insight), which `priority` fixes.

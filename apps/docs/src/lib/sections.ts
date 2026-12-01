@@ -39,6 +39,12 @@ export const SECTIONS: Section[] = [
 		home: '/docs/content/overview'
 	},
 	{
+		key: 'image',
+		name: 'Image',
+		blurb: 'Responsive images, placeholders and share cards',
+		home: '/docs/image/overview'
+	},
+	{
 		key: 'router',
 		name: 'Router',
 		blurb: 'The server router: routes as values, typed',
@@ -49,6 +55,18 @@ export const SECTIONS: Section[] = [
 		name: 'Postrender',
 		blurb: 'Prerender at request time, served as bytes',
 		home: '/docs/postrender/overview'
+	},
+	{
+		key: 'datashake',
+		name: 'Datashake',
+		blurb: 'Ship only the page data islands read',
+		home: '/docs/datashake/overview'
+	},
+	{
+		key: 'rewrite',
+		name: 'Rewrite',
+		blurb: 'Your own pass over the HTML, kept hydratable',
+		home: '/docs/rewrite/overview'
 	},
 	{
 		key: 'testing',
@@ -67,6 +85,24 @@ export const SECTIONS: Section[] = [
 		name: 'Federation',
 		blurb: 'Pages and widgets shared between apps',
 		home: '/docs/federation/overview'
+	},
+	{
+		key: 'bake',
+		name: 'Bake',
+		blurb: 'Run a function at build, ship its result',
+		home: '/docs/bake/overview'
+	},
+	{
+		key: 'barrels',
+		name: 'Barrels',
+		blurb: 'Barrel imports rewritten to the files they name',
+		home: '/docs/barrels/overview'
+	},
+	{
+		key: 'jumpstart',
+		name: 'Jumpstart',
+		blurb: 'The server build in a few files, for cold starts',
+		home: '/docs/jumpstart/overview'
 	},
 	{
 		key: 'cli',

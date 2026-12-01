@@ -2,9 +2,9 @@
 title: Options
 summary: Every option of the image() plugin, every preset key, every option a source takes in import.meta.og.image(), the formats and qualities files are made at, the pixel operations, and every message code the package can print.
 related:
-  - content/images/show
-  - content/images/deploy
-  - reference/api
+  - image/show
+  - image/deploy
+  - image/api/vite
 ---
 
 This page is the reference. Options live in three places: the plugin's (`image({ … })` in `vite.config.ts`, defaults for every image), a preset's (how a page shows an image), and a source's own (the macro's second argument, which belongs to the file whatever page shows it). Every key is checked at build: an unknown key fails with [`image_option_unknown`](/e/image_option_unknown) and a bad value with [`image_option_invalid`](/e/image_option_invalid), each naming the key, so a typo never goes unnoticed. The one exception is `ops`: its values go to sharp unchecked ([below](#ops)).
@@ -31,17 +31,17 @@ export default defineConfig({
 
 ## Plugin options {#plugin}
 
-| Option        | Default                                  | What it does                                                                                                                                                                                                         |
-| ------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `presets`     | `{}`                                     | Named ways to show an image ([Presets](#presets)).                                                                                                                                                                   |
-| `quality`     | 60 for AVIF, 80 for WebP and JPEG        | Encoder quality for every file, a whole number from 1 to 100. A PNG is lossless unless a quality is set.                                                                                                             |
-| `formats`     | `['avif', 'webp']`                       | The formats to offer, best first: `'avif'`, `'webp'`, `'png'`, `'jpeg'`. The last is the `<img>`'s fallback. A moving image is animated WebP whatever this says.                                                     |
-| `placeholder` | `true`                                   | Make the blur placeholder for every source.                                                                                                                                                                          |
-| `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/content/images/show#layouts)).                                                                             |
-| `markdown`    | `{}`                                     | Markdown images: `{ width }` is the prose column's width when there's no `prose` preset, `{ animated }` names a moving image's preset, `false` turns them off ([Images in markdown](/docs/content/images/markdown)). |
-| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deployment](/docs/content/images/deploy)).                                                                             |
-| `theme`       | none                                     | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/content/images/twins#theme)).                                              |
-| `remote`      | none                                     | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/content/images/remote#hosts)).                                                                                     |
+| Option        | Default                                  | What it does                                                                                                                                                                                                |
+| ------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `presets`     | `{}`                                     | Named ways to show an image ([Presets](#presets)).                                                                                                                                                          |
+| `quality`     | 60 for AVIF, 80 for WebP and JPEG        | Encoder quality for every file, a whole number from 1 to 100. A PNG is lossless unless a quality is set.                                                                                                    |
+| `formats`     | `['avif', 'webp']`                       | The formats to offer, best first: `'avif'`, `'webp'`, `'png'`, `'jpeg'`. The last is the `<img>`'s fallback. A moving image is animated WebP whatever this says.                                            |
+| `placeholder` | `true`                                   | Make the blur placeholder for every source.                                                                                                                                                                 |
+| `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/image/show#layouts)).                                                                             |
+| `markdown`    | `{}`                                     | Markdown images: `{ width }` is the prose column's width when there's no `prose` preset, `{ animated }` names a moving image's preset, `false` turns them off ([Images in markdown](/docs/image/markdown)). |
+| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deployment](/docs/image/deploy)).                                                                             |
+| `theme`       | none                                     | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/image/twins#theme)).                                              |
+| `remote`      | none                                     | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/image/remote#hosts)).                                                                                     |
 
 ## Presets
 
@@ -60,7 +60,7 @@ A preset takes these keys. Each prop an `<Img>` passes says over the preset's va
 | `morph`       | Name the image for a view transition by its source.                                                               |
 | `quality`     | Encoder quality, 1 to 100, for the files this preset asks for.                                                    |
 | `formats`     | The formats to offer, best first. A non-empty list.                                                               |
-| `art`         | Art twins: `[{ media, aspect?, position?, width? }]` ([Art direction](/docs/content/images/twins#art)).           |
+| `art`         | Art twins: `[{ media, aspect?, position?, width? }]` ([Art direction](/docs/image/twins#art)).                    |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -87,14 +87,14 @@ export default defineConfig({
 
 The macro's second argument belongs to the file, whatever page shows it. `import.meta.og.image.glob()` takes the same options, except `dark` and `art`.
 
-| Option        | Default | What it does                                                                                                                    |
-| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `quality`     | plugin  | Encoder quality, 1 to 100, for every file made from this source. A preset's or `getImage()`'s says over it.                     |
-| `placeholder` | plugin  | Make the blur placeholder. `false` makes none.                                                                                  |
-| `ops`         | none    | Pixel operations: turns, mirrors, filters and color changes ([below](#ops)).                                                    |
-| `warm`        | none    | A preset name, or a list: make those presets' files at build ([`warm`](/docs/content/images/files#warm)).                       |
-| `dark`        | none    | The dark file, a path of the same shape ([Show a dark version](/docs/content/images/twins#dark)).                               |
-| `art`         | none    | Other files by media condition, `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/content/images/twins#art-source)). |
+| Option        | Default | What it does                                                                                                           |
+| ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `quality`     | plugin  | Encoder quality, 1 to 100, for every file made from this source. A preset's or `getImage()`'s says over it.            |
+| `placeholder` | plugin  | Make the blur placeholder. `false` makes none.                                                                         |
+| `ops`         | none    | Pixel operations: turns, mirrors, filters and color changes ([below](#ops)).                                           |
+| `warm`        | none    | A preset name, or a list: make those presets' files at build ([`warm`](/docs/image/files#warm)).                       |
+| `dark`        | none    | The dark file, a path of the same shape ([Show a dark version](/docs/image/twins#dark)).                               |
+| `art`         | none    | Other files by media condition, `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/image/twins#art-source)). |
 
 ```ts title=src/lib/images.ts
 export const team = import.meta.og.image('./images/team.jpg', {
@@ -111,7 +111,7 @@ export const team = import.meta.og.image('./images/team.jpg', {
 
 sharp applies them in its own order, not the order you write them. `flip` and `flop` come first, then `rotate`, then the resize or crop. The filters and color changes (`blur`, `sharpen`, `normalize`, `tint`, `modulate` and the like) run on the resized file's pixels, so a `blur` sigma is measured in the file's pixels and `normalize` stretches each file's own range. `gamma` is applied around the resize. Cloudflare follows the same order.
 
-Crops aren't an op: they belong to how a page shows the image (`aspect`, `position`). The operations ride in each file's name, so a source with `ops` has files of its own. Cloudflare can make only some operations and Vercel none ([What each encoder can make](/docs/content/images/deploy#encoders)).
+Crops aren't an op: they belong to how a page shows the image (`aspect`, `position`). The operations ride in each file's name, so a source with `ops` has files of its own. Cloudflare can make only some operations and Vercel none ([What each encoder can make](/docs/image/deploy#encoders)).
 
 The keys are checked at build; the values go to sharp as they are. A value sharp refuses (`blur: 0.1`, `gamma: 5`, a `tint` that isn't a color) fails the build as [`image_decode_failed`](/e/image_decode_failed). With `placeholder: false`, the build may not open the file, so the error moves: a prerendered page or a warmed preset fails the build ([`image_unsettled`](/e/image_unsettled)), and a file made on request at the image endpoint answers `500`. Cloudflare's links handle ops their own way: they clamp `blur` into Cloudflare's range and refuse `gamma` and `tint` ([`image_encoder_cannot`](/e/image_encoder_cannot)). Stick to what sharp takes: `blur` 0.3 to 1000, `gamma` 1 to 3. sharp turns by any angle, but use quarter turns: any other `rotate` gives the descriptor its unrotated size ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
@@ -123,13 +123,13 @@ export const scan = import.meta.og.image('./images/scan.jpg', {
 
 ## Formats and quality {#formats}
 
-By default each image is offered as AVIF at quality 60 and WebP at quality 80, best first, and the `<img>`'s fallback is WebP. JPEG is made at 80 with mozjpeg, and PNG losslessly at the highest compression unless a quality is set. sharp makes AVIF at effort 2 of 0 to 9; `sharp({ effort: { avif } })` changes it ([`sharp()`](/docs/content/images/deploy#sharp)).
+By default each image is offered as AVIF at quality 60 and WebP at quality 80, best first, and the `<img>`'s fallback is WebP. JPEG is made at 80 with mozjpeg, and PNG losslessly at the highest compression unless a quality is set. sharp makes AVIF at effort 2 of 0 to 9; `sharp({ effort: { avif } })` changes it ([`sharp()`](/docs/image/deploy#sharp)).
 
 A quality set in more than one place is picked in this order: `getImage()`'s or the preset's, then the source's, then the plugin's, then the format's default.
 
 Some files are special:
 
-- **An animated GIF or WebP**, or any source with more than one frame (a multi-page TIFF counts, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)), is offered as animated WebP only, whatever `formats` says, with a first-frame still for visitors who ask for less motion ([Less motion](/docs/content/images/twins#motion)). Every frame is kept: a 1200 × 800 screen recording of 300 frames encodes in about half a second.
+- **An animated GIF or WebP**, or any source with more than one frame (a multi-page TIFF counts, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)), is offered as animated WebP only, whatever `formats` says, with a first-frame still for visitors who ask for less motion ([Less motion](/docs/image/twins#motion)). Every frame is kept: a 1200 × 800 screen recording of 300 frames encodes in about half a second.
 - **An SVG** is served as it is, with no `srcset` and no placeholder: it already scales.
 - **A transparent image** gets no blur placeholder, since the blur would show through.
 

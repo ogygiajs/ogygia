@@ -11,10 +11,10 @@ pnpm add @ogygia/rewrite
 ```ts
 // vite.config.ts
 import { ogygia } from 'ogygia/vite';
-import { reshape } from '@ogygia/rewrite/vite';
+import { rewrite } from '@ogygia/rewrite/vite';
 
 export default defineConfig({
-	plugins: [ogygia(), reshape(), sveltekit()]
+	plugins: [ogygia(), rewrite(), sveltekit()]
 });
 ```
 
@@ -22,25 +22,16 @@ export default defineConfig({
 // src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
-import * as reshape from '@ogygia/rewrite';
+import { rewrite } from '@ogygia/rewrite';
 
-export const handle = sequence(
-	reshape.handle((html, { kind, csr, event }) => render(html)),
-	ogygia.handle()
-);
+const components = rewrite({
+	match: 'x-',
+	render: (elements) => elements.map((el) => renderElement(el.html))
+});
+
+export const handle = sequence(components, ogygia.handle());
 ```
 
-A transform written in a module of its own takes the `ReshapeTransform` type:
+`rewrite({ match, render })` renders the custom elements `match` picks, a batch per chunk of the page and one per region answer. `rewrite({ page })` gets the whole document or region answer as one string. Every rewrite has `.check(html, options)`, the whole round trip on one piece of markup, for a test.
 
-```ts
-import type { ReshapeTransform } from '@ogygia/rewrite';
-
-export const render: ReshapeTransform = (html, { kind }) =>
-	renderComponents(html, { fragment: kind === 'region' });
-```
-
-## Markup helpers
-
-`scanRegions`, `liftRegions`, `restoreRegions`, `transformMarkup`, `localizeMarks`, `checkScript` and `restore` come from `@ogygia/rewrite` too. They need no Kit, so they run in a test or in the non-SvelteKit half of a monorepo.
-
-Docs: [Server transforms](https://ogygiajs.dev/docs/app/server-transforms).
+Docs: [Rewrite](https://ogygiajs.dev/docs/rewrite/overview).

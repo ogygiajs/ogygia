@@ -24,18 +24,18 @@ The repository measures it for ten app profiles on every pull request, and a cha
 - **Boot** is what every page of that profile downloads to start.
 - **Total** adds every chunk the runtime loads only when it needs it: the hydration code on the first island wake, the router's navigation code on the first prefetch or click, the replay code on the first `interaction` island, and the rest. It's the most the runtime can ever load on one page.
 
-| Profile          | What the app uses                                                                     | Boot     | Total    |
-| ---------------- | ------------------------------------------------------------------------------------- | -------- | -------- |
-| Static content   | `load` islands, `router: false`                                                       | 20.08 KB | 38.27 KB |
-| Interactive      | `interaction` islands, `router: false`                                                | 20.08 KB | 38.27 KB |
-| Context          | `load` islands sharing context, `router: false`                                       | 20.07 KB | 38.56 KB |
-| Forms            | `load` islands and form actions, `router: false`                                      | 20.64 KB | 38.70 KB |
-| Rewrite          | `load` islands with [`@ogygia/rewrite`](/docs/app/server-transforms), `router: false` | 21.02 KB | 44.19 KB |
-| SPA router       | `load` islands with the router on (the default)                                       | 25.37 KB | 46.86 KB |
-| Frozen regions   | [lakes](/docs/regions/lakes), `router: false`                                         | 26.59 KB | 43.98 KB |
-| Deferred regions | [server islands](/docs/regions/server-islands), `router: false`                       | 29.25 KB | 46.83 KB |
-| Live regions     | [live regions](/docs/regions/live-regions), `router: false`                           | 29.94 KB | 48.58 KB |
-| Everything       | every feature, the profiler's beacon and a client plugin                              | 35.67 KB | 58.59 KB |
+| Profile          | What the app uses                                                                | Boot     | Total    |
+| ---------------- | -------------------------------------------------------------------------------- | -------- | -------- |
+| Static content   | `load` islands, `router: false`                                                  | 20.08 KB | 38.27 KB |
+| Interactive      | `interaction` islands, `router: false`                                           | 20.08 KB | 38.27 KB |
+| Context          | `load` islands sharing context, `router: false`                                  | 20.07 KB | 38.56 KB |
+| Forms            | `load` islands and form actions, `router: false`                                 | 20.64 KB | 38.70 KB |
+| Rewrite          | `load` islands with [`@ogygia/rewrite`](/docs/rewrite/overview), `router: false` | 21.02 KB | 44.19 KB |
+| SPA router       | `load` islands with the router on (the default)                                  | 25.37 KB | 46.86 KB |
+| Frozen regions   | [lakes](/docs/regions/lakes), `router: false`                                    | 26.59 KB | 43.98 KB |
+| Deferred regions | [server islands](/docs/regions/server-islands), `router: false`                  | 29.25 KB | 46.83 KB |
+| Live regions     | [live regions](/docs/regions/live-regions), `router: false`                      | 29.94 KB | 48.58 KB |
+| Everything       | every feature, the profiler's beacon and a client plugin                         | 35.67 KB | 58.59 KB |
 
 Each island adds its own chunk, the code of its component and what it imports, and it loads only when the island wakes. The same component with the same schedule is one chunk however many times the page places it. Server islands and lakes add no component code at all.
 
@@ -86,8 +86,8 @@ Most of a page's JavaScript is its islands. These are the settings that cut it, 
 - **Wake later.** `visible`, `idle` and a media query load an island's code only when it's needed, and an island that never wakes downloads nothing. `interaction` ships nothing until the first hover, focus or touch inside it. See [Pick a schedule](/docs/regions/timing-nesting#schedules).
 - **Keep static parts static.** A heavy subtree inside an island (prose, a chart, highlighted code) compiles into the island's chunk unless you mark it `wake: 'none'`. Then it's a [lake](/docs/regions/lakes): server HTML with no code.
 - **Render on the server what isn't interactive.** A greeting or an unread count is a [server island](/docs/regions/server-islands), with no JavaScript, not a client island that fetches.
-- **Ship less page data.** An island that reads `page.data` gets it in the page seed. [`dataShake()`](/docs/reference/api#ogygiavite-datashake) ships only the keys your islands read, and reading literal keys (`page.data.user`) lets it pin them. The build's seed report names each read it couldn't pin.
-- **Cut barrel imports.** One name imported from an `index.ts` can pull its whole module graph into an island's chunk. [`barrels()`](/docs/reference/api#ogygiavite-barrels) rewrites those imports to the files they name.
+- **Ship less page data.** An island that reads `page.data` gets it in the page seed. [`dataShake()`](/docs/datashake/overview) ships only the keys your islands read, and reading literal keys (`page.data.user`) lets it pin them. The build's seed report names each read it couldn't pin.
+- **Cut barrel imports.** One name imported from an `index.ts` can pull its whole module graph into an island's chunk. [`barrels()`](/docs/barrels/overview) rewrites those imports to the files they name.
 - **Leave out what you don't use.** `router: false` drops the router, about 5 KB of boot. Each other feature costs only when a mark uses it.
 
 ## Faster pages {#faster}
@@ -101,4 +101,4 @@ These change when bytes move, not how many.
 - **Skip unchanged islands.** `router: { serverDelta: true }` tells the server which islands the browser already holds, so it doesn't render them again. See [Skip re-rendering what didn't change](/docs/app/spa-router#server-delta). Not with postrender yet: it stores the partial render ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)).
 - **Inline small styles.** Kit's `inlineStyleThreshold` covers island styles too, so small island sheets ship as `<style>` with no request. See [Where props and styles go](/docs/regions/timing-nesting#props-css).
 - **Render once.** A prerendered page with server islands is a static shell that fills per visitor ([PPR](/docs/app/spa-router#ppr)). [Postrender](/docs/postrender/overview) does the same for server-rendered pages: it stores a page on its first request and serves the bytes until something changes.
-- **Start the server faster.** On a slow serverless box, [`jumpstart()`](/docs/reference/api#ogygiavite-jumpstart) builds the server into a few files, so a cold start loads less.
+- **Start the server faster.** On a slow serverless box, [`jumpstart()`](/docs/jumpstart/overview) builds the server into a few files, so a cold start loads less.

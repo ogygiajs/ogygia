@@ -2,8 +2,8 @@
 title: Absolute URLs
 summary: An og:image tag or an RSS feed needs an absolute URL in a format every reader shows. Make the URL that <Img> or getImage() gives you absolute against the page's URL, set Kit's prerender origin, and ask for JPEG or PNG.
 related:
-  - content/images/cards
-  - content/images/files
+  - image/cards
+  - image/files
   - content/sites/emit
 ---
 
@@ -30,7 +30,7 @@ related:
 
 Make the URL absolute against the page's URL with `new URL(src, page.url)`. That works on a live page and on a prerendered one alike, with one setting.
 
-While a page prerenders, `page.url` names Kit's prerender origin, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your site's origin. With Kit's default, the build can't know where the file will be, and fails with [`image_mark_left`](/e/image_mark_left). A URL changed any other way (escaped, or encoded into a share link's query string) fails the same way: encode it in the browser, not in the page. [Image URLs on a prerendered page](/docs/content/images/files#mark) explains why.
+While a page prerenders, `page.url` names Kit's prerender origin, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your site's origin. With Kit's default, the build can't know where the file will be, and fails with [`image_mark_left`](/e/image_mark_left). A URL changed any other way (escaped, or encoded into a share link's query string) fails the same way: encode it in the browser, not in the page. [Image URLs on a prerendered page](/docs/image/files#mark) explains why.
 
 ```js title=svelte.config.js
 import adapter from '@sveltejs/adapter-static';
@@ -45,7 +45,7 @@ export default {
 
 ## Share formats {#share-format}
 
-Link previews show PNG and JPEG; most show no AVIF or WebP. A [share card's](/docs/content/images/cards) `src` is already a PNG. For anything else, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. Use `['jpeg']` for a photo and `['png']` for an image with transparency: JPEG has no alpha, so transparent areas take whatever color the hidden pixels hold, usually black. An animated image is always animated WebP, whatever `formats` says, so pick a still image for a share tag.
+Link previews show PNG and JPEG; most show no AVIF or WebP. A [share card's](/docs/image/cards) `src` is already a PNG. For anything else, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. Use `['jpeg']` for a photo and `['png']` for an image with transparency: JPEG has no alpha, so transparent areas take whatever color the hidden pixels hold, usually black. An animated image is always animated WebP, whatever `formats` says, so pick a still image for a share tag.
 
 In dev, a page whose `og:image` or `twitter:image` names an AVIF or WebP file says [`image_share_format`](/e/image_share_format).
 

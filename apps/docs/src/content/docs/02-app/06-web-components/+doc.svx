@@ -3,13 +3,13 @@ title: Web components
 summary: A web component can paint before its JavaScript loads when the server renders it. Put its server output inside {@html} in a host that stays Svelte markup, and the island around it still hydrates.
 related:
   - regions/dom-ownership
-  - app/server-transforms
+  - rewrite/elements
   - regions/client-islands
 ---
 
 A web component usually renders in the browser, once its definition loads. Until then its host is empty, or shows unstyled light DOM. Many component libraries can also render on the server: they give you HTML for the component, often as a [declarative shadow root](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/template#shadowrootmode) (`<template shadowrootmode="open">`). The browser turns that template into a real shadow root while it parses the page, so the component paints before any JavaScript runs.
 
-There are two ways to put that server output on an ogygia page. This page covers the simple one, the `{@html}` host pattern. The other is a pass over the HTML after Svelte renders it, [`rewrite()`](/docs/app/server-transforms).
+There are two ways to put that server output on an ogygia page. This page covers the simple one, the `{@html}` host pattern. The other is a pass over the HTML after Svelte renders it, [`rewrite()`](/docs/rewrite/overview) from `@ogygia/rewrite`.
 
 In the example, a `Card` component wraps a library's `<x-card>`. On the server, `renderCard()` returns the card's declarative shadow root, and `{@html}` puts it inside the host. In the browser, `{@html}` gets an empty string.
 
@@ -72,7 +72,7 @@ Most design-system components built on shadow DOM fit: buttons, cards, badges, i
 
 ## rewrite() fallback {#use-rewrite}
 
-Use a [server transform](/docs/app/server-transforms) with `rewrite()` for a component that does any of these:
+Use a [rewrite](/docs/rewrite/elements) with `rewrite()` for a component that does any of these:
 
 - **It renders into its light DOM.** A "scoped" component, or one with no shadow root, writes its markup next to your children. The server output leaves nodes in the light DOM, and Svelte's hydration trips on them.
 - **Its server render reads its children.** A carousel that counts its slides, or a list that sorts its items, needs the children while it renders. Inside `{@html}` the renderer runs before the children exist, so it sees none.

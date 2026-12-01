@@ -64,30 +64,13 @@ After a client navigation with the [SPA router](/docs/app/spa-router), and after
 
 The page carries `page` to the browser in a small script, the page seed, only when an island on it reads `page`. A page whose islands don't read it ships none.
 
-Without [`dataShake()`](/docs/reference/api#ogygiavite-datashake), the seed carries all of `page.data`. With it listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. It understands `page.data.x`, `$page?.data?.x`, `page.data['x']` and `const { x } = page.data`, including through aliases like `const p = get(page)` or `derived(page, ($p) => …)`. A read it can't pin to a literal key ships all of `page.data`, as without `dataShake()`: passing `page.data` to a function, aliasing it whole, spreading it, indexing it with a variable, calling `page.subscribe(…)`, or returning, spreading, storing or comparing the whole `page`. Passing `page` to a function that destructures it is fine; the build follows it one level deep. The build names the file and line of each such read.
+By default the seed carries all of `page.data`. With [`dataShake()`](/docs/datashake/overview) from `@ogygia/data-shake` listed beside `ogygia()`, the build reads each island's code for the top-level `page.data` keys it reaches, and a page ships only the keys its islands read. A read it can't pin to a key ships all of `page.data`, and the build names the line. [Reads](/docs/datashake/reads) lists what it can pin.
 
-So on a page whose load returns a big tree for the server render, read literal keys in islands to keep the seed small.
+So on a page whose load returns a big tree for the server render, list `dataShake()` and read keys by name in islands to keep the seed small.
 
 An island prop that is a piece of `page.data` (the same object, or a copy) isn't written twice: the props point into the seed.
 
 Treat load data as visible to the browser, as on a `csr = true` page. Whatever the seed carries is in the HTML. Don't return anything from `load` you wouldn't send to the browser.
-
-`dataShake()` is a package of its own. Install it, then list its Vite plugin beside `ogygia()`:
-
-```bash
-pnpm add @ogygia/data-shake
-```
-
-```ts title=vite.config.ts
-import { sveltekit } from '@sveltejs/kit/vite';
-import { ogygia } from 'ogygia/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
-import { defineConfig } from 'vite';
-
-export default defineConfig({
-  plugins: [ogygia(), +++dataShake()+++, sveltekit()]
-});
-```
 
 ## Streaming
 

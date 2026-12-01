@@ -1,0 +1,66 @@
+---
+title: Testing
+summary: A rewrite's .check() runs the whole round trip on one piece of markup in a unit test, and in dev ogygia compares every restored element with what Svelte rendered and names the first node that differs.
+related:
+  - rewrite/elements
+  - rewrite/restored
+  - testing/overview
+---
+
+A render that drops a mark or reorders a child breaks hydration only in the browser, so you want to catch it before it ships. Every rewrite has `.check()` for a unit test, and dev checks each restored element on every page load.
+
+## check() {#check}
+
+`.check(html, { kind, csr, event })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'`, `csr` to `false`, and `event` (the request your render sees) to a GET for `/`.
+
+It returns:
+
+- `html`: what ogygia would send;
+- `head`: what went into `<head>` (for a document) or what the answer carries for the head;
+- `restored`: how many elements ogygia restores;
+- `failed`: each element whose render failed, as `{ name, error }`, where `error` starts with the message code;
+- `dom`: the restored DOM, or `null` without a DOM;
+- `mismatches`: each restored element whose light DOM isn't exactly what Svelte rendered (empty without a DOM).
+
+In the example, a test checks that every element renders and comes back exactly. `kind: 'region'` makes every element a restored one, the strictest case.
+
+```ts title=src/lib/server/components.test.ts
+import { expect, it } from 'vitest';
+import { components } from './components';
+
+const markup = '<my-button><span>Sign in</span></my-button>';
+
+it('restores the light DOM exactly', async () => {
+  const r = await components.check(markup, { kind: 'region' });
+  expect(r.failed).toEqual([]);
+  expect(r.mismatches).toEqual([]);
+  expect(r.restored).toBeGreaterThan(0);
+});
+```
+
+## Dev check {#dev-check}
+
+In dev, ogygia sends each restored element's original children with the page, and the restore compares them: node types, tags, text, comments and attributes. A difference is an error in the console that names the first node that differs ([`restore_markup_broken`](/e/restore_markup_broken)), and an `ogygia:restore-mismatch` event. The event is dispatched on the element and bubbles, and its `detail` is `{ host, diff }`: the tag name and the same text.
+
+```text
+[ogygia] the rewrite broke hydration markup: <my-button> > [1]: Svelte has <i>, the restored markup has nothing
+```
+
+## Message codes {#codes}
+
+Every message `@ogygia/rewrite` prints, and where it's explained:
+
+| Code                                                  | Kind    | When                                                                                                                   |
+| ----------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [`rewrite_plugin_missing`](/e/rewrite_plugin_missing) | error   | A rewrite handle runs, but `rewrite()` isn't in the Vite config ([Installation](/docs/rewrite/overview#install)).      |
+| [`rewrite_after_ogygia`](/e/rewrite_after_ogygia)     | error   | A rewrite is listed after `ogygia.handle()` ([Server handle](/docs/rewrite/overview#handle)).                          |
+| [`handle_transform_moved`](/e/handle_transform_moved) | error   | `ogygia.handle({ transform })` was passed ([Why not transformPageChunk](/docs/rewrite/overview#transform-page-chunk)). |
+| [`rewrite_element_failed`](/e/rewrite_element_failed) | warning | An element's render still failed alone ([Failures](/docs/rewrite/elements#failures)).                                  |
+| [`rewrite_marks_lost`](/e/rewrite_marks_lost)         | warning | A render dropped `og-h` ([Failures](/docs/rewrite/elements#failures)).                                                 |
+| [`rewrite_element_split`](/e/rewrite_element_split)   | warning | A matched element spans two chunks of a streamed page ([Streaming](/docs/rewrite/elements#streaming)).                 |
+| [`rewrite_page_failed`](/e/rewrite_page_failed)       | error   | A `page` function threw or dropped marks ([Failures](/docs/rewrite/page#page)).                                        |
+| [`restorer_unloaded`](/e/restorer_unloaded)           | error   | The restorer chunk failed to download ([Restoration](/docs/rewrite/restored#restore)).                                 |
+| [`restore_markup_broken`](/e/restore_markup_broken)   | error   | Dev: a restored element's light DOM differs from Svelte's ([Dev check](#dev-check)).                                   |
+| [`restore_late`](/e/restore_late)                     | warning | A component runtime upgraded the element first ([Browser warnings](/docs/rewrite/restored#browser)).                   |
+| [`restore_host_invalid`](/e/restore_host_invalid)     | warning | A marked element can't have a shadow root ([Browser warnings](/docs/rewrite/restored#browser)).                        |
+| [`restore_sheet_missing`](/e/restore_sheet_missing)   | warning | `og-shadow` names a key no sheet carries ([Stylesheets](/docs/rewrite/elements#sheets)).                               |

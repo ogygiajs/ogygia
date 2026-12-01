@@ -1,0 +1,53 @@
+---
+title: Restored elements
+summary: An element your render gets with restored true sits in markup Svelte hydrates. Render it in scoped form with slot wrappers and og-shadow, and before anything hydrates ogygia moves your render into a shadow root and puts Svelte's light DOM back.
+related:
+  - rewrite/elements
+  - rewrite/testing
+  - regions/dom-ownership
+---
+
+An element `render` gets with `restored: true` carries `og-h`. It sits in markup Svelte will hydrate, so ogygia puts it back for Svelte before anything hydrates. Your render still paints: it moves into the element's shadow root, and Svelte's own children go back in the light DOM, where hydration expects them.
+
+ogygia restores an element when it sits in markup Svelte owns (an island, or the whole body of a page Kit hydrates), when Svelte-owned markup or a hole sits inside it, and always in a region answer. An element with `restored: false` is yours: render it any way you like.
+
+## Render shape {#restored}
+
+Render a restored element in "scoped" form, with three additions:
+
+- **`<slot>` wrappers.** Where the component would show the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it weren't there, so the page paints exactly like your scoped render.
+- **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Stylesheets](/docs/rewrite/elements#sheets)).
+- **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
+
+An `og-h` element without `og-shadow` is left exactly as Svelte wrote it. Every other `og-*` mark is ogygia's: carry it along wherever you move a node, and don't put a marker of your own between an ogygia mark comment and its node.
+
+In the example, a `my-button` comes back with its children inside a `<slot>`, its root's sheet named, and one added attribute kept.
+
+```html title="what render returns"
+<my-button og-h="0" og-shadow="my-button.shadow" og-keep="icon-name" icon-name="star" class="sc-my-button-h">
+  <span class="btn sc-my-button">
+    <slot class="sc-my-button sc-my-button-s"><!--og-c 0.0 t-->Sign in</slot>
+  </span>
+</my-button>
+```
+
+## Restoration {#restore}
+
+For each restored element, innermost first and in one task, ogygia:
+
+1. opens a shadow root with its sheets;
+2. moves the rendered tree into it, so its `<slot>` wrappers become real slots;
+3. puts Svelte's children back in the light DOM, exactly as Svelte rendered them;
+4. sets the element's attributes back to Svelte's, except those in `og-keep`.
+
+This runs before anything reads the markup: inline, right after the chunk that has the element; on a region answer before it goes in; on the next page before a router swap. A page where nothing was restored ships no restorer, and loads it later only when a region answer needs it. If that download fails, answers go in as they came ([`restorer_unloaded`](/e/restorer_unloaded)); a reload loads it again.
+
+A tag the HTML parser would restructure where your render put it (an `<a>` inside the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
+
+## Browser warnings {#browser}
+
+Three things can still go wrong in the browser. Each is said once per page and element name (or sheet key):
+
+- **A component runtime upgrades the element first.** Then the element already has its own shadow root. ogygia keeps that root, puts the light DOM back into Svelte's form and drops the server's rendered copy ([`restore_late`](/e/restore_late)). Until the component renders, that part of the page is empty. Load the component runtime after the page, so the restore reaches the element first.
+- **The element can't have a shadow root.** Its name isn't a valid custom element name, or it's a built-in element. It keeps the server markup with ogygia's marks taken off ([`restore_host_invalid`](/e/restore_host_invalid)). This can happen when a sanitizer lets `og-*` attributes through on markup you didn't render.
+- **A sheet is missing.** The element names a key in `og-shadow` that no `'shadow'` sheet carries, so its root goes without it ([`restore_sheet_missing`](/e/restore_sheet_missing)).

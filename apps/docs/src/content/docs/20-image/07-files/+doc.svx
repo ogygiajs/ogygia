@@ -2,9 +2,9 @@
 title: Image files
 summary: On a live server and in dev, each image file is a signed URL the image endpoint makes on the first request and keeps; on a prerendered page, the build makes it as a static file named by what it holds. This page covers those URLs, warm, the caches, the headers and the limits.
 related:
-  - content/images/overview
-  - content/images/deploy
-  - content/images/options
+  - image/overview
+  - image/deploy
+  - image/options
 ---
 
 A page can name dozens of image files, and none of them exists until someone makes it. Making a file costs time and memory, so you want each one made once, kept, cached by every browser and CDN for as long as possible, and never confused with a file made from an older version of the image. You also don't want strangers asking your server for sizes no page uses.
@@ -13,13 +13,13 @@ ogygia gets there by naming each file after a **recipe**: the source's id, the w
 
 What changes is who makes the file and what URL names it:
 
-| Where the page renders                          | Who makes each file                                                                                                                                                                                                                     | URL                                                                        |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| dev                                             | the dev server, on the first ask                                                                                                                                                                                                        | signed, under `/__ogygia__/i/`                                             |
-| a live server                                   | the image endpoint, on the first ask                                                                                                                                                                                                    | signed, under `/__ogygia__/i/`                                             |
-| a live server, a warmed preset                  | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                         |
-| a prerender                                     | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                         |
-| a live server with `cloudflare()` or `vercel()` | the platform's CDN, for what its links can name; the endpoint for the rest (every file with `cloudflare({ links: false })`); `vercel()` alone has no endpoint, so the rest fails with [`image_encoder_cannot`](/e/image_encoder_cannot) | the platform's link, or signed ([Deployment](/docs/content/images/deploy)) |
+| Where the page renders                          | Who makes each file                                                                                                                                                                                                                     | URL                                                               |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| dev                                             | the dev server, on the first ask                                                                                                                                                                                                        | signed, under `/__ogygia__/i/`                                    |
+| a live server                                   | the image endpoint, on the first ask                                                                                                                                                                                                    | signed, under `/__ogygia__/i/`                                    |
+| a live server, a warmed preset                  | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                |
+| a prerender                                     | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                |
+| a live server with `cloudflare()` or `vercel()` | the platform's CDN, for what its links can name; the endpoint for the rest (every file with `cloudflare({ links: false })`); `vercel()` alone has no endpoint, so the rest fails with [`image_encoder_cannot`](/e/image_encoder_cannot) | the platform's link, or signed ([Deployment](/docs/image/deploy)) |
 
 ```txt
 <base>/__ogygia__/i/<signature>/<id>-<w>x<h>[-q<quality>][-p<position>][-s][-o<ops>]/<original path>.<ext>
@@ -90,9 +90,9 @@ Each name is the recipe alone: the source's content hash, the size, and any crop
 
 While a page prerenders, each image URL starts with the build's mark, `//<random>.ogygia.invalid`. Kit's crawler would otherwise ask for a file under `_app/` that isn't there yet, and Kit answers that with a `404` before any hook runs. Once the files exist, the build removes the mark from every prerendered file.
 
-So use each URL as `<Img>` or `getImage()` gives it, or make it absolute with `new URL(src, page.url)` and a real `kit.prerender.origin` ([Make a URL absolute](/docs/content/images/urls#absolute)). A URL changed any other way (escaped, or encoded into a query string) can't be found, and fails the build with [`image_mark_left`](/e/image_mark_left). A prerendered redirect to an image URL can keep the mark in Kit's redirect list ([#2240](https://github.com/ogygiajs/ogygia/issues/2240)).
+So use each URL as `<Img>` or `getImage()` gives it, or make it absolute with `new URL(src, page.url)` and a real `kit.prerender.origin` ([Make a URL absolute](/docs/image/urls#absolute)). A URL changed any other way (escaped, or encoded into a query string) can't be found, and fails the build with [`image_mark_left`](/e/image_mark_left). A prerendered redirect to an image URL can keep the mark in Kit's redirect list ([#2240](https://github.com/ogygiajs/ogygia/issues/2240)).
 
-Under `vite build --watch` on SvelteKit 3, a rebuild prerenders straight from Kit's watcher, after every plugin hook, so its pages can only name files a build already made. A page that names a new one stops the rebuild with [`image_watch_rebuild`](/e/image_watch_rebuild): run `vite build` again, or `warm` the image. [Build bookkeeping messages](/docs/content/images/options#build-notes) lists the rest of the watch-mode messages.
+Under `vite build --watch` on SvelteKit 3, a rebuild prerenders straight from Kit's watcher, after every plugin hook, so its pages can only name files a build already made. A page that names a new one stops the rebuild with [`image_watch_rebuild`](/e/image_watch_rebuild): run `vite build` again, or `warm` the image. [Build bookkeeping messages](/docs/image/options#build-notes) lists the rest of the watch-mode messages.
 
 ## Warming with `warm` {#warm}
 
@@ -103,7 +103,7 @@ Pass a preset name, or a list of them, to the macro. The build writes those file
 - **A prop that changes the files** (`<Img of={hero} preset="cover" width={300}>`: a layout, size, crop or `art`) asks for other files, which the endpoint makes as usual. `sizes`, `priority`, `placeholder` and `morph` change no file, so they keep the warmed ones.
 - **A name the config doesn't declare** fails the build with [`image_warm_unknown`](/e/image_warm_unknown).
 - **In dev** every file comes from the endpoint, warmed or not.
-- **On an edge runtime**, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production, though dev still refuses them ([Why dev refuses more than production](/docs/content/images/deploy#dev)).
+- **On an edge runtime**, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production, though dev still refuses them ([Why dev refuses more than production](/docs/image/deploy#dev)).
 
 ```ts title=src/lib/images.ts
 export const hero = import.meta.og.image('./images/hero.jpg', { +++warm: 'cover'+++ });

@@ -2,8 +2,8 @@
 title: Deployment
 summary: The encoder makes your image files on a live server, sharp() at the app's own endpoint or cloudflare() and vercel() through the platform's image CDN. A prerendered page's files are always made by the build, so a static site needs nothing more.
 related:
-  - content/images/files
-  - content/images/options
+  - image/files
+  - image/options
   - start/install
 ---
 
@@ -30,7 +30,7 @@ export default defineConfig({
 
 ## Node and static hosts {#sharp}
 
-`sharp()` is the default. The app's image endpoint makes every live file, and the build every file a prerendered page names. List sharp in your app's `dependencies` for a server build ([Where sharp must be listed](/docs/content/images/overview#sharp)).
+`sharp()` is the default. The app's image endpoint makes every live file, and the build every file a prerendered page names. List sharp in your app's `dependencies` for a server build ([Where sharp must be listed](/docs/image/overview#sharp)).
 
 It makes AVIF at effort 2 (of 0 to 9): about twice as fast as 4, for files about 0.2% larger. To spend more time on smaller files, raise it with `sharp({ effort: { avif } })`, a whole number from 0 to 9, else [`image_option_invalid`](/e/image_option_invalid). It applies to every file sharp makes: the build's, the dev server's and the endpoint's.
 

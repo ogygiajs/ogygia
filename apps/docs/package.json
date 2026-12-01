@@ -33,6 +33,7 @@
 		"@ogygia/compiler": "workspace:*",
 		"@ogygia/content": "workspace:*",
 		"@ogygia/core": "workspace:*",
+		"@ogygia/data-shake": "workspace:*",
 		"@ogygia/devtools": "workspace:*",
 		"@ogygia/federation": "workspace:*",
 		"@ogygia/flags": "workspace:*",

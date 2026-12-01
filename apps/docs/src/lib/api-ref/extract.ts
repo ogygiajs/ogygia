@@ -32,13 +32,17 @@ const require_ = createRequire(import.meta.url);
 const DOCUMENTED_PACKAGES = [
 	'ogygia',
 	'@ogygia/content',
+	'@ogygia/image',
 	'@ogygia/router',
 	'@ogygia/flags',
 	'@ogygia/federation',
 	'@ogygia/postrender',
+	'@ogygia/data-shake',
 	'@ogygia/rewrite',
 	'@ogygia/devtools',
 	'@ogygia/insights',
+	'@ogygia/bake',
+	'@ogygia/barrels',
 	'@ogygia/jumpstart',
 	'@ogygia/testing',
 	'@ogygia/tsdown-plugin-svelte'
@@ -52,6 +56,16 @@ const pkg_roots = new Map<string, string>();
 export function packageRoot(name = 'ogygia'): string {
 	const hit = pkg_roots.get(name);
 	if (hit) return hit;
+	// A package with only subpath exports (no `.`) can't be resolved by name: find its folder on the
+	// node_modules lookup paths instead.
+	for (const base of require_.resolve.paths(name) ?? []) {
+		const pj = path.join(base, name, 'package.json');
+		if (fs.existsSync(pj) && JSON.parse(fs.readFileSync(pj, 'utf8')).name === name) {
+			const dir = fs.realpathSync(path.dirname(pj));
+			pkg_roots.set(name, dir);
+			return dir;
+		}
+	}
 	let entry: string;
 	try {
 		entry = require_.resolve(name);

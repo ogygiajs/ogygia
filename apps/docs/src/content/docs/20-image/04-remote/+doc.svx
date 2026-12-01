@@ -2,9 +2,9 @@
 title: Remote images
 summary: An image on another host works like a local file once you list its host. A URL you know at build is fetched into the build cache; a URL a CMS gives you at request time is remoteImage(), fetched by the image endpoint on the first ask and kept for remote.maxAge.
 related:
-  - content/images/show
-  - content/images/files
-  - content/images/deploy
+  - image/show
+  - image/files
+  - image/deploy
 ---
 
 Not every image lives in your repository. A photo might sit on your own CDN, and a CMS hands you a cover's URL only when the page is asked for. Both work with `<Img>` once you list the hosts your app takes images from. Nothing is fetched from a host you didn't list.
@@ -86,7 +86,7 @@ Give the macro a URL on a listed host. The build fetches it once into its cache,
 
 A URL on any other host fails the build with [`image_remote_host`](/e/image_remote_host), naming the line to add. A glob stays local: a remote image is one URL.
 
-In markdown, a body image or a frontmatter URL on a listed host becomes a descriptor the same way ([Images in markdown](/docs/content/images/markdown#body)); one on any other host stays a plain `<img>` or string.
+In markdown, a body image or a frontmatter URL on a listed host becomes a descriptor the same way ([Images in markdown](/docs/image/markdown#body)); one on any other host stays a plain `<img>` or string.
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -160,10 +160,10 @@ export async function load({ params }) {
 
 ### How the files are made {#request-files}
 
-- **On a live server and in dev**, the image endpoint fetches the URL the first time a file is asked for, under `hosts`, `maxBytes`, `timeout` and the redirect rule, and makes the file. The URL rides in the file's signed URL (`…/.remote/<the URL, base64url>.avif`), so nobody can make the endpoint fetch another one. All the files of one URL asked at once share one fetch. At most 16 fetches run at once; more wait in a line like the endpoint's encodes ([Limits](/docs/content/images/files#limits)).
+- **On a live server and in dev**, the image endpoint fetches the URL the first time a file is asked for, under `hosts`, `maxBytes`, `timeout` and the redirect rule, and makes the file. The URL rides in the file's signed URL (`…/.remote/<the URL, base64url>.avif`), so nobody can make the endpoint fetch another one. All the files of one URL asked at once share one fetch. At most 16 fetches run at once; more wait in a line like the endpoint's encodes ([Limits](/docs/image/files#limits)).
 - **On a prerendered page**, the build fetches it the same way and into the same cache as a build-time remote image, and makes its files as static files named by the bytes it got, not by the URL. A URL whose bytes change gets new file names in the next build. A build with no `remote` set fails with [`image_unsettled`](/e/image_unsettled), naming the host to list.
-- **With `cloudflare()` links**, a file is `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, made by Cloudflare's CDN from the URL. The zone must allow that origin ([Cloudflare](/docs/content/images/deploy#cloudflare)). With `cloudflare({ links: false })`, the Worker's endpoint fetches the URL itself and makes the file with the Images binding.
-- **With `vercel()`**, a file is `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel fetches only from the hosts its `images.remotePatterns` lists ([Vercel](/docs/content/images/deploy#vercel-remote)).
+- **With `cloudflare()` links**, a file is `/cdn-cgi/image/<options>/https://images.cms.example.com/…`, made by Cloudflare's CDN from the URL. The zone must allow that origin ([Cloudflare](/docs/image/deploy#cloudflare)). With `cloudflare({ links: false })`, the Worker's endpoint fetches the URL itself and makes the file with the Images binding.
+- **With `vercel()`**, a file is `/_vercel/image?url=https%3A%2F%2Fimages.cms.example.com%2F…`, and Vercel fetches only from the hosts its `images.remotePatterns` lists ([Vercel](/docs/image/deploy#vercel-remote)).
 - **Rendered only in the browser**, a `remoteImage()` shows its original URL: the browser can't check the host against the list, and a link would have a CDN fetch it.
 
 ### Files that expire {#max-age}

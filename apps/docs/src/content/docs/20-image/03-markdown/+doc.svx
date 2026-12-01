@@ -4,7 +4,7 @@ summary: 'With @ogygia/content, ![alt](./photo.jpg) in a post renders through <I
 related:
   - content/markdown
   - content/collections
-  - content/images/show
+  - image/show
 ---
 
 A post is mostly words, but most posts have a few pictures and a cover. With both plugins listed, the pictures in a markdown file render through `<Img>` with no import and no component in the post, and a cover named in the frontmatter becomes a descriptor you can render anywhere.
@@ -51,9 +51,9 @@ export default defineConfig({
 A local image in markdown, `![alt](./photo.jpg)`, renders through `<Img>`. Its text becomes `alt`, and its title, if it has one, becomes the `<img>`'s `title`.
 
 - **Paths are relative to the post**, like an import. `../other-post/diagram.png` reaches into another folder. A name with spaces or accents works written as it is (`![](<./my photo.jpg>)`) or URL-encoded (`./my%20photo.jpg`). An escape that doesn't decode to UTF-8 fails with [`image_path_malformed`](/e/image_path_malformed).
-- **A missing file fails the build** with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/content/images/show#src)).
+- **A missing file fails the build** with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/image/show#src)).
 - **The `prose` preset** is how every body image is shown, when you declare one. Without it, `image({ markdown: { width } })` gives the prose column's width in CSS pixels. Leave both out and each image is as wide as itself.
-- **Remote images on a listed host** (`image({ remote: { hosts } })`) render through `<Img>` like local ones ([Images from other hosts](/docs/content/images/remote#build)). Any other remote image, and a site-absolute one (`/images/x.png`, served from `static/`), stays a plain `<img>`.
+- **Remote images on a listed host** (`image({ remote: { hosts } })`) render through `<Img>` like local ones ([Images from other hosts](/docs/image/remote#build)). Any other remote image, and a site-absolute one (`/images/x.png`, served from `static/`), stays a plain `<img>`.
 - **An HTML `<img>` that names a local file** fails the build with [`image_markdown_html`](/e/image_markdown_html): it's copied as text, so its relative path would point at nothing once served. Write it as `![alt](./photo.jpg)`.
 
 The extensions read are `.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.tif` and `.tiff`.
@@ -88,7 +88,7 @@ A `.md` post with a local image, or one on a listed host, renders a component, s
 
 An animated GIF or WebP in a post usually looks best narrower than a photo. `image({ markdown: { animated } })` names the preset a moving image takes instead of `prose`. Its width and `sizes` reach the `srcset`, so the browser downloads the narrow file, and on a prerendered page the build makes only that preset's files. Still images keep the `prose` preset.
 
-The name must be a preset you declare, or the build fails with [`image_option_invalid`](/e/image_option_invalid). In a component, read `of.animated` and pick the preset yourself ([Less motion](/docs/content/images/twins#motion)).
+The name must be a preset you declare, or the build fails with [`image_option_invalid`](/e/image_option_invalid). In a component, read `of.animated` and pick the preset yourself ([Less motion](/docs/image/twins#motion)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';

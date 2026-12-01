@@ -53,7 +53,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Module state**: `$state` in a `.svelte.ts` module, shared by every island that imports it. See [Share module state](/docs/data-state/state-context#module-state).
 - **Context bridge**: ogygia's `createContext`, `setContext` and `<Provide>`, which carry context values to islands through the page. See [Reach a subtree with context](/docs/data-state/state-context#context).
 - **Page seed**: a small script that carries `page` to the browser for islands that read `$app/state` or `$app/stores`. It ships only when an island reads it. See [What the page ships](/docs/data-state/page-data#seed).
-- **Data shaking** (`dataShake()`): a build helper that ships only the `page.data` keys your islands read. See [dataShake()](/docs/reference/api#ogygiavite-datashake).
+- **Data shaking** (`dataShake()`): a build helper that ships only the `page.data` keys your islands read. See [Datashake](/docs/datashake/overview).
 - **Query seeding**: in a production build, query results the server render awaited are written into the page, so an island reads them instead of fetching again. See [Why the island doesn't fetch twice](/docs/data-state/remote-functions#seeding).
 - **Remote function**: Kit's `query`, `command`, `form` and `prerender`, which work inside islands unchanged. See [Remote functions](/docs/data-state/remote-functions).
 - **Form continuity**: half-filled form fields in islands survive leaving a page and coming back. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
@@ -68,7 +68,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **`keepFallback()`**: a server island saying the fallback is already right, so it sends nothing. See [Keep the fallback](/docs/regions/server-islands#keep-fallback).
 - **PPR** (partial prerendering): a prerendered page whose server islands fill per visitor. See [Partial prerendering](/docs/app/spa-router#ppr).
 - **Postrender** (stored page): a page rendered once on its first request, stored whole, and served as bytes until something clears it. See [Postrender](/docs/postrender/overview).
-- **Rewrite**: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Server transforms](/docs/app/server-transforms).
+- **Rewrite**: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Rewrite](/docs/rewrite/overview).
 - **Streamed page**: a server-router page that yields its parts as they're ready, on one response. See [Streaming](/docs/router/streaming).
 
 ## Navigation
@@ -85,7 +85,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Runtime**: the script that boots on a `csr = false` page and wakes its regions. It doesn't load Svelte. Its boot chunk is about 20 KB brotli for a page of `load` islands, 25 KB with the SPA router. See [Performance](/docs/reference/performance).
 - **Feature-selected runtime**: the build ships only the runtime code your marks use, so a page with no lakes carries no lake code. See [What the runtime costs](/docs/reference/performance#runtime).
 - **Macro**: an `import.meta.og.*` call the build rewrites before your app runs, such as `wire`, `$`, `bake` or `image`. See [Macros](/docs/macros/overview).
-- **Barrel**: a module that only re-exports others. `barrels()` rewrites imports from one to the files they name. See [barrels()](/docs/reference/api#ogygiavite-barrels).
+- **Barrel**: a module that only re-exports others. `barrels()` rewrites imports from one to the files they name. See [Barrels](/docs/barrels/overview).
 - **Plugin** (feature package): a package such as `@ogygia/flags` whose Vite plugin you list beside `ogygia()`. See [Packages](/docs/start/packages).
 - **`ogygia.files`**: the `package.json` field a package uses to have its files compiled like your own source. See [Packaging](/docs/reference/packaging).
 - **Message code**: the name every ogygia error and warning carries, with a page at `/e/<code>`. See [Constraints](/docs/reference/constraints).
