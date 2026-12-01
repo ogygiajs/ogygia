@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseAst, type ParserOptions } from 'rolldown/parseAst';
 import type { ConfigEnv, Plugin } from 'vite';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
@@ -240,33 +241,41 @@ describe('the server chunks', () => {
 			'/x/node_modules/kit/server.js': 'export const SRC_ROOT = import.meta.dirname;',
 			'/x/node_modules/finds/index.js': 'let dir = path.dirname(fileURLToPath(import.meta.url));'
 		};
-		chunks.graph(Object.keys(code), (id) => ({
-			isEntry: id.includes('+page'),
-			importedIds: [],
-			code: code[id] ?? null
-		}));
+		const parsed: string[] = [];
+		const parse = (source: string, options?: ParserOptions) => {
+			parsed.push(source);
+			return parseAst(source, options);
+		};
+		chunks.graph(
+			Object.keys(code),
+			(id) => ({ isEntry: id.includes('+page'), importedIds: [], code: code[id] ?? null }),
+			parse
+		);
 		const line = chunks.beside();
 		expect(line).toContain('https://ogygiajs.dev/e/jumpstart_file_beside');
 		expect(line).toContain('3 bundled packages');
 		expect(line).toContain(': @s/cjs, plus, reads');
-		chunks.graph(['/x/node_modules/kit/server.js'], () => ({
-			isEntry: true,
-			importedIds: [],
-			code: code['/x/node_modules/kit/server.js']!
-		}));
+		expect(parsed, "the app's own code is never read").not.toContain(
+			code[`${root}/src/routes/+page.svelte`]
+		);
+		chunks.graph(
+			['/x/node_modules/kit/server.js'],
+			() => ({ isEntry: true, importedIds: [], code: code['/x/node_modules/kit/server.js']! }),
+			parseAst
+		);
 		expect(chunks.beside(), 'its own location alone reads nothing').toBeNull();
 	});
 
-	it('names a package for each common shape of a read beside its own module, and not for a package read by name or a read inside a comment', () => {
+	it('names a package for each common shape of a read beside its own module, after a regular expression too, and not for a package read by name, a read inside a comment or a name another function binds', () => {
 		const root = app_root();
 		const chunks = new ServerChunks(new Options());
 		chunks.root(root);
 		const named = (code: string) => {
-			chunks.graph(['/x/node_modules/pkg/index.js'], () => ({
-				isEntry: false,
-				importedIds: [],
-				code
-			}));
+			chunks.graph(
+				['/x/node_modules/pkg/index.js'],
+				() => ({ isEntry: false, importedIds: [], code }),
+				parseAst
+			);
 			return chunks.beside()?.includes(': pkg') ?? false;
 		};
 		const reads: Record<string, string> = {
@@ -290,7 +299,14 @@ describe('the server chunks', () => {
 			'new URL of a template': 'const u = new URL(`./${name}.wasm`, import.meta.url);',
 			'join(__dirname, a name in a variable)': `fs.readFileSync(path.join(__dirname, name));`,
 			'a template that starts with __dirname': 'const f = `${__dirname}/x.node`;',
-			'after a string that holds a comment marker': `const s = "http://a//b /*"; const u = new URL('./x', import.meta.url);`
+			'after a string that holds a comment marker': `const s = "http://a//b /*"; const u = new URL('./x', import.meta.url);`,
+			'after a regular expression with two slashes, minified on one line': String.raw`const r=/^https?:\/\//;const u=new URL("./a.wasm",import.meta.url);`,
+			'after a regular expression whose class holds a comment marker': `const r=/[/*]/;const u=new URL("./a.wasm",import.meta.url);`,
+			'its folder joined where it is found': `readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'x.json'));`,
+			'its folder in the second of two declarations': dedent`
+				const a = 1, here = dirname(fileURLToPath(import.meta.url));
+				readFileSync(join(here, 'x.json'));
+			`
 		};
 		for (const [shape, code] of Object.entries(reads)) expect(named(code), shape).toBe(true);
 		const quiet: Record<string, string> = {
@@ -302,7 +318,11 @@ describe('the server chunks', () => {
 			'import.meta.resolve of a package by name': `const p = import.meta.resolve('some-pkg');`,
 			'its own folder, never joined': 'export const SRC_ROOT = import.meta.dirname;',
 			'a line comment': `// see new URL('./worker.js', import.meta.url)\nexport const a = 1;`,
-			'a block comment': `/* path.join(__dirname, 'x.json') */\nexport const a = 1;`
+			'a block comment': `/* path.join(__dirname, 'x.json') */\nexport const a = 1;`,
+			'a short name for its folder in one function, a parameter of that name joined in another': `function f(){const e=n.dirname(t.fileURLToPath(import.meta.url));return e}function g(e){return n.join(e,"x")}`,
+			'a short name for its folder in one function, a parameter of that name in a template in another':
+				'function f(){const e=n.dirname(t.fileURLToPath(import.meta.url));return e}function g(e){return `${e}/x`}',
+			'a regular expression that looks like a comment, then a package by name': `const r=/[/*]/;const x=import.meta.resolve("some-pkg");`
 		};
 		for (const [shape, code] of Object.entries(quiet)) expect(named(code), shape).toBe(false);
 	});
