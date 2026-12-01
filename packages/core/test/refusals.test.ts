@@ -56,7 +56,7 @@ describe('refused by code', () => {
 		).toBe('transportable_class_missing');
 	});
 
-	it('a wire value in a region’s props whose class’s module did not load says the region did not wake, not a missing import (#2289)', () => {
+	it('a wire value whose class’s module did not load says its value was not read, whoever decodes it, not a missing import (#2289)', () => {
 		note_class_download(
 			'test/refusals-dropped',
 			new TypeError('Failed to fetch dynamically imported module: https://example.com/a.js')
@@ -70,7 +70,8 @@ describe('refused by code', () => {
 		const message = (thrown as Error).message;
 		expect((thrown as { code?: string }).code).toBe('transportable_class_missing');
 		expect(message).toContain('did not load');
-		expect(message).toContain('did not wake');
+		expect(message).toContain('the value that holds it was not read');
+		expect(message).not.toContain('region');
 		expect(message).not.toContain('import the class as a VALUE');
 		expect(message).not.toContain('read its values as missing');
 		note_class_download('test/refusals-dropped', undefined);

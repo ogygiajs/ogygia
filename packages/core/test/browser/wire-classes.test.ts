@@ -6,10 +6,12 @@ import { wire_loaders } from '../_stubs/region.transportables.ts';
 const loaded: string[] = [];
 let fail: string | null = null;
 const failing = new Set<string>();
+const slow = new Set<string>();
 const loader = (path: string) =>
 	[
 		async () => {
 			loaded.push(path);
+			if (slow.has(path)) await new Promise((r) => setTimeout(r, 200));
 			if (fail === path || failing.has(path)) throw new Error(`${path} did not download`);
 		},
 		null,
@@ -28,12 +30,18 @@ for (const path of [
 	'app/j',
 	'app/k',
 	'app/l',
-	'app/m'
+	'app/m',
+	'app/n',
+	'app/o',
+	'app/p',
+	'app/q'
 ])
 	wire_loaders[path] = loader(path);
 
-const { page_classes_for, wire_classes_for } = await import('../../src/runtime/wire-classes.ts');
-const { class_download_failure, class_given_up } = await import('../../src/class-downloads.ts');
+const { page_classes_for, page_values_ready, wire_classes_for } =
+	await import('../../src/runtime/wire-classes.ts');
+const { class_download_failure, class_given_up, give_up_class } =
+	await import('../../src/class-downloads.ts');
 const { runtime_session } = await import('../../src/runtime/session.ts');
 
 /** A navigation's incoming document whose page seed is `text`. */
@@ -216,6 +224,62 @@ test('a page value’s class waiting for the network stops when its page ends: n
 		expect(loaded.filter((p) => p === 'app/k')).toHaveLength(before);
 		expect(class_given_up('app/k#Stamp')).toBe(false);
 		expect(said).not.toHaveBeenCalled();
+	} finally {
+		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
+});
+
+test('a class the page before gave up as dropped is tried afresh by the next page, at once, and said for it (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	failing.add('app/n');
+	const before = runtime_session.next_visit();
+	give_up_class('app/n#Stamp', 'dropped', before.scope);
+	const next = runtime_session.next_visit();
+	const loads = loaded.filter((p) => p === 'app/n').length;
+	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next);
+	expect(loaded.filter((p) => p === 'app/n').length, 'loaded again').toBeGreaterThan(loads);
+	expect(said, 'said for the next page').toHaveBeenCalledTimes(1);
+	before.scope.close();
+	next.scope.close();
+	said.mockRestore();
+});
+
+test('a page that ends while its class loads gives nothing up and says nothing (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	slow.add('app/o');
+	failing.add('app/o');
+	const visit = runtime_session.next_visit();
+	const ready = page_classes_for(next_document('[{"x":["app/o#Stamp"]}]'), visit)!;
+	await new Promise((r) => setTimeout(r, 50));
+	visit.scope.close();
+	await ready;
+	expect(class_given_up('app/o#Stamp')).toBe(false);
+	expect(said).not.toHaveBeenCalled();
+	said.mockRestore();
+});
+
+test('a region whose page ends while its values settle settles them again for the page on screen (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	let online = false;
+	const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')!;
+	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
+	try {
+		const root = document.createElement('script');
+		root.type = 'application/json';
+		root.setAttribute('data-ogygia-provide-page', '');
+		root.textContent = '[{"v":["app/p#1"]}]';
+		document.body.append(root);
+		const island = region('');
+		fail = 'app/p';
+		const ready = page_values_ready(island)!;
+		await new Promise((r) => setTimeout(r, 200));
+		root.textContent = '[{"v":["app/q#1"]}]';
+		failing.add('app/q');
+		online = true;
+		runtime_session.reset(runtime_session.next_visit());
+		await ready;
+		expect(class_given_up('app/q#1'), 'the page on screen settled its own class').toBe(true);
 	} finally {
 		Object.defineProperty(Navigator.prototype, 'onLine', real);
 		said.mockRestore();

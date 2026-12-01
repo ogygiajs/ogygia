@@ -9,3 +9,4 @@
 <StampFromAbove from="seed" label="kept" />
 
 <p><a href="/lazy-retry-class-nav" data-to-a>back to the page whose seed holds none</a></p>
+<p><a href="/lazy-retry-class-nav/b2" data-to-b2>to a second page whose seed holds the class</a></p>

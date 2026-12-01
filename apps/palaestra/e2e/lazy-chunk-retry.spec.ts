@@ -587,6 +587,58 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
+	test('a dropped class, page to page that both hold it (b → b2 → b): each page tries it afresh, says it once, and reads its own data', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await class_downloads(page, () => true);
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		const on_b = seen.at.length;
+		await page.locator('[data-to-b2]').click();
+		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
+		await expect(button).toContainText('round b2', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		check('b2 tried the class again', seen.at.length > on_b, JSON.stringify(seen));
+		const on_b2 = seen.at.length;
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
+		await expect(button).toContainText('round b,', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(3);
+		check('back on b, it tried the class again', seen.at.length > on_b2, JSON.stringify(seen));
+		await page.waitForTimeout(1_500);
+		check('said once per page', (await said(logged)).length === 3, logged.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('the class in the page seed and in an island’s own props, dropped every time: said exactly twice, once for each', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-both');
+		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
+		await page.waitForTimeout(4_000);
+		const lines = await said(logged);
+		check('said exactly twice', lines.length === 2, lines.join('\n'));
+		check(
+			'once for the page, once for the island',
+			lines.some((t) => t.includes('failure=dropped')) &&
+				lines.some((t) => t.includes('failure=load')),
+			lines.join('\n')
+		);
+		check(
+			'the island whose props hold it did not hydrate',
+			!(await stamp_hydrated(page, 'props', 500))
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
 	test('a navigation while offline waits for the network to load the class, never giving it up, then reads it', async ({
 		page,
 		context
