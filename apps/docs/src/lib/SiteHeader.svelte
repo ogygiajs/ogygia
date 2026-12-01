@@ -215,9 +215,14 @@
 		box-shadow: inset 3px 0 0 var(--accent);
 	}
 	/* a narrower window: the right block keeps its links and the theme; GitHub steps out */
-	@media (max-width: 1239px) {
+	/* the right block is as wide as the page's rail, which differs by page: when it's narrow,
+	   GitHub steps out and the links pack closer, so nothing runs past the edge */
+	.site-tools {
+		container-type: inline-size;
+	}
+	@container (max-width: 420px) {
 		.site-links {
-			gap: 1.1rem;
+			gap: 0.9rem;
 		}
 		.site-gh {
 			display: none;
