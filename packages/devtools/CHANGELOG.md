@@ -1,5 +1,17 @@
 # @ogygia/devtools
 
+## 0.17.0
+
+### Patch Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of the data ogygia keeps on the window, such as `<div id="__og_sheets">` or `<div id="__og_rendered">`, no longer stops the restorer, an answer's restore, the morph or the devtools' read of the restore log with a `TypeError`, in browsers and in DOMs that make such an element the window's own property (happy-dom): that data is read only as the window's own property, and only when it has its expected shape.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/compiler@0.17.0
+  - @ogygia/core@0.17.0
+  - @ogygia/insights@0.17.0
+  - @ogygia/router@0.17.0
+  - @ogygia/machine@0.17.0
+
 ## 0.16.5
 
 ### Patch Changes
