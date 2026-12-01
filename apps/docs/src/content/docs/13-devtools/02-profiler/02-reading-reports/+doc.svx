@@ -317,7 +317,7 @@ For the report's own visit the TTFB gap is split further, because the browser ti
 
 ### What went wrong in the browser
 
-The visit the beacon sends is read with the same analysis as the devtools [Page tab](/docs/devtools/dock#the-page-tab), so the report and the tab name the same problems on the same islands. These findings start with "In the browser:":
+The visit the beacon sends is read with the same analysis as the devtools [Page tab](/docs/devtools/dock/page-load) ([every finding](/docs/devtools/dock/page-findings)), so the report and the tab name the same problems on the same islands. These findings start with "In the browser:":
 
 - an island that failed to hydrate, with its error
 - markup that changed as an island woke

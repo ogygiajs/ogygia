@@ -2,15 +2,15 @@
 title: Testing
 summary: Use the devtools and the profiler from your own tests, so Playwright can measure hydration, interactions, server time and page weight and fail when a budget is missed.
 related:
-  - devtools/dock
+  - devtools/dock/overview
   - devtools/profiler/overview
 ---
 
 A performance problem that you find by hand in the devtools tends to come back a few releases later, because nothing checks for it. `@ogygia/testing` lets your own tests use what the devtools and the profiler measure. Your tests click through the app as they already do, ogygia measures what happened, and the test asserts on the result. It gives you four primitives:
 
-- `page()`: the page load as the browser measured it, including vitals, each island's wake, and the findings of the [Page tab](/docs/devtools/dock#the-page-tab).
-- `hydration()`: each island's hydration status, with the difference for one that changed (the [Hydration tab](/docs/devtools/dock#the-hydration-tab)).
-- `record(actions)`: what your actions did, including slow interactions and the function behind each, dead and repeated clicks, requests with the server's own breakdown, long tasks, shifts and errors (the [Record tab](/docs/devtools/dock#recording-a-session)).
+- `page()`: the page load as the browser measured it, including vitals, each island's wake, and the findings of the [Page tab](/docs/devtools/dock/page-load) ([every finding](/docs/devtools/dock/page-findings)).
+- `hydration()`: each island's hydration status, with the difference for one that changed (the [Hydration tab](/docs/devtools/dock/regions#hydration)).
+- `record(actions)`: what your actions did, including slow interactions and the function behind each, dead and repeated clicks, requests with the server's own breakdown, long tasks, shifts and errors (the [Record tab](/docs/devtools/dock/record)).
 - `profile(path)`: the [SSR profiler](/docs/devtools/profiler/overview)'s report for a path, with score, forecast, findings and weight.
 
 ## With Playwright

@@ -99,6 +99,6 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Server router**: `@ogygia/router`, pages and endpoints written as one typed table. See [The server router](/docs/router/overview).
 - **Flag**: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Flags & experiments](/docs/flags/guide).
 - **Federation**: another team's app rendered into your pages as signed regions. A **peer** is one of those apps; a **fragment** is a page or widget it serves. See [Fragment federation](/docs/federation/guide).
-- **Dock**: the in-page devtools panel that shows each region, its cost and when it woke. See [The dock](/docs/devtools/dock).
+- **Dock**: the in-page devtools panel that shows each region, its cost and when it woke. See [The dock](/docs/devtools/dock/overview).
 - **Profiler**: the server-render profiler at `/__profiler`. See [The SSR profiler](/docs/devtools/profiler/overview).
 - **Insights**: the analysis behind the dock, the profiler's report and `@ogygia/testing`. See [`@ogygia/insights`](/docs/api/insights).

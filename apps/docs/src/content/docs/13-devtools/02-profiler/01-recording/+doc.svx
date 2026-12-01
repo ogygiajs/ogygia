@@ -57,6 +57,30 @@ Profiling a page is a `POST`, because it changes the profiler's state (it holds 
 }
 ```
 
+## Read a report in code {#report-in-code}
+
+`@ogygia/devtools/report` reads a saved report outside the profiler, in Node. It's what `ogygia mcp` loads from your app to open a downloaded report, and you can use it in your own tooling, such as a CI step that checks an exported report:
+
+```ts title=scripts/read-report.ts
+import { readFile } from 'node:fs/promises';
+import { is_ogp, ogp_decode, is_dump, report_json } from '@ogygia/devtools/report';
+
+const bytes = await readFile('slow-page.ogp');
+const dump = is_ogp(bytes)
+  ? await ogp_decode(bytes, process.env.OGYGIA_PROFILER_SECRET)
+  : JSON.parse(bytes.toString());
+if (is_dump(dump)) {
+  const report = +++report_json(dump.analysis, dump.meta, '/__profiler', dump.extras)+++;
+  console.log(report.findings);
+}
+```
+
+- **`is_ogp(bytes)`** says whether a file is an exported `.ogp` rather than a plain JSON dump.
+- **`ogp_decode(bytes, secret)`** decrypts and unpacks an `.ogp` with the profiler secret it was exported under (no secret: the dev key, so dev exports open in dev). It throws on a wrong key or a changed file.
+- **`is_dump(value)`** checks that a value is a report dump (the JSON behind `/report/<id>/dump`), with its `meta`, `analysis` and `extras`.
+- **`report_json(analysis, meta, base, extras)`** builds the same JSON that `/__profiler/report/<id>.json` answers, described [above](#for-agents-and-scripts). `base` is the profiler's path, used in the report's links.
+- **`fix_impact(patterns, renderMs, renders?, waitMs?)`** adds up what fixing a report's patterns would take off the render, capped at 90 percent. It's the sum behind "about 326 ms off the 741 ms render".
+
 ## Serverless and edge
 
 The live dashboard expects a long-lived Node server, because it needs the V8 inspector and memory that persists between requests. Serverless Node platforms such as Lambda and Amplify can still _record_, since the inspector runs in-process, but the report lives in memory on an instance that may be gone before you open it. True edge runtimes such as Workers have no inspector at all, so nothing beyond the always-on request log is recorded there.

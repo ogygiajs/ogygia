@@ -41,7 +41,7 @@ export default defineConfig({
 });
 ```
 
-This also turns on the [devtools dock](/docs/devtools/dock). If you want the profiler without the dock, write `devtools({ dock: false, profiler: true })`, and if you want to adjust it, pass options in place of `true`: `devtools({ profiler: { secret, path, sampleInterval } })`. The full list is under [Options](/docs/devtools/profiler/recording#options).
+This also turns on the [devtools dock](/docs/devtools/dock/overview). If you want the profiler without the dock, write `devtools({ dock: false, profiler: true })`, and if you want to adjust it, pass options in place of `true`: `devtools({ profiler: { secret, path, sampleInterval } })`. The full list is under [Options](/docs/devtools/profiler/recording#options).
 
 Then open **`/__profiler`**. In development the UI is open, while in production it answers 404 until you set a secret and log in with it:
 
@@ -56,7 +56,7 @@ OGYGIA_PROFILER_SECRET=some-long-random-string
 - **Request timing that is always on and costs almost nothing.** Each request is wall-timed and logged with per-route p50/p95, and the CPU is sampled only while you record.
 - **Profiles on demand.** You can profile a page by URL or profile a single request with a header, as described in [Recording](/docs/devtools/profiler/recording).
 - **A report you can read.** It has a wall-clock budget bar that separates compute from waits, an interactive treemap of where the CPU went, sortable component and function tables with per-call cost and `×N` repeat counts, and a network waterfall in which each request expands to its formatted JSON payload with its wire and decoded sizes. There is also a waiting-by-function breakdown for non-HTTP I/O, a memory and GC section, and a flame graph. [Reading a report](/docs/devtools/profiler/reading-reports) walks through each part.
-- **Reports you can share or open in the devtools.** A report exports as an encrypted `.ogp` file that you open again through Import, which is how you keep a report on a serverless host where it cannot stay in memory. With [devtools](/docs/devtools/dock) on, its Profiler tab runs the same page profiles inline.
+- **Reports you can share or open in the devtools.** A report exports as an encrypted `.ogp` file that you open again through Import, which is how you keep a report on a serverless host where it cannot stay in memory. With [devtools](/docs/devtools/dock/page-load#profiler) on, its Profiler tab runs the same page profiles inline.
 
 ## What it needs
 
