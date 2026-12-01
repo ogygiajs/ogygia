@@ -62,3 +62,20 @@ test('rule_head_adopted: the head gains no <base> or refresh / CSP / cookie meta
 	add('<meta http-equiv="set-cookie" content="a=b">');
 	expect(head_rule()).toHaveLength(1);
 });
+
+test('rule_head_adopted: the head gains no runtime script after the first document, and the first one’s new mark is no gain', () => {
+	// (the first document's runtime script stays the one: each answer's mark is written onto it)
+	add(
+		'<script type="module" data-ogygia-runtime src="/og-runtime.js" data-og-mark="aaaa"></script>'
+	);
+	watch_head();
+	(globalThis as { __og_head_deny?: (d: (node: Element) => boolean) => void }).__og_head_deny!(
+		(node) => is_dangerous_head_node(node) || node.hasAttribute('data-ogygia-runtime')
+	);
+	added[0]!.setAttribute('data-og-mark', 'bbbb');
+	expect(head_rule()).toEqual([]);
+	// (a later answer's, at another address: #2236)
+	add('<script type="module" data-ogygia-runtime src="/og-r%07ntime.js"></script>');
+	expect(head_rule()).toHaveLength(1);
+	expect(head_rule()[0]!.detail).toMatch(/og-r%07ntime\.js/);
+});
