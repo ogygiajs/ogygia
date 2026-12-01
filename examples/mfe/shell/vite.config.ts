@@ -1,7 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { dataShake } from '@ogygia/datashake/vite';
 import { flags } from '@ogygia/flags/vite';
 import { federation } from '@ogygia/federation/vite';
 import { router } from '@ogygia/router/vite';

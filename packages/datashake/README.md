@@ -1,11 +1,11 @@
-# @ogygia/data-shake
+# @ogygia/datashake
 
 Data shaking for [ogygia](https://ogygiajs.dev) apps: a page ships only the data its regions' code reads, the way tree shaking ships only the code a page uses.
 
 ```ts
 // vite.config.ts
 import { ogygia } from 'ogygia/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { dataShake } from '@ogygia/datashake/vite';
 
 export default defineConfig({
 	plugins: [ogygia(), dataShake(), sveltekit()]

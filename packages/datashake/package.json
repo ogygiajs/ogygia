@@ -1,5 +1,5 @@
 {
-	"name": "@ogygia/data-shake",
+	"name": "@ogygia/datashake",
 	"version": "0.17.0",
 	"description": "Data shaking for ogygia apps: a page ships only the data its regions' code reads, starting with page.data",
 	"keywords": [
@@ -15,7 +15,7 @@
 	"repository": {
 		"type": "git",
 		"url": "git+https://github.com/ogygiajs/ogygia.git",
-		"directory": "packages/data-shake"
+		"directory": "packages/datashake"
 	},
 	"files": [
 		"dist",

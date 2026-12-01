@@ -23,7 +23,7 @@
 			"@ogygia/bake",
 			"@ogygia/image",
 			"@ogygia/insights",
-			"@ogygia/data-shake",
+			"@ogygia/datashake",
 			"@ogygia/jumpstart"
 		]
 	],

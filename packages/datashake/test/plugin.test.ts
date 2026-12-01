@@ -70,7 +70,7 @@ describe('page_reads', () => {
 describe('dataShake()', () => {
 	it('registers one seed-shaping answer with the build', () => {
 		const plugin = dataShake();
-		expect(plugin.name).toBe('@ogygia/data-shake');
+		expect(plugin.name).toBe('@ogygia/datashake');
 		const definition = (plugin as unknown as Record<symbol, PluginDefinition>)[
 			Symbol.for('ogygia.plugin')
 		];

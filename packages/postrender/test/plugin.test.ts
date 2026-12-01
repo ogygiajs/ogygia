@@ -14,7 +14,7 @@ import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import type { PostrenderEntry } from '../src/types.ts';
 import { find_plugins, resolve_plugins } from '../../compiler/src/vite/plugin-api.ts';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { dataShake } from '@ogygia/datashake/vite';
 import { fileURLToPath } from 'node:url';
 
 const POSTRENDER_APP = fileURLToPath(new URL('../e2e/app', import.meta.url));

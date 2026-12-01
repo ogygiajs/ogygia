@@ -1,7 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { barrels } from '@ogygia/barrels';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { dataShake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 // THE PALAESTRA: core's e2e fixture app (its suite: e2e/, `pnpm turbo run e2e --filter=palaestra`).

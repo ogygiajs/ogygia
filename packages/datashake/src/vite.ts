@@ -13,7 +13,7 @@ import { page_reads } from './index.ts';
  */
 export function dataShake(): OgygiaPlugin {
 	return definePlugin({
-		name: '@ogygia/data-shake',
+		name: '@ogygia/datashake',
 		build(b) {
 			b.pageReads(page_reads());
 		}

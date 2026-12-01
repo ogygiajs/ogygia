@@ -3,7 +3,7 @@ import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
 import { flags } from '@ogygia/flags/vite';
 import { router } from '@ogygia/router/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { dataShake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 import { later_answer } from 'postrender-e2e-later-answer/vite';
 

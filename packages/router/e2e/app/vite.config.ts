@@ -1,7 +1,7 @@
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { router } from '@ogygia/router/vite';
-import { dataShake } from '@ogygia/data-shake/vite';
+import { dataShake } from '@ogygia/datashake/vite';
 import { defineConfig } from 'vite';
 
 // @ogygia/router's e2e fixture app: the server router behind /rtr (and the distributed table

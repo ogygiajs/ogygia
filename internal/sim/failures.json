@@ -557,7 +557,7 @@
 		{
 			"site": "packages/compiler/src/parse/roots.ts > parse_roots > catch:0",
 			"reason": "a component Svelte cannot parse: the analysis that asked gives up safely (seed shaping ships all)",
-			"test": "packages/data-shake/test/page-keys-summaries.test.ts",
+			"test": "packages/datashake/test/page-keys-summaries.test.ts",
 			"name": "a component that does not parse gives up"
 		},
 		{

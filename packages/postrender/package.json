@@ -68,7 +68,7 @@
 		"@ogygia/compiler": "workspace:*",
 		"@ogygia/config": "workspace:*",
 		"@ogygia/core": "workspace:*",
-		"@ogygia/data-shake": "workspace:*",
+		"@ogygia/datashake": "workspace:*",
 		"@ogygia/flags": "workspace:*",
 		"@ogygia/router": "workspace:*",
 		"@ogygia/tooling": "workspace:*",
