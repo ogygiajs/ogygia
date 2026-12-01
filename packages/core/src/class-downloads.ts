@@ -7,7 +7,7 @@ export type ClassFailure = 'dropped' | 'failed';
 
 type GivenUp = { readonly failure: ClassFailure; readonly until: Life | null };
 
-type Downloads = { failures: Map<string, unknown>; given_up: Map<string, GivenUp> };
+type Downloads = { failures: Map<string, unknown>; given_up: Map<string, GivenUp[]> };
 
 const KEY = Symbol.for('ogygia.class-downloads');
 
@@ -40,21 +40,30 @@ export function class_download_failure(tag: string): unknown {
  * Gives up the module of the class `tag` (or a module path): its loads failed for good
  * (`failure`), and a page value (the page seed, a provided context) reads an instance of its
  * classes as missing from then on ({@link page_value_reviver}), so no region fails for a value
- * only some of them read (#2289). A give-up lasts while `until` (a page's visit) is open, or for
- * the tab when `null`. `true` the first time for its module while it lasts: the caller then says
- * `transportable_class_missing`, once.
+ * only some of them read (#2289). A give-up is its page's: it lasts while `until` (that page's
+ * visit) is open, or for the tab when `null`. `true` the first time for its module and that page:
+ * the caller then says `transportable_class_missing`, once per page.
  */
 export function give_up_class(tag: string, failure: ClassFailure, until: Life | null): boolean {
-	if (class_given_up(tag)) return false;
-	downloads().given_up.set(path_of(tag), { failure, until });
+	if (class_given_up(tag, until)) return false;
+	open_give_ups(path_of(tag)).push({ failure, until });
 	return true;
 }
 
-/** Whether the module of the class `tag` is given up ({@link give_up_class}), and the give-up
- *  still lasts. */
-export function class_given_up(tag: string): boolean {
-	const given = downloads().given_up.get(path_of(tag));
-	return given !== undefined && (given.until === null || !given.until.closed);
+/** Whether the module of the class `tag` is given up ({@link give_up_class}) for `owner` (a
+ *  page's visit): by that page, or for the tab. With no `owner`, by any page still open (a decode
+ *  of a page value, which runs once its own page settled the class). */
+export function class_given_up(tag: string, owner?: Life | null): boolean {
+	for (const given of open_give_ups(path_of(tag)))
+		if (owner === undefined || given.until === null || given.until === owner) return true;
+	return false;
+}
+
+function open_give_ups(path: string): GivenUp[] {
+	const all = downloads().given_up;
+	const open = (all.get(path) ?? []).filter((g) => g.until === null || !g.until.closed);
+	all.set(path, open);
+	return open;
 }
 
 /**

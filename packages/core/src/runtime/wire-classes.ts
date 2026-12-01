@@ -1,4 +1,4 @@
-import { plainFlights, type Life } from '@ogygia/machine';
+import { plainFlights, STALE, type Life, type Stale } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again, import_dropped } from './import-again.ts';
 import { browser_offline, GIVE_UP, next_try, WAIT_ONLINE } from './network.ts';
@@ -72,12 +72,14 @@ function page_paths(region: Element, want: Set<string>): Set<string> {
 	return want;
 }
 
-async function settle(path: string, owner: Life): Promise<void> {
-	if (class_download_failure(path) === undefined) await load(path);
+async function settle(path: string, owner: Life): Promise<void | Stale> {
+	await load(path);
 	for (let tries = 1; ; tries++) {
+		if (owner.closed) return STALE;
 		const failure = class_download_failure(path);
-		if (failure === undefined || class_given_up(path)) return;
+		if (failure === undefined || class_given_up(path, owner)) return;
 		const dropped = browser_offline() || (await import_dropped(failure));
+		if (owner.closed) return STALE;
 		const next = dropped ? next_try(true, tries, region_fetch) : GIVE_UP;
 		if (next === GIVE_UP) {
 			const how = dropped ? 'dropped' : 'failed';
@@ -98,7 +100,8 @@ async function settle(path: string, owner: Life): Promise<void> {
 							if (next === WAIT_ONLINE) wait.listen(window, 'online', () => resolve());
 							else wait.later(resolve, next);
 						})
-				)
+				),
+				STALE
 			);
 		} finally {
 			wait.close();
@@ -108,13 +111,13 @@ async function settle(path: string, owner: Life): Promise<void> {
 }
 
 // oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each page's one settle of each class, which never rejects, shared by the regions that wait on it and gone with the page's visit
-const settles = new WeakMap<PageVisit, Map<string, Promise<void>>>();
+const settles = new WeakMap<PageVisit, Map<string, Promise<void | Stale>>>();
 
 function settled(visit: PageVisit, want: Set<string>): Promise<unknown> | null {
 	if (!want.size) return null;
 	let page = settles.get(visit);
 	if (!page) settles.set(visit, (page = new Map()));
-	const pending: Promise<void>[] = [];
+	const pending: Promise<void | Stale>[] = [];
 	for (const p of want) {
 		let one = page.get(p);
 		if (!one) page.set(p, (one = settle(p, visit.scope)));
@@ -128,10 +131,19 @@ function settled(visit: PageVisit, want: Set<string>): Promise<unknown> | null {
  * loaded, or given up for this page and said once, before the region reads them (#2289). A load
  * that got no response is tried again on `region_fetch`'s backoff, and waits for the network while
  * the browser is offline; the page owns the tries, so a region that leaves does not stop them, and
- * each class has its own. `null` when they hold none.
+ * each class has its own. A page that ends while they settle hands over to the page on screen: its
+ * values are settled again, for it. `null` when they hold none.
  */
 export function page_values_ready(region: Element): Promise<unknown> | null {
-	return paths.length ? settled(runtime_session.visit, page_paths(region, new Set())) : null;
+	if (!paths.length) return null;
+	const visit = runtime_session.visit;
+	const ready = settled(visit, page_paths(region, new Set()));
+	if (ready === null) return null;
+	return ready.then((all) =>
+		(all as unknown[]).includes(STALE) && runtime_session.visit !== visit
+			? page_values_ready(region)
+			: all
+	);
 }
 
 /**
@@ -148,11 +160,14 @@ export function page_classes_for(doc: Document, visit: PageVisit): Promise<unkno
 export function wire_classes_for(region: Element): Promise<unknown> | null {
 	if (!paths.length) return null;
 	const want = new Set<string>();
+	const page = page_paths(region, new Set());
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a settle never rejects: the region waits on the same one after its load slot (page_values_ready), which says its end
+	void settled(runtime_session.visit, page);
 	if (wire_all) for (const p of paths) want.add(p);
 	else {
 		const stamp = props_sidecar_of(region)?.getAttribute(OG_WIRE);
 		if (stamp) for (const p of stamp.split(' ')) if (p) want.add(p);
-		page_paths(region, want);
+		for (const p of page) want.add(p);
 	}
 	if (!want.size) return null;
 	const pending: Promise<unknown>[] = [];

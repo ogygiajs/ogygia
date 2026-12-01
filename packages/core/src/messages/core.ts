@@ -415,7 +415,7 @@ export const ERRORS = {
 			if (a.failure === 'load')
 				return prose`
 					cannot revive transportable "${a.tag}": its class's module did not load (its cause
-					says why), so the region whose props hold it did not wake.
+					says why), so the value that holds it was not read.
 				`;
 			return prose`
 				cannot revive transportable "${a.tag}": its class is not loaded on this side. The island
