@@ -115,10 +115,12 @@ export function import_dropped(error: unknown): Promise<boolean> {
 	return (error instanceof Error && dropped.get(error)) || Promise.resolve(false);
 }
 
-/** Whether {@link import_dropped} knows how `error`'s download went: a fresh-URL retry of a loader
- *  that knows its file. A loader with no file (a module sharing its chunk) gives none. */
-export function import_known(error: unknown): boolean {
-	return error instanceof Error && dropped.has(error);
+const unknown = new WeakSet<Error>();
+
+/** Whether `error` is a failed import of a loader that knows no file to ask again (a module that
+ *  shares its chunk): how its download went cannot be told. */
+export function import_unknown(error: unknown): boolean {
+	return error instanceof Error && unknown.has(error);
 }
 
 /** A failed dynamic import's message: Chromium "Failed to fetch dynamically imported module: <url>",
@@ -281,8 +283,10 @@ export function import_again<T>(
 			});
 		} else {
 			run = load().catch((error: unknown) => {
-				const url = file != null && is_failed_import(error) ? file_url(file, base) : null;
+				const failed = is_failed_import(error);
+				const url = file != null && failed ? file_url(file, base) : null;
 				if (url !== null) state.move('fresh', 'failed', { url, attempt: 0 });
+				else if (failed && error instanceof Error) unknown.add(error);
 				throw error;
 			});
 		}

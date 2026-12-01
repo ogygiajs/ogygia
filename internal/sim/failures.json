@@ -4071,13 +4071,7 @@
 			"name": "a page context root whose class the page never gave up reads as before: its decode fails, and provides nothing"
 		},
 		{
-			"site": "packages/core/src/runtime/wire-classes.ts > settle > stale:0",
-			"reason": "the wait is STALE when the page's visit ended: the settle stops; without the check it loads again and loops on a closed visit, and the test sees a load after the page ended",
-			"test": "packages/core/test/browser/wire-classes.test.ts",
-			"name": "a page value’s class waiting for the network stops when its page ends: no load after it, nothing given up (#2289)"
-		},
-		{
-			"site": "packages/core/src/runtime/wire-classes.ts > settle > timer:0",
+			"site": "packages/core/src/runtime/wire-classes.ts > attempt > timer:0",
 			"reason": "the backoff before the next try of a class that got no response: without it no load comes after the first ones, and the test's island never holds the class",
 			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
 			"name": "in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class"
@@ -6060,6 +6054,14 @@
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/core/src/runtime/wire-classes.ts > attempt > stale:0",
+			"why": "the load's wait is STALE only when its machine left `loading` or stopped, and only its holder's life ending stops it (nothing else moves it mid-load). Without the check, the attempt goes on against a stopped machine: every `go` is refused, a timer or listener on its ended visit never runs, and a give-up it records lives on its ended holder, so no reader sees it (test: wire-classes › a page that ends while its class loads gives nothing up and says nothing)."
+		},
+		{
+			"site": "packages/core/src/runtime/wire-classes.ts > attempt > stale:1",
+			"why": "the rule's wait is STALE only when its machine stopped, as stale:0's: without the check, the attempt's moves are refused and anything it records lives on its ended holder, so no reader sees it."
+		},
 		{
 			"site": "packages/core/src/runtime/kit-page-thread.svelte.ts > (module) > stale:0",
 			"why": "the entry's import is STALE only when the wait's scope closed (Kit applied its page, or every waiter left). Without the check, STALE has no node loaders, so nothing is called; and a loader called through the closed scope's task is never run: the same nothing as the check's return (test: kit-page-thread.test.ts › a wait Kit ended by applying its page does not fail later on a node)."

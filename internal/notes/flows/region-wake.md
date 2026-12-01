@@ -75,12 +75,16 @@ stateDiagram-v2
   A class in a page value (the page seed, a provided context) is the page's, not the region's
   (#2289): every region reads the page values, so none fails for one. After its load slot, the
   wake (and a live region's first tick) waits for the page to settle those classes
-  (`wire-classes.ts` `page_values_ready`). The page tries each class on `region_fetch`'s rule,
-  once per page for all its regions (each class has its tries, on the page visit's scope, so a
-  region that leaves does not stop them; offline, it waits for `online`), then gives it up
-  (`give_up_class`) and the values read as missing; each page that reads it says it once. A dropped
-  class (or one whose loader cannot tell) is given up for that page only; one whose download got an
-  answer, for the tab. A region whose own props hold a page class loads it only through the page,
+  (`wire-classes.ts` `page_values_ready`). The page tries each class once for all its regions, as
+  a `page class` machine (`loading`, `retrying`, `offline`, `settled`) on the page visit's scope,
+  so a region that leaves does not stop it. Its next step is the wake's own rule
+  (`network.ts` `download_next`, on `region_fetch`): a download that got an answer is given up at
+  once; one that dropped, or whose loader cannot tell (`unknown`: no file to ask again), is tried
+  on the backoff, and waits for `online` while offline. The wake follows the same rule for its code,
+  so its `unknown` is tried on the backoff too. Once given up (`give_up_class`) the values read as
+  missing, and each page that reads it says it once. A dropped or unknown class is given up for
+  that page only; one whose download got an answer, for the tab. A soft refresh's give-ups are its
+  own until it applies. A region whose own props hold a page class loads it only through the page,
   so once the page gave it up, the region fails at once (`given_up_failure`), with no tries of its
   own. A navigation or `invalidateAll` settles the next seed's classes the same way before reading
   it (`page_classes_for`), and page facts settle the page's own seed classes before they seed it.

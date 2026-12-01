@@ -89,8 +89,11 @@ type Stale = import('@ogygia/machine').Stale;
 type Staging = import('@ogygia/machine').Staging;
 const devalue_for = (doc: Document) =>
 	boot_link()[L_NEEDS_DEVALUE](doc) ? boot_link()[L_LOAD_DEVALUE]() : undefined;
-const seeds_ready = (doc: Document, visit: import('./session.ts').PageVisit) =>
-	Promise.all([devalue_for(doc), boot_link()[L_PAGE_CLASSES_FOR]?.(doc, visit)]);
+const seeds_ready = (
+	doc: Document,
+	visit: import('./session.ts').PageVisit,
+	kind: 'navigation' | 'refresh'
+) => Promise.all([devalue_for(doc), boot_link()[L_PAGE_CLASSES_FOR]?.(doc, visit, kind)]);
 const is_warmed_module = (entry: string, base?: string) =>
 	boot_link()[L_IS_WARMED_MODULE](entry, base);
 const warm_island_module = (entry: string, base?: string) =>
@@ -681,7 +684,7 @@ export async function navigate(
 		for (const el of doc.querySelectorAll('ogygia-region')) pin_region_urls(el, dest.href);
 
 		batch_regions(doc, next.scope, dest);
-		await seeds_ready(doc, next);
+		await seeds_ready(doc, next, 'navigation');
 		if (signal.aborted) return null;
 		preflight(doc, dest);
 
@@ -936,7 +939,7 @@ export async function invalidate_all(on_screen?: URL | null): Promise<void> {
 			resolve_head_urls(doc.head, landed);
 			if (KitBoot.document_has(doc) || !doc.querySelector('meta[name="ogygia-router"]'))
 				return null;
-			await seeds_ready(doc, session().visit);
+			await seeds_ready(doc, session().visit, 'refresh');
 			return doc;
 		},
 		commit: (doc) => {

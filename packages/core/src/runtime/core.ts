@@ -18,12 +18,18 @@ import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-m
 import {
 	failed_download,
 	import_again,
-	import_dropped,
 	is_failed_import,
 	on_file_load,
 	on_reload_needed
 } from './import-again.ts';
-import { browser_offline, GIVE_UP, next_try, no_response, WAIT_ONLINE } from './network.ts';
+import {
+	browser_offline,
+	download_next,
+	GIVE_UP,
+	next_try,
+	no_response,
+	WAIT_ONLINE
+} from './network.ts';
 import { HAS } from 'ogygia:boot';
 import {
 	answerParsed,
@@ -234,7 +240,7 @@ function absorb_page_facts_now(): void {
 			HAS & F_WIRE_CLASSES
 				? Promise.all([
 						load_devalue(),
-						wire_classes.page_classes_for(document, runtime_session.visit)
+						wire_classes.page_classes_for(document, runtime_session.visit, 'facts')
 					])
 				: load_devalue()
 		).then(
@@ -1336,10 +1342,8 @@ class OgygiaRegion extends HTMLElement {
 			// now (the region put back) is a new visit, which loads, fails or wakes on its own.
 			const download = failed_download(err);
 			const next =
-				download !== null &&
-				!(HAS & F_WIRE_CLASSES && wire_classes.given_up_failure(download)) &&
-				(browser_offline() || (await import_dropped(download)))
-					? next_try(true, tries + 1, region_fetch)
+				download !== null && !(HAS & F_WIRE_CLASSES && wire_classes.given_up_failure(download))
+					? (await download_next(download, tries + 1, region_fetch)).next
 					: GIVE_UP;
 			if (this.#wake.epoch !== mine) return;
 			if (next !== GIVE_UP) {
