@@ -104,7 +104,10 @@ export { init } from './lazy-link.ts';
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
-if (RULES) page_hook('__og_head_deny')?.(is_dangerous_head_node);
+const arm_head_deny: () => void = $rules(function arm_head_deny(): void {
+	page_hook('__og_head_deny')?.(is_dangerous_head_node);
+});
+arm_head_deny();
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
 const dt_now = clock.mono;
 

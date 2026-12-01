@@ -3,8 +3,11 @@ import { may_declare_closed_root, note_closed_roots } from './closed-roots.ts';
 
 declare const VERIFIED: unique symbol;
 
-const RULES =
-	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+const note_parsed: (parsed: DocumentFragment | Document) => void = $rules(function note_parsed(
+	parsed: DocumentFragment | Document
+): void {
+	page_hook('__og_parsed')?.(parsed);
+});
 
 /** HTML a voucher of this module vouched for: the only input the sink takes. */
 export type VerifiedHtml = string & { readonly [VERIFIED]: true };
@@ -91,7 +94,7 @@ export function parse_page_document(html: VerifiedHtml): Document {
 			new DOMParser().parseFromString(html, 'text/html').documentElement,
 			doc.documentElement
 		);
-	if (RULES) page_hook('__og_parsed')?.(doc);
+	note_parsed(doc);
 	return doc;
 }
 
@@ -149,7 +152,7 @@ export function parse_region_html(html: VerifiedHtml): DocumentFragment {
 		inert_tpl.innerHTML = html;
 		note_closed_roots(inert_tpl.content, tpl.content);
 	}
-	if (RULES) page_hook('__og_parsed')?.(tpl.content);
+	note_parsed(tpl.content);
 	return tpl.content;
 }
 
