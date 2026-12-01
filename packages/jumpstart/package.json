@@ -54,6 +54,9 @@
 		"e2e": "playwright test",
 		"bench:cold": "node bench/cold-start.ts"
 	},
+	"dependencies": {
+		"periscopic": "catalog:"
+	},
 	"devDependencies": {
 		"@ogygia/compiler": "workspace:*",
 		"@ogygia/config": "workspace:*",
@@ -67,10 +70,11 @@
 		"@typescript/native": "catalog:tsgo",
 		"fast-check": "catalog:",
 		"ogygia": "workspace:*",
+		"rolldown": "catalog:jumpstart",
 		"svelte": "catalog:",
 		"tsdown": "catalog:",
 		"typescript": "catalog:",
-		"vite": "catalog:",
+		"vite": "catalog:jumpstart",
 		"vitest": "catalog:"
 	},
 	"peerDependencies": {

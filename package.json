@@ -53,7 +53,8 @@
 		"playwright": "catalog:",
 		"rolldown": "catalog:",
 		"turbo": "^2.11.10",
-		"typescript": "catalog:tsgo"
+		"typescript": "catalog:tsgo",
+		"vite": "catalog:"
 	},
 	"packageManager": "pnpm@12.16.1"
 }

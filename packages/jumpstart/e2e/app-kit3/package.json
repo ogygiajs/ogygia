@@ -18,6 +18,6 @@
 		"@sveltejs/kit": "catalog:kit3",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
 		"svelte": "catalog:kit3",
-		"vite": "catalog:"
+		"vite": "catalog:jumpstart"
 	}
 }
