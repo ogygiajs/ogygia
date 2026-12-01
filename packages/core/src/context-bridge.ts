@@ -31,6 +31,7 @@ import { record_ctx, type SetContextOptions } from './context-registry.ts';
 import { key_label, key_name, key_of } from './contract/context-key.ts';
 import { boot_link } from './runtime/lazy-link.ts';
 import { L_SERVER_CHANNEL } from './runtime/boot-link-index.ts';
+import { failed_download } from './runtime/import-again.ts';
 import { OGYGIA_PROVIDE, OGYGIA_PROVIDE_PAGE } from './wire-markup.ts';
 import { escape_script_text } from './escape.ts';
 import { OgygiaError, warn } from './messages/island.ts';
@@ -142,7 +143,9 @@ function warn_boundary(name: string, value: unknown, dropped: boolean): void {
 	}
 }
 
-/** Decode one serialized provider payload; a corrupt payload yields nothing (never breaks hydration). */
+/** Decode one serialized provider payload; a corrupt payload yields nothing (never breaks hydration).
+ *  A class whose module failed to download is no corrupt payload: its failure is thrown to the wake,
+ *  which tries again on its code's rule or says it (#2289). */
 function parse_ctx(text: string | null | undefined): Record<string, unknown> | undefined {
 	if (!text) return undefined;
 	ensure_ctx_kinds();
@@ -155,6 +158,7 @@ function parse_ctx(text: string | null | undefined): Record<string, unknown> | u
 			parse(text, { [REF_WIRE_KEY]: ref_reviver(true) } as Parameters<typeof parse>[1])
 		) as Record<string, unknown>;
 	} catch (e) {
+		if (failed_download(e) !== null) throw e;
 		if (DEV) warn('page_payload_unreadable', { what: 'context marker' }, e);
 		return undefined;
 	}
@@ -199,7 +203,8 @@ export function collect_provided_context(
 }
 
 /** The page's context root, found and parsed ONCE per document (every island's hydrate asks; a
- *  search of the whole DOM each time grew with the page). A router swap brings the next page's. */
+ *  search of the whole DOM each time grew with the page). A router swap brings the next page's. A
+ *  parse that threw (a class's module failed to download) keeps nothing: the next wake parses again. */
 let page_ctx_cache: { value: Record<string, unknown> | undefined } | null = null;
 let page_ctx_reset = false;
 function page_ctx(): Record<string, unknown> | undefined {

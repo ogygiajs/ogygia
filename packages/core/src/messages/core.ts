@@ -398,14 +398,24 @@ export const ERRORS = {
 		`
 	},
 	transportable_class_missing: {
-		text: (a: { tag: string }): string => prose`
+		text: (a: { tag: string; download?: boolean }): string =>
+			a.download
+				? prose`
+			cannot revive transportable "${a.tag}": its class's module failed to download (a network
+			failure, not a missing import), and the island's tries ran out. A reload of the page loads
+			it again.
+		`
+				: prose`
 			cannot revive transportable "${a.tag}": its class is not loaded on this side. The island
 			must import the class as a VALUE (not \`import type\`) so its codec travels with the
 			island's bundle.
 		`,
 		details: (): string => prose`
-			An island received an instance of a wired class whose module it never imports, so the
-			class's codec is not there to rebuild it. Import the class as a value in the island.
+			An island received an instance of a wired class, and the class's codec is not there to
+			rebuild it. When the class's module failed to download, the network failed: the island
+			tried again, and once its tries ran out it said so. A reload loads the module again.
+			Otherwise the island never imports the class's module: import the class as a value in the
+			island.
 		`
 	},
 	transportable_unregistered: {

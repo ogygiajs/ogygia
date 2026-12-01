@@ -4059,6 +4059,24 @@
 			"name": "an early hole noted outside a request is dropped"
 		},
 		{
+			"site": "packages/core/src/context-bridge.ts > parse_ctx > throw:0",
+			"reason": "a class's failed download is thrown to the wake, never swallowed: without the throw the decode reads as no context and the test's failure is null",
+			"test": "packages/core/test/browser/class-download-seeds.test.ts",
+			"name": "a page context root whose class dropped throws its download to the wake, and is read again by the next one"
+		},
+		{
+			"site": "packages/core/src/runtime/seeds.ts > parse_page_seed > throw:0",
+			"reason": "a class's failed download is thrown to the wake, never swallowed: without the throw the seed reads as none and the test's failure is null",
+			"test": "packages/core/test/browser/class-download-seeds.test.ts",
+			"name": "a page seed whose class dropped throws its download to the wake, and is read again by the next one"
+		},
+		{
+			"site": "packages/core/src/runtime/seeds.ts > page_seed_of > catch:0",
+			"reason": "a navigation's seed whose class dropped reads as null and is not remembered: the catch made to rethrow breaks the soft invalidate the test runs",
+			"test": "packages/core/test/browser/class-download-seeds.test.ts",
+			"name": "a navigation whose next seed holds a class that dropped leaves the page unseeded: the next wake reads it"
+		},
+		{
 			"site": "packages/core/src/context-bridge.ts > parse_ctx > catch:0",
 			"reason": "`catch (e) { if (DEV) warn('page_payload_unreadable', { what: 'context…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/core/test/quiet-failures.test.ts",

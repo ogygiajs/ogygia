@@ -228,7 +228,8 @@ const hydrate_core = plainFlights({
 });
 
 function absorb_page_facts_now(): void {
-	if (runtime_session.visit.facts.length && loaded_core)
+	// (a page not seeded yet: the next wake's seed absorbs the facts, and says a failure of its own)
+	if (runtime_session.visit.facts.length && loaded_core && runtime_session.page_seeded)
 		// oxlint-disable-next-line ogygia/no-silent-failures -- devalue's download failed: the facts stay queued, and the next wake's load absorbs them (and says a failure)
 		void load_devalue().then(
 			() => loaded_core?.seed_page_once(),

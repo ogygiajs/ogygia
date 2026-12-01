@@ -37,6 +37,7 @@ import { register_fn_kind } from './fn-transport.ts';
 import { register_kind, mint, resolve, type Ref } from './ref.ts';
 import { OgygiaError } from './messages/island.ts';
 import { class_download_failure } from './class-downloads.ts';
+import { failed_download } from './runtime/import-again.ts';
 
 /** Feature entry: register every props-seam kind, so the hydrate core resolves ANY transportable
  *  kind from `data-ogygia-props` through the one hub key ({@link resolve}). */
@@ -133,8 +134,11 @@ function codec_of(cls: TransportableClass): TransportCodec {
 function class_for(tag: string | undefined): TransportableClass {
 	const cls = tag === undefined ? undefined : wire_registry().classes.get(tag);
 	if (cls === undefined) {
-		const missing = new OgygiaError('transportable_class_missing', { tag: String(tag) });
 		const cause = tag === undefined ? undefined : class_download_failure(tag);
+		const missing = new OgygiaError('transportable_class_missing', {
+			tag: String(tag),
+			download: failed_download(cause) !== null
+		});
 		if (cause !== undefined) missing.cause = cause;
 		throw missing;
 	}

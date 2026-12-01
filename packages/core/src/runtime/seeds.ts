@@ -14,6 +14,7 @@ import {
 	L_WITH_DEVALUE
 } from './boot-link-index.ts';
 import { warn } from '../messages/lazy.ts';
+import { failed_download } from './import-again.ts';
 import { PAGE_SEED_SELECTOR } from '../page-seed-selector.ts';
 import { OGYGIA_PAGE_UNSHIPPED } from '../wire-markup.ts';
 
@@ -52,6 +53,8 @@ export function seed_parse_count(): number {
 	return parses;
 }
 
+/** The seed in `el`; `null` when it does not decode. A class whose module failed to download throws
+ *  instead, and nothing keeps the seed as parsed: the wake tries again on its code's rule (#2289). */
 function parse_page_seed(el: Element): PageSeed | null {
 	parses++;
 	try {
@@ -64,6 +67,7 @@ function parse_page_seed(el: Element): PageSeed | null {
 		watch_unshipped(raw, el.getAttribute(OGYGIA_PAGE_UNSHIPPED));
 		return raw;
 	} catch (e) {
+		if (failed_download(e) !== null) throw e;
 		if (import.meta.env.DEV) warn('page_payload_unreadable', { what: 'seed' }, e);
 		return null;
 	}
@@ -111,9 +115,21 @@ const foreign_seeds = new WeakMap<Document, PageSeed | null>();
 /**
  * The parsed seed of a document that is NOT the live one (a navigation's incoming document): parsed
  * on first ask, remembered on the document. The router asks in its preflight (off the view
- * transition's critical path); the soft-invalidate and any kept island's props absorb reuse it.
+ * transition's critical path); the soft-invalidate and any kept island's props absorb reuse it. A
+ * seed whose class's module failed to download reads as `null` and is not remembered: the next ask
+ * parses again.
  */
 export function page_seed_of(doc: Document): PageSeed | null {
+	try {
+		return foreign_seed(doc);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- only a class's failed download throws here: nothing is remembered, so the soft invalidate leaves the page unseeded and the next wake parses the seed, and tries again or says the failure
+	} catch {
+		return null;
+	}
+}
+
+/** {@link page_seed_of}, throwing a class's failed download to the caller (a wake's decode). */
+function foreign_seed(doc: Document): PageSeed | null {
 	const hit = foreign_seeds.get(doc);
 	if (hit !== undefined) return hit;
 	const el = server_channel(doc, PAGE_SEED_SELECTOR);
@@ -131,7 +147,7 @@ export function seed_data_of(doc: Document): unknown {
 		seed_page_once();
 		return page_state.data;
 	}
-	return page_seed_of(doc)?.data;
+	return foreign_seed(doc)?.data;
 }
 
 function apply_remote_seed_text(text: string | null | undefined): void {
@@ -143,10 +159,11 @@ function apply_remote_seed_text(text: string | null | undefined): void {
  *  an answer brought since. Every hydrate calls it, before the island reads `page`. */
 export function seed_page_once(): void {
 	if (!session().page_seeded) {
-		session().mark_page_seeded();
-		if (typeof document === 'undefined') return;
+		if (typeof document === 'undefined') return session().mark_page_seeded();
 		const el = server_channel(document, PAGE_SEED_SELECTOR);
-		if (el) apply_page_seed(parse_page_seed(el));
+		const seed = el ? parse_page_seed(el) : null;
+		session().mark_page_seeded();
+		apply_page_seed(seed);
 	}
 	if (session().visit.facts.length) absorb_page_facts();
 }
@@ -211,7 +228,8 @@ export function apply_soft_invalidate_doc(doc: Document): void {
 	apply_remote_seed_text(server_channel(doc, REMOTE_SEED_SELECTOR)?.textContent);
 	session().mark_remote_seeded();
 	apply_page_seed(page_seed_of(doc));
-	session().mark_page_seeded();
+	// (a seed not read, its class's download failed: the next wake parses it, on its code's rule)
+	if (foreign_seeds.has(doc)) session().mark_page_seeded();
 }
 
 /**

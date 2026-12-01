@@ -71,7 +71,10 @@ stateDiagram-v2
   fetch follows (`network.ts` `next_try`). A file the server answered for (a 404) or a stuck loader
   fails at once: no retry heals it. "Its code" is every chunk the wake needs: a transportable class
   module's failure reaches the wake as its decode's `transportable_class_missing`, which carries
-  the failed download as its `cause` (`failed_download`), and follows the same rule (#2280).
+  the failed download as its `cause` (`failed_download`), and follows the same rule (#2280). A
+  class in a context the page provides, or in the page seed, is the same: its decode throws the
+  failure to the wake instead of reading as no value, and neither the page's context root nor the
+  seed is kept as read, so the next try decodes them again (#2289).
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is.
 

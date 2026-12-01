@@ -6429,6 +6429,10 @@
 			"reason": "browser, dev and rules builds only: one read noted into a list capped at 10 (hidden state), constant work"
 		},
 		{
+			"id": "packages/core/src/runtime/seeds.ts > foreign_seed",
+			"reason": "browser only: page_seed_of's own body (a cache lookup, then the one seed parse per incoming document), split out so a wake's decode hears a class's failed download; its cost is the seed parse's; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/seeds.ts > watch_unshipped",
 			"reason": "browser, dev and rules builds only: one JSON.parse of the seed's left-out key list and one Proxy, once per page seed; proven in packages/core/test/browser/seed-unshipped.test.ts"
 		},
