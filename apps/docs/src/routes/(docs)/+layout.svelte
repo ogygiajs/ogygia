@@ -52,7 +52,7 @@
 	// the self-contained function into a safe inline <script> (no `String.fromCharCode` gymnastics).
 	const themeTag = ogygia.script(() => {
 		try {
-			const t = localStorage.getItem('ogygia-theme');
+			const t = localStorage.getItem('og-theme');
 			if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
 		} catch {
 			/* private mode */
