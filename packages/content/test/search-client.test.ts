@@ -157,6 +157,65 @@ describe('SearchClient: a query is answered or rejected, never left waiting', ()
 		expect(FakeWorker.last).toBe(second);
 	});
 
+	it('a worker that loads, then crashes before answering a query, waits longer each time', async () => {
+		const s = new SearchClient();
+		FakeWorker.last!.answer({ type: 'ready' });
+		FakeWorker.last!.crash('crashed (1)');
+		await new Promise((r) => setTimeout(r, 10));
+		void s.query('a').catch(() => {});
+		const second = FakeWorker.last!;
+		second.answer({ type: 'ready' });
+		second.crash('crashed (2)');
+		await new Promise((r) => setTimeout(r, 10));
+		// no query was answered since the first crash: this one waits, so the term starts no worker
+		expect(await within(s.query('b'))).toEqual({ settled: 'rejected', v: 'crashed (2)' });
+		expect(FakeWorker.last).toBe(second);
+	});
+
+	it('a crash after a query was answered starts again at once', async () => {
+		const s = new SearchClient();
+		const first = FakeWorker.last!;
+		first.answer({ type: 'error', message: 'down (1)' });
+		await new Promise((r) => setTimeout(r, 10));
+		const q = s.query('a');
+		const second = FakeWorker.last!;
+		second.answer({ type: 'ready' });
+		second.answer({ type: 'result', id: (second.queries()[0] as { id: number }).id, hits: [] });
+		await q;
+		second.crash('crashed');
+		await new Promise((r) => setTimeout(r, 10));
+		void s.query('b').catch(() => {});
+		expect(FakeWorker.last).not.toBe(second);
+	});
+
+	it('a Worker that cannot start (a CSP refuses it) rejects the query and is tried again after the wait', async () => {
+		let starts = 0;
+		vi.stubGlobal(
+			'Worker',
+			class {
+				constructor() {
+					starts++;
+					throw new Error('refused by CSP');
+				}
+			}
+		);
+		const s = new SearchClient();
+		expect(
+			await s.ready.then(
+				() => 'ready',
+				(e: Error) => e.message
+			)
+		).toBe('refused by CSP');
+		await new Promise((r) => setTimeout(r, 10));
+		const q = s.query('a');
+		expect(q).toBeInstanceOf(Promise);
+		expect(await within(q)).toEqual({ settled: 'rejected', v: 'refused by CSP' });
+		expect(starts).toBe(2);
+		// the second failure in a row waits: a term now is refused without trying
+		expect(await within(s.query('b'))).toEqual({ settled: 'rejected', v: 'refused by CSP' });
+		expect(starts).toBe(2);
+	});
+
 	it('destroy(): waiting queries and later ones are rejected, the worker ends', async () => {
 		const s = new SearchClient();
 		const w = FakeWorker.last!;
