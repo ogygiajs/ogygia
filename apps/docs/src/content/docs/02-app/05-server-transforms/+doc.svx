@@ -28,7 +28,7 @@ export default defineConfig({
 });
 ```
 
-## Render custom elements on the server {#render}
+## Custom element rendering {#render}
 
 `rewrite({ match, render })` from `@ogygia/rewrite` makes a Kit handle that sends the custom elements `match` picks to your `render` function, and puts what it returns in their place. List it before `ogygia.handle()` in `sequence()`.
 
@@ -79,7 +79,7 @@ A failed render never breaks the page:
 - A result whose HTML doesn't close what it opens fails too, since it would swallow the rest of the page.
 - When the request was cancelled, nothing is retried and nothing is said.
 
-## Render an element ogygia restores {#restored}
+## Restored elements {#restored}
 
 An element `render` gets with `restored: true` carries `og-h`. It sits in markup Svelte will hydrate, so ogygia puts it back for Svelte before anything hydrates. Render it in "scoped" form, with three additions:
 
@@ -103,7 +103,7 @@ In the example, a `my-button` comes back with its children inside a `<slot>`, it
 </my-button>
 ```
 
-## Send the CSS a render needs {#sheets}
+## Stylesheets {#sheets}
 
 A result's `sheets` is a list of `{ key, css, scope }`:
 
@@ -114,7 +114,7 @@ Each key goes out once per response. While the `<head>` is still open, a sheet g
 
 A restored element that names a key no sheet carries paints without it, and the browser warns [`restore_sheet_missing`](/e/restore_sheet_missing).
 
-## What ogygia restores, and when {#restore}
+## Restoration {#restore}
 
 For each restored element, innermost first and in one task, ogygia:
 
@@ -132,7 +132,7 @@ Two things can still go wrong in the browser:
 - **A component runtime upgrades the element first.** Then the element already has its own shadow root. ogygia keeps that root, puts the light DOM back into Svelte's form and drops the server's rendered copy ([`restore_late`](/e/restore_late)). Load the component runtime after the page, so the restore reaches the element first.
 - **The element can't have a shadow root.** Its name isn't a valid custom element name, or it's a built-in element. It keeps the server markup with ogygia's marks taken off ([`restore_host_invalid`](/e/restore_host_invalid)).
 
-## Run several rewrites {#several}
+## Multiple rewrites {#several}
 
 List them in order, all before `ogygia.handle()`. They run in that order on one marking of the HTML: a later one sees an earlier one's output, marks intact. A rewrite listed after `ogygia.handle()` fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia).
 
@@ -145,7 +145,7 @@ import { print } from '$lib/server/print';
 export const handle = sequence(+++components, print+++, ogygia.handle());
 ```
 
-## Rewrite the whole page {#page}
+## Page rewrites {#page}
 
 `rewrite({ page })` gets the whole document, or the whole region answer, as one string. A document it runs on is held until its last chunk, so a streamed page stops streaming. A `page` function that throws, or that drops ogygia's marks, sends the HTML as ogygia rendered it and says [`rewrite_page_failed`](/e/rewrite_page_failed). In dev it throws instead, so a broken rewrite shows at once.
 
@@ -166,7 +166,7 @@ export const print = rewrite({
 
 Kit's `resolve(event, { transformPageChunk })` sees only the page, never a hole's answer, and whatever it reshapes inside an island breaks hydration with nothing to put it back. Use `rewrite()` for any pass over ogygia's HTML. The old `ogygia.handle({ transform })` option is gone: it fails with [`handle_transform_moved`](/e/handle_transform_moved).
 
-## Test a rewrite {#check}
+## Testing {#check}
 
 `.check(html, { kind, csr, event })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'`, `csr` to `false`, and `event` (the request your render sees) to a GET for `/`.
 
@@ -188,7 +188,7 @@ it('restores the light DOM exactly', async () => {
 });
 ```
 
-## The dev check {#dev-check}
+## Dev check {#dev-check}
 
 In dev, ogygia sends each restored element's original children with the page, and the restore compares them: node types, tags, text, comments and attributes. A difference is an error in the console that names the first node that differs ([`restore_markup_broken`](/e/restore_markup_broken)), and an `ogygia:restore-mismatch` event.
 

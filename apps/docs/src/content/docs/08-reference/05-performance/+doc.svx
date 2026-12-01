@@ -15,7 +15,7 @@ A Kit page hydrates the whole document, so its JavaScript grows with the page. A
 
 This page gives the numbers for both, shows how to measure your own pages, and lists the settings that move them.
 
-## What the runtime costs {#runtime}
+## Runtime cost {#runtime}
 
 The runtime is **feature-selected**: the build reads your marks and ships only the code they use. A page with no lakes carries no lake code, and `router: false` leaves the router out. So its size depends on which features your app uses.
 
@@ -45,7 +45,7 @@ To measure the runtime yourself, run the script from the repository root. `--jso
 pnpm bundle-size
 ```
 
-## Compared with whole-page hydration {#benchmark}
+## Benchmarks {#benchmark}
 
 The benchmark builds the same blog post four ways: the same prose, the same five interactive widgets and the same CSS. It measures what each version ships as the post grows from about 9,000 to 71,000 words. Island frameworks ship JavaScript only for the widgets, so their payload stays flat. Whole-page hydration ships JavaScript for the whole document, so its payload grows with the prose.
 
@@ -55,7 +55,7 @@ Every island framework in it ships Svelte 5 islands, so the difference between t
 
 The benchmark lives in its own repository, [ogygiajs/bench](https://github.com/ogygiajs/bench), which runs it on every change to ogygia's `main` and publishes the results. These charts read the newest results when the docs are built, and name the ogygia version they measured. If that read fails, they show the last copy kept in the docs. The same repository also runs it on every ogygia pull request and posts the difference, so a change that makes pages heavier or slower shows up before it merges. To run it yourself, follow its README.
 
-## Measure your own app {#measure}
+## Measuring {#measure}
 
 The numbers above are for a test app. Yours depend on your islands, your data and your server. Four tools measure them, and all of them read the same events the runtime and the server emit, so they agree with each other.
 
@@ -78,7 +78,7 @@ test('home stays fast', async ({ page, ogygia }) => {
 });
 ```
 
-## Ship less JavaScript {#less-js}
+## Less JavaScript {#less-js}
 
 Most of a page's JavaScript is its islands. These are the settings that cut it, roughly in the order they pay off.
 
@@ -90,7 +90,7 @@ Most of a page's JavaScript is its islands. These are the settings that cut it, 
 - **Cut barrel imports.** One name imported from an `index.ts` can pull its whole module graph into an island's chunk. [`barrels()`](/docs/reference/api#ogygiavite-barrels) rewrites those imports to the files they name.
 - **Leave out what you don't use.** `router: false` drops the router, about 5 KB of boot. Each other feature costs only when a mark uses it.
 
-## Make pages arrive sooner {#faster}
+## Faster pages {#faster}
 
 These change when bytes move, not how many.
 

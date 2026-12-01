@@ -1,5 +1,5 @@
 ---
-title: Shells, components and themes
+title: Theming
 summary: DocsShell and BlogShell put a whole docs or blog layout around your pages in one import, and every piece of them is a component you can replace, remove or use on its own. The look is opt-in, from the stock theme, eight other themes or your own CSS on the .og-* classes.
 related:
   - content/sites/site
@@ -38,7 +38,7 @@ The plain layout is on [the site page](/docs/content/sites/site#render). Here it
 </DocsShell>
 ```
 
-## Add the docs shell {#docs-shell}
+## Docs shell {#docs-shell}
 
 `DocsShell` is the default export of `@ogygia/content/docs-shell`. On a wide screen it draws a header (the site name, your links, search, the theme toggle), the sidebar on the left and the page beside it. At 900 pixels wide or less the header and sidebar hide, and a bottom bar takes over: search, the theme toggle and a menu button that opens the sidebar in a sheet.
 
@@ -102,7 +102,7 @@ When you pass `header`, as a snippet or `null`, the shell takes its **panel form
 
 Snippets render on the server. `actions` and `side` also render in the phone sheet, which is an island, so they cross into it the way [snippets cross into islands](/docs/regions/snippets#captures): as a snapshot of the values they read when the page rendered.
 
-## Add the blog shell {#blog-shell}
+## Blog shell {#blog-shell}
 
 `BlogShell` is a header (the blog's name, your links, the theme toggle, optional search, `actions`) over one centered column, with no sidebar. It needs no site data at all. Its props are `title` (default `'Blog'`, also the end of each `<title>`), `base`, `links`, `search` (default `false`; `true` adds the search box, which needs `{base}/search.json`), and the `brand` and `actions` snippets. Unlike `DocsShell`, the blog components carry their own layout in component styles, painted from the same `--og-*` tokens, so `theme.css` alone gives the stock look and `shell.css` isn't needed. Those styles are scoped to the component and sit outside `@layer ogygia` ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)), so a rule of yours needs a more specific selector to win (`.og-bmain .og-blog-card`, say), and the hover rules are heavier still.
 
@@ -170,7 +170,7 @@ The layout wraps the blog in the shell, the index renders the list, and the post
 <BlogPost {view} back="/blog" />
 ```
 
-## Render one page with Doc {#doc}
+## Doc component {#doc}
 
 `<Doc {view} />` lays out one page from a [page view](/docs/content/sites/site#page-view): the section label above the title, the title and summary, the body, the "keep reading" cards, the previous and next links, and the on-this-page rail on the right. On a phone the rail becomes a list under the title. It also writes the `<title>` (the page's title, then the shell's `title`) and the description into the `<head>`, and adds copy and permalink buttons to each code block. It needs no shell.
 
@@ -203,7 +203,7 @@ The layout wraps the blog in the shell, the index renders the list, and the post
 
 The body is rendered on the server, so every island the `.svx` file imports wakes exactly as it would anywhere else. This page is a `<Doc>`.
 
-## Use the components on their own {#the-components}
+## Components {#the-components}
 
 Every component is exported from `@ogygia/content` (`DocsShell` from `@ogygia/content/docs-shell`) and works without a shell. The ones marked as islands run code in the browser: the shells import them as islands already, and when you place one yourself, import it with a `wake` mark, such as `import { Sidebar } from '@ogygia/content' with { wake: 'load' }` ([named imports](/docs/regions/client-islands#named-and-barrel-imports)).
 
@@ -228,7 +228,7 @@ Every component is exported from `@ogygia/content` (`DocsShell` from `@ogygia/co
 
 Two helpers go with them. `getShellContext()` returns what a shell or `Frame` shares with the components inside it: `base` always; `title` under `DocsShell` and `BlogShell`; `site` and `components` under `Frame` and `DocsShell site={…}`. `Frame` sets no `title`, so `<Doc>` inside it writes the page's title with no site name after it ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). `roving({ selector, orientation?, loop? })` is the arrow-key behavior of the sidebar as an attachment (`{@attach roving({ selector: 'a' })}`), for a nav of your own.
 
-## Style it {#styling}
+## Styling {#styling}
 
 The components import no CSS, and `DocsShell`, `Frame` and the rest of the docs components carry no look of their own. The exceptions keep scoped rules outside any layer: `Doc` has one that shows its phone heading list at 900 pixels wide or less, `ThemeToggle` styles its own button (size, border, radius, background, the icon swap), and the blog components are described above ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). Each element carries an `.og-*` class, and two stylesheets paint them:
 
@@ -319,7 +319,7 @@ Both shells add a script to the `<head>` that applies the stored choice before t
 {@render children()}
 ```
 
-## Build your own shell with Frame {#frame}
+## Custom shells {#frame}
 
 `Frame` is the layout with nothing decided for you: a skip link, an optional header, the sidebar, the main area and an optional footer. Each region takes a component (which gets `site` as a prop), `false` or `null` to remove it, or nothing for the default. The default sidebar is the `Sidebar` island over the site's tree; there's no default header or footer. `base` overrides the mount prefix, which is otherwise taken from the page. Its layout rules are in `theme.css` (`.og-frame`, `.og-side`, `.og-main`, `.og-header`, `.og-footer`), so it doesn't need `shell.css`.
 
@@ -376,7 +376,7 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
 </div>
 ```
 
-## Swap how markdown elements render {#overrides}
+## Element overrides {#overrides}
 
 A site can render chosen markdown elements with your own components: every image as a figure with a caption, every code span with a tooltip. It takes three things:
 

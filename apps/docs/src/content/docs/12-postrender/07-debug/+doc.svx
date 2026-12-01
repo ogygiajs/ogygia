@@ -1,5 +1,5 @@
 ---
-title: Debug a stored page
+title: Debugging
 summary: Read the x-ogygia-postrender header to see how a response was answered, find the read that keeps a page per-request, and work out why a visitor still sees an old page. Every message postrender logs, with what to do.
 related:
   - postrender/what-gets-stored
@@ -14,7 +14,7 @@ curl -s -o /dev/null -D - http://localhost:4173/pricing \
   | grep -i -e x-ogygia-postrender -e cache-control -e last-modified -e etag
 ```
 
-## Read the header {#header}
+## Response header {#header}
 
 Every response postrender answered carries `x-ogygia-postrender`. Its value says how:
 
@@ -39,7 +39,7 @@ curl -s -o /dev/null -D - -H 'accept-language: fr' http://localhost:4173/welcome
 # (no x-ogygia-postrender: the render was refused)
 ```
 
-## See what a build would do, in dev {#dev}
+## Dev mode {#dev}
 
 In `vite dev`, nothing is stored and nothing is served from the store, so every edit shows at once. The verdict still runs on every eligible page:
 
@@ -53,7 +53,7 @@ To see real hits, build and run the app. `vite preview` runs the built server, w
 pnpm build && pnpm preview
 ```
 
-## Find out why a page isn't stored {#not-stored}
+## Pages not stored {#not-stored}
 
 Work down this list:
 
@@ -64,7 +64,7 @@ Work down this list:
 
 The usual fix for a read is to move the personal part into a [server island](/docs/postrender/personal-parts#server-island), so the rest of the page can be stored.
 
-## Find out why a page is stale {#stale}
+## Stale pages {#stale}
 
 When a visitor still sees content you've changed, find where the old copy lives:
 
@@ -83,7 +83,7 @@ If the store holds it, check the clear:
 
 To clear everything while you look, call `postrender.invalidateWhere({ prefix: '/' })`, and see [Purge a CDN](/docs/postrender/stores#edges) for what that clear reaches at your CDN.
 
-## Bypass the store {#bypass}
+## Bypassing the store {#bypass}
 
 To see a page as it renders now, without clearing it for everyone, add any query string: `/pricing?fresh`. A request with a query string is rendered, never answered from the store, and never stored. A browser with devtools switched on is the same: its pages are always rendered for it.
 
@@ -94,7 +94,7 @@ curl -s 'http://localhost:4173/pricing?fresh' -o /dev/null -D - | grep -i x-ogyg
 # (nothing: rendered for this request)
 ```
 
-## Look up a message {#messages}
+## Messages {#messages}
 
 Postrender's own messages, each with a page that explains it:
 

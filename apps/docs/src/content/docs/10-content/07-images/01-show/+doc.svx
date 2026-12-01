@@ -1,5 +1,5 @@
 ---
-title: Show an image
+title: Img component
 summary: Read an image file at build with import.meta.og.image(), then render it with <Img>. You say how it sits on the page, by preset or by layout, and <Img> works out the files, the srcset, the sizes, the box and the loading hints.
 related:
   - content/images/twins
@@ -21,7 +21,7 @@ Showing an image takes two steps. `import.meta.og.image(path)` reads the file at
 <Img of={avatar} layout="fixed" width={48} height={48} alt="" />
 ```
 
-## Read an image file {#macro}
+## Image files {#macro}
 
 `import.meta.og.image(path, options?)` is a macro. The build rewrites each call into an import of the file and turns that into the descriptor, so it costs nothing at run time.
 
@@ -54,7 +54,7 @@ src/
 static/logo.png            not usable by the macro
 ```
 
-## Read many images with a glob {#glob}
+## Globs {#glob}
 
 `import.meta.og.image.glob(pattern, options?)` reads every image a glob matches and returns their descriptors, keyed by path as the pattern writes it. The options apply to every match. A pattern that matches nothing fails the build with [`image_glob_empty`](/e/image_glob_empty), since an empty gallery is almost always a wrong pattern.
 
@@ -74,7 +74,7 @@ The macro needs literal paths, so to pick an image at run time, read every candi
 {/each}
 ```
 
-## Render it with `<Img>` {#img}
+## `<Img>` {#img}
 
 `<Img>` renders one descriptor. Its props say how the image sits on the page; a `preset` names a set of them, and the props you pass say over the preset's.
 
@@ -106,7 +106,7 @@ Besides these, `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy` 
 <Img {of} preset="avatar" alt={name} class="avatar" title={name} />
 ```
 
-## Name how images are shown with presets {#presets}
+## Presets {#presets}
 
 A preset is a name for how your site shows an image. Declare it once in `image({ presets })` and pick it with `<Img preset="…">`. It takes the same keys as the props above (`layout`, `width`, `height`, `aspect`, `position`, `sizes`, `priority`, `placeholder`, `morph`, `art`) plus two that only a preset or `getImage()` can set: `quality` (1 to 100) and `formats` (best first). A preset name starts with a letter and holds letters, digits, `-` and `_`.
 
@@ -149,7 +149,7 @@ export default defineConfig({
 <Img of={cover} preset="thumb" +++width={200}+++ alt="" /> <!-- the thumb, smaller -->
 ```
 
-## Pick a layout {#layouts}
+## Layouts {#layouts}
 
 The layout says how the image sits in its container. The files, the `srcset` and the `sizes` follow from it:
 
@@ -179,7 +179,7 @@ The layout's own CSS is a zero-specificity rule on `data-og-img`: `constrained` 
 <Img of={badge} layout="fixed" width={32} height={32} alt="" />
 ```
 
-## Crop to a shape {#crop}
+## Cropping {#crop}
 
 Give an `aspect`, or both a `width` and a `height`, and every file is cut to that shape. The crop happens when the file is made, so a square thumbnail downloads a square file. The `<img>` keeps the box with `object-fit: cover` and `aspect-ratio`, and the files are never wider than the source can cover at that shape.
 
@@ -198,13 +198,13 @@ A file named for a crop carries its position, so `top` and `attention` crops of 
 <Img of={portrait} +++width={120} height={120} position="top"+++ alt="" />
 ```
 
-## Load the main image first with `priority` {#priority}
+## Priority {#priority}
 
 Give `priority` to the one image that is the page's largest paint, usually the hero. It sets `loading="eager"`, `decoding="sync"` and `fetchpriority="high"`, and adds a `<link rel="preload" as="image">` to the head for the best format, with the same `imagesrcset` and `imagesizes`, so the browser starts the download before it reads the body.
 
 Every other image gets `loading="lazy"` and `decoding="async"`, so it downloads as the visitor scrolls near and decodes off the main thread. The profiler's page insights flag a largest paint that's still lazy (the `lcp-lazy` insight).
 
-An image with twins writes one preload per candidate set, each with the media it's shown at, so each visitor preloads only the file the `<picture>` will pick ([Dark images, art direction and less motion](/docs/content/images/twins)). An `<Img>` that renders in the browser adds no preload when the server already wrote one.
+An image with twins writes one preload per candidate set, each with the media it's shown at, so each visitor preloads only the file the `<picture>` will pick ([Art direction](/docs/content/images/twins)). An `<Img>` that renders in the browser adds no preload when the server already wrote one.
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -216,7 +216,7 @@ An image with twins writes one preload per candidate set, each with the media it
 <Img of={hero} layout="fullWidth" aspect="16/9" +++priority+++ alt="The harbor at dusk" />
 ```
 
-## Glide between pages with `morph` {#morph}
+## Morph transitions {#morph}
 
 With `morph` on a thumbnail and on the post's hero of the same source, a client-side navigation between the two pages gives both the same view transition name (`og-img-<source id>`), so the thumbnail glides into place. It needs the [SPA router](/docs/app/spa-router) with view transitions on, which is the default.
 
@@ -244,7 +244,7 @@ Use it on at most one image per source on a page: a view transition name that ap
 <Img of={cover} preset="cover" +++morph+++ alt="The harbor at dusk" />
 ```
 
-## Paint a placeholder while it loads {#placeholder}
+## Placeholders {#placeholder}
 
 Each descriptor carries a placeholder: the image shrunk to 16 pixels wide, as a WebP `data:` URL of a few hundred bytes. `<Img>` paints it as the `<img>`'s background, stretched to cover the box, so the visitor sees the image's colors at once and the real file paints over it.
 
@@ -268,7 +268,7 @@ To turn it off, pass `placeholder: false` to the macro (no placeholder is made f
 <Img of={hero} preset="cover" +++placeholder={false}+++ alt="" />
 ```
 
-## What `<Img>` renders {#html}
+## HTML output {#html}
 
 `<Img>` renders a `<picture>`: one `<source>` per format but the last, best first, then the `<img>` with the last format as its `srcset` and fallback `src`. With one format and no twins it renders the `<img>` alone. The `<img>`'s `width` and `height` are the box, so the page reserves its space before any file arrives.
 
@@ -307,7 +307,7 @@ Sizes are whole pixels. A `width` or `height` with a fraction (`width={1000 / 3}
 
 `getImage()` follows the same rules.
 
-## Lay out an image without `<Img>`: `getImage()` {#getimage}
+## `getImage()` {#getimage}
 
 `getImage(descriptor, options?)` returns what `<Img>` would render, as data: the same files and the same URLs (signed on a live server, the build's files on a prerendered page, an encoder's links where it names them). Use it for a CSS background, an `og:image`, or a `<picture>` of your own. Like `<Img>`, it runs on the server.
 
@@ -346,4 +346,4 @@ An `<Img>` inside an [island](/docs/regions/client-islands) renders on the serve
 
 A render that only happens in the browser (an `{#if}` that turns true after a click, say) can't sign. It names a [warmed preset's](/docs/content/images/files#warm) static files when the build made them, or the encoder's own links (`cloudflare()`, `vercel()`), and otherwise shows the original file at full size. A `remoteImage()` rendered only in the browser shows its original URL. Render images on the server, or warm the preset an island shows.
 
-`getImage()` called in the browser follows the same rule. A share card's maker can't run there at all: it fails with [`image_no_server`](/e/image_no_server), so make the card in a server load and pass its descriptor down ([Share cards](/docs/content/images/cards#make)).
+`getImage()` called in the browser follows the same rule. A share card's maker can't run there at all: it fails with [`image_no_server`](/e/image_no_server), so make the card in a server load and pass its descriptor down ([Social cards](/docs/content/images/cards#make)).

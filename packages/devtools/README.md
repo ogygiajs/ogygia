@@ -10,8 +10,10 @@ pnpm add @ogygia/devtools
 
 ```ts
 // vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => ({
 	plugins: [ogygia(), ...(mode !== 'production' ? [devtools({ profiler: true })] : []), sveltekit()]

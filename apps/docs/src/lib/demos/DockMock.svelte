@@ -11,8 +11,15 @@
 		/** when it wakes after the run starts, ms; `null` waits for a scroll */
 		at: number | null;
 		js: number;
+		/** the props as the island's card decodes them; '' for a lake, which is sent none */
 		props: string;
+		/** the props' size on the wire, bytes (the Wire tab shows sizes, never the data) */
+		props_bytes: number | null;
+		/** a fingerprint ('' for holes and lakes, which the server sends without one) */
+		fp: string;
 		hydrate: number;
+		/** the Hydration tab's word for it once awake, with the runtime's reason */
+		hydration?: { status: 'markup changed'; reason: string };
 	};
 
 	let { tab = 'lens' }: { tab?: TabId; pair?: boolean } = $props();
@@ -26,6 +33,8 @@
 			at: 140,
 			js: 4.2,
 			props: '{ "placeholder": "Search the shop" }',
+			props_bytes: 31,
+			fp: '3f9a0c21',
 			hydrate: 3.1
 		},
 		{
@@ -36,6 +45,8 @@
 			at: 420,
 			js: 0,
 			props: '{ }',
+			props_bytes: 2,
+			fp: '',
 			hydrate: 0
 		},
 		{
@@ -45,7 +56,9 @@
 			wake: 'lake',
 			at: 0,
 			js: 0,
-			props: '{ "slug": "summer-sale" }',
+			props: '',
+			props_bytes: null,
+			fp: '',
 			hydrate: 0
 		},
 		{
@@ -56,7 +69,10 @@
 			at: 900,
 			js: 6.8,
 			props: '{ "productId": 42, "rows": [12 items] }',
-			hydrate: 7.4
+			props_bytes: 1840,
+			fp: 'c7d24e90',
+			hydrate: 7.4,
+			hydration: { status: 'markup changed', reason: 'a date reads differently in the browser' }
 		},
 		{
 			id: 'cart',
@@ -66,6 +82,8 @@
 			at: null,
 			js: 3.1,
 			props: '{ "count": 2 }',
+			props_bytes: 11,
+			fp: '81be5f07',
 			hydrate: 2.2
 		}
 	];
@@ -86,7 +104,6 @@
 	let hovered = $state<string | null>(null);
 	/** when each region woke in the current run, ms from its start */
 	let woke = $state<Record<string, number>>({
-		article: 0,
 		search: 140,
 		account: 420,
 		reviews: 900
@@ -110,7 +127,12 @@
 				? 'filled'
 				: 'pending';
 	const islands = REGIONS.filter((r) => r.kind === 'island');
-	const total_js = $derived(islands.reduce((s, r) => s + r.js, 0) * jitter);
+	const awake = (r: Region) => woke[r.id] !== undefined;
+	/** an island's JS as the Lens shows it: `—` until it has woken (its code isn't in yet) */
+	const js_of = (r: Region) => (r.kind !== 'island' ? '0 B' : awake(r) ? kb(r.js) : '—');
+	const total_js = $derived(islands.filter(awake).reduce((s, r) => s + r.js, 0) * jitter);
+	const hydration_of = (r: Region) =>
+		!awake(r) ? { status: 'asleep', reason: '' } : (r.hydration ?? { status: 'clean', reason: '' });
 	const cold = $derived(islands.filter((r) => woke[r.id] === undefined).length);
 	const end = $derived(Math.max(1200, ...Object.values(woke)) + 100);
 
@@ -120,7 +142,7 @@
 		run_scope = s;
 		started = performance.now();
 		jitter = 0.85 + Math.random() * 0.35;
-		woke = { article: 0 };
+		woke = {};
 		picked = null;
 		running = true;
 		for (const r of REGIONS) {
@@ -180,8 +202,9 @@
 
 	<div class="dock">
 		<div class="title">
-			<span class="brand"><i class="led" class:busy={running}></i>og devtools</span>
-			<span class="hint">a mock: the numbers are made up</span>
+			<span class="brand"><i class="led" class:busy={running}></i>ogygia devtools</span>
+			<span class="hint">a mock of seven of the dock's ten tabs; the numbers are made up</span>
+			<span class="chrome" aria-hidden="true">trace ✕</span>
 		</div>
 		<div class="tabs" role="tablist" aria-label="Dock tabs">
 			{#each TABS as t (t.id)}
@@ -224,8 +247,8 @@
 						<li>static HTML <b>no JS</b></li>
 					{/if}
 				</ol>
-				<p class="kv"><span>js + deps</span><b>{kb(current.js)}</b></p>
-				<p class="kv"><span>props</span><code>{current.props}</code></p>
+				<p class="kv"><span>js + deps</span><b>{js_of(current)}</b></p>
+				<p class="kv"><span>props</span><code>{current.props || '—'}</code></p>
 			{:else if active === 'lens'}
 				<div class="actions">
 					<button class:on={overlay} onclick={() => (overlay = !overlay)}>show overlay</button>
@@ -236,12 +259,12 @@
 				</div>
 				{@render table(['island', 'wake', 'js + deps', 'state'], (r) => [
 					r.wake,
-					kb(r.js),
+					js_of(r),
 					state_of(r)
 				])}
 			{:else if active === 'page'}
 				<div class="metrics">
-					{#each [['TTFB', ms(92)], ['FCP', ms(310)], ['LCP', ms(640)], ['TBT', ms(18)], ['CLS', (0.02 * jitter).toFixed(3)]] as [k, v] (k)}
+					{#each [['TTFB', ms(92)], ['FCP', ms(310)], ['LCP', ms(640)], ['CLS', (0.02 * jitter).toFixed(3)], ['INP', '—']] as [k, v] (k)}
 						<div><span>{k}</span><b>{v}</b></div>
 					{/each}
 				</div>
@@ -249,32 +272,49 @@
 					<li>
 						<code>lcp-lazy</code> the largest image is <code>loading="lazy"</code>; load it eagerly
 					</li>
-					<li><code>render-blocking</code> one stylesheet blocks the first paint for {ms(120)}</li>
+					<li><code>render-blocking</code> one stylesheet blocks the first paint for {ms(260)}</li>
 				</ul>
 			{:else if active === 'hydration'}
-				{@render table(['island', 'woke', 'hydrate', 'match'], (r) =>
-					r.kind !== 'island'
-						? ['—', '—', r.kind]
-						: woke[r.id] !== undefined
-							? [`${woke[r.id]} ms`, ms(r.hydrate), 'server HTML ✓']
-							: ['—', '—', 'cold']
-				)}
+				<div class="grid" role="table">
+					<div class="tr head" role="row">
+						<span role="columnheader">status</span><span role="columnheader">island</span><span
+							role="columnheader">wake</span
+						><span role="columnheader">why</span>
+					</div>
+					{#each islands as r (r.id)}
+						{@const h = hydration_of(r)}
+						<button
+							class="tr"
+							class:lit={hovered === r.id}
+							onclick={() => (picked = r.id)}
+							onpointerenter={() => (hovered = r.id)}
+							onpointerleave={() => (hovered = null)}
+						>
+							<span class:cold={h.status === 'asleep'}>{h.status}</span>
+							<span><i class="sw island"></i>{r.name}</span>
+							<span>{r.wake}</span>
+							<span>{h.reason}</span>
+						</button>
+					{/each}
+				</div>
 			{:else if active === 'bytes'}
 				<div class="bytes">
 					{#each islands as r (r.id)}
 						<div class="b-row">
 							<span>{r.name}</span>
 							<span class="b-bar"><i style:width="{(r.js / 7) * 100}%"></i></span>
-							<b>{kb(r.js)}</b>
+							<b>{js_of(r)}</b>
 						</div>
 					{/each}
-					<p class="sum">shared with every island: <b>{kb(3.1)}</b> hydrate runtime</p>
+					<p class="sum">shared with every island: <b>{kb(3.1)}</b> ogygia runtime</p>
 				</div>
 			{:else if active === 'wire'}
-				{@render table(['region', 'props sent', 'size'], (r) => [
-					r.props,
-					r.kind === 'lake' ? '0 B' : `${r.props.length * 3} B`
+				{@render table(['island', 'mode', 'fp', 'props'], (r) => [
+					r.kind === 'hole' ? 'server' : r.kind,
+					r.fp || '—',
+					r.props_bytes === null ? '—' : `${Math.round(r.props_bytes * jitter)} B`
 				])}
+				<p class="sum">document seeds: page <b>{kb(1.2)}</b></p>
 			{:else if active === 'record'}
 				<div class="actions">
 					<button
@@ -282,7 +322,7 @@
 						onclick={() => {
 							recording = !recording;
 							if (recording) clicks = [];
-						}}>{recording ? '■ stop' : '● record'}</button
+						}}>{recording ? '■ Stop' : '● Record'}</button
 					>
 					<span class="sum"
 						>{recording
@@ -333,7 +373,9 @@
 		onpointerenter={() => (hovered = r.id)}
 		onpointerleave={() => (hovered = null)}
 	>
-		{#if overlay}<span class="tag">{r.name} · {r.wake}</span>{/if}
+		{#if overlay}<span class="tag"
+				>{r.name} {r.wake}{r.kind === 'island' && awake(r) ? ` · ${kb(r.js)}` : ''}</span
+			>{/if}
 		<span class="fake"></span>
 		{#if r.kind === 'lake'}<span class="fake short"></span><span class="fake"></span>{/if}
 	</button>
@@ -516,6 +558,11 @@
 		margin-left: auto;
 		color: var(--ink-3);
 		font-size: 0.625rem;
+	}
+	.chrome {
+		color: var(--ink-3);
+		font-size: 0.6875rem;
+		white-space: nowrap;
 	}
 	.tabs {
 		display: flex;

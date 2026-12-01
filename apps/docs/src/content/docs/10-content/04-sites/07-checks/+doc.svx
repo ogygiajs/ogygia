@@ -1,5 +1,5 @@
 ---
-title: Catch broken links with checks
+title: Link checking
 summary: Checks run over your pages and report what's wrong before a reader finds it. The built-in links() check fails the build on a link to a page or heading that doesn't exist, and you can add rules of your own.
 related:
   - content/sites/site
@@ -19,7 +19,7 @@ const guides = content({ loader: import.meta.og.loader.folder('../content/docs')
 export const docs = site({ outline: guides, checks: [+++links()+++] });
 ```
 
-## What the link check checks {#links}
+## Link check {#links}
 
 `links()` reads each page's markdown links, which the markdown format collects into `meta.links` along with their text and line, and tests each one against the site's own addresses:
 
@@ -59,7 +59,7 @@ export const docs = site({
 });
 ```
 
-## Where findings show up {#where}
+## Reporting {#where}
 
 Checks run in two places.
 
@@ -79,7 +79,7 @@ test('every link in the docs resolves', async () => {
 
 A finding is plain data: `check` (the check's name), `severity` (`'error'` or `'warn'`), `message`, and when known `slug`, `file` (the page's source file) and `line` (approximate).
 
-## Write your own check {#custom}
+## Custom checks {#custom}
 
 A check is an object with a `name` and one or both of two functions, each returning findings (or a promise of them):
 
@@ -122,7 +122,7 @@ const guides = content({ loader: import.meta.og.loader.folder('../content/docs')
 export const docs = site({ outline: guides, checks: [links(), requireSummary()] });
 ```
 
-## Tell a check from an outline error {#structural}
+## Checks vs outline errors {#structural}
 
 Checks are rules you choose: you turn them on, set their severity, and can allow a dead link for a while during a migration. Some problems aren't a matter of choice, because a site that has them isn't well formed: a page placed nowhere, two pages at one address, a `pick()` that matches nothing. Those are [outline errors](/docs/content/sites/outline#errors). They're always on, and they fail every read of the site, not one page.
 

@@ -1,5 +1,5 @@
 ---
-title: Images in markdown and collections
+title: Markdown images
 summary: 'With @ogygia/content, ![alt](./photo.jpg) in a post renders through <Img>, and a frontmatter line like cover: ./cover.jpg becomes an image descriptor your schema can check, while a JSON collection looks its images up with a glob.'
 related:
   - content/markdown
@@ -18,7 +18,7 @@ cover: ./cover.jpg
 ![The harbor in the evening](./harbor.jpg "Seen from the pier")
 ```
 
-## Turn markdown images on {#setup}
+## Setup {#setup}
 
 List `content({ markdown })` and `image()` together. The image plugin offers the content plugin a markdown step, and the content plugin runs it on every `.md` and `.svx` file. There's nothing else to set up. [Publish content](/docs/content/overview#install) covers the content plugin's own setup (its `svelte.config.js` lines and types).
 
@@ -46,7 +46,7 @@ export default defineConfig({
 });
 ```
 
-## Images in a post's body {#body}
+## Body images {#body}
 
 A local image in markdown, `![alt](./photo.jpg)`, renders through `<Img>`. Its text becomes `alt`, and its title, if it has one, becomes the `<img>`'s `title`.
 
@@ -84,7 +84,7 @@ With `content({ markdown: { overrides } })` and a site's `components.img` ([Swap
 
 A `.md` post with a local image, or one on a listed host, renders a component, so it's compiled as a Svelte component, not kept as static HTML. With [`content({ markdown: { region: true } })`](/docs/content/api/config#markdown), such a post leaves the static path; a post whose images all stay plain `<img>` tags still takes it.
 
-## Give moving images their own preset {#animated}
+## Animated images {#animated}
 
 An animated GIF or WebP in a post usually looks best narrower than a photo. `image({ markdown: { animated } })` names the preset a moving image takes instead of `prose`. Its width and `sizes` reach the `srcset`, so the browser downloads the narrow file, and on a prerendered page the build makes only that preset's files. Still images keep the `prose` preset.
 
@@ -113,7 +113,7 @@ export default defineConfig({
 });
 ```
 
-## Turn markdown images off {#off}
+## Opting out {#off}
 
 `image({ markdown: false })` leaves markdown alone: images stay plain `<img>` tags, frontmatter paths stay strings, and every post can take the static path again. Components still use `<Img>` as usual.
 
@@ -129,7 +129,7 @@ export default defineConfig({
 });
 ```
 
-## Images in frontmatter {#frontmatter}
+## Frontmatter images {#frontmatter}
 
 A frontmatter value that starts with `./` or `../` and ends in an image extension becomes a descriptor at build, wherever it sits: a nested object or a list works too. A missing file fails the build with [`image_not_found`](/e/image_not_found). A URL on a host `image({ remote: { hosts } })` lists (`cover: https://images.example.com/c.jpg`) becomes a descriptor too, fetched at build.
 
@@ -202,7 +202,7 @@ export async function load({ params }) {
 {#if data.body}<Region of={data.body} />{/if}
 ```
 
-## Images a JSON collection names {#json}
+## JSON collections {#json}
 
 Only markdown frontmatter turns a path into a descriptor. A JSON collection (`import.meta.og.loader.json`, a CMS) keeps its strings as they are, so `"cover": "acme.png"` stays a string. Read the folder of images once with a glob beside the collection, and look each one up by its name.
 

@@ -1,5 +1,5 @@
 ---
-title: Build a dashboard
+title: Dashboards
 summary: A recipe for a dashboard built only from ogygia's own pieces, with no store library. The shell stays server HTML, each tile is an island or a server island, one wired class holds the filters every tile reads, and remote functions keep the data fresh.
 related:
   - data-state/state-context
@@ -25,7 +25,7 @@ This page adds no new API. It shows which piece owns which job, and links to the
 
 The sections below build a dashboard from the top down. It uses remote functions and top-level `await` in components, so turn on `kit.experimental.remoteFunctions` and Svelte's `compilerOptions.experimental.async` in `svelte.config.js`, and add [`transport`](/docs/start/install#add-the-transport-hook) to `src/hooks.ts`.
 
-## Share one filter object with every tile {#filters}
+## Shared filters {#filters}
 
 When you change the date range, every tile should follow. Model the filters as one wired class, and put all shared UI state on it, including the segment a click on a chart selects. A typed context hands it to every tile.
 
@@ -79,7 +79,7 @@ Each tile is a separate bundle, but they all hold **one live object**. When the 
 </select>
 ```
 
-## Let each tile fetch its own data {#tile-data}
+## Tile data {#tile-data}
 
 Each tile calls its own query. Derive the call from the shared filters, and the tile fetches again by itself when they change.
 
@@ -159,7 +159,7 @@ Render it inside a tile, such as `Revenue`, so it runs in that island and can re
 {/each}
 ```
 
-## Ship read-only tiles as server islands {#server-tiles}
+## Server tiles {#server-tiles}
 
 Not every tile needs JavaScript. A "recent orders" list nobody interacts with can be a [server island](/docs/regions/server-islands): HTML rendered per request, with no client code. A tile below the fold can wait until it scrolls into view before it costs the server a render.
 
@@ -185,7 +185,7 @@ An interactive tile can hold a big server-rendered SVG chart. Mark the chart's i
 
 On a dashboard visitors arrange, the server knows the layout, so the browser needs no widget registry. A remote returns a `region(…)` for each slot, the page renders `<Region of={…}>` for whatever comes back, and the browser never downloads a widget the visitor didn't place. See [Held regions](/docs/regions/held-regions).
 
-## Stream live numbers {#live}
+## Live data {#live}
 
 For data that ticks, like active users or a status feed, a `query.live` pushes updates. Yield a held region on each tick, and the server renders the update.
 
@@ -213,11 +213,11 @@ export const activeUsers = query.live(v.string(), async function* (range) {
 <Region of={activeUsers(filters.range).current} />
 ```
 
-A region with no schedule morphs in place on each tick, so focus and open popovers stay. An interactive one stays mounted and gets the new props, so a hovered point or an expanded row survives. [Keep held regions fresh](/docs/regions/live-regions#live-regions) covers both.
+A region with no schedule morphs in place on each tick, so focus and open popovers stay. An interactive one stays mounted and gets the new props, so a hovered point or an expanded row survives. [Live regions](/docs/regions/live-regions#live-regions) covers both.
 
 Use `query.live` only for data that changes on its own. Data that changes because the visitor acted is cheaper as a plain query that `$derived` calls again.
 
-## Drill down with real pages {#drill-down}
+## Drill-down {#drill-down}
 
 Dashboards navigate: from the overview to orders to one order. With the [SPA router](/docs/app/spa-router) those are real routes with URLs, a working Back button and `load` functions, not modal state.
 
@@ -225,7 +225,7 @@ Dashboards navigate: from the overview to orders to one order. With the [SPA rou
 - **An expensive tile can come along.** `with { wake: 'load', keep: 'chart' }` moves the live island into the next page instead of mounting it again, so a chart keeps its zoom and its fetched data, and the next page's props are pushed in. See [Client islands](/docs/regions/client-islands#keep).
 - **Half-filled forms come back.** A settings form left mid-edit is filled in again when the visitor returns to it in the same tab. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
 
-## What you don't need to build {#dont-build}
+## Built-in parts {#dont-build}
 
 If you find yourself writing one of these, a piece above already does it:
 

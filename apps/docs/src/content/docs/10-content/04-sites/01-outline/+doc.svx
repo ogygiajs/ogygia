@@ -1,5 +1,5 @@
 ---
-title: Arrange the sidebar with an outline
+title: Sidebar
 summary: The outline decides a site's structure, its sidebar groups, page order and addresses, from your file names or from a list you write. Every page is placed exactly once, and a page left out, picked twice or given a clashing address fails the build by name.
 related:
   - content/sites/site
@@ -19,7 +19,7 @@ const guides = content({ loader: import.meta.og.loader.folder('../content/docs')
 export const docs = site({ outline: guides });
 ```
 
-## Let a folder arrange itself {#convention}
+## Folder convention {#convention}
 
 A collection passed on its own is arranged from its entries' ids and order:
 
@@ -41,7 +41,7 @@ content/docs/
     00-routing/+doc.svx   → /guides/routing, first in "Guides"
 ```
 
-## Arrange it by hand {#spec}
+## Manual outline {#spec}
 
 `outline()` takes a list, and each item in it is one of five things. They nest and mix freely:
 
@@ -97,11 +97,11 @@ A group takes four more options:
 | `badge`     | A label after the group's name in the sidebar.                                                                                                                                                                                           |
 | `collapsed` | Carried into the [tree](/docs/content/sites/site#nav-tree) as `collapsed: true` for a sidebar you draw yourself. The built-in `Sidebar` shows every group open today ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).          |
 
-## Each page is placed once {#placement}
+## Placement {#placement}
 
 Every entry lands in the tree exactly once. The outline reads your list from top to bottom: an item takes the entries it names, a later item that names an entry already placed skips it, and a bare collection takes whatever of it is left. So you can `pick()` a few pages into a "Start here" group and then list the collection to sweep up the rest, without either one showing twice.
 
-## What fails the build {#errors}
+## Build errors {#errors}
 
 When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem. The error carries no message code yet ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)); its text contains `outline could not be built`:
 
@@ -116,7 +116,7 @@ During a prerender this fails the build, and in dev it fails the page you open. 
 
 When a [live source](/docs/content/collections#live) or an edit in dev changes the content and the new content can't be arranged, the site keeps the last tree that worked and logs [`content_outline_weave_failed`](/e/content_outline_weave_failed) with the same list. It tries again at the next change.
 
-## Order a blog by date {#dated}
+## Dated posts {#dated}
 
 A blog orders by date, not by number. Pass `dated()` as the folder loader's convention: a file named `2026-08-13-release.md` sorts by its date, oldest first, and is served at `/release`. A blog folder holds `.md` files rather than `+doc.svx` folders, so the loader also needs `page` (which files are posts) and `meta` (which files label sections). Without `page`, every post fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file). [Folder options](/docs/content/macros/loaders#folder-options) covers `dated()`, `dateOf()` and the rest.
 
@@ -135,7 +135,7 @@ export const posts = content({
 export const blog = site({ outline: posts });
 ```
 
-## Move a page without breaking links {#redirects}
+## Redirects {#redirects}
 
 When a page moves, list its old addresses in its frontmatter under `redirect_from`, as one string or a list. Each old address joins the group's `base` the same way the page's own address does.
 
@@ -166,7 +166,7 @@ export const docs = site({
 });
 ```
 
-## Choose the previous and next pages {#prev-next}
+## Previous and next {#prev-next}
 
 Every page view carries `trail.prev` and `trail.next`: the pages before and after it in the sidebar, read from top to bottom. The [`<Pager>`](/docs/content/sites/shell#the-components) at the bottom of `<Doc>` shows them. Two `site()` options change them:
 
@@ -187,7 +187,7 @@ const guides = content({
 export const docs = site({ outline: guides, prevNext: 'graph', trail: 'group' });
 ```
 
-## Read the outline yourself {#outline-api}
+## Outline API {#outline-api}
 
 `docs.outline` is the built outline. Custom chrome and [custom checks](/docs/content/sites/checks#custom) use it to look up addresses. Each method takes an optional read context, `{}` (the public view) by default: last, except `neighbors`, which takes it third, before `scope` (`'site'` or `'group'`, as [`trail`](#prev-next)):
 

@@ -1,5 +1,5 @@
 ---
-title: Serve versions and languages
+title: Versioning and i18n
 summary: dimensions() runs one site across several versions, languages or both. Each one gets its own sidebar under a URL prefix, a switcher keeps the reader on the same page, and an untranslated page shows the default language instead of a 404.
 related:
   - content/sites/outline
@@ -29,7 +29,7 @@ export const docs = site({
 // /docs/v1/routing  → v1
 ```
 
-## Declare the axes {#axes}
+## Axes {#axes}
 
 `dimensions({ axes, resolve })` takes the axes as an object keyed by name, and a `resolve` function that returns the outline for one coordinate. Each axis takes:
 
@@ -70,7 +70,7 @@ export const docs = site({
 });
 ```
 
-## How a coordinate is written in the URL {#urls}
+## URLs {#urls}
 
 The default value of each axis is left out of the URL. Every other value is a leading segment, in the order the axes are declared. With the two axes above:
 
@@ -85,7 +85,7 @@ The segments must come in declaration order: `/docs/de/v1/routing` reads as Germ
 
 Nothing changes in your routes. The same `[...slug]` catch-all serves every coordinate, and [`docs.load` and `docs.entries`](/docs/content/sites/site#mount) read the coordinate off the slug.
 
-## Fall back to the default language {#fallback}
+## Fallbacks {#fallback}
 
 Missing translations are the usual state of a translated site. On an axis with `fallback: true`, a page that is missing in a value is shown from the default value, at the address that was asked for, instead of a 404. Every page therefore exists at every coordinate of that axis, and the switcher can always link to the same page.
 
@@ -108,7 +108,7 @@ A fallback page is shown, but it isn't part of its coordinate's tree: it doesn't
 <Doc {view} {eyebrow} />
 ```
 
-## Let readers switch {#switcher}
+## Switcher {#switcher}
 
 `docs.switcher(slug, { base? })` returns the picker for the coordinate in `slug`: one entry per axis with its `axis` name (what `<Switcher for>` matches), its `label`, its `current` value and its `options`. Each option has a `value`, an `href`, `current`, and `missing`. The `href` is the same page in that value, or the fallback page when the axis falls back. When the page doesn't exist there at all, the `href` is that coordinate's first page and `missing` is `true`, so a link never dead-ends. On a site without dimensions, `switcher()` returns `null`.
 
@@ -141,7 +141,7 @@ In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current sl
 </DocsShell>
 ```
 
-## Sidebar, prerendering and search across versions {#matrix}
+## Cross-version behavior {#matrix}
 
 Each read decides which coordinate it serves:
 
@@ -153,7 +153,7 @@ Each read decides which coordinate it serves:
 - **Prev and next** stay inside the page's coordinate.
 - **`related` links, the "keep reading" cards and bare prose links** don't. They resolve in the default coordinate, or the first coordinate whose outline holds the collection, so on a fallback page or with a collection shared across coordinates they can take the reader to another version or language ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)).
 
-## Source each version {#sources}
+## Sources {#sources}
 
 `resolve` returns a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value, or a promise of any of them. It's called once per coordinate, the first time that coordinate is read, and the answer is kept. A `resolve` that throws isn't kept, so the next read of that coordinate tries again.
 

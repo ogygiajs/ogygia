@@ -28,7 +28,7 @@ export default defineConfig({
 
 A flag decides from its own rule even without the plugin, but keep it listed in every app that reads flags: it is how the request learns that a flag was read (for stored pages and federation), and it runs a vendor source and the exposure sink once per request.
 
-## A first flag
+## First flag {#a-first-flag}
 
 The second argument is the flag's shape:
 
@@ -58,7 +58,7 @@ import '$lib/flags';
 decide({ source: openfeature(OpenFeature.getClient()), exposure: (events) => analytics.track(events) });
 ```
 
-## With ogygia's regions
+## Regions {#with-ogygias-regions}
 
 A component's schedule rides on its import attribute, so two imports of one file are two different things to test. This experiment asks whether an interactive version of a section is worth its JavaScript:
 
@@ -72,13 +72,13 @@ A component's schedule rides on its import attribute, so two imports of one file
 {#if data.variant === 'bold'}<PricingLive />{:else}<Pricing />{/if}
 ```
 
-## With other packages
+## Integrations {#with-other-packages}
 
 - **[@ogygia/router](/docs/router/overview)** gives every flag the visitor declared once on the table (`routes(table, { visitor })`), picks a page per variant with `hero.pick({ control: Hero, bold: HeroBold })`, and gates a whole route with `when(checkout, page(NewCheckout))`.
 - **[@ogygia/postrender](/docs/postrender/overview)** never stores a page whose render read a flag, so one visitor's variant is never served to everyone. This is one reason to keep the plugin listed.
 - **[@ogygia/federation](/docs/federation/overview)** carries every decision across a mount, so a visitor sees the same variant in each team's part of the page ([One world across teams](/docs/flags/guide#one-world-across-teams)).
 
-## Where to go next
+## Next steps {#where-to-go-next}
 
 - [Flags & experiments](/docs/flags/guide): `pick`, the visitor, vendor values, OpenFeature and OFREP sources, precedence, QA overrides, layers, exposures and the flag manifest.
 - API: [`@ogygia/flags`](/docs/flags/api/flags) and [`@ogygia/flags/openfeature`](/docs/flags/api/openfeature).

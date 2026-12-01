@@ -31,7 +31,7 @@ pnpm dlx ogygia init
 pnpm add -D @ogygia/cli
 ```
 
-## The commands
+## Commands {#the-commands}
 
 | Command                     | What it does                                                                                 | Goes with                                         |
 | --------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------- |
@@ -43,7 +43,7 @@ pnpm add -D @ogygia/cli
 | `ogygia keys <name>`        | Makes an Ed25519 key pair for an app.                                                        | [`@ogygia/federation`](/docs/federation/overview) |
 | `ogygia fragments <origin>` | Writes typed stubs for a peer's widgets, from its catalog.                                   | [`@ogygia/federation`](/docs/federation/overview) |
 
-## With other packages
+## Integrations {#with-other-packages}
 
 The perf commands read the SSR profiler from [`@ogygia/devtools`](/docs/devtools/overview), so the server they measure lists `devtools({ profiler: true })`. A CI job builds, starts the server and runs:
 
@@ -54,6 +54,6 @@ npx ogygia perf --url http://127.0.0.1:4173 --pages /,/pricing \
 
 It exits with 1 when the budget fails, and the markdown file is ready to post as a PR comment ([In CI](/docs/devtools/profiler/recording#in-ci-budgets-and-the-first-bad-commit)). For the same checks inside a test suite, see [`@ogygia/testing`](/docs/testing/overview).
 
-## Where to go next
+## Next steps {#where-to-go-next}
 
 - [Commands](/docs/cli/commands): every command and flag, and the tools of the MCP server.

@@ -1,5 +1,5 @@
 ---
-title: Who owns the DOM
+title: DOM ownership
 summary: Every node inside an island has one owner, so ogygia repairs only what Svelte's hydration reads and leaves a web component's own nodes alone. This page shows where to put a third-party widget inside an island so nothing fights over it.
 related:
   - regions/client-islands
@@ -17,7 +17,7 @@ This matters when you put a third-party widget inside an island, such as a web c
 </div>
 ```
 
-## Know who owns each node {#owners}
+## Owners {#owners}
 
 | Owner               | What it is                                                                                                       | What ogygia does with it                                                          |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ This matters when you put a third-party widget inside an island, such as a web c
 
 You don't mark static markup yourself. The compiler finds `{@html}`, `bind:innerHTML` and custom elements with static children, and stamps them in the server HTML with `data-og-opaque`. How ogygia restores the markup Svelte's walk owns is in [Client islands](/docs/regions/client-islands#when-another-script-edits-a-sleeping-island).
 
-## Place a third-party widget {#placing}
+## Third-party widgets {#placing}
 
 A widget that rewrites its own children has to sit somewhere Svelte never reads. Any of these works:
 
@@ -58,7 +58,7 @@ To render a web component on the server so it paints before its JavaScript loads
 <x-search data-ogygia-keep="search"><form action="/search"><input name="q" /></form></x-search>
 ```
 
-## Fix an ownership conflict {#conflicts}
+## Conflicts {#conflicts}
 
 If a web component changes its children in a place Svelte's hydration **does** read, such as a custom element whose children use `{expressions}` or blocks, both can't win. Svelte binds nodes by position, so ogygia removes the nodes the component added and lets the island hydrate.
 
@@ -76,7 +76,7 @@ It reports the conflict instead of hiding it. In development you get a console w
 <x-rating value={stars}><span>loading</span></x-rating>
 ```
 
-## What data-ogygia-keep means {#keep}
+## data-ogygia-keep {#keep}
 
 On a plain element, `data-ogygia-keep` means **the live DOM owns this subtree**. Before the wake, on a hole answer, on a live update and on a navigation, ogygia matches the element and keeps it exactly as it is. With the SPA router, the same attribute carries layout chrome across navigations; see [Keep layout chrome](/docs/app/spa-router#keep).
 

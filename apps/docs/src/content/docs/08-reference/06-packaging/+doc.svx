@@ -1,5 +1,5 @@
 ---
-title: Ship islands in a package
+title: Packaging
 summary: Publish Svelte components that become islands in someone else's ogygia app. Ship plain components and let the app mark them, or declare ogygia.files in your package.json to ship your own marks, server islands and route tables.
 related:
   - tsdown-plugin-svelte/overview
@@ -22,7 +22,7 @@ The first, from the app's side, is one line:
 <Widget count={3} />
 ```
 
-## Ship components the app marks {#components}
+## App-marked components {#components}
 
 Ship each `.svelte` file as source and export it with the `svelte` condition, the shape [`@sveltejs/package`](https://svelte.dev/docs/kit/packaging) produces. The app's own Svelte compiles it, so `lang="ts"` in your components is fine. If your library builds with tsdown, [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) produces this shape in the same build as your `.ts`, with the TypeScript stripped and a `.svelte.d.ts` beside each component.
 
@@ -65,7 +65,7 @@ The app can mark a named import from your index too. The island imports that one
 
 One `with` covers every name in its braces, so the app puts components with different schedules, and anything that isn't a component, on separate lines ([`region_binding_not_component`](/e/region_binding_not_component)).
 
-## Mark islands inside your package {#ogygia-files}
+## Package-marked islands {#ogygia-files}
 
 The app's build compiles only its own source, so a mark written inside `node_modules` does nothing by default. Declare the files that carry marks under `ogygia.files` in your `package.json`:
 
@@ -154,13 +154,13 @@ export const app = routes({ '/': page(Home), ...widget_table });
 - **`files` that isn't a list of strings**, or a path outside the package, fails the build ([`package_files_not_array`](/e/package_files_not_array), [`package_files_escapes`](/e/package_files_escapes)).
 - **A path that doesn't exist** is skipped with a warning ([`package_files_missing`](/e/package_files_missing)).
 
-## Ship source, with the marks intact {#source}
+## Shipping source {#source}
 
 A declared file reaches the app's build as you ship it, and the app compiles it. So ship `.svelte` files as source, and ship `.ts` or `.js` with every `with { … }` clause still there. The simplest way is to point `exports` and `ogygia.files` at your `src/` files, as the examples above do; the app's Vite compiles TypeScript. If you transpile, check that the output keeps import attributes. A tool that drops them leaves the marks out silently, and since a declared file isn't warned about, the regions are just plain components.
 
 Keep the placement rules of app code in your package too: a content collection stays in a `.server.ts` file, and a server-only module stays server-only.
 
-## If your package imports ogygia {#imports-ogygia}
+## Importing ogygia {#imports-ogygia}
 
 A package that imports `ogygia` itself, for a declared region or for the [context bridge](/docs/data-state/state-context#drop-in) in a shared layout, lists it as a peer dependency. One rule then applies to every build that touches it: **never bundle `ogygia` into a library.** Its import paths resolve to modules that exist only inside the app's Vite build, and its runtime keeps registries that must be one per app. Leave the import as written, the way you leave `$app/*` and `$env/*`. Shipping source, as above, does that already; the rule matters when a build step bundles.
 

@@ -30,7 +30,7 @@ export type App = typeof router.$infer;
 
 The key types everything under it. In the load above, `c.params.slug` is a `string`, and `c.params.id` would be a type error. That holds for loads, actions and handlers, at the top of the table, inside [layouts](/docs/router/pages#layouts) and behind [`when()`](#when).
 
-## Write a pattern {#patterns}
+## Patterns {#patterns}
 
 Patterns use Kit's route grammar, written as a path instead of folders. Every key starts with `/`.
 
@@ -65,7 +65,7 @@ The error says what's wrong and names the key, but has no message code or link y
 
 Kit's param matchers (`[id=integer]`) aren't part of the grammar, and a key with one throws the same way. To accept only numbers, give the page a [`params` schema](/docs/router/types#params): it coerces the param and answers 404 when it doesn't fit. Unlike a matcher, a failed schema doesn't let another route try the path, so two routes that differ only by a matcher in Kit (`/posts/[id=integer]` beside `/posts/[slug]`) need different patterns here. Kit's `(group)` folders aren't part of it either; a [layout](/docs/router/pages#layouts) is what groups routes here.
 
-## Which route wins {#order}
+## Route order {#order}
 
 When several keys match a path, the router picks the one Kit would pick for the same files. Order in the table never matters, so spreading a package's table into yours can't change which route answers.
 
@@ -90,7 +90,7 @@ export const router = routes({
 });
 ```
 
-## Build a link to a route {#href}
+## Links {#href}
 
 `router.href(pattern, params)` fills a pattern with params and puts the table's [`base`](/docs/router/serve#base) in front. The pattern must be a key of the table, and the params are required when the pattern has a required param, so renaming a route or a param turns every stale link into a type error. Values can be strings or numbers.
 
@@ -114,7 +114,7 @@ Values are encoded the way Kit's `resolve()` writes them. A rest value keeps its
 - a rest value with an empty piece (a leading, trailing or doubled `/`), which could build `//host`;
 - a param that fills its segment empty anywhere but the last segment.
 
-## Turn a route on or off per request {#when}
+## Conditional routes {#when}
 
 Wrap any entry in `when(gate, entry)` and it exists only for requests the gate allows. The gate is any `(c) => boolean`. A boolean [flag](/docs/flags/guide) is one, so a staged rollout of a page, a beta route or an endpoint kill switch is one wrapper. It works on pages, endpoints and a federation [`mount()`](/docs/federation/guide).
 
@@ -141,7 +141,7 @@ The gate runs after the route matches and before any load. A flag used as a gate
 
 [`router.entries()`](/docs/router/serve#prerender) still lists a gated page for prerendering, whatever the gate would say ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-## Match a path yourself {#match}
+## Matching {#match}
 
 `compile(pattern)` turns one pattern into its regular expression and param list, and throws on a malformed one, as `routes()` does. `match_path(compiled, pathname)` tries a list of compiled patterns in the order you give it and returns the first `{ pattern, params }` that matches, or `null`. Sort the list yourself: unlike a table, `match_path` doesn't apply Kit's order.
 

@@ -1,5 +1,5 @@
 ---
-title: Choose which pages are stored
+title: Route config
 summary: By default every page that can be stored is stored, and a route opts out with Kit's own config page option. Turn the default off and only the routes and layouts that opt in are stored.
 related:
   - postrender/what-gets-stored
@@ -13,7 +13,7 @@ Postrender reads one key, `postrender`, from Kit's `config` page option, the sam
 
 That check alone doesn't protect a page that changes with who is signed in. Opt every such page out, as the next section shows.
 
-## Opt out pages that depend on the visitor {#opt-out}
+## Opting out {#opt-out}
 
 Set `postrender: false` in the route's `config`. The route renders on every request, and postrender doesn't watch it or set any of its headers.
 
@@ -48,7 +48,7 @@ export const config = { postrender: false };
 export const config = { postrender: true };
 ```
 
-## Store only the routes you pick {#opt-in}
+## Opting in {#opt-in}
 
 To make storing opt-in, pass `default: false`. Then nothing is stored unless a page, or a layout above it, sets `postrender: true`. This suits an app where most pages are personal and only a marketing section or a docs tree is the same for everyone, and it's the safer start for an app with sign-in, since a page you forget is never stored.
 
@@ -74,7 +74,7 @@ export const config = { postrender: false };
 
 The whole `(marketing)` group may be stored, except `/preview`, which renders on every request.
 
-## Store pages requested with cookies {#with-credentials}
+## Requests with cookies {#with-credentials}
 
 The third value, `'with-credentials'`, is the same as `true` but also stores a render made for a request that carries a cookie or an `authorization` header. Without it, such a request is served a stored copy when there is one, but its own render is never stored. Use it on a route whose pages are the same with or without those headers, on a site that sets an analytics cookie on every visitor, say. [Requests with cookies](/docs/postrender/what-gets-stored#credentials) explains why the default is careful here.
 
@@ -82,13 +82,13 @@ The third value, `'with-credentials'`, is the same as `true` but also stores a r
 export const config = { postrender: 'with-credentials' };
 ```
 
-## Set it on a route table {#router}
+## Route tables {#router}
 
 A table from [`@ogygia/router`](/docs/router/overview) takes the same key in its own `config`, on `routes()`, `layout()` and `page()`, and merges it the same way: the table, then each layout, then the page. [Set page options with config](/docs/router/pages#config) shows it.
 
 A router page is normally sent with `cache-control: no-store`. On the request whose render may be stored, the router leaves that header off, and postrender sets it instead: `public, s-maxage` when the page is stored, `private, no-store` when it isn't. A request with a cookie for a page not stored yet keeps the router's `no-store`. Hits never reach the router.
 
-## Write a value the build can read {#literal}
+## Literal values {#literal}
 
 The build reads `config` from the file, so write the value itself: `true`, `false` or `'with-credentials'`. A variable, a call or any other expression fails the build with [`kit_config_not_literal`](/e/kit_config_not_literal).
 

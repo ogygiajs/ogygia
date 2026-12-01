@@ -1,5 +1,5 @@
 ---
-title: Add search
+title: Search
 summary: The site indexes every page section by section, so a hit lands on the right heading. Ship the index as a static file and search on the visitor's device, or query it on the server, with a page that still searches when JavaScript is off.
 related:
   - content/sites/shell
@@ -18,13 +18,13 @@ export const prerender = true;
 export const GET = docs.emit.search();
 ```
 
-## Ship the index to the browser {#static}
+## Static index {#static}
 
 `docs.emit.search()` is a GET handler that answers with the index. Mount it at `search.json` under the site's mount prefix and prerender it, as in the route above.
 
 That's all `DocsShell` needs: its search box loads `{base}/search.json` the first time someone shows intent to search. The engine is [Orama](https://orama.com), which comes with `@ogygia/content`, so there's nothing else to install.
 
-## Place the search box {#palette}
+## Search palette {#palette}
 
 `<Search>` is the search box `DocsShell` and `BlogShell` show, and you can place it anywhere as an island: `import { Search } from '@ogygia/content' with { wake: 'idle' }`. It comes in two halves so a visitor who never searches pays almost nothing:
 
@@ -52,7 +52,7 @@ That's all `DocsShell` needs: its search box loads `{base}/search.json` the firs
 </header>
 ```
 
-## Query on the server instead {#server}
+## Server search {#server}
 
 The `search` remote from [`remotes()`](/docs/content/sites/remotes) runs `docs.search` on the server for each query. Hand it to the search box as `query`, and the palette asks the server instead of starting a worker; the index never ships.
 
@@ -97,7 +97,7 @@ export const { meta, page, search } = remotes(docs, { base: '/docs' });
 
 The phone bottom bar's search still uses the worker, so it needs `search.json` too: keep the index mounted, or pass your own [`bar`](/docs/content/sites/shell#regions).
 
-## Search without JavaScript {#no-js}
+## No-JS search {#no-js}
 
 The trigger is a real link to `{base}/search`, so a page without JavaScript (or before the palette loads) can still search. `<SearchPage>` is that page: a GET form that sends the term as `q`, and the hits rendered on the server with a count, or a "no results" line. Its props are `q`, `hits`, `title` (default `'Search'`), `placeholder` and `action` (default: the current URL).
 
@@ -126,7 +126,7 @@ export const load = async ({ url }) => {
 
 On a site with no server at all, prerender the page without a load (`<SearchPage />` on its own). It's then only a form: it gives the trigger somewhere to go, and with JavaScript the palette takes over. The [Playground ↗](/playground) does this.
 
-## What gets indexed {#index}
+## Indexing {#index}
 
 `docs.emit.search()` and `docs.search` build the same documents:
 
@@ -140,7 +140,7 @@ The index covers what the public sees: pages hidden by the collection's `filter`
 
 The server builds its index on the first query and keeps it. When the content changes (a [live source](/docs/content/collections#live), an edit in dev), the next query builds it again; a build that fails isn't kept.
 
-## How hits are ranked {#ranking}
+## Ranking {#ranking}
 
 The default engine matches with a typo tolerance of one letter and weighs a match in the page title three times and in a heading twice as much as one in the text. It then reorders the hits. A hit moves up when its page title holds the whole query (more) or every word of it (less), and when its heading holds every word. The page's opening text gets one more lift when the title holds the query, so it usually comes before its own sections, and searching for a page's name usually finds that page first.
 
@@ -156,7 +156,7 @@ Each hit is plain data:
 | `excerpt` | About 150 characters around the first match, HTML-escaped, with `<mark>` around each matched word. Render it with `{@html}`. |
 | `score`   | The rank, highest first.                                                                                                     |
 
-## Build your own search UI {#client}
+## Custom UI {#client}
 
 `SearchClient` is the worker the palette uses, for a search UI of your own. It's browser-only, so create it in an island. `new SearchClient({ base?, endpoint?, limit? })` starts the worker and fetches the index. `client.query(q)` answers with hits (an empty term answers `[]`), `client.ready` resolves once the index is built and rejects with the reason when it can't be, and `client.destroy()` stops the worker.
 
@@ -195,7 +195,7 @@ Every query settles. A failed download, a crashed worker or `destroy()` rejects 
 {/each}
 ```
 
-## Use another engine {#engine}
+## Other engines {#engine}
 
 `site({ search: { engine } })` replaces Orama for `docs.search`, the search remote and the search page: a hosted service, another library, a test double. An engine is two functions. `init()`, optional, runs before each index build (once per `in` scope, and again after content changes), so make it cheap to call twice: load once and keep it. `build(sections)` takes the section documents (`id`, `slug`, `anchor`, `title`, `section`, `heading`, `text`) and returns an index whose `query(q, { limit, base })` answers with hits.
 
@@ -233,7 +233,7 @@ const naive: SearchEngine = {
 export const docs = site({ outline: guides, search: { engine: naive } });
 ```
 
-## When search fails {#errors}
+## Error handling {#errors}
 
 - **The index can't be fetched**: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and status. Mount `emit.search()` at `{base}/search.json`, or point `endpoint` at it.
 - **The palette can't load its index**: it logs [`content_search_unavailable`](/e/content_search_unavailable) and shows the reason in place of results. It doesn't try again until the page is reloaded, even after a brief network failure ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)).

@@ -1,5 +1,5 @@
 ---
-title: Dark images, art direction and less motion
+title: Art direction
 summary: One image can have other sets of files picked by a media query, called twins. A dark version follows the visitor's theme, a different crop shows on small screens, and a GIF shows a still frame to visitors who ask for less motion, all with no JavaScript.
 related:
   - content/images/show
@@ -21,7 +21,7 @@ ogygia calls that other set a **twin**. Each twin becomes a `<source media>` row
 <Img of={chart} width={720} alt="Visits per month" />
 ```
 
-## The order the rows go in {#order}
+## Row order {#order}
 
 The browser takes the first `<source>` whose media matches, so the order of the rows is the whole rule. They always go in this order:
 
@@ -45,7 +45,7 @@ An art twin that crops a source with a dark file comes first as the dark file at
 </picture>
 ```
 
-## Show a dark version {#dark}
+## Dark mode {#dark}
 
 Pass the dark file to the macro as `dark`, a path relative to the calling file like the image's own. It's a source of its own, read at build. Its placeholder is painted only with [`image({ theme })`](#theme): without it, the `<img>` paints the light file's placeholder, so a visitor in dark mode sees a light blur until the dark file arrives ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Pass `placeholder: false` to a dark-twinned source if that flash matters.
 
@@ -86,7 +86,7 @@ export default defineConfig({
 });
 ```
 
-## Show another crop or file on small screens {#art}
+## Small screens {#art}
 
 Art direction is a page decision, so it lives on presets and props. An art twin is a `Twin`: a `media` condition plus either another crop of the same source (`aspect`, `position`, `width`) or another source (`of`). Another source keeps its own shape unless the twin says an `aspect`.
 
@@ -148,7 +148,7 @@ export const hero = import.meta.og.image('./images/hero.jpg', {
 });
 ```
 
-## Show a still to visitors who ask for less motion {#motion}
+## Reduced motion {#motion}
 
 A moving image gets a still twin by itself: its first frame, in the image's formats (AVIF and WebP by default), shown at `(prefers-reduced-motion: reduce)`. A visitor whose system asks for less motion sees the still, with no script. The still's file name has `-s` after its size.
 
@@ -174,7 +174,7 @@ The moving image itself is offered as animated WebP only, whatever the formats s
 <Img {of} preset={of.animated ? 'motion' : 'prose'} {alt} />
 ```
 
-## Preload and warm images with twins {#with}
+## Preloading {#with}
 
 - **`priority`** writes one preload per row set, each with the media it's shown at plus the negation of every row before it, so each visitor preloads only the file the picture will pick.
 - **`warm`** makes every twin's files too ([Make a live page's files at build](/docs/content/images/files#warm)).

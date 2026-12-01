@@ -1,5 +1,5 @@
 ---
-title: Read the event stream
+title: Event stream
 summary: The dock is one reader of the events ogygia's runtime and server send as they work. Read the same stream from a test through window.__ogygia_devtools, add your own sink to forward it, save it as a trace, and look up every event and its fields.
 related:
   - devtools/dock/overview
@@ -7,7 +7,7 @@ related:
   - reference/api
 ---
 
-Everything the dock shows comes from one stream of events. As ogygia works, its runtime sends an event at each step: an island connects, its wake is scheduled, it fires, hydration starts and ends, a hole's HTML arrives, a navigation decides what to keep. The server adds its own for the same page: each region it rendered, the data it wrote, the capabilities it signed. Each event is plain JSON, keyed on the region's fingerprint, so one region's server render and its wake in the browser line up.
+Everything the dock shows comes from one stream of events. As ogygia works, its runtime sends an event at each step: an island connects, its wake is scheduled, it fires, hydration starts and ends, a hole's HTML arrives, a navigation decides what to keep. The server adds its own for the same page: each region it rendered, the data it wrote, the capabilities it signed. Each event is plain JSON, and an island's events carry its fingerprint, so its server render and its wake in the browser line up.
 
 You can read that stream yourself, from a test or from code on the page, to forward island failures to your logging during a QA run or attach a trace to a bug report. The test below finds the cart's region by an element inside it, waits for that region's hydrate event, and checks it came only once.
 
@@ -38,7 +38,7 @@ test('the cart island hydrates once', async ({ page }) => {
 });
 ```
 
-## Know where the stream exists {#where}
+## Availability {#where}
 
 The stream is compiled in wherever the dock is: `devtools()` with `dock` left on. With `dock: false`, or without the plugin, every event call folds out of the build and none of the functions below receive anything.
 
@@ -47,7 +47,7 @@ The stream is compiled in wherever the dock is: `devtools()` with `dock` left on
 
 The server's events arrive inside the page as a `<script type="application/ogygia-devtools">` that `ogygia.handle()` writes. The runtime reads it as it boots and folds those events into the same stream, so an app without `ogygia.handle()` has browser events only.
 
-## Read it from a test {#window}
+## Window hook {#window}
 
 The runtime publishes the stream on `window.__ogygia_devtools`, so a test runner or another tool can read it without importing anything:
 
@@ -61,7 +61,7 @@ The runtime publishes the stream on `window.__ogygia_devtools`, so a test runner
 
 The example at the top of the page reads it with Playwright. To wait for an event instead of polling, subscribe with `on` inside `page.evaluate` and resolve a promise from it. For most checks, [@ogygia/testing](/docs/testing/overview) is the simpler route: it reads the same measurements and turns them into assertions.
 
-## Add your own sink {#sink}
+## Sinks {#sink}
 
 A sink is a function that receives each event as it's sent. Register one from code that runs in the page, such as an island that wakes on load. The functions come from `@ogygia/devtools`, which passes them through unchanged from ogygia's core. The same functions and types are exported from `ogygia/events`, so app code that shouldn't depend on `@ogygia/devtools` can import from there instead; the examples below would work with either.
 
@@ -108,7 +108,7 @@ Then mark it as a [client island](/docs/regions/client-islands) that wakes on lo
 - **`DEVTOOLS`** is `true` where the stream is compiled in. Checking it lets the rest of your sink fold out of builds without the plugin.
 - A sink that throws doesn't stop the others or the page. Its error goes to the page's error handler (`reportError`), so your error monitoring sees it.
 
-## Save and load a trace {#trace}
+## Traces {#trace}
 
 `to_trace()` wraps the buffer as a portable trace: `{ kind: 'ogygia-devtools-trace', version, events }`. The `kind` and `version` let a reader check what it holds before it trusts the events. The dock's **trace** button copies the same object.
 
@@ -128,7 +128,7 @@ export function load_trace(text: string): number {
 }
 ```
 
-## Tune the stream {#configure}
+## Configuration {#configure}
 
 The buffer keeps the newest 4,096 events. `configure()` changes that and more, at runtime:
 
@@ -138,7 +138,7 @@ The buffer keeps the newest 4,096 events. `configure()` changes that and more, a
 
 `clear()` empties the buffer.
 
-## Use a ready-made sink {#ready-made}
+## Built-in sinks {#ready-made}
 
 Three sinks come with the package:
 
@@ -152,7 +152,7 @@ import { install_console_sink } from '@ogygia/devtools';
 export const stop_logging = install_console_sink((e) => e.domain === 'runtime' && e.name.startsWith('wake.'));
 ```
 
-## Read an event {#envelope}
+## Event envelope {#envelope}
 
 Every event carries a `domain` and a dotted `name`, its own fields, and four fields the stream stamps on it:
 
@@ -163,16 +163,16 @@ Every event carries a `domain` and a dotted `name`, its own fields, and four fie
 | `realm` | `client` or `server`.                                                                                                                               |
 | `v`     | The schema version, `1`.                                                                                                                            |
 
-Events carry sizes, never the data itself: `propsBytes`, not the props. A region's `fp` is its fingerprint, the `data-og-fp` on its `<ogygia-region>`, and `entry` is its island module's URL. TypeScript knows each event's fields from its `name`, so checking `event.name` narrows the type.
+Events carry sizes, never the data itself: `propsBytes`, not the props. An island's `fp` is its fingerprint, the `data-og-fp` on its `<ogygia-region>`, and `entry` is its module's URL. Holes and lakes are sent with an empty `fp` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)); match them by `entry`. TypeScript knows each event's fields from its `name`, so checking `event.name` narrows the type.
 
-## Look up an event {#events}
+## Event reference {#events}
 
 **Server**, sent while a page renders:
 
 | Name                       | Sent when                                                | Fields                                                                            |
 | -------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | `server.region.rendered`   | A region rendered on the server.                         | `fp`, `mode` (`island`, `server`, `lake`), `entry`, `propsBytes`                  |
-| `server.capability.minted` | A server island got its signed id.                       | `id`, `ttl` (seconds)                                                             |
+| `server.capability.minted` | A server island's capability was signed.                 | `id` (the hole's entry), `ttl` (seconds)                                          |
 | `server.delta.skip`        | The server skipped a region the browser has.             | `fp`                                                                              |
 | `server.seed.injected`     | The page data or query cache was written in.             | `kind` (`page`, `remote`), `bytes`                                                |
 | `server.postrender`        | [postrender](/docs/postrender/overview) acted on a page. | `op` (`hit`, `join`, `stored`, `skip`, `invalidate`, …), `url`, `reason`, `bytes` |

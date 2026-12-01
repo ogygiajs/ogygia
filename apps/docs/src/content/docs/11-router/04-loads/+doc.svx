@@ -1,5 +1,5 @@
 ---
-title: Load page data
+title: Loading data
 summary: A load is a function of the request that returns a page's data. The loads of a page and its layouts run at the same time and merge outermost first, a shared load() runs once per request however often it's awaited, and a table-wide load guards every route.
 related:
   - router/pages
@@ -29,7 +29,7 @@ export type App = typeof router.$infer;
 
 Written in the table, a load needs no type annotation: the route's key types `c.params`, and what it returns becomes the page's `data` type in [`App`](/docs/router/types#app). A load runs on the server only, so it can read a database or a secret.
 
-## Write a load outside the table {#outside}
+## Loads outside the table {#outside}
 
 To keep a long load in its own file, check it with `satisfies Load<'/pattern'>`. That types `c.params` from the pattern and keeps the load's own return type, which `App` reads.
 
@@ -58,7 +58,7 @@ export const router = routes({
 
 A load checked against one pattern doesn't fit a key with other params: `postLoad` on `/docs/[id]` is a type error. A load built outside a table without a pattern gets loose params (`Record<string, string | undefined>`) and fits any key.
 
-## How the data merges {#cascade}
+## Data merging {#cascade}
 
 A page's `data` is the merge of every load on its branch: the [table-wide load](#table-load), then each layout's load from the outermost in, then the page's own. Later loads win on a key they share. A load that returns nothing, or something that isn't an object, adds nothing.
 
@@ -86,7 +86,7 @@ export const router = routes(
 // App['/dashboard']['data'] is { user, team, stats }
 ```
 
-## Share a load without a waterfall {#share}
+## Shared loads {#share}
 
 The loads on a branch all start at once, as in Kit, so a page with three loads waits for the slowest, not the sum. When one load needs another's result, wrap the shared one in `load()` and await it. A `load()` value runs **once per request**: the layout's own run and every `await` of it share one result. That's Kit's `await parent()`, without waiting on the whole parent.
 
@@ -117,7 +117,7 @@ A failure is shared too: if `session` throws, every `await session(c)` in that r
 
 `load(fn)` used in a page's `load` slot takes the page's params, like a bare function. Outside a table, `load('/pattern', fn)` types `c.params` from the pattern.
 
-## Guard every route with a table-wide load {#table-load}
+## Table-wide loads {#table-load}
 
 `routes(table, { load })` runs one load before every route the table matches, pages and endpoints alike. It's Kit's root `+layout.server.ts` load without a component: the place for a sign-in check when there's no shared layout to hang it on. It runs first, once the route has matched and any [`when()`](/docs/router/routes#when) gate has passed, and the branch's own loads start after it ends. A path the table doesn't match never runs it.
 
@@ -164,7 +164,7 @@ export const router = routes(
 
 An endpoint doesn't get the table-wide load's data. Hand it over through `c.state`, the per-request scratch object, as the guard above does with `c.state.user`, or make the guard a shared `load()` and await it in the handler.
 
-## Answer from a load {#response}
+## Responses from loads {#response}
 
 A load can return a `Response` instead of data. The response is sent as it is, and nothing renders. Use it for a load that sometimes has to answer with a file or a redirect it builds itself. In `App`, the `Response` arm is dropped from `data`, so the component sees only the data arm.
 
@@ -188,7 +188,7 @@ export const router = routes({
 });
 ```
 
-## When loads run {#when-loads-run}
+## Load timing {#when-loads-run}
 
 - On every `GET` and `HEAD` of the page.
 - After an action, on a `POST`: the action runs first, then every load, so the page renders with fresh data and the action's `form`.
@@ -196,7 +196,7 @@ export const router = routes({
 
 The page's and layouts' loads never run for a `params` or `search` schema miss, which answers before they start. The table-wide load has already run by then: it runs before the page checks its schemas.
 
-## Refresh the data {#refresh}
+## Invalidation {#refresh}
 
 There's no `depends()`. On a router page, `invalidate(url)` and `invalidateAll()` from `$app/navigation` both fetch the page again, which runs every load on its branch, and islands that read `page` update. A [remote `form()`](/docs/data-state/remote-functions#forms) does the same after a successful submit. See [Refresh the page's data](/docs/app/spa-router#invalidate).
 

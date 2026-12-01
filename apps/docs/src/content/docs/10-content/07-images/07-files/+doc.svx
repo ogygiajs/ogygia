@@ -1,5 +1,5 @@
 ---
-title: How image files are made and kept
+title: Image files
 summary: On a live server and in dev, each image file is a signed URL the image endpoint makes on the first request and keeps; on a prerendered page, the build makes it as a static file named by what it holds. This page covers those URLs, warm, the caches, the headers and the limits.
 related:
   - content/images/overview
@@ -13,20 +13,20 @@ ogygia gets there by naming each file after a **recipe**: the source's id, the w
 
 What changes is who makes the file and what URL names it:
 
-| Where the page renders                          | Who makes each file                                                                                                                                                                                                                     | URL                                                                           |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| dev                                             | the dev server, on the first ask                                                                                                                                                                                                        | signed, under `/__ogygia__/i/`                                                |
-| a live server                                   | the image endpoint, on the first ask                                                                                                                                                                                                    | signed, under `/__ogygia__/i/`                                                |
-| a live server, a warmed preset                  | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                            |
-| a prerender                                     | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                            |
-| a live server with `cloudflare()` or `vercel()` | the platform's CDN, for what its links can name; the endpoint for the rest (every file with `cloudflare({ links: false })`); `vercel()` alone has no endpoint, so the rest fails with [`image_encoder_cannot`](/e/image_encoder_cannot) | the platform's link, or signed ([Deploy images](/docs/content/images/deploy)) |
+| Where the page renders                          | Who makes each file                                                                                                                                                                                                                     | URL                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| dev                                             | the dev server, on the first ask                                                                                                                                                                                                        | signed, under `/__ogygia__/i/`                                             |
+| a live server                                   | the image endpoint, on the first ask                                                                                                                                                                                                    | signed, under `/__ogygia__/i/`                                             |
+| a live server, a warmed preset                  | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                         |
+| a prerender                                     | the build                                                                                                                                                                                                                               | static, under `_app/immutable/og/`                                         |
+| a live server with `cloudflare()` or `vercel()` | the platform's CDN, for what its links can name; the endpoint for the rest (every file with `cloudflare({ links: false })`); `vercel()` alone has no endpoint, so the rest fails with [`image_encoder_cannot`](/e/image_encoder_cannot) | the platform's link, or signed ([Deployment](/docs/content/images/deploy)) |
 
 ```txt
 <base>/__ogygia__/i/<signature>/<id>-<w>x<h>[-q<quality>][-p<position>][-s][-o<ops>]/<original path>.<ext>
 <assets or base>/_app/immutable/og/<id>-<w>x<h>[-q<quality>][-p<position>][-s][-o<ops>].<ext>
 ```
 
-## Serve files from signed URLs {#endpoint}
+## Signed URLs {#endpoint}
 
 On a live server and in dev, each file URL is a recipe the server signed with the app's key: the same key that signs ogygia's regions, `handle({ secret })` or `OGYGIA_SECRET` ([`OGYGIA_SECRET`](/docs/reference/api#ogygiavite-ogygia-secret)). Nobody can ask the endpoint for a size no page asked for. A changed or unsigned URL is refused with a `403` that says why (`x-ogygia-deny: sig`) and names the fingerprint of the key it checked with (`x-ogygia-key`), and the page keeps the placeholder.
 
@@ -69,7 +69,7 @@ To keep the first visitors from waiting, [warm](#warm) the presets your server-r
 
 A file that can't be made answers `500` with [`image_settle_failed`](/e/image_settle_failed), and the page keeps its placeholder. A server that can't load its encoder answers `500` with [`image_no_encoder`](/e/image_no_encoder). Every answer that refuses (`403`, `404`, `405`, `500`, `503`) is sent with `cache-control: no-store`, so no cache keeps it.
 
-## Files the build makes {#built}
+## Build output {#built}
 
 The files of a prerendered page, and of a [warmed preset](#warm), are made by the build and written as static files under Kit's `_app/immutable/og/`, at `paths.assets` when you set it and `paths.base` otherwise. Every adapter and static host serves that folder as files kept forever.
 
@@ -94,7 +94,7 @@ So use each URL as `<Img>` or `getImage()` gives it, or make it absolute with `n
 
 Under `vite build --watch` on SvelteKit 3, a rebuild prerenders straight from Kit's watcher, after every plugin hook, so its pages can only name files a build already made. A page that names a new one stops the rebuild with [`image_watch_rebuild`](/e/image_watch_rebuild): run `vite build` again, or `warm` the image. [Build bookkeeping messages](/docs/content/images/options#build-notes) lists the rest of the watch-mode messages.
 
-## Make a live page's files at build with `warm` {#warm}
+## Warming with `warm` {#warm}
 
 A prerendered page needs nothing more: the build makes every file it shows. A page rendered on a live server asks on its first visit, and that visitor waits while the files are made. `warm` makes a preset's files at build instead.
 
@@ -110,7 +110,7 @@ export const hero = import.meta.og.image('./images/hero.jpg', { +++warm: 'cover'
 export const team = import.meta.og.image('./images/team.jpg', { +++warm: ['cover', 'thumb']+++ });
 ```
 
-## Cache headers on each adapter {#headers}
+## Cache headers {#headers}
 
 ogygia writes no header file. Each adapter already sends Kit's `_app/immutable/` files with a header that keeps them forever, and the build's files sit there. What each one sends (the last column matters when a page asks for a file the server doesn't have, as when a deploy is half rolled out):
 

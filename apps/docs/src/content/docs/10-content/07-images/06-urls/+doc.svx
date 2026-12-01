@@ -1,5 +1,5 @@
 ---
-title: Absolute image URLs for share tags and feeds
+title: Absolute URLs
 summary: An og:image tag or an RSS feed needs an absolute URL in a format every reader shows. Make the URL that <Img> or getImage() gives you absolute against the page's URL, set Kit's prerender origin, and ask for JPEG or PNG.
 related:
   - content/images/cards
@@ -26,7 +26,7 @@ related:
 </svelte:head>
 ```
 
-## Make a URL absolute {#absolute}
+## Usage {#absolute}
 
 Make the URL absolute against the page's URL with `new URL(src, page.url)`. That works on a live page and on a prerendered one alike, with one setting.
 
@@ -43,7 +43,7 @@ export default {
 };
 ```
 
-## Use a format link previews show {#share-format}
+## Share formats {#share-format}
 
 Link previews show PNG and JPEG; most show no AVIF or WebP. A [share card's](/docs/content/images/cards) `src` is already a PNG. For anything else, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. Use `['jpeg']` for a photo and `['png']` for an image with transparency: JPEG has no alpha, so transparent areas take whatever color the hidden pixels hold, usually black. An animated image is always animated WebP, whatever `formats` says, so pick a still image for a share tag.
 
@@ -64,7 +64,7 @@ export default defineConfig({
 });
 ```
 
-## Put images in an RSS feed {#feed}
+## RSS feeds {#feed}
 
 A feed is a prerendered `+server.ts`. Awaiting a post's `body` renders it, and its `html` is the post as HTML. Make its image URLs absolute against the request's URL, and give each item its cover as an enclosure. On a live server the same code names the signed URLs at the request's origin.
 

@@ -1,5 +1,5 @@
 ---
-title: What ogygia is
+title: Introduction
 summary: ogygia adds islands to SvelteKit, so a page ships as server HTML without Kit's client and only the components you mark load JavaScript. This page explains the idea and maps every feature to its page.
 related:
   - start/quickstart
@@ -30,7 +30,7 @@ The heading ships no JavaScript. `Cart` renders on the server like any component
   <Counter start={10} label="A live island" note="Everything else on this page is static HTML." />
 </div>
 
-## When ogygia fits
+## Use cases {#when-ogygia-fits}
 
 ogygia fits pages that are mostly content with small interactive parts: marketing pages, docs, blogs, storefronts, dashboards built from tiles. If a page is one large interactive application, a normal Kit page with `csr = true` is the simpler tool.
 
@@ -42,7 +42,7 @@ What you keep:
 - **SvelteKit.** Server loads, form actions and remote functions work as usual, and islands read `page.data`.
 - **Server HTML first.** Every region starts as HTML from the server. [What every region promises](/docs/regions/overview#what-every-region-promises) says how each kind does it.
 
-## How a page works
+## How it works {#how-a-page-works}
 
 A normal Kit page starts the Kit client, which hydrates the whole tree. With `csr = false`, Kit sends no client at all, and the page is only HTML.
 
@@ -68,7 +68,7 @@ export const csr = false;
 {@render children()}
 ```
 
-## The kinds of region
+## Region kinds {#the-kinds-of-region}
 
 Every marked import becomes a **region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. You pick the rule with import attributes, or with `region()` for a held region. There are four kinds:
 
@@ -93,7 +93,7 @@ Children and [snippets](/docs/regions/snippets) passed into an island cross as r
 <Chart />
 ```
 
-## Everything ogygia can do
+## Features {#everything-ogygia-can-do}
 
 The docs have one section per package. The switcher at the top of the sidebar moves between them. This section covers `ogygia`, the package every app installs.
 
@@ -103,10 +103,10 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - [Server islands](/docs/regions/server-islands): holes filled from a signed endpoint, with fallbacks, caching, `requestEvent()` and `keepFallback()`.
 - [Lakes](/docs/regions/lakes): static HTML inside an island, and site chrome that stays static on `csr = true` pages.
 - [Held regions](/docs/regions/held-regions): `region()` and `<Region>`, for search results, feeds and server-driven UI.
-- [Keep held regions fresh](/docs/regions/live-regions): live regions over `query.live`, repaints from a command's answer, and a header that refreshes.
+- [Live regions](/docs/regions/live-regions): live regions over `query.live`, repaints from a command's answer, and a header that refreshes.
 - [Snippets](/docs/regions/snippets): children and snippets passed into an island, and `region.snippet()`.
 - [Timing and nesting](/docs/regions/timing-nesting): every schedule, the click replay, how downloads are queued, and the rule for regions inside regions.
-- [Who owns the DOM](/docs/regions/dom-ownership): where a web component or a third-party widget can sit inside an island.
+- [DOM ownership](/docs/regions/dom-ownership): where a web component or a third-party widget can sit inside an island.
 
 **The app** (`ogygia`):
 
@@ -120,7 +120,7 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - [Remote functions](/docs/data-state/remote-functions): Kit's `query`, `command` and `form` inside islands.
 - [State and context](/docs/data-state/state-context): one live object shared by many islands, context that reaches into islands, and state that survives navigation.
 - [Page data](/docs/data-state/page-data): `page.data` inside islands, and streamed promises.
-- [The boundary](/docs/data-state/boundary): what crosses into an island, and `import.meta.og.$` for functions.
+- [Serialization](/docs/data-state/boundary): what crosses into an island, and `import.meta.og.$` for functions.
 
 **Build-time macros** (`ogygia`):
 
@@ -144,7 +144,7 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - [API and config](/docs/reference/api): every export, import attribute and `ogygia()` option.
 - [Glossary](/docs/reference/glossary), [Performance](/docs/reference/performance) and [Packaging](/docs/reference/packaging) (shipping islands in an npm package).
 
-## Where to start
+## Next steps {#where-to-start}
 
 Read these in order. Each builds on the one before.
 

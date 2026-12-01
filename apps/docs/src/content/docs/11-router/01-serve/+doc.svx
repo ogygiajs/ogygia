@@ -1,5 +1,5 @@
 ---
-title: Serve a table from SvelteKit
+title: Serving
 summary: A route table answers from your server hooks, ahead of Kit's own routes, or from a catch-all route under a prefix. Options on routes() set the prefix, the trailing-slash policy, the error page, a guard, the visitor and the plugins' config, and entries() lists the pages to prerender.
 related:
   - router/overview
@@ -19,7 +19,7 @@ import { router } from '$lib/router';
 export const handle = sequence(ogygia.handle(), +++router.handle+++);
 ```
 
-## Serve from the server hook {#handle}
+## Server hook {#handle}
 
 `router.handle` is a Kit `handle`. For each request, the table answers if it matches the path; if it doesn't, the request goes on to `resolve`, so Kit's routes and endpoints answer as usual.
 
@@ -27,7 +27,7 @@ The hook runs before Kit renders its route, so **the table wins** over a Kit rou
 
 A key that matches everything, like `/[...rest]` with no [`base`](#base), also matches Kit's own requests that pass through the hook, such as the `/_app/remote/…` calls of [remote functions](/docs/data-state/remote-functions), and answers them in Kit's place. Give a catch-all key a `base`, or use narrower keys.
 
-## Serve from a catch-all route {#catch-all}
+## Catch-all route {#catch-all}
 
 To give the table one subtree, add a Kit catch-all `+server.ts` there and pass each request to `router.fetch(request, event)`. It returns the table's `Response`, or `null` when the table doesn't answer. Export the handler as `GET` and as Kit's `fallback`, so posts to [actions](/docs/router/forms) and every endpoint verb reach the table too.
 
@@ -62,7 +62,7 @@ Under a `base`, the table answers every path inside it, matched or not; see [An 
 
 `router.fetch()` takes any `Request` and doesn't need Kit: the package's own tests call it directly. Without the event, `c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress` and `c.event` are `undefined`, and `c.fetch` is the global `fetch`. [`c.setHeaders()`](/docs/router/context#headers) still works.
 
-## What differs between the two {#modes}
+## Differences {#modes}
 
 Both ways run the same table and render the same pages. Two things differ, because in the hook the router answers without Kit's `resolve()`, and Kit only finishes a response it builds through `resolve()`:
 
@@ -101,7 +101,7 @@ The redirect keeps the query string and always stays on your site. The root, `/`
 
 The policy runs before matching, for every path under `base` and every method, so it covers endpoints too. With `'always'`, a `POST` to `/api/posts` gets a 308 to `/api/posts/`, a file-like key such as `/report/[id].json` redirects to `/report/7.json/`, and every call of the [typed client](/docs/router/endpoints#client), which builds paths with no trailing slash, costs a redirect.
 
-## Prerender a table's pages {#prerender}
+## Prerendering {#prerender}
 
 `router.entries()` lists the paths of the table's pages for a prerender crawl, each as `{ path }` with `base` in front:
 
@@ -147,7 +147,7 @@ export const entries: EntryGenerator = async () =>
   (await router.entries()).map(({ path }) => ({ +++path: path.slice('/app/'.length)+++ }));
 ```
 
-## Kit's routes and the table together {#kit-routes}
+## Kit routes {#kit-routes}
 
 One app can have both. Kit's file routes keep working for every path the table doesn't answer, and you can move routes from one to the other one at a time.
 

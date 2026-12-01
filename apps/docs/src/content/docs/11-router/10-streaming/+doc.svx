@@ -1,5 +1,5 @@
 ---
-title: Stream a page
+title: Streaming
 summary: A router page can send its fast part at once and the slow part later, on the same response. Write the page as an async generator, or return a promise of a region from a load and place it with <Region of>.
 related:
   - regions/held-regions
@@ -25,7 +25,7 @@ export const router = routes({
 });
 ```
 
-## Write a streamed page {#generator}
+## Streamed pages {#generator}
 
 Pass an async generator function to `page()` where the component would go. It gets `c`, the [request context](/docs/router/context), and `data`, the merged data of the branch's loads, so it can take `load` and the other `page()` options like any page. Its output renders inside the page's layouts. The table can't type a generator's arguments for you, so annotate them: `Ctx<Params<'/pattern'>>` for `c`, and the shape your loads return for `data`.
 
@@ -75,7 +75,7 @@ Mark the import of a component you yield: `with { region: 'raw' }`, or a `wake` 
 - **The visitor leaving ends the generator.** The router calls its `return()`, so a `finally` in it runs. A cleanup that throws is logged as [`request_cleanup_failed`](/e/request_cleanup_failed).
 - **Compressing proxies.** A streamed response carries `cache-control: no-transform`, added to any `cache-control` the page set. A proxy or CDN that compresses a response buffers it first, which turns the stream into one late paint; `no-transform` asks it to pass the bytes through. If your CDN compresses anyway, exempt these routes from compression or accept buffered delivery.
 
-## Stream a slow part from a load {#late-regions}
+## Late regions {#late-regions}
 
 A load can return a promise of a region instead of waiting for it. Place it with `<Region of={data.part}>` and give the `Region` a `placeholder` snippet. The page goes out with the placeholder in place. When the promise settles, the region is baked and sent down the same response, and swaps in. This works on any router page answering a `GET`, streamed or not, and needs no generator.
 

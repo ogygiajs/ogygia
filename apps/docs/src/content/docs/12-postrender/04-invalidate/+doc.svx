@@ -1,5 +1,5 @@
 ---
-title: Clear stored pages
+title: Invalidation
 summary: Clear one page with invalidate(path), a whole section with invalidateWhere({ prefix }), or every page that read a document with invalidate(source, args). A post on a page, a deploy and the TTL clear pages on their own.
 related:
   - postrender/stores
@@ -25,7 +25,7 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-## Clear one page {#url}
+## By URL {#url}
 
 `postrender.invalidate(path)` clears the page stored under `path`. Pass the path exactly as the page is keyed ([One copy per path](/docs/postrender/what-gets-stored#key)):
 
@@ -47,7 +47,7 @@ export async function clearBoth(path: string): Promise<void> {
 }
 ```
 
-## Clear a section {#prefix}
+## By prefix {#prefix}
 
 `postrender.invalidateWhere({ prefix })` clears every page under a path: a locale, a section, or everything in the store with `'/'`.
 
@@ -69,7 +69,7 @@ export const POST: RequestHandler = async ({ request }) => {
 };
 ```
 
-## Clear every page that read a document {#sources}
+## By data source {#sources}
 
 Some content shows up on many pages: a promo banner, a pricing table, the site's footer links. Listing every path that shows it is brittle. Instead, declare the function that loads it as a **data source** with `import.meta.og.source()`, and clear by the function and its arguments.
 
@@ -138,7 +138,7 @@ export const getProduct = import.meta.og.source(
 - **The store needs `evictByTag`.** Every built-in store has it. A custom store without it logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing, while paths and prefixes still work ([Write a store adapter](/docs/postrender/adapters#store)).
 - **Only renders that may be stored note receipts.** A call from a server island's render or a remote function isn't counted, and doesn't need to be: those aren't stored.
 
-## A post on a page clears it {#posts}
+## Form posts {#posts}
 
 A request to a page's URL that isn't a `GET` and succeeds (a status under 400) clears that page from the store, as Kit's form actions rerun a page's loads. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway.
 
@@ -163,7 +163,7 @@ export const actions: Actions = {
 };
 ```
 
-## A deploy clears the old build {#deploy}
+## Deploys {#deploy}
 
 Every stored page records the build that stored it, Kit's `version.name`, and is served only to that build. For any other build it's a miss, and the new build renders and stores its own copy. So a new release never serves the old release's HTML, whose hashed asset files may be gone, even while old instances of a rolling deploy are still storing pages.
 
@@ -171,7 +171,7 @@ On the first request after a server starts with a new build that may use the sto
 
 You don't write anything for this. To clear everything by hand, call `postrender.invalidateWhere({ prefix: '/' })`.
 
-## The TTL backstop {#ttl}
+## TTL {#ttl}
 
 A stored page is cleared after `ttl` seconds, whatever happens. Set it with `postrender({ ttl })`. The default is 86400, one day. A value is rounded down to whole seconds and held between 1 and 86400, so no page is stored for more than a day.
 
@@ -189,13 +189,13 @@ export default defineConfig({
 });
 ```
 
-## A clear while the page renders {#while-rendering}
+## Clears during a render {#while-rendering}
 
 A page can be rendering when you clear it: the render may have read the content from before the publish. Postrender doesn't store that render. It's sent to the visitor who asked for it, with `private, no-store`, and the requests that were waiting for it are let go to render the page again, together, once. That render is stored.
 
 A clear by path or prefix stops the renders of the pages it names. A clear by source stops every render in progress, since a render's receipts aren't all known until it ends.
 
-## Where to call it {#where}
+## Call sites {#where}
 
 Call the functions from server code in the app's own server: a `+server.ts` endpoint, a form action, a remote `command`, a scheduled job inside the server. They reach the store and edges the app's `postrender.handle()` was given.
 

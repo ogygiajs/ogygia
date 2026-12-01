@@ -1,5 +1,5 @@
 ---
-title: Build a block registry from a folder
+title: Block registry
 summary: import.meta.og.regions('./blocks/*.svelte') imports every component a glob matches as a static held region and returns them keyed by file name. One line replaces a hand-written import per block, and it can't fall out of step with the folder.
 related:
   - content/blocks
@@ -26,11 +26,11 @@ export const registry = import.meta.og.regions('./blocks/*.svelte');
 
 `regions` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Keys are the file name, as written {#keys}
+## Keys {#keys}
 
 `Hero.svelte` becomes `Hero`, and `hero-banner.svelte` becomes `hero-banner`. Nothing is recased, because the key has to equal the `type` string in your content exactly, and you control both. Files in sub-folders (`'./blocks/**/*.svelte'`) are keyed by their name alone, so two files with one name in different folders fail the build with [`content_regions_key_collision`](/e/content_regions_key_collision), naming both.
 
-## Each block is a static held region {#raw}
+## Held regions {#raw}
 
 Every match is imported `with { region: 'raw' }`: it renders as server HTML, ships no JavaScript, and its stylesheet loads only on pages that use it. Islands nested inside a block still wake. [Held regions](/docs/regions/held-regions#marks) explains the mark.
 
@@ -45,7 +45,7 @@ export const registry = {
 };
 ```
 
-## Keep the registry in a script module {#rules}
+## Rules {#rules}
 
 - **The glob is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./blocks/' + x`) with [`call_arg_in_expression`](/e/call_arg_in_expression).
 - **A glob that matches nothing gives `{}`.** That's no error, so a typo in the path drops every block. The only sign is a dev-only [`content_block_unregistered`](/e/content_block_unregistered) warning for each block the page can't find.

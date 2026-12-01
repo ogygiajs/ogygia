@@ -1,5 +1,5 @@
 ---
-title: Images from other hosts and a CMS
+title: Remote images
 summary: An image on another host works like a local file once you list its host. A URL you know at build is fetched into the build cache; a URL a CMS gives you at request time is remoteImage(), fetched by the image endpoint on the first ask and kept for remote.maxAge.
 related:
   - content/images/show
@@ -31,7 +31,7 @@ There are two kinds of remote image, and they differ in when the URL is known:
 | at build                      | `import.meta.og.image('https://…')`   | the build, into its cache, asked again each build | forever, named by its bytes                                                                                                                                                          |
 | only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first ask, or the build | `remote.maxAge` (default one day) at the image endpoint, or the CDN's own rules with `cloudflare()` links or `vercel()`; a prerendered page writes the file once, named by its bytes |
 
-## List the hosts you take images from {#hosts}
+## Allowed hosts {#hosts}
 
 `image({ remote: { hosts } })` is the list, and every other host is refused. An entry is a host name, with a port when it isn't the default:
 
@@ -80,7 +80,7 @@ The build and the image endpoint fetch the same way:
 - **The answer** must be a `200` (or a `304` that keeps the build's copy), uncompressed (no `content-encoding` but `identity`), with an image `content-type`, and bytes that really are a PNG, JPEG, WebP, AVIF, GIF or TIFF. Anything else is refused, a `206` or a gzipped image included.
 - **Private addresses.** A host an entry names itself (`'cms.intranet.example'`, `'http://127.0.0.1:4100'`) is trusted wherever it points, so an intranet's server or a test server works. A host taken only by a `*.` entry is a name someone below the listed one chose, so it's fetched from only when every address it resolves to is public: never a loopback, private, link-local (a cloud's metadata address), shared or reserved one. The check runs on the address the connection is made to, so a name can't answer a public address first and a private one after. To fetch from a private host, list it by name.
 
-## Use an image from another host at build {#build}
+## Build-time images {#build}
 
 Give the macro a URL on a listed host. The build fetches it once into its cache, and from there it's a file like any other: its id is the hash of its bytes, its original ships as one of the app's assets, it gets a placeholder, `warm` works, and a prerendered page's files are made by the build. Every option a local file takes works on it, and a local `dark` or `art` file can go with it.
 
@@ -111,7 +111,7 @@ node_modules/.ogygia/image/remote/
   3f9a…c1.json    its URL, etag and last-modified
 ```
 
-## Use an image a CMS gives you at request time: `remoteImage()` {#request}
+## `remoteImage()` {#request}
 
 A CMS page learns its images when it's asked for. `remoteImage(url, options)` makes a descriptor of one in a server load, with no build step:
 

@@ -26,7 +26,7 @@ pnpm add -D @ogygia/testing @playwright/test
 
 The app under test lists `testing()` from `@ogygia/testing/vite`, and `devtools({ profiler: true })` from [`@ogygia/devtools`](/docs/devtools/overview) when you use `profile()`. That is the dev server, or a preview build with them listed.
 
-## A first test
+## First test {#a-first-test}
 
 ogygia does not import Playwright itself, so you hand it your own `test` and `expect`:
 
@@ -50,7 +50,7 @@ test('checkout stays fast', async ({ page, ogygia }) => {
 });
 ```
 
-## With other packages
+## Integrations {#with-other-packages}
 
 **[@ogygia/devtools](/docs/devtools/overview)** measures the same things in the dock, and its profiler is what `profile()` reads. List `testing()` for the app under test in the same mode switch you already use, add the profiler when you use `profile()`, and give the fixture the profiler's key on a build:
 
@@ -75,7 +75,7 @@ export default defineConfig({
 
 **[@ogygia/cli](/docs/cli/overview)** covers the same ground without a test suite: `npx ogygia perf` judges a list of pages against a budget file in CI.
 
-## Where to go next
+## Next steps {#where-to-go-next}
 
 - [Testing](/docs/testing/guide): Playwright in depth, the server side of a recording, profiles in CI, every matcher and budget line, other runners and drivers.
 - API: [`@ogygia/testing`](/docs/testing/api/testing).

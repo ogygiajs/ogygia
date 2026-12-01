@@ -1,5 +1,5 @@
 ---
-title: Share state and context across islands
+title: State and context
 summary: Each island is its own root, so state doesn't flow between islands by itself. Share module state for app-wide values, hand one live object to several islands with a wired class, reach a whole subtree with context, and keep state alive across navigations.
 related:
   - data-state/boundary
@@ -17,7 +17,7 @@ On a `csr = false` page each island hydrates as its own root. Svelte's component
 | A value many islands in a subtree read (user, theme, cart) | [Context](#context).                                          |
 | State that survives moving to the next page                | A [named codec](#continuity-surviving-navigation), or `keep`. |
 
-Functions, stores and the full list of what crosses are on [What crosses into an island](/docs/data-state/boundary).
+Functions, stores and the full list of what crosses are on [Serialization](/docs/data-state/boundary).
 
 In the example, a layout sets a theme with `setContext` from `ogygia` instead of Svelte's, and any island on the page reads it with `getContext`. With Svelte's own `setContext`, the island would read `undefined`.
 
@@ -42,7 +42,7 @@ In the example, a layout sets a theme with `setContext` from `ogygia` instead of
 <span>Theme: {theme}</span>
 ```
 
-## Share module state {#module-state}
+## Module state {#module-state}
 
 A module with `$state` at its top level is one instance in the browser, shared by every island that imports it, because the page loads that module once. This needs no setup.
 
@@ -71,7 +71,7 @@ export const cart = $state({ items: [] as string[] });
 <button onclick={() => cart.items.push(sku)}>Add</button>
 ```
 
-## Share one live object {#sharing-state}
+## Shared objects {#sharing-state}
 
 A plain object crosses into an island as a copy, which is fine for data. A class instance, such as a cart with methods or a store the server filled, doesn't survive a copy: its prototype and methods are lost. A class opts in by saying how it travels, with the [`wire` macro](/docs/macros/wire):
 
@@ -133,7 +133,7 @@ The codec only copies data. The object stays live because the server gives each 
 
 The browser remembers rebuilt instances, but the **server never does**. Every request, and every server island render, decodes fresh, so one visitor's state never renders into another visitor's HTML. Create the instance per request, in the page or in `load`, like any other prop. The `encode` result travels with the props, so the server HTML and the first paint in the browser agree.
 
-## Reach a subtree with context {#context}
+## Context {#context}
 
 A prop is right when one object goes to two known islands. When a value has to reach many islands spread over the page, such as the signed-in user, a theme or a cart that a header badge and a product button both read, threading it through props is noise. Context gives it once, above them.
 
@@ -251,7 +251,7 @@ When Kit hydrates the whole page, islands are plain components in one tree, so t
 - A **server island** (`render: 'deferred'`) renders alone on its endpoint, so it never sees the page's providers. Put the reader in a `wake` island nested inside it.
 - A **provider has to sit above the readers**: `<Provide>` above them in the page, or a drop-in `setContext` anywhere on the page (the page root).
 
-## Keep state across navigations {#continuity-surviving-navigation}
+## Persistence across navigations {#continuity-surviving-navigation}
 
 By default state lasts as long as the page: the next page makes a fresh instance. Give a wired class's codec an `id`, and its instance lasts for the **session** instead: the same live object follows the visitor from page to page in the tab.
 

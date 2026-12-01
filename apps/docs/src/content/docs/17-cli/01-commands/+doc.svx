@@ -9,7 +9,7 @@ related:
 
 The `ogygia` command wires ogygia into a SvelteKit app, scaffolds a docs site, mints federation keys, turns a widget catalog into types, measures pages under the profiler in CI, and gives an AI agent ogygia's compiler over MCP. This page lists every command and flag.
 
-## Running it
+## Usage {#running-it}
 
 You run every command through `npx`, or your package manager's equivalent:
 

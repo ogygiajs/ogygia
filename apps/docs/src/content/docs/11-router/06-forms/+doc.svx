@@ -52,7 +52,7 @@ The component reads what the action returned from its `form` prop. It's `undefin
 </form>
 ```
 
-## What happens on a post {#post}
+## Post lifecycle {#post}
 
 1. The browser posts the form. The [SPA router](/docs/app/spa-router) doesn't take form posts, so it's a normal page load.
 2. The router picks the action (see [Named actions](#named)) and runs it.
@@ -63,9 +63,9 @@ A [late region](/docs/router/streaming#after-post) on that page doesn't stream a
 
 The browser shows that rendered page at the form's URL. Reloading it posts again, so when an action has changed something, finish with `redirect(303, …)` and let the browser `GET` the next page.
 
-An island can read the same result from `page.form` in `$app/state`, with no prop. See [Page data in islands](/docs/data-state/page-data).
+An island can read the same result from `page.form` in `$app/state`, with no prop. See [Page data](/docs/data-state/page-data).
 
-## What an action can return {#returns}
+## Return values {#returns}
 
 | The action                    | The answer                                                                                            |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ export const router = routes({
 <form method="POST" action="?/logout"><button>Sign out</button></form>
 ```
 
-## Type the form prop {#types}
+## Types {#types}
 
 `App['/path']['form']` is built from what the actions return. It's the union of every action's return type, with each `fail(status, data)` unwrapped to its `data`, plus `null`. A page with no actions has `form: null`. An action that only redirects adds nothing, since `redirect()` never returns.
 
@@ -148,7 +148,7 @@ export const savePost = (async (c) => {
 
 There's no schema for form data: an action reads `FormData` itself, as in Kit. For typed, validated input, use a [remote `form()` or `command()`](/docs/data-state/remote-functions).
 
-## Submit without a page load {#enhance}
+## Progressive enhancement {#enhance}
 
 `use:enhance` from `$app/forms` doesn't work on router pages. It posts with `fetch` and expects Kit's JSON action result, but the router answers every post with the whole rendered page, and Kit's client, which `enhance` hands the result to, isn't on the page.
 
@@ -156,6 +156,6 @@ To submit without leaving the page, put the form in an [island](/docs/regions/cl
 
 Fields the visitor typed into islands come back when they return to the page, with no setup. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
 
-## Cross-site posts {#csrf}
+## CSRF {#csrf}
 
 Served from Kit, through `router.handle` or a catch-all route, a post goes through Kit's own origin check first. In production, a cross-site form post is refused with a 403 before the action runs, unless the origin is in Kit's `csrf.trustedOrigins`.

@@ -28,7 +28,7 @@ In a plugin package, list it as a peer dependency, so the app's own copy (brough
 The plugin API is public so that you can read how the packages work, but it is first-party only for now, and its shape can change in any release.
 :::
 
-## A first plugin
+## First plugin {#a-first-plugin}
 
 A plugin is a Vite plugin made with `definePlugin`, and the server half it names runs inside the app's `ogygia.handle()`. Its `name` is the package name, and it must resolve from the app:
 
@@ -64,12 +64,12 @@ plugins: [ogygia(), poweredBy(), sveltekit()]
 
 A server half can be run in a unit test without a server, through `startPlugin` from `@ogygia/core/plugin/testing`.
 
-## With ogygia's regions
+## Regions {#with-ogygias-regions}
 
 A plugin can mint regions on the server. `region`, `htmlRegion` and `deferredRegion` from `@ogygia/core/plugin` are the same values an app renders with `<Region>`, which is how [federation](/docs/federation/overview) turns another app's page into a region on yours. Shared hooks (`app.notify.invalidate(tags)`) and request facts (`reads`, `storable`) are how packages cooperate: a flag read lands in `reads`, and [postrender](/docs/postrender/overview) and the hole render cache read it before they keep a render.
 
-## Where to go next
+## Next steps {#where-to-go-next}
 
-- [Writing a plugin](/docs/core/plugins): `definePlugin`, the build context, the server and browser halves, the contexts and the request facts.
+- [Plugins](/docs/core/plugins): `definePlugin`, the build context, the server and browser halves, the contexts and the request facts.
 - API: [`@ogygia/core/plugin`](/docs/core/api/plugin), [`/plugin/client`](/docs/core/api/plugin-client), [`/plugin/css`](/docs/core/api/plugin-css), [`/plugin/utils`](/docs/core/api/plugin-utils), [`/plugin/testing`](/docs/core/api/plugin-testing).
 - [Packaging](/docs/reference/packaging): shipping marked components and route tables in an npm package.

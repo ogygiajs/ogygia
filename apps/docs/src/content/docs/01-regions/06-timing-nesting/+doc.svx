@@ -19,7 +19,7 @@ Every region depends on two things: **when** it wakes, and **what happens** when
 <Reviews />
 ```
 
-## Pick a schedule {#schedules}
+## Schedules {#schedules}
 
 `wake` and `fetch` share one set of timing words, so you learn them once. `wake` is when an island's JavaScript runs. `fetch` is when a [server island](/docs/regions/server-islands)'s HTML arrives.
 
@@ -66,7 +66,7 @@ Each of the four demos below is a real island with that schedule. The media-quer
 <Panel />
 ```
 
-## Ship nothing until it's used: interaction {#interaction}
+## Interaction wake {#interaction}
 
 `wake: 'interaction'` is the laziest schedule. The island ships no JavaScript until someone uses it. A press, a key or focus inside it wakes it, and the interaction that woke it isn't lost:
 
@@ -103,13 +103,13 @@ Use it to render a real link instead of calling `window.open`. Keep gesture-gate
 {/if}
 ```
 
-## Clicks before an island is live {#early-clicks}
+## Early clicks {#early-clicks}
 
 The click replay isn't only for `interaction`. A `load`, `idle`, `visible` or media-query island is server HTML with no handlers until it wakes. A press on it before then wakes it at once, and the click is replayed when it's live. A Ctrl, Cmd, Shift or middle click on a link opens it the way the browser normally would.
 
 While an island is starting, its click goes to the island and nothing else. ogygia holds it from the page's own click listeners too (a `document` listener that closes a menu on an outside click, click analytics), so no listener sees it twice. They hear it once, as the replay, when the island is live. So a page listener hears an early click late, and untrusted. Only a listener that runs before ogygia's hears the original press: one on `window` in the capture phase, or one on `document` in the capture phase added before ogygia started. If the island fails to wake, ogygia gives the click back to the server markup.
 
-## Start visible islands sooner {#visible}
+## Visible margins {#visible}
 
 `visible` uses an `IntersectionObserver`, by default with no margin: the island wakes as it enters the viewport. A margin starts it earlier, so it's ready by the time it's on screen.
 
@@ -139,7 +139,7 @@ export default defineConfig({
 <Chart />
 ```
 
-## How the code downloads {#downloads}
+## Downloads {#downloads}
 
 The schedule decides when an island's code downloads, not only when it runs. None of this needs configuration:
 
@@ -163,7 +163,7 @@ In the examples, the hero image is marked `fetchpriority="high"`, once on an `<i
 </svelte:head>
 ```
 
-## Where props and styles go {#props-css}
+## Props and styles {#props-css}
 
 **Props come after the content.** Each island's serialized props sit at the end of the body, in one `<script type="application/ogygia-props">` per distinct island, never in the middle of the content. The page seed (`page.data` for islands that read it) comes last, and only when an island on the page reads it. A `load` hole's request starts in the head instead, because it fetches content, not code. When the response has a Content Security Policy that would block that small inline script, ogygia adds its hash to the policy.
 
@@ -171,7 +171,7 @@ In the examples, the hero image is marked `fetchpriority="high"`, once on an `<i
 
 **Each island's CSS is linked only when it renders.** On a `csr = false` page, the server links a stylesheet for each island that actually rendered, and nothing for the rest. A marked import the page never places, or the other blocks of a registry, cost no stylesheet and no download hint. Kit's own links cover the page's and layouts' styles. Kit's `inlineStyleThreshold` applies to island styles too: a sheet under the threshold ships as a `<style>` in the head instead of a blocking `<link>`, so many small island sheets cost no requests before the first paint.
 
-## Nest regions inside each other {#nesting}
+## Nesting {#nesting}
 
 To find out what a nested region does, walk up the tree: **the closest marked parent decides**.
 

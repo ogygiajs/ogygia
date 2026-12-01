@@ -23,7 +23,7 @@ export default defineConfig({
 });
 ```
 
-## Turn it off, or turn off parts of it {#config}
+## Configuration {#config}
 
 All router settings live in one place, the `router` option of `ogygia()`:
 
@@ -61,7 +61,7 @@ A page can skip the transition with a meta tag in its head. The router reads it 
 </svelte:head>
 ```
 
-## Which clicks the router takes {#links}
+## Links {#links}
 
 The router takes a click on an `<a href>` when all of these are true:
 
@@ -87,7 +87,7 @@ The router fetches the next page first, and gives the navigation back to the bro
 - the next page comes from another build (a deploy happened while the tab was open), so its islands run on their own build's code;
 - the fetch failed, or the swap threw.
 
-## Prefetch the next page {#link-prefetch}
+## Prefetching {#link-prefetch}
 
 The router follows Kit's preload grammar, so your `data-sveltekit-preload-data` and `data-sveltekit-preload-code` attributes work unchanged. For each attribute, the nearest element that carries it decides, and when both apply, the more eager value wins. Unlike Kit, `preload-code` also fetches the whole page, since a page's code arrives with the page:
 
@@ -119,7 +119,7 @@ In the example, the sidebar's links prefetch as they scroll into view, and the l
 {@render children()}
 ```
 
-## Navigate from code {#navigate-from-code}
+## Programmatic navigation {#navigate-from-code}
 
 An island can navigate, refresh or listen to navigations with the functions from `ogygia/app`. They have the same names and shapes as Kit's `$app/navigation`, and `$app/navigation` imported inside an island reaches the same functions. On a `csr = true` page each call goes to Kit's real client instead, so a component shared between both kinds of page works on both.
 
@@ -159,13 +159,13 @@ In the example, a search island sends the visitor to the results page, replacing
 />
 ```
 
-## Refresh the page's data without navigating {#invalidate}
+## Invalidation {#invalidate}
 
 `invalidateAll()` is a **soft refresh**, not a navigation. It fetches the current page again, merges its `<head>`, and updates `page.data` and the remote-function data seeded into the page. There's no body swap, no view transition, no island remount, and `beforeNavigate` and `afterNavigate` don't fire. Islands keep their state and read the new `page.data`.
 
 A remote `form()` calls it on its own after a successful submit, unless the submit calls `.updates(…)` or the form's handler refreshes queries on the server (see [Submit forms](/docs/data-state/remote-functions#forms)). A query an island holds isn't refreshed by it: call `.refresh()` on the query, as [Remote functions](/docs/data-state/remote-functions#refresh) shows.
 
-## What a navigation does {#swap}
+## Page swaps {#swap}
 
 On each navigation the router:
 
@@ -178,13 +178,13 @@ Back and Forward fetch the page again, since the router keeps no copy of an old 
 
 When a region on the page sits inside a web component's shadow root, the router can't match elements there, so it replaces the whole body instead of updating it in place. Islands then mount again.
 
-## Fetch every hole in one request {#single-flight}
+## Single-flight holes {#single-flight}
 
 When the next page has [server islands](/docs/regions/server-islands), the router reads them from the page it fetched and asks for all the holes that fetch at `load` in one batch request, up to 32 per request, instead of one request each. This needs no attribute.
 
 The answer streams back out of order: each hole's HTML arrives as soon as that hole has rendered, so a fast one lands before a slow one whatever their order on the page. A [command that returns a region](/docs/regions/live-regions#repaint-after-command) uses the same single-response path, so one round trip both changes the data and repaints.
 
-## Skip re-rendering what didn't change {#server-delta}
+## Server delta {#server-delta}
 
 By default the server renders the whole next page on every navigation. With `serverDelta` on, the browser tells the server which islands it already holds, and the server renders only the ones whose inputs changed:
 
@@ -204,7 +204,7 @@ It's off by default. When it's off, the header is never sent and the server alwa
 
 Don't turn it on in an app that uses [postrender](/docs/postrender/what-gets-stored#requests) yet: the partial render is stored as the page, and full page loads then get the skipped islands empty ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)).
 
-## Tell a prefetch from a visit {#nav-purpose}
+## Navigation purpose {#nav-purpose}
 
 Not every page fetch is a visit. A **prefetch** happens before the visitor decided to go anywhere, and **Back** or **Forward** fetches a page they've already seen. A server that does something when it renders a page, like counting a view, writing "last seen" or showing a one-time banner, shouldn't do it for those.
 
@@ -231,15 +231,15 @@ export async function load({ params, request }) {
 }
 ```
 
-## Follow server redirects {#redirects}
+## Redirects {#redirects}
 
 A `redirect()` in a server load works across a client navigation. The router follows it, shows the page it landed on, and writes that address to the address bar. The redirect doesn't get a history entry of its own, so Back skips it, as on a full page load. A redirect to another origin becomes a full browser navigation.
 
-## Keep layout chrome across pages {#keep}
+## Persistent layout {#keep}
 
 Put `data-ogygia-keep="name"` on an element, and the router carries it across navigations as it is: its DOM moves into the next page instead of being rebuilt, so island state, scroll position and playing media all continue. The next page has to have an element with the same name, and it should, since both pages render the same layout. This is how the sidebar on this site keeps its scroll position.
 
-The attribute also tells ogygia that the live DOM owns the subtree. [Who owns the DOM](/docs/regions/dom-ownership#keep) explains what that means. To keep a single island instead of a whole subtree, mark its import `with { keep: 'name' }` (see [Client islands](/docs/regions/client-islands#keep)).
+The attribute also tells ogygia that the live DOM owns the subtree. [DOM ownership](/docs/regions/dom-ownership#keep) explains what that means. To keep a single island instead of a whole subtree, mark its import `with { keep: 'name' }` (see [Client islands](/docs/regions/client-islands#keep)).
 
 ```svelte title=src/routes/+layout.svelte
 <script>
@@ -253,7 +253,7 @@ The attribute also tells ogygia that the live DOM owns the subtree. [Who owns th
 <main>{@render children()}</main>
 ```
 
-## Run code on every navigation {#lifecycle}
+## Lifecycle events {#lifecycle}
 
 A swap doesn't run `<script>` tags from the next page, in its `<head>` or its body, which is how the browser treats inserted scripts. Code that should run on every page view needs a hook. The router fires three plain events on `document`:
 
@@ -286,7 +286,7 @@ A full page load tells a screen reader that the page changed and puts keyboard f
 
 The exception is a control inside kept chrome (`data-ogygia-keep`) that has focus. It keeps it, so a search box in a kept header doesn't lose focus mid-typing.
 
-## Let the browser prerender the next page {#speculate}
+## Speculation rules {#speculate}
 
 With `router: false`, the browser owns navigation, and the server handle adds one [Speculation Rules](https://developer.mozilla.org/en-US/docs/Web/API/Speculation_Rules_API) script to every page. A browser that can prerender prerenders likely next pages, with moderate eagerness (roughly, when the pointer rests on a link): it runs the page's JavaScript, wakes its islands and fills its server islands in a hidden tab, and the click shows the page at once. A browser that can only prefetch prefetches. A browser without support ignores the script. There's nothing to configure and no client JavaScript. A page that has its own `<script type="speculationrules">` gets none from ogygia.
 

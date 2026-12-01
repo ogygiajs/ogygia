@@ -9,7 +9,7 @@ related:
 
 You can capture a profile in two ways. The usual one is on the dashboard at `/__profiler`, where you type a path and profile it; the other is a request header that you can send from anywhere.
 
-## Profile a page
+## Page profiles {#profile-a-page}
 
 Type a path, and the profiler renders that page several times in a row and profiles only those renders. This is the way in when you know **which page** is slow, which is almost always the case.
 
@@ -21,7 +21,7 @@ Before the measured renders it does one warm-up render without a profile, so the
 
 The page renders through your real server, which means everything it depends on (a session, cookies, a `load`) runs exactly as it does in production.
 
-## Profile a single request
+## Single requests {#profile-a-single-request}
 
 Send a request with the header `x-profile: <secret>` and you get a profile of exactly that request. The report URL comes back in the `x-profile-report` response header.
 
@@ -31,7 +31,7 @@ curl -sD - 'https://example.com/slow/page' -H 'x-profile: your-secret' | grep x-
 
 Because this starts a fresh CPU profile for the one request, the profiler's start-up cost is added to that request's latency. That makes it the right tool for catching one specific slow request, and the wrong one for steady measurement.
 
-## For agents and scripts
+## JSON reports {#for-agents-and-scripts}
 
 Every report is also available as curated JSON. This is the analyzed result rather than the raw V8 profile: self and total time per component, network attribution, memory, GC, and the same findings the human report shows.
 
@@ -57,7 +57,7 @@ Profiling a page is a `POST`, because it changes the profiler's state (it holds 
 }
 ```
 
-## Read a report in code {#report-in-code}
+## Reports in code {#report-in-code}
 
 `@ogygia/devtools/report` reads a saved report outside the profiler, in Node. It's what `ogygia mcp` loads from your app to open a downloaded report, and you can use it in your own tooling, such as a CI step that checks an exported report:
 
@@ -101,7 +101,7 @@ Then open **`/__profiler/view`** anywhere, whether on your production route or o
 
 If you would rather not carry files around, give the profiler a [shared store](#shared-report-storage). Every instance then writes its reports to the same database, and any instance can show them. On such a host, also set [`onDemand: true`](#options), so that a cold start does not pay for the profiler until someone opens it.
 
-## In production
+## Production {#in-production}
 
 In production the UI stays off and answers 404 until you set a secret of at least 16 bytes (a shorter one keeps the UI off, and the server says why when it starts):
 
@@ -113,7 +113,7 @@ Then open the dashboard and **log in** with the secret. The profiler sets a sess
 
 **Serverless hosts (Amplify, Lambda).** These hosts hand console variables to the _build_ only, and the running function does not see them. Pass the secret through the vite config, as shown under [Options](#options), and keep the option unconditional. A guard like `devtools({ profiler: env.SECRET && { secret } })` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (typically an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404 and the build prints a warning, so the two cases are easy to tell apart.
 
-## Sharper names with source maps
+## Source maps {#sharper-names-with-source-maps}
 
 Production bundles rename and inline code, so without source maps a stack frame points at a chunk file. With the profiler on, the **server** build writes hidden source maps on its own: `.map` files beside the server chunks, with no `//# sourceMappingURL` comment, and nothing for you to set up. The profiler reads them to map each frame back to its source file, line and original name, on whatever host runs the build.
 
@@ -126,7 +126,7 @@ Production bundles rename and inline code, so without source maps a stack frame 
 
 When this worked, the report header shows **sourcemapped**.
 
-## On the dev server
+## Dev server {#on-the-dev-server}
 
 `vite dev` works too and gives the same findings. Vite runs each server module as transformed code built from a string, which hides where the code came from in four ways, and the profiler handles each of them:
 
@@ -178,7 +178,7 @@ devtools({
 
 `onDemand: true` keeps the profiler out of the process until a request for its path arrives. Until then the profiler's module is not even imported, so the app pays what an app without a profiler pays: no import on a cold start, no request log and no per-request timing. After the first request to `/__profiler`, that instance runs the profiler as usual. The cost is history: the request log, the trap and the sampler start from that first visit rather than from boot, and a request sent with the `x-profile` header is profiled only by an instance that has already loaded the profiler. Use it on serverless hosts such as Lambda and Amplify, where every cold start would otherwise pay for the profiler's import on its response time. It is off by default.
 
-## Catch the slow one
+## Slow-request trap {#catch-the-slow-one}
 
 Profiling a page only helps with a page you already suspect. The p99 request you cannot reproduce needs the profiler to be watching at the moment it happens. With `trap: { over: 800 }`, a coarse sampler runs in rolling windows (5 s each, sampling every 10 ms) and keeps a window only when a request inside it took longer than `over` ms. The report is labelled **caught** on the dashboard, its timeline is that request's, and the finding that names the slow step still works.
 
@@ -188,7 +188,7 @@ The trap is designed to stay cheap. It uses the coarse interval, keeps no per-re
 
 `sample: { every: 60, window: 2000 }` takes one 2 s coarse sample every minute and folds it into a rolling **hot functions** table on the dashboard, covering the last hour of windows. Its accuracy comes from volume: a function that is hot across sixty windows is hot in real traffic, whatever a single recording of a single page shows. It costs the same as the trap, since the two share the recorder and take turns, and it is off on serverless hosts.
 
-## In CI: budgets and the first bad commit
+## CI budgets {#in-ci-budgets-and-the-first-bad-commit}
 
 `ogygia perf` renders a list of pages under the profiler on a running server (a local preview in the workflow, or a deployed preview), writes a snapshot, and judges it against a baseline under a budget. It exits 1 when the budget fails and writes the PR comment as markdown.
 
@@ -231,7 +231,7 @@ npx ogygia bisect --good v1.4.0 --bad HEAD --page /products \
 
 It measures the two ends first and sets the bar halfway between them (`--margin 0.5`), so noise below the bar cannot mislead the search. A commit that fails to build is skipped, and the search steps around it. Ten commits take four builds, and a hundred take seven.
 
-## Ephemeral hosts: the browser keeps the report
+## Ephemeral hosts {#ephemeral-hosts-the-browser-keeps-the-report}
 
 A serverless instance lives for seconds and forgets everything it measured. The profiler is designed around that: the server captures inside one request and hands the result over, and **the browser acts as the database**.
 
@@ -241,7 +241,7 @@ A serverless instance lives for seconds and forgets everything it measured. The 
 
 Nothing is shared between browsers, because a report is kept by the browser that recorded or opened it. To move one, export the `.ogp` or a share link, or give the profiler a shared store, described next.
 
-## Shared report storage
+## Report storage {#shared-report-storage}
 
 A finished report lives in the memory of the instance that recorded it. On one long-lived server that is all you need, but it falls short in two common setups. On a serverless host, the instance that recorded a report is often gone before you open it. Behind a load balancer, the request for the report page can land on an instance that never saw the recording. In both cases each instance's dashboard lists only its own reports, so teammates never see each other's work.
 
@@ -293,7 +293,7 @@ A store is any object that satisfies the `ProfilerStore` interface from `@ogygia
 
 A record (`ProfilerRecord`) has a few summary fields for the list, `id`, `created` (epoch ms), `page`, `trigger`, `label` and `median`, plus `dump`: the report's portable JSON as a string, the same data the `.ogp` export and the dump download carry. A visit row (`ProfilerVisitRecord`) is `{ key, page, at, visit }`, where `page` groups the rows that `listVisits` returns together and `visit` is also a JSON string. A window writes all its requests under one `page` and asks for up to 2,000 of them, so keep at least that many rows per `page`. Nothing in a record is encrypted, because a store is infrastructure you run yourself, so treat its contents like the profiler's own pages.
 
-## The sink: the whole site from ephemeral instances
+## Site sink {#the-sink-the-whole-site-from-ephemeral-instances}
 
 The request cloud and the layer cake need rows from many instances over a long period, so each instance needs somewhere to post them:
 

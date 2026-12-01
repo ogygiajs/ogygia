@@ -1,5 +1,5 @@
 ---
-title: Personal parts on a stored page
+title: Personalization
 summary: A stored page is the same for everyone, but a region inside it can still be personal. A server island fetches per visitor in the browser, a live lake refreshes baked HTML, and stitch fills a region into the stored bytes at your server or at an ESI-capable CDN.
 related:
   - regions/server-islands
@@ -32,7 +32,7 @@ Use a server island by default, and a live lake when the signed-out version is a
 </CartCount>
 ```
 
-## Fetch it in the browser with a server island {#server-island}
+## Server islands {#server-island}
 
 A [server island](/docs/regions/server-islands) (`render: 'deferred'`) is a hole in the page's HTML: the stored page holds its fallback and a signed URL, and the browser fetches the hole's HTML when the page loads, with the visitor's cookies. The page above is stored once, and each visitor's `CartCount` renders for them.
 
@@ -56,7 +56,7 @@ Two settings matter on a stored page:
 <span>Cart ({count})</span>
 ```
 
-## Refresh baked HTML with a live lake {#live-lake}
+## Live lakes {#live-lake}
 
 A server island paints its fallback first. When the canonical HTML is a good first paint (a header that shows "Sign in" to everyone until it knows better), use a [live lake](/docs/regions/lakes#live) instead: a lake marked `render: 'live'` inside an island.
 
@@ -87,7 +87,7 @@ The lake needs an island around it to mount it. A live lake at the top of a page
 
 `Account` renders into the stored page as the canonical, signed-out version, and refreshes for each visitor as soon as the page loads.
 
-## Fill it on your server as the page is served {#stitch-serve}
+## Server stitching {#stitch-serve}
 
 Sometimes even a moment of the canonical HTML is too much, or the personal part has to be in the HTML itself, for a reader with no JavaScript. Then add `stitch: 'serve'` to a server island.
 
@@ -109,7 +109,7 @@ The splice fails open. A hole whose render fails, times out or is refused keeps 
 <h1>{data.product.name}</h1>
 ```
 
-## Fill it at the CDN with ESI {#stitch-edge}
+## Edge stitching (ESI) {#stitch-edge}
 
 `stitch: 'serve'` gives up the CDN's copy. A CDN that processes ESI (edge side includes; Akamai, Fastly and Varnish do) can do the splice itself, so you keep both. Mark the hole `stitch: 'edge'`.
 
@@ -137,11 +137,11 @@ The stored HTML wraps the hole in `<esi:remove>` and follows it with the include
 
 It degrades by itself. Where ESI isn't processed (straight to your server, in dev, or on a CDN without ESI), `<esi:remove>` is an unknown element whose content still shows and `<esi:include>` does nothing, so the fallback ships and the browser fetches the hole like any server island. With `onerror="continue"`, a failed include leaves the CDN's page without it.
 
-## Mix the two stitch modes {#mix}
+## Mixed stitching {#mix}
 
 One `stitch: 'serve'` hole makes the whole page served per visitor from your server, its `edge` holes included: they're stitched at your server too, and the page isn't cached at the CDN. A page whose stitched holes are all `edge` stays cacheable.
 
-## What stitching can't do {#limits}
+## Limits {#limits}
 
 - **`stitch` needs `render: 'deferred'`.** On any other import it fails the build ([`region_import_invalid`](/e/region_import_invalid)).
 - **In a preset**, `stitch: true` means `'serve'`. The `OgygiaPreset` type doesn't list `stitch` yet, though the build accepts it ([#2278](https://github.com/ogygiajs/ogygia/issues/2278)).

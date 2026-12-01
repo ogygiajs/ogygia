@@ -1,5 +1,5 @@
 ---
-title: Stores and CDN edges
+title: Stores and CDNs
 summary: Pages live in a store you pass to postrender.handle(), the memory store by default, or Valkey, Upstash or Workers KV when the app runs on more than one instance. Edge adapters stamp cache headers for Akamai, CloudFront or Cloudflare and purge them on every clear.
 related:
   - postrender/adapters
@@ -33,7 +33,7 @@ export const handle = sequence(
 );
 ```
 
-## Keep pages in memory {#memory}
+## Memory store {#memory}
 
 With no `store`, pages go to a `MemoryStore` inside the server process. It keeps up to 1000 pages and 64 MiB of HTML (counted as the string's length), and drops the least recently used page first when either fills. Pass your own limits to the constructor.
 
@@ -55,7 +55,7 @@ export const handle = sequence(
 );
 ```
 
-## Share pages across instances {#shared}
+## Shared stores {#shared}
 
 A shared store keeps one copy of each page for every instance, survives restarts, and lets a clear reach everyone. Three are built in:
 
@@ -106,7 +106,7 @@ export const handle = sequence(
 
 `PAGES` is a KV namespace bound in your Wrangler config, and `CF_ZONE_ID` and `CF_PURGE_TOKEN` are a variable and a secret there.
 
-## Purge a CDN {#edges}
+## CDN purging {#edges}
 
 An edge adapter does two things. As a page is stored, it adds the headers its CDN caches by. When you clear pages, it calls the CDN's purge API. Three are built in:
 
@@ -158,7 +158,7 @@ export const handle = sequence(
 );
 ```
 
-## The headers a CDN sees {#headers}
+## CDN headers {#headers}
 
 Postrender tells the CDN per page what it may keep, so you don't need a blanket rule for HTML:
 
@@ -170,7 +170,7 @@ Postrender tells the CDN per page what it may keep, so you don't need a blanket 
 
 A CDN that revalidates a stored page with `If-None-Match` or `If-Modified-Since` gets a `304` with no body from the store. [What a stored page keeps](/docs/postrender/what-gets-stored#kept) lists every header.
 
-## When a store or edge fails {#failures}
+## Error handling {#failures}
 
 A store or edge that fails never fails a request or a clear:
 

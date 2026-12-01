@@ -13,7 +13,7 @@ A performance problem that you find by hand in the devtools tends to come back a
 - `record(actions)`: what your actions did, including slow interactions and the function behind each, dead and repeated clicks, requests with the server's own breakdown, long tasks, shifts and errors (the [Record tab](/docs/devtools/dock/record)).
 - `profile(path)`: the [SSR profiler](/docs/devtools/profiler/overview)'s report for a path, with score, forecast, findings and weight.
 
-## With Playwright
+## Playwright {#with-playwright}
 
 Install the package next to Playwright. It is a test helper rather than a plugin, so nothing goes into `vite.config.ts` for it.
 
@@ -111,7 +111,7 @@ What each engine version detects:
 
 Since hydration status is detected the same way in every version, an island that reads `clean` on one engine and `changed` on another really did differ in that run. Input landing while it hydrated is the usual cause, and version 3 flags it.
 
-## The server, over the same actions
+## Server measurements {#the-server-over-the-same-actions}
 
 `record(actions, { server: true })` also records the server while your actions run, capturing the profiler's CPU across every request they made, their outbound calls, and the requests themselves. The result lands on the session as `server`:
 
@@ -134,7 +134,7 @@ On a serverless deployment, the start, the session's requests and the stop can e
 
 A window that cannot run never costs you the session; `session.server` is then `{ error }`.
 
-## Profiles for a CI check
+## CI profiles {#profiles-for-a-ci-check}
 
 - **`engine.version`:** a profile names the ogygia version that produced it, the same number the page reports use. Its detectors change with that version, so compare profiles only within one version. A profile from 0.8.2 has no `engine`.
 - **`profile(path, { fields: ['requests', 'network', 'findings', 'assets', 'summary'] })`:** returns only those sections. A full report is hundreds of KB, mostly `stacks`, `hot_functions` and `drill`.
@@ -144,7 +144,7 @@ A window that cannot run never costs you the session; `session.server` is then `
 - **More CPU functions:** `ogygiaOptions: { cpuFunctions: 50 }` keeps more than the default 15 entries in `page().cpu.fns`.
 - **Session lists:** `session.failed` lists every request that answered with an error status. `session.by_element` gives the slowest interaction on each element the session touched, with 0 for a click too quick for the browser to time.
 
-## The matchers
+## Matchers {#the-matchers}
 
 | Matcher                                    | Passes when                                                                                                                            |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
@@ -193,7 +193,7 @@ Real pages are noisy, and comparing one run against one run turns that noise int
 
 Three runs per side is a good starting point for the pages whose first pass shows a possible regression.
 
-## Other runners and drivers
+## Other runners {#other-runners-and-drivers}
 
 `new Ogygia(driver)` gives the same four primitives over any driver that can run a function in the page (`evaluate`) and, for `profile()`, make a request (`get`). Puppeteer's `Page` works, for example. The matchers are plain `expect.extend` matchers:
 

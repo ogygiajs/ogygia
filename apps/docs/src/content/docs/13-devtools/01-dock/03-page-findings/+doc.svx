@@ -1,6 +1,6 @@
 ---
 title: Page findings
-summary: Every problem the dock's Page tab can name on a page load, grouped by what went wrong, with what triggers it and what to do. The same findings come back from @ogygia/testing's page() and the profiler's report of a visit.
+summary: Every problem the dock's Page tab can name on a page load, grouped by what went wrong, with what triggers it and what to do. All but three of them also come back from @ogygia/testing's page() and the profiler's report of a visit.
 related:
   - devtools/dock/page-load
   - testing/overview
@@ -9,7 +9,7 @@ related:
 
 The [Page tab](/docs/devtools/dock/page-load) turns what the browser measured into findings. Each one has a code, a severity (an error, a warning or a note), a message with the numbers it saw, a fix, and the islands it's about, which light up when you hover it.
 
-This page lists them all. The code in the first column is the one [@ogygia/testing](/docs/testing/overview)'s `page()` returns, so you can match or ignore a finding by it in a test. A finding marked **dev** is raised only on the dev server, and **build** only in a build. Each finding is checked in ogygia's CI against pages that plant the problem beside a healthy decoy.
+This page lists them all. The code in the first column is the one [@ogygia/testing](/docs/testing/overview)'s `page()` returns, so you can match or ignore a finding by it in a test. `page()` returns every finding here except the three marked **tab only** (`island-files-uncached`, `css-unscoped` and `css-unmatched`), which the tab works out when it opens ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). A finding marked **dev** is raised only on the dev server, and **build** only in a build. Each finding is checked in ogygia's CI against pages that plant the problem beside a healthy decoy.
 
 Some of the numbers below come from the dev server, which serves modules one at a time and compiles a page on its first request. A finding caused only by that compile is downgraded to a note that says "reload for a warm reading".
 
@@ -59,7 +59,7 @@ What the page downloaded, and how.
 | `island-heavy-module`   | **dev** One module is 40% or more of an island's code, and the island is 30 KB or more (dev sizes, unminified). The island's card lists its heaviest modules too.                                                                                                                                                                                           |
 | `dev-two-copies`        | **dev** A package loads twice: pre-bundled by Vite and raw from its folder. A module that keeps state then has two copies, and the bug shows only in dev. The fix names the `optimizeDeps` entry to change.                                                                                                                                                 |
 | `island-file-gone`      | **build** An island couldn't load its own content-hashed file, so it loaded the current build's file instead: the page came from a cache that outlived its build. Keep old `_app/immutable/` files as long as your HTML stays cached, or purge the HTML on deploy. See [Island files after a deploy](/docs/app/spa-router#ppr-island-files-after-a-deploy). |
-| `island-files-uncached` | **build** The host serves the islands' files or the runtime without a long cache (`no-cache`, no header, or a `max-age` under a day). The tab asks the server once per file with a `HEAD` request, and names the heaviest first. Serve `_app/immutable/` with `cache-control: public, max-age=31536000, immutable`.                                         |
+| `island-files-uncached` | **build**, **tab only** The host serves the islands' files or the runtime without a long cache (`no-cache`, no header, or a `max-age` under a day). The tab asks the server once per file with a `HEAD` request, and names the heaviest first. Serve `_app/immutable/` with `cache-control: public, max-age=31536000, immutable`.                           |
 | `files-fetched-again`   | The browser asked the server again for content-hashed files it already had, either revalidating each (a `304`) or downloading it whole on a reload. `island-files-uncached` reads the header; this one is what the browser did about it.                                                                                                                    |
 | `uncompressed`          | **build** Text files came down without gzip or brotli, 20 KB or more in all (a warning from 100 KB). Turn on compression where the response leaves your server.                                                                                                                                                                                             |
 | `preload-unused`        | A file was fetched by `<link rel="preload">` and then downloaded again, because the preload didn't match the request. A font preload needs `crossorigin`, a fetch preload needs `crossorigin` matching the request's credentials, and a module wants `modulepreload`.                                                                                       |
@@ -119,12 +119,12 @@ Scripts and styles from other origins. A well-known service gets its kind (tag m
 
 ## Styles {#styles}
 
-| Code            | Raised when                                                                                                                                                                                                                                                                                                                                         |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `css-unscoped`  | ogygia builds the CSS for lakes, holes and router pages itself. When it can't compile a component's scoped styles, it ships the raw style body, and its rules then apply to the whole page: a `.row` in it restyles every `.row`. The build marks such CSS, and the finding names the component and the reason. The build log has the full message. |
-| `css-unmatched` | Half or more of the page's CSS rules, and 20 KB or more of rule text, match nothing on the page right now. It names the sheets that hold them. Open menus and dialogs, then press **check again**.                                                                                                                                                  |
+| Code            | Raised when                                                                                                                                                                                                                                                                                                                                                      |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `css-unscoped`  | **tab only** ogygia builds the CSS for lakes, holes and router pages itself. When it can't compile a component's scoped styles, it ships the raw style body, and its rules then apply to the whole page: a `.row` in it restyles every `.row`. The build marks such CSS, and the finding names the component and the reason. The build log has the full message. |
+| `css-unmatched` | **tab only** Half or more of the page's CSS rules, and 20 KB or more of rule text, match nothing on the page right now. It names the sheets that hold them. Open menus and dialogs, then press **check again**.                                                                                                                                                  |
 
-## The measurement itself {#this-page}
+## Measurement {#this-page}
 
 | Code            | Raised when                                                                                                                                                                                                     |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

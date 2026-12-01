@@ -25,15 +25,15 @@ export const load: PageServerLoad = async ({ params }) => {
 
 This load reads only its params, so `/blog/hello` is stored on its first request and served as bytes after that. A slug with no post answers 404, which is never stored.
 
-## Which requests use the store {#requests}
+## Eligible requests {#requests}
 
 A request is looked up in the store, and its render may be stored, only when all of these hold:
 
 - It's a `GET`. A `HEAD`, a `POST` or any other method renders as usual, and today clears the stored page when it succeeds, so check pages with a `GET`, never `curl -I` ([A post on a page clears it](/docs/postrender/invalidate#posts)).
 - Its URL has no query string. `/blog?page=2` and even `/blog?utm_source=mail` render on every request, and are never served the stored `/blog`.
 - It's a page request: not a [remote function](/docs/data-state/remote-functions) call (Kit hands those the page's URL), and not a server island's fetch. Kit's own data requests are the exception today, below.
-- The route may be stored ([Choose which pages are stored](/docs/postrender/choose)).
-- The app is running from a build, not `vite dev` and not prerendering. In dev the verdict still runs and tells you roughly what it would do, though it ignores the request's cookies ([Debug a stored page](/docs/postrender/debug#dev)).
+- The route may be stored ([Route config](/docs/postrender/choose)).
+- The app is running from a build, not `vite dev` and not prerendering. In dev the verdict still runs and tells you roughly what it would do, though it ignores the request's cookies ([Debugging](/docs/postrender/debug#dev)).
 - The browser hasn't switched [devtools](/docs/devtools/overview) on. Its pages carry its own events, so they're never stored or served from the store.
 
 **Don't store a page with `csr = true` today.** Kit rewrites a data request's URL (`/page/__data.json`) to the page's own URL before any hook runs, so postrender looks it up as the page and answers it with the stored HTML. Kit expects data there, so a client-side navigation to that page fails, and a CDN keeps the HTML under the `__data.json` URL, where clearing the page doesn't reach it. Opt every `csr = true` route out with `postrender: false` until this is fixed ([#2299](https://github.com/ogygiajs/ogygia/issues/2299)). Pages with `csr = false`, ogygia's default, have no data requests and aren't affected.
@@ -47,7 +47,7 @@ curl -s -o /dev/null -D - 'http://localhost:4173/blog?utm_source=mail' | grep -i
 # (nothing: rendered, not looked up)
 ```
 
-## What keeps a page per-request {#reads}
+## Per-request reads {#reads}
 
 During the render, postrender notes any read of something that belongs to the visitor. The first one it sees is the **refusal**, and the page isn't stored. These count:
 
@@ -83,7 +83,7 @@ That render is the **canonical copy**: the page as a first-time, signed-out visi
 
 The same rule makes a signed-in page unsafe to leave eligible; see [Opt out pages that depend on the visitor](/docs/postrender/choose#opt-out).
 
-## What the response has to be {#response}
+## Response requirements {#response}
 
 After the render, the response itself is checked. It's stored when it is:
 
@@ -105,13 +105,13 @@ export const load: PageServerLoad = ({ setHeaders }) => {
 
 Setting `private` or `no-store` yourself is another way to keep one page out of the store, and it also tells any cache in front.
 
-## Many first requests at once {#stampede}
+## Stampedes {#stampede}
 
 When fifty requests for a page that isn't stored yet arrive together, only the first renders it. The others wait for that render. If it's stored, they're all served the stored copy and get `x-ogygia-postrender: join`. If it's refused, each renders the page for itself, since a refused page is per-request anyway.
 
-The wait never hangs. If the first render throws, or another plugin answers that request itself, the waiting requests are let go and render the page themselves. A clear that lands while the page renders is covered in [Clear stored pages](/docs/postrender/invalidate#while-rendering).
+The wait never hangs. If the first render throws, or another plugin answers that request itself, the waiting requests are let go and render the page themselves. A clear that lands while the page renders is covered in [Invalidation](/docs/postrender/invalidate#while-rendering).
 
-## One copy per path {#key}
+## Cache keys {#key}
 
 A stored page is keyed by its URL's decoded pathname, exactly, and nothing else. There's one copy of `/blog/hello` for every visitor:
 
@@ -151,13 +151,13 @@ So a stored page only ever comes from a request with no cookie and no `authoriza
 
 The cost is on sites where every visitor has a cookie (an analytics or consent cookie set on the first visit): such a page is stored only when a request without cookies comes, a crawler or a CDN's own fetch. For a route whose pages are the same with or without those headers, set [`postrender: 'with-credentials'`](/docs/postrender/choose#with-credentials) and its renders are stored whatever the request carried. Every read in [the list above](#reads) still refuses a render.
 
-## What a stored page keeps {#kept}
+## Stored contents {#kept}
 
 A stored page keeps the HTML exactly as rendered and its `content-type`. Postrender adds its own headers, and these are what every hit is sent with:
 
-- `cache-control: public, s-maxage=<ttl>`, the TTL from `postrender({ ttl })`, or an edge's own `maxAge` (see [Stores and CDN edges](/docs/postrender/stores#edges)).
+- `cache-control: public, s-maxage=<ttl>`, the TTL from `postrender({ ttl })`, or an edge's own `maxAge` (see [Stores and CDNs](/docs/postrender/stores#edges)).
 - `etag`, a hash of the stored HTML, and `last-modified`, when it was stored. A request with a matching `If-None-Match` (a weak `W/"…"` tag or `*` included), or, when it sends no `If-None-Match`, an `If-Modified-Since` at or after `last-modified`, gets a `304` with no body, so a CDN's revalidation or a browser's reload costs no body bytes.
-- each edge's own headers, such as cache tags ([Stores and CDN edges](/docs/postrender/stores#edges)).
+- each edge's own headers, such as cache tags ([Stores and CDNs](/docs/postrender/stores#edges)).
 - `x-ogygia-postrender` with `stored`, `hit` or `join` ([Read the header](/docs/postrender/debug#header)).
 
 Every other header on the response is dropped, whether your load, a hook or Kit itself set it, and the `cache-control` you set is replaced by postrender's. That applies to the first response too, the one whose render was stored. A page that needs its own headers, such as a `content-language` or a `link`, has to be opted out for now ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 4).
@@ -197,7 +197,7 @@ import { securityHeaders } from '$lib/server/security-headers';
 export const handle = sequence(+++noEncodedSlash, securityHeaders+++, postrender.handle(), ogygia.handle());
 ```
 
-## What postrender can't see {#blind-spots}
+## Blind spots {#blind-spots}
 
 Postrender knows only what the render reads through Kit's request event. It can't tell that these differ per visitor:
 

@@ -1,5 +1,5 @@
 ---
-title: Typed params, query and App
+title: Types
 summary: The table's $infer type gives every page, layout and endpoint its types, read from the loads, actions, handlers and schemas you wrote, with no codegen. A params or search schema coerces the URL into real types, and Load, Action and Handler type code written outside the table.
 related:
   - router/routes
@@ -25,7 +25,7 @@ export type App = +++typeof router.$infer+++;
 
 The types come from what you wrote in the table: the patterns, the loads' return types, the actions' return types, the handlers' return types and the schemas. They never come from the components, so there's no cycle between the component that reads `App` and the module that imports the component.
 
-## Read a route's types from App {#app}
+## App types {#app}
 
 `App` has one key per route and one per layout:
 
@@ -70,7 +70,7 @@ Every kind of segment gives its param a type:
 
 The params are strict: inside the table, reading `c.params.slug` on a route that has no `slug` is a type error, in a load, an action or a handler. `Params<'/docs/[slug]'>` gives the same type anywhere.
 
-## Coerce path params with a schema {#params}
+## Param schemas {#params}
 
 Path params are strings. A page's `params` option takes a [Standard Schema](https://standardschema.dev) (Valibot, Zod, ArkType, and others) that turns them into what you need. It runs before the action and the page's and layouts' loads (only the [table-wide load](/docs/router/loads#table-load) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the `params` prop.
 
@@ -92,7 +92,7 @@ export const router = routes({
 export type App = typeof router.$infer; // App['/posts/[id]']['params'] is { id: number }
 ```
 
-## Type the query string {#search}
+## Query strings {#search}
 
 Without a schema, `c.search` is an object of strings, one per query key. A key that appears twice keeps its first value; read `c.url.searchParams.getAll(key)` for every value.
 
@@ -124,7 +124,7 @@ The page component isn't given a `search` prop, though `App['/archive']` has a `
 
 Endpoints have no `search` schema. Their body has one: see [Validate a request body](/docs/router/endpoints#body).
 
-## Type code written outside the table {#helpers}
+## Helpers outside the table {#helpers}
 
 Inside the table, the key types everything. Code in another file needs a pattern to type its `c`. Check it with `satisfies`, which types `c` and keeps the function's own return type, the part `App` reads:
 
@@ -182,7 +182,7 @@ The [API page](/docs/router/api/router) is generated from the package's own desc
 - **`Ctx.setHeaders`** says it always works. A repeated header or `set-cookie` answers `500`; see [Set response headers](/docs/router/context#headers).
 - **`when()`** says a gated-off route under a `base` gets the app's error page. `miss` answers first, and a request that doesn't ask for HTML gets plain text; see [An unmatched path](/docs/router/errors#unmatched).
 
-## Where inference stops {#limits}
+## Limits {#limits}
 
 - **The table-wide load.** What `routes(table, { load })` returns merges into every page's `data` at run time, but it isn't in `App` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Return those keys from a layout's load too if components need them typed, or read them in islands through `page.data`.
 - **Islands reading `page`.** `page.data` from `$app/state` is typed by Kit's global `App.PageData`, not by the table. Declare the keys there, or pass values in as props.

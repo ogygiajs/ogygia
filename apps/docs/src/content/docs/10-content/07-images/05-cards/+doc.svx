@@ -1,5 +1,5 @@
 ---
-title: Share cards
+title: Social cards
 summary: A share card is a Svelte component drawn as a PNG, one per page, for og:image, with no route to write and no list of pages to keep.
 related:
   - content/images/urls
@@ -18,7 +18,7 @@ export const ShareCard = import.meta.og.image.card<{ title: string; section?: st
 );
 ```
 
-## Install the card engine {#install}
+## Install {#install}
 
 Cards are drawn by three packages your app installs, so an app with no card loads none of them: [satori-html](https://github.com/natemoo-re/satori-html) reads the component's HTML and CSS, [satori](https://github.com/vercel/satori) lays it out and draws it as SVG, and resvg (`@resvg/resvg-js`) turns that into a PNG. They load on the first card drawn.
 
@@ -28,7 +28,7 @@ A build with a card and any of them missing fails with [`image_card_engine_missi
 pnpm add satori satori-html @resvg/resvg-js
 ```
 
-## Define a card {#define}
+## Card definition {#define}
 
 Name the card once, in a module. `import.meta.og.image.card(component, options)` takes the component's path, relative to the file like an import, and three options, all required:
 
@@ -57,7 +57,7 @@ satori reads no system font, so a card draws text only with the fonts it lists. 
 
 The build reads each file's family, weight and style from the file itself. Your CSS names the family and the weight: the name stored inside the file, not the file's name. `source-serif.woff` above holds the family `Source Serif 4`, so the CSS says `font-family: 'Source Serif 4'`. A font that's missing, in another format, or doesn't read fails with [`image_card_font`](/e/image_card_font), and so does an empty list.
 
-## Write the card component {#component}
+## Card component {#component}
 
 The component renders with the card's props, on the server, like a page. Its scoped CSS goes with it, and that of every component it imports, so write the card as you would any component. Size its root to the card's width and height.
 
@@ -135,7 +135,7 @@ Each image is fitted to the card with sharp before the draw. One past 268,402,68
 </style>
 ```
 
-## Make a card for a page {#make}
+## Page cards {#make}
 
 `ShareCard(props)` returns the card's descriptor. Call it on the server: in a load, or in the render of a `csr = false` page's component. The descriptor's URL is minted by the server, so a card maker called in the browser fails with [`image_no_server`](/e/image_no_server). On a page Kit hydrates (`csr = true`), make the card in the page's server load and pass the descriptor down.
 
@@ -177,7 +177,7 @@ The descriptor's `src` is the card's own PNG, at the card's size. Make it absolu
 <Img of={data.share} preset="thumb" alt="" />
 ```
 
-## Where a card's files are made {#where}
+## Output files {#where}
 
 A card is a function of its props and the images it shows: the same props and the same image bytes draw the same PNG. Its id holds a digest of every module and font the card is made from and the engine's versions, so changing a child component, its CSS or a font names new files.
 

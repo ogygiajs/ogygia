@@ -1,5 +1,5 @@
 ---
-title: Send class instances into islands
+title: Wired classes
 summary: static wire = import.meta.og.wire({ encode, decode }) tells a class how its instances cross into islands, and every island that gets one gets the same live object. A codec with an id keeps it across navigations.
 related:
   - data-state/state-context
@@ -25,7 +25,7 @@ export class Cart {
 }
 ```
 
-## Write the codec {#codec}
+## Codecs {#codec}
 
 The codec has two required fields and two optional ones:
 
@@ -38,7 +38,7 @@ The codec has two required fields and two optional ones:
 
 `encode` and `decode` are typed from each other, and `merge` from them, so a mistake shows in your editor.
 
-## Where the macro is allowed {#contract}
+## Allowed places {#contract}
 
 `wire` is valid in exactly one place: a **static class member named `wire`**, set to the call, with exactly one argument. Everything else fails the build with [`macro_wire_misuse`](/e/macro_wire_misuse), which names the file, the line and what was written:
 
@@ -51,7 +51,7 @@ The class also has to be **exported** from a module your app compiles: `export c
 
 An island that only receives an instance doesn't need to import the class: the build makes sure it loads. If it can't, the island fails with [`transportable_class_missing`](/e/transportable_class_missing); import the class as a value there.
 
-## Why a call, not a key {#why-a-call}
+## Design {#why-a-call}
 
 You might expect a computed key, `static [import.meta.og.wire] = …`. TypeScript doesn't allow it: a computed key on a class property must have a literal type or a `unique symbol` type, and `import.meta.og.wire` has neither, so it could never type-check. The call form type-checks. The build replaces the whole member and writes the real key into the compiled output:
 
@@ -61,7 +61,7 @@ static [Symbol.for('ogygia.wire')] = { encode, decode };
 
 The key never appears in your source, so there's nothing to import, alias or leak. The member's name `wire` is what the build looks for.
 
-## Keep it across navigations {#continuity}
+## Persistence across navigations {#continuity}
 
 By default an instance lasts as long as the page. Give the codec an `id`, and it lasts for the session: the same live object follows the visitor across [SPA router](/docs/app/spa-router) navigations in the tab. On each new page the browser joins the server's fresh copy to the instance it already has and calls `merge`. Without `merge` the live instance wins, so a cart mid-edit beats a fresh read. Write `merge` to pull in what the server knows better.
 

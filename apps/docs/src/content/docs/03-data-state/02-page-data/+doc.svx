@@ -1,5 +1,5 @@
 ---
-title: Page data in islands
+title: Page data
 summary: An island reads page from $app/state, or $page from $app/stores, as a Kit component does, on csr = false pages too. Your load's data, url, params, route, status, form and error arrive with the page, a promise in the data streams into the island, and with dataShake() only the keys islands read are shipped.
 related:
   - data-state/remote-functions
@@ -42,7 +42,7 @@ declare global {
 export {};
 ```
 
-## What an island can read {#fields}
+## Available fields {#fields}
 
 | Field                       | What it holds                                                 |
 | --------------------------- | ------------------------------------------------------------- |
@@ -60,7 +60,7 @@ After a client navigation with the [SPA router](/docs/app/spa-router), and after
 
 `page.form` makes it easy to show a form action's result in an island: the island reads it with no prop. Since a plain `<form method="POST">` is a full page load, the page arrives with `page.form` already set.
 
-## What the page ships {#seed}
+## Page seed {#seed}
 
 The page carries `page` to the browser in a small script, the page seed, only when an island on it reads `page`. A page whose islands don't read it ships none.
 
@@ -89,7 +89,7 @@ export default defineConfig({
 });
 ```
 
-## Stream a slow value into an island {#streaming}
+## Streaming {#streaming}
 
 Kit lets `load` return a **promise** anywhere in its data, so the page goes out right away and the value follows. On a `csr = false` page, Kit's own stream has nothing to feed, since there's no page-level client. An island does have one, and ogygia streams the promise into it.
 
@@ -124,7 +124,7 @@ export const load = ({ locals }) => ({
 {/await}
 ```
 
-## Send your own types {#custom-types}
+## Custom types {#custom-types}
 
 Types you teach Kit with the [`transport`](https://svelte.dev/docs/kit/hooks#Universal-hooks-transport) hook arrive in islands as real instances, in plain data and inside a streamed promise. Keep ogygia's entries in the same object.
 
@@ -152,11 +152,11 @@ export const transport = {
 };
 ```
 
-## Share a component with Kit pages {#kit-pages}
+## Kit pages {#kit-pages}
 
 A component used both in an island and on a `csr = true` page reads the right `page` on both. On an ogygia page the seed feeds it; on a page Kit hydrates, ogygia hands it Kit's own live `page`. So reading `page.data` in a shared header or footer is safe everywhere, with no guard.
 
-## Regions rendered outside the page {#outside}
+## Regions outside the page {#outside}
 
 A [server island](/docs/regions/server-islands), or a region a remote function renders, renders in its own request, not the page's. It still reads the page it belongs to: ogygia looks the page up through Kit's data request, with the visitor's cookies, and fills `page.url`, `route`, `params` and `page.data` from it, once per request. Without `dataShake()`, every server island looks the page up. With it, only one whose code reads `page.data` does.
 

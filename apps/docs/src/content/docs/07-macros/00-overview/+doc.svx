@@ -1,5 +1,5 @@
 ---
-title: Build-time macros
+title: Macros
 summary: import.meta.og.* is one namespace for work the build does once instead of on every request. The Vite plugin rewrites each call before your app runs, so no import.meta.og object exists at runtime.
 related:
   - macros/wire
@@ -19,7 +19,7 @@ import { buildNav } from '$lib/server/nav-builder';
 export const nav = import.meta.og.bake(() => buildNav());
 ```
 
-## Every macro, and the package that compiles it {#family}
+## Macro list {#family}
 
 `ogygia` compiles these in every app:
 
@@ -45,9 +45,9 @@ The others come with a package, and work when its plugin is listed beside `ogygi
 
 A region isn't a macro: you mark it on its import (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
 
-A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Writing a plugin](/docs/core/plugins#the-build-context-b) describes it.
+A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Plugins](/docs/core/plugins#the-build-context-b) describes it.
 
-## Add the types {#types}
+## Types {#types}
 
 TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$` and `source`, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
 
@@ -64,13 +64,13 @@ interface ImportMetaOg {
 }
 ```
 
-## Why it looks like import.meta.glob {#why-import-meta}
+## Design {#why-import-meta}
 
 These macros live on `import.meta` because they behave like Vite's own `import.meta.glob`: a call that never runs, which the bundler answers at build time. The habits you have for `import.meta.glob` carry over. You don't alias the call or pass it around, and what the build has to read is written out literally. One namespace also means one autocomplete entry, and nothing else can collide with it.
 
 A runtime wrapper around `import.meta.glob` is the pattern these macros replace.
 
-## The rules they share {#rules}
+## Rules {#rules}
 
 - **What the build reads is literal.** A glob, a language or a repo spec is a plain string. A template literal with `${…}` is a runtime value, so it fails the build and names the expression. `$` and `bake` take their function written inline, since the build reads its source.
 - **Found by parsing.** A call is found by parsing the code, not by searching its text, so the same words in a comment, a string or a code block are never taken for a call.

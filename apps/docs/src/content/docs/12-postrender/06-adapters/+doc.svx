@@ -1,5 +1,5 @@
 ---
-title: Write a store or edge adapter
+title: Custom adapters
 summary: Write your own store for a database postrender doesn't ship, or your own edge for another CDN. A store is four async methods plus evictByTag, and an edge is a name, a headers function and two purge calls.
 related:
   - postrender/stores
@@ -28,7 +28,7 @@ export const handle = sequence(
 );
 ```
 
-## Write a store {#store}
+## Store adapters {#store}
 
 A store keeps entries by key. The keys are page paths, and an entry is a plain object you can pass to `JSON.stringify`, so most stores keep the JSON string under the key. The interface:
 
@@ -117,7 +117,7 @@ export class KvPageStore implements PostrenderStore {
 
 An entry with no `build`, or one from another build, is a miss. So is one whose `created` isn't a number.
 
-## Write an edge {#edge}
+## Edge adapters {#edge}
 
 An edge is a name and three functions. The example below purges a CDN with a JSON API:
 

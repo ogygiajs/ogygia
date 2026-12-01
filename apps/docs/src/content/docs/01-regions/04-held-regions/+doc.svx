@@ -24,9 +24,9 @@ A **held region** lets the server choose. `region(Component, props)` packs a com
 <Region of={card} />
 ```
 
-A region made and rendered in the same server pass, like this one, renders inline as part of the page. The rest of this page is about regions that travel. To send a region again when its data changes, see [Keep held regions fresh](/docs/regions/live-regions).
+A region made and rendered in the same server pass, like this one, renders inline as part of the page. The rest of this page is about regions that travel. To send a region again when its data changes, see [Live regions](/docs/regions/live-regions).
 
-## Choose how the component is imported {#marks}
+## Import marks {#marks}
 
 How you import the component decides what the region can do once it leaves the server:
 
@@ -51,7 +51,7 @@ import EmptyResult from '$lib/EmptyResult.svelte' with { region: 'raw' };
 import Banner from '$lib/Banner.svelte';
 ```
 
-## Return a region from a remote function {#remote}
+## Remote functions {#remote}
 
 The common case is a [remote function](/docs/data-state/remote-functions) that picks a component. Here the server looks the query up and returns an interactive card for a hit, or a static empty state for a miss. The page calls the remote and renders what comes back.
 
@@ -102,7 +102,7 @@ export const search = query(v.string(), async (q) => {
 <Search />
 ```
 
-## Try the search box {#demo}
+## Demo {#demo}
 
 The demo below is that search box, as an island on this page. Try `svelte`, `kit`, `vite` or `ogygia`; anything else returns the empty state. This page never imports either result component.
 
@@ -116,7 +116,7 @@ The demo below is that search box, as an island on this page. Try `svelte`, `kit
 
 The card's star button works, which shows it hydrated. The empty state ships as HTML only: the page source has no JavaScript for it.
 
-## Let the region own the wait {#placeholder}
+## Placeholders {#placeholder}
 
 Fetching a held region has two waits that end at different times. First the request runs and the remote call resolves. Then the paint happens: the HTML lands and its stylesheet loads. A `loading` flag, an `{#await}` or a boundary next to the call only sees the first wait, so it reports "done" before the card is on screen.
 
@@ -156,7 +156,7 @@ The runtime still protects you, since a region never paints without its styles; 
 
 How a promise renders depends on where it's rendered. With Svelte's async mode, it's awaited during the server render, so the page arrives with the region in it. On a [server router](/docs/router/streaming#late-regions) page, the placeholder flushes with the document and the region streams in later on the same response. Otherwise, the server renders the placeholder and the browser fills it in after the page loads.
 
-## Set the schedule per value {#schedule}
+## Per-value schedules {#schedule}
 
 A `wake` mark on the import bakes one schedule into every region made from it. For a registry of `region: 'raw'` components where each block decides from its own data, pass a function as the third argument of `region()`. It gets the props and returns `{ wake, margin }`. Return `wake: undefined` for HTML only.
 
@@ -171,7 +171,7 @@ export function block(data: { interactive: boolean; html: string }) {
 }
 ```
 
-## Place a marked binding directly {#mountable-ts-bindings}
+## Marked bindings {#mountable-ts-bindings}
 
 A marked import in a `.ts` file is a real component, not only something to hand to `region()`. Code that renders components it gets from a list (a page builder, a CMS renderer) can place it with `<Component />`, and it becomes a region there, with its code loaded only when it's placed and its schedule fires. The same binding can still travel through `region()`, so one registry serves both.
 
@@ -198,7 +198,7 @@ export const registry = { widget: Widget, header: Header };
 {/each}
 ```
 
-## Send many regions at once {#many}
+## Batching {#many}
 
 Every example so far sends one region. A value can hold any number. The regions in it are the only parts that carry a component; everything else is plain data. So arrays, records and nesting all work, as long as each component in the value is wrapped in a region. The transport walks the value and signs each region it finds, wherever it sits. A region can even be a prop of another region.
 
@@ -265,7 +265,7 @@ export const feedTree = query(v.string(), async (user) => {
 </ul>
 ```
 
-## Warm a region early with preload() {#preload}
+## Preloading {#preload}
 
 `preload(region)` from `ogygia` fetches a region's HTML now and keeps it ready, so when the region is placed later it paints without a round trip. It takes a region value that arrived as an address, such as one nested in an array a remote function returned. Call it in the browser, from an island. It does nothing on the server, and nothing for a region whose HTML is already baked in.
 
@@ -290,7 +290,7 @@ In this example, `Tabs` is an island that gets one region per tab from a remote 
 {/if}
 ```
 
-## Serve a region as a whole page {#document}
+## Regions as pages {#document}
 
 `document(region, options)` from `ogygia/server` renders a region into a complete HTML `Response`: doctype, head, the runtime, and the region's HTML with its islands. Use it to answer a request from a handle or a `+server.ts` endpoint without a Kit page.
 

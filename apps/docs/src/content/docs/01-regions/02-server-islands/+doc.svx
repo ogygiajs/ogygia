@@ -40,7 +40,7 @@ To watch the round trip, click **Fetch again**. The hole goes back to its fallba
 
 <DeferredFrame />
 
-## Show a fallback while it loads {#fallback}
+## Fallbacks {#fallback}
 
 Pass an `ogygiaFallback` snippet at the call site, and it fills the hole until the HTML arrives. Without one, the hole is empty space, which can shift the layout when the content lands.
 
@@ -70,7 +70,7 @@ The snippet is consumed by the build, so the component never receives it. It sti
 </Greeting>
 ```
 
-## Read the visitor's request {#request-event}
+## Request data {#request-event}
 
 A server island renders in its own request, the one the browser makes for the hole. It often needs to know about the visitor: the session in `locals`, a cookie, a header. `requestEvent()` from `ogygia` returns Kit's `RequestEvent` for that request. It works where Kit's `$app/server` can't: Kit refuses that import in a component that a `csr = true` page also renders.
 
@@ -106,7 +106,7 @@ export {};
 <a href="/account">{account.name}</a>
 ```
 
-## Keep the fallback when it's already right {#keep-fallback}
+## Kept fallbacks {#keep-fallback}
 
 Often the fallback _is_ the common case. An account slot might show a "Sign in" link to everyone who isn't signed in, so the hole only matters for visitors who are. Rendering the same markup again for every anonymous visitor, and swapping it over itself, is wasted work.
 
@@ -141,7 +141,7 @@ In the example, `AccountSlot` keeps the layout's "Sign in" fallback for anonymou
 {@render children()}
 ```
 
-## Choose when it fetches {#fetch}
+## Fetch timing {#fetch}
 
 A server island fetches on its `fetch` schedule, which uses the same words as an island's `wake`: `load` (the default), `idle`, `visible`, `interaction` or a media query. [Timing and nesting](/docs/regions/timing-nesting) defines each one. A hole below the fold with `fetch: 'visible'` costs no request until the visitor scrolls to it.
 
@@ -161,7 +161,7 @@ In the example, the unread count arrives when the browser is idle, and the revie
 <Reviews />
 ```
 
-## Load on demand {#on-demand}
+## On-demand loading {#on-demand}
 
 With `fetch: 'interaction'`, the hole is fetched only when the visitor reaches for it. That suits content that is large and only sometimes needed: the deeper levels of a nav menu, a filter panel, a details drawer. The fallback is what the page shows meanwhile, such as the menu's first two levels.
 
@@ -180,7 +180,7 @@ The trigger is the first hover, focus, touch or key press anywhere inside the fa
 </nav>
 ```
 
-## Warm it before it swaps {#prefetch}
+## Prefetching {#prefetch}
 
 `prefetch` splits a hole's fetch from its swap. The HTML is fetched on the `prefetch` schedule (`load`, `idle`, `visible` or a media query) and kept in memory, while the swap still waits for `fetch`. An on-demand hole with `prefetch: 'idle'` already has its HTML when the first hover comes, so the swap costs no round trip.
 
@@ -199,7 +199,7 @@ The trigger is the first hover, focus, touch or key press anywhere inside the fa
 </nav>
 ```
 
-## Make it interactive {#interactive}
+## Interactivity {#interactive}
 
 A server island never ships JavaScript. When part of its HTML has to respond to clicks, put an ordinary `wake` island inside the server island's component. The hole delivers the content, and the island inside makes its buttons work, waking on its own schedule after the HTML lands.
 
@@ -225,7 +225,7 @@ Like `AccountMenu` above, `Cart` uses top-level `await`, so it needs Svelte's as
 <CartButtons items={cart.items} />
 ```
 
-## Cache a server island {#cache}
+## Caching {#cache}
 
 A server island is fresh on every request. Its HTML is sent with `Cache-Control: no-store`, which is right for a per-request clock or data tied to a cookie.
 
@@ -252,7 +252,7 @@ export default defineConfig({
 <Pricing />
 ```
 
-## Use it on a prerendered page {#prerender}
+## Prerendering {#prerender}
 
 A server island works on a page with `export const prerender = true`. The build writes the page as a static file with each hole's fallback and signed URL in it, your CDN serves it, and each hole is rendered per visitor when the page loads. This is called partial prerendering, and the shell needs no server render.
 

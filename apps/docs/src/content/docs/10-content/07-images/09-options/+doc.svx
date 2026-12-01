@@ -1,5 +1,5 @@
 ---
-title: Image options
+title: Options
 summary: Every option of the image() plugin, every preset key, every option a source takes in import.meta.og.image(), the formats and qualities files are made at, the pixel operations, and every message code the package can print.
 related:
   - content/images/show
@@ -29,7 +29,7 @@ export default defineConfig({
 });
 ```
 
-## The plugin's options {#plugin}
+## Plugin options {#plugin}
 
 | Option        | Default                                  | What it does                                                                                                                                                                                                         |
 | ------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -39,7 +39,7 @@ export default defineConfig({
 | `placeholder` | `true`                                   | Make the blur placeholder for every source.                                                                                                                                                                          |
 | `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/content/images/show#layouts)).                                                                             |
 | `markdown`    | `{}`                                     | Markdown images: `{ width }` is the prose column's width when there's no `prose` preset, `{ animated }` names a moving image's preset, `false` turns them off ([Images in markdown](/docs/content/images/markdown)). |
-| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deploy images](/docs/content/images/deploy)).                                                                          |
+| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deployment](/docs/content/images/deploy)).                                                                             |
 | `theme`       | none                                     | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/content/images/twins#theme)).                                              |
 | `remote`      | none                                     | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/content/images/remote#hosts)).                                                                                     |
 
@@ -83,7 +83,7 @@ export default defineConfig({
 });
 ```
 
-## A source's own options {#source}
+## Source options {#source}
 
 The macro's second argument belongs to the file, whatever page shows it. `import.meta.og.image.glob()` takes the same options, except `dark` and `art`.
 
@@ -169,7 +169,7 @@ export default defineConfig({
 | `@ogygia/image/vite`       | `image`, `sharp`, `cloudflare`, `vercel`; types `ImagePluginOptions`, `ImageOptions`, `ImageRemote`, `ImageTheme`, `Encoder`, `SharpOptions`, `CloudflareOptions`, `VercelOptions`, `VercelImages`, `VercelRemotePattern`, and again `ImageLayout`, `ImageOps`, `ImagePosition`, `ImagePreset`, `OutputFormat`. |
 | `@ogygia/image/types`      | The types of `import.meta.og.image`, `.glob()` and `.card()`, for `src/ogygia.d.ts`.                                                                                                                                                                                                                            |
 
-## What a descriptor holds {#descriptor}
+## Descriptors {#descriptor}
 
 An `ImageDescriptor` is plain data: it crosses island props, sits in frontmatter and in a load's result, and is written into a module as a literal. It names no encoded file; `<Img>` picks those at render. Make descriptors with the macro, `remoteImage()` or a card maker, not by hand: the render checks the `id` and the placeholder, and a live server checks that the `id` matches the file `src` names.
 

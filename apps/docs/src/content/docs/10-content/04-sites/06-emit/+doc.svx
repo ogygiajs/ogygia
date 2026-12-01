@@ -1,5 +1,5 @@
 ---
-title: Sitemap, llms.txt, RSS and raw markdown
+title: Sitemap and RSS
 summary: The site writes the files crawlers, language models and feed readers ask for, each except the RSS feed from the same outline as the sidebar, so none of them can drift from the site. Each one is a GET handler you mount in a +server.ts with one line.
 related:
   - content/sites/site
@@ -28,7 +28,7 @@ export const GET = docs.emit.sitemap({ base: '/docs' });
 
 All of them except RSS read the public view: drafts and pages that only a [read context](/docs/content/sites/site#context) shows are left out. The RSS feed lists exactly what its `items` function returns.
 
-## Set the origin once {#origin}
+## Origin {#origin}
 
 A sitemap and a feed need absolute URLs, and a prerendered file has no real request to read the origin from. Each emission takes its origin from, in order: its own `origin` option, the site's `data.origin`, and finally the request's origin. While prerendering, that last one is Kit's [`kit.prerender.origin`](https://svelte.dev/docs/kit/configuration#prerender), which defaults to `http://sveltekit-prerender`. Set the origin once on the site, and every emission is right:
 
@@ -46,11 +46,11 @@ export const docs = site({
 
 `base` works the same way: each emission's `base` option, else the site's `base`, else `''`. With both set on the site, as above, `docs.emit.sitemap()` needs no options.
 
-## Serve a sitemap {#sitemap}
+## Sitemap {#sitemap}
 
 `emit.sitemap({ base?, origin? })` lists every page in the sidebar tree, in reading order, as `<url><loc>…</loc></url>` with the origin and base in front. Plain links in the outline aren't pages and aren't listed. It answers with `content-type: application/xml`.
 
-## Write llms.txt {#llms}
+## llms.txt {#llms}
 
 `emit.llms({ base?, origin?, title?, description? })` writes an [llms.txt](https://llmstxt.org) index: a `#` heading with the title, the description as a quote, then the pages as a list of links with their summaries. Pages and links at the top of the tree go under `## Pages`; each top-level group gets its own `##` heading, with the pages of groups inside it listed under it. `title` defaults to the site's `data.title`, then to `Documentation`; `description` to `data.description`. It answers as `text/plain`.
 
@@ -76,7 +76,7 @@ Here's the start of the file, with one line left out of the sample: in the real 
 - [Install](https://example.com/docs/start/install): Add Example to an app.
 ```
 
-## Serve each page as markdown {#raw}
+## Raw markdown {#raw}
 
 `emit.raw({ frontmatter? })` serves each page's source file, for a "copy as markdown" button or a model that wants the original text. Unlike the others it returns two things, `GET` and `entries`, and it mounts on a rest route ending in `.md` whose parameter is named `slug`:
 
@@ -94,7 +94,7 @@ export const { GET, entries } = docs.emit.raw();
 - On a [site with dimensions](/docs/content/sites/dimensions#matrix), every version and language is served, at its own prefixed address.
 - It answers as `text/markdown; charset=utf-8`.
 
-## Publish an RSS feed {#rss}
+## RSS {#rss}
 
 `emit.rss({ title, items, description?, base?, origin? })` writes an RSS 2.0 feed. Unlike the others it doesn't read the outline: `items` is a function that returns the posts (or a promise of them), each `{ href, title, date, description? }`. `href` is a path from the root, which the origin is put in front of. `date` is `YYYY-MM-DD`, written as the item's `pubDate` at midnight UTC. Items are sorted newest first whatever order you give them. The channel's link is the origin plus `base`.
 
@@ -118,7 +118,7 @@ export const GET = blog.emit.rss({
 });
 ```
 
-## Know what the emissions skip {#limits}
+## Limits {#limits}
 
 - On a site with dimensions, the sitemap and `llms.txt` list only the default version and language.
 - Each emission is built when it's requested. Prerender them, or they rebuild on every request.

@@ -32,13 +32,13 @@ export const router = routes(
 export type App = typeof router.$infer;
 ```
 
-## Declare a page {#page}
+## Declaring pages {#page}
 
 The second argument of `page()` takes these keys. All of them are optional.
 
 | Key       | What it is                                                                                                   | Covered in                                |
 | --------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| `load`    | The page's load: a function of `c` that returns its data.                                                    | [Load page data](/docs/router/loads)      |
+| `load`    | The page's load: a function of `c` that returns its data.                                                    | [Loading data](/docs/router/loads)        |
 | `actions` | Form actions, keyed by name, `default` for the unnamed one.                                                  | [Form actions](/docs/router/forms)        |
 | `params`  | A [Standard Schema](https://standardschema.dev) that coerces and checks the path params. A miss answers 404. | [Typed params](/docs/router/types#params) |
 | `search`  | A Standard Schema for the query string. A miss answers 400.                                                  | [Typed query](/docs/router/types#search)  |
@@ -66,7 +66,7 @@ export const router = routes({
 });
 ```
 
-## What a page component gets {#props}
+## Props {#props}
 
 The page component gets three props, as a Kit `+page.svelte` does:
 
@@ -91,14 +91,14 @@ Type them with `App['/path']`, the route's key indexed into the table's [`App` t
 </form>
 ```
 
-## Choose what renders a page {#component}
+## Components {#component}
 
 The first argument of `page()` is usually a component. It can also be:
 
 - **A component imported with `wake`.** The whole page is then one [island](/docs/regions/client-islands), hydrated with its props. Use it for a page that's all interaction, like a board or an editor.
 - **A component imported with `render: 'deferred'`.** The whole page is then a [server island](/docs/regions/server-islands): the document goes out with an empty hole, and the browser fetches the page's HTML, rendered with its props, right after. `page()` has no way to give it a loading placeholder, so the hole stays empty until then. For a loading state, keep the page a plain component and put the deferred island, with its fallback, inside it.
 - **A flag's `pick()`.** `page(hero.pick({ control: Hero, bold: HeroBold }))` renders the variant the visitor is in. See [Flags](/docs/flags/guide).
-- **An async generator.** The page flushes its first yield at once and swaps in the rest. See [Stream a page](/docs/router/streaming).
+- **An async generator.** The page flushes its first yield at once and swaps in the rest. See [Streaming](/docs/router/streaming).
 
 A route can also be a federation `mount(peer)` in place of `page()`, which renders another team's app inside your layouts: `'/cms/[...rest]': mount(cms)`. See [Fragment federation](/docs/federation/guide).
 
@@ -116,11 +116,11 @@ export const router = routes({
 });
 ```
 
-## Wrap pages in a layout {#layouts}
+## Layouts {#layouts}
 
 `layout(name, Component, { load, error, config })` is Kit's `+layout.svelte` with its server load. Apply it to a table, and every page inside renders within the layout. The result is a table with the same keys, so you can pass it to `routes()` or spread it into a bigger table.
 
-- `load` runs for every page inside, at the same time as the page's own load. Its data merges into theirs. See [Load page data](/docs/router/loads).
+- `load` runs for every page inside, at the same time as the page's own load. Its data merges into theirs. See [Loading data](/docs/router/loads).
 - `error` is the error page for the routes inside. See [Error pages](/docs/router/errors#error-pages).
 - `config` sets [`config`](#config) keys for every page inside.
 
@@ -196,7 +196,7 @@ A router page renders as an ogygia document, the same kind of page as a Kit rout
 
 `page` from `$app/state` works on router pages. On the server, every component reads the page's `data`, `params`, `url`, `route.id`, `status`, `form` and `error`. In an island, it reads the same values from the [page seed](/docs/data-state/page-data), which ships only when an island reads `page`; with [`dataShake()`](/docs/data-state/page-data#seed) it ships only the keys islands read. `route.id` is the route's pattern, like `/posts/[slug]`.
 
-To stream a slow part of the page, see [Stream a page](/docs/router/streaming). A promise of plain data in a load [doesn't stream into islands](/docs/router/streaming#plain-data) as it does on a Kit page.
+To stream a slow part of the page, see [Streaming](/docs/router/streaming). A promise of plain data in a load [doesn't stream into islands](/docs/router/streaming#plain-data) as it does on a Kit page.
 
 The [SPA router](/docs/app/spa-router) moves between router pages, and between router pages and `csr = false` Kit pages, by swapping the body. `goto()`, `invalidateAll()` and the rest of `$app/navigation` work in islands. A page with no islands still gets the SPA router.
 
@@ -210,7 +210,7 @@ The [SPA router](/docs/app/spa-router) moves between router pages, and between r
 
 In an island, `page.data` isn't typed by the table; see [Where inference stops](/docs/router/types#limits).
 
-## Set the title, styles and head {#head}
+## Head and styles {#head}
 
 A router page isn't rendered from your `app.html`. It gets ogygia's own document: `<html lang="en">`, a UTF-8 charset, a `width=device-width` viewport, the head your components write, and the runtime. So anything your `app.html` adds must come from a component:
 
@@ -222,7 +222,7 @@ The `lang` attribute is always `en` on a router page; there's no option to chang
 
 A page response carries `cache-control: no-store`, unless [postrender](/docs/postrender/overview) stores it. Whether [`c.setHeaders()`](/docs/router/context#headers) can replace it depends on [how the table is served](/docs/router/serve#modes).
 
-## Set page options with config {#config}
+## Page options {#config}
 
 `config` is Kit's `config` page option: the router's form of `export const config = { … }` in a `+page.server.ts`. Plugins read their own keys from it. [Postrender](/docs/postrender/choose) reads `postrender` to decide which pages it stores.
 

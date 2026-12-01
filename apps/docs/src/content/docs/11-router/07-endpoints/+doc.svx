@@ -1,5 +1,5 @@
 ---
-title: Endpoints and the typed client
+title: Endpoints
 summary: An endpoint is a table entry shaped like a +server.ts, an object of verb handlers. A plain return value is sent as JSON, a body schema validates what a POST sends, and api<App>() calls the endpoints from anywhere with typed paths, params, bodies and answers.
 related:
   - router/routes
@@ -28,7 +28,7 @@ export type App = typeof router.$infer;
 
 The handler's return type is kept, so the [typed client](#client) knows what each endpoint answers. That holds at the top of the table, inside [layouts](/docs/router/pages#layouts) and behind [`when()`](/docs/router/routes#when). A layout's load doesn't run for an endpoint inside it; the [table-wide load](/docs/router/loads#table-load) does.
 
-## What a handler can return {#returns}
+## Return values {#returns}
 
 - **A plain value** is sent as JSON, with `content-type: application/json` and `cache-control: no-store`. Its type is what the typed client reads.
 - **`null` or `undefined`** answers `204 No Content`.
@@ -50,7 +50,7 @@ export const router = routes({
 });
 ```
 
-## Which verbs it answers {#verbs}
+## HTTP methods {#verbs}
 
 An endpoint takes `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS`. Write only the ones you need:
 
@@ -58,7 +58,7 @@ An endpoint takes `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS`.
 - An `OPTIONS` request with no handler of its own answers `204` with an `Allow` header listing the verbs the endpoint has.
 - Any other verb it doesn't have answers `405` with the same `Allow` header.
 
-## Validate a request body {#body}
+## Validation {#body}
 
 To type and check what a `POST`, `PUT` or `PATCH` sends, wrap the handler: `POST(schema, handler)`. The schema is any [Standard Schema](https://standardschema.dev) (Valibot, Zod, ArkType). The router parses the JSON body, checks it, and puts the result on `c.input`, typed by the schema's output. The handler runs only when the body passes.
 
@@ -87,7 +87,7 @@ export const router = routes({
 
 The query is `c.search`, an object of strings, first value per key. Endpoints have no `search` schema; check the query in the handler.
 
-## Write a handler outside the table {#outside}
+## Handlers outside the table {#outside}
 
 To keep a handler in its own file, check it with `satisfies Handler<'/pattern'>`. That types `c.params` and keeps the handler's return type, which the typed client reads ([why not an annotation](/docs/router/types#helpers)).
 
@@ -100,7 +100,7 @@ import { posts } from '$lib/server/posts';
 export const getPost = (async (c) => posts.get(c.params.id)) +++satisfies Handler<'/api/posts/[id]'>+++;
 ```
 
-## Call endpoints with the typed client {#client}
+## Typed client {#client}
 
 `api<App>(base)` from `@ogygia/router/api` is a fetch client built from your table's `App` type. Its methods are the verbs in lowercase (`get`, `post`, `put`, `patch`, `delete`), and each one takes a route key, not a URL:
 

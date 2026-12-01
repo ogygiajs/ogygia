@@ -1,5 +1,5 @@
 ---
-title: Writing a plugin
+title: Plugins
 summary: The plugin API every ogygia package is built on. A plugin is three files (the Vite plugin, a server half and a browser half), the build imports them statically, and plugins talk to each other through shared hooks and request facts.
 related:
   - core/overview
@@ -25,7 +25,7 @@ A plugin consists of three pieces, each in its own file, so that server code nev
 
 The plugin **names its halves**: `server` and `client` hold each module's location, resolved relative to the plugin's own file with `import.meta.resolve`, and either one may be omitted. They are files inside the package itself, so each module exists only once, and they need no entry in the package's `exports`, which remain yours to name. The build imports them statically, so nothing is looked up at run time, and a feature whose plugin is not listed costs zero bytes.
 
-## The plugin: `definePlugin`
+## `definePlugin` {#the-plugin-defineplugin}
 
 ```ts title=src/vite.ts
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
@@ -68,7 +68,7 @@ export function yaml() {
 }
 ```
 
-## The build context: `b`
+## Build context {#the-build-context-b}
 
 `build(b)` runs once, when Vite loads its config. `b.root` is the app's root, and `b.dev` is `true` under `vite dev`.
 
@@ -83,7 +83,7 @@ export function yaml() {
 | `files({ root, dirs, files })`      | Compile a package's own files as app source: the regions of a UI the plugin serves.                                                                                                                                                                                                                                                                                                                               |
 | `pageModules({ importers, files })` | Modules that render pages outside Kit's routes. Every component they import gets its CSS linked when it renders.                                                                                                                                                                                                                                                                                                  |
 
-## The server half: `defineServer`
+## `defineServer` {#the-server-half-defineserver}
 
 ```ts title=src/server.ts
 import { defineServer } from '@ogygia/core/plugin';
@@ -124,7 +124,7 @@ declare module '@ogygia/core/plugin' {
 }
 ```
 
-## The contexts: `app` and `ctx`
+## `app` and `ctx` {#the-contexts-app-and-ctx}
 
 `app` is the server process as one plugin sees it. `setup` receives it, and every `ctx.app` refers to it.
 
@@ -168,7 +168,7 @@ Facts are what a request has learned so far, shared by every plugin and by core.
 
 A plugin adds facts of its own the same way it adds hooks, with `declare module '@ogygia/core/plugin' { interface RequestFacts { … } }`.
 
-## The browser half: `defineClient`
+## `defineClient` {#the-browser-half-defineclient}
 
 ```ts title=src/client.ts
 import { defineClient } from '@ogygia/core/plugin/client';

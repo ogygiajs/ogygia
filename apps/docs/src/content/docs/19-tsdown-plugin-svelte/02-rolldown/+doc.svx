@@ -1,5 +1,5 @@
 ---
-title: Plain rolldown
+title: Rolldown
 summary: The plugin uses only standard build hooks, so it also works in a plain rolldown build. Set up one output file per source file and the .ts declarations, which tsdown would otherwise give it.
 related:
   - tsdown-plugin-svelte/overview

@@ -11,7 +11,7 @@ This page tells you where things are. Find the import path you have, or the one 
 
 It also holds the reference that has no other home: the full list of `ogygia` exports, `script()` and `preference()`, the import attributes, the options of `ogygia()`, and the build helper plugins.
 
-## Find the page for an import {#map}
+## Import map {#map}
 
 The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@ogygia/compiler` (`ogygia/vite` is `@ogygia/compiler/vite`), so an app imports from `ogygia` only.
 
@@ -23,7 +23,7 @@ The `ogygia` package's import paths. `ogygia` re-exports `@ogygia/core` and `@og
 | `ogygia/app`                                                                         | `goto`, `invalidateAll` and the rest of `$app/navigation`, safe inside islands.            | [ogygia/app](/docs/api/app)                                                                                                                                                               | [SPA router](/docs/app/spa-router)             |
 | `ogygia/events`                                                                      | The event layer: `add_sink`, `snapshot`, `clear` and the event types.                      | [ogygia/events](/docs/api/events)                                                                                                                                                         | [The event stream](/docs/devtools/dock/events) |
 | `ogygia/types`                                                                       | Ambient types: the virtual modules and `import.meta.og.wire`, `$`, `source`.               | none                                                                                                                                                                                      | [Add the types](/docs/macros/overview#types)   |
-| `ogygia/plugin`, `/plugin/client`, `/plugin/utils`, `/plugin/css`, `/plugin/testing` | The plugin API, for writing a package like the ones below. Not stable for outside authors. | [plugin](/docs/core/api/plugin), [client](/docs/core/api/plugin-client), [utils](/docs/core/api/plugin-utils), [css](/docs/core/api/plugin-css), [testing](/docs/core/api/plugin-testing) | [Writing a plugin](/docs/core/plugins)         |
+| `ogygia/plugin`, `/plugin/client`, `/plugin/utils`, `/plugin/css`, `/plugin/testing` | The plugin API, for writing a package like the ones below. Not stable for outside authors. | [plugin](/docs/core/api/plugin), [client](/docs/core/api/plugin-client), [utils](/docs/core/api/plugin-utils), [css](/docs/core/api/plugin-css), [testing](/docs/core/api/plugin-testing) | [Plugins](/docs/core/plugins)                  |
 | `ogygia/runtime`, `ogygia/internal/*`                                                | Used by code ogygia generates. Don't import them.                                          | [ogygia/runtime](/docs/api/runtime)                                                                                                                                                       | none                                           |
 
 Each other package has its own import paths. Install the package, then import from it.
@@ -41,7 +41,7 @@ Each other package has its own import paths. Install the package, then import fr
 | `@ogygia/rewrite`, `/vite`                                                                                                                | `rewrite()`, a Kit handle for your own pass over the HTML.                                                              | [rewrite](/docs/api/rewrite)                                                                                                                                                                                        | [Server transforms](/docs/app/server-transforms)            |
 | `@ogygia/insights`                                                                                                                        | The analysis behind the dock, the profiler and `@ogygia/testing`, for your own tools.                                   | [insights](/docs/api/insights)                                                                                                                                                                                      | [Measure your own app](/docs/reference/performance#measure) |
 | `@ogygia/data-shake/vite`                                                                                                                 | `dataShake()`.                                                                                                          | none                                                                                                                                                                                                                | [Below](#ogygiavite-datashake)                              |
-| `@ogygia/bake`, `/types`                                                                                                                  | `bake()`, the plugin behind `import.meta.og.bake`.                                                                      | none                                                                                                                                                                                                                | [Compute values at build time](/docs/macros/bake)           |
+| `@ogygia/bake`, `/types`                                                                                                                  | `bake()`, the plugin behind `import.meta.og.bake`.                                                                      | none                                                                                                                                                                                                                | [Build-time values](/docs/macros/bake)                      |
 | `@ogygia/barrels`                                                                                                                         | `barrels()`.                                                                                                            | none                                                                                                                                                                                                                | [Below](#ogygiavite-barrels)                                |
 | `@ogygia/jumpstart`                                                                                                                       | `jumpstart()`.                                                                                                          | [jumpstart](/docs/api/jumpstart)                                                                                                                                                                                    | [Below](#ogygiavite-jumpstart)                              |
 | `@ogygia/tsdown-plugin-svelte`                                                                                                            | `svelte()`, a tsdown plugin for component libraries. Nothing in an app imports it.                                      | [tsdown-plugin-svelte](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte)                                                                                                                                         | [Overview](/docs/tsdown-plugin-svelte/overview)             |
@@ -51,7 +51,7 @@ Each other package has its own import paths. Install the package, then import fr
 
 Every package except `@ogygia/tsdown-plugin-svelte` releases at `ogygia`'s version. Keep them in step.
 
-## What `ogygia` exports {#ogygia}
+## `ogygia` {#ogygia}
 
 You can import names one by one or as a namespace (`import * as ogygia from 'ogygia'`). Each name links to its entry on the generated page.
 
@@ -77,7 +77,7 @@ You can import names one by one or as a namespace (`import * as ogygia from 'ogy
 
 Types: `RegionValue`, `AwaitableRegion`, `InlineRegion`, `DualRegion`, `DeferredRegion`, `RegionOptions`, `RegionSchedule`, `RegionData`, `Fallback` (props plus `ogygiaFallback`, for a [server island](/docs/regions/server-islands#fallback)), `TransportCodec`, `Preference` and `PreferenceSpec`.
 
-The macros (`import.meta.og.wire`, `$`, `source` and the plugins' own) are rewritten by the build and are not exports. [Build-time macros](/docs/macros/overview) lists them all.
+The macros (`import.meta.og.wire`, `$`, `source` and the plugins' own) are rewritten by the build and are not exports. [Macros](/docs/macros/overview) lists them all.
 
 ### Run code before the first paint with script() {#ogygia-pre-hydration-scripts}
 
@@ -360,7 +360,7 @@ The navigation types (`NavTarget`, `BeforeNavigation`, `AfterNavigation` and the
 
 ## `ogygia/events` {#ogygiaevents}
 
-The event layer: a typed stream of what ogygia did (island wakes, server renders, navigations) and the helpers to read it (`add_sink`, `snapshot`, `clear`). It's compiled into your app only when a plugin asks for it, as `devtools()` does. [Read the event stream](/docs/devtools/dock/events) shows how to use it, and `@ogygia/insights` turns the stream into findings.
+The event layer: a typed stream of what ogygia did (island wakes, server renders, navigations) and the helpers to read it (`add_sink`, `snapshot`, `clear`). It's compiled into your app only when a plugin asks for it, as `devtools()` does. [Event stream](/docs/devtools/dock/events) shows how to use it, and `@ogygia/insights` turns the stream into findings.
 
 ## Build helper plugins {#build-helpers}
 
@@ -407,7 +407,7 @@ Options: `packages`, `force`, `keep` (each a list of package names or prefixes, 
 
 ### bake() {#ogygiavite-bake}
 
-`bake()` from `@ogygia/bake` compiles `import.meta.og.bake(fn)`. Without it, a call fails the build ([`macro_needs_plugin`](/e/macro_needs_plugin)). See [Compute values at build time](/docs/macros/bake).
+`bake()` from `@ogygia/bake` compiles `import.meta.og.bake(fn)`. Without it, a call fails the build ([`macro_needs_plugin`](/e/macro_needs_plugin)). See [Build-time values](/docs/macros/bake).
 
 ### image() {#ogygiavite-image}
 

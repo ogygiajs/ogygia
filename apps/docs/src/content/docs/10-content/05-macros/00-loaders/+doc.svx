@@ -1,5 +1,5 @@
 ---
-title: Load a collection from files
+title: Loaders
 summary: import.meta.og.loader.markdown, .folder, .json and .git point a collection at files with one literal path. The build writes the import.meta.glob for you, picks the files each kind reads, and loads each file only when it's read.
 related:
   - content/collections
@@ -22,7 +22,7 @@ export const posts = content({
 
 The loaders come with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` (see [Install](/docs/content/overview#install)). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Pick a loader {#kinds}
+## Loader kinds {#kinds}
 
 Each loader takes a folder, relative to the module, and reads its own kind of file anywhere below it:
 
@@ -33,7 +33,7 @@ Each loader takes a folder, relative to the module, and reads its own kind of fi
 | `json(dir, opts?)`     | every `.json` file                              | data only: the file's object is `data`, and there's no body                                       |
 | `git(spec, opts?)`     | `.md` files in another git repository           | a `folder` source over a checkout of that repository                                              |
 
-Markdown needs the plugin's `markdown` option; see [Write markdown content](/docs/content/markdown#setup). `folder` and `git` entries carry `meta.headings` and `meta.links` too, but their `meta` is typed as empty today, so pass the type to read them: `folder<MarkdownMeta>(dir)`, with `MarkdownMeta` from `@ogygia/content`. A JSON file must hold an object (or a module whose only export is one); an array or a number throws [`content_format_not_object`](/e/content_format_not_object). A file the markdown pipeline didn't compile, one whose extension isn't in `markdown.extensions`, throws [`content_markdown_not_module`](/e/content_markdown_not_module) or [`content_markdown_no_metadata`](/e/content_markdown_no_metadata).
+Markdown needs the plugin's `markdown` option; see [Markdown](/docs/content/markdown#setup). `folder` and `git` entries carry `meta.headings` and `meta.links` too, but their `meta` is typed as empty today, so pass the type to read them: `folder<MarkdownMeta>(dir)`, with `MarkdownMeta` from `@ogygia/content`. A JSON file must hold an object (or a module whose only export is one); an array or a number throws [`content_format_not_object`](/e/content_format_not_object). A file the markdown pipeline didn't compile, one whose extension isn't in `markdown.extensions`, throws [`content_markdown_not_module`](/e/content_markdown_not_module) or [`content_markdown_no_metadata`](/e/content_markdown_no_metadata).
 
 An argument with glob characters (`*`, `?`, `{`, `[`), or one whose last part has a dot (a single file), is used as it is: `markdown('../content/docs/**/*.svx')` reads only `.svx` files. That's the way out when a folder holds files the default would pick up. Brace groups are expanded into a list, because Vite's dev server and its build match `{+doc.svx,+meta.json}` differently.
 
@@ -46,13 +46,13 @@ export const authors = content({ loader: import.meta.og.loader.json('../content/
 export const notes = content({ loader: import.meta.og.loader.markdown('../content/notes/**/*.svx') });
 ```
 
-## Each file loads when it's read {#lazy}
+## Lazy loading {#lazy}
 
 The glob the build writes is lazy: every file is its own chunk, and `get(id)` loads only the one it reads. A large corpus on a serverless host stays a small function that loads pages as they're asked for, rather than one module holding every compiled page.
 
 Reads that list the whole collection (`refs()`, a nav, a search index, a collection with [relations](/docs/content/collections#relations)) still load every file once. After that the collection keeps the catalog.
 
-## Order a docs folder {#folder}
+## Folder order {#folder}
 
 `folder()` reads a folder laid out the way a docs site is: each page is a folder with a `+doc.svx` in it, and an `NN-` prefix on a folder sets its place among its siblings.
 
@@ -105,7 +105,7 @@ export const blog = content({
 });
 ```
 
-## Read docs from another repository {#git}
+## Git sources {#git}
 
 `git(spec, opts?)` builds a collection straight from another git repository, so you can publish its docs with no copy in your repo and no sync script. `spec` is `owner/repo`, optionally followed by `@ref` (a branch or a tag; the default branch otherwise) and `:path` (a folder in the repository). The repository is read from GitHub.
 
@@ -127,7 +127,7 @@ export const svelte = content({
 });
 ```
 
-## Compile one collection with other markdown settings {#preset}
+## Presets {#preset}
 
 One option belongs to the macro and is used at build time: **`preset`**, the name of a markdown variant from [`content({ presets })`](/docs/content/api/config#presets). Every file the collection reads compiles with that preset's settings merged over the app's `markdown` settings: other themes, other transformers, overrides on or off. The app's other markdown is unchanged.
 
@@ -141,9 +141,9 @@ export const blog = content({
 });
 ```
 
-## Write loader calls the build can read {#rules}
+## Rules {#rules}
 
 - **The path is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./a' + b`) with [`call_arg_in_expression`](/e/call_arg_in_expression). A source that changes at runtime, a CMS or a database, is a [source you write](/docs/content/collections#sources).
 - **Only the four names exist.** `import.meta.og.loader.yaml()` fails with [`content_loader_unknown`](/e/content_loader_unknown).
-- **Loaders go in script modules.** In a `.svelte` component the call isn't rewritten and fails when it runs; the build warns with [`content_loader_in_component`](/e/content_loader_in_component). Put the collection in a server-only `.ts` module, as [Content collections](/docs/content/collections#define) explains.
+- **Loaders go in script modules.** In a `.svelte` component the call isn't rewritten and fails when it runs; the build warns with [`content_loader_in_component`](/e/content_loader_in_component). Put the collection in a server-only `.ts` module, as [Collections](/docs/content/collections#define) explains.
 - **The source builders are there for the rest.** `markdown()`, `folder()` and `json()` from `@ogygia/content` are what the macros become. Call them yourself when you need a glob map the macro can't write.

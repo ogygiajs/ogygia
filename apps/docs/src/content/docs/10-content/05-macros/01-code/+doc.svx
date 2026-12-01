@@ -1,5 +1,5 @@
 ---
-title: Highlight a code snippet at build time
+title: Code highlighting
 summary: import.meta.og.code(source, lang, meta?) highlights a snippet when you build, through the same Shiki settings your markdown uses, and puts the result in the module as a static region. The page gets HTML and no highlighter.
 related:
   - content/macros/md
@@ -24,7 +24,7 @@ A component that shows code (a feature on a landing page, an example beside a de
 
 `code` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [code settings](/docs/content/markdown#code). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Pass the code, its language and its meta {#arguments}
+## Arguments {#arguments}
 
 - **`source`** is the code. A template literal is usually easiest, since code is full of quotes and `<`, none of which need escaping in one.
 - **`lang`** is the language, as you'd write it after the backticks of a code block: `'ts'`, `'svelte'`, `'bash'`. A language your settings don't load renders as plain text.
@@ -32,15 +32,15 @@ A component that shows code (a feature on a landing page, an example beside a de
 
 All three are read at build time, so each must be written in the source: a string or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and fewer than two or more than three arguments with [`content_code_arity`](/e/content_code_arity).
 
-## Indentation is taken off {#dedent}
+## Dedent {#dedent}
 
 A snippet inside a call is indented to match the code around the call. `code()` takes off the indentation every line shares and trims blank lines at the start and end, so the snippet renders flush left with its own indentation kept. Write it nested where it sits.
 
-## Each snippet renders once {#cache}
+## Caching {#cache}
 
 The result is cached in `node_modules/.ogygia/fences/`, the same cache markdown code blocks use, by the snippet, its language and meta, and your highlighting settings. The same snippet in two places renders once, and a build with a warm cache renders none. The HTML matches the same code block in a markdown file, except that a snippet has no `id` (a block in a document gets one from its heading).
 
-## Where it works {#where}
+## Supported places {#where}
 
 `code()` is rewritten in `.ts` and `.js` modules and in a `.svelte` component's `<script>`. It isn't rewritten in markup: call it in the script and use the value in the template ([`macro_in_markup`](/e/macro_in_markup)). The `<script>` of a `.svx` or `.md` file isn't compiled for it yet either, and a call there fails the build with the same code. In a markdown page, write a fenced code block, or call `code()` in a `.ts` module and import the region. The same call in a comment or a string is left alone.
 

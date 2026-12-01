@@ -1,5 +1,5 @@
 ---
-title: The server router
+title: Server router
 summary: '@ogygia/router writes SvelteKit''s routing model as values: pages, layouts, loads, actions and endpoints in one typed table, served from your hooks or a catch-all route. Each component reads App[''/path''] for its props, with no codegen, and a typed fetch client calls the endpoints.'
 related:
   - router/routes
@@ -35,7 +35,7 @@ The table runs on the server. It matches the request, runs the loads, and render
 
 For a handful of ordinary pages, Kit's file routes stay simpler, and you can mix both in one app. Nothing requires the router.
 
-## Install the package {#install}
+## Installation {#install}
 
 Install it, then list its `router()` plugin beside `ogygia()`, before `sveltekit()`. The plugin tells the build that every module importing `@ogygia/router` renders pages, so the CSS of each component those pages reach is linked when they render. Without it, dev says [`router_css_inactive`](/e/router_css_inactive) and the pages render with no component styles.
 
@@ -54,11 +54,11 @@ export default defineConfig({
 });
 ```
 
-## Serve the table {#serve}
+## Serving {#serve}
 
 The table answers requests through its own Kit handle, placed after ogygia's in `sequence()`. A request the table matches gets the table's answer. Any other request goes on to the rest of your app, Kit's file routes included.
 
-You can serve it from a Kit catch-all route instead, under a prefix. A table that [sets cookies](/docs/router/context#cookies) needs it for now, or has to end with Kit's own `redirect()`. [Serve a table from SvelteKit](/docs/router/serve) covers both ways and every table option.
+You can serve it from a Kit catch-all route instead, under a prefix. A table that [sets cookies](/docs/router/context#cookies) needs it for now, or has to end with Kit's own `redirect()`. [Serving](/docs/router/serve) covers both ways and every table option.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -68,7 +68,7 @@ import { router } from '$lib/router';
 export const handle = sequence(ogygia.handle(), +++router.handle+++);
 ```
 
-## Read the page's data in a component {#read}
+## Page data {#read}
 
 A page component gets `data`, `form` and `params` as props, like a Kit `+page.svelte`. Type them by indexing `App` with the route's key. If the load's return changes, the component shows a type error, as with Kit's `$types`.
 
@@ -89,23 +89,23 @@ The component is rendered on the server only. Mark an import inside it with `wak
 <Likes slug={data.post.slug} />
 ```
 
-## What's in the package {#map}
+## Package contents {#map}
 
 | Page                                                                           | What it covers                                                                                                       |
 | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| [Serve a table from SvelteKit](/docs/router/serve)                             | The hook and the catch-all route, Kit's own routes, `base`, `slash`, every table option, and prerendering.           |
+| [Serving](/docs/router/serve)                                                  | The hook and the catch-all route, Kit's own routes, `base`, `slash`, every table option, and prerendering.           |
 | [Routes and params](/docs/router/routes)                                       | Table keys, `[param]`, `[[optional]]`, `[...rest]`, which route wins, `href()`, and gating a route with `when()`.    |
 | [Pages and layouts](/docs/router/pages)                                        | `page()`, `layout()`, nesting and breaking out, what a page component gets, islands on router pages, `config`.       |
-| [Load page data](/docs/router/loads)                                           | Loads, the data cascade, sharing a load without a waterfall, the table-wide load, and refreshing data.               |
-| [The request context and the visitor](/docs/router/context)                    | Every member of `c`, headers and cookies, `c.visitor`, `anonymousVisitor()`, and the `flags` option.                 |
+| [Loading data](/docs/router/loads)                                             | Loads, the data cascade, sharing a load without a waterfall, the table-wide load, and refreshing data.               |
+| [Request context](/docs/router/context)                                        | Every member of `c`, headers and cookies, `c.visitor`, `anonymousVisitor()`, and the `flags` option.                 |
 | [Form actions](/docs/router/forms)                                             | `actions`, `fail()`, named actions, the `form` prop, and what works instead of `use:enhance`.                        |
-| [Endpoints and the typed client](/docs/router/endpoints)                       | `{ GET, POST }` entries, verb wrappers, body schemas, what a handler can return, and `api<App>()`.                   |
-| [Errors, redirects and missing pages](/docs/router/errors)                     | `redirect()`, `error()`, error pages and which one renders, `miss`, and what every failure answers.                  |
-| [Typed params, query and App](/docs/router/types)                              | `params` and `search` schemas, the `App` map, `Load`, `Action`, `Handler` and `Params`, and the limits of inference. |
-| [Stream a page](/docs/router/streaming)                                        | A page that flushes at once and fills in, from a generator or from a load that returns a promise of a region.        |
+| [Endpoints](/docs/router/endpoints)                                            | `{ GET, POST }` entries, verb wrappers, body schemas, what a handler can return, and `api<App>()`.                   |
+| [Error handling](/docs/router/errors)                                          | `redirect()`, `error()`, error pages and which one renders, `miss`, and what every failure answers.                  |
+| [Types](/docs/router/types)                                                    | `params` and `search` schemas, the `App` map, `Load`, `Action`, `Handler` and `Params`, and the limits of inference. |
+| [Streaming](/docs/router/streaming)                                            | A page that flushes at once and fills in, from a generator or from a load that returns a promise of a region.        |
 | [`@ogygia/router`](/docs/router/api/router), [`/api`](/docs/router/api/client) | The generated API reference.                                                                                         |
 
-## Find Kit's files in the table {#kit-files}
+## Kit file equivalents {#kit-files}
 
 If you know Kit's routing, each file and export you'd write there has one place in the table:
 
@@ -131,7 +131,7 @@ If you know Kit's routing, each file and export you'd write there has one place 
 | `redirect()`, `error()`, `fail()`           | the [same names](/docs/router/errors), from `@ogygia/router`                                            |
 | `depends()` and `invalidate(url)`           | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load                                  |
 
-## Use it with other packages {#with-others}
+## Integrations {#with-others}
 
 - **[@ogygia/postrender](/docs/postrender/overview)** reads its `config` key from the table, at table, layout and page level, as from Kit's `export const config`. See [Set page options with config](/docs/router/pages#config).
 - **[@ogygia/flags](/docs/flags/overview)** gates a whole route with [`when()`](/docs/router/routes#when) and picks a page component per visitor with `hero.pick({ control: Hero, bold: HeroBold })` in place of the component. Flags stick to [`c.visitor`](/docs/router/context#visitor).

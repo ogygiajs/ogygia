@@ -1,5 +1,5 @@
 ---
-title: Remote functions in islands
+title: Remote functions
 summary: Kit's remote functions work inside islands unchanged. query, query.batch, query.live, prerender, command and form all run from an island, the server render's results are seeded so an island doesn't fetch twice, and a form submit refreshes the page in place.
 related:
   - regions/live-regions
@@ -35,7 +35,7 @@ export const greeting = query(async () => 'Hello from the server');
 <Greeting />
 ```
 
-## Read data with query {#query}
+## query {#query}
 
 An island reads a query the way a Kit component does. `await` it for the value; that `await` runs during the server render, so the HTML has the data. A query object also has `.current` (the last value, kept while a new call is out), `.loading`, `.error` and `.refresh()`.
 
@@ -49,7 +49,7 @@ A result is written into the page only when an island on the page can call that 
 
 In dev, the island fetches again when it wakes. Check data flows against a production build.
 
-## Try it {#demo}
+## Demo {#demo}
 
 This counter is a client island. It reads a `query` and changes the value through two `command`s. The value lives on the server, so each click is a real round trip, and a `.refresh()` reads the value again afterwards. Open this page in a second tab, and both tabs share the count.
 
@@ -81,7 +81,7 @@ export const reset = command(async () => {
 });
 ```
 
-## Change data with command {#command}
+## command {#command}
 
 A `command` sends a POST to its endpoint and runs on the server. Call it from an event handler in the island. It doesn't refresh anything on its own: tell the queries that changed, as the next section shows.
 
@@ -107,7 +107,7 @@ In the example, a button bumps the count on the server, then reads it again.
 </button>
 ```
 
-## Refresh queries after a change {#refresh}
+## Refreshing queries {#refresh}
 
 After a command or a form changes data on the server, the queries that read it need new values. There are three ways, cheapest last:
 
@@ -140,7 +140,7 @@ export const like = command(async () => {
 </button>
 ```
 
-## Submit forms {#forms}
+## Forms {#forms}
 
 `form()` works inside an island: spread it onto a `<form>`. Without JavaScript, or before the island wakes, the form posts as a normal browser form and the page reloads with the result. Once the island is live, Kit submits it with `fetch`, with no reload.
 
@@ -171,9 +171,9 @@ export const sign = form(v.object({ msg: v.pipe(v.string(), v.nonEmpty()) }), as
 </form>
 ```
 
-## Stream with query.live {#live}
+## query.live {#live}
 
-A `query.live` keeps a connection open and sends a new value each time the server yields one. In an island, `.current` holds the latest value and the component updates on each tick. Yield a held region instead of data, and the server renders each update: [Keep held regions fresh](/docs/regions/live-regions#live-regions) shows how.
+A `query.live` keeps a connection open and sends a new value each time the server yields one. In an island, `.current` holds the latest value and the component updates on each tick. Yield a held region instead of data, and the server renders each update: [Live regions](/docs/regions/live-regions#live-regions) shows how.
 
 `query.batch` and `prerender` need nothing special either. A `prerender` result an island awaits is seeded like a query's, so the island doesn't fetch it on wake.
 

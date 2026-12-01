@@ -36,7 +36,7 @@ The default is `vitePreprocess({ script: true })` from `@sveltejs/vite-plugin-sv
 
 The component types are generated with your `tsconfig.json`, extended with `isolatedDeclarations` turned off: svelte2tsx's generated component code never carries the annotations that option demands, so a library that turns it on for its `.ts` files would otherwise get no component types. Your `.ts` declarations are still tsdown's, built with your config as it is.
 
-## In a monorepo
+## Monorepos {#in-a-monorepo}
 
 When tsdown runs from another folder (a workspace root, a shared build script), set `root` to the package's own folder:
 

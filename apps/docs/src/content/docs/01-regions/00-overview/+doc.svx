@@ -24,7 +24,7 @@ ogygia handles all of these with one idea, the **region**: a part of the page wi
 
 Every kind is wrapped in the same `<ogygia-region>` element, and every kind whose HTML comes later is fetched from the same signed endpoint, so there is one way to hydrate, one way to sign a request and one way to pass props. Once you know how one kind behaves, the others work the same way with different settings.
 
-## Set where the HTML comes from and when it wakes
+## Render and wake {#set-where-the-html-comes-from-and-when-it-wakes}
 
 Three import attributes set a region's behavior. Each answers one question:
 
@@ -62,7 +62,7 @@ In the example, the page places a chart that wakes when it scrolls into view and
 <Prose />
 ```
 
-## Pick a kind of region
+## Region kinds {#pick-a-kind-of-region}
 
 Each kind is one setting of those attributes, or a call to `region()`:
 
@@ -75,7 +75,7 @@ Each kind is one setting of those attributes, or a call to `region()`:
 
 Markup you don't mark isn't a region at all. It's plain server HTML compiled into the page, which is the default and the cheapest thing you can ship. Children and snippets you pass into an island are one more shape: they cross as regions, as [Snippets](/docs/regions/snippets) explains.
 
-## Add the other attributes
+## Other attributes {#add-the-other-attributes}
 
 A few more attributes adjust a region. They go in the same `with { … }`, except `preset` and `region: 'raw'`, which must each be the only attribute on their import:
 
@@ -83,7 +83,7 @@ A few more attributes adjust a region. They go in the same `with { … }`, excep
 - **`preset: 'name'`**: use a named bundle of settings from `ogygia({ presets })`. Presets also hold the options that aren't allowed inline, such as `margin` and `maxAge`. See [`presets`](/docs/reference/api#ogygiavite-presets).
 - **`prefetch`**: warm a deferred region's HTML before its `fetch` moment. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Server islands](/docs/regions/server-islands#prefetch).
 - **`region: 'raw'`**: a held region with no schedule of its own. See [Held regions](/docs/regions/held-regions).
-- **`stitch`**: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Personal parts on a stored page](/docs/postrender/personal-parts#stitch-serve).
+- **`stitch`**: render a deferred region into a stored page as it is served. `'serve'` fills the hole on your server each time the stored page is served; `'edge'` writes an ESI include (an edge-side include tag) for your CDN to fill, so the stored page stays cached at the edge. In a preset, `true` means `'serve'`. Without `render: 'deferred'` it fails the build ([`region_import_invalid`](/e/region_import_invalid)). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
 
 Any other key on a `.svelte` import fails the build with the list of keys it takes ([`region_attribute_unknown`](/e/region_attribute_unknown)). Keys on other imports, like `with { type: 'json' }`, are left alone. If another tool already uses these names, `ogygia({ importKeys })` renames `wake`, `fetch`, `render`, `preset` and `region` in your `with { … }` clauses. Preset definitions keep the standard names (`wake`, `render`, `fetch`).
 
@@ -117,7 +117,7 @@ export default defineConfig({
 <Player />
 ```
 
-## What every region promises
+## Guarantees {#what-every-region-promises}
 
 The settings vary, but every kind keeps the same promises:
 
@@ -126,7 +126,7 @@ The settings vary, but every kind keeps the same promises:
 - **Signed requests.** Every later fetch of a region's HTML goes through an endpoint guarded by a signature made at render time. The browser holds a ticket for one region, not an open door to render any component.
 - **Props cross by value.** Props are serialized into the page, so a prop has to be data, and state that must stay live lives inside the region. [Pass data into an island](/docs/regions/client-islands#props) lists what crosses.
 
-## Rules that apply to every kind
+## Rules {#rules-that-apply-to-every-kind}
 
 The marks are static: the build reads them, so a mark can't come from a variable, and a dynamic `import()` with region attributes fails the build ([`dynamic_region_import`](/e/dynamic_region_import)). To load a component on click, gate a marked import with `{#if}`, or use a plain `await import()` inside an island.
 

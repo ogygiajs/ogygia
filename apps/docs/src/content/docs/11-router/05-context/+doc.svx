@@ -1,5 +1,5 @@
 ---
-title: The request context and the visitor
+title: Request context
 summary: Every load, action, handler and gate gets c, the router's view of the request. It holds the typed params and query, Kit's request event, response helpers, a per-request scratch object and c.visitor, the one identity flags and federation read.
 related:
   - router/loads
@@ -27,7 +27,7 @@ export const router = routes({
 });
 ```
 
-## What's on c {#members}
+## Members {#members}
 
 | Member                                         | What it is                                                                                                         |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -50,7 +50,7 @@ export const router = routes({
 
 Each request gets its own `c`. The page's loads, its action and its gate all see the same one, so `c.state` set in the [table-wide load](/docs/router/loads#table-load) is there in the handler.
 
-## Set response headers {#headers}
+## Headers {#headers}
 
 `c.setHeaders({ name: value })` sets headers on the response the router builds, from a load, an action or a handler. Use it rather than `c.event.setHeaders`: Kit's own reaches only responses Kit builds through `resolve()`, which a table served from the hook skips.
 
@@ -63,7 +63,7 @@ These rough edges are tracked in [#2293](https://github.com/ogygiajs/ogygia/issu
 
 A [streamed](/docs/router/streaming) page sends its headers with the first yield, so set them in a load or before the first yield.
 
-## Set cookies {#cookies}
+## Cookies {#cookies}
 
 Reading cookies with `c.cookies.get()` works however the table is served. Setting them doesn't yet: from the hook (`router.handle`), a cookie set with `c.cookies.set()` or `c.cookies.delete()` never reaches the browser, because Kit adds `set-cookie` only to responses it builds itself ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)). From a [catch-all route](/docs/router/serve#catch-all), it arrives as usual.
 
@@ -93,7 +93,7 @@ export const router = routes({
 });
 ```
 
-## Know who's asking with c.visitor {#visitor}
+## c.visitor {#visitor}
 
 You say once, on the table, how to work out who a request is from, and every part of the app reads `c.visitor`. [Flags](/docs/flags/guide) stick to it, [federation mounts](/docs/federation/guide) sign it onward to other teams, and loads can personalize with it.
 
@@ -146,7 +146,7 @@ export const router = routes(
 );
 ```
 
-## Decide flags up front {#flags}
+## Feature flags {#flags}
 
 A flag a page reads is decided on that request and carried into every federation hop it makes. A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [One world across teams](/docs/flags/guide#one-world-across-teams).
 

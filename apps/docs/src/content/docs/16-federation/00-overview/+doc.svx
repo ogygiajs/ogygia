@@ -40,7 +40,7 @@ Make a key pair for each app with the [CLI](/docs/cli/commands#keys):
 npx ogygia keys shell   # SHELL_SIGNING_KEY stays here, SHELL_PUBLIC_KEY goes to the apps that call you
 ```
 
-## A first shell
+## First shell {#a-first-shell}
 
 ```ts title=src/lib/federation.server.ts
 import { federate } from '@ogygia/federation';
@@ -62,7 +62,7 @@ import '$lib/federation.server';
 export const handle = ogygia.handle();
 ```
 
-## With ogygia's regions
+## Regions {#with-ogygias-regions}
 
 A remote route (`peer.page(path)`) or a remote widget (`peer.widget(name, props)`) is a [held region](/docs/regions/held-regions), the same value a local `region()` returns. You build it in a `load`, on the server, and render it with `<Region>`, deferred like any other region when you want:
 
@@ -73,7 +73,7 @@ A remote route (`peer.page(path)`) or a remote widget (`peer.widget(name, props)
 </Region>
 ```
 
-## With other packages
+## Integrations {#with-other-packages}
 
 **[@ogygia/router](/docs/router/overview)** mounts a whole remote app as one table entry, under your chrome, and its visitor is the identity signed into each hop:
 
@@ -92,7 +92,7 @@ export const router = routes(
 - **[@ogygia/flags](/docs/flags/overview).** A mount carries the request's flag decisions, so the visitor gets the same variant in every team's part of the page.
 - **[@ogygia/cli](/docs/cli/overview).** `ogygia keys` makes key pairs, and `ogygia fragments <origin>` writes typed stubs for a peer's widgets.
 
-## Where to go next
+## Next steps {#where-to-go-next}
 
 - [Fragment federation](/docs/federation/guide): `federate()` in full, mounts, the visitor, widgets and the catalog, cross-app thaw, security and key rotation, CORS.
 - API: [`@ogygia/federation`](/docs/federation/api/federation).

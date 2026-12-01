@@ -1,5 +1,5 @@
 ---
-title: Keep held regions fresh
+title: Live regions
 summary: Send a held region again when the data behind it changes. Stream new versions with query.live, repaint from a command's own response, keep the newest answer with a version, and refresh a site header without a navigation.
 related:
   - regions/held-regions
@@ -25,7 +25,7 @@ export const stats = query.live(v.string(), async function* (id) {
 });
 ```
 
-## Stream regions with query.live {#live-regions}
+## Streaming with query.live {#live-regions}
 
 A `query.live` can send a held region again and again. `yield` a region on each tick, as in the example above, and its rendered HTML rides the live connection you already have, with no fetch per tick.
 
@@ -51,7 +51,7 @@ The live connection runs in the browser, so `Stats` has to be an island. The pag
 <Stats id="main" />
 ```
 
-## Repaint after a command {#repaint-after-command}
+## Command repaints {#repaint-after-command}
 
 A `command` that returns a held region sends the re-rendered HTML in its own response. Any `<Region>` on the page that shows the same region updates from it, with no follow-up fetch. One round trip changes the data and repaints.
 
@@ -138,7 +138,7 @@ export const rename = command(v.object({ id: v.string(), name: v.string() }), as
 });
 ```
 
-## Refresh a site header {#refresh-a-header}
+## Header refresh {#refresh-a-header}
 
 A site header is often a [lake](/docs/regions/lakes): static markup with islands and holes inside. When something it's rendered from changes without a navigation (a saved language, a sign-in), render the header as a held region from a `query`, and refresh that query from a `command`. The refreshed header rides the command's response.
 

@@ -1,5 +1,5 @@
 ---
-title: Write markdown content
+title: Markdown
 summary: How .md and .svx files compile, and the dialect they understand, from frontmatter, heading ids, callouts and tab groups to highlighted code and islands inside the prose. Every part can be switched off or extended.
 related:
   - content/collections
@@ -30,13 +30,13 @@ Static HTML everywhere, except the counter below.
 <Counter start={3} />
 ```
 
-## Turn markdown on {#setup}
+## Setup {#setup}
 
 Markdown compiles only when the `content()` plugin has a `markdown` option, even an empty one, and the svelte config takes the plugin's preprocessor. [Install](/docs/content/overview#install) shows both files. All settings live in `content({ markdown })` in `vite.config.ts`; `preprocess()` and `extensions()` in `svelte.config.js` take no arguments and read them from there.
 
 Once it's on, a markdown file can be:
 
-- **an entry in a collection**, read with `get()` and rendered with `<Region of={entry.body} />`. See [Content collections](/docs/content/collections).
+- **an entry in a collection**, read with `get()` and rendered with `<Region of={entry.body} />`. See [Collections](/docs/content/collections).
 - **a route of its own**: `src/routes/about/+page.svx` is a page like any `+page.svelte`.
 
 `markdown.extensions` changes which files compile (default `['.svx', '.md']`).
@@ -45,7 +45,7 @@ The svelte config has to be loaded after the plugin list is built. If something 
 
 Content of a markdown file is Svelte once it compiles, so a `{` in prose starts a Svelte expression. Put braces in backticks, or write `&#123;`. A `<` that can't start a tag (`a < b`) is safe as it is.
 
-## Write frontmatter {#frontmatter}
+## Frontmatter {#frontmatter}
 
 The block between the `---` lines at the top of a file becomes the entry's `data`, checked by the collection's [schema](/docs/content/collections#schema). It's read by a YAML parser built for frontmatter:
 
@@ -72,7 +72,7 @@ summary: >
 ---
 ```
 
-## Give headings ids {#headings}
+## Heading ids {#headings}
 
 With the default settings, every heading gets an `id`, so it can be linked to. Write your own at the end of the line, `## Install {#install}`, using letters, digits, `_`, `:` and `-`. A heading without one gets an id made from its text and the ids of the headings above it: under `## Setup`, the heading `### Vite` gets `setup-vite`. That keeps two `### Vite` headings in different sections apart. An `h1` counts too, so in a file that starts with `# Guide`, that `## Setup` gets `guide-setup`; give the `h1` an explicit id, or leave it out of the file, if you want short ids. A repeat in the same place gets `-1`, `-2` and so on, and an explicit id reserves itself, so a later heading that would make the same id gets a suffix. A heading with no letters or digits gets `section`.
 
@@ -93,7 +93,7 @@ With the default settings, every heading gets an `id`, so it can be linked to. W
 </nav>
 ```
 
-## Add callouts {#callouts}
+## Callouts {#callouts}
 
 A `:::` block makes a callout: `tip`, `info`, `note` (styled as info), `important`, `warning`, `caution` (styled as warning) and `danger`. Text after the name on the opening line is the title; without one, the title is the name in capitals (`TIP`, `WARNING`), except `details`, which shows `Details`. `details` makes a native `<details>` disclosure whose title is its summary.
 
@@ -115,7 +115,7 @@ Props must be serializable. (This box is the example above, rendered.)
 An `.og-admonition` wrapper the theme styles. Markdown keeps rendering inside it, including code, links and lists.
 :::
 
-## Group content into tabs {#tabs}
+## Tabs {#tabs}
 
 Two kinds of block become tabs. Both compile to the `TabGroup` and `Tab` components, and the compiler adds their import to the file.
 
@@ -168,7 +168,7 @@ Query the index in a server load.
 Ship the static index; the worker filters it.
 :::
 
-## Highlight code {#code}
+## Code highlighting {#code}
 
 Code blocks are highlighted by Shiki at build time, so the page ships HTML and no highlighter. The defaults:
 
@@ -237,7 +237,7 @@ export default defineConfig({
 });
 ```
 
-## Show changes in code {#diff}
+## Code diffs {#diff}
 
 Two transformers from `@ogygia/content/markdown` mark changed code, in the style svelte.dev uses. They do nothing to a block without marks, and the marks never reach the reader.
 
@@ -285,7 +285,7 @@ export default defineConfig({
 });
 ```
 
-## Put islands and components in markdown {#islands}
+## Components in markdown {#islands}
 
 A `<script>` block in a markdown file works as it does in a component, except that the content macros (`code`, `md`, `loader` and `regions`) aren't compiled there, and a call fails the build with [`macro_in_markup`](/e/macro_in_markup). Call them in a `.ts` module and import the value. A component imported with a mark becomes an [island](/docs/regions/client-islands) or a [server island](/docs/regions/server-islands), exactly as in a `.svelte` page; one imported without a mark renders as server HTML. The live demos in these docs are islands inside `.svx` pages.
 
@@ -303,7 +303,7 @@ Click it:
 <Counter start={3} />
 ```
 
-## Extend the pipeline {#extend}
+## Plugins {#extend}
 
 Every option is listed under [`markdown` options](/docs/content/api/config#markdown).
 
@@ -316,7 +316,7 @@ Every option is listed under [`markdown` options](/docs/content/api/config#markd
 
 A `.md` file with nothing dynamic in it (no script, no component, no tabs, no Svelte expression) can compile to plain HTML data instead of a component: set `markdown.region: true`. Its body then arrives already rendered, so awaiting it costs nothing. A file that isn't static, every `.svx` file, and every file while `markdown.overrides` is on keep the component path.
 
-Images in markdown are handled by `@ogygia/image` when its plugin is listed: see [Images in markdown and collections](/docs/content/images/markdown).
+Images in markdown are handled by `@ogygia/image` when its plugin is listed: see [Markdown images](/docs/content/images/markdown).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -340,7 +340,7 @@ export default defineConfig({
 });
 ```
 
-## Reuse compiled markdown between builds {#cache}
+## Build cache {#cache}
 
 Compiling markdown is the slow part of a content build, so its results are kept in `node_modules/.ogygia/`: each compiled document under `markup/`, each highlighted code block under `fences/`. An entry's address is a hash of its text, the settings that shape it, and the package's own code, so a change to any of them makes a new entry and nothing is ever invalidated by hand. A host that caches `node_modules` between builds keeps it, and a second build recompiles only what changed. A document with islands in it is always compiled, because compiling it is what registers its islands with the build.
 

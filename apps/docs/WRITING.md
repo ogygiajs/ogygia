@@ -35,13 +35,17 @@ Keep: plain facts, numbers, and every real API name exactly as it is.
 
 ## Page shape
 
-1. **Title**: what the page is about, in the reader's words ("Client islands", "Keep data fresh with
-   live regions"), not internal jargon. Lowercase is done by the site's CSS; write normal case.
+1. **Title**: the short, standard name a web developer already uses for the topic ("Client islands",
+   "Sidebar", "Search", "Versioning and i18n", "Theming", "Sitemap and RSS", "Link checking").
+   Two to four words, a noun phrase, no sentence. The title is also the sidebar label, so it must
+   scan in a list. Lowercase is done by the site's CSS; write normal case.
 2. **Summary** (frontmatter): one or two sentences that answer "what is this and why would I use it".
    It shows under the title and in search.
 3. **Opening paragraphs**: the problem, then the idea, then the smallest working example.
-4. **Sections** (`##`): one task or concept each, named for what the reader wants to do
-   ("Pass data into an island", not "Props"). `###` for parts of a section.
+4. **Sections** (`##`): one task or concept each, named with the conventional term a developer
+   would look for in a table of contents ("Props", "Caching", "Fallbacks", "Error handling",
+   "Prerendering"). Short noun phrases, not sentences. The words under the heading do the
+   explaining. `###` for parts of a section.
 5. **Edge cases and limits**: what doesn't work, what errors you'll see and what to do about them.
    Link the error page (`/e/<code>`) when a message code exists.
 6. **Related**: the frontmatter `related:` list for "keep reading".

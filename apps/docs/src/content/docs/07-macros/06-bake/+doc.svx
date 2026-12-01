@@ -1,5 +1,5 @@
 ---
-title: Compute values at build time
+title: Build-time values
 summary: import.meta.og.bake(fn) from @ogygia/bake runs a function at build time and writes its result into the module as a constant, even in browser code. Imports that only fed the function are dropped, so its server-only dependencies never ship.
 related:
   - macros/overview
@@ -16,7 +16,7 @@ export const nav = +++import.meta.og.bake+++(() => buildNav());
 // becomes, at build: export const nav = { items: [ … the computed tree … ] };
 ```
 
-## Set it up {#setup}
+## Setup {#setup}
 
 `bake` comes with its own package, `@ogygia/bake`. Install it, list its plugin beside `ogygia()`, and add its types.
 
@@ -42,7 +42,7 @@ export default defineConfig({
 /// <reference types="@ogygia/bake/types" />
 ```
 
-## How it runs {#how}
+## How it works {#how}
 
 At build time the plugin bundles `fn` with the imports it uses (your `$lib` and other aliases resolve), runs that bundle in Node, serializes the result with [devalue](https://github.com/sveltejs/devalue), and writes it in place of the call. Because devalue is the serializer, the result can be much more than JSON: `Date`, `Map`, `Set`, `RegExp`, `BigInt`, typed arrays and repeated or circular references all survive.
 
@@ -50,11 +50,11 @@ It runs after every other macro, since `fn` may use code those rewrite. In dev i
 
 It works in `.ts` and `.js` modules and in a `.svelte` component's `<script>`, in your app's own source and in files an installed package lists in `"ogygia.files"`.
 
-## Ship the answer, not the computation {#dropped-imports}
+## Dropped imports {#dropped-imports}
 
 Once a function is baked, an import that **only** fed it is dead code, so `bake` removes it. In the example at the top, the import of `$lib/server/nav-builder` disappears from the output, so `src/lib/nav.ts` can be imported by an island: Kit's guard against server code in the browser has nothing to object to. An import the rest of the module still uses stays.
 
-## The contract {#contract}
+## Contract {#contract}
 
 `fn` must be **self-contained**:
 
@@ -78,6 +78,6 @@ export const config = import.meta.og.bake(async () => {
 });
 ```
 
-## Where it fits {#where}
+## Use cases {#where}
 
 `bake` is the general form of what the [loaders](/docs/content/macros/loaders) do for content and what [`code`](/docs/content/macros/code) and [`md`](/docs/content/macros/md) do for snippets (those three come with [`@ogygia/content`](/docs/content/overview)): settle at build time what can't change between requests, and ship only the result. Reach for it when the value is the same for every visitor until the next deploy. Data that changes between deploys belongs in a `load` or a [remote function](/docs/data-state/remote-functions).

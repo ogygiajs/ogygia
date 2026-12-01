@@ -1,5 +1,5 @@
 ---
-title: Web components that render on the server
+title: Web components
 summary: A web component can paint before its JavaScript loads when the server renders it. Put its server output inside {@html} in a host that stays Svelte markup, and the island around it still hydrates.
 related:
   - regions/dom-ownership
@@ -28,7 +28,7 @@ In the example, a `Card` component wraps a library's `<x-card>`. On the server, 
 </x-card>
 ```
 
-## Put the server render inside the host {#pattern}
+## Host rendering {#pattern}
 
 Write the host element in your Svelte markup as usual, as `Card` does above. Put the component's server output inside it with `{@html}`, and render nothing there in the browser.
 
@@ -61,7 +61,7 @@ In the example, `src/app.html` loads the definitions, and a page uses `Card` as 
 <Card title="Shipping" />
 ```
 
-## Check that a component fits {#fits}
+## Compatibility {#fits}
 
 The pattern fits a component when both of these are true:
 
@@ -70,17 +70,17 @@ The pattern fits a component when both of these are true:
 
 Most design-system components built on shadow DOM fit: buttons, cards, badges, icons, dialogs.
 
-## Use rewrite() for the rest {#use-rewrite}
+## rewrite() fallback {#use-rewrite}
 
 Use a [server transform](/docs/app/server-transforms) with `rewrite()` for a component that does any of these:
 
 - **It renders into its light DOM.** A "scoped" component, or one with no shadow root, writes its markup next to your children. The server output leaves nodes in the light DOM, and Svelte's hydration trips on them.
 - **Its server render reads its children.** A carousel that counts its slides, or a list that sorts its items, needs the children while it renders. Inside `{@html}` the renderer runs before the children exist, so it sees none.
-- **It changes its light DOM when it upgrades.** A component that adds a backdrop, wraps its children or reorders them changes nodes Svelte's hydration reads. See [Who owns the DOM](/docs/regions/dom-ownership#conflicts).
+- **It changes its light DOM when it upgrades.** A component that adds a backdrop, wraps its children or reorders them changes nodes Svelte's hydration reads. See [DOM ownership](/docs/regions/dom-ownership#conflicts).
 
 `rewrite()` runs after Svelte renders, sees each element whole, and in the browser puts back what hydration needs before anything hydrates. One site can use both: `{@html}` for the components that fit, `rewrite()` for the rest.
 
-## Avoid the traps {#traps}
+## Pitfalls {#traps}
 
 ### Add the component's own classes to class {#class}
 
@@ -140,6 +140,6 @@ In dev, ogygia warns [`closed_shadow_root_lost`](/e/closed_shadow_root_lost) whe
 2. Have the component attach its root itself (`attachShadow` in its constructor or `connectedCallback`), so the copy builds it again when it connects.
 3. Keep the element the same on both pages (the same tag in the same place, or the same `id` or `data-key`), so the router keeps it, and its root, instead of copying it.
 
-## Known gaps in Svelte {#svelte-gaps}
+## Svelte gaps {#svelte-gaps}
 
 The pattern relies on how Svelte hydrates `{@html}` and custom elements. The gaps that keep it from fitting every component (an `{@html}` whose server content left light-DOM nodes, declarative shadow roots created in the browser, and `class` on custom elements) are tracked in [sveltejs/svelte#19264](https://github.com/sveltejs/svelte/issues/19264).

@@ -1,5 +1,5 @@
 ---
-title: Children and snippets in islands
+title: Snippets
 summary: Children and snippets you pass into an island work as they would on any component. Plain children freeze to server HTML, a named snippet hydrates inside the island, and region.snippet() builds one by hand.
 related:
   - regions/client-islands
@@ -26,7 +26,7 @@ You don't call anything for this. Write children and snippets the way you always
 </Tabs>
 ```
 
-## How a snippet crosses
+## Snippet transport {#how-a-snippet-crosses}
 
 ogygia picks one of two ways, based on how you wrote the content, not on what it renders:
 
@@ -63,7 +63,7 @@ In the example, the `row` snippet hydrates inside the `List` island, and each `S
 </List>
 ```
 
-## Forward children through a wrapper
+## Wrapper components {#forward-children-through-a-wrapper}
 
 A plain component (not an island) can forward its children into an island. The crossing happens at the island's boundary, so the wrapper is ordinary Svelte with nothing special in it.
 
@@ -76,7 +76,7 @@ A plain component (not an island) can forward its children into an island. The c
 <Card {title}>{@render children()}</Card>
 ```
 
-## What a snippet captures is a snapshot {#captures}
+## Captured values {#captures}
 
 A snippet crossing into an island is rendered from the values it reads, captured when the page renders. Like any prop, that's a copy: changing the host's variable later doesn't change the island.
 
@@ -97,7 +97,7 @@ A snippet crossing into an island is rendered from the values it reads, captured
 </Panel>
 ```
 
-## Build one by hand with region.snippet() {#region-snippet}
+## region.snippet() {#region-snippet}
 
 When you need a snippet made from raw HTML, use `region.snippet()`, the counterpart of `region()` for snippets. It mirrors Svelte's `createRawSnippet`, but the result is a region snippet: you can `{@render}` it, and it can cross into an island.
 

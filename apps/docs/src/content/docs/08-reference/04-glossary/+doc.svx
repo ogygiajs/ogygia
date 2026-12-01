@@ -11,7 +11,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 
 ## Pages and regions {#regions}
 
-- **`csr = false` page**: a route that sets `export const csr = false`, so Kit's client never starts and the page ships as server HTML. Only its islands load JavaScript. See [What ogygia is](/docs/start/overview).
+- **`csr = false` page**: a route that sets `export const csr = false`, so Kit's client never starts and the page ships as server HTML. Only its islands load JavaScript. See [Introduction](/docs/start/overview).
 - **Kit page** (`csr = true` page): a page Kit hydrates whole, as it would without ogygia. Islands there are ordinary components, and lakes still keep their HTML static. See [Keep app-like routes on Kit](/docs/start/install#kit-pages).
 - **Region**: a part of the page with its own rule for where its HTML comes from and when its JavaScript runs. Client islands, server islands, lakes and held regions are the four kinds. In the HTML each one is an `<ogygia-region>` element. See [Regions](/docs/regions/overview).
 - **Mark** (marked import): an import of a component with region attributes in its `with { … }` clause. The build turns the binding into a region. See [Regions](/docs/regions/overview).
@@ -24,7 +24,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Live lake**: a lake marked `render: 'live'`, which fetches fresh HTML when the island around it mounts again. Not the same as a live region. See [Keep a lake fresh](/docs/regions/lakes#live).
 - **Held region**: a region as a value. The server picks a component and its props with `region()`, and the page renders it with `<Region of={…} />`. See [Held regions](/docs/regions/held-regions).
 - **Placeholder**: the snippet `<Region>` shows while the promise it was given resolves. See [Let the region own the wait](/docs/regions/held-regions#placeholder).
-- **Live region**: a held region sent again when its data changes, by `query.live` or by a command's own response. It morphs in place, or updates a live island's props. See [Keep held regions fresh](/docs/regions/live-regions).
+- **Live region**: a held region sent again when its data changes, by `query.live` or by a command's own response. It morphs in place, or updates a live island's props. See [Live regions](/docs/regions/live-regions).
 - **Boot island**: an island with no markup, whose only job is its `$effect`. It's how a `csr = false` page runs browser code with no UI. See [Boot islands](/docs/regions/client-islands#boot-island).
 - **Region snippet**: a child or snippet passed into an island. Plain children freeze to server HTML, and a named snippet hydrates inside the island. See [Children and snippets](/docs/regions/snippets).
 - **Portable binding**: a marked import is a normal component value, so you can pass it as a prop, keep it in a list or render it dynamically. See [Use the island like any component](/docs/regions/client-islands#binding).
@@ -37,7 +37,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **`fetch`**: the schedule of a server island's HTML. A server island never takes `wake`.
 - **`prefetch`**: warms a server island's HTML ahead of its `fetch`, so the swap needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
 - **`keep`**: keeps a live island's DOM and state across SPA navigations instead of mounting it again. See [Keep an island alive](/docs/regions/client-islands#keep).
-- **`stitch`**: fills a server island into a stored page as it's served, at your server (`'serve'`) or at an ESI-capable CDN (`'edge'`). See [Personal parts on a stored page](/docs/postrender/personal-parts#stitch-serve).
+- **`stitch`**: fills a server island into a stored page as it's served, at your server (`'serve'`) or at an ESI-capable CDN (`'edge'`). See [Personalization](/docs/postrender/personal-parts#stitch-serve).
 - **`preset`**: a named bundle of attributes and tuning options from `ogygia({ presets })`. See [presets](/docs/reference/api#ogygiavite-presets).
 - **`region: 'raw'`**: marks a component for held regions where the build can't see the `region()` call. It bakes no schedule. See [Choose how the component is imported](/docs/regions/held-regions#marks).
 - **Nesting rule**: the closest marked parent decides. An island inside an island hydrates with it; a lake between them gives the inner one its own schedule. See [Nest regions](/docs/regions/timing-nesting#nesting).
@@ -45,9 +45,9 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 
 ## Data and state {#data}
 
-- **Boundary** (serialization boundary): the line every value crosses into an island. It's written into the HTML and rebuilt in the browser, so data crosses as a copy. See [What crosses into an island](/docs/data-state/boundary).
+- **Boundary** (serialization boundary): the line every value crosses into an island. It's written into the HTML and rebuilt in the browser, so data crosses as a copy. See [Serialization](/docs/data-state/boundary).
 - **Snapshot**: what a crossed value is. Changing the host's variable later, or an island's prop, changes nothing on the other side. See [What a snippet captures](/docs/regions/snippets#captures).
-- **Wired class**: a class with `static wire = import.meta.og.wire({ encode, decode })`. Every island that gets an instance gets the same live object. See [Send class instances into islands](/docs/macros/wire).
+- **Wired class**: a class with `static wire = import.meta.og.wire({ encode, decode })`. Every island that gets an instance gets the same live object. See [Wired classes](/docs/macros/wire).
 - **Wire codec**: the `{ encode, decode }` pair, with an optional `id` and `merge`, that tells a wired class how to cross. An `id` keeps the instance across navigations. See [Write the codec](/docs/macros/wire#codec).
 - **Factory store**: a store with its own methods, rebuilt in the island from its factory. `og_derived` is the derived store that stays live across islands. See [Stores](/docs/data-state/boundary#stores).
 - **Module state**: `$state` in a `.svelte.ts` module, shared by every island that imports it. See [Share module state](/docs/data-state/state-context#module-state).
@@ -55,7 +55,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Page seed**: a small script that carries `page` to the browser for islands that read `$app/state` or `$app/stores`. It ships only when an island reads it. See [What the page ships](/docs/data-state/page-data#seed).
 - **Data shaking** (`dataShake()`): a build helper that ships only the `page.data` keys your islands read. See [dataShake()](/docs/reference/api#ogygiavite-datashake).
 - **Query seeding**: in a production build, query results the server render awaited are written into the page, so an island reads them instead of fetching again. See [Why the island doesn't fetch twice](/docs/data-state/remote-functions#seeding).
-- **Remote function**: Kit's `query`, `command`, `form` and `prerender`, which work inside islands unchanged. See [Remote functions in islands](/docs/data-state/remote-functions).
+- **Remote function**: Kit's `query`, `command`, `form` and `prerender`, which work inside islands unchanged. See [Remote functions](/docs/data-state/remote-functions).
 - **Form continuity**: half-filled form fields in islands survive leaving a page and coming back. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
 
 ## The server side {#server}
@@ -69,7 +69,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **PPR** (partial prerendering): a prerendered page whose server islands fill per visitor. See [Partial prerendering](/docs/app/spa-router#ppr).
 - **Postrender** (stored page): a page rendered once on its first request, stored whole, and served as bytes until something clears it. See [Postrender](/docs/postrender/overview).
 - **Rewrite**: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Server transforms](/docs/app/server-transforms).
-- **Streamed page**: a server-router page that yields its parts as they're ready, on one response. See [Stream a page](/docs/router/streaming).
+- **Streamed page**: a server-router page that yields its parts as they're ready, on one response. See [Streaming](/docs/router/streaming).
 
 ## Navigation {#navigation}
 
@@ -84,7 +84,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 
 - **Runtime**: the script that boots on a `csr = false` page and wakes its regions. It doesn't load Svelte. Its boot chunk is about 20 KB brotli for a page of `load` islands, 25 KB with the SPA router. See [Performance](/docs/reference/performance).
 - **Feature-selected runtime**: the build ships only the runtime code your marks use, so a page with no lakes carries no lake code. See [What the runtime costs](/docs/reference/performance#runtime).
-- **Macro**: an `import.meta.og.*` call the build rewrites before your app runs, such as `wire`, `$`, `bake` or `image`. See [Build-time macros](/docs/macros/overview).
+- **Macro**: an `import.meta.og.*` call the build rewrites before your app runs, such as `wire`, `$`, `bake` or `image`. See [Macros](/docs/macros/overview).
 - **Barrel**: a module that only re-exports others. `barrels()` rewrites imports from one to the files they name. See [barrels()](/docs/reference/api#ogygiavite-barrels).
 - **Plugin** (feature package): a package such as `@ogygia/flags` whose Vite plugin you list beside `ogygia()`. See [Packages](/docs/start/packages).
 - **`ogygia.files`**: the `package.json` field a package uses to have its files compiled like your own source. See [Packaging](/docs/reference/packaging).
@@ -92,13 +92,13 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 
 ## Other packages {#packages}
 
-- **Collection**: a typed set of content entries from markdown, JSON or a CMS, defined with `content()`. See [Content collections](/docs/content/collections).
-- **Entry**: one item of a collection, `{ id, data, meta, body }`, where `body` is a held region. See [Content collections](/docs/content/collections).
+- **Collection**: a typed set of content entries from markdown, JSON or a CMS, defined with `content()`. See [Collections](/docs/content/collections).
+- **Entry**: one item of a collection, `{ id, data, meta, body }`, where `body` is a held region. See [Collections](/docs/content/collections).
 - **Blocks**: a CMS page tree rendered through a registry of components. See [Blocks](/docs/content/blocks).
 - **Site**: collections arranged into navigation, search and pages with `site()`. See [Site](/docs/content/sites/site).
-- **Server router**: `@ogygia/router`, pages and endpoints written as one typed table. See [The server router](/docs/router/overview).
+- **Server router**: `@ogygia/router`, pages and endpoints written as one typed table. See [Server router](/docs/router/overview).
 - **Flag**: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Flags & experiments](/docs/flags/guide).
 - **Federation**: another team's app rendered into your pages as signed regions. A **peer** is one of those apps; a **fragment** is a page or widget it serves. See [Fragment federation](/docs/federation/guide).
-- **Dock**: the in-page devtools panel that shows each region, its cost and when it woke. See [The dock](/docs/devtools/dock/overview).
-- **Profiler**: the server-render profiler at `/__profiler`. See [The SSR profiler](/docs/devtools/profiler/overview).
+- **Dock**: the in-page devtools panel that shows each region, its cost and when it woke. See [Dock](/docs/devtools/dock/overview).
+- **Profiler**: the server-render profiler at `/__profiler`. See [SSR profiler](/docs/devtools/profiler/overview).
 - **Insights**: the analysis behind the dock, the profiler's report and `@ogygia/testing`. See [`@ogygia/insights`](/docs/api/insights).

@@ -1,5 +1,5 @@
 ---
-title: Build a docs site with site()
+title: Docs sites
 summary: site() turns one or more collections into a whole site, with a sidebar, prev/next links, search, a sitemap, llms.txt and a shell around each page. It runs on the server and hands the page plain data, so the corpus never reaches the browser.
 related:
   - content/sites/outline
@@ -24,7 +24,7 @@ const guides = content({
 export const docs = site({ outline: guides, checks: [links()] });
 ```
 
-## Start from the scaffold {#from-zero}
+## Scaffold {#from-zero}
 
 `npx ogygia site init` writes a working docs site into your app as ordinary files: a collection and its `site()`, two starter pages, the page route, a layout with the shell, a `+layout.ts` (`csr = false`, `prerender = true`), a home page, an error page, the search, sitemap, `llms.txt` and raw markdown routes, and a search page that works without JavaScript. [CLI commands](/docs/cli/commands#site-init) lists every file and flag.
 
@@ -34,9 +34,9 @@ The scaffold takes the short path. Its collection is a `markdown` loader placed 
 npx ogygia site init --layout src/routes/docs/+layout.svelte
 ```
 
-## Define the site in a server module {#define}
+## Site definition {#define}
 
-Put the collections and the `site()` call in a `.server.ts` module, or a file under `src/lib/server/`. Kit refuses to bundle those for the browser, so the corpus can't leak into a client chunk ([Content collections](/docs/content/collections#define) explains why that matters).
+Put the collections and the `site()` call in a `.server.ts` module, or a file under `src/lib/server/`. Kit refuses to bundle those for the browser, so the corpus can't leak into a client chunk ([Collections](/docs/content/collections#define) explains why that matters).
 
 A bare collection as the `outline` arranges itself: a [folder](/docs/content/macros/loaders#folder) collection's `NN-` prefixes give the order and its `+meta.json` files name the sections. [Outline](/docs/content/sites/outline) covers arranging several collections by hand.
 
@@ -64,7 +64,7 @@ export const docs = site({
 });
 ```
 
-## Mount it on a route {#mount}
+## Routing {#mount}
 
 The site serves every page from one catch-all route. Its `+page.server.ts` takes two functions straight off the site:
 
@@ -85,7 +85,7 @@ export const load = docs.load;
 
 `load` needs no configured mount prefix (`/docs` here): it takes the matched slug off the end of the URL's path, which is what `mountBase(url, slug)` does if you need it yourself. The other parts of the site don't work it out, so repeat the prefix as `base` in three places: `remotes(docs, { base })`, the shell's `base` prop and every `docs.search(q, { base })` call. Setting `site({ base })` doesn't reach the remotes or search ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)); it's the default only for `nav`, `page`, `meta`, `switcher`, `check` and the emissions.
 
-## Render a page and its shell {#render}
+## Rendering {#render}
 
 A page component can't import a server module, so it reads the site through [remote functions](/docs/data-state/remote-functions). `remotes(docs)` makes them in a `.remote.ts` file: `meta` for the shell, `page` for one page, `nav` and `search` for custom chrome. They need Kit's remote functions, Svelte's async mode and ogygia's `transport` hook; [Publish a first collection](/docs/content/overview#first) shows the three settings. [Remotes](/docs/content/sites/remotes) covers the options.
 
@@ -110,7 +110,7 @@ The page awaits its view and hands it to `<Doc>`, which lays out the title, the 
 <Doc {view} />
 ```
 
-The layout wraps every page in `DocsShell`: a header with search and a theme toggle, the sidebar, and a bottom bar on phones. It reads the shell's data from the `meta` remote, so the layout never imports the corpus either. The two stylesheets are the stock look; [Shells, components and themes](/docs/content/sites/shell) covers the shell's options and other looks.
+The layout wraps every page in `DocsShell`: a header with search and a theme toggle, the sidebar, and a bottom bar on phones. It reads the shell's data from the `meta` remote, so the layout never imports the corpus either. The two stylesheets are the stock look; [Theming](/docs/content/sites/shell) covers the shell's options and other looks.
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -134,7 +134,7 @@ ogygia pages render with Kit's client off, and the shell, `<Doc>` and the island
 export const csr = false;
 ```
 
-## What the site reads from each page {#fields}
+## Page fields {#fields}
 
 The site reads a few frontmatter fields by name. Your schema has to keep them, or the site never sees them; `fields.page` from `@ogygia/content` keeps this set plus `draft` ([Layer several schemas](/docs/content/collections#schema-layers)).
 
@@ -148,7 +148,7 @@ The site reads a few frontmatter fields by name. Your schema has to keep them, o
 
 `draft` isn't read by the site. It hides a page only through the collection's `filter`, as in the example above, and then it's gone from the sidebar, the prerender list, search and its own address.
 
-## Read the site yourself {#reads}
+## Site API {#reads}
 
 The site you get back (name it after what it is, `docs` or `blog`) is a set of functions. All of them run on the server and return plain data, so you can call them from a load, an endpoint, a remote or a test:
 
@@ -194,7 +194,7 @@ The site you get back (name it after what it is, `docs` or `blog`) is a set of f
 | `group` | A sidebar group: `label`, `items`, and `badge` and `collapsed` when the [outline](/docs/content/sites/outline#group-base) sets them. |
 | `link`  | A plain link from the outline: `label` and `href`, as written.                                                                       |
 
-## Show drafts to some visitors {#context}
+## Drafts {#context}
 
 The `context` option reads each request and returns a plain object, the **read context**. It's passed to every collection's `filter` as the second argument, so one site can show drafts in a preview and hide them from everyone else. The empty context `{}` is the public view. The remotes read it, and so does a prerender when your `context` returns `{}` for a plain request. Return `{}`, not `{ preview: false }`, for the public case, or the site keeps a second copy of the public tree.
 
@@ -240,7 +240,7 @@ export const page = query(v.string(), async (slug) => {
 
 `meta` and `nav` read the public tree even here, so a draft page renders under preview but doesn't appear in the sidebar.
 
-## Configure the site {#options}
+## Configuration {#options}
 
 `site()` takes one object. `outline` is the only required key.
 
@@ -257,15 +257,15 @@ export const page = query(v.string(), async (slug) => {
 | `search`     | Orama                      | `{ engine }` replaces the search engine for `docs.search`. See [Use another engine](/docs/content/sites/search#engine).                                                                                                                 |
 | `redirects`  | reads `data.redirect_from` | `(entry) => …` returns a page's old addresses (a string, a list or nothing) from somewhere else. Only used when `outline` is a collection or a list; see [redirects](/docs/content/sites/outline#redirects).                            |
 
-## See where to go next {#map}
+## Next steps {#map}
 
-- **[Outline](/docs/content/sites/outline)**: the sidebar's order and groups, by convention or by hand, redirects and prev/next.
-- **[Versions and languages](/docs/content/sites/dimensions)**: one site across several versions or languages, with a switcher.
-- **[Shells, components and themes](/docs/content/sites/shell)**: `DocsShell`, `BlogShell`, `Doc` and every other component, the themes, and your own shell with `Frame`.
-- **[Remotes](/docs/content/sites/remotes)**: the site's data as Kit remote functions, prerendered or per request.
+- **[Sidebar](/docs/content/sites/outline)**: the sidebar's order and groups, by convention or by hand, redirects and prev/next.
+- **[Versioning and i18n](/docs/content/sites/dimensions)**: one site across several versions or languages, with a switcher.
+- **[Theming](/docs/content/sites/shell)**: `DocsShell`, `BlogShell`, `Doc` and every other component, the themes, and your own shell with `Frame`.
+- **[Remote functions](/docs/content/sites/remotes)**: the site's data as Kit remote functions, prerendered or per request.
 - **[Search](/docs/content/sites/search)**: a search box over a static index, a server query or a page without JavaScript.
-- **[Emissions](/docs/content/sites/emit)**: `sitemap.xml`, `llms.txt`, RSS and each page as raw markdown.
-- **[Checks](/docs/content/sites/checks)**: broken links and rules of your own, caught at build time.
+- **[Sitemap and RSS](/docs/content/sites/emit)**: `sitemap.xml`, `llms.txt`, RSS and each page as raw markdown.
+- **[Link checking](/docs/content/sites/checks)**: broken links and rules of your own, caught at build time.
 
 ## Do and don't
 

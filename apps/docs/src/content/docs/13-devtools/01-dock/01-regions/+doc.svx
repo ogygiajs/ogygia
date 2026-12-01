@@ -1,5 +1,5 @@
 ---
-title: Inspect regions
+title: Region inspector
 summary: Outline every region on the page, open one island's card, and read the dock's tabs about regions. Hydration says whether each island woke from the server's markup, Bytes weighs its code, Wire shows its data, Hub its shared objects, Nav what a navigation did with it, and Timeline when it woke.
 related:
   - devtools/dock/overview
@@ -9,13 +9,13 @@ related:
 
 Most questions about an ogygia page are about one region. Is this part of the page an island? Why did it wake so late? What did it cost? Did it flash as it woke? The dock answers each one from a different angle, in its own tab, and joins them on one card per island.
 
-Every tab here reads the page as it is now. Hover a row anywhere and its region lights up on the page. Click a row and the region's [card](#card) opens.
+Every tab here reads the page as it is now. In the Lens, Hydration, Page and Profiler tabs, hovering a row lights its region up on the page, and clicking it opens the region's [card](#card).
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
 </script>
 
-## Outline every region {#lens}
+## Lens {#lens}
 
 The **Lens** tab is the starting point. Press **show overlay**, and every `<ogygia-region>` on the page gets a box, labelled with its component name, its wake (or `lake`, `hole`), and its JS cost. The boxes are tinted by kind, island, lake or hole, and an island's box is dashed while it's still cold. The overlay doesn't catch the pointer, so the page keeps working under it, and the boxes follow the page as you scroll.
 
@@ -23,12 +23,12 @@ Hover a region on the page and a card shows its name, kind, wake, fingerprint, s
 
 Under the buttons, the tab counts the islands, lakes and holes, adds up the islands' JS and says how many are still cold. Then it lists each region with four columns:
 
-| Column    | What it shows                                                                                                     |
-| --------- | ----------------------------------------------------------------------------------------------------------------- |
-| island    | The component name. In dev it comes from the dev server; in a build, from the build's own map.                    |
-| wake      | An island's wake (`load`, `idle`, `visible`, `interaction`, or its media query), else `lake` or `hole`.           |
-| js + deps | On the dev server, an estimate of the island's code with everything it imports. `0 B` for lakes and holes.        |
-| state     | `hydrated` or `cold` for an island, `filled` or `pending` for the others, `rides its parent` for a nested island. |
+| Column    | What it shows                                                                                                                                     |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| island    | The component name. In dev it comes from the dev server; in a build, from the build's own map.                                                    |
+| wake      | An island's wake (`load`, `idle`, `visible`, `interaction`, or its media query), else `lake` or `hole`.                                           |
+| js + deps | On the dev server, an estimate of the island's code with everything it imports. `0 B` for lakes and holes.                                        |
+| state     | `hydrated` or `cold` for an island, `filled` or `pending` for the others, `cold (with its parent)`, then `rides its parent`, for a nested island. |
 
 The JS column is a dev estimate (unbundled, and a cold island's code isn't counted yet), so in a build it shows `—`. The [Bytes tab](#bytes) has the real numbers there. [Read the dock for each kind of region](/docs/devtools/dock/overview#kinds) explains the states.
 
@@ -36,7 +36,7 @@ To inspect one region you can see, press **pick on page**, then click it. The ov
 
 <DockMock pair tab="lens" />
 
-## Open one island's card {#card}
+## Island card {#card}
 
 Click a row in any tab, or pick a region on the page, and its card replaces the tab. It gathers what every tab knows about that one region. **‹ back** returns to the tab, and **scroll to it ›** brings the region into view.
 
@@ -46,11 +46,11 @@ The card has these parts, each shown when there's something in it:
 - **in the browser**: its row from the [Page tab](/docs/devtools/dock/page-load#waterfall): the module load, the wait for its turn, the hydrate step (and how much of it was long tasks), when it was awake, the layout shift it caused, and every Page finding that names it.
 - **in the last session**: from the [Record tab](/docs/devtools/dock/record), its clicks, DOM changes, slow interactions, and the requests it made, each split into server time and the wait for its upstream calls.
 - **on the server**: from the last [profile](/docs/devtools/dock/page-load#profiler) of this page, its render time, its props size (and the value that isn't plain JSON, when one is), how many page-seed values it references, its hydrate time in browsers the profiler heard from, and how often it recovered. It also names a line in the component that can only render in the browser, when there is one.
-- **cost**: in a build, its code (the files it needs and their size), **only it** (what removing it would save) and **shared** (with which islands), and any module the page loads twice. On the dev server, its code with imports, its heaviest modules, a [barrel](/docs/devtools/dock/page-findings#code) it imports whole, and a line that draws differently in the browser. Always: its entry file, its props payload and its server HTML size.
+- **cost**: in a build, its code (the files it needs and their size), **only it** (what removing it would save) and **shared** (with which islands), and any module the page loads twice. On the dev server, its code with imports, its heaviest modules, a [barrel](/docs/devtools/dock/page-findings#code) it imports whole, and a line that draws differently in the browser. With the server's events: its props payload. Once its code has loaded: its entry file's size, over the wire and decoded. (The card also has a row for the server HTML's size, but the server never sends that number yet, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
 - **props**: the props the server sent it, decoded into a tree you can fold. A value that crossed as a shared object (a wired class, a store, a held region) shows as a chip with its hub id.
 - **identity**: its fingerprint, entry, mode and state.
 
-## Check hydration {#hydration}
+## Hydration {#hydration}
 
 The **Hydration** tab answers one question per island: did it wake from the server's markup? Each island gets one status, worst first:
 
@@ -76,7 +76,7 @@ Two cases read differently than you'd expect:
 
 <DockMock pair tab="hydration" />
 
-## Weigh each island's code {#bytes}
+## Bytes {#bytes}
 
 The **Bytes** tab is the byte ledger. It reads differently in a build and on the dev server, because only a build has its final files.
 
@@ -93,28 +93,28 @@ The runtime's own files get a row. The **page** row counts every file once, over
 
 <DockMock pair tab="bytes" />
 
-## See what crossed the wire {#wire}
+## Wire {#wire}
 
 The **Wire** tab shows the data the server sent across each boundary. It reads the server's events for this page, so it needs `ogygia.handle()` in your hooks and, in a build, the devtools turned on before the page loaded.
 
-- **islands · props payload**: every region the server rendered, with its mode (`island`, `server` for a hole, `lake`), its fingerprint and the size of its props.
+- **islands · props payload**: every region the server rendered, with its mode (`island`, `server` for a hole, `lake`), its fingerprint (`—` for holes and lakes, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)) and the size of its props.
 - **document seeds**: the page data and remote-query cache the server wrote into the page, with their sizes (`page`, `remote`).
-- **capabilities minted**: the signed id each [server island](/docs/regions/server-islands) got, with how long it may be cached (`no-store` when not at all).
+- **capabilities minted**: one row per [server island](/docs/regions/server-islands) that got a signed capability, named by its module, with how long its answer may be cached (`no-store` when not at all).
 - **data across the wire**: the props and seeds added up.
 
 An empty tab says "no server crossings recorded": the page came without the server's events.
 
 <DockMock pair tab="wire" />
 
-## See shared objects {#hub}
+## Hub {#hub}
 
-The **Hub** tab shows the objects several islands share. A wired class, a store, a snippet, a held region or a function that crosses to the browser has one id, and the browser decodes it once per id, so every island holding it gets the same live object. See [Share one live object](/docs/data-state/state-context#sharing-state) and [What crosses into an island](/docs/data-state/boundary).
+The **Hub** tab shows the objects several islands share. A wired class, a store, a snippet, a held region or a function that crosses to the browser has one id, and the browser decodes it once per id, so every island holding it gets the same live object. See [Share one live object](/docs/data-state/state-context#sharing-state) and [Serialization](/docs/data-state/boundary).
 
-Each row is one object: its name (the class or export name, else a short id), its kind (`wire`, `store`, `snippet`, `region`, `fn`), its scope, **held by** (how many times an island picked it up) and **reunited** (how many of those got the existing object instead of a new one). Shared objects come first, with a count at the top. **dispose** lists what a navigation tore down, by scope, with how many objects went.
+Each row is one object: its name (the class or export name, else a short id), its kind (`wire`, `store`, `derived` for a derived store's recipe, `snippet`, `region`, `fn`), its scope, **held by** (how many times an island picked it up) and **reunited** (how many of those got the existing object instead of a new one). Shared objects come first, with a count at the top. **dispose** lists what a navigation tore down, by scope, with how many objects went.
 
 A page with nothing shared says "no hub activity on this page". The hint after it names two pages from ogygia's own test app, which your app doesn't have ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
-## Watch a navigation {#nav}
+## Nav {#nav}
 
 The **Nav** tab shows what the last in-app navigation did with each region. ogygia's [SPA router](/docs/app/spa-router) changes the page in place, so each region on the new page gets one decision:
 
@@ -129,7 +129,7 @@ At the top: where it went from and to, whether it was **reconciled in place** or
 
 Before the first in-app navigation, the tab says "no navigation yet".
 
-## Read the timeline {#timeline}
+## Timeline {#timeline}
 
 The **Timeline** tab puts the islands' steps on one time axis: one lane per region, plus a **page / nav** lane for the runtime's boot and navigations. Each lane shows the first time each step happened: scheduled, woke, hydrating, done, and a replayed click. A bar runs from the island's first step to done, with the time beside it. A bar still open on the right is an island still waking; a red one failed. Hover a dot for the step and its time.
 

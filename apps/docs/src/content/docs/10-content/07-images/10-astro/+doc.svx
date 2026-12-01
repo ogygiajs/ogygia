@@ -1,5 +1,5 @@
 ---
-title: Move from Astro's images
+title: Migrating from Astro
 summary: How each part of Astro's astro:assets maps to @ogygia/image, from imports and <Picture> to collection schemas and remote patterns, and the few things that work differently.
 related:
   - content/images/show
@@ -21,7 +21,7 @@ If you're moving a site from Astro, most of `astro:assets` has a direct twin her
 <Img of={hero} preset="cover" alt="The harbor at dusk" />
 ```
 
-## What maps to what {#map}
+## Mapping {#map}
 
 | Astro                                               | ogygia                                                                                                                                     |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -40,7 +40,7 @@ If you're moving a site from Astro, most of `astro:assets` has a direct twin her
 | GIFs styled narrower (`figure.gif { width: 33vw }`) | a preset for them, named by `image({ markdown: { animated: 'motion' } })`                                                                  |
 | `image.domains`, `image.remotePatterns`             | `image({ remote: { hosts } })` ([below](#remote))                                                                                          |
 
-## What works differently {#differences}
+## Differences {#differences}
 
 - **Frontmatter paths need `./` or `../`.** Astro's `image()` reads any path; here a bare `cover.png` stays a string and fails the `isImage` check. Astro posts usually write `./cover.png` already.
 - **Images live under `src/`.** A file outside it fails the build with [`image_outside_src`](/e/image_outside_src), and every raster image under `src/` is published ([Keep images under `src/`](/docs/content/images/show#src)).

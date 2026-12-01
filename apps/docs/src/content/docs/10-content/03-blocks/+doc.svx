@@ -1,5 +1,5 @@
 ---
-title: Render pages built from blocks
+title: Blocks
 summary: A page a visual editor or a CMS puts together is data, a tree of blocks that each name a component and its props. blocks() renders that tree through a registry you own, and a page loads the code and styles of only the blocks it uses.
 related:
   - content/collections
@@ -21,7 +21,7 @@ The panel below is a block tree (a `Hero`, a `Grid` of two `Feature`s, and an in
   <BlocksDemo />
 </div>
 
-## Register your blocks {#registry}
+## Block registry {#registry}
 
 The registry is a plain object from a `type` name to a component. Write it in a `.ts` module, where a mark on an import makes the component a value that can travel as a region. How you import each block decides what it costs a page:
 
@@ -57,7 +57,7 @@ export const registry = {
 };
 ```
 
-## Write a page as JSON {#tree}
+## JSON pages {#tree}
 
 A node is `{ type, props?, children? }`: `type` names a registry entry, `props` go to its component, and `children` render inside it, as its `children` snippet. Nesting is what makes it a page tree rather than a flat list: a `Grid` holds `Feature`s, a section holds a grid. A node may carry an `id` too; the renderer ignores it.
 
@@ -86,7 +86,7 @@ A block component renders its children like any Svelte component: `{@render chil
 }
 ```
 
-## Render it {#render}
+## Rendering {#render}
 
 Point a collection at the page files with `blocks(pages, registry, options?)`. `pages` is an `import.meta.glob` map or a raw source of your own (`refs()` and `get()` returning `{ id, value }` records), as in [Load pages from a headless CMS](#cms); ids come from the file names, as for any [file source](/docs/content/collections#ids). `options` takes `id` to choose ids yourself and `schedule` (see [below](#schedule)).
 
@@ -131,7 +131,7 @@ export const load = async ({ params }) => {
 
 The page never imports `Hero` or `Feature`, so their styles are in none of the page's stylesheets. During the server render, each block that renders links its own stylesheet into `<head>`, once per type. A registry of a hundred blocks costs a page exactly the stylesheets of the blocks it shows.
 
-## Choose a block's schedule from its data {#schedule}
+## Per-block schedules {#schedule}
 
 A `wake` mark gives every block of that type one schedule. When the data should decide (an editor ticks "interactive"), import the block `with { region: 'raw' }` and pass `schedule`. It gets each node's props and returns `{ wake, margin? }`. A `wake` it returns replaces the import's mark; `undefined` keeps the mark, so only a `region: 'raw'` block stays HTML only. It applies to every node in the tree.
 
@@ -146,7 +146,7 @@ export const pages = content({
 });
 ```
 
-## Render a tree without a collection {#resolve}
+## Trees without collections {#resolve}
 
 When you already hold a tree (a prop, a literal, one CMS call), you don't need a collection. `blocks.resolve(tree, registry, schedule?)` turns it into nodes of `{ of, children? }`, where `of` is a region: the same walk the `blocks()` source runs, unknown types skipped. Render the nodes with a small component you own. ogygia ships none; the component below is the whole recipe.
 
@@ -198,7 +198,7 @@ export const load = () => {
 <BlockTree tree={data.tree} {registry} />
 ```
 
-## Load pages from a headless CMS {#cms}
+## Headless CMS {#cms}
 
 A headless CMS serves pages as JSON over HTTP. Write a raw source over its API, reshape each result into a block tree with `mapRaw`, and hand it to `blocks()`. `refs()` lists every page for navigation and prerendering; `get(id)` fetches one page when it's read. Everything else in your app stays as it is, because it's a collection like any other.
 
@@ -242,7 +242,7 @@ export const pages = content({
 });
 ```
 
-## Ship only the blocks a page uses {#cost}
+## Code splitting {#cost}
 
 The registry can hold a thousand blocks while a page that names three loads three. Nothing special makes that happen. The registry is fixed when you build, the page data picks from it when it renders, and each block is a held region whose code and styles load only when it's on the page. However large the registry grows, a page's bundle stays the size of what it shows. [Held regions](/docs/regions/held-regions) covers how a region loads.
 

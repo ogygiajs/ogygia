@@ -38,7 +38,7 @@ pnpm add -D svelte2tsx typescript @sveltejs/vite-plugin-svelte
 
 `svelte2tsx` and `typescript` generate the `.svelte.d.ts` types; skip them with `dts: false`. `@sveltejs/vite-plugin-svelte` provides the default preprocessor; skip it by passing your own `preprocess` ([Options](/docs/tsdown-plugin-svelte/options)).
 
-## A first config
+## First config {#a-first-config}
 
 ```ts title=tsdown.config.ts
 import { defineConfig } from 'tsdown';
@@ -78,14 +78,14 @@ Expose the components to Svelte-aware tools with the `svelte` export condition:
 }
 ```
 
-## With ogygia
+## ogygia {#with-ogygia}
 
 A component library built this way is already in the shape an ogygia app needs. The app imports `my-lib/Button.svelte` with its own `wake` mark, and its build turns the component into a region; your package ships nothing for that. [Packaging](/docs/reference/packaging) covers the rest, including `ogygia.files` for marks that belong on your side.
 
-## Where to go next
+## Next steps {#where-to-go-next}
 
 - [Options](/docs/tsdown-plugin-svelte/options): every option, and a monorepo setup.
-- [Plain rolldown](/docs/tsdown-plugin-svelte/rolldown): the same plugin without tsdown.
+- [Rolldown](/docs/tsdown-plugin-svelte/rolldown): the same plugin without tsdown.
 - [How it works](/docs/tsdown-plugin-svelte/how-it-works): the four steps of a build.
-- [The markup strip on its own](/docs/tsdown-plugin-svelte/strip-markup-ts): `strip_markup_ts` for other tools.
+- [Markup stripping](/docs/tsdown-plugin-svelte/strip-markup-ts): `strip_markup_ts` for other tools.
 - API: [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/api/tsdown-plugin-svelte).

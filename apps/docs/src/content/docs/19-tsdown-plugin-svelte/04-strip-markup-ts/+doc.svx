@@ -1,5 +1,5 @@
 ---
-title: The markup strip on its own
+title: Markup stripping
 summary: strip_markup_ts removes TypeScript from a Svelte component's template, for tools that ship Svelte source another way. Run it on the output of preprocess(), when the script is JS but the template still has types.
 related:
   - tsdown-plugin-svelte/how-it-works
