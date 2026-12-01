@@ -110,6 +110,14 @@ export default defineConfig({
 });
 ```
 
+This site is set up that way. The demo is one `<Img>` of a photo with a dark file. The buttons set the framed page's `data-theme`, and the other picture shows, with no script in the page. **site** follows this site's theme switch, and your system when the switch is on auto.
+
+<script>
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'visible' };
+</script>
+
+<ReplayFrame pair themes src="/demo/image-twins" title="Dark twin demo" label="/demo/image-twins · pick a theme" height={300} wide />
+
 ## Small screens {#art}
 
 Art direction is a page decision, so it lives on presets and props. An art twin is a `Twin`: a `media` condition plus either another crop of the same source (`aspect`, `position`, `width`) or another source (`of`). Another source keeps its own shape unless the twin says an `aspect`.

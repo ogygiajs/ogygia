@@ -128,7 +128,11 @@ export default defineConfig(({ command }) => ({
 				}
 			}
 		}),
-		image({ encoder: cloudflare() }),
+		// The site's theme switch writes `data-theme` on <html>, so a dark twin follows it.
+		image({
+			encoder: cloudflare(),
+			theme: { dark: ':root[data-theme="dark"]', light: ':root[data-theme="light"]' }
+		}),
 		sveltekit()
 	]
 }));

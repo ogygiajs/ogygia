@@ -192,6 +192,16 @@ The layout's own CSS is a zero-specificity rule on `data-og-img`: `constrained` 
 <Img of={badge} layout="fixed" width={32} height={32} alt="" />
 ```
 
+The demo shows one photo under each layout: `constrained` at `width={480}`, `fullWidth`, and `fixed` at 160 × 90. The frame is the page's viewport, so drag its width and each image says how wide its box is and which file the browser picked from its `srcset`. A `fixed` image picks by your screen's density alone. The browser fetches a wider file as the frame grows, and it keeps a wider file it already has when the frame shrinks.
+
+<script>
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'visible' };
+  import BlurReplay from '$lib/demos/BlurReplay.svelte' with { wake: 'visible' };
+  import { harbor } from '$lib/demos/images';
+</script>
+
+<ReplayFrame pair resize src="/demo/image-layouts" title="Image layouts demo" label="/demo/image-layouts · drag the width" height={720} wide />
+
 ## Cropping {#crop}
 
 Give an `aspect`, or both a `width` and a `height`, and every file is cut to that shape. The crop happens when the file is made, so a square thumbnail downloads a square file. The `<img>` keeps the box with `object-fit: cover` and `aspect-ratio`, and the files are never wider than the source can cover at that shape.
@@ -303,6 +313,10 @@ To turn it off, pass `placeholder: false` to the macro (no placeholder is made f
 <Img of={logo} layout="fixed" width={120} alt="Harbor Co." />
 <Img of={hero} preset="cover" +++placeholder={false}+++ alt="" />
 ```
+
+In the demo, the replay button hides the loaded photo for a moment and fades it back in over its placeholder, the way a slow connection shows it. The placeholder is the descriptor's own, a few hundred bytes written into the HTML.
+
+<BlurReplay pair of={harbor} />
 
 ## HTML output {#html}
 

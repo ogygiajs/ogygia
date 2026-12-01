@@ -1,8 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { ImageDescriptor } from '@ogygia/image';
-	import { ShareCard } from '$lib/og/share';
-	import { short_summary } from '$lib/og/fit';
+	import { page_card, ShareCard } from '$lib/og/share';
 
 	/** Per-route document head. Title segments join as `A · ogygia`. */
 	let {
@@ -28,15 +27,9 @@
 
 	const card = $derived(
 		share ??
-			ShareCard(
-				home
-					? { home: true, title: 'ogygia', summary: 'The missing layer for SvelteKit.' }
-					: {
-							title: title || 'SSR islands for SvelteKit',
-							summary: short_summary(description),
-							...(category ? { category } : {})
-						}
-			)
+			(home
+				? ShareCard({ home: true, title: 'ogygia', summary: 'The missing layer for SvelteKit.' })
+				: page_card({ title: title || 'SSR islands for SvelteKit', category, description }))
 	);
 	const og_image = $derived(new URL(card.src, page.url).href);
 	const canonical = $derived(new URL(page.url.pathname, 'https://ogygiajs.dev').href);

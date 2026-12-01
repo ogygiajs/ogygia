@@ -13,7 +13,8 @@
 		"e2e": "playwright test",
 		"fonts": "node scripts/subset-fonts.ts",
 		"sea-art": "node scripts/sea-art.ts",
-		"grain-art": "node scripts/grain-art.ts"
+		"grain-art": "node scripts/grain-art.ts",
+		"demo-art": "node scripts/demo-art.ts"
 	},
 	"dependencies": {
 		"@fontsource/jetbrains-mono": "catalog:",

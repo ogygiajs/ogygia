@@ -207,6 +207,14 @@ The descriptor's `src` is the card's own PNG, at the card's size. Make it absolu
 <Img of={data.share} preset="thumb" alt="" />
 ```
 
+This site draws a card for every docs page the same way. Below is the one for this page, made while the page rendered with the same props its head passes, so it's the PNG its `og:image` names.
+
+<script>
+  import SharePreview from '$lib/demos/SharePreview.svelte';
+</script>
+
+<SharePreview pair title={metadata.title} category="@ogygia/image" description={metadata.summary} />
+
 ## Output files {#where}
 
 A card is a function of its props and the images it shows: the same props and the same image bytes draw the same PNG. Its id holds a digest of every module and font the card is made from and the engine's versions, so changing a child component, its CSS or a font names new files.
