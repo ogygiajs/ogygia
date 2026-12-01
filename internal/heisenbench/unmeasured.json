@@ -2109,6 +2109,14 @@
 			"reason": "worker only: hands out the index flight (its answer is the built engine, not cloneable), constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
+			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
+			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/search-client.ts > call:0~3c623c > after > failed > data",
+			"reason": "a machine's timed step: copies one number into the idle state, constant work; run by packages/content/test/search-client.test.ts"
+		},
+		{
 			"id": "packages/content/src/site/search-worker.ts > onmessage > drop:0~8b94d4",
 			"reason": "a constant predicate (a new load drops every index): no work"
 		},
