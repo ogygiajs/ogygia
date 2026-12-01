@@ -9,6 +9,7 @@ import { cloudflare, image } from '@ogygia/image/vite';
 import { diff_markers, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
 import { load_ogygia_themes } from './src/lib/code/shiki-themes.ts';
+import { ogygia_names } from './src/lib/code/ogygia-names.ts';
 import { remarkPairs } from './src/lib/code/remark-pairs.ts';
 import { remarkTables } from './src/lib/code/remark-tables.ts';
 import { release_dates } from './src/lib/releases/dates.ts';
@@ -93,7 +94,12 @@ export default defineConfig(({ command }) => ({
 				wrapperClass: 'code-only',
 				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
 				// dogfooded on the markdown-authoring page.
-				code: { transformers: [diff_markers(), inline_markers()] },
+				// ogygia_names() paints ogygia's own API green; it reads the code the markers leave, so
+				// it goes last. cacheSalt re-keys the fence and page caches when its behavior changes.
+				code: {
+					transformers: [diff_markers(), inline_markers(), ogygia_names()],
+					cacheSalt: 'ogygia-names-1'
+				},
 				// expandApi: `> MODULE: ogygia/…` → the auto-generated API reference, regenerated from
 				// the package's own d.ts on every build — cache_key re-keys the doc cache when the
 				// d.ts set changes; dependencies lets Vite recompile affected pages in dev.
