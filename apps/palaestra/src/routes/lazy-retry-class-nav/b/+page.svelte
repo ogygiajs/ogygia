@@ -7,3 +7,5 @@
 <h1 data-static-shell id="nav-b-heading">After the navigation</h1>
 
 <StampFromAbove from="seed" label="kept" />
+
+<p><a href="/lazy-retry-class-nav" data-to-a>back to the page whose seed holds none</a></p>

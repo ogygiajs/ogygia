@@ -360,16 +360,41 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 });
 
 // A TRANSPORTABLE CLASS ABOVE THE ISLAND (#2289): one the page sets as context, or one its load
-// returns in the page seed. Every island's wake reads both, whether it reads the class or not. A
-// module that drops while online is tried again on the wake's backoff; one that never comes, or that
-// the server answered for, is said once for the page, and every island wakes with the value missing:
-// none fails for a value only one of them reads. A navigation or a refresh that brings a seed holding
-// one loads it before it reads the seed, and says it once the same way, never keeping the page's
-// old data or none.
+// returns in the page seed. Every island's wake reads both, whether it reads the class or not. The
+// page owns the class's tries: a module that drops while online is tried again on `region_fetch`'s
+// backoff, and waits for the network while offline; one that never comes, or that got an answer and
+// still failed, is said once for the page, and every region (a live one too) wakes with the value
+// missing: none fails for a value only one of them reads. A navigation or a refresh that brings a
+// seed holding one settles it the same way before it reads the seed, and the next page tries a
+// dropped class afresh.
 test.describe('a class in the page context or seed whose module drops is tried again (#2289)', () => {
 	/** The errors said for the class, each a line. */
 	const said = async (logged: string[]) =>
 		(await all_logged(logged)).filter((t) => t.includes('transportable_class_missing'));
+	/** Every download of the class module: when each was asked for (ms after the first), and those
+	 *  `drop` fails at the network (it is asked with that time). */
+	const class_downloads = async (page: Page, drop: (ms: number) => boolean) => {
+		const seen = { at: [] as number[], served: [] as number[], dropped: 0 };
+		let first: number | null = null;
+		await page.route(
+			(url) => url.pathname.endsWith('.js'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				if (CHUNKS['class module'].test(await response.text())) {
+					first ??= Date.now();
+					const ms = Date.now() - first;
+					seen.at.push(ms);
+					if (drop(ms)) {
+						seen.dropped++;
+						return route.abort('failed');
+					}
+					seen.served.push(ms);
+				}
+				return route.continue();
+			})
+		);
+		return seen;
+	};
 	/** Answers every load of the class's module with the server's own 404. */
 	const answer_404 = (page: Page) =>
 		page.route(
@@ -402,13 +427,13 @@ test.describe('a class in the page context or seed whose module drops is tried a
 	};
 
 	for (const from of ['context', 'seed'] as const) {
-		test(`in the ${from}, dropped twice while online: the wake tries again on its backoff, and the island holds the class`, async ({
+		test(`in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class`, async ({
 			page
 		}) => {
 			const thrown = errors(page);
 			const logged: string[] = [];
 			page.on('console', (m) => log_error(m, logged));
-			const seen = await drop(page, 'class module', 2);
+			const seen = await class_downloads(page, (ms) => ms < 300);
 			await page.goto(`/lazy-retry-class-${from}`);
 			check('the island hydrated', await stamp_hydrated(page, from, 10_000));
 			const text = await after_click(page, from);
@@ -420,8 +445,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 				logged.join('\n')
 			);
 			check(
-				'dropped twice, then served',
-				seen.dropped === 2 && seen.served >= 1,
+				'the loads at once all dropped, and one after the backoff (500 ms) was served',
+				seen.dropped >= 2 && seen.served.length >= 1 && seen.served[0]! >= 450,
 				JSON.stringify(seen)
 			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
@@ -433,7 +458,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			const thrown = errors(page);
 			const logged: string[] = [];
 			page.on('console', (m) => log_error(m, logged));
-			await drop(page, 'class module', 1_000);
+			const seen = await class_downloads(page, () => true);
 			await page.goto(`/lazy-retry-class-${from}`);
 			check('the island that reads it hydrated', await stamp_hydrated(page, from, 15_000));
 			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
@@ -444,10 +469,15 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			const lines = await said(logged);
 			check('said exactly once', lines.length === 1, lines.join('\n'));
 			check('as a network failure', lines.join('\n').includes('failure=dropped'), lines.join('\n'));
+			check(
+				'its tries ran on the backoff: the last download came 1.5 s (500 + 1000 ms) after the first',
+				seen.at.at(-1)! >= 1_400 && seen.served.length === 0,
+				JSON.stringify(seen)
+			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
 
-		test(`in the ${from}, answered with a 404: said once as an answered failure at once, and both islands wake with the value missing`, async ({
+		test(`in the ${from}, answered with a 404: said once as a failure with an answer, at once, and both islands wake with the value missing`, async ({
 			page
 		}) => {
 			const thrown = errors(page);
@@ -463,8 +493,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			const lines = await said(logged);
 			check('said exactly once', lines.length === 1, lines.join('\n'));
 			check(
-				'as an answered failure',
-				lines.join('\n').includes('failure=answered'),
+				'as a failure with an answer',
+				lines.join('\n').includes('failure=failed'),
 				lines.join('\n')
 			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
@@ -531,6 +561,57 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.waitForTimeout(1_500);
 		const lines = await said(logged);
 		check('said exactly once', lines.length === 1, lines.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a dropped class is given up for its page only: the next page that holds it tries it afresh, and says it again', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await page.locator('[data-to-a]').click();
+		await page.waitForSelector('[data-to-b]', { timeout: 10_000 });
+		const before = seen.at.length;
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		check(
+			'the next page tried the class again',
+			seen.at.length > before,
+			JSON.stringify({ before, seen })
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a navigation while offline waits for the network to load the class, never giving it up, then reads it', async ({
+		page,
+		context
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const hold = { on: true };
+		await class_downloads(page, () => hold.on);
+		await page.goto('/lazy-retry-class-nav', { waitUntil: 'networkidle' });
+		check('the island hydrated', await stamp_hydrated(page, 'kept'));
+		const prefetched = page.waitForResponse((r) => r.url().endsWith('/lazy-retry-class-nav/b'));
+		await page.locator('[data-to-b]').hover();
+		await prefetched;
+		await context.setOffline(true);
+		await page.locator('[data-to-b]').click();
+		await page.waitForTimeout(2_500);
+		check('nothing said while offline', (await said(logged)).length === 0, logged.join('\n'));
+		hold.on = false;
+		await context.setOffline(false);
+		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await button.click();
+		await expect(button).toContainText('retry-stamp:nav', { timeout: 10_000 });
+		check('nothing said', (await said(logged)).length === 0, logged.join('\n'));
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 });

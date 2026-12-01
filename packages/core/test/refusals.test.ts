@@ -10,7 +10,7 @@ import {
 	wire
 } from '../src/live-transport.ts';
 import { script } from '../src/script.ts';
-import { give_up_class, missing_class_tag, note_class_download } from '../src/class-downloads.ts';
+import { give_up_class, note_class_download } from '../src/class-downloads.ts';
 import { OgygiaError as CoreError } from '../src/messages/core.ts';
 import { mint_server_region } from '../src/server/region-endpoint.ts';
 import { MAX_REGION_PROPS_LEN } from '../src/server/endpoint.ts';
@@ -56,7 +56,7 @@ describe('refused by code', () => {
 		).toBe('transportable_class_missing');
 	});
 
-	it('a wire value whose class’s module did not load says so, not a missing import, and names the class for the wake (#2289)', () => {
+	it('a wire value in a region’s props whose class’s module did not load says the region did not wake, not a missing import (#2289)', () => {
 		note_class_download(
 			'test/refusals-dropped',
 			new TypeError('Failed to fetch dynamically imported module: https://example.com/a.js')
@@ -70,30 +70,30 @@ describe('refused by code', () => {
 		const message = (thrown as Error).message;
 		expect((thrown as { code?: string }).code).toBe('transportable_class_missing');
 		expect(message).toContain('did not load');
+		expect(message).toContain('did not wake');
 		expect(message).not.toContain('import the class as a VALUE');
-		expect(message).not.toContain('network');
-		expect(missing_class_tag(new Error('wake', { cause: thrown }))).toBe(
-			'test/refusals-dropped#Gone'
-		);
+		expect(message).not.toContain('read its values as missing');
 		note_class_download('test/refusals-dropped', undefined);
 	});
 
-	it('a class module is given up once, and said worded by how its loads failed: no response, or an answer (#2289)', () => {
-		expect(give_up_class('test/refusals-gone-dropped#A', 'dropped')).toBe(true);
-		expect(give_up_class('test/refusals-gone-dropped#B', 'dropped'), 'its module, once').toBe(
+	it('a class module is given up once, and said worded by how its loads failed: no response, or an answer of any kind (#2289)', () => {
+		expect(give_up_class('test/refusals-gone-dropped#A', 'dropped', null)).toBe(true);
+		expect(give_up_class('test/refusals-gone-dropped#B', 'dropped', null), 'its module, once').toBe(
 			false
 		);
 		const dropped = new CoreError('transportable_class_missing', {
 			tag: 'a#A',
 			failure: 'dropped'
 		}).message;
-		const answered = new CoreError('transportable_class_missing', {
+		const failed = new CoreError('transportable_class_missing', {
 			tag: 'a#A',
-			failure: 'answered'
+			failure: 'failed'
 		}).message;
 		expect(dropped).toContain('no response');
-		expect(answered).toContain('though the server answered');
-		expect(answered).not.toContain('network');
+		expect(dropped).toContain('read its values as missing');
+		expect(failed).toContain('got an answer');
+		expect(failed).toContain('a module it imports that failed');
+		expect(failed).not.toContain('the server answered');
 	});
 
 	it('a script whose run is not a function', () => {

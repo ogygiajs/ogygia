@@ -9,4 +9,8 @@
 
 <StampFromAbove from="seed" label="kept" />
 
-<p><a href="/lazy-retry-class-nav/b" data-to-b>to the page whose seed holds the class</a></p>
+<p>
+	<a href="/lazy-retry-class-nav/b" data-to-b data-sveltekit-preload-data="hover"
+		>to the page whose seed holds the class</a
+	>
+</p>

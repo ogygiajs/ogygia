@@ -5,11 +5,12 @@ import { wire_loaders } from '../_stubs/region.transportables.ts';
 
 const loaded: string[] = [];
 let fail: string | null = null;
+const failing = new Set<string>();
 const loader = (path: string) =>
 	[
 		async () => {
 			loaded.push(path);
-			if (fail === path) throw new Error(`${path} did not download`);
+			if (fail === path || failing.has(path)) throw new Error(`${path} did not download`);
 		},
 		null,
 		import.meta.url
@@ -23,12 +24,17 @@ for (const path of [
 	'app/f',
 	'app/g',
 	'app/h',
-	'app/i'
+	'app/i',
+	'app/j',
+	'app/k',
+	'app/l',
+	'app/m'
 ])
 	wire_loaders[path] = loader(path);
 
 const { page_classes_for, wire_classes_for } = await import('../../src/runtime/wire-classes.ts');
 const { class_download_failure, class_given_up } = await import('../../src/class-downloads.ts');
+const { runtime_session } = await import('../../src/runtime/session.ts');
 
 /** A navigation's incoming document whose page seed is `text`. */
 function next_document(text: string): Document {
@@ -131,19 +137,87 @@ test('the page seed is read again after a navigation swaps the page in', async (
 	expect(loaded).toEqual(['app/c']);
 });
 
-test('a navigation’s seed loads its classes before it is read: one that does not load is given up, said once with how it failed (#2289)', async () => {
+test('a navigation’s seed settles its classes before it is read: one that fails with an answer is given up at once, said once with how it failed (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	fail = 'app/h';
+	const visit = runtime_session.next_visit();
 	const doc = next_document('[{"x":["app/h#Stamp"],"y":["app/i#Stamp"]}]');
-	await page_classes_for(doc);
+	await page_classes_for(doc, visit);
 	expect(loaded).toEqual(expect.arrayContaining(['app/h', 'app/i']));
 	expect(class_given_up('app/h#Stamp')).toBe(true);
 	expect(class_given_up('app/i#Stamp'), 'it loaded: nothing to give up').toBe(false);
-	await page_classes_for(doc);
+	await page_classes_for(doc, visit);
 	expect(said).toHaveBeenCalledTimes(1);
 	const error = said.mock.calls[0]![0] as Error & { code: string };
 	expect(error.code).toBe('transportable_class_missing');
 	// (no boot here to word it: the code's link, with how it failed)
-	expect(error.message).toContain('failure=answered');
+	expect(error.message).toContain('failure=failed');
 	said.mockRestore();
+	visit.scope.close();
+});
+
+test('each class a page value holds has its own tries: two that fail are each given up and said (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	failing.add('app/l').add('app/m');
+	const visit = runtime_session.next_visit();
+	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit);
+	expect(class_given_up('app/l#A')).toBe(true);
+	expect(class_given_up('app/m#B')).toBe(true);
+	expect(said).toHaveBeenCalledTimes(2);
+	said.mockRestore();
+	visit.scope.close();
+});
+
+test('while the browser is offline a page value’s class is never given up: it waits for the network, then loads (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	let online = false;
+	const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')!;
+	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
+	try {
+		fail = 'app/j';
+		const visit = runtime_session.next_visit();
+		let settled = false;
+		const ready = page_classes_for(next_document('[{"x":["app/j#Stamp"]}]'), visit)!.then(
+			() => (settled = true)
+		);
+		await new Promise((r) => setTimeout(r, 800));
+		expect(settled, 'it waits while offline').toBe(false);
+		expect(class_given_up('app/j#Stamp')).toBe(false);
+		fail = null;
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await ready;
+		expect(class_download_failure('app/j#Stamp'), 'it loaded').toBeUndefined();
+		expect(class_given_up('app/j#Stamp')).toBe(false);
+		expect(said).not.toHaveBeenCalled();
+		visit.scope.close();
+	} finally {
+		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
+});
+
+test('a page value’s class waiting for the network stops when its page ends: no load after it, nothing given up (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	let online = false;
+	const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')!;
+	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
+	try {
+		fail = 'app/k';
+		const visit = runtime_session.next_visit();
+		const ready = page_classes_for(next_document('[{"x":["app/k#Stamp"]}]'), visit)!;
+		await new Promise((r) => setTimeout(r, 300));
+		const before = loaded.filter((p) => p === 'app/k').length;
+		visit.scope.close();
+		await ready;
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await new Promise((r) => setTimeout(r, 300));
+		expect(loaded.filter((p) => p === 'app/k')).toHaveLength(before);
+		expect(class_given_up('app/k#Stamp')).toBe(false);
+		expect(said).not.toHaveBeenCalled();
+	} finally {
+		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
 });

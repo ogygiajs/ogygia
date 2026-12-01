@@ -1,9 +1,10 @@
-// A class in the page seed or a provided context whose module did not load (#2289). While the
-// failure can heal, its decode throws a PageValueUnread to the wake, which tries again on its code's
-// rule, and nothing keeps the seed or the context as read. Once the class is given up (said once),
-// both read with its values missing: no region fails for a value only some of them read.
+// A class in the page seed or a provided context whose module was given up (#2289): the page
+// gave up its tries (runtime/wire-classes.ts), said it once, and the seed and the context read with
+// its values missing and the rest of them, so no region fails for a value only some of them read.
+// A dropped class is given up for its page only: once that page's visit ends, it is not given up.
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { stringify } from 'devalue';
+import { rootLife } from '@ogygia/machine';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { load_devalue } from '../../src/runtime/devalue-lane.ts';
@@ -13,10 +14,7 @@ import { page_state } from '../../src/shims/page-store.svelte.ts';
 import { collect_provided_context, serialize_provided_context } from '../../src/context-bridge.ts';
 import { __register_transportable, register_wire_kind, wire } from '../../src/live-transport.ts';
 import { REF_WIRE_KEY, ref_reducer, ref_reviver } from '../../src/ref.ts';
-import { give_up_class, note_class_download, PageValueUnread } from '../../src/class-downloads.ts';
-import { failed_download } from '../../src/runtime/import-again.ts';
-import { create_deferred } from '../../src/runtime/page-defer.ts';
-import { PAGE_DEFER_KEY } from '../../src/page-defer.ts';
+import { class_given_up, give_up_class, note_class_download } from '../../src/class-downloads.ts';
 import { TEST_MARK, mark_live_head } from './_response-mark.ts';
 
 init(link_boot());
@@ -29,18 +27,12 @@ const DROPPED = new TypeError(
 	'Failed to fetch dynamically imported module: https://example.com/_app/stamp.js'
 );
 
-/** How many times each test class's codec decoded. */
-const decoded = new Map<string, number>();
-
 /** A wired class, registered under `tag`. */
 function wired(tag: string) {
 	class Stamp {
 		static [wire] = {
 			encode: (s: Stamp) => s.label,
-			decode: (label: string) => {
-				decoded.set(tag, (decoded.get(tag) ?? 0) + 1);
-				return new Stamp(label);
-			}
+			decode: (label: string) => new Stamp(label)
 		};
 		readonly label: string;
 		constructor(label: string) {
@@ -84,15 +76,6 @@ function context_root(name: string, values: Record<string, unknown>): void {
 	script({ type: 'application/ogygia-ctx', 'data-ogygia-provide-page': '' }, text);
 }
 
-function thrown_by(run: () => unknown): unknown {
-	try {
-		run();
-	} catch (error) {
-		return error;
-	}
-	return null;
-}
-
 const decoders = transport_decoders as Record<string, (v: never) => unknown>;
 const unmark: Array<() => void> = [];
 beforeEach(() => {
@@ -107,99 +90,44 @@ afterEach(() => {
 	for (const undo of unmark.splice(0)) undo();
 });
 
-it('a page seed whose class dropped throws a PageValueUnread to the wake, and is read again by the next one', () => {
-	const Stamp = wired(SENT('seed-heal'));
-	seed('seed-heal', { stamp: new Stamp('live'), round: 'a' });
-	note_class_download(away_path('seed-heal'), DROPPED);
-
-	const thrown = thrown_by(() => seed_page_once());
-	expect(thrown).toBeInstanceOf(PageValueUnread);
-	expect((thrown as PageValueUnread).tag).toBe(AWAY('seed-heal'));
-	expect(failed_download(thrown)).toBe(DROPPED);
-	expect(page_state.data).toEqual({});
-
-	wired(AWAY('seed-heal'));
-	note_class_download(away_path('seed-heal'), undefined);
-	seed_page_once();
-	expect((page_state.data as { stamp?: { label: string } }).stamp?.label).toBe('live');
-});
-
 it('a page seed whose class was given up reads with that value missing, and the rest of it', () => {
 	const Stamp = wired(SENT('seed-gone'));
 	seed('seed-gone', { stamp: new Stamp('live'), round: 'a' });
 	note_class_download(away_path('seed-gone'), DROPPED);
-	give_up_class(AWAY('seed-gone'), 'dropped');
+	give_up_class(AWAY('seed-gone'), 'failed', null);
 
 	seed_page_once();
 	expect(page_state.data).toEqual({ stamp: undefined, round: 'a' });
-});
-
-it('a page context root whose class dropped throws a PageValueUnread to the wake, and is read again by the next one', () => {
-	const Stamp = wired(SENT('ctx-heal'));
-	context_root('ctx-heal', { stamp: new Stamp('context'), theme: 'dark' });
-	note_class_download(away_path('ctx-heal'), DROPPED);
-
-	const thrown = thrown_by(() => collect_provided_context(null));
-	expect(thrown).toBeInstanceOf(PageValueUnread);
-	expect(failed_download(thrown)).toBe(DROPPED);
-
-	wired(AWAY('ctx-heal'));
-	note_class_download(away_path('ctx-heal'), undefined);
-	const read = collect_provided_context(null);
-	expect((read?.get('stamp') as { label: string } | undefined)?.label).toBe('context');
-	expect(read?.get('theme')).toBe('dark');
 });
 
 it('a page context root whose class was given up reads with that value missing, and the rest of it', () => {
 	const Stamp = wired(SENT('ctx-gone'));
 	context_root('ctx-gone', { stamp: new Stamp('context'), theme: 'dark' });
 	note_class_download(away_path('ctx-gone'), DROPPED);
-	give_up_class(AWAY('ctx-gone'), 'answered');
+	give_up_class(AWAY('ctx-gone'), 'failed', null);
 
 	const read = collect_provided_context(null);
 	expect(read?.get('stamp')).toBeUndefined();
 	expect(read?.get('theme')).toBe('dark');
 });
 
-it('a context root a failed class stopped halfway, read again: each value it read before is decoded once, the same instance', () => {
-	const Kept = wired('test/class-download-kept#Stamp');
-	const Stamp = wired(SENT('ctx-half'));
-	context_root('ctx-half', { kept: new Kept('first'), stamp: new Stamp('context') });
-	note_class_download(away_path('ctx-half'), DROPPED);
-	const before = decoded.get('test/class-download-kept#Stamp') ?? 0;
+it('a page context root whose class the page never gave up reads as before: its decode fails, and provides nothing', () => {
+	const Stamp = wired(SENT('ctx-kept'));
+	context_root('ctx-kept', { stamp: new Stamp('context'), theme: 'dark' });
 
-	expect(thrown_by(() => collect_provided_context(null))).toBeInstanceOf(PageValueUnread);
-	wired(AWAY('ctx-half'));
-	note_class_download(away_path('ctx-half'), undefined);
-	const first = collect_provided_context(null)?.get('kept');
-	document.dispatchEvent(new Event('og:after-swap'));
-	const again = collect_provided_context(null)?.get('kept');
-
-	expect(decoded.get('test/class-download-kept#Stamp')! - before).toBe(1);
-	expect(again).toBe(first);
+	expect(collect_provided_context(null)?.get('theme')).toBeUndefined();
 });
 
-it('a seed a failed class stopped halfway, read again: its streamed value is the one promise, and its wired values decode once', () => {
-	const Kept = wired('test/class-download-seed-kept#Stamp');
-	const Stamp = wired(SENT('seed-half'));
-	const LATER = { streamed: true };
-	const text = stringify(
-		{ data: { kept: new Kept('first'), stamp: new Stamp('seed'), later: LATER } },
-		{
-			[REF_WIRE_KEY]: ref_reducer(),
-			[PAGE_DEFER_KEY]: (v: unknown) => (v === LATER ? [7] : undefined)
-		}
-	).replaceAll(SENT('seed-half'), AWAY('seed-half'));
-	script({ type: 'application/ogygia-page' }, text);
-	note_class_download(away_path('seed-half'), DROPPED);
-	const before = decoded.get('test/class-download-seed-kept#Stamp') ?? 0;
-
-	expect(thrown_by(() => seed_page_once())).toBeInstanceOf(PageValueUnread);
-	wired(AWAY('seed-half'));
-	note_class_download(away_path('seed-half'), undefined);
-	seed_page_once();
-
-	const data = page_state.data as { kept: unknown; later: unknown };
-	expect(decoded.get('test/class-download-seed-kept#Stamp')! - before).toBe(1);
-	expect(data.later).toBe(create_deferred(7));
+it('a class given up as dropped is given up while its page lasts, then tried again; one that failed with an answer stays given up', () => {
+	const page = rootLife();
+	expect(give_up_class('test/given-dropped#A', 'dropped', page)).toBe(true);
+	expect(give_up_class('test/given-dropped#B', 'dropped', page), 'its module, once').toBe(false);
+	expect(class_given_up('test/given-dropped#A')).toBe(true);
+	expect(give_up_class('test/given-failed#A', 'failed', null)).toBe(true);
+	page.close();
+	expect(class_given_up('test/given-dropped#A'), 'the next page tries it afresh').toBe(false);
+	expect(class_given_up('test/given-failed#A')).toBe(true);
+	const next = rootLife();
+	expect(give_up_class('test/given-dropped#A', 'dropped', next), 'and says it again').toBe(true);
+	next.close();
 });
