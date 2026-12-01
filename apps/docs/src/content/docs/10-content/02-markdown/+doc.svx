@@ -1,6 +1,6 @@
 ---
 title: Write markdown content
-summary: How .md and .svx files compile, and the dialect they understand. Frontmatter, heading ids, callouts, tab groups, highlighted code with file names and diff marks, and islands inside the prose, with no imports in the content file. Every part can be switched off or extended.
+summary: How .md and .svx files compile, and the dialect they understand, from frontmatter, heading ids, callouts and tab groups to highlighted code and islands inside the prose. Every part can be switched off or extended.
 related:
   - content/collections
   - content/macros/code
@@ -95,7 +95,7 @@ With the default settings, every heading gets an `id`, so it can be linked to. W
 
 ## Add callouts {#callouts}
 
-A `:::` block makes a callout: `tip`, `info`, `note` (styled as info), `important`, `warning`, `caution` (styled as warning) and `danger`. Text after the name on the opening line is the title; without one, the name in capitals is. `details` makes a native `<details>` disclosure whose title is its summary.
+A `:::` block makes a callout: `tip`, `info`, `note` (styled as info), `important`, `warning`, `caution` (styled as warning) and `danger`. Text after the name on the opening line is the title; without one, the name in capitals is (`details` shows `Details`). `details` makes a native `<details>` disclosure whose title is its summary.
 
 The body is ordinary markdown, with code, lists and links. It needs no blank lines around it, callouts can nest, and one you forget to close is closed at the end of the file. A `:::` inside a code block is left alone.
 
@@ -287,7 +287,7 @@ export default defineConfig({
 
 ## Put islands and components in markdown {#islands}
 
-A `<script>` block in a markdown file works as it does in a component. A component imported with a mark becomes an [island](/docs/regions/client-islands) or a [server island](/docs/regions/server-islands), exactly as in a `.svelte` page; one imported without a mark renders as server HTML. The live demos in these docs are islands inside `.svx` pages.
+A `<script>` block in a markdown file works as it does in a component, except that the content macros (`code`, `md`, `loader` and `regions`) aren't compiled there, and a call fails the build with [`macro_in_markup`](/e/macro_in_markup). Call them in a `.ts` module and import the value. A component imported with a mark becomes an [island](/docs/regions/client-islands) or a [server island](/docs/regions/server-islands), exactly as in a `.svelte` page; one imported without a mark renders as server HTML. The live demos in these docs are islands inside `.svx` pages.
 
 A markdown file's own `<style>` block, and the styles of the components it imports, reach the page too, even though the file is only ever rendered on the server: the build emits them as a stylesheet, and the body links it when it renders.
 

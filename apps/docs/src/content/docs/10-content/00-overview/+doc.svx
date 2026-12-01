@@ -1,13 +1,13 @@
 ---
 title: Publish content with @ogygia/content
-summary: '@ogygia/content is where an ogygia app keeps what it publishes. Typed collections from markdown, JSON, a CMS or another repository; markdown compiled with Shiki and islands in the prose; pages built from blocks; and a docs-site layer with navigation, search, a sitemap and ready-made shells. The corpus stays on the server, and only plain data and rendered HTML reach the browser.'
+summary: '@ogygia/content keeps what an ogygia app publishes as typed collections, from markdown, JSON, a CMS or another repository, and arranges them into pages and whole docs sites. The corpus stays on the server, and only plain data and rendered HTML reach the browser.'
 related:
   - content/collections
   - content/sites/site
   - regions/held-regions
 ---
 
-`@ogygia/content` is where an ogygia app keeps what it publishes: docs, blog posts, changelogs, product pages, entries in a CMS. You define a **collection** once, from a folder of markdown, JSON files, a CMS or a feed, and every entry comes out typed by your schema with an `id`, its `data`, and a `body` that renders as a [region](/docs/regions/overview). An island imported inside a markdown file hydrates like any other island, and the rest of the page ships no JavaScript.
+`@ogygia/content` is where an ogygia app keeps what it publishes: docs, blog posts, changelogs, product pages, entries in a CMS. You define a **collection** once, from a folder of markdown, JSON files, a CMS or a feed, and every entry comes out typed by your schema with an `id`, its `data`, and a `body` that renders as a [region](/docs/regions/overview). An island imported inside a markdown file hydrates like any other island, and the rest of the prose ships none.
 
 On top of collections, `site()` arranges them into a site: a sidebar, prev/next links, full-text search, a sitemap, `llms.txt` and a shell around each page. This docs site is built with it.
 

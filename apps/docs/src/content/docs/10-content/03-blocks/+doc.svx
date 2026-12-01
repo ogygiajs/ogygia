@@ -94,7 +94,7 @@ Then read an entry with `get()` and render its `body` with `<Region>`, as you wo
 
 A body that has to cross the wire, returned from a [remote function](/docs/content/collections#send) or from a server load whose data Kit serializes, must be awaited first (`await entry.body`), or it fails with [`held_region_plain_import`](/e/held_region_plain_import).
 
-A blocks collection holds JSON and a registry, not a compiled corpus. Defining it in an ordinary module, so universal code can import it, prints the collection placement warning; that's expected here.
+A blocks collection holds JSON and a registry, not a compiled corpus. Defining it in an ordinary module, so universal code can import it, prints [`content_collection_not_server_only`](/e/content_collection_not_server_only); that's expected here.
 
 ```ts title=src/lib/pages.ts
 import { content, blocks } from '@ogygia/content';

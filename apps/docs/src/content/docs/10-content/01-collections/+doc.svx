@@ -48,9 +48,9 @@ A collection's loader holds the whole compiled corpus, which can be megabytes of
 - **`filter`** hides entries from every read. See [Hide entries with a filter](#filter).
 - **`relations`** links entries to entries in other collections, or the same one. See [Link entries to each other](#relations).
 
-The types come from the options: `data` is your schema's output and `meta` is whatever the source adds (headings and links, for markdown), so you write no annotations.
+The types come from the options: `data` is your schema's output and `meta` is whatever the source adds (headings and links, for markdown), so you write no annotations. The exception today is that `loader.folder` and `loader.git` type `meta` as empty, even though their markdown entries carry `headings` and `links`. Pass the type to read them: `import.meta.og.loader.folder<MarkdownMeta>('../content/docs')`, with `MarkdownMeta` imported from `@ogygia/content`.
 
-Two checks guard the server-only rule. Defining a collection in any other module of your app prints [`content_collection_not_server_only`](/e/content_collection_not_server_only) at build time, once per file. And after a client build, if a compiled `.svx` or `.md` file turns up in a browser chunk, the build prints [`content_leaked_to_client`](/e/content_leaked_to_client) with the first five files and the chunk that holds them. Both are warnings; neither fails the build.
+Two checks guard the server-only rule. Defining a collection, or calling a loader macro, in any other module of your app prints [`content_collection_not_server_only`](/e/content_collection_not_server_only) when the module is compiled (dev or build), once per file. And after a client build, if a compiled `.svx` or `.md` file turns up in a browser chunk, the build prints [`content_leaked_to_client`](/e/content_leaked_to_client) with the first five files and the chunk that holds them. Both are warnings; neither fails the build.
 
 A `content()` call without a `loader` throws [`content_loader_missing`](/e/content_loader_missing), and a `loader` that isn't an object with `refs()` and `get()` throws [`content_loader_not_source`](/e/content_loader_not_source).
 
@@ -181,7 +181,7 @@ export const entry = query(v.string(), async (slug) => {
 
 ### Prerender every entry {#prerender}
 
-To prerender each entry, list the ids from `refs()` as the route's `entries`. A [site](/docs/content/sites/site) does this for you with `docs.entries`.
+To prerender each entry, list the ids from `refs()` as the route's `entries`. A [site](/docs/content/sites/site) does this for you with its `entries` (`export const { entries } = site`).
 
 ```ts title=src/routes/docs/[...slug]/+page.server.ts
 import { docs } from '$lib/docs.server';
@@ -192,7 +192,7 @@ export const entries = async () => (await docs.refs()).map((e) => ({ slug: e.id 
 
 ### Render it in the same server pass {#same-pass}
 
-On a `csr = false` page, a universal `+page.ts` load and the page component run only on the server. They can call `get()` and hand `entry.body` straight to `<Region>`: the body renders as part of the page, with no remote and no `await`. What limits it is the import: Kit doesn't let universal code import a server-only module, so the collection has to live in an ordinary module, and the build prints its placement warning. That's a fair trade for a small collection with no compiled corpus, such as a [blocks](/docs/content/blocks#render) page. For markdown, keep the remote.
+On a `csr = false` page, a universal `+page.ts` load and the page component run only on the server. They can call `get()` and hand `entry.body` straight to `<Region>`: the body renders as part of the page, with no remote and no `await`. It's limited by the import. Kit doesn't let universal code import a server-only module, so the collection has to live in an ordinary module, and ogygia prints [`content_collection_not_server_only`](/e/content_collection_not_server_only) for it. That's a fair trade for a small collection with no compiled corpus, such as a [blocks](/docs/content/blocks#render) page. For markdown, keep the remote.
 
 ## Send a list to the browser {#list}
 
@@ -209,13 +209,13 @@ On a `csr = false` page, a universal `+page.ts` load and the page component run 
 
 A source you write yourself reads at request time, but `list()` still defaults to `'prerender'` for it; pass `mode: 'query'` when the list must be fresh per request. A live source can't be prerendered: `mode: 'prerender'` on one throws [`content_streaming_prerender_list`](/e/content_streaming_prerender_list).
 
-`withRemotes` takes the data type as a type argument (`withRemotes<Post>(posts)`), since a `.remote.ts` sees the collection only as a value.
+`withRemotes` takes the data type as a type argument (`withRemotes<Post>(posts)`). It accepts any value and checks it at runtime, so it can't infer the type from the collection, and without the argument `data` is `Record<string, unknown>`.
 
 ```ts title=src/lib/docs.remote.ts
 import { withRemotes } from '@ogygia/content/server';
 import { docs } from './docs.server';
 
-export const docNav = withRemotes(docs).list({
+export const docNav = withRemotes<{ title: string }>(docs).list({
   map: (e) => ({ slug: e.id, title: e.data.title })
 });
 ```

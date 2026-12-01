@@ -22,7 +22,7 @@ A component that shows code (a feature on a landing page, an example beside a de
 <Region of={example} />
 ```
 
-`code` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at Shiki's defaults. Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
+`code` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [code settings](/docs/content/markdown#code). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
 ## Pass the code, its language and its meta {#arguments}
 
@@ -42,6 +42,6 @@ The result is cached in `node_modules/.ogygia/fences/`, the same cache markdown 
 
 ## Where it works {#where}
 
-`code()` is rewritten in `.ts` and `.js` modules and in a component's `<script>`, including the script of a `.svx` file. It isn't rewritten in markup: call it in the script and use the value in the template ([`macro_in_markup`](/e/macro_in_markup)). The same call in a comment or a string is left alone.
+`code()` is rewritten in `.ts` and `.js` modules and in a `.svelte` component's `<script>`. It isn't rewritten in markup: call it in the script and use the value in the template ([`macro_in_markup`](/e/macro_in_markup)). The `<script>` of a `.svx` or `.md` file isn't compiled for it yet either, and a call there fails the build with the same code. In a markdown page, write a fenced code block, or call `code()` in a `.ts` module and import the region. The same call in a comment or a string is left alone.
 
 For code inside prose, write a code block in markdown. For a whole passage with headings and lists, use [`md`](/docs/content/macros/md). All three end up as static HTML.
