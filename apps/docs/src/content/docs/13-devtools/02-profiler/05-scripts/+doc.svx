@@ -128,7 +128,7 @@ The digest leads with the same three fixes and running totals as the report's [f
 
 ## CI budgets {#in-ci-budgets-and-the-first-bad-commit}
 
-`ogygia perf` renders a list of pages under the profiler on a running server (a preview in the workflow, or a deployed preview), writes a snapshot, and judges it against a baseline under a budget. It exits with 1 when the budget fails, and writes the PR comment as markdown. [`perf`](/docs/cli/commands#perf) lists its flags.
+`ogygia perf` renders a list of pages under the profiler on a running server (a preview in the workflow, or a deployed preview), built in a non-production mode such as `vite build --mode staging` so the profiler is listed ([Recommended setup](/docs/devtools/profiler/production#recommended)). It writes a snapshot and judges it against a baseline under a budget. It exits with 1 when the budget fails, and writes the PR comment as markdown. [`perf`](/docs/cli/commands#perf) lists its flags.
 
 ```bash
 # the baseline: the same command on main, its snapshot kept as an artifact
@@ -183,7 +183,7 @@ When a page got slower somewhere in the last N commits, `ogygia bisect` builds a
 
 ```bash
 npx ogygia bisect --good v1.4.0 --bad HEAD --page /products \
-  --build "pnpm install --frozen-lockfile && pnpm build" --start "node build" \
+  --build "pnpm install --frozen-lockfile && pnpm vite build --mode staging" --start "node build" \
   --url http://127.0.0.1:3000 --key "$OGYGIA_PROFILER_SECRET" --runs 3
 ```
 

@@ -99,9 +99,9 @@ The `attrs` function gets the result and then the call's arguments, so a span ca
 
 ## tag {#tags}
 
-`tag(key, value)` stamps the request it runs in, while a recording runs: a page profile's renders, or a request profiled with `x-profile`. Outside a recording it does nothing, like `span()`, so live traffic carries no tags. Values are strings, numbers or booleans, cut to 64 characters, and a request keeps at most 16 keys.
+`tag(key, value)` stamps the request it runs in, while a recording runs: in a build, during a page profile (any request the process serves meanwhile, not only the profile's renders) or on a request profiled with `x-profile`; on the dev server, during any recording window too. Outside a recording it does nothing, like `span()`, so live traffic carries tags only for the stretch a recording ran. Values are strings, numbers or booleans, cut to 64 characters, and a request keeps at most 16 keys.
 
-The report's request rows show the tags, and `?by=<key>` on the dashboard splits the slowest routes by a tag among the requests that carry one. Since ordinary requests carry none, that split can't yet tell you "slow for everyone, or for tenant X?" across real traffic ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 21).
+The report's request rows show the tags, and `?by=<key>` on the dashboard splits the slowest routes by a tag among the requests that carry one. Since most requests carry none, that split can't yet tell you "slow for everyone, or for tenant X?" across real traffic ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 21).
 
 ## performance.measure {#user-timings}
 

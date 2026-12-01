@@ -30,13 +30,15 @@ export default defineConfig(({ mode }) => ({
 
 `vite build` builds in `production` mode, so that deploy has no profiler and no dock at all. `vite build --mode staging` builds the same app with them, for a deploy only your team can open.
 
-## Builds that keep it {#advanced}
+## Advanced setup {#advanced}
 
-Keeping the profiler in a production build is the advanced option: it lets you profile the real deploy, on its real hardware and data. If you choose it:
+Keeping the profiler in a production build is the advanced option: it lets you profile the real deploy, on its real hardware and data. [Public deploys](#public-deploys) explains what's unsafe about it today. If you choose it, this is the whole checklist until #2307 is fixed:
 
 - Set a [secret](#secret) of 16 bytes or more, and keep it out of URLs and logs.
-- Put your own access control in front of the profiler: a VPN, an IP allow-list, or your host's password protection.
-- Don't record on a deploy the public can reach, and leave `serverTiming` off there, until #2307 is fixed ([Public deploys](#public-deploys)).
+- Put your own access control in front of the whole deploy: a VPN, an IP allow-list, or your host's password protection.
+- Don't record (page profiles, the trap, sampling, windows) on a deploy the public can reach, and leave `serverTiming` off there. Profile a staging deploy that only your team can open instead.
+- Give your adapter the real client address ([Login](#in-production)), so the key limit is per visitor.
+- Give a [site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances) its own `key`, set where the app builds: without one, the profiler's secret goes to the sink's host as a bearer token on every post ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 24).
 - Keep the dock out with `dock: mode !== 'production'`, so visitors' pages carry no launcher.
 
 ```ts title=vite.config.ts
@@ -90,12 +92,7 @@ Two known problems ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)) mak
 - **Nested traces leak upstream URLs.** With `serverTiming` on, any request that sends an `x-og-trace` header, with no login, gets back a summary of the request's outbound calls, full URLs and query strings included: `https://api.example.com/reviews?token=…`. On the dev server that's every request. In a build it's every request made while a page profile runs, and a request profiled with `x-profile`.
 - **Anyone can lock out your scripts and new logins.** Ten wrong `x-profile` headers, which need no login, use up the budget for an address for 15 minutes, and behind an unconfigured proxy that budget is everyone's. A browser that's already logged in keeps working, so stay logged in in one browser while you work.
 
-Until #2307 is fixed:
-
-- Keep the profiler behind your own access control on a public deploy: a VPN, an IP allow-list, or your host's password protection in front of the whole preview.
-- Don't record (page profiles, the trap, sampling, windows) on a deploy the public can reach, and leave `serverTiming` off there. Profile a staging or preview deploy that only your team can open.
-- Give your adapter the real client address, as above.
-- Give a [site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances) its own `key`: without one, the profiler's secret goes to the sink's host as a bearer token on every post ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 24).
+Until #2307 is fixed, a build that keeps the profiler follows [the checklist](#advanced).
 
 The always-on request log and an idle profiler expose nothing: without the secret, every profiler route stays closed. Or leave the profiler out of the build, the [recommended default](#recommended).
 
@@ -113,7 +110,7 @@ Three things make a serverless host work:
 
 A page profile fits inside the host's request limit ([Limits](/docs/devtools/profiler/recording#limits)), and the trap and sampling don't run there.
 
-**Build-time secrets.** Some hosts (Amplify, Lambda behind a build step) hand console variables to the build only, and the running function doesn't see them. For a build that keeps the profiler on such a host (a staging deploy, or the [advanced option](#advanced)), pass the secret through the config, and keep the `profiler` option itself unconditional:
+**Build-time secrets.** Some hosts (Amplify, Lambda behind a build step) hand console variables to the build only, and the running function doesn't see them. For a build that keeps the profiler on such a host (a staging deploy, or the [advanced option](#advanced)), pass the secret through the config, and don't make the `profiler` option depend on the variable:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -121,14 +118,22 @@ import { ogygia } from 'ogygia/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     ogygia(),
-    devtools({ profiler: { +++secret: process.env.OGYGIA_PROFILER_SECRET+++, onDemand: true } }),
+    ...(mode !== 'production'
+      ? [
+          devtools({
+            profiler: { +++secret: process.env.OGYGIA_PROFILER_SECRET+++, onDemand: true }
+          })
+        ]
+      : []),
     sveltekit()
   ]
-});
+}));
 ```
+
+For the advanced setup, list `devtools({ dock: mode !== 'production', profiler: { … } })` without the `mode` check instead, as in [Advanced setup](#advanced).
 
 A guard like `profiler: env.SECRET && { secret }` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (often an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404, and the build prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty), so the two cases are easy to tell apart. A secret under 16 bytes behaves like the guard ([Secret](#secret)).
 

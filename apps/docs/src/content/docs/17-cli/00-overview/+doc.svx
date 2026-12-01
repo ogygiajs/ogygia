@@ -45,7 +45,7 @@ pnpm add -D @ogygia/cli
 
 ## Integrations {#with-other-packages}
 
-The perf commands read the SSR profiler from [`@ogygia/devtools`](/docs/devtools/overview), so the server they measure lists `devtools({ profiler: true })`. A CI job builds, starts the server and runs:
+The perf commands read the SSR profiler from [`@ogygia/devtools`](/docs/devtools/overview), so the server they measure lists `devtools({ profiler: true })`. With the recommended `mode !== 'production'` check around the plugin, a plain `vite build` leaves the profiler out, so a CI job builds in another mode (`vite build --mode staging`), starts the server and runs:
 
 ```bash
 npx ogygia perf --url http://127.0.0.1:4173 --pages /,/pricing \

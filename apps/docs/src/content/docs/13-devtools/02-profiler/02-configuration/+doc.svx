@@ -31,7 +31,7 @@ export default defineConfig({
 });
 ```
 
-The one setting that isn't here is where reports are stored. A store is a live object with a database connection, so you set it at runtime in `src/hooks.server.ts` ([Report storage](/docs/devtools/profiler/storage#shared-report-storage)). The `ProfilerOptions` type lists a `store` key, but the build refuses one there ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)). [`@ogygia/devtools/vite`](/docs/devtools/api/vite) has the types.
+The one setting that isn't here is where reports are stored. A store is a live object with a database connection, so you set it at runtime in `src/hooks.server.ts` ([Report storage](/docs/devtools/profiler/storage#shared-report-storage)). The `ProfilerOptions` type lists a `store` key, but don't use it: the options are written into the server build as JSON, so a store there passes the build and reaches the server as a plain object like `{ kind: 'postgres' }`, with no methods. Every save to it then fails, and without `OGYGIA_PROFILER_DEBUG` nothing is printed ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)). [`@ogygia/devtools/vite`](/docs/devtools/api/vite) has the types.
 
 ## Options
 

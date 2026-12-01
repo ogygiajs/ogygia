@@ -145,7 +145,7 @@ Start it from your app's root folder. The tools that take a path resolve it agai
 npx ogygia perf --url <origin> --pages /a,/b [options]
 ```
 
-Renders each page under the profiler on a running server, writes a snapshot, and judges it against a baseline under a budget. [CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) describes the snapshot, the budget file and the PR comment.
+Renders each page under the profiler on a running server, writes a snapshot, and judges it against a baseline under a budget. The server must list the profiler: with the recommended `mode !== 'production'` check around `devtools()`, build it with `vite build --mode staging`. [CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) describes the snapshot, the budget file and the PR comment.
 
 | Flag                  | Default                     | What it does                                                                                                  |
 | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -172,18 +172,18 @@ npx ogygia bisect --good <ref> --page /x --build "<cmd>" --start "<cmd>" --url <
 
 Finds the first commit that made a page slower. Run it in your repository: it checks out commits between `--good` and `--bad` in temporary git worktrees, builds each one, starts it, profiles the page, and binary-searches for the culprit. It measures both ends first and counts a commit as bad when its median render is past the bar between them. A commit that fails to build or measure is skipped. [First bad commit](/docs/devtools/profiler/scripts#first-bad-commit) has a worked example.
 
-| Flag                   | Default                   | What it does                                                                   |
-| ---------------------- | ------------------------- | ------------------------------------------------------------------------------ |
-| `--good <ref>`         | required                  | A commit, tag or branch where the page was fast.                               |
-| `--bad <ref>`          | `HEAD`                    | Where it is slow.                                                              |
-| `--page <path>`        | required                  | The page to profile.                                                           |
-| `--build "<cmd>"`      | required                  | Builds a checkout. It runs in each worktree, with `CI=1` set.                  |
-| `--start "<cmd>"`      | required                  | Starts the built app in each worktree.                                         |
-| `--url <origin>`       | required                  | Where the started app answers.                                                 |
-| `--key <secret>`       | `$OGYGIA_PROFILER_SECRET` | The profiler's secret.                                                         |
-| `--runs <n>`           | `3`                       | Renders per commit.                                                            |
-| `--margin <share>`     | `0.5`                     | Where the bar sits between the good and the bad median, as a share of the gap. |
-| `--ready <ms>`         | `60000`                   | How long to wait for the started app to answer.                                |
-| `--build-timeout <ms>` | `900000`                  | How long one build may take (15 minutes).                                      |
+| Flag                   | Default                   | What it does                                                                                                                                |
+| ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--good <ref>`         | required                  | A commit, tag or branch where the page was fast.                                                                                            |
+| `--bad <ref>`          | `HEAD`                    | Where it is slow.                                                                                                                           |
+| `--page <path>`        | required                  | The page to profile.                                                                                                                        |
+| `--build "<cmd>"`      | required                  | Builds a checkout. It runs in each worktree, with `CI=1` set. Build in a mode that lists the profiler, such as `vite build --mode staging`. |
+| `--start "<cmd>"`      | required                  | Starts the built app in each worktree.                                                                                                      |
+| `--url <origin>`       | required                  | Where the started app answers.                                                                                                              |
+| `--key <secret>`       | `$OGYGIA_PROFILER_SECRET` | The profiler's secret.                                                                                                                      |
+| `--runs <n>`           | `3`                       | Renders per commit.                                                                                                                         |
+| `--margin <share>`     | `0.5`                     | Where the bar sits between the good and the bad median, as a share of the gap.                                                              |
+| `--ready <ms>`         | `60000`                   | How long to wait for the started app to answer.                                                                                             |
+| `--build-timeout <ms>` | `900000`                  | How long one build may take (15 minutes).                                                                                                   |
 
 It exits with 0 when it names a commit, 1 when no commit in the range crossed the bar, and 2 when the arguments are incomplete or one of the two ends could not be measured.

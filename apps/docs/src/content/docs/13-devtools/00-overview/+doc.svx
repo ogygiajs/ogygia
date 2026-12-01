@@ -58,9 +58,13 @@ import { ogygia } from 'ogygia/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
-  plugins: [ogygia(), devtools({ +++dock: false+++, profiler: true }), sveltekit()]
-});
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    ogygia(),
+    ...(mode !== 'production' ? [devtools({ +++dock: false+++, profiler: true })] : []),
+    sveltekit()
+  ]
+}));
 ```
 
 ## Dev and builds {#where}
