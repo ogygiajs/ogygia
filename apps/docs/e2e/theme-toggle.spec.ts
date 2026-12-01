@@ -87,3 +87,27 @@ test('flipping back to the device theme forgets the choice and then follows the 
 	});
 	expect([await forced(page), await stored(page)]).toEqual([null, null]);
 });
+
+test('the theme switch cross-fades the page as one picture, with no named parts', async ({
+	page
+}) => {
+	test.setTimeout(2 * 60_000);
+	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
+	await page.goto(`${base}/docs/start/overview`);
+	await expect(page.locator(TOGGLE)).toHaveCount(1, { timeout: 60_000 });
+	test.skip(
+		!(await page.evaluate(() => 'startViewTransition' in document)),
+		'no View Transitions in this engine'
+	);
+	await page.locator('.og-cside').evaluate((el) => (el.scrollTop = 133));
+	const named = await page.locator(TOGGLE).evaluate((button) => {
+		(button as HTMLButtonElement).click();
+		const names: string[] = [];
+		for (const el of document.querySelectorAll('*')) {
+			const name = getComputedStyle(el).viewTransitionName;
+			if (name && name !== 'none' && el !== document.documentElement) names.push(name);
+		}
+		return names;
+	});
+	expect(named).toEqual([]);
+});
