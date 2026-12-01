@@ -1,6 +1,6 @@
 // The transportable classes an island needs, loaded before it decodes its props
 // (runtime/wire-classes.ts). Its own file: the class loaders are read once, when the module loads.
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { wire_loaders } from '../_stubs/region.transportables.ts';
 
 const loaded: string[] = [];
@@ -14,11 +14,31 @@ const loader = (path: string) =>
 		null,
 		import.meta.url
 	] as const;
-for (const path of ['app/a', 'app/b', 'app/c', 'app/d', 'app/e', 'app/f', 'app/g'])
+for (const path of [
+	'app/a',
+	'app/b',
+	'app/c',
+	'app/d',
+	'app/e',
+	'app/f',
+	'app/g',
+	'app/h',
+	'app/i'
+])
 	wire_loaders[path] = loader(path);
 
-const { wire_classes_for } = await import('../../src/runtime/wire-classes.ts');
-const { class_download_failure } = await import('../../src/class-downloads.ts');
+const { page_classes_for, wire_classes_for } = await import('../../src/runtime/wire-classes.ts');
+const { class_download_failure, class_given_up } = await import('../../src/class-downloads.ts');
+
+/** A navigation's incoming document whose page seed is `text`. */
+function next_document(text: string): Document {
+	const doc = document.implementation.createHTMLDocument('next');
+	const s = doc.createElement('script');
+	s.type = 'application/ogygia-page';
+	s.textContent = text;
+	doc.body.append(s);
+	return doc;
+}
 
 /** A region whose props sidecar names `classes`. */
 function region(classes: string): Element {
@@ -109,4 +129,21 @@ test('the page seed is read again after a navigation swaps the page in', async (
 	document.dispatchEvent(new Event('og:after-swap'));
 	await wire_classes_for(region(''));
 	expect(loaded).toEqual(['app/c']);
+});
+
+test('a navigation’s seed loads its classes before it is read: one that does not load is given up, said once with how it failed (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	fail = 'app/h';
+	const doc = next_document('[{"x":["app/h#Stamp"],"y":["app/i#Stamp"]}]');
+	await page_classes_for(doc);
+	expect(loaded).toEqual(expect.arrayContaining(['app/h', 'app/i']));
+	expect(class_given_up('app/h#Stamp')).toBe(true);
+	expect(class_given_up('app/i#Stamp'), 'it loaded: nothing to give up').toBe(false);
+	await page_classes_for(doc);
+	expect(said).toHaveBeenCalledTimes(1);
+	const error = said.mock.calls[0]![0] as Error & { code: string };
+	expect(error.code).toBe('transportable_class_missing');
+	// (no boot here to word it: the code's link, with how it failed)
+	expect(error.message).toContain('failure=answered');
+	said.mockRestore();
 });

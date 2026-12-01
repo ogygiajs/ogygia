@@ -360,10 +360,29 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 });
 
 // A TRANSPORTABLE CLASS ABOVE THE ISLAND (#2289): one the page sets as context, or one its load
-// returns in the page seed. The island's wake loads its module before it decodes either, as for a
-// class in its props: a module that drops while online is tried again on the wake's backoff, and
-// one that never comes is said, never a value quietly missing.
+// returns in the page seed. Every island's wake reads both, whether it reads the class or not. A
+// module that drops while online is tried again on the wake's backoff; one that never comes, or that
+// the server answered for, is said once for the page, and every island wakes with the value missing:
+// none fails for a value only one of them reads. A navigation or a refresh that brings a seed holding
+// one loads it before it reads the seed, and says it once the same way, never keeping the page's
+// old data or none.
 test.describe('a class in the page context or seed whose module drops is tried again (#2289)', () => {
+	/** The errors said for the class, each a line. */
+	const said = async (logged: string[]) =>
+		(await all_logged(logged)).filter((t) => t.includes('transportable_class_missing'));
+	/** Answers every load of the class's module with the server's own 404. */
+	const answer_404 = (page: Page) =>
+		page.route(
+			(url) => url.pathname.endsWith('.js'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				if (CHUNKS['class module'].test(await response.text()))
+					return route.continue({
+						url: new URL('/no-such-class-2289.js', route.request().url()).href
+					});
+				return route.continue();
+			})
+		);
 	const stamp_region = (page: Page, label: string) =>
 		page.locator(`ogygia-region:has([data-stamp-counter="${label}"])`);
 	const stamp_hydrated = (page: Page, label: string, timeout = 4000) =>
@@ -394,9 +413,10 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			check('the island hydrated', await stamp_hydrated(page, from, 10_000));
 			const text = await after_click(page, from);
 			check('it decoded the class', text.includes(`retry-stamp:${from}`), text);
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
 			check(
 				'nothing said: the class came on a later try',
-				!(await all_logged(logged)).some((t) => t.includes('transportable_class_missing')),
+				(await said(logged)).length === 0,
 				logged.join('\n')
 			);
 			check(
@@ -407,7 +427,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
 
-		test(`in the ${from}, dropped every time: once its tries run out the wake names the class, and its HTML stays`, async ({
+		test(`in the ${from}, dropped every time: once its tries run out the class is said once, and both islands wake with the value missing`, async ({
 			page
 		}) => {
 			const thrown = errors(page);
@@ -415,15 +435,104 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			page.on('console', (m) => log_error(m, logged));
 			await drop(page, 'class module', 1_000);
 			await page.goto(`/lazy-retry-class-${from}`);
-			await expect
-				.poll(() => logged.some((t) => t.includes('transportable_class_missing')), {
-					timeout: 15_000
-				})
-				.toBe(true);
-			check('the island did not hydrate', !(await stamp_hydrated(page, from, 500)));
+			check('the island that reads it hydrated', await stamp_hydrated(page, from, 15_000));
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
+			const text = await after_click(page, from);
+			check('the value is missing', text.includes('no stamp'), text);
+			// (a little longer, so a late second report is heard too)
+			await page.waitForTimeout(1_500);
+			const lines = await said(logged);
+			check('said exactly once', lines.length === 1, lines.join('\n'));
+			check('as a network failure', lines.join('\n').includes('failure=dropped'), lines.join('\n'));
+			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		});
+
+		test(`in the ${from}, answered with a 404: said once as an answered failure at once, and both islands wake with the value missing`, async ({
+			page
+		}) => {
+			const thrown = errors(page);
+			const logged: string[] = [];
+			page.on('console', (m) => log_error(m, logged));
+			await answer_404(page);
+			await page.goto(`/lazy-retry-class-${from}`);
+			check('the island that reads it hydrated', await stamp_hydrated(page, from));
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
+			const text = await after_click(page, from);
+			check('the value is missing', text.includes('no stamp'), text);
+			await page.waitForTimeout(1_500);
+			const lines = await said(logged);
+			check('said exactly once', lines.length === 1, lines.join('\n'));
+			check(
+				'as an answered failure',
+				lines.join('\n').includes('failure=answered'),
+				lines.join('\n')
+			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
 	}
+
+	test('a navigation to a seed that holds it, dropped every time: the kept island reads the next page’s data with the value missing, said once', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await drop(page, 'class module', 1_000);
+		await page.goto('/lazy-retry-class-nav', { waitUntil: 'networkidle' });
+		check('the island hydrated', await stamp_hydrated(page, 'kept'));
+		await after_click(page, 'kept');
+		await page.evaluate(() => ((window as unknown as { __same_doc: boolean }).__same_doc = true));
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#nav-b-heading', { timeout: 10_000 });
+		const same_doc = await page.evaluate(
+			() => (window as unknown as { __same_doc?: boolean }).__same_doc === true
+		);
+		check('a router navigation (no full load)', same_doc);
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await expect(button).toContainText('round b', { timeout: 10_000 });
+		const text = await button.innerText();
+		check('the island was kept (its count stayed)', text.includes('count is 1'), text);
+		check('the value is missing', text.includes('no stamp'), text);
+		await page.waitForTimeout(1_500);
+		const lines = await said(logged);
+		check('said exactly once', lines.length === 1, lines.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('invalidateAll brings a seed that holds it, dropped every time: the page takes the new data with the value missing, said once', async ({
+		page,
+		context
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await drop(page, 'class module', 1_000);
+		await page.goto('/lazy-retry-class-refresh', { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => Symbol.for('ogygia.nav') in globalThis);
+		check('the island hydrated', await stamp_hydrated(page, 'refresh'));
+		await context.addCookies([
+			{ name: 'retry-stamp-round', value: '1', url: new URL('/', page.url()).href }
+		]);
+		const refreshed = await page.evaluate(() =>
+			(globalThis as unknown as Record<symbol, { invalidateAll(): Promise<void> }>)[
+				Symbol.for('ogygia.nav')
+			]
+				.invalidateAll()
+				.then(
+					() => 'ok',
+					(e: unknown) => `failed: ${String(e)}`
+				)
+		);
+		check('the refresh ran', refreshed === 'ok', refreshed);
+		const button = page.locator('[data-stamp-counter="refresh"] button');
+		await expect(button).toContainText('round 1', { timeout: 10_000 });
+		const text = await button.innerText();
+		check('the value is missing', text.includes('no stamp'), text);
+		await page.waitForTimeout(1_500);
+		const lines = await said(logged);
+		check('said exactly once', lines.length === 1, lines.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
 });
 
 // THE ROUTER'S NAVIGATION (#238): its heavy half loads on the first prefetch, click or refresh
