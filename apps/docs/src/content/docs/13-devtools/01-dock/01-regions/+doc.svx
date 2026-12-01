@@ -9,7 +9,7 @@ related:
 
 Most questions about an ogygia page are about one region. Is this part of the page an island? Why did it wake so late? What did it cost? Did it flash as it woke? The dock answers each one from a different angle, in its own tab, and joins them on one card per island.
 
-Every tab here reads the page as it is now. In the Lens, Hydration, Page and Profiler tabs, hovering a row lights its region up on the page, and clicking it opens the region's [card](#card).
+Every tab here reads the page as it is now. In the Lens, Hydration, Page and Profiler tabs, hovering a row lights its region up on the page (in the Lens, while the overlay is on), and clicking it opens the region's [card](#card).
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
@@ -21,7 +21,7 @@ The **Lens** tab is the starting point. Press **show overlay**, and every `<ogyg
 
 Hover a region on the page and a card shows its name, kind, wake, fingerprint, state, the size of the props the server sent it, how long it took to hydrate and its JS cost. The matching row in the tab lights up, and hovering a row lights up its box: the two always point at the same region.
 
-Under the buttons, the tab counts the islands, lakes and holes, adds up the islands' JS and says how many are still cold. Then it lists each region with four columns:
+Beside the buttons, the tab counts the islands, lakes and holes. On the dev server it also adds up the islands' JS and says how many are still cold. Then it lists each region with four columns:
 
 | Column    | What it shows                                                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ Under the buttons, the tab counts the islands, lakes and holes, adds up the isla
 | js + deps | On the dev server, an estimate of the island's code with everything it imports. `0 B` for lakes and holes.                                        |
 | state     | `hydrated` or `cold` for an island, `filled` or `pending` for the others, `cold (with its parent)`, then `rides its parent`, for a nested island. |
 
-The JS column is a dev estimate (unbundled, and a cold island's code isn't counted yet), so in a build it shows `—`. The [Bytes tab](#bytes) has the real numbers there. [Read the dock for each kind of region](/docs/devtools/dock/overview#kinds) explains the states.
+The JS column is a dev estimate (unbundled, and a cold island's code isn't counted yet), so in a build it shows `—`. The [Bytes tab](#bytes) has the real numbers there. [Region kinds](/docs/devtools/dock/overview#kinds) explains the states.
 
 To inspect one region you can see, press **pick on page**, then click it. The overlay turns on while you pick, and turns off once you've picked. **Esc** cancels.
 
@@ -38,11 +38,11 @@ To inspect one region you can see, press **pick on page**, then click it. The ov
 
 ## Island card {#card}
 
-Click a row in any tab, or pick a region on the page, and its card replaces the tab. It gathers what every tab knows about that one region. **‹ back** returns to the tab, and **scroll to it ›** brings the region into view.
+Click a row in the Lens, Page, Hydration or Profiler tab, or pick a region on the page, and its card replaces the tab. (A Hydration row with a difference opens the difference instead.) It gathers what every tab knows about that one region. **‹ back** returns to the tab, and **scroll to it ›** brings the region into view.
 
 The card has these parts, each shown when there's something in it:
 
-- **lifecycle**: the island's steps on the page's clock, connected → scheduled → woke → hydrate → done (and replay, when a click was replayed), each with its time, and how long hydrating took. A region that never runs in the browser says so.
+- **lifecycle**: the island's steps, connected → scheduled → woke → hydrate → done (and replay, when a click was replayed), each timed from when it connected, and how long hydrating took. A region that never runs in the browser says so.
 - **in the browser**: its row from the [Page tab](/docs/devtools/dock/page-load#waterfall): the module load, the wait for its turn, the hydrate step (and how much of it was long tasks), when it was awake, the layout shift it caused, and every Page finding that names it.
 - **in the last session**: from the [Record tab](/docs/devtools/dock/record), its clicks, DOM changes, slow interactions, and the requests it made, each split into server time and the wait for its upstream calls.
 - **on the server**: from the last [profile](/docs/devtools/dock/page-load#profiler) of this page, its render time, its props size (and the value that isn't plain JSON, when one is), how many page-seed values it references, its hydrate time in browsers the profiler heard from, and how often it recovered. It also names a line in the component that can only render in the browser, when there is one.
@@ -131,7 +131,7 @@ Before the first in-app navigation, the tab says "no navigation yet".
 
 ## Timeline {#timeline}
 
-The **Timeline** tab puts the islands' steps on one time axis: one lane per region, plus a **page / nav** lane for the runtime's boot and navigations. Each lane shows the first time each step happened: scheduled, woke, hydrating, done, and a replayed click. A bar runs from the island's first step to done, with the time beside it. A bar still open on the right is an island still waking; a red one failed. Hover a dot for the step and its time.
+The **Timeline** tab puts the islands' steps on one time axis: one lane per island, plus a **page / nav** lane for the runtime's boot and navigations. A hole has no fingerprint in the browser, so its steps show in the page / nav lane ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Each lane shows the first time each step happened: scheduled, woke, hydrating, done, and a replayed click. A bar runs from the island's first step to done, with the time beside it. A bar still open on the right is an island still waking; a red one failed. Hover a dot for the step and its time.
 
 It covers this page only: after an in-app navigation it starts from that navigation. A live region that renders again later keeps its first times, so it doesn't stretch the axis.
 

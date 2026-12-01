@@ -1,6 +1,6 @@
 ---
 title: Devtools
-summary: '@ogygia/devtools adds two tools to your app with one Vite plugin. The dock sits on the page and shows each region, its real JS cost, what crossed the wire and when it woke. The SSR profiler at /__profiler shows why a server render is slow.'
+summary: '@ogygia/devtools adds two tools to your app with one Vite plugin. The dock sits on the page and shows each region, its real JS cost, what crossed the wire and when it woke, and the SSR profiler at /__profiler shows why a server render is slow.'
 related:
   - devtools/dock/overview
   - devtools/profiler/overview
@@ -39,7 +39,7 @@ Install `@ogygia/devtools`, then list `devtools()` after `ogygia()` and before `
 pnpm add @ogygia/devtools
 ```
 
-Because the plugin list is ordinary code, you decide where the devtools are on. The usual choice is everywhere except production builds: the dev server, plus any preview or QA build that runs in another mode (`vite build --mode staging`). A build that does list the plugin shows nothing to visitors until a browser turns the devtools on. [Turn the dock on in a build](/docs/devtools/dock/overview#build) covers that.
+Because the plugin list is ordinary code, you decide where the devtools are on. The usual choice is everywhere except production builds: the dev server, plus any preview or QA build that runs in another mode (`vite build --mode staging`). A build that does list the plugin shows nothing to visitors until a browser turns the devtools on. [Builds](/docs/devtools/dock/overview#build) covers that.
 
 ## Options {#options}
 

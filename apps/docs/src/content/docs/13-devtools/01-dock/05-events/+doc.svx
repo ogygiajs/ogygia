@@ -163,7 +163,7 @@ Every event carries a `domain` and a dotted `name`, its own fields, and four fie
 | `realm` | `client` or `server`.                                                                                                                               |
 | `v`     | The schema version, `1`.                                                                                                                            |
 
-Events carry sizes, never the data itself: `propsBytes`, not the props. An island's `fp` is its fingerprint, the `data-og-fp` on its `<ogygia-region>`, and `entry` is its module's URL. Holes and lakes are sent with an empty `fp` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)); match them by `entry`. TypeScript knows each event's fields from its `name`, so checking `event.name` narrows the type.
+Events carry sizes, never the data itself: `propsBytes`, not the props. An island's `fp` is its fingerprint, the `data-og-fp` on its `<ogygia-region>`, and `entry` is its module's URL. Holes and lakes have no fingerprint: the server sends them with `fp: ''`, and the browser's events leave `fp` out ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Match them by `entry`. TypeScript knows each event's fields from its `name`, so checking `event.name` narrows the type.
 
 ## Event reference {#events}
 
@@ -202,7 +202,6 @@ Events carry sizes, never the data itself: `propsBytes`, not the props. An islan
 | `entry.fallback`           | An island's hashed file was gone, and it loaded the current build's file.   | `entry`, `src`, `recovered`                                               |
 | `load.started`             | A download ogygia started left its queue.                                   | `class`, `kind`, `label`, `waited_ms`                                     |
 | `load.critical`            | ogygia stopped waiting for the page's `fetchpriority="high"` resources.     | `outcome` (`arrived`, `input`, `cap`, `none`), `resources`, `waited_ms`   |
-| `wire.frame.dropped`       | A region's answer was older than the one on screen, and was dropped.        | `address`, `version`, `shown`                                             |
 
 **Hub**, for objects shared across islands:
 
@@ -221,6 +220,12 @@ Events carry sizes, never the data itself: `propsBytes`, not the props. An islan
 | `nav.batch`     | The new page's holes went out in one request. | `count`                                                                 |
 | `nav.fallback`  | The page was swapped whole instead.           | `reason` (`no-morph`, `shadow-region`, `opt-out`)                       |
 | `nav.finish`    | The new page is in.                           | `to`, `ms`, `reconciled`, `vt`                                          |
+
+**Wire**, sent in the browser (domain `wire`, so a filter on `runtime` skips it):
+
+| Name                 | Sent when                                                            | Fields                        |
+| -------------------- | -------------------------------------------------------------------- | ----------------------------- |
+| `wire.frame.dropped` | A region's answer was older than the one on screen, and was dropped. | `address`, `version`, `shown` |
 
 The schema's types also name a `compile` domain and three more `wire` events (`wire.context`, `wire.frame.batch`, `wire.known.sent`). Nothing sends those yet, so don't wait for them ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 

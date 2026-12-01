@@ -22,7 +22,7 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-[Install the package](/docs/devtools/overview#install) covers the setup, and [Choose what to turn on](/docs/devtools/overview#options) lists the plugin's options.
+[Installation](/docs/devtools/overview#install) covers the setup, and [Options](/docs/devtools/overview#options) lists the plugin's options.
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
@@ -102,18 +102,18 @@ On a Mac, **Option+O** types `ø`, and the dock checks for the letter `o`, so th
 
 ## Tabs {#tabs}
 
-| Tab           | Answers                                                               | More                                                                |
-| ------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| **Lens**      | Where is each region on the page, and what kind is it?                | [Outline every region](/docs/devtools/dock/regions#lens)            |
-| **Page**      | What did the browser measure on this load, and what went wrong?       | [Page load](/docs/devtools/dock/page-load)                          |
-| **Record**    | What does using the page do: clicks, requests, errors, server time?   | [Session recording](/docs/devtools/dock/record)                     |
-| **Hydration** | Did each island wake from the server's markup? If not, what differed? | [Check hydration](/docs/devtools/dock/regions#hydration)            |
-| **Bytes**     | How much JavaScript does each island cost, alone and shared?          | [Weigh each island's code](/docs/devtools/dock/regions#bytes)       |
-| **Wire**      | What data did the server send each island, and the page?              | [See what crossed the wire](/docs/devtools/dock/regions#wire)       |
-| **Hub**       | Which shared objects do several islands hold?                         | [See shared objects](/docs/devtools/dock/regions#hub)               |
-| **Nav**       | What did the last in-app navigation keep, patch, mount and remove?    | [Watch a navigation](/docs/devtools/dock/regions#nav)               |
-| **Timeline**  | When did each island connect, wake and finish hydrating?              | [Read the timeline](/docs/devtools/dock/regions#timeline)           |
-| **Profiler**  | Where did this page's server render spend its time?                   | [Profile the server render](/docs/devtools/dock/page-load#profiler) |
+| Tab           | Answers                                                               | More                                                   |
+| ------------- | --------------------------------------------------------------------- | ------------------------------------------------------ |
+| **Lens**      | Where is each region on the page, and what kind is it?                | [Lens](/docs/devtools/dock/regions#lens)               |
+| **Page**      | What did the browser measure on this load, and what went wrong?       | [Page load](/docs/devtools/dock/page-load)             |
+| **Record**    | What does using the page do: clicks, requests, errors, server time?   | [Session recording](/docs/devtools/dock/record)        |
+| **Hydration** | Did each island wake from the server's markup? If not, what differed? | [Hydration](/docs/devtools/dock/regions#hydration)     |
+| **Bytes**     | How much JavaScript does each island cost, alone and shared?          | [Bytes](/docs/devtools/dock/regions#bytes)             |
+| **Wire**      | What data did the server send each island, and the page?              | [Wire](/docs/devtools/dock/regions#wire)               |
+| **Hub**       | Which shared objects do several islands hold?                         | [Hub](/docs/devtools/dock/regions#hub)                 |
+| **Nav**       | What did the last in-app navigation keep, patch, mount and remove?    | [Nav](/docs/devtools/dock/regions#nav)                 |
+| **Timeline**  | When did each island connect, wake and finish hydrating?              | [Timeline](/docs/devtools/dock/regions#timeline)       |
+| **Profiler**  | Where did this page's server render spend its time?                   | [Profiler tab](/docs/devtools/dock/page-load#profiler) |
 
 Clicking a region in the Lens, Hydration, Page or Profiler tab opens its [island card](/docs/devtools/dock/regions#card), which pulls every tab's numbers for that one region together.
 

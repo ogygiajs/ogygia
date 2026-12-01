@@ -1,6 +1,6 @@
 ---
 title: Page load
-summary: The dock's Page tab shows what the browser measured on this load, live and on your own page. Rated vitals, findings that name the island at fault, a waterfall of every island's wake and every hole's answer, the main thread's busy code, the files and styles. The Profiler tab beside it profiles the same page's server render.
+summary: "The dock's Page tab shows what the browser measured on this load, on your own page: rated vitals, findings that name the island at fault, and the waterfalls, main thread, files and styles behind them. The Profiler tab beside it profiles the same page's server render."
 related:
   - devtools/dock/page-findings
   - devtools/profiler/overview
@@ -9,7 +9,7 @@ related:
 
 A slow page has a cause you can point at: the server took long to answer, a file held the first paint, an island hydrated in one long task, or a hole showed its skeleton for two seconds. The **Page** tab collects what the browser measured while the page loaded and turns it into those answers, each one named on its island.
 
-It reads the same visit data the [profiler](/docs/devtools/profiler/overview) collects from browsers, but live, on your own page. The tab itself sends nothing anywhere, except in a build, where it sends one `HEAD` request per island file to read its cache header. (With the profiler on, the page also posts its visit to the profiler, as every measured page does.) Open the dock, press **Page**, and read it top to bottom: the vitals, then the findings, then the parts that explain them.
+It reads the same visit data the [profiler](/docs/devtools/profiler/overview) collects from browsers, but live, on your own page. The tab sends nothing off your site. It asks your own server a few things to explain what it measured: a `HEAD` per island file to read its cache header (in a build), a `HEAD` for each file the browser fetched again, and the stylesheets again, from the cache, to look for unscoped CSS. (With the profiler on, the page also posts its visit to the profiler, as every measured page does.) Open the dock, press **Page**, and read it top to bottom: the vitals, then the findings, then the parts that explain them.
 
 <script>
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };

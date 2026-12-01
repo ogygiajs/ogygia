@@ -18,8 +18,8 @@
 		/** a fingerprint ('' for holes and lakes, which the server sends without one) */
 		fp: string;
 		hydrate: number;
-		/** the Hydration tab's word for it once awake, with the runtime's reason */
-		hydration?: { status: 'markup changed'; reason: string };
+		/** woke with different markup: the Hydration tab's difference, server against browser */
+		changed?: { removed: string; added: string };
 	};
 
 	let { tab = 'lens' }: { tab?: TabId; pair?: boolean } = $props();
@@ -72,7 +72,7 @@
 			props_bytes: 1840,
 			fp: 'c7d24e90',
 			hydrate: 7.4,
-			hydration: { status: 'markup changed', reason: 'a date reads differently in the browser' }
+			changed: { removed: '<time>3 May</time>', added: '<time>May 3</time>' }
 		},
 		{
 			id: 'cart',
@@ -100,6 +100,9 @@
 	// svelte-ignore state_referenced_locally
 	let active = $state<TabId>(tab);
 	let overlay = $state(true);
+	let picking = $state(false);
+	/** the Hydration row whose difference is open */
+	let diff_open = $state<string | null>(null);
 	let picked = $state<string | null>(null);
 	let hovered = $state<string | null>(null);
 	/** when each region woke in the current run, ms from its start */
@@ -132,7 +135,16 @@
 	const js_of = (r: Region) => (r.kind !== 'island' ? '0 B' : awake(r) ? kb(r.js) : '—');
 	const total_js = $derived(islands.filter(awake).reduce((s, r) => s + r.js, 0) * jitter);
 	const hydration_of = (r: Region) =>
-		!awake(r) ? { status: 'asleep', reason: '' } : (r.hydration ?? { status: 'clean', reason: '' });
+		!awake(r) ? 'asleep' : r.changed ? 'markup changed' : 'clean';
+	const hydration_counts = $derived.by(() => {
+		const c: Record<string, number> = {};
+		for (const r of islands) c[hydration_of(r)] = (c[hydration_of(r)] ?? 0) + 1;
+		return Object.entries(c);
+	});
+	function press_hydration(r: Region) {
+		if (r.changed && awake(r)) diff_open = diff_open === r.id ? null : r.id;
+		else picked = r.id;
+	}
 	const cold = $derived(islands.filter((r) => woke[r.id] === undefined).length);
 	const end = $derived(Math.max(1200, ...Object.values(woke)) + 100);
 
@@ -158,18 +170,23 @@
 		woke = { ...woke, cart: Math.round(performance.now() - started) || 1500 };
 	}
 
+	/** A click on the page: recorded while recording, opens the card only in pick mode (as the dock). */
 	function poke(r: Region) {
 		if (recording) {
 			const dead = r.kind === 'island' && woke[r.id] === undefined;
 			clicks = [...clicks, { name: r.name, at: Math.round(performance.now() - started), dead }];
+			return;
 		}
-		if (r.id === 'cart') scroll_to_cart();
+		if (!picking) return;
+		picking = false;
+		overlay = false;
 		picked = r.id;
-		active = 'lens';
 	}
 
-	/** the run's timers belong to the mock: let them go when it leaves the page */
+	/** the run's timers belong to the mock: let them go when it leaves the page. The page before any
+	 *  run reads as a run that started when the mock mounted. */
 	function owner(_: HTMLElement) {
+		started = performance.now();
 		return () => run_scope?.close();
 	}
 
@@ -227,37 +244,41 @@
 					<i class="sw {current.kind}"></i>{current.name}
 					<span>{current.kind} · {current.wake}</span>
 				</p>
-				<ol class="steps">
-					<li>connected <b>0 ms</b></li>
-					{#if current.kind === 'island'}
+				{#if current.kind === 'island'}
+					<ol class="steps">
+						<li>connected <b>+0 ms</b></li>
 						<li>scheduled <b>{current.wake}</b></li>
 						{#if woke[current.id] !== undefined}
-							<li>woke <b>{woke[current.id]} ms</b></li>
+							<li>woke <b>+{woke[current.id]} ms</b></li>
 							<li>hydrate <b>{ms(current.hydrate)}</b></li>
-							<li>done <b>{Math.round(woke[current.id] + current.hydrate * jitter)} ms</b></li>
+							<li>done <b>+{Math.round(woke[current.id] + current.hydrate * jitter)} ms</b></li>
 						{:else}
 							<li class="wait">waiting for {current.wake}…</li>
 						{/if}
-					{:else if current.kind === 'hole'}
-						<li>
-							{woke[current.id] !== undefined ? 'filled' : 'fetching'}
-							<b>{woke[current.id] !== undefined ? `${woke[current.id]} ms` : '…'}</b>
-						</li>
-					{:else}
-						<li>static HTML <b>no JS</b></li>
-					{/if}
-				</ol>
-				<p class="kv"><span>js + deps</span><b>{js_of(current)}</b></p>
-				<p class="kv"><span>props</span><code>{current.props || '—'}</code></p>
+					</ol>
+					<p class="kv"><span>js + deps</span><b>{js_of(current)}</b></p>
+					<p class="kv"><span>props</span><code>{current.props}</code></p>
+				{:else}
+					<p class="wait">no client lifecycle — pure server HTML</p>
+				{/if}
 			{:else if active === 'lens'}
 				<div class="actions">
-					<button class:on={overlay} onclick={() => (overlay = !overlay)}>show overlay</button>
+					<button class:on={overlay} onclick={() => (overlay = !overlay)}
+						>{overlay ? 'hide overlay' : 'show overlay'}</button
+					>
+					<button
+						class:on={picking}
+						onclick={() => {
+							picking = !picking;
+							if (picking) overlay = true;
+						}}>{picking ? 'click an island…' : 'pick on page'}</button
+					>
 					<span class="sum"
 						>{islands.length} islands · 1 lake · 1 hole · <b>{total_js.toFixed(1)} KB</b> JS · {cold}
 						cold</span
 					>
 				</div>
-				{@render table(['island', 'wake', 'js + deps', 'state'], (r) => [
+				{@render table(['island', 'wake', 'js + deps', 'state'], true, (r) => [
 					r.wake,
 					js_of(r),
 					state_of(r)
@@ -275,26 +296,36 @@
 					<li><code>render-blocking</code> one stylesheet blocks the first paint for {ms(260)}</li>
 				</ul>
 			{:else if active === 'hydration'}
-				<div class="grid" role="table">
-					<div class="tr head" role="row">
-						<span role="columnheader">status</span><span role="columnheader">island</span><span
-							role="columnheader">wake</span
-						><span role="columnheader">why</span>
-					</div>
+				<div class="actions">
+					{#each hydration_counts as [s, n] (s)}
+						<span class="badge" class:cold={s === 'asleep'} class:warn={s === 'markup changed'}
+							>{s} {n}</span
+						>
+					{/each}
+				</div>
+				<div class="grid">
 					{#each islands as r (r.id)}
-						{@const h = hydration_of(r)}
+						{@const s = hydration_of(r)}
 						<button
-							class="tr"
+							class="tr hy"
 							class:lit={hovered === r.id}
-							onclick={() => (picked = r.id)}
+							onclick={() => press_hydration(r)}
 							onpointerenter={() => (hovered = r.id)}
 							onpointerleave={() => (hovered = null)}
 						>
-							<span class:cold={h.status === 'asleep'}>{h.status}</span>
-							<span><i class="sw island"></i>{r.name}</span>
-							<span>{r.wake}</span>
-							<span>{h.reason}</span>
+							<span class="badge" class:cold={s === 'asleep'} class:warn={s === 'markup changed'}
+								>{s}</span
+							>
+							<span>{r.name} <span class="wait">{r.wake}</span></span>
+							<span class="wait">{s === 'markup changed' ? '· click for the difference' : ''}</span>
 						</button>
+						{#if diff_open === r.id && r.changed}
+							<div class="diff">
+								<p class="wait">server markup against the browser's first render: −1 +1 pieces</p>
+								<code class="del">−{r.changed.removed}</code>
+								<code class="add">+{r.changed.added}</code>
+							</div>
+						{/if}
 					{/each}
 				</div>
 			{:else if active === 'bytes'}
@@ -309,7 +340,7 @@
 					<p class="sum">shared with every island: <b>{kb(3.1)}</b> ogygia runtime</p>
 				</div>
 			{:else if active === 'wire'}
-				{@render table(['island', 'mode', 'fp', 'props'], (r) => [
+				{@render table(['island', 'mode', 'fp', 'props'], false, (r) => [
 					r.kind === 'hole' ? 'server' : r.kind,
 					r.fp || '—',
 					r.props_bytes === null ? '—' : `${Math.round(r.props_bytes * jitter)} B`
@@ -343,13 +374,21 @@
 				</ul>
 			{:else if active === 'timeline'}
 				<div class="timeline">
-					{#each REGIONS as r (r.id)}
+					<div class="t-row">
+						<span>page / nav</span>
+						<span class="t-track">
+							<i class="dot" style:left="0%" title="boot"></i>
+							{#if woke.account !== undefined}
+								<i class="dot" style:left="{(woke.account / end) * 100}%" title="a hole's wake"></i>
+							{/if}
+						</span>
+					</div>
+					{#each islands as r (r.id)}
 						<div class="t-row">
 							<span>{r.name}</span>
 							<span class="t-track">
 								{#if woke[r.id] !== undefined}
 									<i
-										class={r.kind}
 										style:left="{(woke[r.id] / end) * 100}%"
 										style:width="{Math.max(1.5, ((r.hydrate * jitter * 8) / end) * 100)}%"
 									></i>
@@ -367,7 +406,7 @@
 {#snippet box(r: Region, size: string)}
 	<button
 		class="box {r.kind} {size}"
-		class:cold={r.kind === 'island' && woke[r.id] === undefined}
+		class:dashed={r.kind === 'island' && woke[r.id] === undefined}
 		class:lit={hovered === r.id || picked === r.id}
 		onclick={() => poke(r)}
 		onpointerenter={() => (hovered = r.id)}
@@ -381,31 +420,41 @@
 	</button>
 {/snippet}
 
-{#snippet table(head: string[], cells: (r: Region) => string[])}
+{#snippet table(head: string[], clickable: boolean, cells: (r: Region) => string[])}
 	<div class="grid" role="table">
 		<div class="tr head" role="row">
 			{#each head as h (h)}<span role="columnheader">{h}</span>{/each}
 		</div>
 		{#each REGIONS as r (r.id)}
-			<button
-				class="tr"
-				class:lit={hovered === r.id}
-				onclick={() => (picked = r.id)}
-				onpointerenter={() => (hovered = r.id)}
-				onpointerleave={() => (hovered = null)}
-			>
-				<span><i class="sw {r.kind}"></i>{r.name}</span>
-				{#each cells(r) as c, i (i)}<span class:cold={c === 'cold'}>{c}</span>{/each}
-			</button>
+			{#if clickable}
+				<button
+					class="tr"
+					class:lit={hovered === r.id}
+					onclick={() => (picked = r.id)}
+					onpointerenter={() => (hovered = r.id)}
+					onpointerleave={() => (hovered = null)}
+				>
+					{@render row(r, cells)}
+				</button>
+			{:else}
+				<div class="tr" role="row">{@render row(r, cells)}</div>
+			{/if}
 		{/each}
 	</div>
+{/snippet}
+
+{#snippet row(r: Region, cells: (r: Region) => string[])}
+	<span><i class="sw {r.kind}"></i>{r.name}</span>
+	{#each cells(r) as c, i (i)}<span class:cold={c === 'cold'}>{c}</span>{/each}
 {/snippet}
 
 <style>
 	.mock {
 		--k-island: var(--g);
-		--k-lake: #7ec8e0;
-		--k-hole: #e0b46f;
+		/* the dock's own kind colours: lake amber, hole violet (BoundaryOverlay, LensTab) */
+		--k-lake: #e8a23a;
+		--k-hole: #9b84f0;
+		--k-cold: #94a3b8;
 		border: 1px solid var(--rule);
 		background: var(--paper);
 		box-shadow: 8px 8px 0 var(--g-soft);
@@ -495,7 +544,7 @@
 	.box.hole {
 		--k: var(--k-hole);
 	}
-	.box.cold {
+	.box.dashed {
 		border-style: dashed;
 	}
 	.box.lit {
@@ -566,9 +615,8 @@
 	}
 	.tabs {
 		display: flex;
-		overflow-x: auto;
+		flex-wrap: wrap;
 		border-bottom: 1px solid var(--rule);
-		scrollbar-width: none;
 	}
 	.tabs button {
 		flex: none;
@@ -637,7 +685,38 @@
 		background: color-mix(in srgb, var(--g) 10%, transparent);
 	}
 	.cold {
-		color: var(--k-hole);
+		color: var(--k-cold);
+	}
+	.tr.hy {
+		grid-template-columns: 7.5rem 1fr 1.4fr;
+	}
+	.badge {
+		padding: 0.05rem 0.35rem;
+		border: 1px solid var(--rule);
+		font-size: 0.625rem;
+		justify-self: start;
+	}
+	.badge.warn {
+		border-color: var(--k-lake);
+		color: var(--k-lake);
+	}
+	.diff {
+		display: grid;
+		gap: 0.2rem;
+		padding: 0.4rem 0.6rem 0.6rem;
+		border-bottom: 1px solid var(--hair);
+	}
+	.diff p {
+		margin: 0;
+	}
+	.diff code {
+		font: inherit;
+	}
+	.diff .del {
+		color: #e06c6c;
+	}
+	.diff .add {
+		color: var(--g-ink);
 	}
 	.sw {
 		display: inline-block;
@@ -721,7 +800,7 @@
 		color: var(--g-ink);
 	}
 	.findings em {
-		color: var(--k-hole);
+		color: var(--k-lake);
 		font-style: normal;
 	}
 	.b-row,
@@ -752,11 +831,11 @@
 		bottom: 0;
 		background: var(--k-island);
 	}
-	.t-track i.lake {
-		background: var(--k-lake);
-	}
-	.t-track i.hole {
-		background: var(--k-hole);
+	.t-track i.dot {
+		width: 0.4rem;
+		margin-left: -0.2rem;
+		border-radius: 50%;
+		background: var(--k-cold);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.led.busy {
