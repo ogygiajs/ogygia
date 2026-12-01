@@ -4059,18 +4059,6 @@
 			"name": "an early hole noted outside a request is dropped"
 		},
 		{
-			"site": "packages/core/src/context-bridge.ts > parse_ctx > throw:0",
-			"reason": "a class's failed load is thrown to the wake as a PageValueUnread, never swallowed: without the throw the decode reads as no context and the test's error is null",
-			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page context root whose class dropped throws a PageValueUnread to the wake, and is read again by the next one"
-		},
-		{
-			"site": "packages/core/src/runtime/seeds.ts > parse_page_seed > throw:0",
-			"reason": "a class's failed load is thrown to the wake as a PageValueUnread, never swallowed: without the throw the seed reads as none and the test's error is null",
-			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page seed whose class dropped throws a PageValueUnread to the wake, and is read again by the next one"
-		},
-		{
 			"site": "packages/core/src/class-downloads.ts > page_value_reviver > catch:0",
 			"reason": "a class given up reads as missing in a page value: the catch made to rethrow leaves the context root unread, and the test's value is not missing but the whole root",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
@@ -4078,9 +4066,21 @@
 		},
 		{
 			"site": "packages/core/src/class-downloads.ts > page_value_reviver > throw:0",
-			"reason": "a class not given up yet is the decode's failure: without the rethrow the value reads as missing at once, and the test's PageValueUnread never comes",
+			"reason": "a class the page never gave up is the decode's failure, as before: without the rethrow its value reads as missing and the rest of the root reads, and the test sees the root",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page context root whose class dropped throws a PageValueUnread to the wake, and is read again by the next one"
+			"name": "a page context root whose class the page never gave up reads as before: its decode fails, and provides nothing"
+		},
+		{
+			"site": "packages/core/src/runtime/wire-classes.ts > settle > stale:0",
+			"reason": "the wait is STALE when the page's visit ended: the settle stops; without the check it loads again and loops on a closed visit, and the test sees a load after the page ended",
+			"test": "packages/core/test/browser/wire-classes.test.ts",
+			"name": "a page value’s class waiting for the network stops when its page ends: no load after it, nothing given up (#2289)"
+		},
+		{
+			"site": "packages/core/src/runtime/wire-classes.ts > settle > timer:0",
+			"reason": "the backoff before the next try of a class that got no response: without it no load comes after the first ones, and the test's island never holds the class",
+			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
+			"name": "in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class"
 		},
 		{
 			"site": "packages/core/src/context-bridge.ts > parse_ctx > catch:0",
@@ -6115,6 +6115,14 @@
 		{
 			"site": "packages/core/src/runtime/live-program.ts > apply_live > stale:0",
 			"why": "the sheets' wait is STALE only when the region's mailbox closed (`ready` itself never settles STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this hydrating visit (to idle: a new epoch). Without the check, the `live.epoch !== mine` test right after it returns at the same point: nothing is painted, nothing moves (test: live-region-leaves.test.ts › a live region taken off the page while its island loads goes back to rest, and nothing hydrates)."
+		},
+		{
+			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:4",
+			"why": "the page values' wait is STALE only when the region's mailbox closed (the settle never answers STALE), and the mailbox closes only in the region's teardown, which first moves the live region off this visit (a new epoch). Without the check, `ours()` right after it is false and returns at the same point."
+		},
+		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:3",
+			"why": "the page values' wait answers STALE only once the hydrate's visit is over (the region left or moved). Without the check, the wake goes on to `core.wake_island`, whose first wait answers STALE for the same visit and returns: the same quiet end, as stale:2's (test: region-left-mid-wake, both cases)."
 		},
 		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > stale:0",

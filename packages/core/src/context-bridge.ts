@@ -30,9 +30,7 @@ import { boundary_problems } from './boundary.ts';
 import { record_ctx, type SetContextOptions } from './context-registry.ts';
 import { key_label, key_name, key_of } from './contract/context-key.ts';
 import { boot_link } from './runtime/lazy-link.ts';
-import { L_SERVER_CHANNEL } from './runtime/boot-link-index.ts';
-import { failed_download } from './runtime/import-again.ts';
-import { page_value_reviver, page_value_unread } from './class-downloads.ts';
+import { L_PAGE_VALUE_REVIVER, L_SERVER_CHANNEL } from './runtime/boot-link-index.ts';
 import { OGYGIA_PROVIDE, OGYGIA_PROVIDE_PAGE } from './wire-markup.ts';
 import { escape_script_text } from './escape.ts';
 import { OgygiaError, warn } from './messages/island.ts';
@@ -144,6 +142,11 @@ function warn_boundary(name: string, value: unknown, dropped: boolean): void {
 	}
 }
 
+function page_value(inner: (ref: never) => unknown): (ref: never) => unknown {
+	const lenient = boot_link()[L_PAGE_VALUE_REVIVER];
+	return lenient ? lenient(inner) : inner;
+}
+
 /** Decode one serialized provider payload; a corrupt payload yields nothing (never breaks hydration). */
 function parse_ctx(text: string | null | undefined): Record<string, unknown> | undefined {
 	if (!text) return undefined;
@@ -154,13 +157,11 @@ function parse_ctx(text: string | null | undefined): Record<string, unknown> | u
 		// over a store, a wire holding a store) — resolve them as ONE transaction so no watcher
 		// reacts to a half-decoded graph.
 		return batch(() =>
-			parse(text, {
-				[REF_WIRE_KEY]: page_value_reviver(ref_reviver(true) as (ref: never) => unknown)
-			} as unknown as Parameters<typeof parse>[1])
+			parse(text, { [REF_WIRE_KEY]: page_value(ref_reviver(true)) } as unknown as Parameters<
+				typeof parse
+			>[1])
 		) as Record<string, unknown>;
 	} catch (e) {
-		const unread = page_value_unread(e, failed_download(e) !== null);
-		if (unread !== null) throw unread;
 		if (DEV) warn('page_payload_unreadable', { what: 'context marker' }, e);
 		return undefined;
 	}

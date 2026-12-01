@@ -398,23 +398,24 @@ export const ERRORS = {
 		`
 	},
 	transportable_class_missing: {
-		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'answered' }): string => {
+		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'failed' }): string => {
 			if (a.failure === 'dropped')
 				return prose`
 					cannot revive transportable "${a.tag}": its class's module got no response on any
-					try (a network failure). The values that hold it are missing on this page; a reload
-					loads it again.
+					try (a network failure). The page's seed and provided contexts read its values as
+					missing on this page; a reload loads it again.
 				`;
-			if (a.failure === 'answered')
+			if (a.failure === 'failed')
 				return prose`
-					cannot revive transportable "${a.tag}": its class's module did not load, though the
-					server answered (a file a newer deploy removed, or a module that threw as it ran).
-					The values that hold it are missing on this page; a reload loads the current build.
+					cannot revive transportable "${a.tag}": its class's module did not load, though its
+					download got an answer (an error status, such as a file a newer deploy removed, or a
+					module it imports that failed). The page's seed and provided contexts read its values
+					as missing; a reload loads the current build.
 				`;
 			if (a.failure === 'load')
 				return prose`
 					cannot revive transportable "${a.tag}": its class's module did not load (its cause
-					says why).
+					says why), so the region whose props hold it did not wake.
 				`;
 			return prose`
 				cannot revive transportable "${a.tag}": its class is not loaded on this side. The island
@@ -425,10 +426,10 @@ export const ERRORS = {
 		details: (): string => prose`
 			An island received an instance of a wired class, and the class's codec is not there to
 			rebuild it. When the class's module did not load, the page tried again while the network
-			could heal; once it gave up, the values that hold the class in the page's seed or context
-			read as missing, and a region whose own props hold one does not wake. A reload loads the
-			module again. Otherwise the island never imports the class's module: import the class as a
-			value in the island.
+			could heal; once it gave up, its values in the page's seed or provided contexts read as
+			missing (every region still wakes), and a region whose own props hold one does not wake. A
+			reload loads the module again. Otherwise the island never imports the class's module:
+			import the class as a value in the island.
 		`
 	},
 	transportable_unregistered: {

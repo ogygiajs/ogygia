@@ -146,9 +146,9 @@ export type BootLink = [
 	resolve_address: typeof import('./interaction.ts').resolve_address | null,
 	wire_codec: typeof import('./wire-on-use.ts').wire_codec,
 	srcset_candidates: typeof import('../srcset.ts').srcset_candidates,
-	/** the classes an incoming document's seeds hold, loaded (or given up) before the router reads
-	 *  them (./wire-classes.ts) */
-	page_classes_for: typeof import('./wire-classes.ts').page_classes_for | null
+	page_classes_for: typeof import('./wire-classes.ts').page_classes_for | null,
+	page_values_ready: typeof import('./wire-classes.ts').page_values_ready | null,
+	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -237,6 +237,8 @@ export function make_boot_link(): BootLink {
 		HAS & F_INTERACTION ? interaction.resolve_address : null,
 		wire_codec,
 		srcset_candidates,
-		HAS & F_WIRE_CLASSES ? wire_classes.page_classes_for : null
+		HAS & F_WIRE_CLASSES ? wire_classes.page_classes_for : null,
+		HAS & F_WIRE_CLASSES ? wire_classes.page_values_ready : null,
+		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null
 	];
 }

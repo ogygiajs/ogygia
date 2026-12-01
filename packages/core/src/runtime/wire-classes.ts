@@ -1,11 +1,18 @@
-import { plainFlights } from '@ogygia/machine';
+import { plainFlights, type Life } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again, import_dropped } from './import-again.ts';
-import { browser_offline } from './network.ts';
-import { class_download_failure, give_up_class, note_class_download } from '../class-downloads.ts';
+import { browser_offline, GIVE_UP, next_try, WAIT_ONLINE } from './network.ts';
+import {
+	class_download_failure,
+	class_given_up,
+	give_up_class,
+	note_class_download
+} from '../class-downloads.ts';
+export { page_value_reviver } from '../class-downloads.ts';
 import { props_sidecar_of } from './sidecar.ts';
 import { yield_task } from './schedule.ts';
-import { download } from '../policies.ts';
+import { runtime_session, type PageVisit } from './session.ts';
+import { download, region_fetch } from '../policies.ts';
 import { OgygiaError } from '../messages/core.ts';
 import { OG_WIRE, OGYGIA_PROVIDE, OGYGIA_PROVIDE_PAGE } from '../wire-markup.ts';
 
@@ -55,27 +62,85 @@ if (typeof document !== 'undefined')
 	// oxlint-disable-next-line ogygia/owned-effects -- the module's own cache reset on each page swap, once per module: it lives as long as the document
 	document.addEventListener('og:after-swap', () => (seed_classes = null));
 
+function page_paths(region: Element, want: Set<string>): Set<string> {
+	for (let el = region.parentElement; el; el = el.parentElement)
+		if (el.tagName === 'OGYGIA-PROVIDE')
+			scan(el.querySelector(`:scope > script[${OGYGIA_PROVIDE}]`)?.textContent, want);
+	const doc = region.ownerDocument;
+	scan(doc.querySelector(`script[${OGYGIA_PROVIDE_PAGE}]`)?.textContent, want);
+	for (const p of classes_in_seeds(doc)) want.add(p);
+	return want;
+}
+
+async function settle(path: string, owner: Life): Promise<void> {
+	if (class_download_failure(path) === undefined) await load(path);
+	for (let tries = 1; ; tries++) {
+		const failure = class_download_failure(path);
+		if (failure === undefined || class_given_up(path)) return;
+		const dropped = browser_offline() || (await import_dropped(failure));
+		const next = dropped ? next_try(true, tries, region_fetch) : GIVE_UP;
+		if (next === GIVE_UP) {
+			const how = dropped ? 'dropped' : 'failed';
+			if (give_up_class(path, how, dropped ? owner : null))
+				console.error(
+					new OgygiaError('transportable_class_missing', { tag: path, failure: how }),
+					failure
+				);
+			return;
+		}
+		if (next === WAIT_ONLINE) tries = 0;
+		const wait = owner.child();
+		try {
+			$await(
+				wait.task(
+					() =>
+						new Promise<void>((resolve) => {
+							if (next === WAIT_ONLINE) wait.listen(window, 'online', () => resolve());
+							else wait.later(resolve, next);
+						})
+				)
+			);
+		} finally {
+			wait.close();
+		}
+		await load(path);
+	}
+}
+
+// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each page's one settle of each class, which never rejects, shared by the regions that wait on it and gone with the page's visit
+const settles = new WeakMap<PageVisit, Map<string, Promise<void>>>();
+
+function settled(visit: PageVisit, want: Set<string>): Promise<unknown> | null {
+	if (!want.size) return null;
+	let page = settles.get(visit);
+	if (!page) settles.set(visit, (page = new Map()));
+	const pending: Promise<void>[] = [];
+	for (const p of want) {
+		let one = page.get(p);
+		if (!one) page.set(p, (one = settle(p, visit.scope)));
+		pending.push(one);
+	}
+	return Promise.all(pending);
+}
+
+/**
+ * The classes the page values above `region` hold (its provided contexts, the page seed), each
+ * loaded, or given up for this page and said once, before the region reads them (#2289). A load
+ * that got no response is tried again on `region_fetch`'s backoff, and waits for the network while
+ * the browser is offline; the page owns the tries, so a region that leaves does not stop them, and
+ * each class has its own. `null` when they hold none.
+ */
+export function page_values_ready(region: Element): Promise<unknown> | null {
+	return paths.length ? settled(runtime_session.visit, page_paths(region, new Set())) : null;
+}
+
 /**
  * The classes the seeds of `doc` (a navigation's or a soft refresh's incoming document) hold,
- * loaded before the router reads them (#2289). A class whose module still did not load, after its
- * loads' own tries, is given up (said once, how it failed): the seed then reads with its values
- * missing, never left unread with no wake to read it again.
+ * settled as {@link page_values_ready} settles them, for `visit` (the page `doc` brings, or the
+ * page a soft refresh refreshes), before the router reads them. `null` when they hold none.
  */
-export async function page_classes_for(doc: Document): Promise<void> {
-	if (!paths.length) return;
-	const want = classes_in_seeds(doc);
-	if (!want.size) return;
-	await Promise.all([...want].map(load));
-	for (const path of want) {
-		const failure = class_download_failure(path);
-		if (failure === undefined) continue;
-		const verdict = browser_offline() || (await import_dropped(failure)) ? 'dropped' : 'answered';
-		if (give_up_class(path, verdict))
-			console.error(
-				new OgygiaError('transportable_class_missing', { tag: path, failure: verdict }),
-				failure
-			);
-	}
+export function page_classes_for(doc: Document, visit: PageVisit): Promise<unknown> | null {
+	return paths.length ? settled(visit, classes_in_seeds(doc)) : null;
 }
 
 /** The loads this island's props, context and page seeds need, or `null` when none (the common
@@ -87,12 +152,7 @@ export function wire_classes_for(region: Element): Promise<unknown> | null {
 	else {
 		const stamp = props_sidecar_of(region)?.getAttribute(OG_WIRE);
 		if (stamp) for (const p of stamp.split(' ')) if (p) want.add(p);
-		for (let el = region.parentElement; el; el = el.parentElement)
-			if (el.tagName === 'OGYGIA-PROVIDE')
-				scan(el.querySelector(`:scope > script[${OGYGIA_PROVIDE}]`)?.textContent, want);
-		const doc = region.ownerDocument;
-		scan(doc.querySelector(`script[${OGYGIA_PROVIDE_PAGE}]`)?.textContent, want);
-		for (const p of classes_in_seeds(doc)) want.add(p);
+		page_paths(region, want);
 	}
 	if (!want.size) return null;
 	const pending: Promise<unknown>[] = [];

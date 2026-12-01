@@ -71,15 +71,16 @@ stateDiagram-v2
   fetch follows (`network.ts` `next_try`). A file the server answered for (a 404) or a stuck loader
   fails at once: no retry heals it. "Its code" is every chunk the wake needs: a transportable class
   module's failure reaches the wake as its decode's `transportable_class_missing`, which carries
-  the failed download as its `cause` (`failed_download`), and follows the same rule (#2280). A
-  class in a page value (the page seed, a provided context) retries the same way: its decode
-  throws a `PageValueUnread`, and neither the seed nor the context root is kept as read. Its end
-  differs (#2289): every region's wake reads the page values, so none fails for one. When its
-  tries run out, or the server answered, the wake gives the class up (`give_up_class`, said once
-  for the tab) and goes back to **retrying** with no wait; the next try reads the value as missing
-  and wakes. A navigation or `invalidateAll` loads the next seed's classes before reading it
-  (`page_classes_for`), and gives up a class that does not load the same way, so the page is
-  always seeded.
+  the failed download as its `cause` (`failed_download`), and follows the same rule (#2280).
+  A class in a page value (the page seed, a provided context) is the page's, not the region's
+  (#2289): every region reads the page values, so none fails for one. After its load slot, the
+  wake (and a live region's first tick) waits for the page to settle those classes
+  (`wire-classes.ts` `page_values_ready`). The page tries each on `region_fetch`'s rule (its own
+  tries, on the page visit's scope, so a region that leaves does not stop them; offline, it waits
+  for `online`), then gives it up (`give_up_class`, said once) and the values read as missing. A
+  dropped class is given up for that page only; one whose download got an answer, for the tab. A
+  navigation or `invalidateAll` settles the next seed's classes the same way before reading it
+  (`page_classes_for`), and page facts do before they seed the page.
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is.
 
