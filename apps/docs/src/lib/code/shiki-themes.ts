@@ -42,7 +42,7 @@ const DARK: Palette = {
 	kelp: '#a7b36b',
 	shell: '#e3a3b0',
 	attr: '#86a39a',
-	punct: '#6a857a',
+	punct: '#6b877c',
 	deep: '#6c8a7e',
 	added: '#7fd6a8',
 	removed: '#e8876f'
@@ -57,9 +57,9 @@ const LIGHT: Palette = {
 	kelp: '#5f6a1c',
 	shell: '#a33d58',
 	attr: '#3f6457',
-	punct: '#5a7569',
-	deep: '#587166',
-	added: '#0f7a4f',
+	punct: '#566f64',
+	deep: '#576f64',
+	added: '#0e734a',
 	removed: '#b5442c'
 };
 
