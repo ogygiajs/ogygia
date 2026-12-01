@@ -101,7 +101,7 @@ Pass your own as `compare(baseRun, headRun, { noise: { lcp: 300 } })`. A session
 
 ## Several runs
 
-Real pages are noisy, and comparing one run against one run turns that noise into false regressions, because a scripted session's errors, failed requests and interaction shifts depend on the path it happened to take. Give a test several runs a side as `{ test, runs: [reports, reports, reports] }`, and `compare` treats the signals differently:
+Real pages are noisy, and comparing one run against one run turns that noise into false regressions, because a scripted session's errors, shifts and slow interactions depend on the path it happened to take. Give a test several runs a side as `{ test, runs: [reports, reports, reports] }`, and `compare` treats the signals differently:
 
 - **Load signals** (page vitals and findings, hydration, and a profile's score, render time and JS) are compared on the median of the runs. A finding or a broken island counts when most runs have it, and each island instance takes its most common status.
 - **Session signals** (a session's findings, errors, shifts, slow interactions and blocked navigations) count only when every head run has them and no base run does. A count moves only when every head run is above every base run, or every head run is below.
@@ -131,7 +131,7 @@ export function groupRuns(attachments: Attachment[]): CompareInput[] {
   - score 86 → 79
   - server render 142 → 188 ms
   - JS at start 96 → 131 KB: new chart.js 35 KB
-- **home.spec.ts › the home page loads within budget** (hydration)
+- **home.spec.ts › home hydrates cleanly** (hydration)
   - hydration broke: Carousel#2: clean → changed
 ```
 

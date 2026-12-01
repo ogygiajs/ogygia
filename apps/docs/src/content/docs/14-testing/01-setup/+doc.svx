@@ -155,13 +155,14 @@ Measuring has a cost a visitor never pays: the engine checks each island's marku
 - `phases`: the same time by phase, such as `islands` and `engine` (the injected engine's own start);
 - `bytes`: the engine's files the page downloaded. It's `0` with the fixture, because the engine is injected rather than fetched.
 
-`self` comes from engine version 3. `page().cpu` needs the dock listed, and stays `null` while the load's sampler records, about 8 seconds, so wait before you read it and check it's there:
+`self` comes from engine version 3. `page().cpu` needs the dock listed, and stays `null` while the load's sampler records: about 8 seconds, longer (up to 20) while islands are still waking. Let the page settle, wait past the window, and check it's there:
 
 ```ts title=tests/cpu.spec.ts
 import { test, expect } from './fixtures';
 
 test('the product page keeps its main thread free', async ({ page, ogygia }) => {
   await page.goto('/products/1');
+  await ogygia.settled();
   await page.waitForTimeout(9_000); // past the page load's CPU sampler
   const load = await ogygia.page();
 

@@ -27,7 +27,7 @@ export const router = routes(
 
 ## Bucketing
 
-The id is `sub` for a signed-in visitor, else `vid` for a logged-out one. A rollout or a weighted flag hashes `name:id` into one of 10,000 buckets and decides from the bucket. Because the flag's name is in the hash, a visitor's bucket in one flag says nothing about another flag, so two 10% rollouts reach different 10%s.
+The id is `sub` for a signed-in visitor, else `vid` for a logged-out one. A rollout or a weighted flag hashes `name:id` into one of 10,000 buckets and decides from the bucket. Because the flag's name is in the hash, a visitor's bucket in one flag says nothing about another flag, so two 10% rollouts pick their 10% independently, and about one visitor in a hundred lands in both.
 
 A few things follow:
 
@@ -44,7 +44,9 @@ A read looks for the visitor in this order, and uses the first that has a `sub` 
 3. the `og-vid` cookie, read as `{ vid, anonymous: true }`;
 4. nobody.
 
-```ts title=src/lib/server/flag-context.ts
+A small helper puts your own identity on a Kit event. It lives outside `$lib/server`, so a server island's component can import it too ([Where to read](/docs/flags/reading#where-to-read)):
+
+```ts title=src/lib/flag-context.ts
 import type { RequestEvent } from '@sveltejs/kit';
 import type { CtxLike } from '@ogygia/flags';
 
@@ -91,7 +93,7 @@ For signed-in visitors, pass a context with a `visitor`. The `flagContext` helpe
 
 ```ts title=src/routes/+page.server.ts
 import { hero } from '$lib/flags';
-import { flagContext } from '$lib/server/flag-context';
+import { flagContext } from '$lib/flag-context';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => ({ variant: hero(flagContext(event)) });

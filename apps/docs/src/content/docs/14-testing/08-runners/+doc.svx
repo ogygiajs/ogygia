@@ -21,10 +21,13 @@ test('home hydrates cleanly', async () => {
   const page = await browser.newPage();
   await page.setCookie({ name: 'og_devtools', value: 'on', url: 'http://127.0.0.1:4173' });
 
+  // keep the injection's promise, and wait for it before the first load
+  let injected: Promise<unknown> = Promise.resolve();
   const ogygia = new Ogygia({
     evaluate: (fn, arg) => page.evaluate(fn, arg),
-    addInitScript: (source) => page.evaluateOnNewDocument(source)
+    addInitScript: (source) => (injected = page.evaluateOnNewDocument(source))
   });
+  await +++injected+++;
 
   await page.goto('http://127.0.0.1:4173/');
   expect(await ogygia.hydration()).toHydrateCleanly();
@@ -37,6 +40,8 @@ test('home hydrates cleanly', async () => {
 `new Ogygia(driver, options?)` takes a [driver](#driver) and the same options as the fixture's `ogygiaOptions` (`profilerKey`, `profilerBase`, `timeout`, `islandKey`, `ignoreAttributes`, `cpuFunctions`), apart from `attach` and `lean`, which belong to the fixture. It has `page()`, `hydration()`, `record()`, `profile()`, `settled()`, and `reports`, every report taken so far, in order.
 
 Make the `Ogygia` before the page's first load. It hands the testing engine to the driver's `addInitScript` right away, so the engine is in every page the driver loads after that. If that injection fails, the first call throws its error.
+
+The constructor doesn't wait for the injection, and `Ogygia` has no way to wait for it yet ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A first load that starts before the init script is registered has no engine, and every call on that page ends in [`testing_api_absent`](/e/testing_api_absent). So do what the fixture does: wrap the driver's `addInitScript` to keep its promise, and await that before the first `goto`, as both examples on this page do.
 
 Two things the fixture does for you are yours to do here:
 
@@ -112,12 +117,29 @@ When you manage Playwright pages yourself instead of using the fixture, such as 
 
 ```ts title=tests/preview-vs-baseline.spec.ts
 import { test, expect } from '@playwright/test';
-import { Ogygia, ogygiaMatchers, playwrightDriver, turnOnDevtools } from '@ogygia/testing';
+import {
+  Ogygia,
+  ogygiaMatchers,
+  playwrightDriver,
+  turnOnDevtools,
+  type OgygiaDriver
+} from '@ogygia/testing';
 
 expect.extend(ogygiaMatchers);
 
 const preview = 'https://preview.example.com';
 const baseline = 'https://www.example.com';
+
+// an Ogygia whose engine is injected before it's returned, as the fixture waits for it
+async function ready(driver: OgygiaDriver): Promise<Ogygia> {
+  let injected: Promise<unknown> = Promise.resolve();
+  const og = new Ogygia({
+    ...driver,
+    addInitScript: (source) => (injected = driver.addInitScript?.(source) ?? injected)
+  });
+  await injected;
+  return og;
+}
 
 test('the preview hydrates no worse than the baseline', async ({ browser }) => {
   const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]);
@@ -125,10 +147,10 @@ test('the preview hydrates no worse than the baseline', async ({ browser }) => {
   await turnOnDevtools(b, baseline);
 
   const steps: string[] = [];
-  const head = new Ogygia(
+  const head = await ready(
     playwrightDriver(a, { baseURL: preview, onNavigationHeld: (n) => steps.push(n.url) })
   );
-  const base = new Ogygia(playwrightDriver(b, { baseURL: baseline }));
+  const base = await ready(playwrightDriver(b, { baseURL: baseline }));
 
   await Promise.all([a.goto(`${preview}/pricing`), b.goto(`${baseline}/pricing`)]);
   const [h, bl] = await Promise.all([head.hydration(), base.hydration()]);
