@@ -3480,13 +3480,13 @@
 			"site": "packages/content/src/site/search-client.ts > SearchClient > constructor > stale:0",
 			"reason": "`s === STALE`: proved: the STALE check made never true turns the test red, twice",
 			"test": "packages/content/test/search-client.test.ts",
-			"name": "the index fails to load: the queries waiting on it, and every query after, are rejected"
+			"name": "the index fails to load: the queries waiting on it, and a term before the retry, are rejected"
 		},
 		{
 			"site": "packages/content/src/site/search-client.ts > SearchClient > constructor > throw:0",
 			"reason": "`throw this.#error();`: proved: the throw removed turns the test red, twice",
 			"test": "packages/content/test/search-client.test.ts",
-			"name": "the index fails to load: the queries waiting on it, and every query after, are rejected"
+			"name": "the index fails to load: the queries waiting on it, and a term before the retry, are rejected"
 		},
 		{
 			"site": "packages/content/src/site/search-worker.ts > index_now > stale:0",
@@ -5295,10 +5295,28 @@
 			"name": "content that compiles to something dynamic is a build error"
 		},
 		{
-			"site": "packages/content/src/site/search-client.ts > SearchClient > constructor > error-event:0",
+			"site": "packages/content/src/site/search-client.ts > SearchClient > connect > error-event:1",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the error handler made to do nothing turns the test red",
 			"test": "packages/content/test/search-client.test.ts",
-			"name": "the worker crashes: waiting queries and later ones are rejected"
+			"name": "the worker crashes: waiting queries, and a term before the retry, are rejected"
+		},
+		{
+			"site": "packages/content/src/site/search-client.ts > SearchClient > connect > error-event:0",
+			"reason": "`worker.onerror = null` as a dropped worker's link closes: proved by hand: the line removed lets the crashed worker's late error fail the new load, red",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "a crashed worker’s late messages change nothing: the new worker’s load still answers"
+		},
+		{
+			"site": "packages/content/src/site/search-client.ts > SearchClient > connect > message:0",
+			"reason": "the new worker's `load`: the test reads it off the new worker and answers it",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "the worker crashes: the next term starts a new worker, loads the index again, and is answered (#2283)"
+		},
+		{
+			"site": "packages/content/src/site/search-client.ts > (module) > policy:0",
+			"reason": "SEARCH_RECONNECT: proved by hand: its waits made all 0 let a term in the second wait start a worker, red",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "loads that keep failing are tried again no faster than the backoff: a term in the wait is refused at once"
 		},
 		{
 			"site": "packages/content/src/site/search-client.ts > SearchClient > constructor > .catch:0",
@@ -6316,8 +6334,6 @@
 		"packages/content/src/site/fields.ts > (module) > throw:3",
 		"packages/content/src/site/outline.ts > OutlineImpl > ready > stale:0",
 		"packages/content/src/site/outline.ts > materialize > groups_of > stale:0",
-		"packages/content/src/site/search-client.ts > SearchClient > constructor > onmessage > refused:0",
-		"packages/content/src/site/search-client.ts > SearchClient > constructor > message:0",
 		"packages/content/src/site/search-client.ts > SearchClient > query > message:0",
 		"packages/content/src/site/search-worker.ts > run > fetch:0",
 		"packages/content/src/site/search-worker.ts > onmessage > message:0",
