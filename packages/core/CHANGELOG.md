@@ -1,5 +1,15 @@
 # @ogygia/core
 
+## 0.17.1
+
+### Patch Changes
+
+- [#2295](https://github.com/ogygiajs/ogygia/pull/2295) [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A transportable class in the page seed or a provided context whose module fails to load is now tried again by the page (on its backoff, waiting for the network while offline) and, once given up, said once by each page that reads it while every region wakes with that value missing, instead of the value being quietly lost for the whole page.
+
+- [#2295](https://github.com/ogygiajs/ogygia/pull/2295) [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `transportable_class_missing` now says, for any decode that meets a class whose module did not load, that the module did not load and its value was not read (and for a page's give-up, whether the download got no response, got an answer, or failed in a way its loader cannot tell), instead of asking to import the class as a value.
+- Updated dependencies []:
+  - @ogygia/machine@0.17.1
+
 ## 0.17.0
 
 ### Patch Changes
