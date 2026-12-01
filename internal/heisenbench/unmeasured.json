@@ -5794,7 +5794,7 @@
 		},
 		{
 			"id": "packages/compiler/src/vite/dev-maps.ts > install_dev_page_keys > <anonymous>~d15d6d > dev:1~e12443",
-			"reason": "dev only, a profiler ask: one dev server resolve of a helper the page is handed to, then the plugin's own dev read (page_reads.dev, measured in the data-shake bench)"
+			"reason": "dev only, a profiler ask: one dev server resolve of a helper the page is handed to, then the plugin's own dev read (page_reads.dev, measured in the datashake bench)"
 		},
 		{
 			"id": "packages/compiler/src/vite/dev-maps.ts > install_dev_page_keys > <anonymous>~d15d6d > dev:1~e12443 > catch:0~ae0427",
@@ -5917,12 +5917,12 @@
 			"reason": "dev and rules builds only: one set lookup per page.data key, constant work per key; proven in packages/core/test/seed-shaping-oracle.test.ts"
 		},
 		{
-			"id": "packages/data-shake/src/vite.ts > dataShake",
+			"id": "packages/datashake/src/vite.ts > datashake",
 			"reason": "config time: one plugin definition per vite.config load, constant work"
 		},
 		{
-			"id": "packages/data-shake/src/vite.ts > dataShake > definePlugin:0~7b132b > build",
-			"reason": "build only: makes the plugin's page_reads (measured in the data-shake bench) and hands it to the build, once per build"
+			"id": "packages/datashake/src/vite.ts > datashake > definePlugin:0~06d9ce > build",
+			"reason": "build only: makes the plugin's page_reads (measured in the datashake bench) and hands it to the build, once per build"
 		},
 		{
 			"id": "packages/core/src/runtime/seeds.ts > absorb_page_facts > call:0~d7d878",

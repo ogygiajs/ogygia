@@ -2,7 +2,7 @@ import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
 import { page_reads } from './index.ts';
 
 /**
- * Data shaking, listed beside `ogygia()` (`plugins: [ogygia(), dataShake(), sveltekit()]`): a page
+ * Data shaking, listed beside `ogygia()` (`plugins: [ogygia(), datashake(), sveltekit()]`): a page
  * ships only the data its regions' code reads. Its first job is the page seed.
  *
  * An island that reads `page.data` through `$app/state` / `$app/stores` gets the page seed. Without
@@ -11,9 +11,9 @@ import { page_reads } from './index.ts';
  * keys its islands read, and a hole whose tree reads none skips the lookup. Any read the analysis
  * cannot pin answers `'unknown'`, and that region gets all of `page.data` as before.
  */
-export function dataShake(): OgygiaPlugin {
+export function datashake(): OgygiaPlugin {
 	return definePlugin({
-		name: '@ogygia/data-shake',
+		name: '@ogygia/datashake',
 		build(b) {
 			b.pageReads(page_reads());
 		}

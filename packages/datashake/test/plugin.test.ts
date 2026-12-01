@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
 import type { BuildContext, PageReads, PluginDefinition } from '@ogygia/compiler/vite';
 import { page_reads } from '../src/index.ts';
-import { dataShake } from '../src/vite.ts';
+import { datashake } from '../src/vite.ts';
 
 const files: Record<string, string> = {
 	'/app/src/lib/A.svelte': dedent`
@@ -67,10 +67,10 @@ describe('page_reads', () => {
 	});
 });
 
-describe('dataShake()', () => {
+describe('datashake()', () => {
 	it('registers one seed-shaping answer with the build', () => {
-		const plugin = dataShake();
-		expect(plugin.name).toBe('@ogygia/data-shake');
+		const plugin = datashake();
+		expect(plugin.name).toBe('@ogygia/datashake');
 		const definition = (plugin as unknown as Record<symbol, PluginDefinition>)[
 			Symbol.for('ogygia.plugin')
 		];
