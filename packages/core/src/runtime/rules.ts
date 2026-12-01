@@ -449,11 +449,11 @@ function programs_shipped(): string | null {
 	return null;
 }
 
-// ── the head gains no <base>, refresh, CSP or cookie meta, nor a runtime script (SPA-HEAD) ──
+// ── the head gains no <base>, refresh, CSP or cookie meta (SPA-HEAD) ──
 
 type HeadDeny = Parameters<NonNullable<PageGlobals['__og_head_deny']>>[0];
 
-/** The first document's own candidates (its server sent them, by `candidate_key`): never counted.
+/** The first document's own candidates (its server sent them, as `outerHTML`): never counted.
  *  Null: not watched yet. */
 let first_head: ReadonlySet<string> | null = null;
 /** The router's deny (./head-deny.ts), handed in as its lazy chunk loads (a lazy chunk never
@@ -464,8 +464,6 @@ let head_deny: HeadDeny | null = null;
 const head_candidates = (): Element[] =>
 	Array.from(document.head.querySelectorAll(`base, meta[http-equiv], script[${OGYGIA_RUNTIME}]`));
 
-/** A candidate as the first document had it: its runtime script by its address (it takes each
- *  answer's mark since), any other by its `outerHTML`. */
 function candidate_key(node: Element): string {
 	return node.tagName === 'SCRIPT' ? `script ${node.getAttribute('src')}` : node.outerHTML;
 }
