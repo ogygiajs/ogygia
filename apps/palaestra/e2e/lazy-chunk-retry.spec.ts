@@ -359,6 +359,73 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 	});
 });
 
+// A TRANSPORTABLE CLASS ABOVE THE ISLAND (#2289): one the page sets as context, or one its load
+// returns in the page seed. The island's wake loads its module before it decodes either, as for a
+// class in its props: a module that drops while online is tried again on the wake's backoff, and
+// one that never comes is said, never a value quietly missing.
+test.describe('a class in the page context or seed whose module drops is tried again (#2289)', () => {
+	const stamp_region = (page: Page, label: string) =>
+		page.locator(`ogygia-region:has([data-stamp-counter="${label}"])`);
+	const stamp_hydrated = (page: Page, label: string, timeout = 4000) =>
+		stamp_region(page, label)
+			.and(page.locator('[data-hydrated]'))
+			.waitFor({ timeout })
+			.then(
+				() => true,
+				() => false
+			);
+	/** The button's text after one click: the count, and the class's own text when it decoded. */
+	const after_click = async (page: Page, label: string) => {
+		const button = page.locator(`[data-stamp-counter="${label}"] button`);
+		await button.click();
+		await expect(button).toContainText('count is 1');
+		return button.innerText();
+	};
+
+	for (const from of ['context', 'seed'] as const) {
+		test(`in the ${from}, dropped twice while online: the wake tries again on its backoff, and the island holds the class`, async ({
+			page
+		}) => {
+			const thrown = errors(page);
+			const logged: string[] = [];
+			page.on('console', (m) => log_error(m, logged));
+			const seen = await drop(page, 'class module', 2);
+			await page.goto(`/lazy-retry-class-${from}`);
+			check('the island hydrated', await stamp_hydrated(page, from, 10_000));
+			const text = await after_click(page, from);
+			check('it decoded the class', text.includes(`retry-stamp:${from}`), text);
+			check(
+				'nothing said: the class came on a later try',
+				!(await all_logged(logged)).some((t) => t.includes('transportable_class_missing')),
+				logged.join('\n')
+			);
+			check(
+				'dropped twice, then served',
+				seen.dropped === 2 && seen.served >= 1,
+				JSON.stringify(seen)
+			);
+			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		});
+
+		test(`in the ${from}, dropped every time: once its tries run out the wake names the class, and its HTML stays`, async ({
+			page
+		}) => {
+			const thrown = errors(page);
+			const logged: string[] = [];
+			page.on('console', (m) => log_error(m, logged));
+			await drop(page, 'class module', 1_000);
+			await page.goto(`/lazy-retry-class-${from}`);
+			await expect
+				.poll(() => logged.some((t) => t.includes('transportable_class_missing')), {
+					timeout: 15_000
+				})
+				.toBe(true);
+			check('the island did not hydrate', !(await stamp_hydrated(page, from, 500)));
+			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		});
+	}
+});
+
 // THE ROUTER'S NAVIGATION (#238): its heavy half loads on the first prefetch, click or refresh
 // (runtime/router.ts). A failed load must not be kept: a click it failed for falls back to a full
 // load, as always, but every later click, `invalidateAll` and `preloadData` loads it afresh. A

@@ -10,6 +10,7 @@ import {
 	wire
 } from '../src/live-transport.ts';
 import { script } from '../src/script.ts';
+import { note_class_download } from '../src/class-downloads.ts';
 import { mint_server_region } from '../src/server/region-endpoint.ts';
 import { MAX_REGION_PROPS_LEN } from '../src/server/endpoint.ts';
 import { register_derived_kind } from '../src/store-transport.ts';
@@ -52,6 +53,24 @@ describe('refused by code', () => {
 		expect(
 			code_of(() => revive_transportable({ t: 'test/refusals#Gone', i: 'w-1', d: 0 }, false))
 		).toBe('transportable_class_missing');
+	});
+
+	it('a wire value whose class’s module failed to download says a network failure, not a missing import (#2289)', () => {
+		note_class_download(
+			'test/refusals-dropped',
+			new TypeError('Failed to fetch dynamically imported module: https://example.com/a.js')
+		);
+		let thrown: unknown;
+		try {
+			revive_transportable({ t: 'test/refusals-dropped#Gone', i: 'w-2', d: 0 }, false);
+		} catch (error) {
+			thrown = error;
+		}
+		const message = (thrown as Error).message;
+		expect((thrown as { code?: string }).code).toBe('transportable_class_missing');
+		expect(message).toContain('failed to download');
+		expect(message).not.toContain('import the class as a VALUE');
+		note_class_download('test/refusals-dropped', undefined);
 	});
 
 	it('a script whose run is not a function', () => {
