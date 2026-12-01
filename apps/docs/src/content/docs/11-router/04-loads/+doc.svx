@@ -119,9 +119,11 @@ A failure is shared too: if `session` throws, every `await session(c)` in that r
 
 `routes(table, { load })` runs one load before every route the table matches, pages and endpoints alike. It's Kit's root `+layout.server.ts` load without a component: the place for a sign-in check when there's no shared layout to hang it on. It runs first, once the route has matched and any [`when()`](/docs/router/routes#when) gate has passed, and the branch's own loads start after it ends. A path the table doesn't match never runs it.
 
-- Throw [`redirect()`](/docs/router/errors) or [`error()`](/docs/router/errors) to turn a request away.
-- Return a `Response` to answer with it; the route never runs.
+- Throw [`redirect()`](/docs/router/errors#redirect) to send the visitor elsewhere. No other load runs.
+- Return a `Response` to answer with it. No other load runs, and the route never runs.
 - Return data, and it merges into every page's `data`, outermost.
+
+Don't turn a visitor away with `error()` from this load yet. To fill in the error page, the router then runs every load on the page's branch anyway, as the visitor you just refused, and hands their data to the error page. That data reaches the browser if an island on the error page reads `page` ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)). Until that's fixed, a guard should `redirect()` to a sign-in page, or return a `Response` such as `new Response('Unauthorized', { status: 401 })`, and the loads behind it shouldn't rely on an `error()` guard to keep secrets out of their data.
 
 Its data isn't in the `App` type yet; see [Where inference stops](/docs/router/types#limits).
 
@@ -177,9 +179,9 @@ export const router = routes({
 
 - On every `GET` and `HEAD` of the page.
 - After an action, on a `POST`: the action runs first, then every load, so the page renders with fresh data and the action's `form`.
-- Again for the error page, when one renders: the loads that already ran aren't run twice, and the error page gets the data of those that succeeded. See [Error pages](/docs/router/errors#error-pages).
+- For the error page, when an `error()` is thrown anywhere on the branch: every load on the branch runs, the ones that hadn't started yet included, and the error page gets the data of all that succeeded. A load that already ran isn't run twice. See [Error pages](/docs/router/errors#error-data) ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)).
 
-A load never runs for a `params` or `search` schema miss, which answers before any load starts. The table-wide load runs even then: it runs before the page checks its schemas.
+The page's and layouts' loads never run for a `params` or `search` schema miss, which answers before they start. The table-wide load has already run by then: it runs before the page checks its schemas.
 
 ## Refresh the data {#refresh}
 

@@ -32,7 +32,7 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-The session cookie this action sets reaches the browser only when the table is served from a [catch-all route](/docs/router/serve#catch-all). Served from the hook, it's dropped and the sign-in silently fails ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)).
+Served from the hook, this session cookie is dropped and the sign-in silently fails; [Set cookies](/docs/router/context#cookies) shows the two ways around it.
 
 The component reads what the action returned from its `form` prop. It's `undefined` until the visitor posts, so read it with `?.`.
 

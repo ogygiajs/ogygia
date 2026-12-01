@@ -72,9 +72,9 @@ The params are strict: inside the table, reading `c.params.slug` on a route that
 
 ## Coerce path params with a schema {#params}
 
-Path params are strings. A page's `params` option takes a [Standard Schema](https://standardschema.dev) (Valibot, Zod, ArkType, and others) that turns them into what you need. It runs before the action and the branch's loads (only the [table-wide load](/docs/router/loads#table-load) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the `params` prop.
+Path params are strings. A page's `params` option takes a [Standard Schema](https://standardschema.dev) (Valibot, Zod, ArkType, and others) that turns them into what you need. It runs before the action and the page's and layouts' loads (only the [table-wide load](/docs/router/loads#table-load) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the `params` prop.
 
-A path whose params fail the schema answers a plain-text `404 Not found`: a post id that isn't a number names no post. No error page renders, and none of the branch's loads run. It's also how to do what Kit's param matchers do.
+A path whose params fail the schema answers a plain-text `404 Not found`: a post id that isn't a number names no post. No error page renders, and the page's and layouts' loads don't run (the table-wide load already has). It's also how to do what Kit's param matchers do.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -134,15 +134,29 @@ Inside the table, the key types everything. Code in another file needs a pattern
 | `Action<'/pattern'>`         | A form action.                                                            |
 | `Handler<'/pattern', Input>` | An endpoint handler, with `c.input` typed as `Input`.                     |
 
-Don't annotate with these (`const l: Load<'/p'> = …`): an annotation sets the return type to `unknown`, so `data`, `form` or the endpoint's `out` loses its type. The `Load` description on the [API page](/docs/router/api/router) still shows an annotation; follow this page ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+Don't annotate with these (`const l: Load<'/p'> = …`): an annotation sets the return type to `unknown`, so `data`, `form` or the endpoint's `out` loses its type. The API page still shows an annotation for `Load`; see [below](#api-page).
 
 The other exported types:
 
 - `Ctx<Params, Search, Input>` is the type of `c`.
-- `Params<'/pattern'>` is a pattern's params. `HrefParams<'/pattern'>` is what [`href()`](/docs/router/routes#href) takes for it, strings or numbers.
+- `Params<'/pattern'>` is a pattern's params. `HrefParams<'/pattern'>` is what [`href()`](/docs/router/routes#href) takes for it, strings or numbers, and `HrefArgs<'/pattern'>` its argument list, with params optional when no param is required.
 - `InferOutput<Schema>` is a Standard Schema's output type, and `StandardSchemaV1` the schema type itself.
-- `InferMap<Table>` is what `$infer` is, for a table type you hold.
+- `InferMap<Table>` is what `$infer` is, for a table type you hold. `Simplify<T>` flattens an intersection for display.
 - `Router`, `RoutesOptions`, `PageServer`, `PageDef`, `LayoutDef`, `LoadDef`, `ActionDef`, `Endpoint`, `VerbEntry` and `RouteTable` describe the values `routes()`, `page()`, `layout()`, `load()`, `action()` and the verb wrappers return.
+- `ActionFailure<Data>` is what `fail()` returns.
+- `AnyComponent` is any Svelte component, and `ComponentPick` what a flag's `pick()` returns, the two things `page()` takes besides a generator.
+- `CompiledPattern` is what [`compile()`](/docs/router/routes#match) returns.
+- `ApiClient<App>` and `ApiClientOptions` type the [typed client](/docs/router/endpoints#client), and `AnonymousVisitorOptions` the options of [`anonymousVisitor()`](/docs/router/context#anonymous).
+
+### Where the API page is older than this guide {#api-page}
+
+The [API page](/docs/router/api/router) is generated from the package's own descriptions, and a few of them are behind. Where they differ, this guide is right ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)):
+
+- **`Load`** shows an annotation (`const l: Load<…> = …`). Use `satisfies`, as above.
+- **`Router.entries`** suggests `export const entries = app.entries`, which Kit rejects. Map the list as in [Prerender a table's pages](/docs/router/serve#prerender). It lists dynamic pages that declare `entries` too, not only static ones.
+- **`Router.fetch`** says it returns `null` on no match. Under a `base`, an unmatched path gets a `404` response; see [An unmatched path](/docs/router/errors#unmatched).
+- **`Ctx.setHeaders`** says it always works. A repeated header or `set-cookie` answers `500`; see [Set response headers](/docs/router/context#headers).
+- **`when()`** says a gated-off route under a `base` gets the app's error page. `miss` answers first, and a request that doesn't ask for HTML gets plain text; see [An unmatched path](/docs/router/errors#unmatched).
 
 ```ts title=src/lib/links.ts
 import type { Params } from '@ogygia/router';

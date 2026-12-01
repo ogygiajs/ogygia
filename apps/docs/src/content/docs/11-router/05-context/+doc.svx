@@ -67,7 +67,31 @@ A [streamed](/docs/router/streaming) page sends its headers with the first yield
 
 Reading cookies with `c.cookies.get()` works however the table is served. Setting them doesn't yet: from the hook (`router.handle`), a cookie set with `c.cookies.set()` or `c.cookies.delete()` never reaches the browser, because Kit adds `set-cookie` only to responses it builds itself ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)). From a [catch-all route](/docs/router/serve#catch-all), it arrives as usual.
 
-Until that's fixed, serve a table that sets cookies, a sign-in action or [`anonymousVisitor()`](#anonymous) say, from a catch-all route.
+Until that's fixed, there are two ways to get a cookie out:
+
+- **Serve the table from a catch-all route.** Every cookie arrives, a sign-in action's and [`anonymousVisitor()`](#anonymous)'s alike.
+- **From the hook, end with Kit's own `redirect()`.** The router leaves a redirect from `@sveltejs/kit` to Kit, and Kit adds the request's cookies to its own redirects. That suits a sign-in action, which redirects anyway. It doesn't help a cookie set on a page that renders, like `anonymousVisitor()`'s.
+
+```ts title=src/lib/router.ts
+import { routes, page, fail } from '@ogygia/router';
+import { redirect } from '@sveltejs/kit';
+import Login from '$lib/views/Login.svelte';
+import { auth } from '$lib/server/auth';
+
+export const router = routes({
+  '/login': page(Login, {
+    actions: {
+      default: async (c) => {
+        const form = await c.request.formData();
+        const session = await auth.login(String(form.get('email') ?? ''), String(form.get('password') ?? ''));
+        if (!session) return fail(400, { incorrect: true });
+        c.cookies?.set('session', session.id, { path: '/', httpOnly: true });
+        +++redirect(303, '/')+++; // Kit's redirect: the cookie goes with it, served either way
+      }
+    }
+  })
+});
+```
 
 ## Know who's asking with c.visitor {#visitor}
 
@@ -97,7 +121,7 @@ export const router = routes(
 
 With no identity, a flag split puts a visitor in the control group. To keep a rollout sticky for visitors who never sign in, use `anonymousVisitor()`. On a visitor's first request it makes a random id, sets it in a cookie and returns `{ vid: id, anonymous: true }`; on later requests it reads the id back from the cookie and returns the same.
 
-It only sticks if the cookie reaches the browser, so serve the table from a [catch-all route](/docs/router/serve#catch-all). From the hook, the cookie is dropped ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)) and every request gets a new id.
+It sticks only when the table is served from a catch-all route; from the hook, the cookie [is dropped](#cookies) and every request gets a new id.
 
 - The id is `vid`, never `sub`: `sub` is a signed-in user's id, and a cookie is whatever the browser sends.
 - `cookie` names the cookie, `og-vid` by default, the same one flags fall back to.

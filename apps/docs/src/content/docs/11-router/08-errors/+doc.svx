@@ -57,25 +57,31 @@ export const router = routes(
 
 ### Which error page renders {#which}
 
-The rules are Kit's. The error page renders inside the layouts above it, so the visitor keeps your header and navigation:
+Which page renders follows Kit's rules; the [data it gets](#error-data) doesn't. The error page renders inside the layouts above it, so the visitor keeps your header and navigation:
 
 - An error from the **page's load or an action** renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
 - An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, the root one if no layout above has one, inside the layouts above it.
 - An error from the **table-wide load** renders the root error page, with no layout.
 - With **no error page** on the way, the request answers JSON: `{ "error": message, "status": status }`.
 
-The response has the error's status. The loads that had already succeeded aren't run again, and their data reaches the error page and its layouts.
+The response has the error's status.
+
+### What data the error page gets {#error-data}
+
+To fill in the error page, the router runs every load on the page's branch: the table-wide load, every layout's and the page's own, including loads that hadn't started when the error was thrown. A load that already ran isn't run twice. The error page and its layouts get the merged data of every load that succeeded, from below the error page's layout too. Kit gives an error page only the data of the layouts above it.
+
+So an `error()` thrown by a guard, in the table-wide load or a layout's load, still runs the loads it was meant to protect, as the visitor it refused. Their data is in the error page's `data` and in `page.data`, which ships to the browser when an island on the error page reads `page`. An action's `error()` runs every load the same way. Until this is fixed ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)), turn visitors away from a guard with [`redirect()` or a `Response`](/docs/router/loads#table-load), which runs no other load.
 
 ### Write an error page {#error-component}
 
 An error page is a component. It gets these props:
 
-| Prop     | What it holds                                                     |
-| -------- | ----------------------------------------------------------------- |
-| `status` | The error's status, like `404`.                                   |
-| `error`  | `{ message }`, the message given to `error()`, `'Error'` if none. |
-| `data`   | The merged data of the loads that succeeded.                      |
-| `params` | The route's params.                                               |
+| Prop     | What it holds                                                                         |
+| -------- | ------------------------------------------------------------------------------------- |
+| `status` | The error's status, like `404`.                                                       |
+| `error`  | `{ message }`, the message given to `error()`, `'Error'` if none.                     |
+| `data`   | The merged data of every load on the branch that succeeded. See [above](#error-data). |
+| `params` | The route's params.                                                                   |
 
 `page.status` and `page.error` from `$app/state` hold the same values, so an island on the error page can read them.
 
@@ -103,7 +109,7 @@ An endpoint has no error page. `error(status, message)` there answers JSON, `{ "
 
 Only the router's own `error()` and `redirect()` are caught. Anything else thrown, a plain `Error` or a database failure, leaves the table. Kit then answers as for any failure in a hook: it calls your `handleError` and sends its static error page (`src/error.html`) with status 500, or JSON to a request that asks for it. Your router error pages don't render.
 
-Kit's own `error()` from `@sveltejs/kit` isn't caught either, so it also skips your router error pages. Import `error` and `redirect` from `@ogygia/router` in table code.
+Kit's own `error()` from `@sveltejs/kit` isn't caught either. Kit answers it with its static error page at that error's status, so it skips your router error pages: import `error` from `@ogygia/router` in table code. Kit's own `redirect()` is also left to Kit, which answers it as a redirect; that has one use today, [setting a cookie from the hook](/docs/router/context#cookies).
 
 When your code catches errors around a call that may throw one of these, rethrow them. `isRedirect(e)` and `isHttpError(e)` tell them apart.
 
@@ -153,17 +159,17 @@ export const router = routes(
 
 ## What every failure answers {#answers}
 
-| What happened                                                              | The answer                                                                            |
-| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `error()` on a page's branch                                               | The [nearest error page](#which), with the error's status, or JSON when there's none. |
-| `error()` in an endpoint or `miss`                                         | JSON `{ error, status }`, with the error's status.                                    |
-| `redirect()` anywhere                                                      | The redirect, with `cache-control: no-store`.                                         |
-| A path that fails the page's [`params` schema](/docs/router/types#params)  | Plain-text `404 Not found`. No error page renders, and the branch's loads don't run.  |
-| A query that fails the page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`. The branch's loads don't run.        |
-| A body that fails an endpoint's [schema](/docs/router/endpoints#body)      | `400` JSON `{ error: 'Invalid body', issues }`, or `{ error: 'Invalid JSON body' }`.  |
-| A verb the page or endpoint doesn't take                                   | `405`, with an `Allow` header. An `OPTIONS` request gets `204` with that header.      |
-| A post to an [action](/docs/router/forms#named) the page doesn't have      | `404` through the nearest error page.                                                 |
-| A path with the wrong [trailing slash](/docs/router/serve#slash)           | `308` to the right one, query kept.                                                   |
-| A streamed page that yields nothing                                        | `500` through the nearest error page.                                                 |
-| An unmatched path under `base`                                             | [`miss`, the root error page, or a 404](#unmatched).                                  |
-| Any other throw                                                            | [Kit's 500](#uncaught).                                                               |
+| What happened                                                              | The answer                                                                                                                    |
+| -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `error()` on a page's branch                                               | The [nearest error page](#which), with the error's status, or JSON when there's none.                                         |
+| `error()` in an endpoint or `miss`                                         | JSON `{ error, status }`, with the error's status.                                                                            |
+| `redirect()` anywhere                                                      | The redirect, with `cache-control: no-store`.                                                                                 |
+| A path that fails the page's [`params` schema](/docs/router/types#params)  | Plain-text `404 Not found`. No error page renders. The page's and layouts' loads don't run (the table-wide load already has). |
+| A query that fails the page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`. The page's and layouts' loads don't run.                                     |
+| A body that fails an endpoint's [schema](/docs/router/endpoints#body)      | `400` JSON `{ error: 'Invalid body', issues }`, or `{ error: 'Invalid JSON body' }`.                                          |
+| A verb the page or endpoint doesn't take                                   | `405`, with an `Allow` header. An `OPTIONS` request gets `204` with that header.                                              |
+| A post to an [action](/docs/router/forms#named) the page doesn't have      | `404` through the nearest error page.                                                                                         |
+| A path with the wrong [trailing slash](/docs/router/serve#slash)           | `308` to the right one, query kept.                                                                                           |
+| A streamed page that yields nothing                                        | `500` through the nearest error page.                                                                                         |
+| An unmatched path under `base`                                             | [`miss`, the root error page, or a 404](#unmatched).                                                                          |
+| Any other throw                                                            | [Kit's error page](#uncaught): 500, or the status of a Kit `error()`.                                                         |
