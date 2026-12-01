@@ -10,7 +10,6 @@ type GivenUp = { readonly failure: ClassFailure; readonly until: Life | null };
 
 type Downloads = { failures: Map<string, unknown>; given_up: Map<string, GivenUp[]> };
 
-// @why 0.17 keeps a bare Map of failures under `ogygia.class-downloads`, and a page can hold a 0.17 copy beside this one (a federated host and remote), so this record takes its own key (test: class-downloads-old-key.test.ts › a 0.17 copy’s Map under the old key does not break the record, and the record leaves it as it was)
 const KEY = Symbol.for('ogygia.class-download-record');
 
 function downloads(): Downloads {
