@@ -288,7 +288,7 @@ describe('audit fixes — head_node_key', () => {
 	});
 
 	it('keys Kit FOUC and Vite HMR styles by role, not content length', async () => {
-		const { head_node_key, keep_head_node_across_spa } =
+		const { head_node_key, document_head_node } =
 			await import('../../core/src/runtime/router-nav.ts');
 		const fouc = {
 			tagName: 'STYLE',
@@ -298,7 +298,7 @@ describe('audit fixes — head_node_key', () => {
 			outerHTML: '<style data-sveltekit></style>'
 		} as unknown as Element;
 		expect(head_node_key(fouc)).toBe('STYLE:data-sveltekit');
-		expect(keep_head_node_across_spa(fouc)).toBe(false);
+		expect(document_head_node(fouc)).toBe(false);
 
 		// An INLINED region sheet (under Kit's inlineStyleThreshold) is keyed by the href it stands
 		// for — the same sheet on the next document is one node, never stacked by content length.
@@ -321,7 +321,7 @@ describe('audit fixes — head_node_key', () => {
 			outerHTML: '<style data-vite-dev-id="/src/app.css"></style>'
 		} as unknown as Element;
 		expect(head_node_key(vite)).toBe('STYLE:vite:/src/app.css');
-		expect(keep_head_node_across_spa(vite)).toBe(true);
+		expect(document_head_node(vite)).toBe(true);
 	});
 });
 

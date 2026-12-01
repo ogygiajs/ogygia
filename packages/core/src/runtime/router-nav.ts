@@ -57,6 +57,8 @@ import {
 	L_MORPH,
 	L_NEEDS_DEVALUE,
 	L_NOTE_ENTRY_LOCATION,
+	L_PAGE_CLASSES_FOR,
+	L_PAGE_APPLIED,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -85,6 +87,11 @@ type Stale = import('@ogygia/machine').Stale;
 type Staging = import('@ogygia/machine').Staging;
 const devalue_for = (doc: Document) =>
 	boot_link()[L_NEEDS_DEVALUE](doc) ? boot_link()[L_LOAD_DEVALUE]() : undefined;
+const seeds_ready = (
+	doc: Document,
+	visit: import('./session.ts').PageVisit,
+	kind: 'navigation' | 'refresh'
+) => Promise.all([devalue_for(doc), boot_link()[L_PAGE_CLASSES_FOR]?.(doc, visit, kind)]);
 const is_warmed_module = (entry: string, base?: string) =>
 	boot_link()[L_IS_WARMED_MODULE](entry, base);
 const warm_island_module = (entry: string, base?: string) =>
@@ -105,7 +112,7 @@ const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS_
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 const arm_head_deny: () => void = $rules(function arm_head_deny(): void {
-	page_hook('__og_head_deny')?.(is_dangerous_head_node);
+	page_hook('__og_head_deny')?.(never_adopted);
 });
 arm_head_deny();
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
@@ -319,10 +326,11 @@ export function head_node_key(node: Element): string {
 }
 
 /**
- * Head nodes that must survive SPA swaps even when absent from the next SSR head.
+ * Head nodes the document owns, not its page: a swap never removes the live document's, and never
+ * adopts a later answer's (its facts reach the live one through `adopt_response`).
  * @internal
  */
-export function keep_head_node_across_spa(node: Element): boolean {
+export function document_head_node(node: Element): boolean {
 	if (
 		node.tagName === 'SCRIPT' &&
 		node.getAttribute('type') === 'module' &&
@@ -340,6 +348,15 @@ export function keep_head_node_across_spa(node: Element): boolean {
 		return true;
 	}
 	return false;
+}
+
+/**
+ * A fetched page's head node a swap never adopts: a dangerous one (./head-deny.ts), or one the
+ * document owns (`document_head_node`). The rules check the head against it (`rule_head_adopted`).
+ * @internal
+ */
+export function never_adopted(node: Element): boolean {
+	return is_dangerous_head_node(node) || document_head_node(node);
 }
 
 /**
@@ -679,7 +696,7 @@ export async function navigate(
 		for (const el of doc.querySelectorAll('ogygia-region')) pin_region_urls(el, dest.href);
 
 		batch_regions(doc, next.scope, dest);
-		await devalue_for(doc);
+		await seeds_ready(doc, next, 'navigation');
 		if (signal.aborted) return null;
 		preflight(doc, dest);
 
@@ -934,13 +951,14 @@ export async function invalidate_all(on_screen?: URL | null): Promise<void> {
 			resolve_head_urls(doc.head, landed);
 			if (KitBoot.document_has(doc) || !doc.querySelector('meta[name="ogygia-router"]'))
 				return null;
-			await devalue_for(doc);
+			await seeds_ready(doc, session().visit, 'refresh');
 			return doc;
 		},
 		commit: (doc) => {
 			if (doc === null) return;
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
+			boot_link()[L_PAGE_APPLIED]?.(session().visit, doc);
 		}
 	});
 	try {
@@ -1006,13 +1024,13 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 	const unlisted: Element[] = [];
 	for (const [key, node] of current_nodes) {
 		if (next_keys.has(key)) continue;
-		if (keep_head_node_across_spa(node)) continue;
+		if (document_head_node(node)) continue;
 		if (node.hasAttribute(OGYGIA_REGION_CSS) || node.hasAttribute(OG_OWNER)) unlisted.push(node);
 		else node.remove();
 	}
 	const live = new Map(current_nodes);
 	for (const node of Array.from(new_head.children)) {
-		if (is_dangerous_head_node(node)) continue;
+		if (never_adopted(node)) continue;
 		const key = head_node_key(node);
 		const existing = current_nodes.get(key);
 		if (key === 'STYLE:data-sveltekit') {

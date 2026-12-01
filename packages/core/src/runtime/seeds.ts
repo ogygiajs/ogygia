@@ -8,12 +8,14 @@ import { kit_page_thread } from './kit-page-thread.svelte.ts';
 import { boot_link } from './lazy-link.ts';
 import { remote_seeds, remote_seeds_on } from 'ogygia:boot/remote-seeds';
 import {
+	L_PAGE_VALUE_REVIVER,
 	L_ROUTER,
 	L_RUNTIME_SESSION,
 	L_SERVER_CHANNEL,
 	L_WITH_DEVALUE
 } from './boot-link-index.ts';
 import { warn } from '../messages/lazy.ts';
+import { REF_WIRE_KEY } from '../ref-key.ts';
 import { PAGE_SEED_SELECTOR } from '../page-seed-selector.ts';
 import { OGYGIA_PAGE_UNSHIPPED } from '../wire-markup.ts';
 import { page_hook } from '../page-globals.ts';
@@ -53,13 +55,21 @@ export function seed_parse_count(): number {
 	return parses;
 }
 
+function seed_revivers(): Record<string, (payload: never) => unknown> {
+	const revivers = page_defer_revivers(transport_decoders);
+	const wired = revivers[REF_WIRE_KEY];
+	const lenient = boot_link()[L_PAGE_VALUE_REVIVER];
+	if (wired && lenient) revivers[REF_WIRE_KEY] = lenient(wired);
+	return revivers;
+}
+
 function parse_page_seed(el: Element): PageSeed | null {
 	parses++;
 	try {
 		install_page_defer(transport_decoders);
 		const raw = capture_region_ids(
 			el.ownerDocument,
-			() => parse_sidecar_text(el, page_defer_revivers(transport_decoders)) as PageSeed
+			() => parse_sidecar_text(el, seed_revivers()) as PageSeed
 		);
 		if (boot_link()[L_ROUTER] && !DEVTOOLS) el.textContent = '';
 		watch_unshipped(raw, el.getAttribute(OGYGIA_PAGE_UNSHIPPED));

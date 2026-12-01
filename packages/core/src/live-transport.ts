@@ -133,8 +133,11 @@ function codec_of(cls: TransportableClass): TransportCodec {
 function class_for(tag: string | undefined): TransportableClass {
 	const cls = tag === undefined ? undefined : wire_registry().classes.get(tag);
 	if (cls === undefined) {
-		const missing = new OgygiaError('transportable_class_missing', { tag: String(tag) });
 		const cause = tag === undefined ? undefined : class_download_failure(tag);
+		const missing = new OgygiaError('transportable_class_missing', {
+			tag: String(tag),
+			failure: cause === undefined ? undefined : 'load'
+		});
 		if (cause !== undefined) missing.cause = cause;
 		throw missing;
 	}

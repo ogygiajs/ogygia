@@ -18,12 +18,11 @@ import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-m
 import {
 	failed_download,
 	import_again,
-	import_dropped,
 	is_failed_import,
 	on_file_load,
 	on_reload_needed
 } from './import-again.ts';
-import { browser_offline, GIVE_UP, next_try, no_response, WAIT_ONLINE } from './network.ts';
+import { download_next, GIVE_UP, next_try, no_response, WAIT_ONLINE } from './network.ts';
 import { HAS } from 'ogygia:boot';
 import {
 	answerParsed,
@@ -228,10 +227,18 @@ const hydrate_core = plainFlights({
 });
 
 function absorb_page_facts_now(): void {
-	if (runtime_session.visit.facts.length && loaded_core)
+	const visit = runtime_session.visit;
+	if (visit.facts.length && loaded_core)
 		// oxlint-disable-next-line ogygia/no-silent-failures -- devalue's download failed: the facts stay queued, and the next wake's load absorbs them (and says a failure)
-		void load_devalue().then(
-			() => loaded_core?.seed_page_once(),
+		void (
+			HAS & F_WIRE_CLASSES
+				? Promise.all([load_devalue(), wire_classes.page_classes_for(document, visit, 'facts')])
+				: load_devalue()
+		).then(
+			() => {
+				loaded_core?.seed_page_once();
+				if (HAS & F_WIRE_CLASSES) wire_classes.page_applied(visit);
+			},
 			() => {}
 		);
 }
@@ -1317,6 +1324,7 @@ class OgygiaRegion extends HTMLElement {
 			} finally {
 				release();
 			}
+			if (HAS & F_WIRE_CLASSES) $await(turn.wait(wire_classes.page_values_ready(this)));
 			times.loaded = now_ms();
 			const wake = (OgygiaRegion.#wake_given ??= OgygiaRegion.#wake_link());
 			await core.wake_island(this, entry, mod, visit, turn, times, wake);
@@ -1325,8 +1333,8 @@ class OgygiaRegion extends HTMLElement {
 			// now (the region put back) is a new visit, which loads, fails or wakes on its own.
 			const download = failed_download(err);
 			const next =
-				download !== null && (browser_offline() || (await import_dropped(download)))
-					? next_try(true, tries + 1, region_fetch)
+				download !== null && !(HAS & F_WIRE_CLASSES && wire_classes.given_up_failure(download))
+					? (await download_next(download, tries + 1, region_fetch)).next
 					: GIVE_UP;
 			if (this.#wake.epoch !== mine) return;
 			if (next !== GIVE_UP) {
