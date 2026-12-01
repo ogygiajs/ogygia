@@ -22,7 +22,7 @@
 	import Waves from '$lib/sea/Waves.svelte';
 	import kelp from '$lib/sea/kelp-380.webp?url';
 	import coral from '$lib/sea/coral-480.webp?url';
-	import fan from '$lib/sea/fan-480.webp?url';
+	import fan from '$lib/sea/fan-720.webp?url';
 	import reef1440 from '$lib/sea/reef-1440.webp?url';
 	import reef2880 from '$lib/sea/reef-2880.webp?url';
 	// Each showcase demo IS a real island using the strategy it documents.

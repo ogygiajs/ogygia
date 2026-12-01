@@ -292,10 +292,13 @@
 .sea-home .life--kelp {
 	height: 360px;
 }
-.sea-home .life--coral,
-.sea-home .life--fan {
+.sea-home .life--coral {
 	width: 240px;
 	top: -10px;
+}
+.sea-home .life--fan {
+	width: 360px;
+	top: 28px;
 }
 @media (prefers-reduced-motion: no-preference) {
 	.sea-home .life {

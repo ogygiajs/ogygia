@@ -380,7 +380,7 @@ function fan(tones: Tones) {
 		s.push(`<path d="${line(pts)}" stroke-width=".8"/>`);
 	}
 	s.push('<path d="M150 290L150 300" stroke-width="5"/>');
-	return svg([0, 0, 300, 300], tones, group('fan', s.join('')));
+	return svg([-92, 30, 484, 272], tones, group('fan', s.join('')));
 }
 
 function reef(tones: Tones) {
@@ -509,6 +509,6 @@ await writeFile(new URL('palm.json', out_dir), `${JSON.stringify(layout, null, '
 await bake('reef', reef(DEEP), [1440, 2880]);
 await bake('kelp', kelp_bed(DEEP), [380]);
 await bake('coral', coral(DEEP), [480]);
-await bake('fan', fan(DEEP), [480]);
+await bake('fan', fan(DEEP), [720]);
 for (const look of ['light', 'dark'] as const)
 	await bake(`waves-${look}`, waves(ISLAND[look]), [1440, 2880]);
