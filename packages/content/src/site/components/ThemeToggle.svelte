@@ -129,6 +129,10 @@ Pair it with a head script that applies the stored theme before first paint, wit
 	.og-tt {
 		display: none;
 	}
+	/* @why a named part is snapshotted on its own layer, so a sticky header and the rows scrolled under it ghost over each other (test: apps/docs/e2e/theme-toggle.spec.ts › the theme switch cross-fades the page as one picture, with no named parts) */
+	:global(:root[data-ph-switching] *) {
+		view-transition-name: none !important;
+	}
 	:global(:root[data-theme='light']) .og-tt-light,
 	:global(:root[data-theme='dark']) .og-tt-dark {
 		display: inline;
