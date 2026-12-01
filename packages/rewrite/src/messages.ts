@@ -155,13 +155,28 @@ export const REWRITE_WARNINGS = {
 			`<${a.host}> names the shadow sheet "${a.key}" in og-shadow, but the page carries no sheet with that key; its shadow root goes without it.`,
 		details: (): string => prose`
 			A render of a host's plan names the sheets for its shadow root in \`og-shadow="key …"\`.
-			The restorer finds each one as \`<template ${OG_HEAD}="key">\` in the page (or in the
-			answer that brought the host). A key with no such template gives the root nothing, so the
-			component paints without that sheet until its own runtime styles it.
+			The restorer finds each one by its key in the page (or in the answer that brought the
+			host): a \`<template ${OG_HEAD}="key">\` (a \`'shadow'\` sheet) or a
+			\`<style ${OG_HEAD}="key">\` (a \`'page'\` sheet, which the document applies too). A key with
+			neither gives the root nothing, so the component paints without that sheet until its own
+			runtime styles it.
 
-			Return the sheet in the result's \`sheets\` with \`scope: 'shadow'\` for every key the render
-			names (a \`'page'\` sheet is not a shadow sheet), or stop naming the key. Said once per page
-			and key.
+			Return the sheet in the result's \`sheets\` for every key the render names, or stop naming
+			the key. Said once per page and key.
+		`
+	},
+	restore_handoff_unknown: {
+		text: (a: { host: string; value: string }): string =>
+			`<${a.host}> has og-handoff="${a.value}", which is neither adopt nor replace; its component keeps the server's tree (adopt).`,
+		details: (): string => prose`
+			A render's plan may say how a host's restored shadow root is handed to its component with
+			\`og-handoff\`: \`adopt\` (the default) keeps the server's tree for the component to hydrate
+			or keep; \`replace\` removes it the first time the component writes into the root. This
+			host's value is neither, so the restorer treats it as \`adopt\`. If the component renders
+			beside the tree, the server's copy shows twice.
+
+			Write \`og-handoff="adopt"\` or \`og-handoff="replace"\`, or leave it out (a bare or empty
+			\`og-handoff\` is unknown too). Said once per page, element name and value.
 		`
 	}
 };

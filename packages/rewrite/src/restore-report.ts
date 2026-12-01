@@ -5,17 +5,17 @@
  * `window.__og_restore` so every later run — a hole answer, a router swap — reports its own.
  */
 import { say } from '@ogygia/machine';
-import type { PageGlobals } from '@ogygia/core/plugin/client';
+import { pageHook, restoreLog, type PageGlobals } from '@ogygia/core/plugin/client';
 
 let reported = 0;
 /** The element names a late restore was said for on this page (once each, the latest 1024). */
 const late_said = say();
 const sheet_said = say();
 const invalid_said = say();
+const handoff_said = say();
 
 function report(): void {
-	const log = (window as PageGlobals).__og_restore_log;
-	if (!log) return;
+	const log = restoreLog();
 	// (a log made anew, a test's: start from its top)
 	if (reported > log.length) reported = 0;
 	const fresh = log.slice(reported);
@@ -25,7 +25,8 @@ function report(): void {
 			(e) =>
 				(e.kind === 'mismatch' && e.diff) ||
 				((e.kind === 'late' || e.kind === 'invalid') && e.host) ||
-				(e.kind === 'sheet' && e.key)
+				(e.kind === 'sheet' && e.key) ||
+				(e.kind === 'handoff' && e.key !== undefined)
 		)
 	)
 		return;
@@ -43,6 +44,11 @@ function report(): void {
 			} else if (entry.kind === 'invalid' && entry.host) {
 				const host = entry.host;
 				invalid_said.once(host, () => warn('restore_host_invalid', { host }));
+			} else if (entry.kind === 'handoff' && entry.key !== undefined) {
+				const { host, key } = entry;
+				handoff_said.once(`${host} ${key}`, () =>
+					warn('restore_handoff_unknown', { host, value: key })
+				);
 			}
 		}
 	};
@@ -54,7 +60,7 @@ function report(): void {
 export function report_restores(): void {
 	if (typeof window === 'undefined') return;
 	const w = window as PageGlobals;
-	const run = w.__og_restore;
+	const run = pageHook('__og_restore');
 	if (run)
 		w.__og_restore = (root, lite) => {
 			const restored = run(root, lite);

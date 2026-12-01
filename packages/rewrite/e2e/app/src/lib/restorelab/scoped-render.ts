@@ -14,7 +14,8 @@ const SHEETS: Record<string, string> = {
 	'demo-card.shadow':
 		':host{display:block;border:2px solid #0a7;padding:8px}b.title{display:block;color:rgb(0, 119, 85)}',
 	'demo-link.shadow': ':host{display:inline}a{text-decoration:underline}',
-	'demo-nav.shadow': ':host{display:block}nav{display:flex;gap:8px}'
+	'demo-nav.shadow': ':host{display:block}nav{display:flex;gap:8px}',
+	'demo-swap.shadow': ':host{display:block}b.server{color:rgb(200, 0, 0)}'
 };
 
 function scoped_parts(html: string): { html: string; used: Set<string> } {
@@ -43,6 +44,14 @@ function scoped_parts(html: string): { html: string; used: Set<string> } {
 		(inner) =>
 			`<nav class="web sc-demo-nav" c-id="9.0"><b class="sc-demo-nav" c-id="9.1">menu</b><slot class="sc-demo-nav sc-demo-nav-s">${inner}</slot></nav>`
 	);
+	out = render(
+		out,
+		'demo-swap',
+		used,
+		(inner) =>
+			`<b class="server sc-demo-swap">server</b><slot class="sc-demo-swap sc-demo-swap-s">${inner}</slot>`,
+		' og-handoff="replace"'
+	);
 	return { html: out, used };
 }
 
@@ -62,7 +71,8 @@ function render(
 	html: string,
 	tag: string,
 	used: Set<string>,
-	tree: (inner: string) => string
+	tree: (inner: string) => string,
+	plan = ''
 ): string {
 	const out: string[] = [];
 	let at = 0;
@@ -77,7 +87,9 @@ function render(
 		const attrs = html.slice(open + tag.length + 1, gt);
 		const planned = / og-h="/.test(attrs);
 		if (planned) used.add(`${tag}.shadow`);
-		const marked = planned ? `${attrs} og-shadow="${tag}.shadow" og-keep="data-rendered"` : attrs;
+		const marked = planned
+			? `${attrs} og-shadow="${tag}.shadow" og-keep="data-rendered"${plan}`
+			: attrs;
 		const classed = /\sclass="/.test(marked)
 			? marked.replace(/\sclass="([^"]*)"/, ` class="$1 sc-${tag}-h"`)
 			: `${marked} class="sc-${tag}-h"`;

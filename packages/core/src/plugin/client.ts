@@ -49,9 +49,16 @@ export type {
 } from '../contract/runtime-hooks.ts';
 export type {
 	PageGlobals,
+	PageHookName,
 	PendingShadow,
 	RestoreLogEntry,
-	WaitingShadow
+	RootWait,
+	RootWatch
+} from '../page-globals.ts';
+export {
+	page_hook as pageHook,
+	restore_log as restoreLog,
+	restore_ready as restoreReady
 } from '../page-globals.ts';
 
 /** What `boot` is told about the page. */

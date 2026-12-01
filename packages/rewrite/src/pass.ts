@@ -17,7 +17,7 @@ import {
 	STAND_IN_CSS,
 	type MarkRecord
 } from './reversible.ts';
-import { restore_adopt, restore_with } from './restore.ts';
+import { restore_roots, restore_with } from './restore.ts';
 import {
 	matcher,
 	scan,
@@ -68,7 +68,7 @@ export interface PassOptions {
  *  the document now, and stays as `__og_restore` / `__og_restore_adopt` for later chunks, hole
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
-export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},r=function(d,l){return w(u,d,l)};window.__og_restore=r;window.__og_restore_adopt=${restore_adopt.toString()};r(document)})()`)}</script>`;
+export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
 /** @internal A later chunk's restore: the hosts not restored yet (`lite`: none inside a declarative
  *  shadow root), or every host in the document when the chunk put one inside such a root. */
 export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
@@ -113,15 +113,37 @@ function css_text(css: string): string {
 }
 
 function sheet_tag(s: RewriteSheet): string {
-	const key = escapeAttr(s.key);
+	const parts = [`${OG_HEAD}="${escapeAttr(s.key)}"`];
+	if (s.attrs)
+		for (const name of Object.keys(s.attrs)) parts.push(`${name}="${escapeAttr(s.attrs[name])}"`);
+	const attrs = parts.join(' ');
 	return s.scope === 'shadow'
-		? `<template ${OG_HEAD}="${key}"><style>${css_text(s.css)}</style></template>`
-		: `<style ${OG_HEAD}="${key}">${css_text(s.css)}</style>`;
+		? `<template ${attrs}><style>${css_text(s.css)}</style></template>`
+		: `<style ${attrs}>${css_text(s.css)}</style>`;
 }
 
-function valid_sheets(v: unknown): readonly RewriteSheet[] | null | false {
+const SHEET_ATTR_NAME = /^[a-zA-Z_][\w.:-]*$/;
+const SHEET_ATTR_DENY = /^(on|og-|ogygia-|data-og-|data-ogygia-|shadowroot|xmlns)|^is$/;
+const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shadow';
+
+function sheet_attrs_error(attrs: unknown): string | null {
+	if (attrs === undefined) return null;
+	if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs))
+		return "a sheet's attrs is an object of attribute names to string values";
+	for (const name of Object.keys(attrs)) {
+		if (!SHEET_ATTR_NAME.test(name))
+			return `a sheet's attribute name ${JSON.stringify(name)} is not a plain attribute name`;
+		if (SHEET_ATTR_DENY.test(name.toLowerCase()))
+			return `a sheet cannot carry the attribute ${JSON.stringify(name)}: ogygia's marks, handlers and what changes the tag are refused`;
+		if (typeof (attrs as Record<string, unknown>)[name] !== 'string')
+			return `a sheet's attribute ${JSON.stringify(name)} needs a string value`;
+	}
+	return null;
+}
+
+function valid_sheets(v: unknown): readonly RewriteSheet[] | null | string {
 	if (v === undefined) return null;
-	if (!Array.isArray(v)) return false;
+	if (!Array.isArray(v)) return SHEET_INVALID;
 	for (const s of v as unknown[]) {
 		const o = s as Partial<RewriteSheet> | null;
 		if (
@@ -132,7 +154,9 @@ function valid_sheets(v: unknown): readonly RewriteSheet[] | null | false {
 			typeof o.css !== 'string' ||
 			(o.scope !== 'page' && o.scope !== 'shadow')
 		)
-			return false;
+			return SHEET_INVALID;
+		const bad = sheet_attrs_error(o.attrs);
+		if (bad) return bad;
 	}
 	return v as RewriteSheet[];
 }
@@ -301,7 +325,7 @@ async function render_targets(
 
 function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 	let html: unknown = out;
-	let sheets: readonly RewriteSheet[] | null | false = null;
+	let sheets: readonly RewriteSheet[] | null | string = null;
 	if (typeof out === 'object' && out !== null) {
 		html = (out as { html?: unknown }).html;
 		sheets = valid_sheets((out as { sheets?: unknown }).sheets);
@@ -314,13 +338,8 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 			name,
 			error: 'its result has no html string'
 		};
-	if (sheets === false)
-		return {
-			ok: false,
-			code: 'rewrite_element_failed',
-			name,
-			error: 'a sheet needs a key, its css, and a scope of page or shadow'
-		};
+	if (typeof sheets === 'string')
+		return { ok: false, code: 'rewrite_element_failed', name, error: sheets };
 	if (!closes_all(html))
 		return {
 			ok: false,
