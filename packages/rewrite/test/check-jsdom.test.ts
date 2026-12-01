@@ -49,3 +49,24 @@ it('check() of a csr document restores its host under jsdom', async () => {
 	expect(card.innerHTML).toBe(' a <b>b</b> ');
 	expect(card.shadowRoot!.querySelector('b')!.textContent).toBe('Card title');
 });
+
+it('a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer', async () => {
+	const handoff: ElementRewrite = {
+		match: 'demo-',
+		render: (els) =>
+			els.map((el) => ({
+				html: fake_scoped(el.html).replace(' og-shadow=', ' og-handoff="replace" og-shadow='),
+				sheets: [SHEET]
+			}))
+	};
+	const r = await rewrite(handoff).check('<demo-card> a <i>ok</i> </demo-card>', {
+		kind: 'region'
+	});
+	expect(r.failed).toEqual([]);
+	expect(r.restored).toBe(1);
+	const root = r.dom!.querySelector('demo-card')!.shadowRoot!;
+	root.append(root.ownerDocument.createElement('p'));
+	await new Promise((done) => setTimeout(done, 0));
+	expect(root.querySelector('b')!.textContent).toBe('Card title');
+	expect(root.querySelector('p')).not.toBeNull();
+});

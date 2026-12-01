@@ -885,10 +885,16 @@
 			"name": "a root that cannot adopt its sheet leaves the others in the answer theirs"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_with > declarative > catch:0",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > declarative > catch:0",
 			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30): browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
 			"test": "packages/rewrite/test/check-jsdom.test.ts",
 			"name": "check() of a region restores its host under jsdom"
+		},
+		{
+			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > take > catch:0",
+			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30), seen by a replace-handoff root's observer: browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
+			"test": "packages/rewrite/test/check-jsdom.test.ts",
+			"name": "a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > run > fetch:0",
