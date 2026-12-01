@@ -7,7 +7,7 @@ related:
   - router/errors
 ---
 
-An endpoint answers with data instead of a page. In the table, it's an object of handlers keyed by HTTP verb, the shape of a `+server.ts`. Each handler gets `c`, the [request context](/docs/router/context), with `c.params` typed by the route's key.
+Not every URL is a page: an island fetches JSON, a feed reader wants text, another app calls your API. An endpoint answers with data instead of a page. In the table, it's an object of handlers keyed by HTTP verb, the shape of a `+server.ts`. Each handler gets `c`, the [request context](/docs/router/context), with `c.params` typed by the route's key.
 
 ```ts title=src/lib/router.ts
 import { routes } from '@ogygia/router';
@@ -54,7 +54,7 @@ export const router = routes({
 
 An endpoint takes `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS`. Write only the ones you need:
 
-- A `HEAD` request runs the `GET` handler. A `HEAD` handler of your own is never called, so an endpoint with only `HEAD` answers `405`.
+- A `HEAD` request runs the `GET` handler. A `HEAD` handler of your own is never called, so an endpoint with only `HEAD` answers `405` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 - An `OPTIONS` request with no handler of its own answers `204` with an `Allow` header listing the verbs the endpoint has.
 - Any other verb it doesn't have answers `405` with the same `Allow` header.
 
@@ -89,7 +89,7 @@ The query is `c.search`, an object of strings, first value per key. Endpoints ha
 
 ## Write a handler outside the table {#outside}
 
-To keep a handler in its own file, check it with `satisfies Handler<'/pattern'>`. That types `c.params` and keeps the handler's return type, which the typed client reads. An annotation (`const getPost: Handler<…> = …`) replaces the return type with `unknown`.
+To keep a handler in its own file, check it with `satisfies Handler<'/pattern'>`. That types `c.params` and keeps the handler's return type, which the typed client reads ([why not an annotation](/docs/router/types#helpers)).
 
 `Handler<'/pattern', Input>` also types `c.input`, for a handler you pass to `POST(schema, …)` later.
 
@@ -105,7 +105,7 @@ export const getPost = (async (c) => posts.get(c.params.id)) +++satisfies Handle
 `api<App>(base)` from `@ogygia/router/api` is a fetch client built from your table's `App` type. Its methods are the verbs in lowercase (`get`, `post`, `put`, `patch`, `delete`), and each one takes a route key, not a URL:
 
 - the paths it accepts are the keys that have that verb, so a page path or a missing verb is a type error;
-- `params` is required exactly when the pattern has some, and fills the pattern as [`href()`](/docs/router/routes#href) does;
+- `params` is required when the pattern has a required param, and fills the pattern as [`href()`](/docs/router/routes#href) does;
 - `body` is typed from the schema of `POST(schema, …)`, and sent as JSON;
 - `search` adds a query string, and `headers` adds headers to that call;
 - the answer is typed as the handler's plain return value.

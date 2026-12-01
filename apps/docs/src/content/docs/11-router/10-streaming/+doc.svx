@@ -1,6 +1,6 @@
 ---
 title: Stream a page
-summary: A router page can send its fast part at once and the slow part later, on the same response. Write the page as an async generator whose yields replace each other, or return a promise of a region from a load and place it with <Region of>. Islands inside the late parts wake as they land.
+summary: A router page can send its fast part at once and the slow part later, on the same response. Write the page as an async generator, or return a promise of a region from a load and place it with <Region of>.
 related:
   - regions/held-regions
   - router/loads
@@ -39,6 +39,7 @@ You can yield an HTML string, or a region made with `region(Component, props)` f
 import { routes, page, layout, type Ctx, type Params } from '@ogygia/router';
 import { region } from 'ogygia';
 import Shell from '$lib/views/Shell.svelte';
+import Heading from '$lib/views/Heading.svelte' with { region: 'raw' };
 import Summary from '$lib/views/Summary.svelte' with { region: 'raw' };
 import Detail from '$lib/views/Detail.svelte' with { region: 'raw' };
 import { reports } from '$lib/server/reports';
@@ -49,7 +50,7 @@ export const router = routes(
   app({
     '/reports/[id]': page(
       async function* (c: Ctx<Params<'/reports/[id]'>>, data: { title: string }) {
-        yield `<h1>${data.title}</h1><p>Loading…</p>`;
+        yield region(Heading, { title: data.title }); // Svelte escapes the title
         yield region(Summary, { summary: await reports.summary(c.params.id) });
         yield region(Detail, { detail: await reports.detail(c.params.id) });
       },
@@ -59,24 +60,24 @@ export const router = routes(
 );
 ```
 
-A yielded string is put in the page as it is, so escape anything in it that came from a visitor.
+A yielded string is put in the page as it is, so anything from a database or a visitor in it must be escaped first. Yielding a region, as the example does for the title, lets Svelte do that.
 
 ### Mark the components you yield {#mark}
 
-A component you yield from a server-only module, like the table's, needs a mark on its import: `with { region: 'raw' }`, or a `wake` if it should run in the browser. A plain import has no client side, so its region can't be baked into HTML. The page then shows the slot's error card, with a message that says to mark the import. See [Choose how the component is imported](/docs/regions/held-regions#marks).
+Mark the import of a component you yield: `with { region: 'raw' }`, or a `wake` if it should run in the browser. A marked component's region brings its stylesheet with it. A plain import still renders to HTML, but its component styles aren't linked, so it shows up unstyled. See [Choose how the component is imported](/docs/regions/held-regions#marks).
 
 ### What a stream can't change {#limits}
 
 - **Status and headers go out with the first yield.** A failure later can't turn a 200 into an error, and `c.setHeaders()` after the first yield is lost.
 - **A throw after the first yield** becomes an error card in the slot, "This section failed to load.", followed by the message. The page still ends cleanly.
-- **A throw before the first yield** is a normal failure. An `error()` renders the [error page](/docs/router/errors#error-pages). A generator that ends without yielding anything answers 500 through the error page.
+- **A throw before the first yield**, or while the first yield renders, is a normal failure, not a card. An `error()` renders the [error page](/docs/router/errors#error-pages); anything else gets [Kit's 500](/docs/router/errors#uncaught). A generator that ends without yielding anything answers 500 through the error page.
 - **Only `GET` streams.** A `POST` (after an [action](/docs/router/forms)) and a `HEAD` run the generator to the end and render its last yield, since an action's answer has to be complete.
 - **The visitor leaving ends the generator.** The router calls its `return()`, so a `finally` in it runs. A cleanup that throws is logged as [`request_cleanup_failed`](/e/request_cleanup_failed).
 - **Compressing proxies.** A streamed response carries `cache-control: no-transform`, added to any `cache-control` the page set. A proxy or CDN that compresses a response buffers it first, which turns the stream into one late paint; `no-transform` asks it to pass the bytes through. If your CDN compresses anyway, exempt these routes from compression or accept buffered delivery.
 
 ## Stream a slow part from a load {#late-regions}
 
-A load can return a promise of a region instead of waiting for it. Place it with `<Region of={data.part}>` and give the `Region` a `placeholder` snippet. The page goes out with the placeholder in place. When the promise settles, the region is baked and sent down the same response, and swaps in. This works on any router page, streamed or not, and needs no generator.
+A load can return a promise of a region instead of waiting for it. Place it with `<Region of={data.part}>` and give the `Region` a `placeholder` snippet. The page goes out with the placeholder in place. When the promise settles, the region is baked and sent down the same response, and swaps in. This works on any router page answering a `GET`, streamed or not, and needs no generator.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -113,5 +114,17 @@ export const router = routes({
 - A promise that rejects shows an error card in its own slot. The others still come.
 - A late region can hold a `<Region of>` of its own; that one streams too, and the response ends only when every slot is filled.
 - A page with late regions gets the same `cache-control: no-transform` as a streamed page.
+- The promise must resolve to a region. One that resolves to anything else ends the stream: its slot and every slot still waiting keep their placeholders ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-A promise of plain data, not a region, isn't streamed into islands on a router page: the page seed leaves it out. Wrap the slow part in a region as above. See [Islands, regions and page state](/docs/router/pages#islands).
+### After a form post {#after-post}
+
+Late regions stream only on a `GET`. The page an [action](/docs/router/forms) renders, on a `POST`, has no stream, so a `<Region of={promise}>` on it does one of two things:
+
+- With Svelte's async mode on (`compilerOptions.experimental.async`), the server waits for the promise and the page arrives with the region in it, as late as the slowest one.
+- Without it, the page shows the placeholder, and nothing ever fills it.
+
+So end an action that changed something with `redirect(303, …)`, as the forms page advises: the browser then `GET`s the page and the region streams. For an action that returns `fail()` or data and renders the page, await that part in the load when the request is a post: `c.request.method === 'POST' ? await part : part`.
+
+### Plain data doesn't stream {#plain-data}
+
+A promise of plain data, not a region, isn't streamed into islands on a router page, as it would be on a Kit page: the [page seed](/docs/data-state/page-data) leaves it out. Wrap the slow part in a region, as above.

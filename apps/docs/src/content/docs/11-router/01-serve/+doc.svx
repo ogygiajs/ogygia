@@ -7,7 +7,7 @@ related:
   - app/spa-router
 ---
 
-A table is a value; something has to hand it requests. There are two places in a Kit app. **The server hook** puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. **A catch-all route** gives the table one subtree, like `/app/…`, and is the way to prerender its pages.
+A table is a value; something has to hand it requests. There are two places in a Kit app. **The server hook** puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. **A catch-all route** gives the table one subtree, like `/app/…`. It's the way to prerender a table's pages, and, for now, the way for a table that sets cookies (see [What differs between the two](#modes)).
 
 Either way, keep `ogygia.handle()` first. The table's pages need its request scope, and it reads the table's [`config`](/docs/router/pages#config) for plugins like postrender before the table runs.
 
@@ -60,7 +60,14 @@ export type App = typeof router.$infer;
 
 Under a `base`, the table answers every path inside it, matched or not; see [An unmatched path](/docs/router/errors#unmatched). The `?? error(404)` covers a request that reaches the route from outside the base.
 
-`router.fetch()` takes any `Request` and doesn't need Kit: the package's own tests call it directly. Without the event, `c.cookies`, `c.locals` and the other [Kit members of `c`](/docs/router/context#members) are `undefined`, and `c.fetch` is the global `fetch`.
+`router.fetch()` takes any `Request` and doesn't need Kit: the package's own tests call it directly. Without the event, `c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress` and `c.event` are `undefined`, and `c.fetch` is the global `fetch`. [`c.setHeaders()`](/docs/router/context#headers) still works.
+
+## What differs between the two {#modes}
+
+Both ways run the same table and render the same pages. Two things differ, because in the hook the router answers without Kit's `resolve()`, and Kit only finishes a response it builds through `resolve()`:
+
+- **Cookies.** Served from the hook, a cookie set with `c.cookies.set()` never reaches the browser: Kit adds the `set-cookie` header only to responses it resolves, or to its own redirects. That covers a session cookie set by an action and the cookie [`anonymousVisitor()`](/docs/router/context#anonymous) sets. From a catch-all route, they arrive as usual. Until that's fixed ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)), serve any table that sets cookies from a catch-all route. Reading cookies works both ways.
+- **Headers set with `c.setHeaders()`.** From the hook, the router adds them only where the response has no such header yet, so the `cache-control: no-store` a page carries stays. From a catch-all route, Kit applies them on top, so `c.setHeaders({ 'cache-control': … })` does replace it. See [Set response headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 ## Table options {#options}
 
@@ -92,6 +99,8 @@ By default (`'ignore'`), a key matches its path with or without a trailing slash
 
 The redirect keeps the query string and always stays on your site. The root, `/`, is never redirected. The policy is the table's own: Kit's `trailingSlash` option doesn't apply to it.
 
+The policy runs before matching, for every path under `base` and every method, so it covers endpoints too. With `'always'`, a `POST` to `/api/posts` gets a 308 to `/api/posts/`, a file-like key such as `/report/[id].json` redirects to `/report/7.json/`, and every call of the [typed client](/docs/router/endpoints#client), which builds paths with no trailing slash, costs a redirect.
+
 ## Prerender a table's pages {#prerender}
 
 `router.entries()` lists the paths of the table's pages for a prerender crawl, each as `{ path }` with `base` in front:
@@ -99,7 +108,8 @@ The redirect keeps the query string and always stays on your site. The root, `/`
 - a page whose key has no param is always listed;
 - a page with params is listed once per param set its `entries` option returns, filled into the pattern;
 - a page with params and no `entries` isn't listed: it can still be found by Kit's crawler through a link, or rendered live;
-- endpoints are never listed.
+- endpoints are never listed;
+- a page behind [`when()`](/docs/router/routes#when) is listed as if it weren't gated. If the gate is off at build time, its prerender answers 404 or falls through, and the build fails. Filter those paths out in your catch-all's `entries` export ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 `entries` on a page is Kit's per-route `entries` export: a function, async or not, that returns the param sets, values as strings.
 

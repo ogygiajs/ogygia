@@ -39,7 +39,7 @@ The types come from what you wrote in the table: the patterns, the loads' return
 - `form` is the union of what its actions return, each `fail()` unwrapped to its data, plus `null`. See [Type the form prop](/docs/router/forms#types).
 - `params` is read from the pattern, or is the `params` schema's output.
 - `search` is the `search` schema's output, or `{}` with no schema.
-- A layout's `data` is what its load and every layout around it return.
+- A layout's `data` is typed as what its load and every layout around it return. At run time it holds the page's whole merged data.
 - An endpoint verb's `out` is the handler's plain return value, `unknown` when it returns a `Response`. `in` is the body schema's output, `undefined` with none. The [typed client](/docs/router/endpoints#client) reads both.
 
 Path keys always start with `/` and layout keys with `(`, so the two never collide.
@@ -134,7 +134,7 @@ Inside the table, the key types everything. Code in another file needs a pattern
 | `Action<'/pattern'>`         | A form action.                                                            |
 | `Handler<'/pattern', Input>` | An endpoint handler, with `c.input` typed as `Input`.                     |
 
-Don't annotate with these (`const l: Load<'/p'> = …`): an annotation sets the return type to `unknown`, so `data`, `form` or the endpoint's `out` loses its type.
+Don't annotate with these (`const l: Load<'/p'> = …`): an annotation sets the return type to `unknown`, so `data`, `form` or the endpoint's `out` loses its type. The `Load` description on the [API page](/docs/router/api/router) still shows an annotation; follow this page ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 The other exported types:
 
@@ -154,7 +154,7 @@ export function postUrl(p: Params<'/posts/[slug]'>): string {
 
 ## Where inference stops {#limits}
 
-- **The table-wide load.** What `routes(table, { load })` returns merges into every page's `data` at run time, but it isn't in `App`. Return those keys from a layout's load too if components need them typed.
+- **The table-wide load.** What `routes(table, { load })` returns merges into every page's `data` at run time, but it isn't in `App` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Return those keys from a layout's load too if components need them typed, or read them in islands through `page.data`.
 - **Islands reading `page`.** `page.data` from `$app/state` is typed by Kit's global `App.PageData`, not by the table. Declare the keys there, or pass values in as props.
-- **`form` before a post.** `App['/path']['form']` includes `null`; on a `GET` the prop is actually `undefined`. Read it with `form?.x`, which handles both.
+- **`form` before a post.** `App['/path']['form']` includes `null`; on a `GET` the prop is actually `undefined` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Read it with `form?.x`, which handles both.
 - **`c.href()`** takes any string pattern. Use `router.href()` for a checked one.

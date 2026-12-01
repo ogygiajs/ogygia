@@ -7,7 +7,7 @@ related:
   - router/errors
 ---
 
-A load returns the data a page renders. It's a function of `c`, the [request context](/docs/router/context), and it can be async. You give one to a page, to a layout, or to the whole table. Each request runs every load on the page's branch, and the page gets their merged `data`.
+A page needs data from somewhere before it renders: a database row, the signed-in user, a list from an API. A load fetches it. It's a function of `c`, the [request context](/docs/router/context), and it can be async. You give one to a page, to a layout, or to the whole table. Each request runs every load on the page's branch, and the page gets their merged `data`.
 
 ```ts title=src/lib/router.ts
 import { routes, page, error } from '@ogygia/router';
@@ -33,7 +33,7 @@ Written in the table, a load needs no type annotation: the route's key types `c.
 
 To keep a long load in its own file, check it with `satisfies Load<'/pattern'>`. That types `c.params` from the pattern and keeps the load's own return type, which `App` reads.
 
-Don't annotate it as `const postLoad: Load<'/posts/[slug]'>`. The annotation replaces the return type with `unknown`, so the page's `data` becomes `{}`.
+Use `satisfies`, not a `: Load<…>` annotation; [Type code written outside the table](/docs/router/types#helpers) says why.
 
 ```ts title=src/lib/server/post-load.ts
 import { error, type Load } from '@ogygia/router';
@@ -123,7 +123,7 @@ A failure is shared too: if `session` throws, every `await session(c)` in that r
 - Return a `Response` to answer with it; the route never runs.
 - Return data, and it merges into every page's `data`, outermost.
 
-Its data isn't in the `App` type yet: the type of `data` holds only the layouts' and the page's loads. Read it in islands through `page.data`, or repeat it from a layout's load.
+Its data isn't in the `App` type yet; see [Where inference stops](/docs/router/types#limits).
 
 ```ts title=src/lib/router.ts
 import { routes, page, redirect } from '@ogygia/router';

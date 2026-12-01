@@ -7,7 +7,7 @@ related:
   - router/serve
 ---
 
-A load, action or handler stops early by throwing. `redirect(status, location)` sends the visitor somewhere else. `error(status, message)` ends the request with an error. Both have Kit's names and arguments, and both come from `@ogygia/router`. `fail(status, data)` is the third, for [form actions](/docs/router/forms#returns), and it's returned, not thrown.
+A post that doesn't exist, a visitor who isn't signed in, a page that moved: a load often finds out it can't go on. A load, action or handler stops early by throwing. `redirect(status, location)` sends the visitor somewhere else. `error(status, message)` ends the request with an error. Both have Kit's names and arguments, and both come from `@ogygia/router`. `fail(status, data)` is the third, for [form actions](/docs/router/forms#returns), and it's returned, not thrown.
 
 ```ts title=src/lib/router.ts
 import { routes, page, error, redirect } from '@ogygia/router';
@@ -28,7 +28,7 @@ export const router = routes({
 
 ## Redirect {#redirect}
 
-`redirect(status, location)` answers with that status and a `location` header, and `cache-control: no-store`. `location` can be a string or a `URL`. Use `303` after a form post, `307` or `308` to keep the method, `302` or `301` otherwise. The status is sent as you give it: unlike Kit, the router doesn't check it's a 3xx.
+`redirect(status, location)` answers with that status and a `location` header, and `cache-control: no-store`. `location` can be a string or a `URL`. Use `303` after a form post, `307` or `308` to keep the method, `302` or `301` otherwise. The status is sent as you give it: unlike Kit, the router doesn't check it's a 3xx. Nor does `error()` check its status is a 4xx or 5xx ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 The [SPA router](/docs/app/spa-router#redirects) follows a redirect within your site without a full page load.
 
@@ -59,8 +59,8 @@ export const router = routes(
 
 The rules are Kit's. The error page renders inside the layouts above it, so the visitor keeps your header and navigation:
 
-- An error from the **page's load or an action** renders the innermost layout's error page, inside every layout up to that one.
-- An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, inside the layouts above it.
+- An error from the **page's load or an action** renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
+- An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, the root one if no layout above has one, inside the layouts above it.
 - An error from the **table-wide load** renders the root error page, with no layout.
 - With **no error page** on the way, the request answers JSON: `{ "error": message, "status": status }`.
 
@@ -161,7 +161,7 @@ export const router = routes(
 | A path that fails the page's [`params` schema](/docs/router/types#params)  | Plain-text `404 Not found`. No error page renders, and the branch's loads don't run.  |
 | A query that fails the page's [`search` schema](/docs/router/types#search) | `400` JSON `{ error: 'Invalid query', issues }`. The branch's loads don't run.        |
 | A body that fails an endpoint's [schema](/docs/router/endpoints#body)      | `400` JSON `{ error: 'Invalid body', issues }`, or `{ error: 'Invalid JSON body' }`.  |
-| A verb the page or endpoint doesn't take                                   | `405`, with an `Allow` header.                                                        |
+| A verb the page or endpoint doesn't take                                   | `405`, with an `Allow` header. An `OPTIONS` request gets `204` with that header.      |
 | A post to an [action](/docs/router/forms#named) the page doesn't have      | `404` through the nearest error page.                                                 |
 | A path with the wrong [trailing slash](/docs/router/serve#slash)           | `308` to the right one, query kept.                                                   |
 | A streamed page that yields nothing                                        | `500` through the nearest error page.                                                 |

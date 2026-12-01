@@ -1,13 +1,13 @@
 ---
 title: Form actions
-summary: A page's actions answer a <form method="POST">, as Kit's form actions do. An action reads the form data, returns fail() with what to show again or throws redirect() when it's done, and the page renders again with a typed form prop. use:enhance doesn't work on router pages; a remote form() in an island submits without a page load.
+summary: A page's actions answer a <form method="POST"> as Kit's form actions do, returning fail() to show the form again or throwing redirect() when done, with a typed form prop. use:enhance doesn't work on router pages; a remote form() in an island submits without a page load.
 related:
   - router/pages
   - router/errors
   - data-state/remote-functions
 ---
 
-An action handles a form post. You list a page's actions under `actions`, keyed by name, and a plain `<form method="POST">` on the page sends to them. The action reads the `FormData` itself, as in Kit, does the work, and says what happens next: return `fail()` to show the form again with a message, throw `redirect()` to move on, or return data for the page to show.
+A sign-in form, a comment box or a settings page has to send something back to the server and show what happened. An action handles that post. You list a page's actions under `actions`, keyed by name, and a plain `<form method="POST">` on the page sends to them. The action reads the `FormData` itself, as in Kit, does the work, and says what happens next: return `fail()` to show the form again with a message, throw `redirect()` to move on, or return data for the page to show.
 
 ```ts title=src/lib/router.ts
 import { routes, page, fail, redirect } from '@ogygia/router';
@@ -32,7 +32,9 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-The component reads what the action returned from its `form` prop. It's empty until the visitor posts, so read it with `?.`.
+The session cookie this action sets reaches the browser only when the table is served from a [catch-all route](/docs/router/serve#catch-all). Served from the hook, it's dropped and the sign-in silently fails ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)).
+
+The component reads what the action returned from its `form` prop. It's `undefined` until the visitor posts, so read it with `?.`.
 
 ```svelte title=src/lib/views/Login.svelte
 <script lang="ts">
@@ -43,7 +45,7 @@ The component reads what the action returned from its `form` prop. It's empty un
 
 <form method="POST">
   <input name="email" type="email" value={form?.email ?? ''} />
-  <input name="password" type="password" data-ogygia-no-keep />
+  <input name="password" type="password" />
   {#if form?.incorrect}<p>Wrong email or password.</p>{/if}
   <button>Sign in</button>
 </form>
@@ -55,6 +57,8 @@ The component reads what the action returned from its `form` prop. It's empty un
 2. The router picks the action (see [Named actions](#named)) and runs it.
 3. Then every load on the page's branch runs, so the page shows fresh data.
 4. The page renders with `form` set to what the action returned.
+
+A [late region](/docs/router/streaming#after-post) on that page doesn't stream after a post.
 
 The browser shows that rendered page at the form's URL. Reloading it posts again, so when an action has changed something, finish with `redirect(303, …)` and let the browser `GET` the next page.
 
@@ -124,7 +128,7 @@ export const router = routes({
 
 For the page above, `App['/account']['form']` is `{ renamed: string } | null`.
 
-To write an action outside the table, check it with `satisfies Action<'/pattern'>`, which types `c.params` and keeps the return type. An annotation (`const save: Action<…> = …`) turns the return type into `unknown`, and `form` with it. `action(fn)` and `action('/pattern', fn)` wrap a function the same way `load()` does, but an action isn't memoized: it runs once per post.
+To write an action outside the table, check it with `satisfies Action<'/pattern'>`, which types `c.params` and keeps the return type ([why not an annotation](/docs/router/types#helpers)). `action(fn)` and `action('/pattern', fn)` wrap a function the same way `load()` does, but an action isn't memoized: it runs once per post.
 
 ```ts title=src/lib/server/save-post.ts
 import { fail, type Action } from '@ogygia/router';

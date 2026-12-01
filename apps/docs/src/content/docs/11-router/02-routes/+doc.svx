@@ -7,17 +7,19 @@ related:
   - router/types
 ---
 
-A route table is one object. Each key is a URL pattern, and each value is what answers it: a [page](/docs/router/pages) made with `page()`, or an [endpoint](/docs/router/endpoints) written as `{ GET, POST, … }`. You pass the object to `routes()`, which checks the patterns and returns the router.
+In Kit, a route's URL is the folder its files sit in, so a URL that comes from data has no folder to live in. Here a route table is one object instead. Each key is a URL pattern, and each value is what answers it: a [page](/docs/router/pages) made with `page()`, or an [endpoint](/docs/router/endpoints) written as `{ GET, POST, … }`. You pass the object to `routes()`, which checks the patterns and returns the router.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
 import Home from '$lib/views/Home.svelte';
 import Post from '$lib/views/Post.svelte';
 import Files from '$lib/views/Files.svelte';
+import About from '$lib/views/About.svelte';
 import { posts } from '$lib/server/posts';
 
 export const router = routes({
   '/': page(Home),
+  '/[[lang]]/about': page(About),
   '/posts/[slug]': page(Post, { load: async (c) => ({ post: await posts.get(c.params.slug) }) }),
   '/files/[...path]': page(Files),
   '/api/posts/[slug]': { GET: async (c) => posts.get(c.params.slug) }
@@ -58,6 +60,8 @@ Matching ignores a trailing slash: `/about` and `/about/` both match `/about`. T
 - a `[...rest]` that isn't the last segment;
 - a segment with a stray bracket, like `[slug` or `a]b`.
 
+The error says what's wrong and names the key, but has no message code or link yet ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). The same goes for the router's other errors, like a [duplicate layout name](/docs/router/pages#layouts) or an [`href()`](#href) it refuses.
+
 Kit's param matchers (`[id=integer]`) aren't part of the grammar, and a key with one throws the same way. To accept only numbers, give the page a [`params` schema](/docs/router/types#params): it coerces the param and answers 404 when it doesn't fit. Kit's `(group)` folders aren't part of it either; a [layout](/docs/router/pages#layouts) is what groups routes here.
 
 ## Which route wins {#order}
@@ -68,7 +72,7 @@ From the left, segment by segment:
 
 - text beats a param: `/posts/new` beats `/posts/[slug]`;
 - a required param beats an optional one;
-- a `[...rest]` loses to anything with text after it;
+- a `[...rest]` loses to any other param, unless only the rest has text after it: `/[...path]/edit` beats `/[slug]`;
 - a `[[optional]]` that isn't the last segment counts for nothing, so `/[[lang]]/docs` ranks like `/docs`;
 - a tie goes by the pattern's text, never by table order.
 
@@ -87,7 +91,7 @@ export const router = routes({
 
 ## Build a link to a route {#href}
 
-`router.href(pattern, params)` fills a pattern with params and puts the table's [`base`](/docs/router/serve#base) in front. The pattern must be a key of the table, and the params are required exactly when the pattern has some, so renaming a route or a param turns every stale link into a type error. Values can be strings or numbers.
+`router.href(pattern, params)` fills a pattern with params and puts the table's [`base`](/docs/router/serve#base) in front. The pattern must be a key of the table, and the params are required when the pattern has a required param, so renaming a route or a param turns every stale link into a type error. Values can be strings or numbers.
 
 Inside a load, action or handler, `c.href(pattern, params)` does the same. It isn't checked against the table's keys.
 
@@ -96,7 +100,8 @@ import { router } from '$lib/router';
 
 router.href('/posts/[slug]', { slug: 'hello world' }); // '/posts/hello%20world'
 router.href('/files/[...path]', { path: 'a/b c.txt' }); // '/files/a/b%20c.txt'
-router.href('/[[lang]]/about', { lang: '' }); // '/about'
+router.href('/[[lang]]/about'); // '/about', no params needed
+router.href('/[[lang]]/about', { lang: 'fr' }); // '/fr/about'
 router.href('/'); // '/'
 ```
 
@@ -133,11 +138,13 @@ export const router = routes({
 
 The gate runs after the route matches and before any load. A flag used as a gate is decided like any flag read: it sticks per visitor, it runs after a vendor source has primed, and it [carries across federation](/docs/federation/guide). The `App` type sees the entry as if it weren't wrapped.
 
+[`router.entries()`](/docs/router/serve#prerender) still lists a gated page for prerendering, whatever the gate would say ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
+
 ## Match a path yourself {#match}
 
 `compile(pattern)` turns one pattern into its regular expression and param list, and throws on a malformed one, as `routes()` does. `match_path(compiled, pathname)` tries a list of compiled patterns in the order you give it and returns the first `{ pattern, params }` that matches, or `null`. Sort the list yourself: unlike a table, `match_path` doesn't apply Kit's order.
 
-They're for tools that need the router's grammar without a table, like a sitemap or a link checker.
+They're for code that needs the router's grammar without a table, like this map from a blog's old URLs to its new ones.
 
 ```ts title=src/lib/server/redirects.ts
 import { compile, match_path } from '@ogygia/router';
@@ -150,23 +157,3 @@ export function newHome(pathname: string): string | null {
   return hit.pattern === '/blog/[slug]' ? `/posts/${hit.params.slug}` : '/posts';
 }
 ```
-
-## Kit's files and the table {#kit-files}
-
-| SvelteKit                               | `@ogygia/router`                                                       |
-| --------------------------------------- | ---------------------------------------------------------------------- |
-| the `src/routes/` tree                  | one `routes({ … })` table                                              |
-| `+page.svelte`                          | the first argument of `page()`                                         |
-| `+page.server.ts` (`load`, `actions`)   | the second argument of `page()`                                        |
-| `+layout.svelte` and its load           | [`layout(name, Component, { load })`](/docs/router/pages#layouts)      |
-| `+error.svelte`                         | [`error`](/docs/router/errors#error-pages) on `layout()` or `routes()` |
-| `+page@.svelte`, `+page@name.svelte`    | [where you place the route](/docs/router/pages#break-out)              |
-| a `(group)` folder                      | a layout, keyed `App['(name)']`                                        |
-| `+server.ts`                            | an [`{ GET, POST, … }` object](/docs/router/endpoints)                 |
-| `[id=matcher]`                          | a [`params` schema](/docs/router/types#params)                         |
-| `await parent()`                        | [a shared `load()`](/docs/router/loads#share)                          |
-| `export const config`                   | [`config`](/docs/router/pages#config) on the table, a layout or a page |
-| `export const entries`                  | [`entries`](/docs/router/serve#prerender) on a page                    |
-| `./$types` (`PageData`, `PageProps`, …) | [`App['/path']`](/docs/router/types#app)                               |
-| `redirect()`, `error()`, `fail()`       | the [same names](/docs/router/errors), from `@ogygia/router`           |
-| `depends()` and `invalidate(url)`       | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load |
