@@ -66,3 +66,7 @@ export const L_FRAGMENT_TARGET = 54;
 export const L_RESOLVE_ADDRESS = 55;
 export const L_WIRE_CODEC = 56;
 export const L_SRCSET_CANDIDATES = 57;
+export const L_PAGE_CLASSES_FOR = 58;
+export const L_PAGE_VALUES_READY = 59;
+export const L_PAGE_VALUE_REVIVER = 60;
+export const L_PAGE_APPLIED = 61;

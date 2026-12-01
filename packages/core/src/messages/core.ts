@@ -398,14 +398,44 @@ export const ERRORS = {
 		`
 	},
 	transportable_class_missing: {
-		text: (a: { tag: string }): string => prose`
-			cannot revive transportable "${a.tag}": its class is not loaded on this side. The island
-			must import the class as a VALUE (not \`import type\`) so its codec travels with the
-			island's bundle.
-		`,
+		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'failed' | 'unknown' }): string => {
+			if (a.failure === 'unknown')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": it did not load on any
+					try. This page's seed and provided contexts read their values as missing; the next
+					page that holds them tries it again, as a reload does.
+				`;
+			if (a.failure === 'dropped')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": it got no response on
+					any try (a network failure). This page's seed and provided contexts read their
+					values as missing; the next page that holds them tries it again, as a reload does.
+				`;
+			if (a.failure === 'failed')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": it did not load, though
+					its download got an answer (an error status, such as a file a newer deploy removed,
+					or a module it imports that failed). The page's seed and provided contexts read their
+					values as missing; a reload loads the current build.
+				`;
+			if (a.failure === 'load')
+				return prose`
+					cannot revive transportable "${a.tag}": its class's module did not load (its cause
+					says why), so the value that holds it was not read.
+				`;
+			return prose`
+				cannot revive transportable "${a.tag}": its class is not loaded on this side. The island
+				must import the class as a VALUE (not \`import type\`) so its codec travels with the
+				island's bundle.
+			`;
+		},
 		details: (): string => prose`
-			An island received an instance of a wired class whose module it never imports, so the
-			class's codec is not there to rebuild it. Import the class as a value in the island.
+			An island received an instance of a wired class, and the class's codec is not there to
+			rebuild it. When the class's module did not load, the page tried again while the network
+			could heal; once it gave up, its values in the page's seed or provided contexts read as
+			missing (every region still wakes), and a region whose own props hold one does not wake. A
+			reload loads the module again. Otherwise the island never imports the class's module:
+			import the class as a value in the island.
 		`
 	},
 	transportable_unregistered: {

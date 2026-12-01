@@ -1,6 +1,6 @@
 {
 	"$schema": "https://turborepo.com/schema.json",
-	"remoteCache": { "signature": true },
+	"remoteCache": { "signature": true, "apiUrl": "https://turbo-cache.devpuruvj.workers.dev" },
 	"globalDependencies": [".github/turbo-cache-epoch"],
 	"tasks": {
 		"build": {
