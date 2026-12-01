@@ -1781,8 +1781,11 @@ export class Leaks {
 	readonly #at = new Map<string, string>();
 	/** Notes `tab`'s sample now; what grew, if it has grown visit after visit. `pressed`: the
 	 *  visitor pressed in this document, so an island may hold more of their own (a list they
-	 *  added to): its elements are theirs, and only what is held (listeners, timers) is judged. */
-	check(tab: Tab, pressed = false): Broken | null {
+	 *  added to): its elements are theirs, and only what is held (listeners, timers) is judged.
+	 *  `world`: the network's, so a document whose markup came changed or cut on the way
+	 *  (`document_faulted`) has its markup's counts (head, elements) set aside: its visits are not
+	 *  the same page (test/leak-changed-answer.node.test.ts). */
+	check(tab: Tab, pressed = false, world?: World): Broken | null {
 		const url = tab.page.mainFrame.url;
 		if (!url.startsWith('http')) return null;
 		// (by the document itself too: a navigation that failed swaps the document in the DOM
@@ -1822,8 +1825,15 @@ export class Leaks {
 		const run = list.slice(-LEAK_VISITS);
 		// (BOUNDED MEMORY: the head and the element count too; a page visited again is the same page)
 		const grew = (field: string) => run.every((s, i) => i === 0 || s[field] > run[i - 1][field]);
-		const fields = ['listeners', 'intervals', 'observers', 'head', 'elements'];
-		for (const field of pressed ? fields.slice(0, -1) : fields) {
+		const changed = world !== undefined && document_faulted(world, tab);
+		const fields = [
+			'listeners',
+			'intervals',
+			'observers',
+			...(changed ? [] : ['head']),
+			...(pressed || changed ? [] : ['elements'])
+		];
+		for (const field of fields) {
 			if (!grew(field)) continue;
 			// (listeners: one code added again on every visit, not new code on each: a page's first
 			// visit of a kind installs a delegation once for the document, as ogygia's wake and
