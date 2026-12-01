@@ -26,10 +26,10 @@ export default defineConfig({
 
 There are two kinds of remote image, and they differ in when the URL is known:
 
-| You know the URL…             | Write                                 | Fetched by                                        | Kept                              |
-| ----------------------------- | ------------------------------------- | ------------------------------------------------- | --------------------------------- |
-| at build                      | `import.meta.og.image('https://…')`   | the build, into its cache, asked again each build | forever, named by its bytes       |
-| only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first ask, or the build | `remote.maxAge` (default one day) |
+| You know the URL…             | Write                                 | Fetched by                                        | Kept                                                                                                  |
+| ----------------------------- | ------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| at build                      | `import.meta.og.image('https://…')`   | the build, into its cache, asked again each build | forever, named by its bytes                                                                           |
+| only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first ask, or the build | `remote.maxAge` (default one day) on a live server; forever on a prerendered page, named by its bytes |
 
 ## List the hosts you take images from {#hosts}
 

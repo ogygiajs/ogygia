@@ -9,11 +9,11 @@ related:
 
 A prerendered page is the easy case: the build makes every file it shows, with sharp, and any static host serves them. Pages rendered on request need someone to make files at run time. That's the **encoder**, `image({ encoder })`:
 
-| Encoder        | Who makes a live page's files                                            | Runs on                       |
-| -------------- | ------------------------------------------------------------------------ | ----------------------------- |
-| `sharp()`      | the app's own image endpoint, with sharp (the default)                   | a Node server, dev            |
-| `cloudflare()` | Cloudflare's Image Transformations links, or the Worker's Images binding | Cloudflare Workers            |
-| `vercel()`     | Vercel's Image Optimization links, for plain resizes                     | Vercel, listed with `sharp()` |
+| Encoder        | Who makes a live page's files                                            | Runs on                                        |
+| -------------- | ------------------------------------------------------------------------ | ---------------------------------------------- |
+| `sharp()`      | the app's own image endpoint, with sharp (the default)                   | a Node server, dev                             |
+| `cloudflare()` | Cloudflare's Image Transformations links, or the Worker's Images binding | Cloudflare Workers                             |
+| `vercel()`     | Vercel's Image Optimization links, for plain resizes                     | Vercel, usually listed with `sharp()` after it |
 
 All three come from `@ogygia/image/vite`. The dev server always makes files with sharp, but refuses what your encoders can't make on request, on every page ([Why dev refuses more than production](#dev)).
 
