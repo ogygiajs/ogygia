@@ -1,8 +1,8 @@
 // A WAKE WHOSE CODE FAILED IN A WAY ITS LOADER CANNOT TELL (#2289). One rule decides what a failed
 // download does next, for an island's code and for a page's classes (runtime/network.ts
-// `download_next`): a failure whose loader knows no file to ask again (a module that shares its
-// chunk) may be a drop, so it is tried again on the backoff, as a drop is. The wake once gave it up
-// at once, while a page's classes tried it again.
+// `download_next`). A loader that knows no file (a module that shares its chunk) can only ask for
+// the same specifier again, which the browser keeps failed: no try heals it, so the wake gives it
+// up at once, with no backoff.
 // Its own file: the class loaders are read once, when the module loads.
 import { afterEach, expect, inject, test } from 'vitest';
 import { stringify } from 'devalue';
@@ -11,8 +11,10 @@ import { from_b64 } from './b64.ts';
 import { wire_loaders } from '../_stubs/region.transportables.ts';
 
 const PATH = 'test/wake-unknown';
+let asked = 0;
 wire_loaders[PATH] = [
 	async () => {
+		asked++;
 		throw new TypeError(
 			`Failed to fetch dynamically imported module: ${location.origin}/shared-chunk.js`
 		);
@@ -31,7 +33,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-test('an island whose own props hold a class its loader cannot tell about tries again on the backoff, as a page’s class does (#2289)', async () => {
+test('an island whose own props hold a class its loader cannot tell about gives it up at once: no backoff that could not heal it (#2289)', async () => {
 	sessionStorage.setItem(DEV_RELOADED_AT, String(Date.now()));
 	const moves: string[] = [];
 	const stop = observe((name, from, to) => {
@@ -52,14 +54,11 @@ test('an island whose own props hold a class its loader cannot tell about tries 
 			}
 		);
 		bootDev();
-		await expect
-			.poll(() => moves.includes('waking -> retrying') || moves.includes('waking -> failed'), {
-				timeout: 10_000
-			})
-			.toBe(true);
-		expect(moves, 'tried again on the backoff, not given up at once').toContain(
-			'waking -> retrying'
-		);
+		await expect.poll(() => moves.includes('waking -> failed'), { timeout: 10_000 }).toBe(true);
+		expect(moves, 'never tried again on the backoff').not.toContain('waking -> retrying');
+		const before = asked;
+		await new Promise((r) => setTimeout(r, 800));
+		expect(asked, 'nothing asked for after it failed').toBe(before);
 	} finally {
 		console.error = real_error;
 		stop();

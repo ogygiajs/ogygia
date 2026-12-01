@@ -744,16 +744,16 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			(await said(logged)).length === 0,
 			logged.join('\n')
 		);
-		// the same page again: the class stays given up (its download got an answer), and this page,
-		// which shows, says it
+		// the same page again: the called-off navigation left no give-up, so this page tries the class
+		// itself, and, as it shows, says it
 		const before_again = class_asked.n;
 		await nav_to('/lazy-retry-class-nav/called-off');
 		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
 		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
 		await page.waitForTimeout(1_500);
 		check(
-			'the page that showed asked for nothing more: the tab gave it up',
-			class_asked.n === before_again,
+			'the page that showed asked again: the called-off navigation left no give-up',
+			class_asked.n > before_again,
 			JSON.stringify({ before_again, after: class_asked.n })
 		);
 		check(

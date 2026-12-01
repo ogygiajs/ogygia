@@ -40,7 +40,10 @@ for (const path of [
 	'app/u',
 	'app/x',
 	'app/y',
-	'app/z'
+	'app/z',
+	'app/ee',
+	'app/ff',
+	'app/gg'
 ])
 	wire_loaders[path] = loader(path);
 
@@ -88,7 +91,7 @@ function on_screen() {
 /** The router's swap of a navigation's page `visit`: it is on screen, and applies what it read. */
 function swap_in(visit: ReturnType<typeof runtime_session.next_visit>): void {
 	runtime_session.reset(visit);
-	page_applied(visit);
+	document.dispatchEvent(new Event('og:after-swap'));
 }
 
 /** A navigation's incoming document whose page seed is `text`. */
@@ -205,10 +208,12 @@ test('a soft refresh’s seed classes are the page’s once it applies: a region
 	expect(wire_classes_for(region('app/z')), 'the refreshed seed holds it now').toBeNull();
 });
 
-test('a class module that loads clears its give-up: a later page reads it, and says nothing (#2289)', async () => {
+test('a class module whose load, out when the tab gave it up, then works clears the give-up (#2289)', async () => {
+	slow.add('app/y');
+	const out = wire_classes_for(region('app/y'));
 	give_up_class('app/y#Stamp', 'failed', null);
 	expect(class_given_up('app/y#Stamp')).toBe(true);
-	await wire_classes_for(region('app/y'));
+	await out;
 	expect(class_given_up('app/y#Stamp'), 'the load cleared it').toBe(false);
 });
 
@@ -453,19 +458,24 @@ test('a navigation’s page gives a class up before it commits: said only once t
 	}
 });
 
-test('a class given up for the tab by a navigation called off is said by the next page that holds it, once it swaps in (#2289)', async () => {
+test('a navigation called off leaves no give-up, even for a class whose download got an answer: the next page that holds it tries it and says it (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
-		failing.add('app/v');
 		const doc = next_document('[{"x":["app/v#Stamp"]}]');
 		const called_off = runtime_session.next_visit();
 		await page_classes_for(doc, called_off, 'navigation');
+		const on_called_off = loaded.filter((p) => p === 'app/v').length;
+		expect(on_called_off, 'the called-off page tried it').toBeGreaterThan(0);
 		called_off.scope.close();
 		document.dispatchEvent(new Event('og:after-swap'));
 		expect(said, 'the page that never showed says nothing').not.toHaveBeenCalled();
+		expect(class_given_up('app/v#Stamp'), 'and leaves no give-up').toBe(false);
 
 		const next = runtime_session.next_visit();
 		await page_classes_for(doc, next, 'navigation');
+		expect(class_given_up('app/v#Stamp'), 'the next page tried it again, and gave it up anew').toBe(
+			true
+		);
 		runtime_session.reset(next);
 		document.dispatchEvent(new Event('og:after-swap'));
 		expect(said, 'the page that shows says it').toHaveBeenCalledTimes(1);
@@ -499,19 +509,17 @@ test('a class given up for the tab is said once by each page that reads it, on A
 	}
 });
 
-test('a class module whose loader cannot tell how its download went is tried on the backoff and given up for its page only, worded so (#2289)', async () => {
+test('a class module whose loader cannot tell how its download went is given up at once, for its page only, worded so (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
 		const visit = runtime_session.next_visit();
 		const started = performance.now();
 		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit, 'navigation');
-		expect(performance.now() - started, 'its tries ran on the backoff').toBeGreaterThanOrEqual(
-			1_400
-		);
+		expect(performance.now() - started, 'no backoff: no try could heal it').toBeLessThan(400);
 		expect(
 			loaded.filter((p) => p === 'app/aa'),
-			'3 tries, 2 loads each'
-		).toHaveLength(6);
+			'one load (2 asks)'
+		).toHaveLength(2);
 		swap_in(visit);
 		expect(said).toHaveBeenCalledTimes(1);
 		const message = (said.mock.calls[0]![0] as Error).message;
@@ -565,6 +573,59 @@ test('a soft refresh keeps its give-ups to itself until it applies: a region rea
 		page_applied(visit, refresh);
 		expect(said, 'said once the refresh applies').toHaveBeenCalledTimes(1);
 	} finally {
+		said.mockRestore();
+	}
+});
+
+test('a region whose own props hold a class the tab gave up downloads nothing for it: it fails at once (#2289)', async () => {
+	on_screen();
+	failing.add('app/ee');
+	await wire_classes_for(region('app/ee'));
+	const tried = loaded.filter((p) => p === 'app/ee').length;
+	give_up_class('app/ee#Stamp', 'failed', null);
+	expect(wire_classes_for(region('app/ee')), 'nothing to load').toBeNull();
+	expect(
+		loaded.filter((p) => p === 'app/ee'),
+		'nothing asked for'
+	).toHaveLength(tried);
+	expect(given_up_failure(class_download_failure('app/ee#Stamp')), 'it fails at once').toBe(true);
+});
+
+test('a class its page already gave up is not loaded again by a later settle on that page (#2289)', async () => {
+	seed('[{"x":["app/ff#1"]}]');
+	const visit = on_screen();
+	give_up_class('app/ff#1', 'unknown', visit.scope);
+	await page_values_ready(region(''));
+	expect(
+		loaded.filter((p) => p === 'app/ff'),
+		'nothing asked for'
+	).toHaveLength(0);
+});
+
+test('a soft refresh and the page do not download one class at once: the second waits for the first’s settle (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	let online = false;
+	const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')!;
+	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
+	try {
+		seed('[{"x":["app/gg#1"]}]');
+		const visit = on_screen();
+		fail = 'app/gg';
+		const page = page_values_ready(region(''))!;
+		await new Promise((r) => setTimeout(r, 200));
+		const tried = loaded.filter((p) => p === 'app/gg').length;
+		const refresh = page_classes_for(next_document('[{"x":["app/gg#1"]}]'), visit, 'refresh')!;
+		await new Promise((r) => setTimeout(r, 300));
+		expect(
+			loaded.filter((p) => p === 'app/gg'),
+			'the refresh waits for the page’s settle'
+		).toHaveLength(tried);
+		fail = null;
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await Promise.all([page, refresh]);
+	} finally {
+		Object.defineProperty(Navigator.prototype, 'onLine', real);
 		said.mockRestore();
 	}
 });
