@@ -39,7 +39,7 @@ Pair it with a head script that applies the stored theme before first paint, wit
 		const read = () => (dark = shown_dark());
 		read();
 		const media = window.matchMedia?.(DEVICE_DARK);
-		if (media) run.on(media, 'change', read);
+		if (typeof media?.addEventListener === 'function') run.on(media, 'change', read);
 		run
 			.watch(new MutationObserver(read))
 			.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
