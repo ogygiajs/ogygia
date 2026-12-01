@@ -147,7 +147,7 @@ ogygia({ router: false })                      // opt out of the SPA router enti
 
 ### `barrels()`
 
-The barrel rewrite is a plugin, `barrels()` from `@ogygia/barrels`, listed beside `ogygia()`. The old `ogygia({ barrels })` option is a build error that names it, and the standalone `debarrel()` from `ogygia/vite` is gone.
+The barrel rewrite is a plugin, `barrels()` from `@ogygia/barrels`, listed beside `ogygia()`. The old `ogygia({ barrels })` option fails the build as an unknown option, whose page names the plugin, and the standalone `debarrel()` from `ogygia/vite` is gone.
 
 ```ts
 import { barrels } from '@ogygia/barrels';

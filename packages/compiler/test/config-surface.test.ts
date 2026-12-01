@@ -41,10 +41,10 @@ describe('an option ogygia() does not have fails the build, never silently does 
 			})
 		).not.toThrow();
 	});
-	it('rejects barrels (now the @ogygia/barrels plugin), any value', () => {
+	it('the retired `barrels` option is an unknown option, any value', () => {
 		for (const barrels of [true, false, { keep: ['x'] }])
 			expect(() => ogygia({ barrels } as never)).toThrow(
-				/plugins: \[ogygia\(\), barrels\(\), sveltekit\(\)\]/
+				/`barrels`[\s\S]*maxPageAge[\s\S]*e\/option_unknown/
 			);
 	});
 });
