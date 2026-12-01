@@ -8,7 +8,7 @@
 <PageHead
 	title="csr = true"
 	share={data.share}
-	description="A Kit-hydrated route that keeps the client build available — islands still work as normal components."
+	description="A Kit-hydrated route that keeps the client build available. Islands still work as normal components."
 />
 
 <div class="shell" style="padding-top: 2.5rem; padding-bottom: 4rem;">

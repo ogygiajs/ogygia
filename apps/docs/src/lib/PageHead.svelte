@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import type { ImageDescriptor } from '@ogygia/image';
 	import { ShareCard } from '$lib/og/share';
+	import { short_summary } from '$lib/og/fit';
 
 	/** Per-route document head. Title segments join as `A · ogygia`. */
 	let {
@@ -13,9 +14,9 @@
 	}: {
 		title?: string;
 		description?: string;
-		/** Section label shown as a chip on the OG image (e.g. "Regions", "App"). */
+		/** Section label, the share card's crumb before the title (e.g. "Regions", "App"). */
 		category?: string;
-		/** Homepage variant — big italic tagline instead of a titled card. */
+		/** Homepage variant: the card shows the wordmark and the tagline. */
 		home?: boolean;
 		/** The page's share card, made by its server load: a page Kit hydrates passes it. */
 		share?: ImageDescriptor;
@@ -29,8 +30,12 @@
 		share ??
 			ShareCard(
 				home
-					? { home: true }
-					: { title: title || 'SSR islands for SvelteKit', ...(category ? { category } : {}) }
+					? { home: true, title: 'ogygia', summary: 'The missing layer for SvelteKit.' }
+					: {
+							title: title || 'SSR islands for SvelteKit',
+							summary: short_summary(description),
+							...(category ? { category } : {})
+						}
 			)
 	);
 	const og_image = $derived(new URL(card.src, page.url).href);

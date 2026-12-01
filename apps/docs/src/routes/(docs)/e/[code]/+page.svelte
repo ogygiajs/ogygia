@@ -4,10 +4,7 @@
 	let { data } = $props();
 </script>
 
-<PageHead
-	title={data.code}
-	description="An ogygia {data.kind}: what it means and what to do about it."
-/>
+<PageHead title={data.code} category="Errors" description={data.description} />
 
 <div class="shell message">
 	<p class="eyebrow">ogygia {data.kind}</p>
