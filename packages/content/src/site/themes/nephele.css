@@ -35,8 +35,8 @@
 		--og-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 		--og-dur: 150ms;
 		--og-dur-slow: 260ms;
-		--og-accent: #0ea5e9;
-		--og-accent-hover: #0284c7;
+		--og-accent: #0a7caf;
+		--og-accent-hover: #026ea6;
 		--og-accent-contrast: #ffffff;
 		--og-accent-soft: color-mix(in oklab, var(--og-accent) 9%, transparent);
 		--og-accent-line: color-mix(in oklab, var(--og-accent) 36%, transparent);
@@ -53,7 +53,7 @@
 		--og-thumb-shadow-soft: 0 1px 3px rgba(15, 42, 60, 0.07);
 		--og-text: #10202b;
 		--og-text-dim: #47596a;
-		--og-text-faint: #5f7285;
+		--og-text-faint: #5b6d80;
 		--og-line: #dde3ea;
 		--og-line-soft: #e9edf2;
 		--og-shadow-sm: 0 1px 3px rgba(15, 42, 60, 0.06);
@@ -103,8 +103,8 @@
 	}
 	:root[data-theme='light'] {
 		color-scheme: light;
-		--og-accent: #0ea5e9;
-		--og-accent-hover: #0284c7;
+		--og-accent: #0a7caf;
+		--og-accent-hover: #026ea6;
 		--og-accent-contrast: #ffffff;
 		--og-accent-soft: color-mix(in oklab, var(--og-accent) 9%, transparent);
 		--og-accent-line: color-mix(in oklab, var(--og-accent) 36%, transparent);
@@ -121,7 +121,7 @@
 		--og-thumb-shadow-soft: 0 1px 3px rgba(15, 42, 60, 0.07);
 		--og-text: #10202b;
 		--og-text-dim: #47596a;
-		--og-text-faint: #5f7285;
+		--og-text-faint: #5b6d80;
 		--og-line: #dde3ea;
 		--og-line-soft: #e9edf2;
 		--og-shadow-sm: 0 1px 3px rgba(15, 42, 60, 0.06);
@@ -375,7 +375,6 @@
 		display: block;
 		margin: 1.35rem 0 0.5rem;
 		color: var(--og-text-faint);
-		opacity: 0.85;
 	}
 	.og-nav-group:first-child .og-nav-label {
 		margin-top: 0;

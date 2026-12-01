@@ -377,7 +377,6 @@
 		display: block;
 		margin: 1.35rem 0 0.5rem;
 		color: var(--og-text-faint);
-		opacity: 0.85;
 	}
 	.og-nav-group:first-child .og-nav-label {
 		margin-top: 0;

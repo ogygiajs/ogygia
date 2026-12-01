@@ -76,64 +76,68 @@ when `search` is set, the theme toggle, and `actions`) over one main column with
 </div>
 
 <style>
-	.og-blogshell {
-		min-height: 100dvh;
-		display: flex;
-		flex-direction: column;
-	}
-	.og-skip {
-		position: absolute;
-		left: -999px;
-	}
-	.og-skip:focus {
-		left: 1rem;
-		top: 1rem;
-		z-index: 10;
-	}
-	.og-bheader {
-		border-bottom: 1px solid var(--og-border);
-		background: color-mix(in oklab, var(--og-bg, Canvas) 88%, transparent);
-		backdrop-filter: blur(8px);
-		position: sticky;
-		top: 0;
-		z-index: 5;
-	}
-	.og-bheader-inner {
-		max-width: 52rem;
-		margin: 0 auto;
-		display: flex;
-		align-items: center;
-		gap: 1rem;
-		padding: 0.75rem 1.25rem;
-	}
-	.og-bheader-brand {
-		font-weight: 700;
-		font-size: 1.05rem;
-		letter-spacing: -0.01em;
-		text-decoration: none;
-		color: var(--og-text);
-	}
-	.og-bheader-nav {
-		display: flex;
-		gap: 1rem;
-	}
-	.og-bheader-link {
-		font-size: 0.9rem;
-		color: var(--og-text-dim);
-		text-decoration: none;
-	}
-	.og-bheader-link:hover {
-		color: var(--og-text);
-	}
-	.og-bheader-tools {
-		margin-left: auto;
-		display: flex;
-		align-items: center;
-		gap: 0.6rem;
-	}
-	.og-bmain {
-		flex: 1;
-		width: 100%;
-		padding: 3rem 0 5rem;
+	@layer ogygia {
+		.og-blogshell {
+			min-height: 100dvh;
+			background: var(--og-bg);
+			color: var(--og-text);
+			display: flex;
+			flex-direction: column;
+		}
+		.og-skip {
+			position: absolute;
+			left: -999px;
+		}
+		.og-skip:focus {
+			left: 1rem;
+			top: 1rem;
+			z-index: 10;
+		}
+		.og-bheader {
+			border-bottom: 1px solid var(--og-border);
+			background: color-mix(in oklab, var(--og-bg, Canvas) 88%, transparent);
+			backdrop-filter: blur(8px);
+			position: sticky;
+			top: 0;
+			z-index: 5;
+		}
+		.og-bheader-inner {
+			max-width: 52rem;
+			margin: 0 auto;
+			display: flex;
+			align-items: center;
+			gap: 1rem;
+			padding: 0.75rem 1.25rem;
+		}
+		.og-bheader-brand {
+			font-weight: 700;
+			font-size: 1.05rem;
+			letter-spacing: -0.01em;
+			text-decoration: none;
+			color: var(--og-text);
+		}
+		.og-bheader-nav {
+			display: flex;
+			gap: 1rem;
+		}
+		.og-bheader-link {
+			font-size: 0.9rem;
+			color: var(--og-text-dim);
+			text-decoration: none;
+		}
+		.og-bheader-link:hover {
+			color: var(--og-text);
+		}
+		.og-bheader-tools {
+			margin-left: auto;
+			display: flex;
+			align-items: center;
+			gap: 0.6rem;
+		}
+		.og-bmain {
+			flex: 1;
+			width: 100%;
+			padding: 3rem 0 5rem;
+		}
 	}
 </style>

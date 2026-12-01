@@ -1,4 +1,12 @@
-import { backoffAfter, machine, policy, scope, STALE, type Policy, type Scope } from '@ogygia/machine';
+import {
+	backoffAfter,
+	machine,
+	policy,
+	scope,
+	STALE,
+	type Policy,
+	type Scope
+} from '@ogygia/machine';
 import type { SearchHit } from './search.ts';
 
 const TRAILING_SLASHES_RE = /\/+$/;
@@ -83,11 +91,9 @@ export class SearchClient {
 		this.#limit = opts.limit ?? 10;
 		this.#url = opts.endpoint ?? `${base}/search.json`;
 
-		this.ready = Promise.race([this.#state.wait('ready'), this.#state.wait('failed')]).then(
-			(s) => {
-				if (s === STALE || s.kind !== 'ready') throw this.#error();
-			}
-		);
+		this.ready = Promise.race([this.#state.wait('ready'), this.#state.wait('failed')]).then((s) => {
+			if (s === STALE || s.kind !== 'ready') throw this.#error();
+		});
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the same failure rejects every query, which the palette shows
 		this.ready.catch(() => {});
 		this.#connect(1);

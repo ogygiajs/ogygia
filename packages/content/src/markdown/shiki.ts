@@ -114,6 +114,19 @@ const DEFAULT_THEMES: MarkdownThemePair = {
 	dark: 'github-dark'
 };
 
+/** The default themes' token colors that fall under 4.5:1 on the built-in code surfaces, each
+ *  moved to the nearest shade of its hue that reaches it on every built-in theme. Keyed by theme
+ *  name, so another theme is left as it is. */
+const STOCK_SURFACE_COLORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+	'github-light': {
+		'#6a737d': '#636c75',
+		'#22863a': '#1f7b35',
+		'#d73a49': '#c43542',
+		'#e36209': '#b14c07'
+	},
+	'github-dark': { '#6a737d': '#7c848d' }
+};
+
 type Highlighter = Awaited<ReturnType<(typeof import('shiki'))['createHighlighter']>>;
 
 export type ResolvedShiki = {
@@ -289,6 +302,7 @@ export async function highlight(
 			dark: cfg.darkName
 		},
 		defaultColor: cfg.defaultColor === false ? undefined : cfg.defaultColor,
+		colorReplacements: STOCK_SURFACE_COLORS,
 		...(cfg.transformers.length ? { transformers: cfg.transformers } : {}),
 		...(rawMeta ? { meta: { __raw: rawMeta } } : {})
 	});

@@ -69,7 +69,9 @@ function failing(pairs: (m: Mode) => [string, string, string][]): string[] {
 describe('built-in themes keep their text pairs at AA (#2327)', () => {
 	it('the accent fill under its contrast text reaches 4.5:1', () => {
 		expect(
-			failing((m) => [['accent-contrast on accent', hex(m, '--og-accent-contrast'), hex(m, '--og-accent')]])
+			failing((m) => [
+				['accent-contrast on accent', hex(m, '--og-accent-contrast'), hex(m, '--og-accent')]
+			])
 		).toEqual([]);
 	});
 
@@ -105,7 +107,8 @@ describe('the default code themes on the built-in code surfaces (#2328)', () => 
 			'class C extends D { #p = true; get v() { return this.#p; } }',
 			'const re = /a+b/g; const t = `x${n}y`; let u = undefined ?? null;'
 		].join('\n');
-		const markup = '<!-- note -->\n<div class="a" hidden>{x}</div>\n<style>p { color: red; }</style>';
+		const markup =
+			'<!-- note -->\n<div class="a" hidden>{x}</div>\n<style>p { color: red; }</style>';
 		const html = (await highlight(sample, 'ts', {})) + (await highlight(markup, 'svelte', {}));
 		const pairs = [...html.matchAll(/light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/gi)].map(
 			([, light, dark]) => ({ light: light.toLowerCase(), dark: dark.toLowerCase() })
