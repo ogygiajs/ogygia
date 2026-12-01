@@ -1390,6 +1390,8 @@ describe('a peer fails over, and only then', () => {
 
 describe('leaks', () => {
 	const doc = { head: { children: [], querySelectorAll: () => [] } };
+	/** A network whose answers all came whole. */
+	const whole = { network: { exchanges: [] } } as unknown as World;
 	/** A tab whose visits of one URL hold these listeners, one list per visit. */
 	const visits = (...lists: string[][]) => {
 		const leaks = new Leaks();
@@ -1406,11 +1408,11 @@ describe('leaks', () => {
 		let found: ReturnType<Leaks['check']> = null;
 		for (const list of lists) {
 			now = list;
-			found = leaks.check(tab);
+			found = leaks.check(tab, whole);
 			// (another URL between: the next sample is a new visit)
 			const url = tab.page.mainFrame.url;
 			(tab.page.mainFrame as { url: string }).url = 'https://app.test/other';
-			leaks.check(tab);
+			leaks.check(tab, whole);
 			(tab.page.mainFrame as { url: string }).url = url;
 		}
 		return found;
@@ -1438,9 +1440,9 @@ describe('leaks', () => {
 			let found: ReturnType<Leaks['check']> = null;
 			for (const list of lists) {
 				now = list;
-				found = leaks.check(tab);
+				found = leaks.check(tab, whole);
 				(tab.page.mainFrame as { url: string }).url = 'https://app.test/other';
-				leaks.check(tab);
+				leaks.check(tab, whole);
 				(tab.page.mainFrame as { url: string }).url = 'https://app.test/';
 			}
 			return found;
@@ -1481,9 +1483,9 @@ describe('leaks', () => {
 				tampered: changed,
 				redirected: false
 			});
-			found.push(leaks.check(tab, false, world));
+			found.push(leaks.check(tab, world));
 			(tab.page.mainFrame as { url: string }).url = 'https://app.test/other';
-			leaks.check(tab, false, world);
+			leaks.check(tab, world);
 			(tab.page.mainFrame as { url: string }).url = 'https://app.test/';
 		}
 		expect(found.slice(0, 3)).toEqual([null, null, null]);
@@ -1515,9 +1517,9 @@ describe('leaks', () => {
 			watching: () => []
 		} as unknown as Parameters<Leaks['check']>[0];
 		const visit = () => {
-			const found = leaks.check(tab);
+			const found = leaks.check(tab, whole);
 			(tab.page.mainFrame as { url: string }).url = 'https://app.test/other';
-			leaks.check(tab);
+			leaks.check(tab, whole);
 			(tab.page.mainFrame as { url: string }).url = 'https://app.test/';
 			return found;
 		};

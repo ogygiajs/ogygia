@@ -524,7 +524,7 @@ export async function run(
 					no_foreign_html(t),
 					opaque_untouched(t),
 					page_rules(t, world),
-					leaks.check(t, pressed.get(t.name) === t.documents, world),
+					leaks.check(t, world, pressed.get(t.name) === t.documents),
 					live_events(t, world),
 					GEN_PEER ? peer_answers(t, world, since, GEN_PEER.mount) : null,
 					t.hidden ? islands_wake(t, world) : null

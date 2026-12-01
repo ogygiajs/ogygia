@@ -1282,6 +1282,27 @@ export function document_faulted(world: World, tab: Tab): boolean {
 	});
 }
 
+/**
+ * Whether the visit `tab` shows was made from an answer changed or cut on the way, among the
+ * network's exchanges from index `from` on: the document's own load (its realm's first request), the
+ * router's fetch of the page it shows, or a server's hop for it. Unlike {@link document_faulted},
+ * one visit's: the next visit's answer may come whole.
+ */
+function visit_changed(world: World, tab: Tab, from: number): boolean {
+	const here = new URL(tab.page.mainFrame.url).pathname;
+	const first = world.network.exchanges.find((e) => e.from === tab.realm);
+	return world.network.exchanges
+		.slice(from)
+		.some(
+			(e) =>
+				(e.from === tab.realm &&
+					(e.tampered || e.cut) &&
+					(e === first || new URL(e.url).pathname === here)) ||
+				(e.for === tab.realm && e.tampered) ||
+				kept_changed(e, tab)
+		);
+}
+
 /** What a page may say when the network failed it: ogygia's coded reports, the network's own
  *  failures (a script cut midway fails to parse), Vite's preload helper on a sheet whose
  *  download failed (seeds 65, 425), and Kit's remote functions on an answer they cannot read
@@ -1779,13 +1800,14 @@ export class Leaks {
 	#docs_made = 0;
 	/** Each tab's last sample's key: the same key twice running is one visit. */
 	readonly #at = new Map<string, string>();
+	/** Each sample's visit was made from an answer changed or cut on the way ({@link visit_changed}). */
+	readonly #changed = new Map<string, boolean[]>();
+	/** Each tab's network exchanges read so far. */
+	readonly #read = new Map<string, number>();
 	/** Notes `tab`'s sample now; what grew, if it has grown visit after visit. `pressed`: the
 	 *  visitor pressed in this document, so an island may hold more of their own (a list they
-	 *  added to): its elements are theirs, and only what is held (listeners, timers) is judged.
-	 *  `world`: the network's, so a document whose markup came changed or cut on the way
-	 *  (`document_faulted`) has its markup's counts (head, elements) set aside: its visits are not
-	 *  the same page (test/leak-changed-answer.node.test.ts). */
-	check(tab: Tab, pressed = false, world?: World): Broken | null {
+	 *  added to): its elements are theirs, and only what is held (listeners, timers) is judged. */
+	check(tab: Tab, world: World, pressed = false): Broken | null {
 		const url = tab.page.mainFrame.url;
 		if (!url.startsWith('http')) return null;
 		// (by the document itself too: a navigation that failed swaps the document in the DOM
@@ -1808,33 +1830,42 @@ export class Leaks {
 		// (one sample per visit, its latest: the visit may still have been settling)
 		const labels = this.#listening.get(key) ?? [];
 		const watches = this.#watching.get(key) ?? [];
+		const changes = this.#changed.get(key) ?? [];
+		const read = this.#read.get(tab.name) ?? 0;
+		this.#read.set(tab.name, world.network.exchanges.length);
+		const changed = visit_changed(world, tab, read);
 		if (this.#at.get(tab.name) === key && list.length > 0) {
 			list[list.length - 1] = now;
 			labels[labels.length - 1] = tab.listening();
 			watches[watches.length - 1] = tab.watching();
+			changes[changes.length - 1] ||= changed;
 		} else {
 			list.push(now);
 			labels.push(tab.listening());
 			watches.push(tab.watching());
+			changes.push(changed);
 		}
 		this.#at.set(tab.name, key);
 		this.#samples.set(key, list);
 		this.#listening.set(key, labels);
 		this.#watching.set(key, watches);
+		this.#changed.set(key, changes);
 		if (list.length < LEAK_VISITS) return null;
-		const run = list.slice(-LEAK_VISITS);
-		// (BOUNDED MEMORY: the head and the element count too; a page visited again is the same page)
-		const grew = (field: string) => run.every((s, i) => i === 0 || s[field] > run[i - 1][field]);
-		const changed = world !== undefined && document_faulted(world, tab);
-		const fields = [
-			'listeners',
-			'intervals',
-			'observers',
-			...(changed ? [] : ['head']),
-			...(pressed || changed ? [] : ['elements'])
-		];
-		for (const field of fields) {
+		// (BOUNDED MEMORY: the head and the element count too, over the visits made from answers that
+		// came whole: one changed on the way is other markup; test/leak-changed-answer.node.test.ts)
+		const whole = list.filter((_, i) => !changes[i]).slice(-LEAK_VISITS);
+		const markup = new Set(['head', 'elements']);
+		const run_of = (field: string) => (markup.has(field) ? whole : list.slice(-LEAK_VISITS));
+		const grew = (field: string) => {
+			const run = run_of(field);
+			return (
+				run.length === LEAK_VISITS && run.every((s, i) => i === 0 || s[field] > run[i - 1][field])
+			);
+		};
+		const fields = ['listeners', 'intervals', 'observers', 'head', 'elements'];
+		for (const field of pressed ? fields.slice(0, -1) : fields) {
 			if (!grew(field)) continue;
+			const run = run_of(field);
 			// (listeners: one code added again on every visit, not new code on each: a page's first
 			// visit of a kind installs a delegation once for the document, as ogygia's wake and
 			// Svelte's event delegation do, and visits of new kinds of region add new code each;

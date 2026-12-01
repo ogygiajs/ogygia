@@ -25,7 +25,7 @@ async function walk(
 	const leaks = new Leaks();
 	const found: string[] = [];
 	const judge = (): void => {
-		const b = leaks.check(tab, false, world);
+		const b = leaks.check(tab, world);
 		if (b) found.push(b.detail);
 	};
 	const doc = (): Document => tab.page.mainFrame.document as unknown as Document;
