@@ -72,9 +72,14 @@ stateDiagram-v2
   fails at once: no retry heals it. "Its code" is every chunk the wake needs: a transportable class
   module's failure reaches the wake as its decode's `transportable_class_missing`, which carries
   the failed download as its `cause` (`failed_download`), and follows the same rule (#2280). A
-  class in a context the page provides, or in the page seed, is the same: its decode throws the
-  failure to the wake instead of reading as no value, and neither the page's context root nor the
-  seed is kept as read, so the next try decodes them again (#2289).
+  class in a page value (the page seed, a provided context) retries the same way: its decode
+  throws a `PageValueUnread`, and neither the seed nor the context root is kept as read. Its end
+  differs (#2289): every region's wake reads the page values, so none fails for one. When its
+  tries run out, or the server answered, the wake gives the class up (`give_up_class`, said once
+  for the tab) and goes back to **retrying** with no wait; the next try reads the value as missing
+  and wakes. A navigation or `invalidateAll` loads the next seed's classes before reading it
+  (`page_classes_for`), and gives up a class that does not load the same way, so the page is
+  always seeded.
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is.
 

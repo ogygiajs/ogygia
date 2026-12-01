@@ -4060,21 +4060,27 @@
 		},
 		{
 			"site": "packages/core/src/context-bridge.ts > parse_ctx > throw:0",
-			"reason": "a class's failed download is thrown to the wake, never swallowed: without the throw the decode reads as no context and the test's failure is null",
+			"reason": "a class's failed load is thrown to the wake as a PageValueUnread, never swallowed: without the throw the decode reads as no context and the test's error is null",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page context root whose class dropped throws its download to the wake, and is read again by the next one"
+			"name": "a page context root whose class dropped throws a PageValueUnread to the wake, and is read again by the next one"
 		},
 		{
 			"site": "packages/core/src/runtime/seeds.ts > parse_page_seed > throw:0",
-			"reason": "a class's failed download is thrown to the wake, never swallowed: without the throw the seed reads as none and the test's failure is null",
+			"reason": "a class's failed load is thrown to the wake as a PageValueUnread, never swallowed: without the throw the seed reads as none and the test's error is null",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page seed whose class dropped throws its download to the wake, and is read again by the next one"
+			"name": "a page seed whose class dropped throws a PageValueUnread to the wake, and is read again by the next one"
 		},
 		{
-			"site": "packages/core/src/runtime/seeds.ts > page_seed_of > catch:0",
-			"reason": "a navigation's seed whose class dropped reads as null and is not remembered: the catch made to rethrow breaks the soft invalidate the test runs",
+			"site": "packages/core/src/class-downloads.ts > page_value_reviver > catch:0",
+			"reason": "a class given up reads as missing in a page value: the catch made to rethrow leaves the context root unread, and the test's value is not missing but the whole root",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a navigation whose next seed holds a class that dropped leaves the page unseeded: the next wake reads it"
+			"name": "a page context root whose class was given up reads with that value missing, and the rest of it"
+		},
+		{
+			"site": "packages/core/src/class-downloads.ts > page_value_reviver > throw:0",
+			"reason": "a class not given up yet is the decode's failure: without the rethrow the value reads as missing at once, and the test's PageValueUnread never comes",
+			"test": "packages/core/test/browser/class-download-seeds.test.ts",
+			"name": "a page context root whose class dropped throws a PageValueUnread to the wake, and is read again by the next one"
 		},
 		{
 			"site": "packages/core/src/context-bridge.ts > parse_ctx > catch:0",

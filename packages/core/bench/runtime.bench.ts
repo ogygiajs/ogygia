@@ -20,6 +20,13 @@ import {
 	retry_url
 } from '../src/runtime/import-again.ts';
 import { ERRORS } from '../src/messages/core.ts';
+import {
+	give_up_class,
+	note_class_missing,
+	page_value_reviver,
+	page_value_unread,
+	PageValueUnread
+} from '../src/class-downloads.ts';
 import { create_navigation } from '../src/runtime/navigation.ts';
 import { create_soft_refresh } from '../src/runtime/soft-refresh.ts';
 import { ConcurrencyGate, is_run_timeout } from '../src/runtime/concurrency.ts';
@@ -171,6 +178,40 @@ bench(
 				(_, i) => `/__ogygia__/r?id=${i.toString(16)}&p=${'eyJibG9jayI6'.repeat(20)}&k=${i}`
 			)
 		})
+	}
+);
+
+bench(
+	'page values: wired values through the page-value reviver, a quarter of a class given up and read as missing (#2289)',
+	({ refs, reviver, failed }) => {
+		let n = 0;
+		for (const ref of refs) if (reviver(ref as never) !== undefined) n++;
+		if (give_up_class('bench/page-values-gone#Stamp', 'dropped')) n++;
+		const unread = page_value_unread(new Error('wake', { cause: failed }), true);
+		return n + (unread instanceof PageValueUnread ? 1 : 0);
+	},
+	{
+		setup: () => {
+			give_up_class('bench/page-values-gone#Stamp', 'dropped');
+			const failed = new Error('transportable_class_missing');
+			note_class_missing(failed, 'bench/page-values-away#Stamp');
+			const reviver = page_value_reviver((ref: never) => {
+				const { t, d } = ref as { t: string; d: unknown };
+				if (t.startsWith('bench/page-values-gone')) {
+					const missing = new Error('transportable_class_missing');
+					note_class_missing(missing, t);
+					throw missing;
+				}
+				return d;
+			});
+			const refs = Array.from({ length: 200 }, (_, i) => ({
+				k: 'wire',
+				i: `w-${i}`,
+				t: i % 4 === 0 ? 'bench/page-values-gone#Stamp' : 'bench/page-values-kept#Stamp',
+				d: i
+			}));
+			return { refs, reviver, failed };
+		}
 	}
 );
 

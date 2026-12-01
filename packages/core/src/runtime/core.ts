@@ -24,6 +24,12 @@ import {
 	on_reload_needed
 } from './import-again.ts';
 import { browser_offline, GIVE_UP, next_try, no_response, WAIT_ONLINE } from './network.ts';
+import {
+	give_up_class,
+	missing_class_tag,
+	PageValueUnread,
+	type ClassFailure
+} from '../class-downloads.ts';
 import { HAS } from 'ogygia:boot';
 import {
 	answerParsed,
@@ -1325,23 +1331,39 @@ class OgygiaRegion extends HTMLElement {
 			// A run whose visit is over fails quietly: the region left while it loaded, and what stands
 			// now (the region put back) is a new visit, which loads, fails or wakes on its own.
 			const download = failed_download(err);
-			const next =
-				download !== null && (browser_offline() || (await import_dropped(download)))
-					? next_try(true, tries + 1, region_fetch)
-					: GIVE_UP;
+			const dropped = download !== null && (browser_offline() || (await import_dropped(download)));
+			const next = dropped ? next_try(true, tries + 1, region_fetch) : GIVE_UP;
 			if (this.#wake.epoch !== mine) return;
 			if (next !== GIVE_UP) {
 				again = { error: err, next };
 				return;
 			}
-			failure = { error: err };
+			const verdict: ClassFailure = dropped ? 'dropped' : 'answered';
+			if (err instanceof PageValueUnread) {
+				if (give_up_class(err.tag, verdict))
+					console.error(
+						new OgygiaError('transportable_class_missing', { tag: err.tag, failure: verdict }),
+						download
+					);
+				again = { error: err, next: 0 };
+				return;
+			}
+			const tag = download === null ? null : missing_class_tag(err);
+			const said =
+				tag === null
+					? err
+					: Object.assign(
+							new OgygiaError('transportable_class_missing', { tag, failure: verdict }),
+							{ cause: download }
+						);
+			failure = { error: said };
 			// (a failed island stops being watched; its copy, if kept, counts as changed from here)
 			if (this.#watching) mark_region_changed(this);
 			this.#unwatch();
 			if (regionFailed)
 				regionFailed({
 					el: this,
-					message: (err as { message?: string })?.message ?? String(err),
+					message: (said as { message?: string })?.message ?? String(said),
 					since: t0,
 					turn: times.turn
 				});
@@ -1350,10 +1372,10 @@ class OgygiaRegion extends HTMLElement {
 					domain: 'runtime',
 					name: 'region.hydrate.failed',
 					...dt_ids(this),
-					message: (err as { message?: string })?.message ?? String(err),
+					message: (said as { message?: string })?.message ?? String(said),
 					...(times.turn !== undefined ? { turn: times.turn } : {})
 				});
-			say_island_failed(this.getAttribute('entry'), err);
+			say_island_failed(this.getAttribute('entry'), said);
 		} finally {
 			// live (or failed, or not ours): leaving `waking` disarms the capture — its clicks are its own
 			// from here (a click it already queued is still replayed by the wake that queued it). Not

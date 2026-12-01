@@ -4193,10 +4193,6 @@
 			"reason": "browser only, an error path: a class module's import failing (a promise callback, not replayable), constant work: notes the failed download; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
 		},
 		{
-			"id": "packages/core/src/class-downloads.ts > note_class_download",
-			"reason": "browser only: notes or clears one class module's last failed download (one Map write on a page-owned record), constant work; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
-		},
-		{
 			"id": "packages/core/src/runtime/network.ts > browser_offline",
 			"reason": "browser only: reads navigator.onLine (hidden state: the browser's network), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891)"
 		},
@@ -6427,10 +6423,6 @@
 		{
 			"id": "packages/core/src/runtime/rules.ts > note_unshipped_read",
 			"reason": "browser, dev and rules builds only: one read noted into a list capped at 10 (hidden state), constant work"
-		},
-		{
-			"id": "packages/core/src/runtime/seeds.ts > foreign_seed",
-			"reason": "browser only: page_seed_of's own body (a cache lookup, then the one seed parse per incoming document), split out so a wake's decode hears a class's failed download; its cost is the seed parse's; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/seeds.ts > watch_unshipped",

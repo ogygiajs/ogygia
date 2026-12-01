@@ -1,10 +1,12 @@
 import { plainFlights } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
-import { import_again } from './import-again.ts';
-import { note_class_download } from '../class-downloads.ts';
+import { import_again, import_dropped } from './import-again.ts';
+import { browser_offline } from './network.ts';
+import { class_download_failure, give_up_class, note_class_download } from '../class-downloads.ts';
 import { props_sidecar_of } from './sidecar.ts';
 import { yield_task } from './schedule.ts';
 import { download } from '../policies.ts';
+import { OgygiaError } from '../messages/core.ts';
 import { OG_WIRE, OGYGIA_PROVIDE, OGYGIA_PROVIDE_PAGE } from '../wire-markup.ts';
 
 const loaders = wire_loaders;
@@ -52,6 +54,29 @@ function classes_in_seeds(doc: Document): Set<string> {
 if (typeof document !== 'undefined')
 	// oxlint-disable-next-line ogygia/owned-effects -- the module's own cache reset on each page swap, once per module: it lives as long as the document
 	document.addEventListener('og:after-swap', () => (seed_classes = null));
+
+/**
+ * The classes the seeds of `doc` (a navigation's or a soft refresh's incoming document) hold,
+ * loaded before the router reads them (#2289). A class whose module still did not load, after its
+ * loads' own tries, is given up (said once, how it failed): the seed then reads with its values
+ * missing, never left unread with no wake to read it again.
+ */
+export async function page_classes_for(doc: Document): Promise<void> {
+	if (!paths.length) return;
+	const want = classes_in_seeds(doc);
+	if (!want.size) return;
+	await Promise.all([...want].map(load));
+	for (const path of want) {
+		const failure = class_download_failure(path);
+		if (failure === undefined) continue;
+		const verdict = browser_offline() || (await import_dropped(failure)) ? 'dropped' : 'answered';
+		if (give_up_class(path, verdict))
+			console.error(
+				new OgygiaError('transportable_class_missing', { tag: path, failure: verdict }),
+				failure
+			);
+	}
+}
 
 /** The loads this island's props, context and page seeds need, or `null` when none (the common
  *  case: an app without transportables, or an island that carries none). */
