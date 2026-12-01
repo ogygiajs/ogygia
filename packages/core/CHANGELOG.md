@@ -1,5 +1,13 @@
 # @ogygia/core
 
+## 0.16.5
+
+### Patch Changes
+
+- [#2288](https://github.com/ogygiajs/ogygia/pull/2288) [`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose transportable class module fails to download while the browser is online now tries again after 0.5 s and 1 s, as its island code does, instead of staying asleep until a reload; a class module the server answered for (a 404) still gives up at once, and once its tries run out the region says `transportable_class_missing` once, as before, with the failed download as its cause.
+- Updated dependencies []:
+  - @ogygia/machine@0.16.5
+
 ## 0.16.4
 
 ### Patch Changes
