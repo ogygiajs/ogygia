@@ -1,9 +1,10 @@
 import type { Life } from '@ogygia/machine';
 
-/** How a class module's loads failed for good: no response came on any try (`dropped`), or a
+/** How a class module's loads failed for good: no response came on any try (`dropped`), a
  *  download got an answer and the module still did not load (`failed`: an error status, or a
- *  module it imports that failed). */
-export type ClassFailure = 'dropped' | 'failed';
+ *  module it imports that failed), or its loader could not tell which (`unknown`: a module that
+ *  shares its chunk). */
+export type ClassFailure = 'dropped' | 'failed' | 'unknown';
 
 type GivenUp = { readonly failure: ClassFailure; readonly until: Life | null };
 
@@ -23,11 +24,13 @@ const path_of = (tag: string): string => {
 
 /** Notes how the last load of the transportable class module at `path` went: `undefined` when it
  *  loaded, else its failure, which the decode's `transportable_class_missing` then carries as its
- *  `cause`, so the wake tries again on its code's rule (#2280). Kept under a `Symbol.for` key, as
- *  the class registry is: the codec that decodes can be another bundle's copy of this module. */
+ *  `cause`, so the wake tries again on its code's rule (#2280). A load that worked clears the
+ *  module's give-ups ({@link give_up_class}). Kept under a `Symbol.for` key, as the class registry
+ *  is: the codec that decodes can be another bundle's copy of this module. */
 export function note_class_download(path: string, failure: unknown): void {
-	if (failure === undefined) downloads().failures.delete(path);
-	else downloads().failures.set(path, failure);
+	if (failure !== undefined) return void downloads().failures.set(path, failure);
+	downloads().failures.delete(path);
+	downloads().given_up.delete(path);
 }
 
 /** The failure of the last load of the module that holds the class `tag` (`<path>#<export>`, or

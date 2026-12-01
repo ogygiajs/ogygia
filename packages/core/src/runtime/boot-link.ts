@@ -149,7 +149,7 @@ export type BootLink = [
 	page_classes_for: typeof import('./wire-classes.ts').page_classes_for | null,
 	page_values_ready: typeof import('./wire-classes.ts').page_values_ready | null,
 	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null,
-	say_page_values: typeof import('./wire-classes.ts').say_page_values | null
+	page_applied: typeof import('./wire-classes.ts').page_applied | null
 ];
 
 const KIT_PAGES = typeof __OGYGIA_KIT_PAGES__ !== 'undefined' ? __OGYGIA_KIT_PAGES__ : true;
@@ -241,6 +241,6 @@ export function make_boot_link(): BootLink {
 		HAS & F_WIRE_CLASSES ? wire_classes.page_classes_for : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_values_ready : null,
 		HAS & F_WIRE_CLASSES ? wire_classes.page_value_reviver : null,
-		HAS & F_WIRE_CLASSES ? wire_classes.say_page_values : null
+		HAS & F_WIRE_CLASSES ? wire_classes.page_applied : null
 	];
 }

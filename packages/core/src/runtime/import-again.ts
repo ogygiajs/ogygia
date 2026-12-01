@@ -115,6 +115,12 @@ export function import_dropped(error: unknown): Promise<boolean> {
 	return (error instanceof Error && dropped.get(error)) || Promise.resolve(false);
 }
 
+/** Whether {@link import_dropped} knows how `error`'s download went: a fresh-URL retry of a loader
+ *  that knows its file. A loader with no file (a module sharing its chunk) gives none. */
+export function import_known(error: unknown): boolean {
+	return error instanceof Error && dropped.has(error);
+}
+
 /** A failed dynamic import's message: Chromium "Failed to fetch dynamically imported module: <url>",
  *  Firefox "error loading dynamically imported module: <url>". */
 const FAILED_IMPORT_RE = /dynamically imported module:?\s+\S/i;

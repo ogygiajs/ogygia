@@ -240,7 +240,7 @@ function absorb_page_facts_now(): void {
 		).then(
 			() => {
 				loaded_core?.seed_page_once();
-				if (HAS & F_WIRE_CLASSES) wire_classes.say_page_values(runtime_session.visit);
+				if (HAS & F_WIRE_CLASSES) wire_classes.page_applied(runtime_session.visit);
 			},
 			() => {}
 		);

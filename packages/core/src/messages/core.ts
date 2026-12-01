@@ -398,7 +398,13 @@ export const ERRORS = {
 		`
 	},
 	transportable_class_missing: {
-		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'failed' }): string => {
+		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'failed' | 'unknown' }): string => {
+			if (a.failure === 'unknown')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": it did not load on any
+					try. This page's seed and provided contexts read their values as missing; the next
+					page that holds them tries it again, as a reload does.
+				`;
 			if (a.failure === 'dropped')
 				return prose`
 					cannot revive the transportable classes of module "${a.tag}": it got no response on
