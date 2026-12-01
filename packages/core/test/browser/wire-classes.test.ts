@@ -60,7 +60,7 @@ const answered = (path: string) =>
 		'/no-such-class-2289.js',
 		import.meta.url
 	] as const;
-for (const path of ['app/h', 'app/v', 'app/w', 'app/bb', 'app/cc'])
+for (const path of ['app/h', 'app/v', 'app/w', 'app/bb', 'app/cc', 'app/dd'])
 	wire_loaders[path] = answered(path);
 
 /** A class module that shares its chunk: its loader knows no file, and its import fails. */
@@ -79,7 +79,7 @@ for (const path of ['app/aa', 'app/hh']) wire_loaders[path] = shares_chunk(path)
 
 const { given_up_failure, page_applied, page_classes_for, page_values_ready, wire_classes_for } =
 	await import('../../src/runtime/wire-classes.ts');
-const { class_download_failure, class_given_up, give_up_class } =
+const { class_download_failure, class_given_up, give_up_class, note_class_download } =
 	await import('../../src/class-downloads.ts');
 const { runtime_session } = await import('../../src/runtime/session.ts');
 
@@ -628,6 +628,21 @@ test('a soft refresh and the page do not download one class at once: the second 
 		await Promise.all([page, refresh]);
 	} finally {
 		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
+});
+
+test('a give-up the page owes but has not said yet is not said once a load mended the module (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		seed('[{"x":["app/dd#1"]}]');
+		const visit = on_screen();
+		await page_classes_for(document, visit, 'facts');
+		expect(said, 'owed, not said yet').not.toHaveBeenCalled();
+		note_class_download('app/dd', undefined);
+		page_applied(visit);
+		expect(said, 'the module loaded since: nothing to say').not.toHaveBeenCalled();
+	} finally {
 		said.mockRestore();
 	}
 });

@@ -395,7 +395,6 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		);
 		return seen;
 	};
-	/** Answers every load of the class's module with the server's own 404. */
 	/** Answers every load of the class's module with the server's own 404; counts the loads. */
 	const answer_404 = async (page: Page) => {
 		const asked = { n: 0 };
