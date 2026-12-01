@@ -91,6 +91,7 @@ export class SearchClient {
 		this.#limit = opts.limit ?? 10;
 		this.#url = opts.endpoint ?? `${base}/search.json`;
 
+		// oxlint-disable-next-line ogygia/stale-whole -- a race: the one wait that settles first is the answer, checked for STALE below
 		this.ready = Promise.race([this.#state.wait('ready'), this.#state.wait('failed')]).then((s) => {
 			if (s === STALE || s.kind !== 'ready') throw this.#error();
 		});

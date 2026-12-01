@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { highlight } from '../src/markdown/shiki.ts';
 import { warm_shiki } from './_shiki-warm.ts';
 
@@ -99,16 +100,19 @@ describe('built-in themes keep their text pairs at AA (#2327)', () => {
 
 describe('the default code themes on the built-in code surfaces (#2328)', () => {
 	it('every token color reaches 4.5:1 on each theme’s code background', async () => {
-		const sample = [
-			'// a comment',
-			'import { a } from "b";',
-			'export const n: number = 1 + 2;',
-			'function f<T>(x: T): T { return x; }',
-			'class C extends D { #p = true; get v() { return this.#p; } }',
-			'const re = /a+b/g; const t = `x${n}y`; let u = undefined ?? null;'
-		].join('\n');
-		const markup =
-			'<!-- note -->\n<div class="a" hidden>{x}</div>\n<style>p { color: red; }</style>';
+		const sample = dedent`
+			// a comment
+			import { a } from "b";
+			export const n: number = 1 + 2;
+			function f<T>(x: T): T { return x; }
+			class C extends D { #p = true; get v() { return this.#p; } }
+			const re = /a+b/g; const t = \`x\${n}y\`; let u = undefined ?? null;
+		`;
+		const markup = dedent`
+			<!-- note -->
+			<div class="a" hidden>{x}</div>
+			<style>p { color: red; }</style>
+		`;
 		const html = (await highlight(sample, 'ts', {})) + (await highlight(markup, 'svelte', {}));
 		const pairs = [...html.matchAll(/light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/gi)].map(
 			([, light, dark]) => ({ light: light.toLowerCase(), dark: dark.toLowerCase() })
