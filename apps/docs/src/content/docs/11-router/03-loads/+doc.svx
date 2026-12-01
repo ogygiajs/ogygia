@@ -1,0 +1,188 @@
+---
+title: Load page data
+summary: A load is a function of the request that returns a page's data. The loads of a page and its layouts run at the same time and merge outermost first, a shared load() runs once per request however often it's awaited, and a table-wide load guards every route.
+related:
+  - router/pages
+  - router/context
+  - router/errors
+---
+
+A load returns the data a page renders. It's a function of `c`, the [request context](/docs/router/context), and it can be async. You give one to a page, to a layout, or to the whole table. Each request runs every load on the page's branch, and the page gets their merged `data`.
+
+```ts title=src/lib/router.ts
+import { routes, page, error } from '@ogygia/router';
+import Post from '$lib/views/Post.svelte';
+import { posts } from '$lib/server/posts';
+
+export const router = routes({
+  '/posts/[slug]': page(Post, {
+    +++load: async (c) => {+++
+      const post = await posts.get(c.params.slug);
+      if (!post) error(404, 'No such post');
+      return { post, related: await posts.related(post.id) };
+    }
+  })
+});
+
+export type App = typeof router.$infer;
+```
+
+Written in the table, a load needs no type annotation: the route's key types `c.params`, and what it returns becomes the page's `data` type in [`App`](/docs/router/types#app). A load runs on the server only, so it can read a database or a secret.
+
+## Write a load outside the table {#outside}
+
+To keep a long load in its own file, check it with `satisfies Load<'/pattern'>`. That types `c.params` from the pattern and keeps the load's own return type, which `App` reads.
+
+Don't annotate it as `const postLoad: Load<'/posts/[slug]'>`. The annotation replaces the return type with `unknown`, so the page's `data` becomes `{}`.
+
+```ts title=src/lib/server/post-load.ts
+import { error, type Load } from '@ogygia/router';
+import { posts } from '$lib/server/posts';
+
+export const postLoad = (async (c) => {
+  const post = await posts.get(c.params.slug);
+  if (!post) error(404, 'No such post');
+  return { post };
+}) +++satisfies Load<'/posts/[slug]'>+++;
+```
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Post from '$lib/views/Post.svelte';
+import { postLoad } from '$lib/server/post-load';
+
+export const router = routes({
+  '/posts/[slug]': page(Post, { load: postLoad })
+});
+```
+
+A load checked against one pattern doesn't fit a key with other params: `postLoad` on `/docs/[id]` is a type error. A load built outside a table without a pattern gets loose params (`Record<string, string | undefined>`) and fits any key.
+
+## How the data merges {#cascade}
+
+A page's `data` is the merge of every load on its branch: the [table-wide load](#table-load), then each layout's load from the outermost in, then the page's own. Later loads win on a key they share. A load that returns nothing, or something that isn't an object, adds nothing.
+
+The page component and every layout read that merged object. `page.data` from `$app/state` is the same object, so a component anywhere on the page can read `page.data.user`, where a Kit user would look for it.
+
+```ts title=src/lib/router.ts
+import { routes, page, layout } from '@ogygia/router';
+import Shell from '$lib/views/Shell.svelte';
+import DashShell from '$lib/views/DashShell.svelte';
+import Dashboard from '$lib/views/Dashboard.svelte';
+import { auth } from '$lib/server/auth';
+import { teams } from '$lib/server/teams';
+import { stats } from '$lib/server/stats';
+
+const app = layout('app', Shell, { load: async (c) => ({ user: await auth.user(c.cookies) }) });
+const dash = layout('dash', DashShell, { load: async (c) => ({ team: await teams.of(c.cookies) }) });
+
+export const router = routes(
+  app({
+    ...dash({
+      '/dashboard': page(Dashboard, { load: async () => ({ stats: await stats.today() }) })
+    })
+  })
+);
+// App['/dashboard']['data'] is { user, team, stats }
+```
+
+## Share a load without a waterfall {#share}
+
+The loads on a branch all start at once, as in Kit, so a page with three loads waits for the slowest, not the sum. When one load needs another's result, wrap the shared one in `load()` and await it. A `load()` value runs **once per request**: the layout's own run and every `await` of it share one result. That's Kit's `await parent()`, without waiting on the whole parent.
+
+```ts title=src/lib/router.ts
+import { routes, page, layout, load, redirect } from '@ogygia/router';
+import Shell from '$lib/views/Shell.svelte';
+import AdminShell from '$lib/views/AdminShell.svelte';
+import Users from '$lib/views/Users.svelte';
+import { auth } from '$lib/server/auth';
+
+const session = +++load(async (c) => ({ user: await auth.user(c.cookies) }))+++;
+
+const app = layout('app', Shell, { load: session });
+const admin = layout('admin', AdminShell, {
+  load: async (c) => {
+    const { user } = await session(c); // the same run as the app layout's
+    if (!user?.admin) redirect(303, '/login');
+    return { isAdmin: true };
+  }
+});
+
+export const router = routes(app({ ...admin({ '/admin/users': page(Users) }) }));
+```
+
+A failure is shared too: if `session` throws, every `await session(c)` in that request gets the same error, and the load doesn't run again. A shared load called after its request has ended rejects with the reason the request ended.
+
+`load(fn)` used in a page's `load` slot takes the page's params, like a bare function. Outside a table, `load('/pattern', fn)` types `c.params` from the pattern.
+
+## Guard every route with a table-wide load {#table-load}
+
+`routes(table, { load })` runs one load before every route the table matches, pages and endpoints alike. It's Kit's root `+layout.server.ts` load without a component: the place for a sign-in check when there's no shared layout to hang it on. It runs first, once the route has matched and any [`when()`](/docs/router/routes#when) gate has passed, and the branch's own loads start after it ends. A path the table doesn't match never runs it.
+
+- Throw [`redirect()`](/docs/router/errors) or [`error()`](/docs/router/errors) to turn a request away.
+- Return a `Response` to answer with it; the route never runs.
+- Return data, and it merges into every page's `data`, outermost.
+
+Its data isn't in the `App` type yet: the type of `data` holds only the layouts' and the page's loads. Read it in islands through `page.data`, or repeat it from a layout's load.
+
+```ts title=src/lib/router.ts
+import { routes, page, redirect } from '@ogygia/router';
+import Home from '$lib/views/Home.svelte';
+import Login from '$lib/views/Login.svelte';
+import { auth } from '$lib/server/auth';
+
+export const router = routes(
+  {
+    '/': page(Home),
+    '/login': page(Login)
+  },
+  {
+    +++load: async (c) => {+++
+      if (c.url.pathname === '/login') return;
+      const user = await auth.user(c.cookies);
+      if (!user) redirect(303, `/login?next=${encodeURIComponent(c.url.pathname)}`);
+      c.state.user = user;
+    }
+  }
+);
+```
+
+An endpoint doesn't get the table-wide load's data. Hand it over through `c.state`, the per-request scratch object, as the guard above does with `c.state.user`, or make the guard a shared `load()` and await it in the handler.
+
+## Answer from a load {#response}
+
+A load can return a `Response` instead of data. The response is sent as it is, and nothing renders. Use it for a load that sometimes has to answer with a file or a redirect it builds itself. In `App`, the `Response` arm is dropped from `data`, so the component sees only the data arm.
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Invoice from '$lib/views/Invoice.svelte';
+import { invoices } from '$lib/server/invoices';
+
+export const router = routes({
+  '/invoices/[id]': page(Invoice, {
+    load: async (c) => {
+      const invoice = await invoices.get(c.params.id);
+      if (c.search.format === 'pdf') {
+        return new Response(await invoices.pdf(invoice), {
+          headers: { 'content-type': 'application/pdf' }
+        });
+      }
+      return { invoice };
+    }
+  })
+});
+```
+
+## When loads run {#when-loads-run}
+
+- On every `GET` and `HEAD` of the page.
+- After an action, on a `POST`: the action runs first, then every load, so the page renders with fresh data and the action's `form`.
+- Again for the error page, when one renders: the loads that already ran aren't run twice, and the error page gets the data of those that succeeded. See [Error pages](/docs/router/errors#error-pages).
+
+A load never runs for a `params` or `search` schema miss, which answers before any load starts. The table-wide load runs even then: it runs before the page checks its schemas.
+
+## Refresh the data {#refresh}
+
+There's no `depends()`. On a router page, `invalidate(url)` and `invalidateAll()` from `$app/navigation` both fetch the page again, which runs every load on its branch, and islands that read `page` update. A [remote `form()`](/docs/data-state/remote-functions#forms) does the same after a successful submit. See [Refresh the page's data](/docs/app/spa-router#invalidate).
+
+This needs the SPA router. With `ogygia({ router: false })`, these calls may do nothing ([#2277](https://github.com/ogygiajs/ogygia/issues/2277)).

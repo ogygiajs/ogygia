@@ -69,7 +69,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **PPR** (partial prerendering): a prerendered page whose server islands fill per visitor. See [Partial prerendering](/docs/app/spa-router#ppr).
 - **Postrender** (stored page): a page rendered once on its first request, stored whole, and served as bytes until something clears it. See [Postrender](/docs/postrender/overview).
 - **Rewrite**: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Server transforms](/docs/app/server-transforms).
-- **Streamed page**: a server-router page that yields its parts as they're ready, on one response. See [Streamed pages](/docs/router/guide#streamed-pages-yield-regions).
+- **Streamed page**: a server-router page that yields its parts as they're ready, on one response. See [Stream a page](/docs/router/streaming).
 
 ## Navigation {#navigation}
 
@@ -96,7 +96,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Entry**: one item of a collection, `{ id, data, meta, body }`, where `body` is a held region. See [Content collections](/docs/content/collections).
 - **Blocks**: a CMS page tree rendered through a registry of components. See [Blocks](/docs/content/blocks).
 - **Site**: collections arranged into navigation, search and pages with `site()`. See [Site](/docs/content/sites/site).
-- **Server router**: `@ogygia/router`, pages and endpoints written as one typed table. See [Server router](/docs/router/guide).
+- **Server router**: `@ogygia/router`, pages and endpoints written as one typed table. See [The server router](/docs/router/overview).
 - **Flag**: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Flags & experiments](/docs/flags/guide).
 - **Federation**: another team's app rendered into your pages as signed regions. A **peer** is one of those apps; a **fragment** is a page or widget it serves. See [Fragment federation](/docs/federation/guide).
 - **Dock**: the in-page devtools panel that shows each region, its cost and when it woke. See [The dock](/docs/devtools/dock).

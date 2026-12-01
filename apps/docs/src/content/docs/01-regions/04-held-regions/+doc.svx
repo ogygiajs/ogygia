@@ -154,7 +154,7 @@ With Svelte's async mode on, you can write `of={await search(query)}` inside a `
 
 The runtime still protects you, since a region never paints without its styles; it keeps its previous content, its placeholder or empty space until the sheet is in. Boundaries, `{#await}` and loading flags are still the right tools for your own UI around the region.
 
-How a promise renders depends on where it's rendered. With Svelte's async mode, it's awaited during the server render, so the page arrives with the region in it. On the [server router](/docs/router/overview)'s streamed pages, the placeholder flushes with the document and the region streams in later on the same response. Otherwise, the server renders the placeholder and the browser fills it in after the page loads.
+How a promise renders depends on where it's rendered. With Svelte's async mode, it's awaited during the server render, so the page arrives with the region in it. On a [server router](/docs/router/streaming#late-regions) page, the placeholder flushes with the document and the region streams in later on the same response. Otherwise, the server renders the placeholder and the browser fills it in after the page loads.
 
 ## Set the schedule per value {#schedule}
 

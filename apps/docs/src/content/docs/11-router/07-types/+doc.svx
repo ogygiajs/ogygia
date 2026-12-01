@@ -1,0 +1,160 @@
+---
+title: Typed params, query and App
+summary: The table's $infer type gives every page, layout and endpoint its types, read from the loads, actions, handlers and schemas you wrote, with no codegen. A params or search schema coerces the URL into real types, and Load, Action and Handler type code written outside the table.
+related:
+  - router/routes
+  - router/pages
+  - router/endpoints
+---
+
+Kit generates a `./$types` module per route. The router doesn't generate anything: the table is a value, so TypeScript reads the types straight from it. You export one type from the module that builds the table, and every component indexes it by route.
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Post from '$lib/views/Post.svelte';
+import { posts } from '$lib/server/posts';
+
+export const router = routes({
+  '/posts/[slug]': page(Post, { load: async (c) => ({ post: await posts.get(c.params.slug) }) })
+});
+
+export type App = +++typeof router.$infer+++;
+```
+
+`$infer` exists only as a type. Always write `typeof router.$infer`: reading `router.$infer` as a value throws.
+
+The types come from what you wrote in the table: the patterns, the loads' return types, the actions' return types, the handlers' return types and the schemas. They never come from the components, so there's no cycle between the component that reads `App` and the module that imports the component.
+
+## Read a route's types from App {#app}
+
+`App` has one key per route and one per layout:
+
+| Key                                        | Holds                                                            |
+| ------------------------------------------ | ---------------------------------------------------------------- |
+| A page's pattern, `'/posts/[slug]'`        | `{ data, form, params, search }`                                 |
+| A layout's name in parentheses, `'(app)'`  | `{ data, children }`                                             |
+| An endpoint's pattern, `'/api/posts/[id]'` | One key per verb, in lowercase, each `{ out, in }`, and `params` |
+
+- A page's `data` is what every load on its branch returns, merged: each layout's around it, then its own. A load that may return a `Response` adds only its other arm.
+- `form` is the union of what its actions return, each `fail()` unwrapped to its data, plus `null`. See [Type the form prop](/docs/router/forms#types).
+- `params` is read from the pattern, or is the `params` schema's output.
+- `search` is the `search` schema's output, or `{}` with no schema.
+- A layout's `data` is what its load and every layout around it return.
+- An endpoint verb's `out` is the handler's plain return value, `unknown` when it returns a `Response`. `in` is the body schema's output, `undefined` with none. The [typed client](/docs/router/endpoints#client) reads both.
+
+Path keys always start with `/` and layout keys with `(`, so the two never collide.
+
+```svelte title=src/lib/views/Post.svelte
+<script lang="ts">
+  import type { App } from '$lib/router';
+
+  let { data, params }: App['/posts/[slug]'] = $props();
+</script>
+
+<h1>{data.post?.title ?? params.slug}</h1>
+```
+
+Declaring the props as `App['/posts/[slug]']` is the check. If the load stops returning `post`, the component no longer type-checks, the same flow as Kit's `PageProps`.
+
+### Params from a pattern {#pattern-params}
+
+Every kind of segment gives its param a type:
+
+| Pattern             | `params`            |
+| ------------------- | ------------------- |
+| `/about`            | `{}`                |
+| `/docs/[slug]`      | `{ slug: string }`  |
+| `/[[lang]]/docs`    | `{ lang?: string }` |
+| `/files/[...path]`  | `{ path: string }`  |
+| `/report/[id].json` | `{ id: string }`    |
+
+The params are strict: inside the table, reading `c.params.slug` on a route that has no `slug` is a type error, in a load, an action or a handler. `Params<'/docs/[slug]'>` gives the same type anywhere.
+
+## Coerce path params with a schema {#params}
+
+Path params are strings. A page's `params` option takes a [Standard Schema](https://standardschema.dev) (Valibot, Zod, ArkType, and others) that turns them into what you need. It runs before the action and the branch's loads (only the [table-wide load](/docs/router/loads#table-load) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the `params` prop.
+
+A path whose params fail the schema answers a plain-text `404 Not found`: a post id that isn't a number names no post. No error page renders, and none of the branch's loads run. It's also how to do what Kit's param matchers do.
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import * as v from 'valibot';
+import Post from '$lib/views/Post.svelte';
+import { posts } from '$lib/server/posts';
+
+export const router = routes({
+  '/posts/[id]': page(Post, {
+    +++params: v.object({ id: v.pipe(v.string(), v.toNumber(), v.integer()) }),+++
+    load: async (c) => ({ post: await posts.byId(c.params.id) }) // c.params.id: number
+  })
+});
+
+export type App = typeof router.$infer; // App['/posts/[id]']['params'] is { id: number }
+```
+
+## Type the query string {#search}
+
+Without a schema, `c.search` is an object of strings, one per query key. A key that appears twice keeps its first value; read `c.url.searchParams.getAll(key)` for every value.
+
+A page's `search` option takes a Standard Schema for the query. Its output types `c.search` in the page's load and actions, and `search` in `App`. Every value arrives as a string, so a number needs a conversion in the schema. A schema default fills a key that's missing.
+
+A query that fails the schema answers `400` with `{ "error": "Invalid query", "issues": [{ "message", "path" }] }`, before any page load runs.
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import * as v from 'valibot';
+import Archive from '$lib/views/Archive.svelte';
+import { posts } from '$lib/server/posts';
+
+export const router = routes({
+  '/archive': page(Archive, {
+    +++search: v.object({+++
+      +++page: v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1)), '1'),+++
+      +++tag: v.optional(v.string())+++
+    +++}),+++
+    load: async (c) => ({
+      list: await posts.page(c.search.page, c.search.tag), // page: number, tag: string | undefined
+      page: c.search.page
+    })
+  })
+});
+```
+
+The page component isn't given a `search` prop, though `App['/archive']` has a `search` field. Return what the component needs from the load, as `page` above.
+
+Endpoints have no `search` schema. Their body has one: see [Validate a request body](/docs/router/endpoints#body).
+
+## Type code written outside the table {#helpers}
+
+Inside the table, the key types everything. Code in another file needs a pattern to type its `c`. Check it with `satisfies`, which types `c` and keeps the function's own return type, the part `App` reads:
+
+| Helper                       | Types                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| `Load<'/pattern'>`           | A load. See [Write a load outside the table](/docs/router/loads#outside). |
+| `Action<'/pattern'>`         | A form action.                                                            |
+| `Handler<'/pattern', Input>` | An endpoint handler, with `c.input` typed as `Input`.                     |
+
+Don't annotate with these (`const l: Load<'/p'> = …`): an annotation sets the return type to `unknown`, so `data`, `form` or the endpoint's `out` loses its type.
+
+The other exported types:
+
+- `Ctx<Params, Search, Input>` is the type of `c`.
+- `Params<'/pattern'>` is a pattern's params. `HrefParams<'/pattern'>` is what [`href()`](/docs/router/routes#href) takes for it, strings or numbers.
+- `InferOutput<Schema>` is a Standard Schema's output type, and `StandardSchemaV1` the schema type itself.
+- `InferMap<Table>` is what `$infer` is, for a table type you hold.
+- `Router`, `RoutesOptions`, `PageServer`, `PageDef`, `LayoutDef`, `LoadDef`, `ActionDef`, `Endpoint`, `VerbEntry` and `RouteTable` describe the values `routes()`, `page()`, `layout()`, `load()`, `action()` and the verb wrappers return.
+
+```ts title=src/lib/links.ts
+import type { Params } from '@ogygia/router';
+
+export function postUrl(p: Params<'/posts/[slug]'>): string {
+  return `/posts/${encodeURIComponent(p.slug)}`;
+}
+```
+
+## Where inference stops {#limits}
+
+- **The table-wide load.** What `routes(table, { load })` returns merges into every page's `data` at run time, but it isn't in `App`. Return those keys from a layout's load too if components need them typed.
+- **Islands reading `page`.** `page.data` from `$app/state` is typed by Kit's global `App.PageData`, not by the table. Declare the keys there, or pass values in as props.
+- **`form` before a post.** `App['/path']['form']` includes `null`; on a `GET` the prop is actually `undefined`. Read it with `form?.x`, which handles both.
+- **`c.href()`** takes any string pattern. Use `router.href()` for a checked one.

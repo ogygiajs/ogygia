@@ -70,7 +70,7 @@ export const config = { postrender: false };
 
 ### Programmatic routes
 
-A table from the [server router](/docs/router/guide) takes the same `config` in its own syntax and merges it the same way: first the table, then each layout, then the page.
+A table from the [server router](/docs/router/pages#config) takes the same `config` in its own syntax and merges it the same way: first the table, then each layout, then the page.
 
 ```ts title=src/hooks.server.ts
 const marketing = layout('marketing', Shell, { config: { postrender: true } });

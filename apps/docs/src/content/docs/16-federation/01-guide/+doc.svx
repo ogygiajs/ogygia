@@ -2,7 +2,7 @@
 title: Fragment federation
 summary: Microfrontends over the wire. Independent SvelteKit + ogygia apps combine into one page. Each app declares one identity with `federate()`, a peer's routes and widgets are region values you render with `<Region>`, and a whole app can mount under shell chrome. Hops are Ed25519-signed, identity and experiments carry across them, and a publish or deploy on one team clears every stored page that baked its fragments.
 related:
-  - router/guide
+  - router/overview
   - flags/guide
   - postrender/guide
   - reference/packaging
@@ -22,7 +22,7 @@ Module federation shares **JavaScript modules** between builds at runtime, which
 
 ## Installing
 
-Federation is its own package, built on the [server router](/docs/router/guide). Install it in every app that federates, shells and MFEs alike, and list its plugin beside `ogygia()`:
+Federation is its own package, built on the [server router](/docs/router/overview). Install it in every app that federates, shells and MFEs alike, and list its plugin beside `ogygia()`:
 
 ```bash
 pnpm add @ogygia/federation @ogygia/router
@@ -162,7 +162,7 @@ export const shell_router = routes({
 
 For a static region, `claims` in the dials are the visitor claims signed into that one hop, and without them the hop carries no visitor. A deferred region ignores `claims` and always derives them from `federate({ visitor })` at hole time. The fragment's CSS travels with it and is hoisted to `<head>`, and the islands inside wake by themselves once the HTML lands.
 
-**Static regions are baked, and deferred ones stay live.** A `static` remote region is one buffered, signed hop folded into the shell's own server render. It amounts to a bare `await` on the region value, so it is stitched in during SSR with no client fetch for the pixels. A `deferred` remote region is a hole, typically below the fold, and the browser fetches it from **the shell**, never from an MFE origin, so there is one cookie domain and no internal host is exposed. Inside a [streamed page](/docs/router/guide), a deferred region arrives down the stream as a late region.
+**Static regions are baked, and deferred ones stay live.** A `static` remote region is one buffered, signed hop folded into the shell's own server render. It amounts to a bare `await` on the region value, so it is stitched in during SSR with no client fetch for the pixels. A `deferred` remote region is a hole, typically below the fold, and the browser fetches it from **the shell**, never from an MFE origin, so there is one cookie domain and no internal host is exposed. Inside a [streamed page](/docs/router/streaming), a deferred region arrives down the stream as a late region.
 
 **There is no allowlist and no open proxy.** A deferred region's hole URL is a **capability signed by the shell** at render time. It names the peer, the route or widget and the props, and the browser can choose none of them. Since no endpoint turns browser input into a signed call, there is nothing to allowlist. Widgets should still authorize what they return against `user` (the signed claims) and never against a prop, because props are chosen by the caller and claims are not.
 

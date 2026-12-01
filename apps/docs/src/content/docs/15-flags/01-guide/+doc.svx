@@ -2,7 +2,7 @@
 title: Flags & experiments
 summary: Kill switches, rollouts, targeting and A/B tests share one primitive, flag(). Flags are decided per visitor on the server during SSR, so the decision costs no JavaScript, OpenFeature connects through one decide() call, and csr=false pages can run A/B tests at no extra cost.
 related:
-  - router/guide
+  - router/context
   - federation/guide
   - regions/timing-nesting
 ---
@@ -110,7 +110,7 @@ export const app = routes(table, {
 });
 ```
 
-That becomes [`c.visitor`](/docs/router/guide) everywhere. Flags stick to `c.visitor.sub`, or to `c.visitor.vid` for a logged-out visitor, and the same identity is what [mounts sign onward](/docs/federation/guide) to other teams. Outside the router, or for anonymous traffic, the fallback is an `og-vid` cookie (read as `{ vid, anonymous: true }`), and after that the visitor is anonymous. **Anonymous visitors always see the control**, so a split never changes for a visitor you can't recognize. Without the router, you provide the identity yourself, as described in [Plain SvelteKit](#plain-sveltekit).
+That becomes [`c.visitor`](/docs/router/context#visitor) everywhere. Flags stick to `c.visitor.sub`, or to `c.visitor.vid` for a logged-out visitor, and the same identity is what [mounts sign onward](/docs/federation/guide) to other teams. Outside the router, or for anonymous traffic, the fallback is an `og-vid` cookie (read as `{ vid, anonymous: true }`), and after that the visitor is anonymous. **Anonymous visitors always see the control**, so a split never changes for a visitor you can't recognize. Without the router, you provide the identity yourself, as described in [Plain SvelteKit](#plain-sveltekit).
 
 For sticky rollouts on **logged-out traffic**, create the cookie:
 
