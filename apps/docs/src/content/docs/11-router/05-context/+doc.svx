@@ -3,7 +3,7 @@ title: Request context
 summary: Every load, action, handler and gate gets c, the router's view of the request. It holds the typed params and query, Kit's request event, response helpers, a per-request scratch object and c.visitor, the one identity flags and federation read.
 related:
   - router/loads
-  - flags/guide
+  - flags/visitor
   - federation/guide
 ---
 
@@ -95,7 +95,7 @@ export const router = routes({
 
 ## c.visitor {#visitor}
 
-You say once, on the table, how to work out who a request is from, and every part of the app reads `c.visitor`. [Flags](/docs/flags/guide) stick to it, [federation mounts](/docs/federation/guide) sign it onward to other teams, and loads can personalize with it.
+You say once, on the table, how to work out who a request is from, and every part of the app reads `c.visitor`. [Flags](/docs/flags/visitor) stick to it, [federation mounts](/docs/federation/guide) sign it onward to other teams, and loads can personalize with it.
 
 `routes(table, { visitor })` takes a function of `c` that returns the visitor: an object with `sub`, the signed-in user's id, and any other claims you want to carry, like roles. Return `undefined` for nobody.
 
@@ -148,7 +148,7 @@ export const router = routes(
 
 ## Feature flags {#flags}
 
-A flag a page reads is decided on that request and carried into every federation hop it makes. A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [One world across teams](/docs/flags/guide#one-world-across-teams).
+A flag a page reads is decided on that request and carried into every federation hop it makes. A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [Shell flags](/docs/flags/routing#shell-flags).
 
 ```ts title=src/lib/router.ts
 import { routes } from '@ogygia/router';

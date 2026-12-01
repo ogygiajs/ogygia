@@ -1,0 +1,64 @@
+---
+title: Caching
+summary: A page that reads a flag belongs to one visitor, so postrender never stores it and a cached server island never shares it across variants. Prerendered pages and CDN caches need a plan of their own.
+related:
+  - postrender/what-gets-stored
+  - regions/server-islands
+  - flags/reading
+---
+
+A flag decides per visitor, so any page that reads one is that visitor's page. Caching it once and serving it to everyone would give every visitor the first visitor's variant. ogygia's own caches know this: every flag read marks the render as per-visitor, and they skip or key what they keep. Caches outside ogygia, such as a CDN or a prerendered file, don't, and need you to choose.
+
+```ts title=src/routes/pricing/+page.server.ts
+import { hero } from '$lib/flags';
+import type { PageServerLoad } from './$types';
+
+// this read keeps /pricing out of postrender's store: refusal `flag:hero`
+export const load: PageServerLoad = (event) => ({ variant: hero(event) });
+```
+
+## Postrender
+
+[Postrender](/docs/postrender/overview) stores a page on its first request when its render read nothing personal. A flag read counts as personal, as `flag:<name>` in its [list of reads](/docs/postrender/what-gets-stored#reads), so a page under an A/B test is rendered per request and never stored with one visitor's variant. On the dev server, the refusal is printed once per path ([`postrender_stays_per_request`](/e/postrender_stays_per_request)).
+
+This needs the [`flags()` plugin](/docs/flags/overview#install): without it, nothing reports the read, and a stored page could keep the variant of whoever asked first. The server says [`flags_plugin_not_running`](/e/flags_plugin_not_running) when that happens.
+
+Running a [source](/docs/flags/sources) doesn't count as a read. The source runs on every request and may read the `og-vid` cookie, but only a flag read marks the page, so a page that reads no flag still stores.
+
+To keep a page stored and still run an experiment on part of it, move the part that reads the flag into a [server island](/docs/regions/server-islands). The stored shell is the same for everyone, and the island renders per visitor in its own request, reading the flag through [`requestEvent()`](/docs/flags/reading#where-to-read) ([Personal parts](/docs/postrender/personal-parts)). `Offer.svelte` is the component shown there.
+
+```svelte title=src/routes/pricing/+page.svelte
+<script lang="ts">
+  import Offer from '$lib/Offer.svelte' with { render: 'deferred' };
+</script>
+
+<h1>Pricing</h1>
+<Offer />
+```
+
+## Server islands
+
+A [server island](/docs/regions/server-islands) with a `maxAge` keeps its render in a server-side cache, keyed by the island, its props and the visitor's session. When a render reads a flag, it's kept only if that key names the visitor. For a visitor without a session it isn't kept at all, so two visitors in different variants never share a render, and a visitor who asks while another bucket's render is in flight gets their own.
+
+The island's `Cache-Control: private, max-age=…` lets only that visitor's browser keep it, so a browser-cached island stays that visitor's variant until it expires.
+
+## Prerendering
+
+A prerendered page is rendered once, at build time, where there's no visitor, no cookie and no visitor's URL. Every flag read there answers what it answers for nobody: the control of a weighted flag and `off` for a rollout, unless a source decides otherwise. That one render is the page for everyone. Read flags in a server island on such a page, which renders per visitor when the page loads ([Prerendering](/docs/regions/server-islands#prerender)).
+
+## CDN caching
+
+Flags don't set `Cache-Control` or `Vary` on the response. If your app or your host caches a page publicly and the page reads a flag, the CDN keeps one variant and serves it to everyone. For pages that read a flag:
+
+- send `Cache-Control: private` or `no-store`, as below;
+- or cache the shell publicly and read the flag in a server island, as above.
+
+```ts title=src/routes/pricing/+page.server.ts
+import { hero } from '$lib/flags';
+import type { PageServerLoad } from './$types';
+
+export const load: PageServerLoad = (event) => {
+  event.setHeaders({ 'cache-control': 'private, no-store' });
+  return { variant: hero(event) };
+};
+```

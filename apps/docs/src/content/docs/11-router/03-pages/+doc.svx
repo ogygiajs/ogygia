@@ -97,7 +97,7 @@ The first argument of `page()` is usually a component. It can also be:
 
 - **A component imported with `wake`.** The whole page is then one [island](/docs/regions/client-islands), hydrated with its props. Use it for a page that's all interaction, like a board or an editor.
 - **A component imported with `render: 'deferred'`.** The whole page is then a [server island](/docs/regions/server-islands): the document goes out with an empty hole, and the browser fetches the page's HTML, rendered with its props, right after. `page()` has no way to give it a loading placeholder, so the hole stays empty until then. For a loading state, keep the page a plain component and put the deferred island, with its fallback, inside it.
-- **A flag's `pick()`.** `page(hero.pick({ control: Hero, bold: HeroBold }))` renders the variant the visitor is in. See [Flags](/docs/flags/guide).
+- **A flag's `pick()`.** `page(hero.pick({ control: Hero, bold: HeroBold }))` renders the variant the visitor is in. See [Page variants](/docs/flags/routing#page-variants).
 - **An async generator.** The page flushes its first yield at once and swaps in the rest. See [Streaming](/docs/router/streaming).
 
 A route can also be a federation `mount(peer)` in place of `page()`, which renders another team's app inside your layouts: `'/cms/[...rest]': mount(cms)`. See [Fragment federation](/docs/federation/guide).

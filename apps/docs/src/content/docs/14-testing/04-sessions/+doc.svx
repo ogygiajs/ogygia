@@ -1,0 +1,177 @@
+---
+title: Session recording
+summary: ogygia.record(actions) records what your test's clicks and key presses did, from slow interactions and dead clicks to requests, shifts and errors, across page loads, and with server true the server's CPU and outbound calls over the same stretch.
+related:
+  - testing/matchers
+  - devtools/dock/record
+  - devtools/profiler/recording
+---
+
+A page can load fast and still feel slow once someone uses it: a click that takes half a second to answer, a button that does nothing, a list that jumps as results arrive. `ogygia.record(actions)` runs your test's actions while the page records them, the way the dock's [Record tab](/docs/devtools/dock/record) does, and returns a session report with the same findings.
+
+```ts title=tests/filter.spec.ts
+import { test, expect } from './fixtures';
+
+test('filtering answers at once', async ({ page, ogygia }) => {
+  await page.goto('/products');
+
+  const session = await ogygia.record(async () => {
+    await page.getByRole('checkbox', { name: 'In stock' }).check();
+    await page.getByRole('button', { name: 'Apply' }).click();
+  });
+
+  expect(session).toHaveNoFindings({ severity: 'warn' });
+  expect(session).toMeetBudget({ maxInteractionMs: 200, slowInteractions: 0, errors: 0 });
+});
+```
+
+## Recording
+
+`record(actions, options?)` waits for the page to [settle](/docs/testing/page-load#settling), starts a recording in the page, awaits your `actions`, waits 600 ms more so the last paint and late requests land, then stops and returns the report. Options:
+
+- `server: true` also records the server over the same stretch ([Server recording](#server-recording));
+- `blockNavigation: true` keeps the page from leaving ([Blocking navigation](#blocking-navigation)).
+
+Whatever happens, `record()` undoes what it started, in order: the navigation blocker, the page's recording, then the server window and its request tags. If your actions throw, their error is what `record()` throws, after that cleanup, so a failed click reads as a failed click. If an undo fails while your actions didn't, that error is thrown.
+
+## Report
+
+The session report is plain JSON, `kind: 'session'`:
+
+| Field          | What it holds                                                                                                                                                                                            |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `duration_ms`  | How long the recording ran.                                                                                                                                                                              |
+| `counts`       | `interactions`, `slow` (interactions of 100 ms or more), `longtasks`, `longtask_ms`, `requests`, `request_bytes`, `errors`, `shifts` and `cls` (layout moving with no input), `mutations`, `pages`.      |
+| `findings`     | Each with `code`, `severity`, `message`, `fix` and `names`, the islands it points at. The codes are the Record tab's [session findings](/docs/devtools/dock/record#findings), plus `navigation-blocked`. |
+| `interactions` | The twelve slowest, each with `name`, `duration`, `target` and `t`.                                                                                                                                      |
+| `by_element`   | The slowest interaction on each element the session touched, with 0 for a click too quick for the browser to time.                                                                                       |
+| `by_island`    | Each island's part: its clicks, slow interactions, the requests its clicks caused and its DOM changes.                                                                                                   |
+| `requests`     | The twelve slowest `fetch` and XHR requests, with the server's own split when it sent one (`server_ms`, `cpu_ms`, `net_ms`, `up`).                                                                       |
+| `failed`       | Every request that answered 400 or more: `{ url, status, type, t }`.                                                                                                                                     |
+| `cpu`          | The main-thread sampler's summary for the session, or `null`.                                                                                                                                            |
+| `navigations`  | With `blockNavigation`, every document load held back.                                                                                                                                                   |
+| `timeline`     | The Record tab's lanes, as data.                                                                                                                                                                         |
+| `unmeasured`   | What this browser can't measure.                                                                                                                                                                         |
+| `engine`       | The engine that answered.                                                                                                                                                                                |
+| `server`       | With `server: true`, the server's side, or `{ error }`.                                                                                                                                                  |
+
+```ts title=tests/requests.spec.ts
+import { test, expect } from './fixtures';
+
+test('saving makes one request, and it succeeds', async ({ page, ogygia }) => {
+  await page.goto('/settings');
+  const session = await ogygia.record(() => page.getByRole('button', { name: 'Save' }).click());
+
+  expect(session.failed).toEqual([]);
+  expect(session.findings.map((f) => f.code)).not.toContain('repeated-requests');
+});
+```
+
+## Page loads
+
+A recording can span pages. Actions that cause a full page load (`page.goto`, a form post, a plain link) keep recording on the next page, and the report covers all of them (`counts.pages`). An in-app navigation by the [SPA router](/docs/app/spa-router) stays one page, and the first page's islands keep their names in the findings.
+
+If the actions leave for a document with no testing API (another site, `about:blank`, an app without `testing()`), the recording is lost. `record()` then throws "the recording was lost: the page went to another document while it ran", naming where the page is now, with your actions' own error as its `cause` when they failed too.
+
+```ts title=tests/checkout-flow.spec.ts
+import { test, expect } from './fixtures';
+
+test('the checkout flow, across its pages', async ({ page, ogygia }) => {
+  await page.goto('/cart');
+  const session = await ogygia.record(async () => {
+    await page.getByRole('link', { name: 'Checkout' }).click();
+    await page.waitForURL('**/checkout');
+    await ogygia.settled();
+    await page.getByRole('button', { name: 'Pay' }).click();
+  });
+  expect(session.counts.pages).toBe(2);
+  expect(session).toMeetBudget({ errors: 0 });
+});
+```
+
+## Blocking navigation
+
+To keep the page where it is instead, record with `blockNavigation: true`. Every document load in the page's main frame that the actions cause (a reload in a handler, a stray link) is answered with `204`, so the browser stays put, and each one is listed in `navigations`:
+
+- `url`: where it tried to go;
+- `t`: when, in ms on the page's clock;
+- `after`: what started it, as seen when it began: the link or form, or the input being handled at the time (a reload inside a click handler names that button);
+- `island`: the island that input landed in, if any;
+- `approx`: `true` when the browser couldn't tell (it has no Navigation API, or the site runs an engine before version 2), in which case `after` is only the last input before the load.
+
+`navigations` is the list to count and compare. Each entry is also a `navigation-blocked` finding (a warning, so `toHaveNoFindings({ severity: 'warn' })` fails on it), which [`compare`](/docs/testing/ci) leaves out because it counts `navigations` instead.
+
+Blocking needs a driver that can hold loads back: the fixture's has one. With a driver that doesn't, `record(…, { blockNavigation: true })` throws. A load that starts after your actions end isn't held, so when a click triggers one late, wait for its request inside the actions.
+
+```ts title=tests/login.spec.ts
+import { test, expect } from './fixtures';
+
+test('the login button never reloads the page', async ({ page, ogygia }) => {
+  await page.goto('/');
+  const session = await ogygia.record(
+    async () => {
+      await page.getByRole('button', { name: 'Log in' }).click();
+      await page.waitForTimeout(300);
+    },
+    { +++blockNavigation: true+++ }
+  );
+  expect(session.navigations).toEqual([]);
+});
+```
+
+## Server recording
+
+`record(actions, { server: true })` also records the server while your actions run: the profiler's CPU across every request they made, their outbound calls, and the requests themselves. It needs `devtools({ profiler: true })` in the app, and on a build the `profilerKey`. The result lands on the session as `server`: the profiler's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with a `window`, `{ ms, requests, instances }`, where each request has `method`, `path`, `route`, `ms`, `status` and, from a shared store, `cpu_ms`, `net_ms` and `instance`.
+
+The session's `server-time` finding then splits each slow request into CPU, the wait on outbound calls (naming the slowest) and the network, and `serverBusyMs` holds the server's busy CPU to a budget.
+
+```ts title=tests/checkout-server.spec.ts
+import { test, expect } from './fixtures';
+
+test('buying keeps the server quick', async ({ page, ogygia }) => {
+  await page.goto('/cart');
+  const session = await ogygia.record(
+    async () => {
+      const answered = page.waitForResponse((r) => r.url().includes('/cart/checkout'));
+      await page.getByRole('button', { name: 'Buy' }).click();
+      await answered;
+    },
+    { +++server: true+++ }
+  );
+
+  expect(session.server?.error).toBeUndefined();
+  expect(session.server?.window?.requests.map((r) => r.path)).toContain('/cart/checkout');
+  expect(session).toMeetBudget({ serverBusyMs: 300 });
+});
+```
+
+Under the hood this is a profiler [recording window](/docs/devtools/profiler/recording#windows): `POST /__profiler/window/start` opens it and `POST /__profiler/window/stop` answers with the report. Only one window runs at a time. When another holds the recorder (`409`), `record()` tries again every 2 seconds, about a minute in all. A window stops itself after 60 seconds, so keep a server recording's actions shorter than that. End the actions on the response you care about, not a fixed wait, or a slow server answers after the window closed.
+
+A window that can't run never costs you the session: `session.server` is then `{ error }` with the profiler's status and message, and the rest of the report is whole.
+
+### Serverless hosts
+
+On a serverless deployment, the start, the session's requests and the stop can each land on a different instance. Give the profiler a [shared store](/docs/devtools/profiler/storage#shared-report-storage) and it works anyway:
+
+- the start answers with a signed window id, and the driver adds it as `x-og-window` to every request the page makes to its own origin until the stop;
+- every instance writes such a request, with its own `cpu_ms`, to the store before it answers;
+- the stop, on any instance, gathers them, and `window.instances` says how many instances served the session;
+- the CPU profile comes from the instance that started the window, since sampling is per process, so a stop that lands elsewhere returns the requests without it.
+
+The header goes only to the page's own origin: on another site's request it would force a CORS preflight. A custom driver tags requests through its [`tagRequests`](/docs/testing/runners#driver).
+
+## Budget lines
+
+`toMeetBudget()` reads these lines from a session report:
+
+| Line               | Passes when                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `maxInteractionMs` | The slowest interaction took at most this many ms (0 with no interactions).                                                        |
+| `slowInteractions` | At most this many interactions took 100 ms or more (`counts.slow`).                                                                |
+| `errors`           | At most this many uncaught errors, unhandled rejections and `console.error` calls.                                                 |
+| `cls`              | The layout shifts with no input add up to at most this value (`counts.cls`; from engine version 2).                                |
+| `longTaskMs`       | The session's long tasks add up to at most this many ms.                                                                           |
+| `failedRequests`   | At most this many of `requests`, the twelve slowest `fetch` and XHR calls, answered 400 or more. Check `failed` for every failure. |
+| `serverBusyMs`     | With `server: true`, the server's busy CPU over the session was at most this many ms.                                              |
+
+To hold every failed request of any kind to zero, assert on `failed` as in the [Report](#report) example.

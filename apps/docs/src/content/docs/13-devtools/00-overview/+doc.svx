@@ -89,7 +89,7 @@ Then open `/__profiler` in another tab, and profile the same page by its path to
 
 ## Integrations {#with-others}
 
-**[@ogygia/testing](/docs/testing/overview)** turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use [the fixture it defines in `tests/fixtures.ts`](/docs/testing/guide#with-playwright):
+**[@ogygia/testing](/docs/testing/overview)** turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use [the fixture it defines in `tests/fixtures.ts`](/docs/testing/setup#playwright-fixture):
 
 ```ts title=tests/home.spec.ts
 import { test, expect } from './fixtures';

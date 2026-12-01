@@ -3,7 +3,7 @@ title: Fragment federation
 summary: Microfrontends over the wire. Independent SvelteKit + ogygia apps combine into one page. Each app declares one identity with `federate()`, a peer's routes and widgets are region values you render with `<Region>`, and a whole app can mount under shell chrome. Hops are Ed25519-signed, identity and experiments carry across them, and a publish or deploy on one team clears every stored page that baked its fragments.
 related:
   - router/overview
-  - flags/guide
+  - flags/routing
   - postrender/overview
   - reference/packaging
 ---
@@ -186,7 +186,7 @@ import { cms } from '$lib/federation.server';
 
 A GET loads the document, and the MFE's redirects are re-thrown as shell redirects. POSTs forward the form body and follow the MFE's post-redirect-get redirect. Two more channels ride along with the document besides the body. The first is the **status**: the MFE's own 404 or 500 page renders under shell chrome, and the shell _answers with that status_, because a 200 around an error page poisons caches and search results. The second is the **head**: the MFE page's SEO and social meta (`description`, `og:*`, canonical) join the shell's head, while `charset`, `viewport` and `http-equiv` stay the shell's own. A dead or slow MFE renders the shell's error boundary card, so another team can never block the shell's page.
 
-**Canary and blue-green deploys** use a per-request resolver in place of a fixed peer. This is [A/B testing](/docs/flags/guide) applied to infrastructure, with the same `pick` verb that chooses components:
+**Canary and blue-green deploys** use a per-request resolver in place of a fixed peer. This is [A/B testing](/docs/flags/experiments) applied to infrastructure, with the same `pick` verb that chooses components:
 
 ```ts
 const v2 = flag('cms-v2', 10);
@@ -318,7 +318,7 @@ Beyond authenticity, the signature gives you three properties:
 - **Replay rejection.** A byte-identical redelivery of a captured signed hop is refused within its freshness window (±120 s, adjustable with `skewMs`), so a mutating POST cannot be replayed. This protection is per process, and audience binding is the guarantee that holds across instances.
 - **Failing closed.** Exposing a table or widgets with no peer keys warns loudly and needs `open: true` to acknowledge an intentionally open endpoint (behind mTLS or a mesh), so it never serves unauthenticated requests silently.
 
-**Visitor identity rides inside the signature**, on the visitor's behalf. Each hop signs its visitor claims into the payload (a mount's include the request's [experiment buckets](/docs/flags/guide); the table under [One identity per app](#one-identity-per-app-federate) lists where each kind of hop gets them), so claims never pass through the browser. On the MFE, verified claims surface as `user(c)`. They are attached in-process through a `Symbol`, and since an HTTP caller cannot set a JavaScript symbol, the MFE's public front door can never smuggle identity in through a header. Forging identity would require forging the signature. Teams can chain: an MFE that stitches in a third team signs again with its **own** key and forwards the same claims, and the third team's key list trusts both callers.
+**Visitor identity rides inside the signature**, on the visitor's behalf. Each hop signs its visitor claims into the payload (a mount's include the request's [experiment buckets](/docs/flags/routing#federation); the table under [One identity per app](#one-identity-per-app-federate) lists where each kind of hop gets them), so claims never pass through the browser. On the MFE, verified claims surface as `user(c)`. They are attached in-process through a `Symbol`, and since an HTTP caller cannot set a JavaScript symbol, the MFE's public front door can never smuggle identity in through a header. Forging identity would require forging the signature. Teams can chain: an MFE that stitches in a third team signs again with its **own** key and forwards the same claims, and the third team's key list trusts both callers.
 
 Claims are **signed, not encrypted**, which gives you integrity but not confidentiality. Run the hops over TLS so that visitor ids and roles cannot be read on the wire.
 

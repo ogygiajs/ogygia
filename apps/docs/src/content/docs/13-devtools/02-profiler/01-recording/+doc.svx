@@ -71,7 +71,7 @@ Only one recording runs at a time. When another one holds the recorder, the requ
 
 ## Recording windows {#windows}
 
-A window records every request between a start and a stop: the CPU across all of them, their outbound calls, and the requests themselves. It's what the dock's [Record tab](/docs/devtools/dock/record) and [`@ogygia/testing`](/docs/testing/guide#the-server-over-the-same-actions) use to put a server side on a session of clicks.
+A window records every request between a start and a stop: the CPU across all of them, their outbound calls, and the requests themselves. It's what the dock's [Record tab](/docs/devtools/dock/record) and [`@ogygia/testing`](/docs/testing/sessions#server-recording) use to put a server side on a session of clicks.
 
 `POST /__profiler/window/start` answers `{ ok, id, header, shared, max_ms }`. Drive the app, then `POST /__profiler/window/stop` answers the window's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with a `window` field: how long it ran, every request it saw, and how many instances served them. The first finding, `window-requests`, names the slowest requests and splits each into CPU and waiting.
 

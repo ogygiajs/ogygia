@@ -71,7 +71,7 @@ JS at start carries the most weight either way. A visit runs on your own machine
 
 With a browser visit, JS at start also counts scripts the HTML never names but the browser ran before the load event: scripts loaded by other scripts (a tag manager's tags, a library from a CDN fetching its parts), and islands that wake when visible and were on your first screen. An island you scrolled to later doesn't count.
 
-The dashboard's **Pages over time** draws each page's score beside its render. The JSON carries the score as `score` and the weighed files as `assets` (the totals, the 40 largest files, and what couldn't be weighed). [`@ogygia/testing`](/docs/testing/guide#the-matchers)'s `toMeetBudget({ score })` fails a test below a score.
+The dashboard's **Pages over time** draws each page's score beside its render. The JSON carries the score as `score` and the weighed files as `assets` (the totals, the 40 largest files, and what couldn't be weighed). [`@ogygia/testing`](/docs/testing/profiles#budget-lines)'s `toMeetBudget({ score })` fails a test below a score.
 
 ## Findings {#findings-that-name-the-fix}
 

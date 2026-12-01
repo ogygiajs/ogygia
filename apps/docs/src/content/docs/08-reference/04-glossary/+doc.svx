@@ -97,7 +97,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Blocks**: a CMS page tree rendered through a registry of components. See [Blocks](/docs/content/blocks).
 - **Site**: collections arranged into navigation, search and pages with `site()`. See [Site](/docs/content/sites/site).
 - **Server router**: `@ogygia/router`, pages and endpoints written as one typed table. See [Server router](/docs/router/overview).
-- **Flag**: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Flags & experiments](/docs/flags/guide).
+- **Flag**: a kill switch, rollout or A/B test, declared with `flag()` and decided on the server. See [Feature flags](/docs/flags/overview).
 - **Federation**: another team's app rendered into your pages as signed regions. A **peer** is one of those apps; a **fragment** is a page or widget it serves. See [Fragment federation](/docs/federation/guide).
 - **Dock**: the in-page devtools panel that shows each region, its cost and when it woke. See [Dock](/docs/devtools/dock/overview).
 - **Profiler**: the server-render profiler at `/__profiler`. See [SSR profiler](/docs/devtools/profiler/overview).

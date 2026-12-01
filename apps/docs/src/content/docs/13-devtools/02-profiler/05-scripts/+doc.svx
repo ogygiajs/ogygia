@@ -4,7 +4,7 @@ summary: Reading the profiler without its pages. Authenticate with a header, get
 related:
   - devtools/profiler/recording
   - cli/commands
-  - testing/guide
+  - testing/profiles
 ---
 
 Everything the profiler's pages show is also data. A script can profile a page and read the analyzed result in one request, an agent can do the same through MCP, and a CI job can turn it into a budget that fails a pull request.
@@ -191,4 +191,4 @@ It measures the two ends first and sets the bar halfway between them (`--margin 
 
 ## Tests
 
-[`@ogygia/testing`](/docs/testing/guide) reads the same reports inside Playwright: `ogygia.profile(path)` returns a page's report for matchers like `toMeetBudget()`, and `ogygia.record(actions, { server: true })` puts a [window](/docs/devtools/profiler/recording#windows) around a test's actions.
+[`@ogygia/testing`](/docs/testing/profiles) reads the same reports inside Playwright: `ogygia.profile(path)` returns a page's report for matchers like `toMeetBudget()`, and `ogygia.record(actions, { server: true })` puts a [window](/docs/devtools/profiler/recording#windows) around a test's actions.
