@@ -77,9 +77,11 @@ if (is_dump(dump)) {
 
 - **`is_ogp(bytes)`** says whether a file is an exported `.ogp` rather than a plain JSON dump.
 - **`ogp_decode(bytes, secret)`** decrypts and unpacks an `.ogp` with the profiler secret it was exported under (no secret: the dev key, so dev exports open in dev). It throws on a wrong key or a changed file.
-- **`is_dump(value)`** checks that a value is a report dump (the JSON behind `/report/<id>/dump`), with its `meta`, `analysis` and `extras`.
+- **`is_dump(value)`** checks that a value is a report dump (the JSON behind `/__profiler/report/<id>.dump`), with its `meta`, `analysis` and `extras`.
 - **`report_json(analysis, meta, base, extras)`** builds the same JSON that `/__profiler/report/<id>.json` answers, described [above](#for-agents-and-scripts). `base` is the profiler's path, used in the report's links.
-- **`fix_impact(patterns, renderMs, renders?, waitMs?)`** adds up what fixing a report's patterns would take off the render, capped at 90 percent. It's the sum behind "about 326 ms off the 741 ms render".
+- **`fix_impact(patterns, render_ms, renders?, wait_ms?)`** adds up what fixing a report's patterns would take off the render, capped at 90 percent. It's the sum behind "about 326 ms off the 741 ms render".
+
+[`@ogygia/devtools/report`](/docs/devtools/api/report) has the signatures.
 
 ## Serverless and edge
 
@@ -92,7 +94,7 @@ On a serverless host you take the report with you. Each report downloads as a **
 POST /__profiler/page?p=/slow/page&runs=6&format=dump&key=<secret>
 
 # or an existing report
-GET /__profiler/report/<id>/dump
+GET /__profiler/report/<id>.dump
 ```
 
 Then open **`/__profiler/view`** anywhere, whether on your production route or on the same app running on `localhost`, and upload the file. The full HTML report renders from the dump alone, because the renderer is a pure function of it.

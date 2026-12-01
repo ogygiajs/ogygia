@@ -39,9 +39,14 @@ function depth_change(html: string): number {
 	return d;
 }
 
-/** A code example: a fence, or a container that holds nothing but fences (a code group). */
+/** A live example that belongs beside the words: one self-closing component marked `pair`. */
+const PAIRED_COMPONENT_RE = /^\s*<[A-Z][\w.]*\b[^>]*\spair\b[^>]*\/>\s*$/;
+
+/** A code example: a fence, a container that holds nothing but fences (a code group), or a
+ *  component marked `pair`. */
 const is_example = (n: MdNode): boolean =>
 	n.type === 'code' ||
+	(n.type === 'html' && PAIRED_COMPONENT_RE.test(n.value ?? '')) ||
 	(n.type === 'containerDirective' &&
 		!!n.children?.length &&
 		n.children.every((c) => c.type === 'code' || is_example(c)));

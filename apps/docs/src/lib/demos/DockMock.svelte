@@ -1,0 +1,719 @@
+<script lang="ts">
+	import { scope, type Scope } from '@ogygia/machine';
+
+	type Kind = 'island' | 'lake' | 'hole';
+	type TabId = 'lens' | 'page' | 'record' | 'hydration' | 'bytes' | 'wire' | 'timeline';
+	type Region = {
+		id: string;
+		name: string;
+		kind: Kind;
+		wake: string;
+		/** when it wakes after the run starts, ms; `null` waits for a scroll */
+		at: number | null;
+		js: number;
+		props: string;
+		hydrate: number;
+	};
+
+	let { tab = 'lens' }: { tab?: TabId; pair?: boolean } = $props();
+
+	const REGIONS: readonly Region[] = [
+		{
+			id: 'search',
+			name: 'SearchBox',
+			kind: 'island',
+			wake: 'load',
+			at: 140,
+			js: 4.2,
+			props: '{ "placeholder": "Search the shop" }',
+			hydrate: 3.1
+		},
+		{
+			id: 'account',
+			name: 'Account',
+			kind: 'hole',
+			wake: 'hole',
+			at: 420,
+			js: 0,
+			props: '{ }',
+			hydrate: 0
+		},
+		{
+			id: 'article',
+			name: 'Article',
+			kind: 'lake',
+			wake: 'lake',
+			at: 0,
+			js: 0,
+			props: '{ "slug": "summer-sale" }',
+			hydrate: 0
+		},
+		{
+			id: 'reviews',
+			name: 'Reviews',
+			kind: 'island',
+			wake: 'idle',
+			at: 900,
+			js: 6.8,
+			props: '{ "productId": 42, "rows": [12 items] }',
+			hydrate: 7.4
+		},
+		{
+			id: 'cart',
+			name: 'CartButton',
+			kind: 'island',
+			wake: 'visible',
+			at: null,
+			js: 3.1,
+			props: '{ "count": 2 }',
+			hydrate: 2.2
+		}
+	];
+	const TABS: readonly { id: TabId; label: string }[] = [
+		{ id: 'lens', label: 'Lens' },
+		{ id: 'page', label: 'Page' },
+		{ id: 'record', label: 'Record' },
+		{ id: 'hydration', label: 'Hydration' },
+		{ id: 'bytes', label: 'Bytes' },
+		{ id: 'wire', label: 'Wire' },
+		{ id: 'timeline', label: 'Timeline' }
+	];
+
+	// svelte-ignore state_referenced_locally
+	let active = $state<TabId>(tab);
+	let overlay = $state(true);
+	let picked = $state<string | null>(null);
+	let hovered = $state<string | null>(null);
+	/** when each region woke in the current run, ms from its start */
+	let woke = $state<Record<string, number>>({
+		article: 0,
+		search: 140,
+		account: 420,
+		reviews: 900
+	});
+	let running = $state(false);
+	let jitter = $state(1);
+	let recording = $state(false);
+	let clicks = $state<{ name: string; at: number; dead: boolean }[]>([]);
+
+	let run_scope: Scope | null = null;
+	let started = 0;
+
+	const ms = (n: number) => `${Math.round(n * jitter)} ms`;
+	const kb = (n: number) => (n ? `${(n * jitter).toFixed(1)} KB` : '0 B');
+	const state_of = (r: Region) =>
+		r.kind === 'island'
+			? woke[r.id] !== undefined
+				? 'hydrated'
+				: 'cold'
+			: woke[r.id] !== undefined
+				? 'filled'
+				: 'pending';
+	const islands = REGIONS.filter((r) => r.kind === 'island');
+	const total_js = $derived(islands.reduce((s, r) => s + r.js, 0) * jitter);
+	const cold = $derived(islands.filter((r) => woke[r.id] === undefined).length);
+	const end = $derived(Math.max(1200, ...Object.values(woke)) + 100);
+
+	function run() {
+		run_scope?.close();
+		const s = scope();
+		run_scope = s;
+		started = performance.now();
+		jitter = 0.85 + Math.random() * 0.35;
+		woke = { article: 0 };
+		picked = null;
+		running = true;
+		for (const r of REGIONS) {
+			if (r.at === null || r.at === 0) continue;
+			const at = Math.round(r.at * jitter);
+			s.timeout(() => (woke = { ...woke, [r.id]: at }), at);
+		}
+		s.timeout(() => (running = false), Math.round(1000 * jitter));
+	}
+
+	function scroll_to_cart() {
+		if (woke.cart !== undefined) return;
+		woke = { ...woke, cart: Math.round(performance.now() - started) || 1500 };
+	}
+
+	function poke(r: Region) {
+		if (recording) {
+			const dead = r.kind === 'island' && woke[r.id] === undefined;
+			clicks = [...clicks, { name: r.name, at: Math.round(performance.now() - started), dead }];
+		}
+		if (r.id === 'cart') scroll_to_cart();
+		picked = r.id;
+		active = 'lens';
+	}
+
+	/** the run's timers belong to the mock: let them go when it leaves the page */
+	function owner(_: HTMLElement) {
+		return () => run_scope?.close();
+	}
+
+	const current = $derived(REGIONS.find((r) => r.id === picked) ?? null);
+</script>
+
+<div class="mock" {@attach owner}>
+	<div class="page">
+		<div class="bar">
+			<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+			<span class="url">localhost:5173/shop</span>
+			<button class="run" onclick={run} disabled={running}>{running ? 'loading…' : '▶ run'}</button>
+		</div>
+		<div class="body" class:plain={!overlay}>
+			<div class="row">
+				<span class="logo" aria-hidden="true"></span>
+				{@render box(REGIONS[0], 'wide')}
+				{@render box(REGIONS[1], 'narrow')}
+			</div>
+			{@render box(REGIONS[2], 'tall')}
+			<div class="row two">
+				{@render box(REGIONS[3], '')}
+				{@render box(REGIONS[4], '')}
+			</div>
+			{#if woke.cart === undefined}
+				<button class="scroll" onclick={scroll_to_cart}>scroll CartButton into view ↓</button>
+			{/if}
+		</div>
+	</div>
+
+	<div class="dock">
+		<div class="title">
+			<span class="brand"><i class="led" class:busy={running}></i>og devtools</span>
+			<span class="hint">a mock: the numbers are made up</span>
+		</div>
+		<div class="tabs" role="tablist" aria-label="Dock tabs">
+			{#each TABS as t (t.id)}
+				<button
+					role="tab"
+					aria-selected={active === t.id && !current}
+					class:on={active === t.id && !current}
+					onclick={() => {
+						active = t.id;
+						picked = null;
+					}}>{t.label}</button
+				>
+			{/each}
+		</div>
+
+		<div class="panel" role="tabpanel">
+			{#if current}
+				<button class="back" onclick={() => (picked = null)}>‹ back</button>
+				<p class="card-title">
+					<i class="sw {current.kind}"></i>{current.name}
+					<span>{current.kind} · {current.wake}</span>
+				</p>
+				<ol class="steps">
+					<li>connected <b>0 ms</b></li>
+					{#if current.kind === 'island'}
+						<li>scheduled <b>{current.wake}</b></li>
+						{#if woke[current.id] !== undefined}
+							<li>woke <b>{woke[current.id]} ms</b></li>
+							<li>hydrate <b>{ms(current.hydrate)}</b></li>
+							<li>done <b>{Math.round(woke[current.id] + current.hydrate * jitter)} ms</b></li>
+						{:else}
+							<li class="wait">waiting for {current.wake}…</li>
+						{/if}
+					{:else if current.kind === 'hole'}
+						<li>
+							{woke[current.id] !== undefined ? 'filled' : 'fetching'}
+							<b>{woke[current.id] !== undefined ? `${woke[current.id]} ms` : '…'}</b>
+						</li>
+					{:else}
+						<li>static HTML <b>no JS</b></li>
+					{/if}
+				</ol>
+				<p class="kv"><span>js + deps</span><b>{kb(current.js)}</b></p>
+				<p class="kv"><span>props</span><code>{current.props}</code></p>
+			{:else if active === 'lens'}
+				<div class="actions">
+					<button class:on={overlay} onclick={() => (overlay = !overlay)}>show overlay</button>
+					<span class="sum"
+						>{islands.length} islands · 1 lake · 1 hole · <b>{total_js.toFixed(1)} KB</b> JS · {cold}
+						cold</span
+					>
+				</div>
+				{@render table(['island', 'wake', 'js + deps', 'state'], (r) => [
+					r.wake,
+					kb(r.js),
+					state_of(r)
+				])}
+			{:else if active === 'page'}
+				<div class="metrics">
+					{#each [['TTFB', ms(92)], ['FCP', ms(310)], ['LCP', ms(640)], ['TBT', ms(18)], ['CLS', (0.02 * jitter).toFixed(3)]] as [k, v] (k)}
+						<div><span>{k}</span><b>{v}</b></div>
+					{/each}
+				</div>
+				<ul class="findings">
+					<li>
+						<code>lcp-lazy</code> the largest image is <code>loading="lazy"</code>; load it eagerly
+					</li>
+					<li><code>render-blocking</code> one stylesheet blocks the first paint for {ms(120)}</li>
+				</ul>
+			{:else if active === 'hydration'}
+				{@render table(['island', 'woke', 'hydrate', 'match'], (r) =>
+					r.kind !== 'island'
+						? ['—', '—', r.kind]
+						: woke[r.id] !== undefined
+							? [`${woke[r.id]} ms`, ms(r.hydrate), 'server HTML ✓']
+							: ['—', '—', 'cold']
+				)}
+			{:else if active === 'bytes'}
+				<div class="bytes">
+					{#each islands as r (r.id)}
+						<div class="b-row">
+							<span>{r.name}</span>
+							<span class="b-bar"><i style:width="{(r.js / 7) * 100}%"></i></span>
+							<b>{kb(r.js)}</b>
+						</div>
+					{/each}
+					<p class="sum">shared with every island: <b>{kb(3.1)}</b> hydrate runtime</p>
+				</div>
+			{:else if active === 'wire'}
+				{@render table(['region', 'props sent', 'size'], (r) => [
+					r.props,
+					r.kind === 'lake' ? '0 B' : `${r.props.length * 3} B`
+				])}
+			{:else if active === 'record'}
+				<div class="actions">
+					<button
+						class:on={recording}
+						onclick={() => {
+							recording = !recording;
+							if (recording) clicks = [];
+						}}>{recording ? '■ stop' : '● record'}</button
+					>
+					<span class="sum"
+						>{recording
+							? 'click regions on the page above'
+							: `${clicks.length} clicks recorded`}</span
+					>
+				</div>
+				<ul class="findings">
+					{#each clicks as c, i (i)}
+						<li>
+							<code>{c.at} ms</code> click on {c.name}{#if c.dead}<em>
+									dead click: it was still cold</em
+								>{/if}
+						</li>
+					{:else}
+						<li class="wait">nothing recorded yet</li>
+					{/each}
+				</ul>
+			{:else if active === 'timeline'}
+				<div class="timeline">
+					{#each REGIONS as r (r.id)}
+						<div class="t-row">
+							<span>{r.name}</span>
+							<span class="t-track">
+								{#if woke[r.id] !== undefined}
+									<i
+										class={r.kind}
+										style:left="{(woke[r.id] / end) * 100}%"
+										style:width="{Math.max(1.5, ((r.hydrate * jitter * 8) / end) * 100)}%"
+									></i>
+								{/if}
+							</span>
+						</div>
+					{/each}
+					<p class="sum">0 ms → {end} ms after the run started</p>
+				</div>
+			{/if}
+		</div>
+	</div>
+</div>
+
+{#snippet box(r: Region, size: string)}
+	<button
+		class="box {r.kind} {size}"
+		class:cold={r.kind === 'island' && woke[r.id] === undefined}
+		class:lit={hovered === r.id || picked === r.id}
+		onclick={() => poke(r)}
+		onpointerenter={() => (hovered = r.id)}
+		onpointerleave={() => (hovered = null)}
+	>
+		{#if overlay}<span class="tag">{r.name} · {r.wake}</span>{/if}
+		<span class="fake"></span>
+		{#if r.kind === 'lake'}<span class="fake short"></span><span class="fake"></span>{/if}
+	</button>
+{/snippet}
+
+{#snippet table(head: string[], cells: (r: Region) => string[])}
+	<div class="grid" role="table">
+		<div class="tr head" role="row">
+			{#each head as h (h)}<span role="columnheader">{h}</span>{/each}
+		</div>
+		{#each REGIONS as r (r.id)}
+			<button
+				class="tr"
+				class:lit={hovered === r.id}
+				onclick={() => (picked = r.id)}
+				onpointerenter={() => (hovered = r.id)}
+				onpointerleave={() => (hovered = null)}
+			>
+				<span><i class="sw {r.kind}"></i>{r.name}</span>
+				{#each cells(r) as c, i (i)}<span class:cold={c === 'cold'}>{c}</span>{/each}
+			</button>
+		{/each}
+	</div>
+{/snippet}
+
+<style>
+	.mock {
+		--k-island: var(--g);
+		--k-lake: #7ec8e0;
+		--k-hole: #e0b46f;
+		border: 1px solid var(--rule);
+		background: var(--paper);
+		box-shadow: 8px 8px 0 var(--g-soft);
+		font: 0.75rem/1.3 var(--font-mono);
+		color: var(--text);
+	}
+	button {
+		font: inherit;
+		color: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+		text-align: left;
+	}
+	.bar,
+	.title {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		height: 2.1rem;
+		padding: 0 0.7rem;
+		border-bottom: 1px solid var(--rule);
+		background: var(--paper-2);
+	}
+	.dots {
+		display: inline-flex;
+		gap: 0.3rem;
+	}
+	.dots i {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--rule);
+	}
+	.url {
+		flex: 1;
+		color: var(--ink-3);
+		font-size: 0.625rem;
+	}
+	.run {
+		padding: 0.2rem 0.55rem;
+		background: var(--g);
+		color: #08110c;
+		font-weight: 700;
+	}
+	.run:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+	.body {
+		display: grid;
+		gap: 0.6rem;
+		padding: 0.8rem;
+		border-bottom: 1px solid var(--rule);
+	}
+	.row {
+		display: grid;
+		grid-template-columns: 1.4rem 1fr 6.5rem;
+		gap: 0.5rem;
+	}
+	.row.two {
+		grid-template-columns: 1fr 1fr;
+	}
+	.logo {
+		background: color-mix(in srgb, var(--ink-3) 30%, transparent);
+	}
+	.box {
+		position: relative;
+		display: grid;
+		gap: 0.3rem;
+		align-content: end;
+		min-height: 3rem;
+		padding: 1.3rem 0.5rem 0.5rem;
+		border: 1.5px solid var(--k);
+		background: color-mix(in srgb, var(--k) 8%, transparent);
+		transition:
+			background 160ms ease,
+			border-style 160ms ease;
+	}
+	.box.island {
+		--k: var(--k-island);
+	}
+	.box.lake {
+		--k: var(--k-lake);
+	}
+	.box.hole {
+		--k: var(--k-hole);
+	}
+	.box.cold {
+		border-style: dashed;
+	}
+	.box.lit {
+		background: color-mix(in srgb, var(--k) 22%, transparent);
+	}
+	.box.tall {
+		min-height: 4.6rem;
+	}
+	.plain .box {
+		border-color: transparent;
+		background: none;
+	}
+	.tag {
+		position: absolute;
+		top: 0;
+		left: 0;
+		padding: 0.12rem 0.35rem;
+		background: var(--k);
+		color: #08110c;
+		font-size: 0.5625rem;
+		white-space: nowrap;
+	}
+	.fake {
+		display: block;
+		height: 0.5rem;
+		background: color-mix(in srgb, var(--ink-3) 28%, transparent);
+	}
+	.fake.short {
+		width: 70%;
+	}
+	.scroll {
+		justify-self: center;
+		padding: 0.25rem 0.5rem;
+		border: 1px dashed var(--rule);
+		color: var(--ink-3);
+		font-size: 0.6875rem;
+	}
+
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-weight: 700;
+	}
+	.led {
+		width: 0.45rem;
+		height: 0.45rem;
+		border-radius: 50%;
+		background: var(--g);
+	}
+	.led.busy {
+		animation: blink 0.6s steps(2) infinite;
+	}
+	@keyframes blink {
+		50% {
+			opacity: 0.2;
+		}
+	}
+	.hint {
+		margin-left: auto;
+		color: var(--ink-3);
+		font-size: 0.625rem;
+	}
+	.tabs {
+		display: flex;
+		overflow-x: auto;
+		border-bottom: 1px solid var(--rule);
+		scrollbar-width: none;
+	}
+	.tabs button {
+		flex: none;
+		padding: 0.5rem 0.6rem;
+		color: var(--ink-3);
+		font-size: 0.6875rem;
+	}
+	.tabs button:hover,
+	.tabs button.on {
+		color: var(--text);
+	}
+	.tabs button.on {
+		box-shadow: inset 0 -2px 0 var(--g);
+	}
+	.panel {
+		min-height: 13rem;
+		padding: 0.7rem;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.6rem;
+	}
+	.actions button,
+	.back {
+		padding: 0.25rem 0.5rem;
+		border: 1px solid var(--rule);
+		font-size: 0.6875rem;
+	}
+	.actions button.on {
+		border-color: var(--g);
+		color: var(--g-ink);
+		background: color-mix(in srgb, var(--g) 12%, transparent);
+	}
+	.sum {
+		color: var(--ink-3);
+		font-size: 0.6875rem;
+	}
+	.sum b {
+		color: var(--text);
+	}
+	.grid {
+		font-size: 0.6875rem;
+	}
+	.tr {
+		display: grid;
+		grid-template-columns: 1.5fr 1fr 1fr 1fr;
+		gap: 0.4rem;
+		width: 100%;
+		padding: 0.35rem 0.4rem;
+		border-bottom: 1px solid var(--hair);
+		white-space: nowrap;
+	}
+	.tr > span {
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.tr.head {
+		border-bottom-color: var(--rule);
+		color: var(--ink-3);
+	}
+	.tr.lit,
+	button.tr:hover {
+		background: color-mix(in srgb, var(--g) 10%, transparent);
+	}
+	.cold {
+		color: var(--k-hole);
+	}
+	.sw {
+		display: inline-block;
+		width: 0.5rem;
+		height: 0.5rem;
+		margin-right: 0.4rem;
+		background: var(--k-island);
+	}
+	.sw.lake {
+		background: var(--k-lake);
+	}
+	.sw.hole {
+		background: var(--k-hole);
+	}
+	.back {
+		margin-bottom: 0.6rem;
+	}
+	.card-title {
+		margin: 0 0 0.5rem;
+		font-weight: 700;
+	}
+	.card-title span {
+		font-weight: 400;
+		color: var(--ink-3);
+	}
+	.steps {
+		display: grid;
+		gap: 0.25rem;
+		margin: 0 0 0.6rem;
+		padding: 0 0 0 1.1rem;
+	}
+	.steps b {
+		float: right;
+		font-weight: 400;
+		color: var(--g-ink);
+	}
+	.wait {
+		color: var(--ink-3);
+	}
+	.kv {
+		display: flex;
+		gap: 0.6rem;
+		margin: 0.25rem 0;
+	}
+	.kv span {
+		width: 5rem;
+		flex: none;
+		color: var(--ink-3);
+	}
+	.kv code {
+		overflow-wrap: anywhere;
+		font: inherit;
+	}
+	.metrics {
+		display: grid;
+		grid-template-columns: repeat(5, 1fr);
+		gap: 1px;
+		margin-bottom: 0.7rem;
+		border: 1px solid var(--rule);
+		background: var(--rule);
+	}
+	.metrics div {
+		display: grid;
+		gap: 0.2rem;
+		padding: 0.45rem;
+		background: var(--paper);
+	}
+	.metrics span {
+		color: var(--ink-3);
+		font-size: 0.5625rem;
+	}
+	.findings {
+		display: grid;
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.findings code {
+		font: inherit;
+		color: var(--g-ink);
+	}
+	.findings em {
+		color: var(--k-hole);
+		font-style: normal;
+	}
+	.b-row,
+	.t-row {
+		display: grid;
+		grid-template-columns: 6rem 1fr 3.5rem;
+		align-items: center;
+		gap: 0.5rem;
+		margin-bottom: 0.4rem;
+	}
+	.t-row {
+		grid-template-columns: 6rem 1fr;
+	}
+	.b-bar,
+	.t-track {
+		position: relative;
+		height: 0.6rem;
+		background: color-mix(in srgb, var(--ink-3) 15%, transparent);
+	}
+	.b-bar i {
+		position: absolute;
+		inset: 0 auto 0 0;
+		background: var(--g);
+	}
+	.t-track i {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		background: var(--k-island);
+	}
+	.t-track i.lake {
+		background: var(--k-lake);
+	}
+	.t-track i.hole {
+		background: var(--k-hole);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.led.busy {
+			animation: none;
+		}
+	}
+</style>

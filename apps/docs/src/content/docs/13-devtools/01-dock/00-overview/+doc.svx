@@ -9,7 +9,7 @@ related:
 
 An ogygia page is server HTML with a few islands of JavaScript in it. When something is off, the questions are about those islands: which parts of the page are islands at all, what each one cost to download, what data the server sent it, whether it woke from the server's markup, and why it woke late. Your browser's devtools can't answer them, because they don't know what a region is.
 
-The dock can. It's a panel that mounts on each `csr = false` page and reads the events ogygia's runtime sends as it works, plus the server's events for the same page. List the plugin, start the dev server, and press **Alt+O** on any page.
+The dock can. It's a panel that mounts on the page and reads the events ogygia's runtime sends as it works, plus the server's events for the same page. List the plugin, start the dev server, and click **og devtools** at the bottom right of any page.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -25,14 +25,12 @@ export default defineConfig(({ mode }) => ({
 [Install the package](/docs/devtools/overview#install) covers the setup, and [Choose what to turn on](/docs/devtools/overview#options) lists the plugin's options.
 
 <script>
-  import DockSketch from '$lib/demos/DockSketch.svelte';
+  import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
 </script>
-
-<DockSketch />
 
 ## Use it on the dev server {#dev}
 
-On the dev server, the dock is always on. Every `csr = false` page gets a small **og devtools** button at the bottom right. The dock's own code loads once the page has finished loading and the browser is idle, so its work never lands inside the page load it measures. A click before then loads it at once.
+On the dev server, the dock is always on. Every page gets a small **og devtools** button at the bottom right (on a `csr = true` page the dock shows the Page tab alone, see [below](#csr-true)). The dock's own code loads once the page has finished loading and the browser is idle, so its work never lands inside the page load it measures. A click before then loads it at once.
 
 The dev server also tells the dock each island's component name and an estimate of its code size, which is why the tabs say `Counter` rather than a hashed file name.
 
@@ -76,7 +74,7 @@ A few things stay dev-only:
 
 ## Open, move and resize the dock {#open}
 
-The launcher peeks up from the bottom edge and shows itself fully when you hover it. Click it, or press **Alt+O**, to open the dock; press **Alt+O** again or **✕** to close it. You can drag the launcher out of the way, and it rests above any fixed bar at the bottom of your page (a phone-style tab bar), so it never covers your own buttons.
+Click the launcher, or press **Alt+O**, to open the dock; press **Alt+O** again or **✕** to close it. Once the dock's code is in (at once on the dev server; in a build, after you've opened it the first time), the launcher peeks up from the bottom edge and shows itself fully when you hover it. You can then drag it out of the way, and it rests above any fixed bar at the bottom of your page (a phone-style tab bar), so it never covers your own buttons. Until then, in a build, it's a plain button pinned at the bottom right that brightens on hover.
 
 The dock opens near the launcher at 600 × 680 px. Drag it by its title bar and resize it from any edge or corner, down to 300 × 200. It can sit partly off-screen without giving your page a scrollbar. Its position, size and whether it's open are saved in `localStorage` (`ogygia:devtools:layout:v4`), so a reload brings it back as you left it. While it's open, the visible tab refreshes about every 0.7 seconds.
 
@@ -101,7 +99,7 @@ A dock left open when a page loads draws its own text during that load, and the 
 
 The tabs are a real tab list, so a screen reader announces them as tabs with the open one selected. Text in the dock meets 4.5:1 contrast.
 
-On a Mac, **Option+O** types `ø`, and the dock checks for the letter `o`, so the shortcut doesn't open it there with most keyboard layouts. Click the launcher instead.
+On a Mac, **Option+O** types `ø`, and the dock checks for the letter `o`, so the shortcut doesn't open it there with most keyboard layouts. Click the launcher instead. This is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
 ## Pick the tab for your question {#tabs}
 
@@ -120,6 +118,8 @@ On a Mac, **Option+O** types `ø`, and the dock checks for the letter `o`, so th
 
 Clicking a region anywhere in the dock opens its [island card](/docs/devtools/dock/regions#card), which pulls every tab's numbers for that one region together.
 
+<DockMock pair tab="lens" />
+
 ## Read the dock for each kind of region {#kinds}
 
 The dock reads each `<ogygia-region>` on the page and sorts it by the two settings the compiler writes on it. Each kind shows different things:
@@ -131,7 +131,7 @@ The dock reads each `<ogygia-region>` on the page and sorts it by the two settin
 | [Server island](/docs/regions/server-islands) | hole     | `hole`                                                       | `pending` until its HTML arrives, then `filled`   | 0 B                  |
 | [Lake](/docs/regions/lakes)                   | lake     | `lake`                                                       | `pending`                                         | 0 B                  |
 
-A nested island never wakes on its own: it hydrates as part of the island around it, so the dock reports it with that island and never as asleep. A lake is plain server HTML with no life in the browser, so its `pending` never changes; that's expected. A [live region](/docs/regions/live-regions) reads `filled` once its first answer is on the page.
+A nested island never wakes on its own: it hydrates as part of the island around it, so the dock reports it with that island and never as asleep. A lake is plain server HTML with no life in the browser, but the Lens still lists it as `pending`, and that never changes. Read it as "nothing to wait for"; it's a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). A [live region](/docs/regions/live-regions) reads `filled` once its first answer is on the page.
 
 Only islands have a hydration status, a byte row and a lifecycle. Every region the server rendered appears in the Wire tab with its mode. Holes also get their own waterfall in the Page tab, with how long each one showed its fallback, and the Wire tab lists the signed capability each one was given.
 
@@ -149,7 +149,7 @@ The dock never breaks your page. When something goes wrong, it says so in the br
 | [`devtools_page_beacon_load_failed`](/e/devtools_page_beacon_load_failed) | In a build with the devtools on, in an app without `ogygia.handle()`: the script that measures the page didn't load or start, so this page isn't measured. The next load tries again. Said once per page.                                       |
 | [`devtools_on_in_build`](/e/devtools_on_in_build)                         | Printed by `vite build` once, whenever the dock is listed in a build.                                                                                                                                                                           |
 
-The dock never mounts on the profiler's own pages, including the profiler frame inside its Profiler tab, so it never inspects itself.
+The dock never mounts on the profiler's own pages (`/__profiler` and below), so it never inspects itself.
 
 ## What measuring costs {#cost}
 

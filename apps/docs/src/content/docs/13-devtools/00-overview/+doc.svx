@@ -47,7 +47,7 @@ Because the plugin list is ordinary code, you decide where the devtools are on. 
 
 | Option     | Default | What it does                                                                                                                                                                                                                                                           |
 | ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every `csr = false` page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                            |
+| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                                          |
 | `profiler` | off     | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Options](/docs/devtools/profiler/recording#options)). In a production build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
 
 So `devtools()` is the dock alone, `devtools({ profiler: true })` is both, and `devtools({ dock: false, profiler: true })` is the profiler without the dock. With the dock off, pages still carry the small script that sends the profiler what the browser measured, so the profiler's reports keep their browser side.
@@ -79,13 +79,13 @@ A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_b
 
 ## Take a first look {#first-look}
 
-Start the dev server and open any page with `csr = false`. Press **Alt+O**, or click **og devtools** at the bottom right, to open the dock. In the **Lens** tab, press **show overlay** to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
+Start the dev server and open any page with `csr = false`. Click **og devtools** at the bottom right to open the dock, or press **Alt+O** (not yet on a Mac, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the **Lens** tab, press **show overlay** to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
 
 Then open `/__profiler` in another tab, and profile the same page by its path to see where its server render spent its time. With `profiler: true`, the dock's **Profiler** tab runs the same profile without leaving the page.
 
 ## Use it with other packages {#with-others}
 
-**[@ogygia/testing](/docs/testing/overview)** turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use the fixture:
+**[@ogygia/testing](/docs/testing/overview)** turns what the dock and the profiler measure into checks in your Playwright tests. The app under test lists this plugin, and the tests use [the fixture it defines in `tests/fixtures.ts`](/docs/testing/guide#with-playwright):
 
 ```ts title=tests/home.spec.ts
 import { test, expect } from './fixtures';

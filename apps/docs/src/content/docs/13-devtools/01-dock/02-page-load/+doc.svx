@@ -9,7 +9,11 @@ related:
 
 A slow page has a cause you can point at: the server took long to answer, a file held the first paint, an island hydrated in one long task, or a hole showed its skeleton for two seconds. The **Page** tab collects what the browser measured while the page loaded and turns it into those answers, each one named on its island.
 
-It reads the same visit data the [profiler](/docs/devtools/profiler/overview) collects from browsers, but live, on your own page, and nothing leaves the page. Open the dock, press **Page**, and read it top to bottom: the vitals, then the findings, then the parts that explain them.
+It reads the same visit data the [profiler](/docs/devtools/profiler/overview) collects from browsers, but live, on your own page. The tab itself sends nothing anywhere, except in a build, where it sends one `HEAD` request per island file to read its cache header. (With the profiler on, the page also posts its visit to the profiler, as every measured page does.) Open the dock, press **Page**, and read it top to bottom: the vitals, then the findings, then the parts that explain them.
+
+<script>
+  import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
+</script>
 
 ## Read the vitals {#vitals}
 
@@ -26,6 +30,8 @@ The top row rates the page's five web vitals with the standard thresholds, as **
 Long tasks add up beside them. INP has no value until you interact with the page. A vital that isn't good becomes a finding that explains it, part by part, so the next section tells you why.
 
 On the dev server, modules load one at a time and a page compiles on its first request, so load times run high. The tab says so, and a finding caused only by that compile is marked as a note. Reload for a warm reading.
+
+<DockMock pair tab="page" />
 
 ## Read the findings {#findings}
 
@@ -48,9 +54,11 @@ Islands below the first screen are marked **below the fold**. An island whose hy
 The hole waterfall has one row per [server island](/docs/regions/server-islands), on the same axis. Each bar is cut where the browser and the server timed it:
 
 - **before its request left**: the browser runs a few hole requests at a time (three), so a hole can wait for one to finish;
-- **waiting on the server** for a render slot: a server process renders four holes at a time, and a hole holds its slot while it awaits its data, so slow holes make the next ones wait;
+- **render slot**: the wait for a render slot on the server. A server process renders four holes at a time, and a hole holds its slot while it awaits its data, so slow holes make the next ones wait;
 - **server render**;
 - **network + swap**: the answer's download and its swap into the page.
+
+Without the server's timing (a browser that doesn't measure, see below), render slot and server render show as one part, **waiting on the server**. When the browser has no timing for the request at all, the bar is one part, waiting for its answer.
 
 The time on the right is how long the hole showed its fallback. A hole whose answer never came gets a red row with the reason ([`hole-failed`](/docs/devtools/dock/page-findings#holes)). Hover a row to light up the hole, or click to open it.
 
@@ -58,7 +66,7 @@ The server's two parts come from the hole answer's `Server-Timing` header (`og-q
 
 ## Find the code that held the main thread {#main-thread}
 
-**Main thread** uses the browser's own sampler (the JS Self-Profiling API, in Chromium) to record the page load: the first 8 seconds, and up to 20 while islands are still waking. It shows busy time by kind of code (your `app`, `ogygia`, `svelte`, a `dependency`, a `page script`, the `browser`, and the `devtools` themselves) and the functions that ran, with their file and line. Each island's row shows the CPU used inside its hydrate window. Press **Record 5 s** to sample again while you use the page, for a click or a navigation. The trace stays in the page.
+**Main thread** uses the browser's own sampler (the JS Self-Profiling API, in Chromium) to record the page load: the first 8 seconds, and up to 20 while islands are still waking. It shows busy time by kind of code (your `app`, `ogygia`, `svelte`, a `dependency`, a `page script`, the `browser`, and the `devtools` themselves) and the functions that ran, with their file and line. Each island's row shows the CPU used inside its hydrate window. Press **record 5 s** to sample again while you use the page, for a click or a navigation. The trace stays in the page.
 
 The sampler needs the page served with a `Document-Policy: js-profiling` header. The dev server sends it. On a preview build, add it yourself, and the section works there too:
 
@@ -100,7 +108,7 @@ Small wobbles are left out by the same rule the profiler's "since your last prof
 
 After the [SPA router](/docs/app/spa-router) swaps in a new page, the tab reports on the new page: its findings and island rows count from the navigation. An island that's on both pages with the same props is kept by the router, still awake, with nothing to load or hydrate; the tab lists it as kept, so a page whose islands were all reused doesn't read as "nothing woke". The Styles section reads the new page's sheets.
 
-The vitals stay those of the first load, labelled that way, because a navigation paints nothing the browser reports as a vital. The CPU trace also belongs to the first load, so press **Record 5 s** for the new page. A slow navigation gets its own [finding](/docs/devtools/dock/page-findings#navigation).
+The vitals stay those of the first load, labelled that way, because a navigation paints nothing the browser reports as a vital. The CPU trace also belongs to the first load, so press **record 5 s** for the new page. A slow navigation gets its own [finding](/docs/devtools/dock/page-findings#navigation).
 
 ## Know what this browser can't measure {#unmeasured}
 
@@ -144,6 +152,6 @@ Set **path** (this page by default) and **renders** (1 to 50, default 5), then p
 
 A few limits:
 
-- The tab looks for the profiler at `/__profiler`. If you set the profiler's `path` option to something else, the tab reports it as not mounted.
-- When the profiler isn't on, the tab says so and suggests turning it on with `ogygia({ profiler: true })`. That's a leftover: the option belongs to `devtools()`, as above.
+- When the tab can't reach the profiler, it says "The SSR profiler isn't mounted" and suggests `ogygia({ profiler: true })`. That advice is wrong: `ogygia()` has no `profiler` option and the build refuses it. Turn the profiler on with `devtools({ profiler: true })`, as above. This is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
+- The tab looks for the profiler at `/__profiler` only. If you set the profiler's `path` option to something else, or a build has no profiler secret (so `/__profiler` answers 404), the tab shows the same "isn't mounted" message ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 - In a build, the profiler is behind its login. Log in at `/__profiler` in the same browser first.

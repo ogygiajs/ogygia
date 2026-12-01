@@ -11,11 +11,17 @@ A page can load fast and still feel slow: a button that takes half a second to r
 
 The **Record** tab can. Press **● Record**, use the page the way a visitor would (click, type, scroll, navigate), then press **■ Stop**. The tab lists what happened during that stretch, with each finding pointing at its elements: hover it to light them up, or press **show on the page** to scroll there.
 
+<script>
+  import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
+</script>
+
+<DockMock pair tab="record" />
+
 ## Record across page loads {#across-loads}
 
 A session survives a full page load: a plain link, a form post or a reload. As a page goes away it saves its part in `sessionStorage`, and the next page's dock picks the session up and keeps recording. The report covers every page on one clock, with each page load marked on the timeline, and islands keep the names they had on their own page.
 
-The browser's CPU sampler can't be carried across a page load, so its samples stop at the first one. Everything else goes on. In-app navigations by the [SPA router](/docs/app/spa-router) aren't page loads, so they don't interrupt anything.
+The browser's CPU sampler can't be carried across a page load, so the main-thread section and the function names cover only the page you stop on. The heap reading is that page's too, so `heap-growth` is the last page's growth. Everything else covers every page. In-app navigations by the [SPA router](/docs/app/spa-router) aren't page loads, so they don't interrupt anything.
 
 ## Record the server too {#server}
 
@@ -28,7 +34,7 @@ With the profiler turned on (`devtools({ profiler: true })`), **and the server**
 
 A slow request also gets **profile it on the server**, which profiles that exact path (three renders) and shows where its time went. **full server report ↗** opens the profiler's report of the whole stretch.
 
-Untick **and the server** to record the browser alone. Without the profiler, the box isn't there. The tab looks for the profiler at `/__profiler`, so a profiler moved to another `path` isn't found; in a build, log in to it in the same browser first.
+Untick **and the server** to record the browser alone. Without the profiler, the box isn't there. The tab looks for the profiler at `/__profiler` only, so a profiler moved to another `path` isn't found ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In a build, log in to it in the same browser first.
 
 ## Read the report {#report}
 
@@ -64,13 +70,11 @@ The report stays in the tab until the next recording. An island's card shows its
 | `loads-held`        | ogygia held downloads back so the critical resources and the visible islands went first. A note, with the longest wait.                                                                                                                                                               |
 | `errors`            | Uncaught errors, unhandled rejections and `console.error` calls. An island's failed hydration is reported once, as `hydrate-failed`.                                                                                                                                                  |
 | `dom-churn`         | An island, or code outside any island, changed the DOM 300 times or more. Lots of small changes often mean a re-render on every event.                                                                                                                                                |
-| `heap-growth`       | The JS heap grew by 5 MB or more, in a browser that reports it. If it keeps growing across the same actions, something is being kept.                                                                                                                                                 |
+| `heap-growth`       | The JS heap grew by 5 MB or more on the page you stopped on, in a browser that reports it. If it keeps growing across the same actions, something is being kept.                                                                                                                      |
 | `slow-navigation`   | An in-app navigation took half a second or more, and whether it was reconciled in place or swapped whole.                                                                                                                                                                             |
 
 [@ogygia/testing](/docs/testing/overview)'s `ogygia.record()` records a session the same way inside a test, and returns these findings with the same codes.
 
 ## Know the limits {#limits}
 
-The tab says which measurements this browser can't take, as the [Page tab does](/docs/devtools/dock/page-load#unmeasured): without interaction timing there are no slow interactions, and without the CPU sampler no function names. A recording runs until you press **■ Stop**; closing the tab or the browser drops it.
-
-Stopping a recording twice, or starting a new one while the last is still stopping, leaves the newer recording alone.
+The tab says which measurements this browser can't take, as the [Page tab does](/docs/devtools/dock/page-load#unmeasured): without interaction timing there are no slow interactions, and without the CPU sampler no function names. A recording runs until you press **■ Stop**; closing the tab or the browser drops it. Pressing **■ Stop** twice is safe.

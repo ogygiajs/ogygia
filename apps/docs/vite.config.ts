@@ -103,7 +103,7 @@ export default defineConfig(({ command }) => ({
 						cache_key: expandApiCacheKey,
 						dependencies: expandApiDependencies
 					},
-					{ enforce: 'post', plugin: remarkPairs, cache_key: () => 'pairs-2' }
+					{ enforce: 'post', plugin: remarkPairs, cache_key: () => 'pairs-3' }
 				]
 			},
 			// The /playground sub-app's markdown variant: its collections name this preset on their

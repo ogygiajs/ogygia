@@ -9,7 +9,7 @@ related:
 
 Everything the dock shows comes from one stream of events. As ogygia works, its runtime sends an event at each step: an island connects, its wake is scheduled, it fires, hydration starts and ends, a hole's HTML arrives, a navigation decides what to keep. The server adds its own for the same page: each region it rendered, the data it wrote, the capabilities it signed. Each event is plain JSON, keyed on the region's fingerprint, so one region's server render and its wake in the browser line up.
 
-You can read that stream yourself, from a test or from code on the page, to forward island failures to your logging during a QA run or attach a trace to a bug report.
+You can read that stream yourself, from a test or from code on the page, to forward island failures to your logging during a QA run or attach a trace to a bug report. The test below finds the cart's region by an element inside it, waits for that region's hydrate event, and checks it came only once.
 
 ```ts title=tests/wake.spec.ts
 import { test, expect } from '@playwright/test';
@@ -19,10 +19,22 @@ type WithHook = Window & { __ogygia_devtools?: DevtoolsWindowHook };
 
 test('the cart island hydrates once', async ({ page }) => {
   await page.goto('/cart');
-  const names = await page.evaluate(() =>
-    (+++(window as WithHook).__ogygia_devtools?.events()+++ ?? []).map((e) => e.name)
-  );
-  expect(names.filter((n) => n === 'region.hydrate.done')).toHaveLength(1);
+  // the cart's region, by an element inside it
+  const fp = await page
+    .locator('ogygia-region', { has: page.getByTestId('cart') })
+    .last()
+    .getAttribute('data-og-fp');
+  const hydrations = () =>
+    page.evaluate(
+      (fp) =>
+        (+++(window as WithHook).__ogygia_devtools?.events()+++ ?? []).filter(
+          (e) => e.name === 'region.hydrate.done' && e.fp === fp
+        ).length,
+      fp
+    );
+  await expect.poll(hydrations).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  expect(await hydrations()).toBe(1);
 });
 ```
 
@@ -51,7 +63,7 @@ The example at the top of the page reads it with Playwright. To wait for an even
 
 ## Add your own sink {#sink}
 
-A sink is a function that receives each event as it's sent. Register one from code that runs in the page, such as an island that wakes on load. The functions come from `@ogygia/devtools`, which passes them through unchanged from ogygia's core.
+A sink is a function that receives each event as it's sent. Register one from code that runs in the page, such as an island that wakes on load. The functions come from `@ogygia/devtools`, which passes them through unchanged from ogygia's core. The same functions and types are exported from `ogygia/events`, so app code that shouldn't depend on `@ogygia/devtools` can import from there instead; the examples below would work with either.
 
 ```ts title=src/lib/forward-failures.ts
 import { DEVTOOLS, add_sink, snapshot, type DevtoolsEvent } from '@ogygia/devtools';
@@ -144,12 +156,12 @@ export const stop_logging = install_console_sink((e) => e.domain === 'runtime' &
 
 Every event carries a `domain` and a dotted `name`, its own fields, and four fields the stream stamps on it:
 
-| Field   | What it is                                                                                        |
-| ------- | ------------------------------------------------------------------------------------------------- |
-| `seq`   | A counter that orders events sent in the same millisecond.                                        |
-| `t`     | When it was sent, in ms on the page's clock (`performance.now()`), or the server process's clock. |
-| `realm` | `client` or `server`.                                                                             |
-| `v`     | The schema version, `1`.                                                                          |
+| Field   | What it is                                                                                                                                          |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `seq`   | A counter that orders events from the same realm. The server's count starts again for each page, so compare `t` within a realm, and `seq` for ties. |
+| `t`     | When it was sent, in ms on the page's clock (`performance.now()`), or the server process's clock.                                                   |
+| `realm` | `client` or `server`.                                                                                                                               |
+| `v`     | The schema version, `1`.                                                                                                                            |
 
 Events carry sizes, never the data itself: `propsBytes`, not the props. A region's `fp` is its fingerprint, the `data-og-fp` on its `<ogygia-region>`, and `entry` is its island module's URL. TypeScript knows each event's fields from its `name`, so checking `event.name` narrows the type.
 
@@ -210,6 +222,6 @@ Events carry sizes, never the data itself: `propsBytes`, not the props. A region
 | `nav.fallback`  | The page was swapped whole instead.           | `reason` (`no-morph`, `shadow-region`, `opt-out`)                       |
 | `nav.finish`    | The new page is in.                           | `to`, `ms`, `reconciled`, `vt`                                          |
 
-The schema's types also name a `compile` domain and three more `wire` events (`wire.context`, `wire.frame.batch`, `wire.known.sent`). Nothing sends those yet, so don't wait for them.
+The schema's types also name a `compile` domain and three more `wire` events (`wire.context`, `wire.frame.batch`, `wire.known.sent`). Nothing sends those yet, so don't wait for them ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
 The [API reference](/docs/devtools/api/devtools) has every function's signature and the event types.

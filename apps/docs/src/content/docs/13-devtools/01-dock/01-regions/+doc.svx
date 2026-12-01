@@ -11,6 +11,10 @@ Most questions about an ogygia page are about one region. Is this part of the pa
 
 Every tab here reads the page as it is now. Hover a row anywhere and its region lights up on the page. Click a row and the region's [card](#card) opens.
 
+<script>
+  import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
+</script>
+
 ## Outline every region {#lens}
 
 The **Lens** tab is the starting point. Press **show overlay**, and every `<ogygia-region>` on the page gets a box, labelled with its component name, its wake (or `lake`, `hole`), and its JS cost. The boxes are tinted by kind, island, lake or hole, and an island's box is dashed while it's still cold. The overlay doesn't catch the pointer, so the page keeps working under it, and the boxes follow the page as you scroll.
@@ -29,6 +33,8 @@ Under the buttons, the tab counts the islands, lakes and holes, adds up the isla
 The JS column is a dev estimate (unbundled, and a cold island's code isn't counted yet), so in a build it shows `—`. The [Bytes tab](#bytes) has the real numbers there. [Read the dock for each kind of region](/docs/devtools/dock/overview#kinds) explains the states.
 
 To inspect one region you can see, press **pick on page**, then click it. The overlay turns on while you pick, and turns off once you've picked. **Esc** cancels.
+
+<DockMock pair tab="lens" />
 
 ## Open one island's card {#card}
 
@@ -68,6 +74,8 @@ Two cases read differently than you'd expect:
 
 [@ogygia/testing](/docs/testing/overview)'s `hydration()` returns this same list, so `toHydrateCleanly()` fails a test on the same islands this tab flags.
 
+<DockMock pair tab="hydration" />
+
 ## Weigh each island's code {#bytes}
 
 The **Bytes** tab is the byte ledger. It reads differently in a build and on the dev server, because only a build has its final files.
@@ -83,6 +91,8 @@ The runtime's own files get a row. The **page** row counts every file once, over
 
 **On the dev server**, modules load one by one and unminified, so the tab estimates. **wrapper** is the island's entry file, and **+deps** is its whole bundle: the component and everything it imports, with a module count. Shared code counts once in every island that uses it, so the figures overlap and the total over-counts. A cold island shows `—` until it loads. Build and preview the app for real numbers.
 
+<DockMock pair tab="bytes" />
+
 ## See what crossed the wire {#wire}
 
 The **Wire** tab shows the data the server sent across each boundary. It reads the server's events for this page, so it needs `ogygia.handle()` in your hooks and, in a build, the devtools turned on before the page loaded.
@@ -94,13 +104,15 @@ The **Wire** tab shows the data the server sent across each boundary. It reads t
 
 An empty tab says "no server crossings recorded": the page came without the server's events.
 
+<DockMock pair tab="wire" />
+
 ## See shared objects {#hub}
 
 The **Hub** tab shows the objects several islands share. A wired class, a store, a snippet, a held region or a function that crosses to the browser has one id, and the browser decodes it once per id, so every island holding it gets the same live object. See [Share one live object](/docs/data-state/state-context#sharing-state) and [What crosses into an island](/docs/data-state/boundary).
 
 Each row is one object: its name (the class or export name, else a short id), its kind (`wire`, `store`, `snippet`, `region`, `fn`), its scope, **held by** (how many times an island picked it up) and **reunited** (how many of those got the existing object instead of a new one). Shared objects come first, with a count at the top. **dispose** lists what a navigation tore down, by scope, with how many objects went.
 
-A page with nothing shared says "no hub activity on this page".
+A page with nothing shared says "no hub activity on this page". The hint after it names two pages from ogygia's own test app, which your app doesn't have ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
 ## Watch a navigation {#nav}
 

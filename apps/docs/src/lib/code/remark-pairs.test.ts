@@ -67,3 +67,14 @@ test('component scripts stay at the top level, outside every pair', () => {
 	assert.equal(tree.children![0].type, 'html');
 	assert.equal(tree.children![1].type, 'pair');
 });
+
+test('a component marked pair sits beside the words, and an unmarked one stays with them', () => {
+	const tree: N = {
+		type: 'root',
+		children: [h2('one'), p('x'), html('<DockMock pair tab="lens" />'), html('<DockSketch />')]
+	};
+	remarkPairs()(tree);
+	assert.deepEqual(shape(tree), [
+		[['heading', 'paragraph', '<DockSketch />'], ['<DockMock pair tab="lens" />']]
+	]);
+});
