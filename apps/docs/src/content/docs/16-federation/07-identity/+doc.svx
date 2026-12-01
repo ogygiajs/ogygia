@@ -51,15 +51,15 @@ Each kind of call takes its claims from one place:
 
 On the receiving app, `user(c)` returns the verified claims in any load, action or endpoint of the [exposed table](/docs/federation/exposing), and a widget gets them as `info.user`. Pass a type for the claims you expect, as in `user<Viewer>(c)`; nothing checks the shape at runtime, so the type is a promise between the two teams.
 
-`c.visitor` reads the same claims: when a call arrives signed, its claims are the visitor, and your table's own `visitor` function doesn't run. So [flags](/docs/flags/visitor) read through `c` stick to the shell's visitor by its `sub` or `vid`, and your loads can use `c.visitor` on both doors.
+`c.visitor` reads the same claims: when a call arrives with claims, they're the visitor, and your table's own `visitor` function doesn't run. A signed call with no claims, such as a static region without `claims`, attaches nothing, so your `visitor` function does run, against the calling server's forwarded headers, not a browser's. So [flags](/docs/flags/visitor) read through `c` stick to the shell's visitor by its `sub` or `vid`, and your loads can use `c.visitor` on both doors.
 
-`user(c)` is `undefined` on your own front door, for an anonymous call, and on an open app. It reads a value your app attached in process, under a JavaScript symbol, after the signature passed. An HTTP request can't set a symbol, and the raw `x-og-user` header is removed before your table runs, so no header can pose as a visitor.
+`user(c)` is `undefined` on your own front door, for an anonymous call, and on an open app. It reads a value your app attached in process, under a JavaScript symbol, after the signature passed. An HTTP request can't set a symbol, and the raw `x-og-user` header is removed before your table runs, so no header can pose as a visitor there. A widget's `info.request` is the raw call with the header still in it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 13), so a widget reads identity only from `info.user`.
 
 ## Flag decisions
 
 A mount adds every flag decision the request has made so far to the claims, as `experiments: { <flag>: <variant> }`. On the receiving app, a carried decision comes before the app's own source and rules, so the visitor sees one variant in every team's part of the page. A decision already carried in from further up wins over the shell's own. [Routing and federation](/docs/flags/routing#federation) covers it, with the table `flags` option for a shell that routes but reads no flag itself.
 
-Static regions don't carry decisions. Pass them in `claims` yourself if a peer's widget must match the page:
+Static and deferred regions don't carry decisions. Pass them in a static region's `claims` yourself if a peer's widget must match the page. The value is the variant's name, which is what the receiving app accepts: a weighted flag returns it, and a boolean flag's names are `'on'` and `'off'`, so pass `flag(event) ? 'on' : 'off'` for one. Anything else is dropped without an error.
 
 ```ts title=src/routes/+page.server.ts
 import type { PageServerLoad } from './$types';
@@ -71,7 +71,7 @@ export const load: PageServerLoad = async (event) => ({
 });
 ```
 
-`hero` stands for a [flag](/docs/flags/reading) you declared. Reading it makes the page per visitor, as any flag read does.
+`hero` stands for a weighted [flag](/docs/flags/reading) you declared, such as `flag('hero', { control: 50, bold: 50 })`, so `hero(event)` is `'control'` or `'bold'`. Reading it makes the page per visitor, as any flag read does.
 
 ## Chains
 

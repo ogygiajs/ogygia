@@ -47,7 +47,11 @@ A peer that's down, or slower than its `timeout`, fails the load with a 502, 503
 
 A `POST` to a mounted page forwards the form body and its content type to the peer, which runs its own default action. When the action redirects, as a post-redirect-get action does, your app answers with a 303 to the same location. A `POST` never goes to a [replica](/docs/federation/caching#replicas), and it clears the peer's whole [document cache](/docs/federation/caching#document-cache).
 
-Only the peer's `default` action can be reached. A form that names an action (`action="?/save"`) gets a 404 from your app, because the mount has only a default action of its own.
+Only the peer's `default` action can be reached. A form that names an action (`action="?/save"`) gets a 404 from your app, because the mount has only a default action of its own ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 5).
+
+## Stored pages
+
+A mounted page isn't filed under the peer's [thaw tags](/docs/federation/thaw#tags) today, so a publish or a deploy on the peer never clears a copy [postrender](/docs/postrender/overview) stored ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Only the in-memory document cache is dropped. Keep mounted routes out of the store, or clear them yourself when the peer changes, such as with `postrender.invalidateWhere({ prefix: '/cms/' })` on your app.
 
 ## Streamed mounts
 
@@ -64,7 +68,7 @@ export const router = routes({
 });
 ```
 
-Streaming changes what can arrive late. The status and headers are sent before the peer answers, so a peer's error status can't reach the response: the slot shows the "This section is temporarily unavailable." card instead, as it does for a peer that fails. A redirect shows a "This page moved." link to the new address. Only `GET` streams; a `POST` goes through the same action as an unstreamed mount.
+Streaming changes what can arrive late. The status and headers are sent before the peer answers, so a peer's error status can't reach the response: the slot shows the "This section is temporarily unavailable." card instead, as it does for a peer that fails. A redirect shows a "This page moved." link to the new address. No `Server-Timing` or `x-og-trace` for the peer is sent ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 14). Only `GET` streams; a `POST` goes through the same action as an unstreamed mount.
 
 ## Canaries and rollouts
 
@@ -105,7 +109,7 @@ export const router = routes({
 
 ## Response headers
 
-Each mounted response gets `Server-Timing` entries for the peer: `<label>;dur=` for the call as your app saw it, and `<label>-render;dur=` for the peer's own render, where the label is the peer's [`label`](/docs/federation/setup#peer-options), its name by default. `x-og-trace` carries the trace id of the peer's render ([Tracing](/docs/federation/caching#tracing)).
+Each mounted response, unless it's [streamed](#streamed-mounts), gets `Server-Timing` entries for the peer: `<label>;dur=` for the call as your app saw it, and `<label>-render;dur=` for the peer's own render, where the label is the peer's [`label`](/docs/federation/setup#peer-options), its name by default. `x-og-trace` carries the trace id of the peer's render ([Tracing](/docs/federation/caching#tracing)).
 
 ## Plain SvelteKit
 
@@ -142,7 +146,7 @@ export const actions = m.actions;
 It uses the same peer, signing, cache and timeouts, with these differences:
 
 - **Identity** comes from the `user` option alone, read from the event: there's no `c.visitor` outside the router, and flag decisions aren't added.
-- **Errors** from the peer's page become Kit's `error(status)`: the status is right, but your error page renders, not the peer's. A peer that's down or too slow throws the router's own error, which Kit doesn't know, so it answers 500.
+- **Errors** from the peer's page become Kit's `error(status)`: the status is right, but your error page renders, not the peer's. A peer that's down or too slow throws the router's own error, which Kit doesn't know, so it answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6).
 - **`param`** names the catch-all param when it isn't `rest`: `mount.kit(cms, { param: 'path' })` for `[...path]`.
 - **No streaming.** `mount.kit()` takes no `stream` option.
 

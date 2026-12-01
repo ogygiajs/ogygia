@@ -79,7 +79,7 @@ Mints an Ed25519 key pair for signing [federation](/docs/federation/keys) hops, 
 
 ```bash
 export SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…   # private: stays with this app, as federate({ key })
-export SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…    # public: goes to the apps it calls, as peers.<name>.key
+export SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…    # public: goes to every app that hears from it, as peers.<name>.key
 ```
 
 The variable names come from `name`, upper-cased with every other character turned into `_` (default `OGYGIA`). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER. The guidance goes to standard error, so a redirect such as `npx ogygia keys shell >> keys.env` captures only the keys. The command never writes a file; keep the private key in your secret store.

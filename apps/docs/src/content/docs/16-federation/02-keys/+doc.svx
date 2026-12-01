@@ -62,7 +62,7 @@ The audience stops a call signed for one app from being replayed at another. Say
 
 With peers that have keys and neither `audience` nor `ORIGIN`, `federate()` warns with [`federation_audience_missing`](/e/federation_audience_missing), and every signed call to the app gets a 401.
 
-The two sides must name the same host. When the caller reaches the app under another name than the one it answers on, such as an internal host behind a proxy, either set the peer's `audience` on the caller, or list both hosts in the receiver's `audience`. Listing both is the safer choice today: [thaw notices](/docs/federation/thaw) are always signed for the host of the peer's first `origin`, whatever its `audience` option says.
+The two sides must name the same host. When the caller reaches the app under another name than the one it answers on, such as an internal host behind a proxy, either set the peer's `audience` on the caller, or list both hosts in the receiver's `audience`. Listing both is the safer choice today: [thaw notices](/docs/federation/thaw) are always signed for the host of the peer's first `origin`, whatever its `audience` option says ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 3). A producer that answers on a public [`ORIGIN`](/docs/federation/islands#asset-origin) while its callers reach it internally needs both hosts for the same reason.
 
 ```ts title=src/lib/server/peers.ts
 import { federate } from '@ogygia/federation';
@@ -85,11 +85,13 @@ A signature is fresh for `skewMs` either side of the receiver's clock, 120 secon
 
 That memory is per server process and holds up to 100,000 recent signatures. A replay sent to another instance of the same app inside the window isn't caught by it. Audience binding is what holds across instances, and the window bounds the rest.
 
+The memory never forgets a signature that's still inside its window. When it's full of them, a new call carrying the `x-og-cap` token, the form every ogygia peer sends, gets a 401. With the default window, that's a ceiling of about 100,000 signed calls per 120 seconds per process, roughly 830 a second across all peers. A shorter `skewMs` raises it, and more instances spread it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 18).
+
 ## Key rotation
 
 `peers.X.key` takes a list so that a new key can overlap the old one, and no valid call gets a 401 along the way:
 
-1. Make the new pair: `npx ogygia keys shell-2026q4`.
+1. Make the new pair: `npx ogygia keys shell-2026q4`, which prints `SHELL_2026Q4_SIGNING_KEY` and `SHELL_2026Q4_PUBLIC_KEY`. Store them under those names, or rename them in your secret store.
 2. **Add** the new public key to the `key` list of every app that hears from the shell, keeping the old one. Deploy those apps.
 3. Switch the shell's own `key` to the new private key, and deploy the shell.
 4. **Remove** the old public key from those apps, and deploy them.
@@ -108,7 +110,7 @@ federate({
   peers: {
     shell: {
       origin: 'https://www.example.com',
-      +++key: [env.SHELL_PUBLIC_KEY, env.SHELL_PUBLIC_KEY_OLD]+++
+      +++key: [env.SHELL_2026Q4_PUBLIC_KEY, env.SHELL_PUBLIC_KEY]+++ // new first, old kept
     }
   },
   expose: cmsRouter,
@@ -118,8 +120,10 @@ federate({
 
 A key list is also how one peer name covers two callers, such as a second team's service signing as the shell. Each key checks on its own. Thaw notices are told apart by the key that checks them, so a caller that sends notices needs its own peer entry ([Cross-app thaw](/docs/federation/thaw#receiving)).
 
+A key is trusted both ways. One list of every peer's keys checks all inbound calls, so listing a peer's public key, even only to take its thaw notices, also lets that peer call your exposed pages and widgets as any visitor it names ([#2311](https://github.com/ogygiajs/ogygia/issues/2311)). List only apps you'd trust to vouch for your visitors.
+
 ## Open endpoints
 
-`open: true` turns the signature check off for `expose` and `widgets`, for an app that sits behind mTLS or a service mesh that already checks who calls. Nothing then proves who's calling, so an open app ignores every claim a caller sends, even a signed one: `user(c)` and `info.user` are always `undefined`, and `c.visitor` falls back to your table's own `visitor`.
+`open: true` turns the signature check off for `expose` and `widgets`, for an app that sits behind mTLS or a service mesh that already checks who calls. Anyone who can reach the endpoint can then call it, so use it only behind such a check. Nothing proves who's calling, so an open app ignores every claim a caller sends, even a signed one: `user(c)` and `info.user` are always `undefined`, and `c.visitor` falls back to your table's own `visitor`.
 
 `/og/thaw` stays signed on an open app, since a notice clears pages. Without `open`, an app that exposes something and lists no peer key refuses every call ([Fail closed](/docs/federation/setup#fail-closed)).

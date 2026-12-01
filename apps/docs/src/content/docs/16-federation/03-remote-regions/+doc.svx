@@ -42,15 +42,17 @@ A region crosses a Kit load through the `transport` hook in `src/hooks.ts` (`exp
 
 `peer.page(path, dials?)` and `peer.widget(name, props?, dials?)` take these, with the dials as their last argument:
 
-- **`path`** is the route in the peer's own table, without its [`base`](/docs/federation/exposing#base): `cms.page('/posts/1')` for a page the cms serves at `/cms/posts/1`. It must start with one `/`.
-- **`search`** is the query string the page sees, such as `'page=2'`.
+- **`path`** is the route in the peer's own table, without its [`base`](/docs/federation/exposing#base): `cms.page('/posts/1')` for a page the cms serves at `/cms/posts/1`. Start it with one `/`: a path without it is still served, but filed under the wrong [thaw tag](/docs/federation/thaw#tags) ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12).
+- **`search`** (`page()` only) is the query string the page sees, such as `'page=2'`.
 - **`props`** become the widget call's query string, so every value is a string. The widget receives them as they are ([Props](/docs/federation/widgets#props)).
 - **`render`** is `'static'` (the default) or `'deferred'`, below.
 - **`claims`** are the visitor claims signed into a static call. A deferred region ignores them.
 
 ## Static regions
 
-A static remote region is one signed call during this render. Its HTML, its CSS links and its head tags are baked into your page, the CSS is hoisted to `<head>`, and the islands inside wake by themselves once the page loads. Nothing is fetched in the browser for the pixels. Await it in the load, as above.
+A static remote region is one signed call during this render. Its HTML and its CSS links are baked into your page, the CSS is hoisted to `<head>`, and the islands inside wake by themselves once the page loads. No extra request is made for the HTML; the island code, CSS and images load from the peer's [asset origin](/docs/federation/islands#asset-origin). Await it in the load, as above.
+
+A page region also carries the peer page's head tags, its `description`, `og:*` metas and canonical link, and they land in your body, in the region's place, not in your `<head>` ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 17). Browsers ignore them there, but a canonical link to the peer inside your page can still confuse a crawler. Use a [mount](/docs/federation/mounts) when you want the peer's head.
 
 A static call carries only the `claims` you pass. Without them it's anonymous: it doesn't run `federate({ visitor })` and it doesn't carry your flag decisions. That's on purpose, since an anonymous region can be part of a page [postrender](/docs/postrender/overview) stores once for everyone. To show the signed-in visitor something personal, pass `claims`, or use a deferred region:
 
@@ -73,7 +75,7 @@ export const load: PageServerLoad = async ({ locals }) => ({
 2. runs `federate({ visitor })` with the hole's request, its cookies and `locals`;
 3. calls the peer, signed, with those claims, and answers with the fragment's HTML.
 
-So there's one cookie domain, no internal host is shown to the browser, and the claims always come from the visitor's own session at the moment the hole loads. The `claims` dial is ignored here. Inside a [streamed page](/docs/router/streaming), a deferred region arrives down the stream as a late region instead.
+So the hole's own fetch goes to your origin, with your cookies, and the claims always come from the visitor's own session at the moment the hole loads. The `claims` dial is ignored here. The fragment's island code, CSS and images still load straight from the peer's asset origin, as for a static region ([Asset origin](/docs/federation/islands#asset-origin)).
 
 The browser can't choose anything about the call. The hole's URL names the peer, the page or widget and its props, and it's signed with your app's [`OGYGIA_SECRET`](/docs/regions/server-islands#limits), so there's no endpoint that turns browser input into a signed call, and nothing to allowlist. The props are readable in the URL, though, so pass ids, not secrets.
 
@@ -100,17 +102,17 @@ So a page with deferred remote regions can be stored like any other. It's stored
 
 ## Nested server islands
 
-A fragment can hold the peer's own server islands and lakes. Their URLs point at the peer, so before the HTML reaches the page, your app rewrites each one on the peer's origins into a hole of its own. The browser asks your app, and your app asks the peer's URL, as the browser would have, with no claims added: the peer signed what the hole renders into its own URL. An expired URL is renewed by the peer once. A URL on any other origin is left as it came, and the runtime refuses it.
+A fragment can hold the peer's own server islands and lakes. Their URLs point at the peer, so before the HTML reaches the page, your app rewrites each one on the peer's origins into a hole of its own. The browser asks your app, and your app asks the peer's URL, as the browser would have, with no claims added: the peer signed what the hole renders into its own URL. An expired URL is renewed by the peer once. A URL on any other origin is left as it came, and the runtime refuses it. That includes the peer's public address when you call it internally and it isn't one of the peer's `origin` entries ([Asset origin](/docs/federation/islands#asset-origin)).
 
 ## Failures
 
 A peer that's down, slow past its `timeout`, or answers with something that isn't its document fails the call. What the visitor sees depends on the kind of region:
 
-| Region          | What happens                                                                                                                                                                                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| static widget   | The widget's place shows a card, "This section is temporarily unavailable." (`data-og-fragment-failed`), and the rest of the page renders.                                                                                                                                |
-| static page     | The load throws the router's HTTP error: 504 for no answer, the peer's own 503 or 504, else 502. A router page shows its error boundary with that status. Kit doesn't know the router's error, so a Kit load answers 500. Catch it to render the page without the region. |
-| deferred region | The hole answers with that error status, the placeholder stays, and the runtime asks again later.                                                                                                                                                                         |
+| Region          | What happens                                                                                                                                                                                                                                                                                                                                |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| static widget   | The widget's place shows a card, "This section is temporarily unavailable." (`data-og-fragment-failed`), and the rest of the page renders.                                                                                                                                                                                                  |
+| static page     | The load throws the router's HTTP error: 504 for no answer, the peer's own 503 or 504, else 502. A router page shows its error boundary with that status. Kit doesn't know the router's error, so a Kit load answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6). Catch it to render the page without the region. |
+| deferred region | The hole answers with that error status, the placeholder stays, and the runtime asks again later.                                                                                                                                                                                                                                           |
 
 Each failure is logged once with its code ([Failures](/docs/federation/caching#failures)). A static page bakes the body the peer sends whatever its status, so a page the peer doesn't have shows the peer's own not-found page, and a page that redirects bakes nothing. A deferred page that the peer doesn't have keeps its placeholder, and one that redirects shows a "This section moved." link to the new address.
 
@@ -139,4 +141,4 @@ export const load: PageServerLoad = async () => {
 - **`widgetDoc(name, props?, { claims?, traceparent? })`**: a widget's raw document, `{ html, origin, … }`.
 - **`drop(tags)`**: drops cached documents that carry any of `tags`, or every one with `'all'`. A [thaw notice](/docs/federation/thaw) calls it for you.
 
-Use `doc()` when you need the [fragment document](/docs/federation/exposing#fragment-document)'s fields, such as its title, rather than a region.
+Use `doc()` when you need the [fragment document](/docs/federation/exposing#fragment-document)'s fields, such as its title, rather than a region. Unlike a region, it doesn't file the render under the peer's [thaw tags](/docs/federation/thaw#tags), so a page built from it and stored by postrender isn't cleared by the peer's publish or deploy ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11).

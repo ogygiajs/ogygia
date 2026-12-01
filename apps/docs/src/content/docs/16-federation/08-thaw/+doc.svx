@@ -35,6 +35,8 @@ When a shell uses a fragment, it files the render, and so the page postrender st
 | `p:<peer>:<path>`    | a page of the exposed table, at its own path (`base` included)                     | `postrender.invalidate('<path>')` with that exact path |
 | `r:<peer>:<receipt>` | each [data source](/docs/postrender/invalidate#sources) the fragment's render read | `postrender.invalidate(source, args)`                  |
 
+Only static regions, `peer.page()` and `peer.widget()`, file the render under these tags. A page served by [`mount()`](/docs/federation/mounts#stored-pages) or `mount.kit()`, or built from `peer.doc()`, isn't filed under any of them today, so the peer's notices never clear a stored copy of it ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 11). Keep such pages out of the store, or clear them yourself.
+
 A fragment carries its receipts in the answer's `sources`, and the shell prefixes each one. A producer that never declared a source still gets `a:<peer>`, so deploys reach every page that used it. The peer's [cached documents](/docs/federation/caching#document-cache) carry the same tags, so a notice drops them too.
 
 ## Publishing
@@ -49,7 +51,7 @@ The producer needs postrender for this: its clears are what send notices. A noti
 
 ## Receiving
 
-A notice is a signed `POST /og/thaw` with `{ id, hop, tags }`, where `tags` is a list or `'all'`. The receiving app:
+A notice is a signed `POST /og/thaw` with `{ id, hop, tags }`, where `tags` is a list or `'all'` ([the wire](/docs/federation/other-hosts#endpoints-thaw-notices)). The receiving app:
 
 1. checks the signature against each peer's keys, and takes the sender to be the peer whose key passed. It never trusts a name in the body, so one peer can't clear another peer's pages;
 2. puts each tag under that peer's name (`p:/x` becomes `p:cms:/x`, a receipt becomes `r:cms:<receipt>`, `'all'` becomes `a:cms`);
@@ -62,7 +64,7 @@ A peer accepts notices only from peers whose public `key` it lists, so a shell l
 
 A notice goes to every peer in the producer's `peers`, each through its own queue, and never holds up or fails the publish. A peer that doesn't take it is tried up to 4 times, with 200 ms, 1 s and 5 s between tries (20% jitter), each try waiting up to 5 seconds for an answer, all within 30 seconds. After that the producer logs [`federation_thaw_notice_failed`](/e/federation_thaw_notice_failed), and the peer serves its stored copy until postrender's [TTL](/docs/postrender/invalidate#ttl) clears it. On platforms with `waitUntil`, the sends are kept alive past the response.
 
-Notices are signed for the host of the peer's first `origin`, even when the peer has an `audience` option, so the receiving app's own [`audience`](/docs/federation/keys#audience) must include that host.
+Notices are signed for the host of the peer's first `origin`, even when the peer has an `audience` option, so the receiving app's own [`audience`](/docs/federation/keys#audience) must include that host ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 3).
 
 ## Deploys
 
@@ -80,4 +82,4 @@ A failed store check, or peers that didn't take the notice, are tried again by a
 
 A notice travels on: a shell that receives one sends it to its own peers with the tags it just applied, one hop further, up to 4 hops. So a deploy or a prefix clear on a team at the end of a chain clears every page that used its work, however it got there. A source clear does too, since each app in the chain passes the receipts up as `r:` tags.
 
-A path clear reaches only the apps that baked the page directly from the producer. Two hops away, the page is filed as `r:<middle>:p:<producer>:<path>`, and the forwarded tag is `p:<middle>:<producer>:<path>`, which doesn't match. Clear by source or by prefix when a chain bakes your pages.
+A path clear reaches only the apps that baked the page directly from the producer. Two hops away, the page is filed as `r:<middle>:p:<producer>:<path>`, and the forwarded tag is `p:<middle>:<producer>:<path>`, which doesn't match ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 4). Clear by source or by prefix when a chain bakes your pages.

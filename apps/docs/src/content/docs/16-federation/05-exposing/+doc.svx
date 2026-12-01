@@ -48,9 +48,9 @@ export const { shell } = federate({
 
 `base` in `federate()` must be the same as the table's `routes(table, { base })`. A call for `path=/posts/1` runs the table at `/cms/posts/1`, the address the page has on your own app. Your links, form actions and redirects are written in that address space, and a shell that [mounts](/docs/federation/mounts#paths) you under the same prefix keeps them working. Without `base`, the table is asked at the path as given.
 
-## Two front doors
+## Your own site
 
-Exposing a table doesn't take it off your own site. Serve it to your own visitors as usual, from the hook or a catch-all ([Serving](/docs/router/serve)), and the same routes answer both doors:
+Exposing a table doesn't take it off your own site. Serve it to your own visitors as usual, from the hook or a catch-all ([Serving](/docs/router/serve)), and the same routes answer your visitors and your callers:
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';

@@ -45,7 +45,7 @@ There's one registration per server. A second `federate()` call replaces the fir
 The same call describes every kind of app. What you pass decides its role:
 
 - **A shell** consumes fragments. It has `peers` and a `key`, and no `expose` or `widgets`.
-- **A producer** serves fragments to other apps, with `expose` (a whole [route table](/docs/federation/exposing)) or `widgets` (a [catalog](/docs/federation/widgets)) or both. Its `peers` list the apps that call it, with their public keys.
+- **A producer** serves fragments to other apps, with `expose` (a whole [route table](/docs/federation/exposing)) or `widgets` (a [catalog](/docs/federation/widgets)) or both. Its `peers` list the apps that call it, with their public keys. Visitors' browsers load its island code, CSS and images straight from it, so the origin it answers on must be one the browser can reach: a public `ORIGIN`, or a public address its callers use ([Asset origin](/docs/federation/islands#asset-origin)).
 - **A chain** does both: a producer that places another team's fragments in its own pages, and is itself placed in a shell.
 
 A producer exposes its table like this. Its `peers` name the shell that calls it, and `audience` names the host the shell's calls are signed for ([Audience](/docs/federation/keys#audience)):
@@ -69,7 +69,7 @@ export const { shell } = federate({
 
 `peers` is symmetric: every app lists every app it talks to, in either direction, under a name of your choosing. That one map is the whole trust configuration.
 
-- **`peers.X.key`** is X's **public** key, or a list of them. It checks calls and [thaw notices](/docs/federation/thaw) that come in from X.
+- **`peers.X.key`** is X's **public** key, or a list of them. It checks calls and [thaw notices](/docs/federation/thaw) that come in from X. Every listed key is trusted for both: a key you list only to take X's notices also lets X call your exposed pages and widgets, with any visitor claims it signs ([#2311](https://github.com/ogygiajs/ogygia/issues/2311)). List only apps you'd trust to vouch for your visitors.
 - **The top-level `key`** is this app's **private** key. It signs every call and notice this app sends.
 - **`peers.X.origin`** is where X is reached, and where its islands' code may load from on your pages ([Code origins](/docs/federation/islands#code-origins)).
 
@@ -91,9 +91,9 @@ A peer you only call, and never hear from, can leave out `key`. An app that only
 
 ## Fail closed
 
-A producer that exposes a table or widgets but lists no peer with a key can't check anyone, so `federate()` warns with [`federation_open_without_keys`](/e/federation_open_without_keys). Every call to its fragment endpoints then gets a 401: with no keys, no signature can pass. The warning's own text says the calls would be unauthenticated, which isn't what happens ([Threat model](/docs/federation/security#limits)).
+A producer that exposes a table or widgets but lists no peer with a key can't check anyone, so `federate()` warns with [`federation_open_without_keys`](/e/federation_open_without_keys). Every call to its page and widget endpoints then gets a 401: with no keys, no signature can pass. The catalog stays public, as always. The warning's own text says the calls would be unauthenticated, which isn't what happens ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 1).
 
-When the endpoint is meant to take unsigned calls, because something in front of it already checks the caller (mTLS, a service mesh), pass `open: true`. An open app serves `expose` and `widgets` to any caller and ignores every claim a caller sends, signed or not, so `user(c)` is always `undefined` there. `/og/thaw` stays signed even then ([Open endpoints](/docs/federation/keys#open-endpoints)).
+When the endpoint is meant to take unsigned calls, because something in front of it already checks the caller (mTLS, a service mesh), pass `open: true` ([Open endpoints](/docs/federation/keys#open-endpoints)).
 
 ## Peer options
 

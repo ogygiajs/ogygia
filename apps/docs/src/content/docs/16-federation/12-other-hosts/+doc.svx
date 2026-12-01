@@ -12,26 +12,39 @@ A fragment carries the URL of the runtime that wakes its islands, so a host that
 ```ts title=host.ts
 import { signHeaders } from './sign';
 
-type FragmentDocument = { status: number; title: string; css: string[]; head?: string; body: string; runtime?: string };
+type FragmentDocument = {
+  status: number;
+  location?: string;
+  title: string;
+  css: string[];
+  head?: string;
+  body: string;
+  runtime?: string;
+};
 
 const escapeHtml = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-const url = new URL('/og/fragment/page', 'https://cms.internal');
-url.searchParams.set('path', '/solar');
+export async function renderSolar(): Promise<Response> {
+  const url = new URL('/og/fragment/page', 'https://cms.example.com');
+  url.searchParams.set('path', '/solar');
 
-const res = await fetch(url, { headers: signHeaders(process.env.LEGACY_SIGNING_KEY!, 'GET', url) });
-const doc = (await res.json()) as FragmentDocument;
+  const res = await fetch(url, { headers: signHeaders(process.env.LEGACY_SIGNING_KEY!, 'GET', url) });
+  +++if (!res.ok) return new Response('The section is unavailable.', { status: 502 });+++ // a 401, 404 or 413: { error, status }
+  const doc = (await res.json()) as FragmentDocument;
+  +++if (doc.location) return new Response(null, { status: 303, headers: { location: doc.location } });+++
 
-export const html = `<!doctype html>
+  const html = `<!doctype html>
 <html><head>
   <meta charset="utf-8">
   <title>${escapeHtml(doc.title)}</title>
   ${doc.css.join('')}${doc.head ?? ''}
   ${doc.runtime ? `<script type="module" src="${doc.runtime}"></script>` : ''}
 </head><body>${doc.body}</body></html>`;
+  return new Response(html, { status: doc.status, headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
 ```
 
-`signHeaders()` is in `sign.ts` [below](#signing). The title is plain text, so escape it; the rest is HTML. `examples/mfe/foreign-hosts` in the repository has complete hosts in plain Node and in PHP, with form posts and redirects. The producer's built files must be served with [CORS](/docs/federation/islands#cors), and the producer lists the host as a peer with its public key.
+`signHeaders()` is in `sign.ts` [below](#signing). A refused call answers `{ error, status }` with no document, so check `res.ok` first. A redirect's `location` is in the producer's address space (`/cms/…`); map it to your own URL for that page. Answer with the document's `status`, so the peer's 404 page stays a 404. The title is plain text, so escape it; the rest is HTML. `examples/mfe/foreign-hosts` in the repository has complete hosts in plain Node and in PHP, with form posts and redirects. The producer's built files must be served with [CORS](/docs/federation/islands#cors) from an [origin the browser can reach](/docs/federation/islands#asset-origin), and the producer lists the host as a peer with its public key.
 
 ## Endpoints
 
@@ -39,15 +52,15 @@ Every endpoint answers JSON, except `/og/frag`.
 
 ### Pages
 
-`GET /og/fragment/page?path=<route>&search=<query>` returns a page of the [exposed table](/docs/federation/exposing). `path` is the route without the producer's `base`; `search` is optional. A form post is the same URL with `POST`, the form body and its `content-type`. The answer is the [fragment document](/docs/federation/exposing#fragment-document), always with a 200 when the call is accepted, the page's own status inside it:
+`GET /og/fragment/page?path=<route>&search=<query>` returns a page of the [exposed table](/docs/federation/exposing). `path` is the route without the producer's `base`, `/` when left out; `search` is optional. Send `path` with its leading `/`: one without it is served, but filed under the wrong thaw tag ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 12). A form post is the same URL with `POST`, the form body and its `content-type`. The answer is the [fragment document](/docs/federation/exposing#fragment-document), always with a 200 when the call is accepted, the page's own status inside it:
 
-| Status | When                                                                                                                                            |
-| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 200    | The document: `status`, `title`, `css`, `head`, `body`, `runtime`, `path`, `location` for a redirect, `sources`, `build`, `trace`, `server_ms`. |
-| 400    | `path` doesn't start with exactly one `/`, or the body didn't arrive whole.                                                                     |
-| 401    | No signature, a bad one, a key the producer doesn't list, the wrong audience, too old, or a replay.                                             |
-| 404    | The app exposes no table.                                                                                                                       |
-| 413    | The body is over `maxBodyBytes`.                                                                                                                |
+| Status | When                                                                                                                                                            |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 200    | The document: `status`, `title`, `css`, `head`, `body`, `runtime`, `path`, `location` for a redirect, `sources`, `build`, `trace`, `server_ms`.                 |
+| 400    | `path` would leave the producer's origin (`//host`, `/\host`, `\host`), or the body didn't arrive whole. The message says "path must start with exactly one /". |
+| 401    | No signature, a bad one, a key the producer doesn't list, the wrong audience, too old, or a replay.                                                             |
+| 404    | The app exposes no table.                                                                                                                                       |
+| 413    | The body is over `maxBodyBytes`.                                                                                                                                |
 
 Errors are `{ "error": "<message>", "status": <code> }`.
 
@@ -57,11 +70,21 @@ Errors are `{ "error": "<message>", "status": <code> }`.
 
 ### Thaw notices
 
-`POST /og/thaw` takes `{ "id": "<uuid>", "hop": 0, "tags": ["p:/cms/posts/1"] }`, or `"tags": "all"`, signed like any call. It answers `{ "ok": true, "thawed": <n> }`, `{ "ok": true, "deduped": true }` for an id it applied in the last 10 minutes, 400 for a body of another shape, 401, 413, or 503 when its store couldn't apply it, so send it again. [Cross-app thaw](/docs/federation/thaw#receiving) says what each tag clears.
+`POST /og/thaw` takes `{ "id": "<uuid>", "hop": 0, "tags": ["p:/cms/posts/1"] }`, or `"tags": "all"`, signed like any call. An ogygia sender also adds `"from"`, its own `federate({ name })`, which receivers ignore: they name the sender by the key that checks. It answers `{ "ok": true, "thawed": <n> }`, `{ "ok": true, "deduped": true }` for an id it applied in the last 10 minutes, 400 for a body of another shape, 401, 413, or 503 when its store couldn't apply it, so send it again. [Cross-app thaw](/docs/federation/thaw#receiving) says what each tag clears.
 
 ### Holes
 
-`GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL a shell writes for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It's signed with the shell's own `OGYGIA_SECRET`, not with a key, and only the shell that wrote it can answer it. It returns HTML with `cache-control: no-store`: a 403 for a URL it didn't sign (or an expired one, which the runtime renews), a 404 for a peer it doesn't list, and the peer's failure status when the call fails.
+`GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL a shell writes for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It's signed with the shell's own `OGYGIA_SECRET`, not with a key, and only the shell that wrote it can answer it. It returns HTML with `cache-control: no-store`:
+
+| Status   | When                                                                                                                        |
+| -------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 200      | The fragment's HTML.                                                                                                        |
+| 204      | A nested server island of the peer's answered "keep the fallback".                                                          |
+| 403      | A URL it didn't sign, or an expired one, which the runtime renews.                                                          |
+| 404      | A peer it doesn't list, or a page the peer doesn't have (no body, so the placeholder stays).                                |
+| 429      | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits). |
+| 502      | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use.                                |
+| 503, 504 | The peer's own 503 or 504, or no answer in time (504).                                                                      |
 
 ## Signing
 

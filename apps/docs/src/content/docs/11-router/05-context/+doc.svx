@@ -115,7 +115,7 @@ export const router = routes(
 );
 ```
 
-`c.visitor` is worked out once per request, and only when something reads it: an endpoint that never asks never pays for it. When the request came through a signed [federation](/docs/federation/identity#reading-claims) hop, the claims inside the signature are the visitor, and your function doesn't run.
+`c.visitor` is worked out once per request, and only when something reads it: an endpoint that never asks never pays for it. When the request came through a signed [federation](/docs/federation/identity#reading-claims) hop that carries claims, those claims are the visitor, and your function doesn't run.
 
 ### Give logged-out visitors an identity {#anonymous}
 
@@ -148,7 +148,7 @@ export const router = routes(
 
 ## Feature flags {#flags}
 
-A flag a page reads is decided on that request and carried into every federation hop it makes. A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [Shell flags](/docs/flags/routing#shell-flags).
+A flag a page reads is decided on that request and carried into every federation mount the page makes. Static and deferred remote regions don't carry it ([Flag decisions](/docs/federation/identity#flag-decisions)). A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [Shell flags](/docs/flags/routing#shell-flags).
 
 ```ts title=src/lib/router.ts
 import { routes } from '@ogygia/router';

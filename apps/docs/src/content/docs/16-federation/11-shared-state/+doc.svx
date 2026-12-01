@@ -44,13 +44,15 @@ export const cart = new SharedState('corp.cart', { items: [] as string[] });
 You write either way:
 
 - **Replace it:** `cart.current = { items: [] }`.
-- **Change it in place:** `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update on every method call, reads included.
+- **Change it in place:** `cart.current.items.push('sku-1')`. Any nested set or delete is noticed, and a burst of changes, such as a `push`, sends one update per microtask. A `Map`, `Set`, `Date` or `RegExp` inside the value sends an update on every method call, reads included. An in-place write isn't copied or checked, so put only plain data in ([Plain data](#plain-data)).
 
 The name is the whole identity: two builds that use the same name share the value, whatever their initial values say. Prefix names with your organization or domain, as `corp.cart` does, and treat a change of shape as a versioned change of the contracts package. The first build on the page to create a name sets its first value.
 
 ## Plain data
 
-Only plain data enters the store: what [devalue](https://github.com/sveltejs/devalue) can write, which is JSON plus `Date`, `Map`, `Set`, `BigInt`, `RegExp` and the like. Every write goes through a copy, so the store never holds a live object from either build, and a reactive proxy becomes a plain snapshot. A function, a class instance or a DOM node throws [`shared_state_not_plain`](/e/shared_state_not_plain) at the write, with the path devalue reports. Share facts, and keep live objects on one side.
+Only plain data enters the store: what [devalue](https://github.com/sveltejs/devalue) can write, which is JSON plus `Date`, `Map`, `Set`, `BigInt`, `RegExp` and the like. A write that replaces the value, `cart.current = …` or the plain-script `set()`, goes through a copy, so the store keeps a snapshot, not a live object, and a reactive proxy becomes plain data. A function, a class instance or a DOM node in it throws [`shared_state_not_plain`](/e/shared_state_not_plain) at the write, with the path devalue reports.
+
+An in-place write, such as `cart.current.items.push(x)` or `cart.current.total = x`, isn't copied or checked today: the store keeps `x` as given, a class instance or a function included, and another build's island then reads a live object from a Svelte runtime that isn't its own ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 10). Push and set only plain data, or replace the whole value when you're not sure. Share facts, and keep live objects on one side.
 
 ## Seeding
 
@@ -87,4 +89,4 @@ The function exists once a module that imports `@ogygia/federation/shared` has l
 
 ## Server rendering
 
-The store is page-wide in the browser. On the server there's no page to be wide for: the same store is shared by the whole server process, across every request. During a server render, a `SharedState` reads its initial value, and a write there would reach every visitor's render that follows. Write it only in the browser, from event handlers and effects, and seed per-visitor values with the script tag.
+The store is page-wide in the browser. On the server there's no page to be wide for: the same store is shared by the whole server process, across every request. During a server render, a `SharedState` reads its initial value, and a write there would reach every visitor's render that follows. Nothing refuses such a write today ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 2). Write it only in the browser, from event handlers and effects, and seed per-visitor values with the script tag.

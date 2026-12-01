@@ -22,9 +22,11 @@ import { env } from '$env/dynamic/private';
 export const { cms } = federate({
   name: 'shell',
   key: env.SHELL_SIGNING_KEY,
-  peers: { cms: { origin: 'https://cms.internal', key: env.CMS_PUBLIC_KEY } }
+  peers: { cms: { origin: 'https://cms.example.com', key: env.CMS_PUBLIC_KEY } }
 });
 ```
+
+The browser loads the cms team's island code and CSS from that team's own server, so call each peer at an address visitors can reach, or give the peer a public `ORIGIN` ([Asset origin](/docs/federation/islands#asset-origin)).
 
 ## Installation {#install}
 
@@ -109,7 +111,7 @@ Module federation shares JavaScript modules between builds at runtime, which tie
 ## Integrations {#with-other-packages}
 
 - **[@ogygia/router](/docs/router/overview)** is what [`mount(peer)`](/docs/federation/mounts) plugs into: one table entry serves another team's app under your layouts, and the table's `c.visitor` is the identity it signs into each hop.
-- **[@ogygia/postrender](/docs/postrender/overview)** stores pages that baked a fragment like any other page. A publish or a deploy on the team that made the fragment clears them ([Cross-app thaw](/docs/federation/thaw)). A deferred remote region keeps a stored page personal ([Stored pages](/docs/federation/remote-regions#stored-pages)).
+- **[@ogygia/postrender](/docs/postrender/overview)** stores pages that baked a static fragment like any other page. A publish or a deploy on the team that made the fragment clears them ([Cross-app thaw](/docs/federation/thaw)); mounted pages aren't cleared this way yet ([Stored pages](/docs/federation/mounts#stored-pages)). A deferred remote region keeps a stored page personal ([Stored pages](/docs/federation/remote-regions#stored-pages)).
 - **[@ogygia/flags](/docs/flags/overview)** decisions ride a mount's signed claims, so the visitor gets the same variant in every team's part of the page ([Routing and federation](/docs/flags/routing#federation)).
 - **[@ogygia/cli](/docs/cli/overview)** makes key pairs with [`ogygia keys`](/docs/cli/commands#keys) and typed widget stubs with [`ogygia fragments`](/docs/cli/commands#fragments). Its MCP server's `ogygia_fragment` tool checks a peer's origin.
 
@@ -131,7 +133,7 @@ Every message the package prints is a code with its own page. Each is explained 
 | [`shared_state_not_plain`](/e/shared_state_not_plain)                                                                                                                                  | error   | [Shared state](/docs/federation/shared-state#plain-data)       |
 | [`island_code_refused`](/e/island_code_refused), [`wired_class_foreign`](/e/wired_class_foreign), [`foreign_page_read`](/e/foreign_page_read), [`kit_env_missing`](/e/kit_env_missing) | core    | [Foreign islands](/docs/federation/islands)                    |
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections used to be on the single Fragment federation page (`/docs/federation/guide`). Each now lives on its own page:
 

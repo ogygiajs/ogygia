@@ -74,9 +74,9 @@ Don't put a CDN or a shared cache in front of the `/og/` paths. A fragment's ans
 
 ## Tracing
 
-The W3C `traceparent` header continues through every call, so one trace id runs from the browser through the shell to each peer, and down a chain. Each call is a new span of the caller's trace.
+The W3C `traceparent` header continues through mounts, `mount.kit()` and deferred holes: the call to the peer is a new span of the incoming request's trace, so one trace id runs from the browser through your app to the peer, and on down a chain. Static regions break it today: a static `peer.page()` starts a trace of its own, and a static `peer.widget()` sends no `traceparent` at all ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 15).
 
-- **On a mounted page**, the response carries `Server-Timing: <label>;dur=<ms>` for the call and `<label>-render;dur=<ms>` for the peer's own render, with the peer's `label` (its name by default), and `x-og-trace` with the peer render's trace id. DevTools' network panel then shows which team made the page slow.
+- **On a mounted page**, the response carries `Server-Timing: <label>;dur=<ms>` for the call and `<label>-render;dur=<ms>` for the peer's own render, with the peer's `label` (its name by default), and `x-og-trace` with the peer render's trace id. DevTools' network panel then shows which team made the page slow. A [streamed mount](/docs/federation/mounts#streamed-mounts) sends neither, since its headers leave before the peer answers ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 14).
 - **On the peer**, every fragment and widget answer carries `Server-Timing: og-fragment;dur=<ms>`, and its document carries `trace` and `server_ms`.
 
 `child_traceparent(incoming)` from `@ogygia/federation` makes a new span of an incoming `traceparent`, or starts a trace when there's none, for calls you make yourself.
