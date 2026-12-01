@@ -108,6 +108,12 @@
 .og-cframe {
 	padding-top: 3.5rem;
 }
+/* a phone: the header steps out for the shell's bottom bar, so there's nothing to clear */
+@media (max-width: 720px) {
+	.og-cframe {
+		padding-top: 0;
+	}
+}
 /* The frame no longer reserves a grid column for the sidebar — the panel floats over the page,
    so the content clears it with padding instead (the old site-chrome.css approach). */
 @media (min-width: 901px) {

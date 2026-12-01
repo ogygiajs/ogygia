@@ -10,7 +10,8 @@
 	import { Search as SearchBox } from '@ogygia/content' with { wake: 'idle' };
 	import { ThemeToggle as Theme } from '@ogygia/content' with { wake: 'load' };
 
-	let { section = null }: { section?: string | null } = $props();
+	let { section = null, inShell = false }: { section?: string | null; inShell?: boolean } =
+		$props();
 
 	const links = [
 		{ href: '/docs/start/overview', name: 'Docs', match: '/docs' },
@@ -21,7 +22,7 @@
 		page.url.pathname === match || page.url.pathname.startsWith(`${match}/`) ? 'page' : undefined;
 </script>
 
-<header class="site-nav">
+<header class="site-nav" class:in-shell={inShell}>
 	<div class="site-nav-inner">
 		<div class="site-cell site-id">
 			<a class="site-brand" href="/" aria-label="ogygia home">
@@ -247,6 +248,25 @@
 		}
 		.site-menu-btn {
 			display: inline-flex;
+		}
+		/* one bar on a phone, at the bottom: docs pages use the shell's bottom bar, so this header
+		   steps out there; elsewhere it moves down to the same place */
+		.site-nav.in-shell {
+			display: none;
+		}
+		.site-nav {
+			top: auto;
+			bottom: 0;
+			border-top: 1px solid var(--line-strong);
+			border-bottom: 0;
+			padding-bottom: env(safe-area-inset-bottom);
+			background: var(--bg);
+		}
+		.site-menu {
+			inset: auto 0 calc(3.5rem + env(safe-area-inset-bottom)) auto;
+			border-top: 1px solid var(--line-strong);
+			border-bottom: 0;
+			box-shadow: 8px -8px 0 color-mix(in srgb, var(--accent) 35%, transparent);
 		}
 		.site-tools {
 			gap: 0.25rem;

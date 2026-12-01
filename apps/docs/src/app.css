@@ -101,6 +101,9 @@ html {
 	/* In-page #hash clicks only — SPA post-nav scroll forces behavior:instant in the router. */
 	scroll-behavior: smooth;
 	scroll-padding-top: 1.5rem;
+	/* iOS Safari enlarges text in wide boxes (a table that scrolls) on its own; keep every size as set */
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 }
 
 body {

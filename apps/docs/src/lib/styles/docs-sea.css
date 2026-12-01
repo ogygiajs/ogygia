@@ -177,7 +177,42 @@
 	background: var(--paper);
 	box-shadow: 8px 8px 0 var(--g-soft);
 }
+/* the strip and the file name paint from the server HTML, so a block never shows an empty head
+   before CodeChrome's island adds its buttons (or if it never does: a slow phone, scripts off) */
+.og-shell .og-body .code-only:not(.og-tabs *)::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2.35rem;
+	border-bottom: 1px solid var(--rule);
+	background: var(--paper-2);
+}
+.og-shell .og-body .code-only:not(.og-tabs *):not(:has(.og-code-actions)) > pre::before {
+	position: absolute;
+	top: 0;
+	left: 0;
+	height: 2.35rem;
+	padding-left: 0.85rem;
+	display: flex;
+	align-items: center;
+	font: 0.6875rem/1 var(--font-mono);
+	letter-spacing: 0.01em;
+	color: var(--ink-3);
+}
+.og-shell .og-body .code-only:not(.og-tabs *):not(:has(.og-code-actions)) > pre[data-file]::before {
+	content: attr(data-file);
+}
+.og-shell
+	.og-body
+	.code-only:not(.og-tabs *):not(:has(.og-code-actions))
+	> pre[data-lang]:not([data-file])::before {
+	content: attr(data-lang);
+	text-transform: lowercase;
+}
 .og-shell .og-body .og-code-actions {
+	z-index: 1;
 	border-radius: 0;
 	border-bottom: 1px solid var(--rule);
 	background: var(--paper-2);

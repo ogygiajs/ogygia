@@ -106,7 +106,7 @@
 	<div data-sveltekit-preload-data="hover">
 		<DocsShell meta={shellMeta!} base="/docs" home="/" title="ogygia" tools={null}>
 			{#snippet header()}
-				<SiteHeader section="Docs" />
+				<SiteHeader section="Docs" inShell />
 			{/snippet}
 			<!-- The section switcher heads the sidebar (desktop) and the bottom bar's nav sheet (phone). -->
 			{#snippet side()}
@@ -122,5 +122,12 @@
 	   clears its height. (Docs clears it via .og-cframe.) */
 	:global(.home-page) {
 		padding-top: 3.5rem;
+	}
+	/* a phone: the header sits at the bottom, like the docs' bottom bar */
+	@media (max-width: 720px) {
+		:global(.home-page) {
+			padding-top: 0;
+			padding-bottom: 3.5rem;
+		}
 	}
 </style>
