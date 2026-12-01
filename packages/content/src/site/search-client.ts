@@ -103,10 +103,9 @@ export class SearchClient {
 	/** Ranked hits for a query (empty string → []). */
 	query(q: string): Promise<SearchHit[]> {
 		if (!q.trim()) return Promise.resolve([]);
-		let s = this.#state.now;
-		if (s.kind === 'idle') s = this.#connect(s.attempt + 1);
+		const s = this.#state.now;
 		if (s.kind === 'failed' || s.kind === 'destroyed') return Promise.reject(this.#error());
-		const { worker } = s.link;
+		const { worker } = s.kind === 'idle' ? this.#connect(s.attempt + 1) : s.link;
 		const id = ++this.#seq;
 		return new Promise<SearchHit[]>((resolve, reject) => {
 			this.#pending.set(id, { resolve, reject });
@@ -123,7 +122,7 @@ export class SearchClient {
 	}
 
 	/** A new worker, loading the index: try `attempt` since the last load that worked. */
-	#connect(attempt: number) {
+	#connect(attempt: number): Link {
 		const worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
 		const life = scope();
 		life.defer(() => {
@@ -144,9 +143,10 @@ export class SearchClient {
 		worker.onerror = (e: ErrorEvent) => {
 			this.#fail(new Error(e.message || `search worker failed to start (${this.#url})`));
 		};
-		this.#state.go('loading', { attempt, link: { worker, life } });
+		const link = { worker, life };
+		this.#state.go('loading', { attempt, link });
 		worker.postMessage({ type: 'load', url: this.#url });
-		return this.#state.now;
+		return link;
 	}
 
 	#loaded(): void {
