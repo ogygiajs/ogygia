@@ -4,7 +4,7 @@
  * `window.__ogygia_page()` (dev-only, devtools builds) so the planted-problem answer key and e2e
  * read the same report the tab shows without opening the panel.
  */
-import { beacon_page, hole_request_times, is_headless } from '../profiler/beacon.ts';
+import { beacon_page, hole_request_times, is_headless } from '../profiler/amondin.ts';
 import { OG_FP, tool_fetch } from '@ogygia/core/internal/instruments';
 import { built_dev, hook_entries } from './hook-entries.ts';
 import { cache, flights, type Flights } from '@ogygia/machine';
@@ -79,7 +79,6 @@ import {
 	type Failure,
 	type HoleBatch,
 	type HoleFailure,
-	type RestoreEvent,
 	type HoleWait,
 	type InteractionCpuInput,
 	type IslandCode,
@@ -89,12 +88,12 @@ import {
 	type ServerProfileBrief
 } from '@ogygia/insights';
 import { profile_for } from './profile-store.ts';
-import type { BeaconPage } from '../profiler/beacon.ts';
+import type { BeaconPage } from '../profiler/amondin.ts';
 import { analyze_cpu, is_trace, type CpuSummary } from '@ogygia/insights';
 import { with_source_lines } from './source-lines.ts';
 import { since_load, type LoadSnapshot, type SinceLoad } from './since-load.ts';
 import { PAGE_DEFER_KEY, PAGE_DEFER_REGISTRY_KEY } from '@ogygia/core/internal/instruments';
-import { PAGE_SEED_SELECTOR } from '@ogygia/core/internal/instruments';
+import { PAGE_SEED_SELECTOR, restore_log } from '@ogygia/core/internal/instruments';
 
 export interface PageView {
 	page: BeaconPage;
@@ -934,9 +933,7 @@ export function read_page(): PageView | null {
 	const waits = hole_waits(nav?.t ?? -Infinity, nav ? 0 : (with_visit.visit?.paints?.fcp ?? 0));
 	const batches = hole_batches(nav?.t ?? -Infinity);
 	// (the restorer ran while the page parsed, before this dock: its log, since the last navigation)
-	const restores = (
-		(window as { __og_restore_log?: RestoreEvent[] }).__og_restore_log ?? []
-	).filter((e) => e.t >= (nav?.t ?? -Infinity));
+	const restores = restore_log().filter((e) => e.t >= (nav?.t ?? -Infinity));
 	// (against this tab's last load of the same page; an in-app navigation counts as a load of its page)
 	const drift = fp_drift(nav ? Math.round(nav.t) : 0).map((d) => ({
 		name: region_name(d.entry),

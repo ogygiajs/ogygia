@@ -521,8 +521,7 @@ export const install_rules: (dev: boolean) => void = $rules(function install_rul
 	watch_head();
 	(globalThis as PageGlobals).__og_parsed = note_parse;
 	runtime_rules.add('rule_seed_key_unshipped', no_unshipped_read);
-	(globalThis as { __og_unshipped_read?: (key: string) => void }).__og_unshipped_read =
-		note_unshipped_read;
+	(globalThis as PageGlobals).__og_unshipped_read = note_unshipped_read;
 	(globalThis as { __ogygia_rules?: () => BrokenRule[] }).__ogygia_rules = () =>
 		runtime_rules.broken();
 	const moves = trace();

@@ -105,6 +105,16 @@ function response_landed(url: string): Promise<number | null> {
 	});
 }
 
+// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each failed retry's own error notes its verdict once, read by whoever heard that error, and leaves with the error
+const dropped = new WeakMap<Error, Promise<boolean>>();
+
+/** Whether `error` is a fresh-URL retry whose own download got no response: a network failure,
+ *  which a later try can heal. A file the server answered for (a 404), a stuck loader (a
+ *  dependency's failure) and a first load are not. */
+export function import_dropped(error: unknown): Promise<boolean> {
+	return (error instanceof Error && dropped.get(error)) || Promise.resolve(false);
+}
+
 /** A failed dynamic import's message: Chromium "Failed to fetch dynamically imported module: <url>",
  *  Firefox "error loading dynamically imported module: <url>". */
 const FAILED_IMPORT_RE = /dynamically imported module:?\s+\S/i;
@@ -117,6 +127,17 @@ export function is_failed_import(error: unknown): boolean {
 	let message = typeof error === 'string' ? error : '';
 	if (error instanceof Error) message = error.message;
 	return FAILED_IMPORT_RE.test(message) || WEBKIT_IMPORT_FAILED_RE.test(message);
+}
+
+/** The failed download `error` comes from: itself when it is a failed import, else the nearest
+ *  `cause` in its chain that is one (a transportable class's missing-error carries its module's,
+ *  ../class-downloads.ts); `null` when none is. A wake reads this one failure, whatever wrapped it. */
+export function failed_download(error: unknown): unknown {
+	for (let at = error, depth = 0; at != null && depth < 8; depth++) {
+		if (is_failed_import(at)) return at;
+		at = (at as { cause?: unknown }).cause;
+	}
+	return null;
 }
 
 /** A loader's file as a URL: against `base` (the loader's module), else the page (an island's entry
@@ -236,7 +257,13 @@ export function import_again<T>(
 				// Whether its own file came is read once its timing entry lands (Firefox on a loaded
 				// machine: after the import rejects; WebKit gives a dropped download none, so the wait
 				// runs out). The caller hears the failure now; a later call waits for the verdict.
-				const verdict: Promise<void> = response_landed(url).then((status) => {
+				const landed = response_landed(url);
+				if (error instanceof Error)
+					dropped.set(
+						error,
+						landed.then((status) => status === null)
+					);
+				const verdict: Promise<void> = landed.then((status) => {
 					// its own file came, and it still failed: a dependency's failure, which no URL fixes
 					if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
 						reload.once('reload', () => say_reload_needed(url, error));

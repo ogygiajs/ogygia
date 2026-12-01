@@ -2,16 +2,17 @@
 // held (#512).
 import { afterEach, expect, test } from 'vitest';
 import { morph_children } from '../../src/runtime/morph.ts';
+import type { PageGlobals } from '../../src/page-globals.ts';
 
 type Restorer = {
 	__og_restore?: unknown;
-	__og_adopt?: { shadow: ShadowRoot; sheets: CSSStyleSheet[] }[];
+	__og_carry?: PageGlobals['__og_carry'];
 };
 const w = globalThis as Restorer;
 
 afterEach(() => {
 	delete w.__og_restore;
-	delete w.__og_adopt;
+	delete w.__og_carry;
 	document.body.replaceChildren();
 });
 
@@ -41,16 +42,30 @@ test('a copy of a restored host keeps its open shadow root, its children and its
 	expect(copy.shadowRoot?.adoptedStyleSheets[0]).toBe(sheet);
 });
 
-test('a copied shadow root still waiting for its sheets is handed to the restorer', () => {
-	w.__og_restore = () => {};
+test('a copied open root goes to the page’s carry hook first: the host it returns is the copy, in place, and its light children are still carried', () => {
 	const host = document.createElement('x-card');
-	const root = host.attachShadow({ mode: 'open' }) as ShadowRoot & {
-		__og_pending?: CSSStyleSheet[];
+	host.attachShadow({ mode: 'open' }).innerHTML = '<b>server</b>';
+	const inner = document.createElement('x-inner');
+	inner.attachShadow({ mode: 'open' }).innerHTML = '<i>inner</i>';
+	host.append(inner);
+	const seen: [ShadowRoot, Element][] = [];
+	w.__og_carry = (from, to, clone) => {
+		seen.push([from, to]);
+		if (from.host !== host) return null;
+		const made = document.createElement('x-card');
+		made.setAttribute('made', '');
+		while (to.firstChild) made.append(to.firstChild);
+		to.replaceWith(made);
+		const root = made.attachShadow({ mode: 'open' });
+		for (const c of Array.from(from.childNodes)) root.append(clone(c));
+		return made;
 	};
-	const sheet = new CSSStyleSheet();
-	root.__og_pending = [sheet];
 	const parent = document.createElement('div');
 	morph_children(parent, [host]);
-	const copy = parent.firstElementChild!.shadowRoot!;
-	expect(w.__og_adopt).toEqual([{ shadow: copy, sheets: [sheet] }]);
+	const copy = parent.firstElementChild!;
+	expect(copy.hasAttribute('made')).toBe(true);
+	expect(copy.shadowRoot!.innerHTML).toBe('<b>server</b>');
+	expect(seen.map(([from]) => from.host.localName)).toEqual(['x-card', 'x-inner']);
+	expect(copy.firstElementChild!.shadowRoot!.innerHTML).toBe('<i>inner</i>');
+	expect(copy.firstElementChild).not.toBe(inner);
 });

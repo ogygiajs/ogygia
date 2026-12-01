@@ -175,6 +175,44 @@ test.describe('devtools (dev server, OGYGIA_DEVTOOLS=1): events, panel tabs, pag
 		check('no dependency found late', late.length === 0, late.slice(0, 3).join(' | '));
 	});
 
+	test('an ad blocker loose on the page blocks nothing devtools loads or sends, so the runtime still starts', async ({
+		page
+	}) => {
+		// the words the common blocker lists (EasyList, EasyPrivacy, uBlock's defaults) match in a
+		// path's file or folder name; a dev page loads each module by its own path, so a module named
+		// for one is blocked, and the runtime that imports it never starts
+		const BLOCKED =
+			/(^|[^a-z])(beacon|track(er|ing)?|analytics|telemetry|pixel|collect)([^a-z]|$)/i;
+		const hit: string[] = [];
+		await page.route(
+			(url) => BLOCKED.test(url.pathname),
+			(route) => {
+				hit.push(new URL(route.request().url()).pathname);
+				return route.abort('blockedbyclient');
+			}
+		);
+		const logged: string[] = [];
+		page.on('console', (m) => {
+			if (m.type() === 'error') void console_text(m).then((t) => logged.push(t));
+		});
+		await page.goto('/interaction', { waitUntil: 'load' });
+		await page.waitForTimeout(2500);
+		await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+		await page.waitForTimeout(500);
+		// (the blocker stops other packages' files too, Kit's among them: only ogygia's own are ours)
+		const ours = hit.filter((p) => !p.includes('/node_modules/'));
+		check(
+			'no request of ogygia’s a blocker would stop',
+			ours.length === 0,
+			[...new Set(ours)].join(' | ')
+		);
+		check(
+			'the runtime started',
+			!logged.some((t) => t.includes('runtime_load_failed')),
+			logged.join('\n')
+		);
+	});
+
 	test('a press on the launcher that the dock arrives under still opens the dock', async ({
 		page
 	}) => {

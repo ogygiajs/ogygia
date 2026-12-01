@@ -35,6 +35,7 @@ on:
       - 'packages/cli/**'
       - 'packages/machine/**'
       - 'packages/insights/**'
+      - 'packages/rewrite/**'
       - 'packages/config/**'
       - 'packages/tsdown-plugin-svelte/**'
       - 'pnpm-lock.yaml'
@@ -103,6 +104,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # Every package the preview publishes, once: the version step and the publish step both read it,
+    # so no published package keeps its own version beside the others'.
+    env:
+      PREVIEW_PACKAGES: >-
+        ogygia core compiler flags postrender federation content devtools router testing cli
+        machine barrels insights bake image data-shake jumpstart rewrite
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -128,7 +135,7 @@ jobs:
       - env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
-          for dir in ogygia core compiler flags postrender data-shake jumpstart federation content devtools router testing cli machine insights; do
+          for dir in $PREVIEW_PACKAGES; do
             (cd packages/$dir && node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));const [a,b,c]=p.version.split('-')[0].split('.').map(Number);p.version=a+'.'+b+'.'+(c+1)+'-next.'+process.env.HEAD_SHA.slice(0,7);fs.writeFileSync('package.json',JSON.stringify(p,null,'\t')+'\n');console.log(p.name+' '+p.version)")
           done
 
@@ -139,13 +146,10 @@ jobs:
       # `--packageManager=pnpm`: the PR comment's install line reads `pnpm add …`, not `npm i …`.
       # `ogygia` is a thin package over `@ogygia/core`, so both publish (one preview resolves the
       # other), with the plugin packages an app lists beside them.
-      - run: >-
-          npx --yes pkg-pr-new publish --pnpm --packageManager=pnpm
-          './packages/ogygia' './packages/core' './packages/compiler' './packages/flags' './packages/postrender'
-          './packages/federation' './packages/content' './packages/devtools' './packages/router'
-          './packages/testing' './packages/cli' './packages/machine' './packages/barrels'
-          './packages/insights' './packages/bake' './packages/image' './packages/data-shake'
-          './packages/jumpstart'
+      - run: |
+          dirs=""
+          for dir in $PREVIEW_PACKAGES; do dirs="$dirs ./packages/$dir"; done
+          npx --yes pkg-pr-new publish --pnpm --packageManager=pnpm $dirs
 
       # Ask ogygiajs/bench to measure what was just published (it installs this commit's build
       # from pkg.pr.new). A PR commit is requested by the pull_request run only (the push run of the

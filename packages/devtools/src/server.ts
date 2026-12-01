@@ -19,7 +19,7 @@ import {
 	OGYGIA_BEACON,
 	switch_in_url
 } from '@ogygia/core/internal/instruments';
-import { BEACON_STANDALONE_TAG } from './profiler/beacon-tag.ts';
+import { BEACON_STANDALONE_TAG } from './profiler/amondin-tag.ts';
 import { is_document_request } from './document-request.ts';
 import { set_devtools_app } from './app.ts';
 import { install_request_stats } from './profiler/request-stats.ts';

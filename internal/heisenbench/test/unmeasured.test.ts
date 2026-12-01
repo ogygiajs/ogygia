@@ -1,7 +1,7 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +9,31 @@ import { REPO_ROOT } from '../src/heisenbench.ts';
 
 const GATE = fileURLToPath(new URL('../src/unmeasured.ts', import.meta.url));
 
-/** The gate's inventory ids (`--ids-only`: no bench or test run). */
-function inventory_ids(): string[] {
+const made: string[] = [];
+after(() => {
+	for (const dir of made) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A new empty folder in the OS temp dir, removed once the tests are done. */
+function temp_out(): string {
 	const out = mkdtempSync(join(tmpdir(), 'og-gate-'));
-	const run = spawnSync(process.execPath, [GATE, '--ids-only', '--out', relative(REPO_ROOT, out)], {
+	made.push(out);
+	return out;
+}
+
+/** The gate's `--ids-only` run (no bench or test run) into `out`, named relative to the
+ *  repository or as an absolute path. */
+function gate(out: string, path: 'relative' | 'absolute' = 'relative'): SpawnSyncReturns<string> {
+	const arg = path === 'relative' ? relative(REPO_ROOT, out) : out;
+	return spawnSync(process.execPath, [GATE, '--ids-only', '--out', arg], {
 		cwd: REPO_ROOT,
 		encoding: 'utf8'
 	});
+}
+
+/** The gate's inventory ids, from a run into `out`. */
+function inventory_ids(out: string, path: 'relative' | 'absolute' = 'relative'): string[] {
+	const run = gate(out, path);
 	assert.equal(run.status, 0, `the gate failed:\n${run.stderr}`);
 	const inventory = JSON.parse(readFileSync(join(out, 'inventory.json'), 'utf8')) as {
 		functions: { id: string }[];
@@ -24,7 +42,7 @@ function inventory_ids(): string[] {
 }
 
 test("the gate names a core file's functions as its macros compile them: the code its benches and tests run", () => {
-	const ids = inventory_ids();
+	const ids = inventory_ids(temp_out());
 	const RULES = 'packages/core/src/runtime/rules.ts > ';
 	const SCHEDULER = 'packages/core/src/runtime/load-scheduler.ts > LoadScheduler > #open_line > ';
 	// `$rules(function note_mount …)` runs as `note_mount`
@@ -35,4 +53,33 @@ test("the gate names a core file's functions as its macros compile them: the cod
 	assert.ok(!ids.some((id) => id.startsWith(`${SCHEDULER}passQueue:`)));
 	// each id names the source file, never its mirror
 	assert.ok(!ids.some((id) => id.includes('.heisenbench/')));
+});
+
+test('an absolute --out is where the gate writes, never a path under the repository', () => {
+	assert.ok(inventory_ids(temp_out(), 'absolute').length > 0);
+});
+
+test('an absolute --out outside the repository is printed as that path, never as one relative to the repository', () => {
+	const out = temp_out();
+	const run = gate(out, 'absolute');
+	assert.equal(run.status, 0, `the gate failed:\n${run.stderr}`);
+	assert.ok(run.stdout.includes(`see ${join(out, 'gate.md')}`), run.stdout);
+});
+
+test('a folder the gate did not write is never cleared: the gate refuses it and its files stay', () => {
+	const out = temp_out();
+	writeFileSync(join(out, 'keep.txt'), 'mine');
+	const run = gate(out, 'absolute');
+	assert.notEqual(run.status, 0);
+	assert.match(run.stderr, /did not write/);
+	assert.equal(readFileSync(join(out, 'keep.txt'), 'utf8'), 'mine');
+	assert.ok(!existsSync(join(out, 'inventory.json')));
+});
+
+test("the gate's own earlier output is cleared and written again", () => {
+	const out = temp_out();
+	assert.ok(inventory_ids(out, 'absolute').length > 0);
+	writeFileSync(join(out, 'old.json'), '{}');
+	assert.ok(inventory_ids(out, 'absolute').length > 0);
+	assert.ok(!existsSync(join(out, 'old.json')));
 });

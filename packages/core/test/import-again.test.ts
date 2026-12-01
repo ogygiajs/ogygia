@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { flights, observe } from '@ogygia/machine';
 import {
 	downloaded,
+	failed_download,
 	import_again,
+	import_dropped,
 	is_failed_import,
 	on_reload_needed,
 	retry_url
@@ -28,6 +30,24 @@ describe('is_failed_import', () => {
 		expect(is_failed_import(new TypeError('undefined is not a function'))).toBe(false);
 		expect(is_failed_import(new ReferenceError('x is not defined'))).toBe(false);
 		expect(is_failed_import(undefined)).toBe(false);
+	});
+});
+
+describe('failed_download', () => {
+	it('finds the failed download a wrapped failure carries as its cause (#2280)', () => {
+		const missing = Object.assign(new Error('transportable_class_missing'), { cause: CHROMIUM });
+		expect(failed_download(CHROMIUM)).toBe(CHROMIUM);
+		expect(failed_download(missing)).toBe(CHROMIUM);
+		expect(failed_download(new Error('outer', { cause: missing }))).toBe(CHROMIUM);
+	});
+
+	it('is null for a failure no download is behind, and for a cause chain that loops', () => {
+		expect(failed_download(new Error('transportable_class_missing'))).toBeNull();
+		expect(failed_download(new Error('threw', { cause: new TypeError('x') }))).toBeNull();
+		expect(failed_download(undefined)).toBeNull();
+		const loop = new Error('a') as Error & { cause?: unknown };
+		loop.cause = new Error('b', { cause: loop });
+		expect(failed_download(loop)).toBeNull();
 	});
 });
 
@@ -78,6 +98,20 @@ describe('import_again', () => {
 			'https://shop.test/_app/immutable/chunks/DmQpvhkC.js?og-retry=1',
 			'https://shop.test/_app/immutable/chunks/DmQpvhkC.js?og-retry=2'
 		]);
+	});
+
+	it('a retry whose own download got no response reads as dropped; a first failure and a thrown module do not (#2271)', async () => {
+		const retried = new TypeError('Failed to fetch dynamically imported module: x?og-retry=1');
+		const load = import_again(
+			() => Promise.reject(CHROMIUM),
+			() => Promise.reject(retried),
+			'https://shop.test/_app/immutable/chunks/Dropped1.js'
+		);
+		await expect(load()).rejects.toBe(CHROMIUM);
+		await expect(load()).rejects.toBe(retried);
+		await expect(import_dropped(retried)).resolves.toBe(true);
+		await expect(import_dropped(CHROMIUM)).resolves.toBe(false);
+		await expect(import_dropped(new TypeError('undefined is not a function'))).resolves.toBe(false);
 	});
 
 	it('when the failure names no URL (Safari), tries the plain load again', async () => {

@@ -273,8 +273,10 @@ export function boxes(doc: Document, room = LAID_ROOM): Map<Element, Box> {
 	return out;
 }
 
-/** Live entries on a document's cache list past which a layout lets go of what it is done with. */
-const LAID_ROOM = 2_000_000;
+/** Live entries on a document's cache list past which a layout lets go of what it is done with:
+ *  about 12 MB (an entry and its match are about 120 bytes), so a worker holds several large
+ *  documents at once (test/layout.test.ts). */
+const LAID_ROOM = 100_000;
 
 /**
  * What the DOM library keeps of each element's stylesheet matches, let go once the element is laid

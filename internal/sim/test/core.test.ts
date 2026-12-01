@@ -366,6 +366,42 @@ describe('the network', () => {
 		expect(net.exchanges.every((e) => e.stalled === true)).toBe(true);
 	});
 
+	it('a stalled body breaks off when its tab goes offline, not when its stall would have ended (#2231)', async () => {
+		// (the break waited behind the stalled piece, 10 to 40 s: the tab was back online, off the
+		// wire, its island's import still hanging, and the page judged asleep)
+		const loop = new Loop(rng(6));
+		const net = new Network({ loop, rng: rng(6), faults: new Set(['stall']), rates: { stall: 1 } });
+		const body = () =>
+			new ReadableStream<Uint8Array>({
+				start(c) {
+					c.enqueue(new TextEncoder().encode('a'));
+					c.enqueue(new TextEncoder().encode('b'));
+					c.close();
+				}
+			});
+		const broke: number[] = [];
+		const heads: number[] = [];
+		for (let i = 0; i < 12; i++)
+			void net
+				.send('tab-1#1', new Request(`https://app.test/r/${i}`), async () => new Response(body()))
+				.then(async (r) => {
+					heads.push(loop.now);
+					await r.text();
+				})
+				.catch(() => broke.push(loop.now));
+		await loop.run(5_000);
+		expect(heads.length, 'some heads came on time, their bodies quiet').toBeGreaterThan(0);
+		const off = loop.now;
+		net.offline('tab-1', true);
+		await loop.run(100);
+		expect(broke, 'every request, head come or not, failed as the tab went offline').toHaveLength(
+			12
+		);
+		for (const at of broke) expect(at - off).toBeLessThanOrEqual(10);
+		expect(net.busy_for('tab-1#1')).toBe(false);
+		expect(net.exchanges.filter((e) => e.lost === true)).toHaveLength(heads.length);
+	});
+
 	it('a document the tab has left hears nothing more: no answer, head or body, and nothing in flight (gen 192, seed 11)', async () => {
 		// (a browser calls off a document's fetches as it unloads it: a left document's stalled chunk
 		// landed 31 s later, its code ran over a closed window, and its rejection read as the run's)

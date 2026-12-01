@@ -6,7 +6,13 @@
  * entry fallbacks and the critical wait. It joins the page beacon at boot; without one on the page
  * (a visitor), every call is a no-op.
  */
-import { OG_FP, OG_HEALED, OG_RECOVERED, type AttrChange } from '@ogygia/core/internal/instruments';
+import {
+	OG_FP,
+	OG_HEALED,
+	OG_RECOVERED,
+	restore_log,
+	type AttrChange
+} from '@ogygia/core/internal/instruments';
 import type {
 	CriticalOutcome,
 	CriticalSettledEvent,
@@ -15,7 +21,7 @@ import type {
 	NavigatedEvent,
 	WarningEvent
 } from '@ogygia/core/plugin/client';
-import type { CpuKept, PageBeacon, PagePart, PageShift, RegionPart } from './beacon-standalone.ts';
+import type { CpuKept, PageBeacon, PagePart, PageShift, RegionPart } from './amondin-standalone.ts';
 
 export type { CpuKept };
 
@@ -513,9 +519,9 @@ function visit_regions(): Record<string, unknown>[] {
 }
 
 /** The restorer's log (runtime/restore.ts `__og_restore_log`): its late and mismatched hosts. */
-function restore_log(): { restores?: unknown[] } {
-	const log = (globalThis as { __og_restore_log?: unknown[] }).__og_restore_log;
-	return log?.length ? { restores: log.slice(0, 20) } : {};
+function restores_part(): { restores?: unknown[] } {
+	const log = restore_log();
+	return log.length ? { restores: log.slice(0, 20) } : {};
 }
 
 const part: RegionPart = {
@@ -529,7 +535,7 @@ const part: RegionPart = {
 			...(C.visit_holes_failed.length ? { holes_failed: C.visit_holes_failed.slice() } : {}),
 			...(C.visit_holes_answered.length ? { holes_answered: C.visit_holes_answered.slice() } : {}),
 			...(C.visit_hole_batches.length ? { hole_batches: C.visit_hole_batches.slice() } : {}),
-			...restore_log(),
+			...restores_part(),
 			...(C.visit_entry_fallbacks.length
 				? { entry_fallbacks: C.visit_entry_fallbacks.slice() }
 				: {}),

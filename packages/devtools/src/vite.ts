@@ -50,7 +50,7 @@ export function devtools(
 	const plugin = definePlugin<DevtoolsServerOptions>({
 		name: '@ogygia/devtools',
 		server: import.meta.resolve('./server.ts'),
-		client: dock ? import.meta.resolve('./client.ts') : import.meta.resolve('./client-beacon.ts'),
+		client: dock ? import.meta.resolve('./client.ts') : import.meta.resolve('./client-amondin.ts'),
 		options: { profiler },
 		build(b) {
 			if (dock) b.events({ lazy: !b.dev });

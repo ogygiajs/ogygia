@@ -318,9 +318,9 @@ bench(
 			hole.go('idle');
 			answer.go(i % 5 === 0 ? 'kept' : 'answered');
 			if (answer.kind === 'kept') continue;
-			wake.go('armed');
+			wake.go('armed', { tries: 0 });
 			wake.visit().defer(leave); // (the capture, handed on to `waking`)
-			wake.go('waking');
+			wake.go('waking', { tries: 0 });
 			if (i % 11 === 0) wake.go('failed', { error: i });
 			else wake.go('awake');
 			wake.go('cold');

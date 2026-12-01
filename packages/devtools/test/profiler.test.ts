@@ -4201,8 +4201,8 @@ describe('the accuracy round: hot lines, server-timing, call paths, cold start, 
 		const post = (body: string) =>
 			handle({
 				event: {
-					...make_event('/__profiler/beacon'),
-					request: new Request('http://localhost/__profiler/beacon', { method: 'POST', body })
+					...make_event('/__profiler/amondin'),
+					request: new Request('http://localhost/__profiler/amondin', { method: 'POST', body })
 				} as RequestEvent,
 				resolve: async () => new Response('no')
 			});
@@ -4243,8 +4243,8 @@ describe('the accuracy round: hot lines, server-timing, call paths, cold start, 
 		const post = (body: string) =>
 			handle({
 				event: {
-					...make_event('/__profiler/beacon'),
-					request: new Request('http://localhost/__profiler/beacon', { method: 'POST', body })
+					...make_event('/__profiler/amondin'),
+					request: new Request('http://localhost/__profiler/amondin', { method: 'POST', body })
 				} as RequestEvent,
 				resolve: async () => new Response('no')
 			});
@@ -5161,8 +5161,8 @@ describe('the browser CPU profile and the request replay', () => {
 		const post = (body: string) =>
 			handle({
 				event: {
-					...make_event('/__profiler/beacon'),
-					request: new Request('http://localhost/__profiler/beacon', { method: 'POST', body })
+					...make_event('/__profiler/amondin'),
+					request: new Request('http://localhost/__profiler/amondin', { method: 'POST', body })
 				} as RequestEvent,
 				resolve: async () => new Response('no')
 			});
@@ -5193,8 +5193,8 @@ describe('the browser CPU profile and the request replay', () => {
 		const post = (body: string) =>
 			handle({
 				event: {
-					...make_event('/__profiler/beacon'),
-					request: new Request('http://localhost/__profiler/beacon', { method: 'POST', body })
+					...make_event('/__profiler/amondin'),
+					request: new Request('http://localhost/__profiler/amondin', { method: 'POST', body })
 				} as RequestEvent,
 				resolve: async () => new Response('no')
 			});
@@ -6220,7 +6220,7 @@ describe('profiler handle', () => {
 	});
 
 	// THE BEACON: an authed document gets the meta tag; the runtime POSTs its hydration timings to
-	// `/beacon`; the report joins them to its island rows by fingerprint. Dev here (open UI).
+	// `/amondin`; the report joins them to its island rows by fingerprint. Dev here (open UI).
 	it('beacon: the tag rides an authed document, /beacon is bounded, the report joins by fingerprint', async () => {
 		const { request_stats_store } = await import('../src/profiler/request-stats.ts');
 		const record_request_stats = request_stats_store.page;
@@ -6238,7 +6238,9 @@ describe('profiler handle', () => {
 			}
 		});
 		const doc_html = await doc.text();
-		expect(doc_html).toContain('<meta name="ogygia-profiler-beacon" content="/__profiler/beacon">');
+		expect(doc_html).toContain(
+			'<meta name="ogygia-profiler-beacon" content="/__profiler/amondin">'
+		);
 		// …with the standalone beacon (for a page that never boots the ogygia runtime), before </head>
 		expect(doc_html).toContain('<script data-ogygia-beacon>');
 		expect(doc_html.indexOf('<script data-ogygia-beacon>')).toBeLessThan(
@@ -6292,8 +6294,8 @@ describe('profiler handle', () => {
 		const post = (body: string) =>
 			handle({
 				event: {
-					...make_event('/__profiler/beacon'),
-					request: new Request('http://localhost/__profiler/beacon', { method: 'POST', body })
+					...make_event('/__profiler/amondin'),
+					request: new Request('http://localhost/__profiler/amondin', { method: 'POST', body })
 				} as RequestEvent,
 				resolve: async () => new Response('no')
 			});
@@ -6425,8 +6427,8 @@ describe('the deep pictures on the host: visits, keep, the byte strip, nested tr
 	const post = (handle: ReturnType<typeof profiler>, body: string) =>
 		handle({
 			event: {
-				...make_event('/__profiler/beacon'),
-				request: new Request('http://localhost/__profiler/beacon', { method: 'POST', body })
+				...make_event('/__profiler/amondin'),
+				request: new Request('http://localhost/__profiler/amondin', { method: 'POST', body })
 			} as RequestEvent,
 			resolve: async () => new Response('no')
 		});
@@ -6746,8 +6748,8 @@ describe('a visit posted in halves', () => {
 		const post = (body: unknown) =>
 			handle({
 				event: {
-					...make_event('/__profiler/beacon'),
-					request: new Request('http://localhost/__profiler/beacon', {
+					...make_event('/__profiler/amondin'),
+					request: new Request('http://localhost/__profiler/amondin', {
 						method: 'POST',
 						body: JSON.stringify(body)
 					})
