@@ -1,0 +1,59 @@
+---
+title: Foreign islands
+summary: A peer's islands wake on your page with their code loaded from the peer, closed over the peer's own Svelte. Your page loads code only from the origins you listed as peers, the peer serves its assets with CORS, and only plain data crosses between the two builds.
+related:
+  - federation/shared-state
+  - data-state/boundary
+  - regions/client-islands
+---
+
+A fragment's HTML holds the peer's islands, written by the peer's build. When the page loads, your runtime imports each one from the peer's origin and hydrates it through a function the peer's build exports, which runs with the peer's own copy of Svelte. Your page can carry islands from three builds on three Svelte versions, and each wakes on its own team's schedule. The `federation()` plugin keeps those exports in the peer's build, so every app that serves fragments lists it.
+
+## Code origins
+
+Your runtime imports island code only from your page's own origin, Kit's `paths.assets`, and the origins your server writes on the runtime's script. Federation adds two kinds: every `origin` of every peer in your `federate({ peers })`, replicas included, and the runtime origin each fragment you used names, taken only from an answer that came from that peer's own origins. Island code from anywhere else is refused with [`island_code_refused`](/e/island_code_refused), and the island stays as its server HTML.
+
+You don't list anything for this. A peer whose built files live on another host, such as a CDN set as its Kit `paths.assets`, is covered too, since its fragments name a runtime on that host. A region whose code points anywhere else came from markup that isn't the peer's render, and is refused on purpose.
+
+## CORS
+
+A peer's island code is loaded by a page on another origin, through a dynamic `import()`, which makes it a CORS request. The peer must answer its built files under `/_app/immutable/` (with Kit's default `appDir`) with `Access-Control-Allow-Origin`, usually `*`, since they're public, content-hashed files. So must its `/_app/ogygia.json`, the map your runtime reads when one of the peer's islands arrives without its file named. Without the header, each foreign island fails with "Failed to fetch dynamically imported module", and stays as server HTML.
+
+Put the header on the peer's CDN or reverse proxy. A plain adapter-node server doesn't set it, and Kit's hooks don't run for its static files. Wrapping the built handler works:
+
+```js title=server.js
+import { createServer } from 'node:http';
+import { handler } from './build/handler.js';
+
+createServer((req, res) => {
+  if (req.url?.startsWith('/_app/immutable/') || req.url === '/_app/ogygia.json') {
+    res.setHeader('access-control-allow-origin', '*');
+  }
+  handler(req, res, () => {
+    res.statusCode = 404;
+    res.end('Not found');
+  });
+}).listen(Number(process.env.PORT ?? 3000));
+```
+
+Checks that only read HTML can't catch a missing header: keep a real-browser test that loads a page with a foreign island and waits for it to wake.
+
+## What crosses
+
+An island's props cross from the peer's server render to its hydration in your page as data, under the same rules as any [island prop](/docs/data-state/boundary#what-crosses). Between two builds, a few things can't cross:
+
+- **Snippets and children.** A fragment is finished HTML, so you can't pass your own markup into a peer's island.
+- **Wired classes.** A [wired](/docs/macros/wire) object from another build can't revive in another Svelte runtime, so it throws [`wired_class_foreign`](/e/wired_class_foreign). Pass its data.
+- **Kit's public env.** A peer island that imports `$app/env/public` reads an empty env on your page, never yours, and says [`kit_env_missing`](/e/kit_env_missing) ([#2221](https://github.com/ogygiajs/ogygia/issues/2221)). Pass the value as a prop.
+
+State that two teams' islands share on one page goes through [`SharedState`](/docs/federation/shared-state), which crosses builds as plain snapshots.
+
+## Page store
+
+On the peer's server, `page` from `$app/state` is the peer's page. In your browser, a peer island hydrates inside your document, and the same read returns **your** page: the same URL, but your route, params and `page.data`. So an island that reads `page.data` paints the peer's value on the server and repaints with yours after hydration.
+
+In dev, ogygia warns once per island with [`foreign_page_read`](/e/foreign_page_read), naming the island and its origin, when it reads `page.params`, `page.route`, `page.data`, `page.form` or `page.error`. `page.url`, `page.status` and `page.state` are the same on both sides. Pass the value the island needs as a prop instead.
+
+## Context
+
+A [context](/docs/data-state/state-context#context) a peer's page or layout sets reaches that page's islands on your page too, as it does on the peer's own door. It stops at the fragment's edge: it never reaches your chrome, and your context never reaches the peer's islands.

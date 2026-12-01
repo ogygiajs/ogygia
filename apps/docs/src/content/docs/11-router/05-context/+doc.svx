@@ -4,7 +4,7 @@ summary: Every load, action, handler and gate gets c, the router's view of the r
 related:
   - router/loads
   - flags/visitor
-  - federation/guide
+  - federation/identity
 ---
 
 Code in a table needs the same things a Kit load does: the params, the query, cookies, a way to set a header, and who's asking. Every load, action, endpoint handler, `when()` gate and `miss` gets them in one argument, `c`. It's Kit's `RequestEvent` reshaped for the table: the params and query come typed, the response helpers are on it, and it carries the visitor's identity.
@@ -95,7 +95,7 @@ export const router = routes({
 
 ## c.visitor {#visitor}
 
-You say once, on the table, how to work out who a request is from, and every part of the app reads `c.visitor`. [Flags](/docs/flags/visitor) stick to it, [federation mounts](/docs/federation/guide) sign it onward to other teams, and loads can personalize with it.
+You say once, on the table, how to work out who a request is from, and every part of the app reads `c.visitor`. [Flags](/docs/flags/visitor) stick to it, [federation mounts](/docs/federation/mounts#identity) sign it onward to other teams, and loads can personalize with it.
 
 `routes(table, { visitor })` takes a function of `c` that returns the visitor: an object with `sub`, the signed-in user's id, and any other claims you want to carry, like roles. Return `undefined` for nobody.
 
@@ -115,7 +115,7 @@ export const router = routes(
 );
 ```
 
-`c.visitor` is worked out once per request, and only when something reads it: an endpoint that never asks never pays for it. When the request came through a signed [federation](/docs/federation/guide) hop, the claims inside the signature are the visitor, and your function doesn't run.
+`c.visitor` is worked out once per request, and only when something reads it: an endpoint that never asks never pays for it. When the request came through a signed [federation](/docs/federation/identity#reading-claims) hop, the claims inside the signature are the visitor, and your function doesn't run.
 
 ### Give logged-out visitors an identity {#anonymous}
 

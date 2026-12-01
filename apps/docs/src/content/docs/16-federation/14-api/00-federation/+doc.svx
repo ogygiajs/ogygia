@@ -1,0 +1,8 @@
+---
+title: '@ogygia/federation'
+summary: The reference for federate(), mount() and mount.kit(), user(), the signing helpers and every type of the fragment wire.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. [Federation](/docs/federation/overview) explains how the pieces fit, and [Setup](/docs/federation/setup#federate-options) lists every option with its default.
+
+> MODULE: @ogygia/federation

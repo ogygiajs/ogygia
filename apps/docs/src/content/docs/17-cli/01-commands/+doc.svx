@@ -4,7 +4,7 @@ summary: Every command of `npx ogygia` with its flags (init, site init, keys, fr
 related:
   - start/install
   - devtools/profiler/scripts
-  - federation/guide
+  - federation/keys
 ---
 
 The `ogygia` command wires ogygia into a SvelteKit app, scaffolds a docs site, mints federation keys, turns a widget catalog into types, measures pages under the profiler in CI, and gives an AI agent ogygia's compiler over MCP. This page lists every command and flag.
@@ -75,7 +75,7 @@ A file that already exists is kept unless you pass `--force`. The layout gets mo
 npx ogygia keys [name]
 ```
 
-Mints an Ed25519 key pair for signing [federation](/docs/federation/guide#one-identity-per-app-federate) hops, in the format `federate()` reads. It prints two lines to standard output:
+Mints an Ed25519 key pair for signing [federation](/docs/federation/keys) hops, in the format `federate()` reads. It prints two lines to standard output:
 
 ```bash
 export SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…   # private: stays with this app, as federate({ key })
@@ -90,7 +90,7 @@ The variable names come from `name`, upper-cased with every other character turn
 npx ogygia fragments <origin> [--out <file>] [--check <file>]
 ```
 
-Reads a federated app's [widget catalog](/docs/federation/guide#widgets-and-the-catalog) from `<origin>/og/fragment/__catalog` and turns it into a TypeScript stub: a `WidgetName` union, a `WIDGET_NAMES` array, and a `WidgetProps` interface with each widget's declared props. It gives up after 10 seconds without an answer.
+Reads a federated app's [widget catalog](/docs/federation/widgets#catalog) from `<origin>/og/fragment/__catalog` and turns it into a TypeScript stub: a `WidgetName` union, a `WIDGET_NAMES` array, and a `WidgetProps` interface with each widget's declared props. It gives up after 10 seconds without an answer.
 
 | Flag             | What it does                                                                                                                                                 |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |

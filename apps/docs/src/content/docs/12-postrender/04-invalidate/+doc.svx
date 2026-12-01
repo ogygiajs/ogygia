@@ -4,7 +4,7 @@ summary: Clear one page with invalidate(path), a whole section with invalidateWh
 related:
   - postrender/stores
   - postrender/debug
-  - federation/guide
+  - federation/thaw
 ---
 
 A stored page stays as it was rendered until something clears it. Clearing takes the page out of the store and purges it at every CDN edge you configured, and the next request renders it again and stores the new version.
@@ -201,5 +201,5 @@ Call the functions from server code in the app's own server: a `+server.ts` endp
 
 - **On several instances**, give them a shared store. With the memory store, a clear reaches only the instance that ran it.
 - **From outside the server** (a script, another service), call an endpoint of the app. A separate process has no `postrender.handle()`, so it would clear an empty memory store of its own.
-- **With [federation](/docs/federation/overview)**, every clear is also sent to the apps that baked this app's fragments, which clear their own pages ([cross-app thaw](/docs/federation/guide#cross-app-thaw)). A path clears the pages that baked that path, a source the pages that baked fragments which read it, and a prefix everything they baked from this app.
+- **With [federation](/docs/federation/overview)**, every clear is also sent to the apps that baked this app's fragments, which clear their own pages ([cross-app thaw](/docs/federation/thaw)). A path clears the pages that baked that path, a source the pages that baked fragments which read it, and a prefix everything they baked from this app.
 - **In dev**, nothing is stored, so a clear has nothing to clear.

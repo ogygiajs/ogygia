@@ -4,7 +4,7 @@ summary: Flags on the server router pick a page component per variant, gate whol
 related:
   - router/routes
   - router/context
-  - federation/guide
+  - federation/mounts
 ---
 
 On the [server router](/docs/router/overview), a flag can do more than change a value in a load. It can choose the page component itself, decide whether a route exists for this visitor, and, through [federation](/docs/federation/overview), carry its decision into another team's app. Each of these reads the flag through the router's `c`, so it sticks to [`c.visitor`](/docs/router/context#visitor).
@@ -46,7 +46,7 @@ export const router = routes({
 
 ## Route gates
 
-[`when(gate, entry)`](/docs/router/routes#when) makes an entry exist only for requests the gate allows. A boolean flag is a gate as it is, so a staged rollout of a page, a beta route, an endpoint's kill switch or a mounted app's rollout is one wrapper. It works on pages, endpoints and [`mount()`](/docs/federation/guide#mount-a-whole-app-mountpeer).
+[`when(gate, entry)`](/docs/router/routes#when) makes an entry exist only for requests the gate allows. A boolean flag is a gate as it is, so a staged rollout of a page, a beta route, an endpoint's kill switch or a mounted app's rollout is one wrapper. It works on pages, endpoints and [`mount()`](/docs/federation/mounts#canaries-and-rollouts).
 
 When the flag answers `off`, the route doesn't exist for that request. With no [`base`](/docs/router/serve#base), the request goes on to the rest of your app, so a Kit route at the same path can keep serving the old version. Under a `base`, the table answers as for any [unmatched path](/docs/router/errors#unmatched).
 
@@ -83,9 +83,9 @@ export const router = routes(
 
 ## Federation
 
-When a shell [mounts](/docs/federation/guide#mount-a-whole-app-mountpeer) another team's app, the decisions the shell's request has made so far travel in the mount's signed claims, under `experiments`. Nobody lists anything by hand, so a forgotten entry can't split a visitor between teams. On the other side, a carried decision comes second in the [decision order](/docs/flags/overview#the-precedence-chain), after an override and before the team's own source and native rule, so one visitor never ends up in two variants of one flag. A decision already carried from further upstream wins over the shell's own.
+When a shell [mounts](/docs/federation/mounts) another team's app, the decisions the shell's request has made so far travel in the mount's signed claims, under `experiments`. Nobody lists anything by hand, so a forgotten entry can't split a visitor between teams. On the other side, a carried decision comes second in the [decision order](/docs/flags/overview#the-precedence-chain), after an override and before the team's own source and native rule, so one visitor never ends up in two variants of one flag. A decision already carried from further upstream wins over the shell's own.
 
-The claims are signed with the hop and set on the request in-process, so a visitor can't forge them with a header ([Security](/docs/federation/guide#security-signed-hops-carried-identity)). The receiving app reads the claims' `sub` or `vid` as its visitor, so its own flags stick to the same person.
+The claims are signed with the hop and set on the request in-process, so a visitor can't forge them with a header ([Visitor identity](/docs/federation/identity#reading-claims)). The receiving app reads the claims' `sub` or `vid` as its visitor, so its own flags stick to the same person.
 
 A flag decided only after the mount rendered isn't in its claims, so read the flags a mounted app depends on in the shell's table `flags`, or before the mount in the page. A mount's `user` option replaces the visitor claims, and the request's decisions are still added. To canary a mounted app itself, pick the peer with a flag:
 

@@ -116,7 +116,7 @@ Values are encoded the way Kit's `resolve()` writes them. A rest value keeps its
 
 ## Conditional routes {#when}
 
-Wrap any entry in `when(gate, entry)` and it exists only for requests the gate allows. The gate is any `(c) => boolean`. A boolean [flag](/docs/flags/routing#route-gates) is one, so a staged rollout of a page, a beta route or an endpoint kill switch is one wrapper. It works on pages, endpoints and a federation [`mount()`](/docs/federation/guide).
+Wrap any entry in `when(gate, entry)` and it exists only for requests the gate allows. The gate is any `(c) => boolean`. A boolean [flag](/docs/flags/routing#route-gates) is one, so a staged rollout of a page, a beta route or an endpoint kill switch is one wrapper. It works on pages, endpoints and a federation [`mount()`](/docs/federation/mounts#canaries-and-rollouts).
 
 When the gate says no, the route doesn't exist for that request. With no [`base`](/docs/router/serve#base), the request goes on to the rest of your app, so during a migration a gated-off route can be served by a Kit route at the same path. Under a `base`, the table answers as for any [unmatched path](/docs/router/errors#unmatched).
 
@@ -137,7 +137,7 @@ export const router = routes({
 });
 ```
 
-The gate runs after the route matches and before any load. A flag used as a gate is decided like any flag read: it sticks per visitor, it runs after a vendor source has primed, and it [carries across federation](/docs/federation/guide). The `App` type sees the entry as if it weren't wrapped.
+The gate runs after the route matches and before any load. A flag used as a gate is decided like any flag read: it sticks per visitor, it runs after a vendor source has primed, and it [carries across federation](/docs/federation/identity#flag-decisions). The `App` type sees the entry as if it weren't wrapped.
 
 [`router.entries()`](/docs/router/serve#prerender) still lists a gated page for prerendering, whatever the gate would say ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
