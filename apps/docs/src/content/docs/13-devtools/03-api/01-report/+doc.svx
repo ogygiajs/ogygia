@@ -1,6 +1,6 @@
 ---
 title: '@ogygia/devtools/report'
-summary: The build report.
+summary: Reading a saved profiler report in Node. Open an exported .ogp, check a dump, build its JSON report, and add up what its fixes are worth.
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.

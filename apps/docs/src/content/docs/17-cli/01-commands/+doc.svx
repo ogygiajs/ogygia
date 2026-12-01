@@ -3,7 +3,7 @@ title: Commands
 summary: Every command of `npx ogygia` with its flags (init, site init, keys, fragments, ai, mcp, perf and bisect) and the tools of its MCP server.
 related:
   - start/install
-  - devtools/profiler/recording
+  - devtools/profiler/scripts
   - federation/guide
 ---
 
@@ -133,7 +133,7 @@ Start it from your app's root folder. The tools that take a path resolve it agai
 | `ogygia_check`        | Runs the transform on a component and reports any build error it would raise.                                                                                                              |
 | `ogygia_explain`      | Explains in prose where each marked component's HTML comes from, when its JavaScript runs, and how its props cross the boundary.                                                           |
 | `ogygia_debug`        | Loads a page of your running app in a headless browser and returns each island's story from the event stream, with anomalies. Needs Playwright and a page served with the devtools plugin. |
-| `ogygia_profile`      | Profiles the server render of a URL on your running app through the [profiler](/docs/devtools/profiler/recording) and returns a digest of the report.                                      |
+| `ogygia_profile`      | Profiles the server render of a URL on your running app through the [profiler](/docs/devtools/profiler/scripts#mcp) and returns a digest of the report.                                    |
 | `ogygia_profile_open` | Opens a downloaded `.ogp` report with its export key and returns the same digest, with no server involved.                                                                                 |
 | `ogygia_scan`         | Runs the transform on every `.svelte` file under a folder (default `src`) and returns the app's whole island layout, with a lint pass.                                                     |
 | `ogygia_flags`        | Lists every `flag()` call site in the project and compares them with the last build's flag manifest.                                                                                       |
@@ -145,7 +145,7 @@ Start it from your app's root folder. The tools that take a path resolve it agai
 npx ogygia perf --url <origin> --pages /a,/b [options]
 ```
 
-Renders each page under the profiler on a running server, writes a snapshot, and judges it against a baseline under a budget. [In CI: budgets and the first bad commit](/docs/devtools/profiler/recording#in-ci-budgets-and-the-first-bad-commit) describes the snapshot, the budget file and the PR comment.
+Renders each page under the profiler on a running server, writes a snapshot, and judges it against a baseline under a budget. [CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) describes the snapshot, the budget file and the PR comment.
 
 | Flag                  | Default                     | What it does                                                                                                  |
 | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -170,7 +170,7 @@ It exits with 0 when the budget passes, 1 when it fails, and 2 when the argument
 npx ogygia bisect --good <ref> --page /x --build "<cmd>" --start "<cmd>" --url <origin> [options]
 ```
 
-Finds the first commit that made a page slower. Run it in your repository: it checks out commits between `--good` and `--bad` in temporary git worktrees, builds each one, starts it, profiles the page, and binary-searches for the culprit. It measures both ends first and counts a commit as bad when its median render is past the bar between them. A commit that fails to build or measure is skipped. [The first bad commit](/docs/devtools/profiler/recording#in-ci-budgets-and-the-first-bad-commit) has a worked example.
+Finds the first commit that made a page slower. Run it in your repository: it checks out commits between `--good` and `--bad` in temporary git worktrees, builds each one, starts it, profiles the page, and binary-searches for the culprit. It measures both ends first and counts a commit as bad when its median render is past the bar between them. A commit that fails to build or measure is skipped. [First bad commit](/docs/devtools/profiler/scripts#first-bad-commit) has a worked example.
 
 | Flag                   | Default                   | What it does                                                                   |
 | ---------------------- | ------------------------- | ------------------------------------------------------------------------------ |

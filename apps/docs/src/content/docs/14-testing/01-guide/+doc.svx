@@ -125,7 +125,7 @@ expect(session).toMeetBudget({ serverBusyMs: 300 });
 
 Under the hood this uses the profiler's window: `POST /__profiler/window/start` opens it, and `POST /__profiler/window/stop` answers with the report. Only one window runs at a time. It waits a few seconds for a background sample to finish, and stops itself after a minute.
 
-On a serverless deployment, the start, the session's requests and the stop can each land on a different instance. If you give the profiler a [shared store](/docs/devtools/profiler/recording#shared-report-storage) (Redis or Postgres, or a custom one; see [the storage interface](/docs/devtools/api/profiler-storage)), it works anyway:
+On a serverless deployment, the start, the session's requests and the stop can each land on a different instance. If you give the profiler a [shared store](/docs/devtools/profiler/storage#shared-report-storage) (Redis or Postgres, or a custom one; see [the storage interface](/docs/devtools/api/profiler-storage)), it works anyway:
 
 - Start answers with a signed window id, and the driver adds it to each of the session's requests to the site (`x-og-window`).
 - Every instance writes such a request, with its own `cpu_ms`, to the store before it answers.

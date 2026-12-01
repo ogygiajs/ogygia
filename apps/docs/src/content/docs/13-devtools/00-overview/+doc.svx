@@ -45,10 +45,10 @@ Because the plugin list is ordinary code, you decide where the devtools are on. 
 
 `devtools()` takes two options:
 
-| Option     | Default | What it does                                                                                                                                                                                                                                                           |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                                          |
-| `profiler` | off     | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Options](/docs/devtools/profiler/recording#options)). In a production build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
+| Option     | Default | What it does                                                                                                                                                                                                                                                                     |
+| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                                                    |
+| `profiler` | off     | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Configuration](/docs/devtools/profiler/configuration#options)). In a production build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
 
 So `devtools()` is the dock alone, `devtools({ profiler: true })` is both, and `devtools({ dock: false, profiler: true })` is the profiler without the dock. With the dock off, pages still carry the small script that sends the profiler what the browser measured, so the profiler's reports keep their browser side.
 
@@ -75,7 +75,7 @@ Where it is listed, what a page carries depends on where it runs:
 | A build, for a visitor                  | Nothing to see. No launcher, no measuring, no server events in the HTML. The runtime still keeps its events in memory. | `/__profiler` answers 404 with no secret set, and asks for a login with one.        |
 | A build, in a browser that turned it on | The launcher shows. The dock's code loads when you open it. Pages are measured from the start.                         | The same login. The dock's Profiler and Record tabs reach it once you've logged in. |
 
-A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. [Profiler: in production](/docs/devtools/profiler/recording#in-production) explains the profiler's login.
+A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. [Profiler: login](/docs/devtools/profiler/production#in-production) explains the profiler's login.
 
 ## First look {#first-look}
 
@@ -99,7 +99,7 @@ test('home stays light', async ({ page, ogygia }) => {
 
 `hydration()` reads what the dock's [Hydration tab](/docs/devtools/dock/regions#hydration) shows, and `profile()` reads the profiler's report.
 
-**[@ogygia/cli](/docs/cli/overview)** runs the profiler in CI. `npx ogygia perf --url <origin> --pages /,/docs` renders each page under the profiler and fails when a page misses its budget, and `ogygia bisect` finds the commit that made a page slower ([In CI](/docs/devtools/profiler/recording#in-ci-budgets-and-the-first-bad-commit)).
+**[@ogygia/cli](/docs/cli/overview)** runs the profiler in CI. `npx ogygia perf --url <origin> --pages /,/docs` renders each page under the profiler and fails when a page misses its budget, and `ogygia bisect` finds the commit that made a page slower ([CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit)).
 
 ## Next steps {#next}
 
@@ -112,6 +112,18 @@ The dock:
 - [Session recording](/docs/devtools/dock/record): measure what using the page does, browser and server together.
 - [Event stream](/docs/devtools/dock/events): the events behind the dock, for your own tools.
 
-The profiler: [overview](/docs/devtools/profiler/overview), [Recording](/docs/devtools/profiler/recording) and [Reports](/docs/devtools/profiler/reading-reports).
+The profiler:
+
+- [SSR profiler](/docs/devtools/profiler/overview): turn it on, dev against builds, the dashboard.
+- [Recording](/docs/devtools/profiler/recording): profile a page, one request, a window, or the slow request with the trap.
+- [Configuration](/docs/devtools/profiler/configuration): every option, `Server-Timing`, environment variables and overhead.
+- [Production](/docs/devtools/profiler/production): the secret, the login, serverless hosts, source maps and error codes.
+- [Report storage](/docs/devtools/profiler/storage): stores, exports, share links and the site sink.
+- [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, MCP, `ogygia perf` and `ogygia bisect`.
+- [Custom spans](/docs/devtools/profiler/spans): `span()`, `instrument()`, `tag()` and the browser's `mark()`.
+- [Reports](/docs/devtools/profiler/reading-reports): the first fixes, the page score, and a map of every part.
+- [Slow patterns](/docs/devtools/profiler/slow-patterns), [Render timeline](/docs/devtools/profiler/timeline), [CPU](/docs/devtools/profiler/cpu), [Memory](/docs/devtools/profiler/memory), [Page data](/docs/devtools/profiler/page-data) and [Browser side](/docs/devtools/profiler/browser): each part of a report.
+- [Comparisons](/docs/devtools/profiler/compare): did the fix work, and the whole site.
+- [Findings](/docs/devtools/profiler/findings): every finding code and its threshold.
 
 API: [`@ogygia/devtools`](/docs/devtools/api/devtools), [`/report`](/docs/devtools/api/report), [`/profiler`](/docs/devtools/api/profiler), [`/profiler/client`](/docs/devtools/api/profiler-client), [`/profiler/storage`](/docs/devtools/api/profiler-storage).

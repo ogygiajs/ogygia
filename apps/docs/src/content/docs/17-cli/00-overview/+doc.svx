@@ -4,7 +4,7 @@ summary: The ogygia command line. It wires ogygia into a SvelteKit app, scaffold
 related:
   - cli/commands
   - start/install
-  - devtools/profiler/recording
+  - devtools/profiler/scripts
 ---
 
 `@ogygia/cli` is the `ogygia` command. You rarely install it by hand: the `ogygia` package's own `ogygia` bin passes every command on to it, running the copy installed in your app or the matching version through your package manager. It is not a plugin, so nothing goes in `vite.config.ts` for it.
@@ -52,7 +52,7 @@ npx ogygia perf --url http://127.0.0.1:4173 --pages /,/pricing \
   --baseline perf/baseline.json --budget perf/budget.json --md perf/comment.md
 ```
 
-It exits with 1 when the budget fails, and the markdown file is ready to post as a PR comment ([In CI](/docs/devtools/profiler/recording#in-ci-budgets-and-the-first-bad-commit)). For the same checks inside a test suite, see [`@ogygia/testing`](/docs/testing/overview).
+It exits with 1 when the budget fails, and the markdown file is ready to post as a PR comment ([In CI](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit)). For the same checks inside a test suite, see [`@ogygia/testing`](/docs/testing/overview).
 
 ## Next steps {#where-to-go-next}
 

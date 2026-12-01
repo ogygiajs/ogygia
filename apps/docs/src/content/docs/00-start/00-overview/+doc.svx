@@ -134,7 +134,7 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 - [Postrender](/docs/postrender/overview): pages stored whole on their first request and served as bytes, with [personal parts](/docs/postrender/personal-parts) that still render per visitor, until you [clear them](/docs/postrender/invalidate).
 - [Flags](/docs/flags/overview): kill switches, rollouts and A/B tests, decided on the server.
 - [Federation](/docs/federation/overview): another team's app rendered into your pages.
-- [Devtools](/docs/devtools/overview): the in-page dock and the SSR profiler. [Testing](/docs/testing/overview) turns the same measurements into test checks.
+- [Devtools](/docs/devtools/overview): the in-page [dock](/docs/devtools/dock/overview) and the [SSR profiler](/docs/devtools/profiler/overview). [Testing](/docs/testing/overview) turns the same measurements into test checks.
 - [CLI](/docs/cli/overview): `npx ogygia init`, the AI skill and MCP server, perf budgets and federation keys.
 - [Core](/docs/core/overview): the shared base for plugin authors. [tsdown plugin](/docs/tsdown-plugin-svelte/overview) ships Svelte libraries from a tsdown build.
 
