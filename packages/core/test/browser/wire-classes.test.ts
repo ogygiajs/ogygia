@@ -25,7 +25,6 @@ for (const path of [
 	'app/e',
 	'app/f',
 	'app/g',
-	'app/h',
 	'app/i',
 	'app/j',
 	'app/k',
@@ -39,19 +38,34 @@ for (const path of [
 	'app/s',
 	'app/t',
 	'app/u',
-	'app/v',
-	'app/w',
-	'app/x'
+	'app/x',
+	'app/y',
+	'app/z',
+	'app/aa'
 ])
 	wire_loaders[path] = loader(path);
 
-const { page_classes_for, page_values_ready, say_page_values, wire_classes_for } =
+/** A class module that knows its file, and whose download gets an answer, a 404: its fresh-URL
+ *  retry asks the test server for a file it does not have. */
+const answered = (path: string) =>
+	[
+		async () => {
+			loaded.push(path);
+			throw new TypeError(
+				`Failed to fetch dynamically imported module: ${location.origin}/no-such-class-2289.js`
+			);
+		},
+		'/no-such-class-2289.js',
+		import.meta.url
+	] as const;
+for (const path of ['app/h', 'app/v', 'app/w']) wire_loaders[path] = answered(path);
+
+const { page_applied, page_classes_for, page_values_ready, wire_classes_for } =
 	await import('../../src/runtime/wire-classes.ts');
 const { class_download_failure, class_given_up, give_up_class } =
 	await import('../../src/class-downloads.ts');
 const { runtime_session } = await import('../../src/runtime/session.ts');
 
-/** A navigation's incoming document whose page seed is `text`. */
 /** A page the router swapped in: the visit on screen from here on. */
 function on_screen() {
 	const visit = runtime_session.next_visit();
@@ -59,6 +73,7 @@ function on_screen() {
 	return visit;
 }
 
+/** A navigation's incoming document whose page seed is `text`. */
 function next_document(text: string): Document {
 	const doc = document.implementation.createHTMLDocument('next');
 	const s = doc.createElement('script');
@@ -132,7 +147,7 @@ test('a class module that failed is not kept: the next wake that needs it loads 
 
 test('the context an island reads loads its classes: a provide around it and the page’s context root', async () => {
 	seed('{}');
-	document.dispatchEvent(new Event('og:after-swap'));
+	on_screen();
 	const provide = document.createElement('ogygia-provide');
 	const payload = document.createElement('script');
 	payload.type = 'application/json';
@@ -153,11 +168,30 @@ test('the context an island reads loads its classes: a provide around it and the
 
 test('the page seed is read again after a navigation swaps the page in', async () => {
 	seed('{}');
+	on_screen();
 	expect(page_values_ready(region(''))).toBeNull();
 	seed('[{"x":["app/c#1"]}]');
-	document.dispatchEvent(new Event('og:after-swap'));
+	on_screen();
 	await page_values_ready(region(''));
 	expect(loaded).toEqual(['app/c']);
+});
+
+test('a soft refresh’s seed classes are the page’s once it applies: a region whose props hold one leaves it to the page (#2289)', async () => {
+	seed('[{"x":["app/c#1"]}]');
+	const visit = on_screen();
+	expect(wire_classes_for(region('app/c')), 'the live seed holds it').toBeNull();
+	const refreshed = next_document('[{"x":["app/z#1"]}]');
+	await page_classes_for(refreshed, visit);
+	expect(wire_classes_for(region('app/z')), 'not yet: the refresh has not applied').not.toBeNull();
+	page_applied(visit, refreshed);
+	expect(wire_classes_for(region('app/z')), 'the refreshed seed holds it now').toBeNull();
+});
+
+test('a class module that loads clears its give-up: a later page reads it, and says nothing (#2289)', async () => {
+	give_up_class('app/y#Stamp', 'failed', null);
+	expect(class_given_up('app/y#Stamp')).toBe(true);
+	await wire_classes_for(region('app/y'));
+	expect(class_given_up('app/y#Stamp'), 'the load cleared it').toBe(false);
 });
 
 test('regions that wake while the page settles a class it holds load it once, through the page, never once each (#2289)', async () => {
@@ -167,7 +201,7 @@ test('regions that wake while the page settles a class it holds load it once, th
 	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
 	try {
 		seed('[{"x":["app/s#1"]}]');
-		document.dispatchEvent(new Event('og:after-swap'));
+		on_screen();
 		fail = 'app/s';
 		const first = region('');
 		expect(wire_classes_for(first), 'nothing of its own to load').toBeNull();
@@ -208,9 +242,9 @@ test('a navigation’s seed settles its classes before it is read: one that fail
 	expect(class_given_up('app/h#Stamp')).toBe(true);
 	expect(class_given_up('app/i#Stamp'), 'it loaded: nothing to give up').toBe(false);
 	expect(said, 'not before the page applies').not.toHaveBeenCalled();
-	say_page_values(visit);
+	page_applied(visit);
 	await page_classes_for(doc, visit);
-	say_page_values(visit);
+	page_applied(visit);
 	expect(said, 'once for its page').toHaveBeenCalledTimes(1);
 	const error = said.mock.calls[0]![0] as Error & { code: string };
 	expect(error.code).toBe('transportable_class_missing');
@@ -224,7 +258,7 @@ test('each class a page value holds has its own tries: two that fail are each gi
 	failing.add('app/l').add('app/m');
 	const visit = on_screen();
 	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit);
-	say_page_values(visit);
+	page_applied(visit);
 	expect(class_given_up('app/l#A')).toBe(true);
 	expect(class_given_up('app/m#B')).toBe(true);
 	expect(said).toHaveBeenCalledTimes(2);
@@ -293,7 +327,7 @@ test('a class the page before gave up as dropped is tried afresh by the next pag
 	const next = on_screen();
 	const loads = loaded.filter((p) => p === 'app/n').length;
 	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next);
-	say_page_values(next);
+	page_applied(next);
 	expect(loaded.filter((p) => p === 'app/n').length, 'loaded again').toBeGreaterThan(loads);
 	expect(said, 'said for the next page').toHaveBeenCalledTimes(1);
 	before.scope.close();
@@ -420,19 +454,54 @@ test('a class given up for the tab by a navigation called off is said by the nex
 	}
 });
 
-test('a class given up for the tab is said once by each page that reads it: on A, then on D (#2289)', async () => {
+test('a class given up for the tab is said once by each page that reads it, on A then on D, and D downloads nothing (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
-		failing.add('app/w');
 		const doc = next_document('[{"x":["app/w#Stamp"]}]');
+		const downloads: number[] = [];
 		for (const page of ['A', 'D']) {
 			const visit = runtime_session.next_visit();
 			await page_classes_for(doc, visit);
+			downloads.push(loaded.filter((p) => p === 'app/w').length);
 			runtime_session.reset(visit);
 			document.dispatchEvent(new Event('og:after-swap'));
 			document.dispatchEvent(new Event('og:after-swap'));
 			expect(said, `said once more on ${page}`).toHaveBeenCalledTimes(page === 'A' ? 1 : 2);
 		}
+		const error = said.mock.calls[0]![0] as Error;
+		expect(error.message, 'its download got an answer: the tab gives it up').toContain(
+			'though its download got an answer'
+		);
+		expect(downloads[0], 'A tried it').toBeGreaterThan(0);
+		expect(downloads[1], 'D asked for nothing more').toBe(downloads[0]);
+	} finally {
+		said.mockRestore();
+	}
+});
+
+test('a class module whose loader cannot tell how its download went is tried on the backoff and given up for its page only, worded so (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		failing.add('app/aa');
+		const visit = on_screen();
+		const started = performance.now();
+		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit);
+		expect(performance.now() - started, 'its tries ran on the backoff').toBeGreaterThanOrEqual(
+			1_400
+		);
+		expect(
+			loaded.filter((p) => p === 'app/aa'),
+			'3 tries, 2 loads each'
+		).toHaveLength(6);
+		page_applied(visit);
+		expect(said).toHaveBeenCalledTimes(1);
+		const message = (said.mock.calls[0]![0] as Error).message;
+		expect(message).toContain('it did not load on any try');
+		expect(message).not.toContain('got an answer');
+		expect(message).not.toContain('no response');
+		expect(class_given_up('app/aa#Stamp'), 'given up for its page').toBe(true);
+		on_screen();
+		expect(class_given_up('app/aa#Stamp'), 'not for the next page').toBe(false);
 	} finally {
 		said.mockRestore();
 	}
@@ -445,9 +514,9 @@ test('a soft refresh that gives a class up says it only once the refresh applies
 		const visit = on_screen();
 		await page_classes_for(next_document('[{"x":["app/x#Stamp"]}]'), visit);
 		expect(said, 'refused: its commit never runs, nothing is said').not.toHaveBeenCalled();
-		say_page_values(visit);
+		page_applied(visit);
 		expect(said, 'applied: said once').toHaveBeenCalledTimes(1);
-		say_page_values(visit);
+		page_applied(visit);
 		expect(said, 'and only once').toHaveBeenCalledTimes(1);
 	} finally {
 		said.mockRestore();

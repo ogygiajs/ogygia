@@ -396,18 +396,24 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		return seen;
 	};
 	/** Answers every load of the class's module with the server's own 404. */
-	const answer_404 = (page: Page) =>
-		page.route(
+	/** Answers every load of the class's module with the server's own 404; counts the loads. */
+	const answer_404 = async (page: Page) => {
+		const asked = { n: 0 };
+		await page.route(
 			(url) => url.pathname.endsWith('.js'),
 			while_open(async (route) => {
 				const response = await route.fetch();
-				if (CHUNKS['class module'].test(await response.text()))
+				if (CHUNKS['class module'].test(await response.text())) {
+					asked.n++;
 					return route.continue({
 						url: new URL('/no-such-class-2289.js', route.request().url()).href
 					});
+				}
 				return route.continue();
 			})
 		);
+		return asked;
+	};
 	const stamp_region = (page: Page, label: string) =>
 		page.locator(`ogygia-region:has([data-stamp-counter="${label}"])`);
 	const stamp_hydrated = (page: Page, label: string, timeout = 4000) =>
@@ -698,10 +704,16 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		);
 		// the same page again: the class stays given up (its download got an answer), and this page,
 		// which shows, says it
+		const before_again = class_asked.n;
 		await nav_to('/lazy-retry-class-nav/called-off');
 		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
 		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
 		await page.waitForTimeout(1_500);
+		check(
+			'the page that showed asked for nothing more: the tab gave it up',
+			class_asked.n === before_again,
+			JSON.stringify({ before_again, after: class_asked.n })
+		);
 		check(
 			'said once, by the page that showed',
 			(await said(logged)).length === 1,
@@ -716,10 +728,11 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		const thrown = errors(page);
 		const logged: string[] = [];
 		page.on('console', (m) => log_error(m, logged));
-		await answer_404(page);
+		const asked = await answer_404(page);
 		const button = page.locator('[data-stamp-counter="kept"] button');
 		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
 		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		const on_b = asked.n;
 		await page.locator('[data-to-b2]').click();
 		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
 		await expect(button).toContainText('round b2', { timeout: 15_000 });
@@ -727,6 +740,12 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.waitForTimeout(1_500);
 		const lines = await said(logged);
 		check('said once on each page', lines.length === 2, lines.join('\n'));
+		check('b asked for the class', on_b > 0, JSON.stringify({ on_b }));
+		check(
+			'b2 asked for nothing more: the tab gave it up',
+			asked.n === on_b,
+			JSON.stringify({ on_b, after_b2: asked.n })
+		);
 		check(
 			'each as a failure with an answer',
 			lines.every((t) => t.includes('failure=failed')),
