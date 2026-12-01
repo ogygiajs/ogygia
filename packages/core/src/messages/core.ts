@@ -401,16 +401,16 @@ export const ERRORS = {
 		text: (a: { tag: string; failure?: 'load' | 'dropped' | 'failed' }): string => {
 			if (a.failure === 'dropped')
 				return prose`
-					cannot revive transportable "${a.tag}": its class's module got no response on any
-					try (a network failure). The page's seed and provided contexts read its values as
-					missing on this page; a reload loads it again.
+					cannot revive the transportable classes of module "${a.tag}": it got no response on
+					any try (a network failure). This page's seed and provided contexts read their
+					values as missing; the next page that holds them tries it again, as a reload does.
 				`;
 			if (a.failure === 'failed')
 				return prose`
-					cannot revive transportable "${a.tag}": its class's module did not load, though its
-					download got an answer (an error status, such as a file a newer deploy removed, or a
-					module it imports that failed). The page's seed and provided contexts read its values
-					as missing; a reload loads the current build.
+					cannot revive the transportable classes of module "${a.tag}": it did not load, though
+					its download got an answer (an error status, such as a file a newer deploy removed,
+					or a module it imports that failed). The page's seed and provided contexts read their
+					values as missing; a reload loads the current build.
 				`;
 			if (a.failure === 'load')
 				return prose`

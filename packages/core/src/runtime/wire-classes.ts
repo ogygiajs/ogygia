@@ -1,4 +1,4 @@
-import { plainFlights, STALE, type Life, type Stale } from '@ogygia/machine';
+import { plainFlights, STALE, type Stale } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again, import_dropped } from './import-again.ts';
 import { browser_offline, GIVE_UP, next_try, WAIT_ONLINE } from './network.ts';
@@ -58,9 +58,24 @@ function classes_in_seeds(doc: Document): Set<string> {
 	seed_classes = { doc, want };
 	return want;
 }
+const unsaid = new WeakMap<PageVisit, Array<() => void>>();
+
+function say_given_up(visit: PageVisit, say: () => void): void {
+	if (runtime_session.visit === visit) return say();
+	const waiting = unsaid.get(visit);
+	if (waiting) waiting.push(say);
+	else unsaid.set(visit, [say]);
+}
+
 if (typeof document !== 'undefined')
 	// oxlint-disable-next-line ogygia/owned-effects -- the module's own cache reset on each page swap, once per module: it lives as long as the document
-	document.addEventListener('og:after-swap', () => (seed_classes = null));
+	document.addEventListener('og:after-swap', () => {
+		seed_classes = null;
+		const visit = runtime_session.visit;
+		const waiting = unsaid.get(visit);
+		unsaid.delete(visit);
+		if (waiting) for (const say of waiting) say();
+	});
 
 function page_paths(region: Element, want: Set<string>): Set<string> {
 	for (let el = region.parentElement; el; el = el.parentElement)
@@ -72,7 +87,8 @@ function page_paths(region: Element, want: Set<string>): Set<string> {
 	return want;
 }
 
-async function settle(path: string, owner: Life): Promise<void | Stale> {
+async function settle(path: string, visit: PageVisit): Promise<void | Stale> {
+	const owner = visit.scope;
 	await load(path);
 	for (let tries = 1; ; tries++) {
 		if (owner.closed) return STALE;
@@ -84,9 +100,11 @@ async function settle(path: string, owner: Life): Promise<void | Stale> {
 		if (next === GIVE_UP) {
 			const how = dropped ? 'dropped' : 'failed';
 			if (give_up_class(path, how, dropped ? owner : null))
-				console.error(
-					new OgygiaError('transportable_class_missing', { tag: path, failure: how }),
-					failure
+				say_given_up(visit, () =>
+					console.error(
+						new OgygiaError('transportable_class_missing', { tag: path, failure: how }),
+						failure
+					)
 				);
 			return;
 		}
@@ -120,7 +138,7 @@ function settled(visit: PageVisit, want: Set<string>): Promise<unknown> | null {
 	const pending: Promise<void | Stale>[] = [];
 	for (const p of want) {
 		let one = page.get(p);
-		if (!one) page.set(p, (one = settle(p, visit.scope)));
+		if (!one) page.set(p, (one = settle(p, visit)));
 		pending.push(one);
 	}
 	return Promise.all(pending);
@@ -131,8 +149,9 @@ function settled(visit: PageVisit, want: Set<string>): Promise<unknown> | null {
  * loaded, or given up for this page and said once, before the region reads them (#2289). A load
  * that got no response is tried again on `region_fetch`'s backoff, and waits for the network while
  * the browser is offline; the page owns the tries, so a region that leaves does not stop them, and
- * each class has its own. A page that ends while they settle hands over to the page on screen: its
- * values are settled again, for it. `null` when they hold none.
+ * each class has its own. A page that ends while they settle hands a region it keeps over to the
+ * page on screen: its values are settled again, for it; a region the page took with it waits for
+ * nothing more. `null` when they hold none.
  */
 export function page_values_ready(region: Element): Promise<unknown> | null {
 	if (!paths.length) return null;
@@ -140,7 +159,7 @@ export function page_values_ready(region: Element): Promise<unknown> | null {
 	const ready = settled(visit, page_paths(region, new Set()));
 	if (ready === null) return null;
 	return ready.then((all) =>
-		(all as unknown[]).includes(STALE) && runtime_session.visit !== visit
+		(all as unknown[]).includes(STALE) && runtime_session.visit !== visit && region.isConnected
 			? page_values_ready(region)
 			: all
 	);
@@ -155,8 +174,10 @@ export function page_classes_for(doc: Document, visit: PageVisit): Promise<unkno
 	return paths.length ? settled(visit, classes_in_seeds(doc)) : null;
 }
 
-/** The loads this island's props, context and page seeds need, or `null` when none (the common
- *  case: an app without transportables, or an island that carries none). */
+/** The loads this island's own props need, or `null` when none (the common case: an app without
+ *  transportables, or an island that carries none). The classes its page values hold load through
+ *  the page's settle, started here and waited on by {@link page_values_ready}: once per page, never
+ *  once per region. */
 export function wire_classes_for(region: Element): Promise<unknown> | null {
 	if (!paths.length) return null;
 	const want = new Set<string>();
@@ -167,8 +188,8 @@ export function wire_classes_for(region: Element): Promise<unknown> | null {
 	else {
 		const stamp = props_sidecar_of(region)?.getAttribute(OG_WIRE);
 		if (stamp) for (const p of stamp.split(' ')) if (p) want.add(p);
-		for (const p of page) want.add(p);
 	}
+	for (const p of page) want.delete(p);
 	if (!want.size) return null;
 	const pending: Promise<unknown>[] = [];
 	for (const p of want) pending.push(load(p));
