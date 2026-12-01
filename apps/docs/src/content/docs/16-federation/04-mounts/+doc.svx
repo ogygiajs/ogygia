@@ -45,7 +45,7 @@ A peer that's down, or slower than its `timeout`, fails the load with a 502, 503
 
 ## Forms
 
-A `POST` to a mounted page forwards the form body and its content type to the peer, which runs its own default action. When the action redirects, as a post-redirect-get action does, your app answers with a 303 to the same location. A `POST` never goes to a [replica](/docs/federation/caching#replicas), and it clears the peer's whole [document cache](/docs/federation/caching#document-cache).
+A `POST` to a mounted page forwards the form body and its content type to the peer, which runs its own default action. When the action redirects, as a post-redirect-get action does, your app answers with a 303 to the same location. A `POST` never goes to a [replica](/docs/federation/caching#replicas), and it clears the peer's whole [document cache](/docs/federation/caching#document-cache). It's sent with the peer's first `origin` as its `Origin` header, which the peer's Kit must accept as its own: when the peer runs with a different public `ORIGIN`, add that first origin to its `csrf.trustedOrigins`, or every mounted form gets a 403 ([#2312](https://github.com/ogygiajs/ogygia/issues/2312)).
 
 Only the peer's `default` action can be reached. A form that names an action (`action="?/save"`) gets a 404 from your app, because the mount has only a default action of its own ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 5).
 

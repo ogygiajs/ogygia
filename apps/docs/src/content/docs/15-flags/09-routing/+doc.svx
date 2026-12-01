@@ -69,7 +69,7 @@ export const router = routes({
 
 A flag a page reads is decided on that request and carried into every federation mount the page makes. Static and deferred remote regions don't carry it ([Flag decisions](/docs/federation/identity#flag-decisions)). A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags })`: each is decided on every request the table matches, before any `when()` gate or load, so it's carried even though nothing renders it.
 
-```ts title=src/lib/router.ts
+```ts title=src/lib/server/router.ts
 import { routes, anonymousVisitor } from '@ogygia/router';
 import { mount } from '@ogygia/federation';
 import { cms } from '$lib/server/peers';
@@ -89,7 +89,7 @@ The claims are signed with the hop and set on the request in-process, so a visit
 
 A flag decided only after the mount rendered isn't in its claims, so read the flags a mounted app depends on in the shell's table `flags`, or before the mount in the page. A mount's `user` option replaces the visitor claims, and the request's decisions are still added. To canary a mounted app itself, pick the peer with a flag:
 
-```ts title=src/lib/router.ts
+```ts title=src/lib/server/router.ts
 import { routes, when } from '@ogygia/router';
 import { mount } from '@ogygia/federation';
 import { cmsV1, cmsV2 } from '$lib/server/peers';

@@ -30,7 +30,7 @@ The browser loads the cms team's island code and CSS from that team's own server
 
 ## Installation {#install}
 
-Install the package in every app that federates: the app whose pages show the fragments, and every app that serves them. It's built on the [server router](/docs/router/overview), which comes with it. List `federation()` from `@ogygia/federation/vite` beside `ogygia()`, before `sveltekit()`. List `router()` too when the app has route tables, so their pages link their CSS.
+Install the package in every app that federates: the app whose pages show the fragments, and every app that serves them. It's built on the [server router](/docs/router/overview), a peer dependency you install beside it. List `federation()` from `@ogygia/federation/vite` beside `ogygia()`, before `sveltekit()`. List `router()` too when the app has route tables, so their pages link their CSS.
 
 ```bash
 pnpm add @ogygia/federation @ogygia/router

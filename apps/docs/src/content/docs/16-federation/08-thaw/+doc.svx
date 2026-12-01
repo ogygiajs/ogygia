@@ -56,9 +56,9 @@ A notice is a signed `POST /og/thaw` with `{ id, hop, tags }`, where `tags` is a
 1. checks the signature against each peer's keys, and takes the sender to be the peer whose key passed. It never trusts a name in the body, so one peer can't clear another peer's pages;
 2. puts each tag under that peer's name (`p:/x` becomes `p:cms:/x`, a receipt becomes `r:cms:<receipt>`, `'all'` becomes `a:cms`);
 3. drops its cached documents from that peer, clears its stored pages with those tags at its store and every edge, and answers 200;
-4. sends the notice on to its own peers, as the next hop.
+4. sends the notice on to every one of its own peers, as the next hop, under the same `id`. That includes the peer it came from, and peers the producer already reached directly.
 
-A peer accepts notices only from peers whose public `key` it lists, so a shell lists the key of every producer it wants to hear from. An app without postrender still accepts a notice and drops its cached documents; it has no stored pages to clear, and turning postrender on later needs no change. A notice is applied once: a copy with the same `id` within 10 minutes is answered `{ ok: true, deduped: true }`. When the store fails to clear, the app answers 503 and keeps nothing, so the sender's retry is applied.
+A peer accepts notices only from peers whose public `key` it lists, so a shell lists the key of every producer it wants to hear from. An app without postrender still accepts a notice and drops its cached documents; it has no stored pages to clear, and turning postrender on later needs no change. A notice is applied once: a copy with the same `id` within 10 minutes is answered `{ ok: true, deduped: true }`, whichever peer sent it. Since the tags a notice clears are filed under its sender, that can skip a clear when apps list each other in a triangle: if the dash gets the shell's forwarded copy of a cms notice before the cms's own copy, it clears the pages filed under `shell`, then skips the cms's copy, so its pages filed under `cms` stay ([#2312](https://github.com/ogygiajs/ogygia/issues/2312)). Postrender's TTL is the backstop; a source or prefix clear on the cms sent again later gets a new id. When the store fails to clear, the app answers 503 and keeps nothing, so the sender's retry is applied.
 
 ## Delivery
 
@@ -74,7 +74,7 @@ A new producer build should clear every shell page that baked its fragments, or 
 - **The producer needs postrender with a shared store.** Postrender keeps the last build in its store. Without postrender nothing remembers a build, and the memory store starts empty on every start, so it never sees an earlier one. Use `ValkeyStore`, `UpstashStore` or `CloudflareKvStore` ([Shared stores](/docs/postrender/stores#shared)).
 - **One instance sends it.** The first instance to see the new build moves the record, and only it owes the notice, so ten instances don't send it ten times.
 
-A failed store check, or peers that didn't take the notice, are tried again by a request at least 30 seconds after the last try, with no timer of its own. The notice goes again, under the same id, only to the peers that missed it, for 10 rounds. Then the producer logs [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered), naming them.
+A failed store check, or peers that didn't take the notice, are tried again by the next fragment or widget request the producer answers (a catalog fetch counts, and so does a call that fails its signature check) at least 30 seconds after the last try, with no timer of its own. Requests from the producer's own visitors don't start it, so a producer nobody calls doesn't retry. The notice goes again, under the same id, only to the peers that missed it, for 10 rounds. Then the producer logs [`federation_deploy_thaw_undelivered`](/e/federation_deploy_thaw_undelivered), naming them.
 
 `deploy: 'manual'` turns the check off. To clear by hand after a deploy, call `postrender.invalidateWhere({ prefix: '/' })` on the producer, which also sends every peer `'all'`.
 

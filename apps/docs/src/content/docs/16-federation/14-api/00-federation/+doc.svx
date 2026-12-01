@@ -3,6 +3,6 @@ title: '@ogygia/federation'
 summary: The reference for federate(), mount() and mount.kit(), user(), the signing helpers and every type of the fragment wire.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures always match the source. A few descriptions don't match what the code does yet ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), items 8 and 16): where they differ, the guide pages are right. [Setup](/docs/federation/setup#federate-options) lists every option with its default, and [Visitor identity](/docs/federation/identity#claims-per-call) says which claims each call carries.
+This page is generated from the package's own `.d.ts` files on every build, so the signatures always match the source. A few descriptions don't match what the code does yet ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), items 8 and 16, and `PeerConfig.audience`, which leaves out replicas, [#2312](https://github.com/ogygiajs/ogygia/issues/2312)): where they differ, the guide pages are right. [Setup](/docs/federation/setup#federate-options) lists every option with its default, and [Visitor identity](/docs/federation/identity#claims-per-call) says which claims each call carries.
 
 > MODULE: @ogygia/federation

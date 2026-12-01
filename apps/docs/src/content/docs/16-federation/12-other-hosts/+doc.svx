@@ -29,7 +29,7 @@ export async function renderSolar(): Promise<Response> {
   url.searchParams.set('path', '/solar');
 
   const res = await fetch(url, { headers: signHeaders(process.env.LEGACY_SIGNING_KEY!, 'GET', url) });
-  +++if (!res.ok) return new Response('The section is unavailable.', { status: 502 });+++ // a 401, 404 or 413: { error, status }
+  +++if (!res.ok) return new Response('The section is unavailable.', { status: 502 });+++ // a 400, 401, 404 or 413: { error, status }
   const doc = (await res.json()) as FragmentDocument;
   +++if (doc.location) return new Response(null, { status: 303, headers: { location: doc.location } });+++
 
@@ -76,15 +76,16 @@ Errors are `{ "error": "<message>", "status": <code> }`.
 
 `GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL a shell writes for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It's signed with the shell's own `OGYGIA_SECRET`, not with a key, and only the shell that wrote it can answer it. It returns HTML with `cache-control: no-store`:
 
-| Status   | When                                                                                                                        |
-| -------- | --------------------------------------------------------------------------------------------------------------------------- |
-| 200      | The fragment's HTML.                                                                                                        |
-| 204      | A nested server island of the peer's answered "keep the fallback".                                                          |
-| 403      | A URL it didn't sign, or an expired one, which the runtime renews.                                                          |
-| 404      | A peer it doesn't list, or a page the peer doesn't have (no body, so the placeholder stays).                                |
-| 429      | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits). |
-| 502      | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use.                                |
-| 503, 504 | The peer's own 503 or 504, or no answer in time (504).                                                                      |
+| Status   | When                                                                                                                              |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 200      | The fragment's HTML.                                                                                                              |
+| 204      | A nested server island of the peer's answered "keep the fallback".                                                                |
+| 403      | A URL it didn't sign, or an expired one, which the runtime renews.                                                                |
+| 404      | A peer it doesn't list.                                                                                                           |
+| 400–599  | A page whose own status is 400 or above, such as the peer's 404 or 500 page: that status, with no body, so the placeholder stays. |
+| 429      | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits).       |
+| 502      | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use.                                      |
+| 503, 504 | The peer's own 503 or 504, or no answer in time (504).                                                                            |
 
 ## Signing
 
@@ -131,16 +132,17 @@ export function signHeaders(
 }
 ```
 
-It signs for `url.host`, so it assumes the producer's audience is the host you call. An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it.
+It signs for `url.host`, so it assumes the producer's audience is the host you call. An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it. Those headers alone get weaker replay protection: once 100,000 other signed calls arrive inside one window, a captured call sent with only these headers can be accepted again ([Replay and clocks](/docs/federation/keys#replay-and-clocks), [#2312](https://github.com/ogygiajs/ogygia/issues/2312)).
 
 ## Form posts
 
-To forward a form, `POST` the body to the same `/og/fragment/page` URL, signed over those exact bytes, with the form's `content-type` and an `origin` header set to the producer's origin. A built Kit app refuses a form post whose `Origin` isn't its own with a 403, before ogygia sees it.
+To forward a form, `POST` the body to the same `/og/fragment/page` URL, signed over those exact bytes, with the form's `content-type` and an `origin` header equal to the origin the producer answers on: its `ORIGIN`, which isn't always the address you call. A built Kit app refuses a form post whose `Origin` isn't its own with a 403, before ogygia sees it.
 
 ```ts title=post.ts
 import { signHeaders } from './sign';
 
-const producer = 'https://cms.internal';
+const producer = 'https://cms.internal'; // the address you call
+const producerOrigin = 'https://cms.example.com'; // the producer's ORIGIN
 const url = new URL('/og/fragment/page', producer);
 url.searchParams.set('path', '/posts/1');
 const body = new TextEncoder().encode('comment=hello');
@@ -151,7 +153,7 @@ const doc = await (
     body,
     headers: {
       'content-type': 'application/x-www-form-urlencoded',
-      +++origin: producer+++,
+      +++origin: producerOrigin+++,
       ...signHeaders(process.env.LEGACY_SIGNING_KEY!, 'POST', url, body)
     }
   })
@@ -175,11 +177,12 @@ import { env } from '$env/dynamic/private';
 
 export const POST: RequestHandler = async ({ request, url }) => {
   const body = new Uint8Array(await request.arrayBuffer());
-  const ok = +++verify_signed_request({ publicKeys: [env.SHELL_PUBLIC_KEY], audience: 'cms.internal' }, request, url, body)+++;
+  const publicKeys = [env.SHELL_PUBLIC_KEY].filter((k) => k !== undefined);
+  const ok = +++verify_signed_request({ publicKeys, audience: 'cms.internal' }, request, url, body)+++;
   if (!ok) return new Response('unauthorized', { status: 401 });
   // ok.user holds the signed claims, if any
   return new Response(null, { status: 204 });
 };
 ```
 
-A signature counts once, so check each request once. The replay memory is the one federation's own endpoints use. Import these in an ogygia app's server code; a server that isn't one signs with code like `signHeaders()` above.
+A check records the signature in the replay memory, so check each request once: a second check of the same request returns `null`. The memory is the one federation's own endpoints use, with the same limits ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). Import these in an ogygia app's server code; a server that isn't one signs with code like `signHeaders()` above.

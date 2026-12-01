@@ -59,13 +59,14 @@ A static call carries only the `claims` you pass. Without them it's anonymous: i
 ```ts title=src/routes/account/+page.server.ts
 import type { PageServerLoad } from './$types';
 import { dash } from '$lib/server/peers';
+import { sessions } from '$lib/server/sessions';
 
-export const load: PageServerLoad = async ({ locals }) => ({
-  usage: await dash.widget('usage', {}, { +++claims: { sub: locals.user.id }+++ })
+export const load: PageServerLoad = async ({ cookies }) => ({
+  usage: await dash.widget('usage', {}, { +++claims: sessions.claims(cookies.get('session'))+++ })
 });
 ```
 
-`locals.user` stands for whatever your auth sets. The fragment's data-source receipts join this render's, under tags named after the peer. A page postrender stores is filed under them, so a publish or a deploy on the peer clears it ([Cross-app thaw](/docs/federation/thaw)).
+`sessions.claims()` stands for your own code that turns a session cookie into `{ sub, … }`, or `undefined` for an anonymous visitor. The fragment's data-source receipts join this render's, under tags named after the peer. A page postrender stores is filed under them, so a publish or a deploy on the peer clears it ([Cross-app thaw](/docs/federation/thaw)).
 
 ## Deferred regions
 
@@ -114,7 +115,7 @@ A peer that's down, slow past its `timeout`, or answers with something that isn'
 | static page     | The load throws the router's HTTP error: 504 for no answer, the peer's own 503 or 504, else 502. A router page shows its error boundary with that status. Kit doesn't know the router's error, so a Kit load answers 500 ([#2311](https://github.com/ogygiajs/ogygia/issues/2311), item 6). Catch it to render the page without the region. |
 | deferred region | The hole answers with that error status, the placeholder stays, and the runtime asks again later.                                                                                                                                                                                                                                           |
 
-Each failure is logged once with its code ([Failures](/docs/federation/caching#failures)). A static page bakes the body the peer sends whatever its status, so a page the peer doesn't have shows the peer's own not-found page, and a page that redirects bakes nothing. A deferred page that the peer doesn't have keeps its placeholder, and one that redirects shows a "This section moved." link to the new address.
+Each failure is logged once with its code ([Failures](/docs/federation/caching#failures)). A static page bakes the body the peer sends whatever its status, so a page the peer doesn't have shows the peer's own not-found page, and a page that redirects bakes nothing. A deferred page whose own status is 400 or above, such as a page the peer doesn't have or its 500 page, keeps its placeholder, and one that redirects shows a "This section moved." link to the new address.
 
 ```ts title=src/routes/+page.server.ts
 import type { PageServerLoad } from './$types';
