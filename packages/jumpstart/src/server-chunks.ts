@@ -45,7 +45,7 @@ export type Parse = (code: string, options: { sourceType: 'module' }) => ESTree.
 type Order =
 	| { kind: 'strict' }
 	| { kind: 'configured' }
-	| { kind: 'older'; version: string }
+	| { kind: 'older'; version: string | null }
 	| { kind: 'cycle'; found: AwaitCycle };
 
 /** Does Rolldown `version` keep each module's run time under strictExecutionOrder in a SvelteKit
@@ -153,10 +153,10 @@ export class ServerChunks {
 		return this.#found;
 	}
 
-	/** What the SSR environment of a build on Rolldown `rolldown` (its version) gets: every
-	 *  dependency bundled, and the chunk groups. */
-	environment(rolldown: string): EnvironmentOptions {
-		this.#rolldown = rolldown;
+	/** What the SSR environment of a build on Rolldown `rolldown` (its version, when Vite gives it)
+	 *  gets: every dependency bundled, and the chunk groups. */
+	environment(rolldown: string | undefined): EnvironmentOptions {
+		this.#rolldown = typeof rolldown === 'string' ? rolldown : null;
 		return {
 			resolve: { noExternal: true, external: [...this.#options.external] },
 			build: {
@@ -183,9 +183,10 @@ export class ServerChunks {
 	 * top-level await under an import cycle ({@link ServerChunks.retry}).
 	 */
 	strict(configured: boolean | undefined): boolean | undefined {
-		const version = this.#rolldown ?? '';
+		const version = this.#rolldown;
 		if (configured !== undefined) this.#order = { kind: 'configured' };
-		else if (!keeps_run_order(version)) this.#order = { kind: 'older', version };
+		else if (version === null || !keeps_run_order(version))
+			this.#order = { kind: 'older', version };
 		else if (this.#fallback !== null) this.#order = { kind: 'cycle', found: this.#fallback };
 		else this.#order = { kind: 'strict' };
 		if (this.#order.kind === 'configured') return configured;
@@ -223,10 +224,15 @@ export class ServerChunks {
 	order(): string | null {
 		const order = this.#order;
 		if (order === null || order.kind === 'strict' || order.kind === 'configured') return null;
-		if (order.kind === 'older')
+		if (order.kind === 'older') {
+			const which =
+				order.version === null
+					? 'a Rolldown that does not give its version'
+					: `Rolldown ${order.version}`;
 			return line('jumpstart_run_order', {
-				reason: `Rolldown ${order.version} cannot keep when each one runs (update Rolldown to 1.3.3 or later: Vite 8.4 or later installs it with a fresh lockfile)`
+				reason: `${which} cannot keep when each one runs (update Rolldown to 1.3.3 or later: Vite 8.4 or later installs it with a fresh lockfile)`
 			});
+		}
 		const { module, cycle } = order.found;
 		return line('jumpstart_run_order', {
 			reason: `${this.#shown(module)} awaits at its top level under the import cycle ${cycle.map((id) => this.#shown(id)).join(' → ')}, which Rolldown's strictExecutionOrder never finishes running, so the server was built again without it`
@@ -264,7 +270,7 @@ export class ServerChunks {
 
 	/** The Vite plugin: build only, the SSR environment only. */
 	plugin(): Plugin {
-		const environment = (name: string, command: string, rolldown: string) =>
+		const environment = (name: string, command: string, rolldown: string | undefined) =>
 			name === SERVER_ENVIRONMENT && command === 'build' ? this.environment(rolldown) : undefined;
 		const resolved = (root: string, logger: Pick<Logger, 'info' | 'warn'>) => {
 			this.root(root);
