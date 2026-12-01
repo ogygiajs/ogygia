@@ -15,8 +15,14 @@ import type { Life, Run } from '@ogygia/machine';
 import { frameAddress, older_by, stands_at } from '../frame.ts';
 import { is_media_query, on_trigger, WAKE } from '../contract/trigger.ts';
 import { OG_FP, OG_HOLE, OG_KEPT, OG_STATIC, OGYGIA_REGION_CSS } from '../wire-markup.ts';
-import { import_again, is_failed_import, on_file_load, on_reload_needed } from './import-again.ts';
-import { browser_offline, no_response } from './network.ts';
+import {
+	import_again,
+	import_dropped,
+	is_failed_import,
+	on_file_load,
+	on_reload_needed
+} from './import-again.ts';
+import { browser_offline, GIVE_UP, next_try, no_response, WAIT_ONLINE } from './network.ts';
 import { HAS } from 'ogygia:boot';
 import {
 	answerParsed,
@@ -662,7 +668,7 @@ class OgygiaRegion extends HTMLElement {
 		}
 		if (!deferred) register_region(this, this.#life);
 		if (!deferred) {
-			if (this.#wake.kind === 'cold') this.#wake.go('armed');
+			if (this.#wake.kind === 'cold') this.#wake.go('armed', { tries: 0 });
 			this.#arm(when, this.#fire_hydrate);
 			return;
 		}
@@ -894,8 +900,7 @@ class OgygiaRegion extends HTMLElement {
 			this.#visitor = replayed;
 			return Promise.resolve(fire()).then(() => {
 				const s = this.#wake.now;
-				// (offline: the visitor's input cannot wait for the network; the island wakes later)
-				if (s.kind === 'failed' || s.kind === 'offline') throw s.error;
+				if (s.kind === 'failed' || s.kind === 'offline' || s.kind === 'retrying') throw s.error;
 			});
 		};
 	}
@@ -992,7 +997,7 @@ class OgygiaRegion extends HTMLElement {
 				? this.getAttribute('hydrate-margin') || this.getAttribute('margin') || undefined
 				: undefined;
 		register_region(this, this.#life);
-		this.#wake.go('armed');
+		this.#wake.go('armed', { tries: 0 });
 		this.#arm(phase2, this.#fire_hydrate, margin);
 	}
 
@@ -1151,11 +1156,13 @@ class OgygiaRegion extends HTMLElement {
 		const deny = refused && err.reason === 'forbidden' ? err.deny || 'no reason given' : undefined;
 		const other_build = deny !== undefined && OTHER_BUILD_DENIALS.has(deny.split(':', 1)[0]);
 		const denied = other_build ? denied_before + 1 : denied_before;
-		const out_of_tries = other_build
-			? denied >= region_other_build.attempts
-			: attempts >= region_fetch.attempts;
-		const offline = !refused && this.isConnected && no_response(err) && browser_offline();
-		const final = !offline && ((refused && !other_build) || !this.isConnected || out_of_tries);
+		const ends = (refused && !other_build) || !this.isConnected;
+		const rule = other_build ? region_other_build : region_fetch;
+		const next = ends
+			? GIVE_UP
+			: next_try(!refused && no_response(err), other_build ? denied : attempts, rule);
+		const offline = next === WAIT_ONLINE;
+		const final = next === GIVE_UP;
 		if (final || (import.meta.env.DEV && !other_build)) {
 			if (deny !== undefined) {
 				warn('region_answer_denied', { endpoint, deny });
@@ -1236,10 +1243,8 @@ class OgygiaRegion extends HTMLElement {
 			this.#hole.go('retrying', { attempts, denied, revalidate });
 			const retrying = this.#hole.visit();
 			const later = err instanceof RegionAnswerLater ? err.wait_ms : null;
-			let wait: number;
-			if (later !== null) wait = Math.min(later, backoffAfter(region_rate_limited, attempts));
-			else if (other_build) wait = backoffAfter(region_other_build, denied);
-			else wait = backoffAfter(region_fetch, attempts);
+			const wait =
+				later !== null ? Math.min(later, backoffAfter(region_rate_limited, attempts)) : next;
 			$await(
 				turn.wait(
 					retrying.task(() => new Promise<void>((resolve) => retrying.later(resolve, wait)))
@@ -1262,7 +1267,8 @@ class OgygiaRegion extends HTMLElement {
 	async #hydrate(held: Turn) {
 		const from = this.#wake.kind;
 		if (this.#app || (from !== 'cold' && from !== 'armed')) return;
-		this.#wake.go('waking');
+		const tries = this.#wake.now.kind === 'armed' ? this.#wake.now.tries : 0;
+		this.#wake.go('waking', { tries });
 		const mine = this.#wake.epoch;
 		const visit = this.#wake.visit();
 		const turn = {
@@ -1272,7 +1278,7 @@ class OgygiaRegion extends HTMLElement {
 					.then((v) => (this.isConnected ? (v as Fresh<T> | Stale) : STALE))
 		};
 		let failure: { error: unknown } | null = null;
-		let offline: { error: unknown } | null = null;
+		let again: { error: unknown; next: number } | null = null;
 		const t0 = now_ms();
 		const times: WakeTimes = { t0, loaded: t0, turn: undefined };
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'region.hydrate.start', ...dt_ids(this) });
@@ -1316,9 +1322,13 @@ class OgygiaRegion extends HTMLElement {
 		} catch (err) {
 			// A run whose visit is over fails quietly: the region left while it loaded, and what stands
 			// now (the region put back) is a new visit, which loads, fails or wakes on its own.
+			const next =
+				is_failed_import(err) && (browser_offline() || (await import_dropped(err)))
+					? next_try(true, tries + 1, region_fetch)
+					: GIVE_UP;
 			if (this.#wake.epoch !== mine) return;
-			if (is_failed_import(err) && browser_offline()) {
-				offline = { error: err };
+			if (next !== GIVE_UP) {
+				again = { error: err, next };
 				return;
 			}
 			failure = { error: err };
@@ -1349,19 +1359,22 @@ class OgygiaRegion extends HTMLElement {
 			if (this.#wake.epoch === mine) {
 				hydrate_settled(this);
 				if (failure) this.#wake.go('failed', failure);
-				else if (offline) this.#wake_online(offline.error);
+				else if (again) this.#wake_again(again.error, again.next, tries + 1);
 				else this.#wake.go(this.#app ? 'awake' : 'cold');
 			}
 		}
 	}
 
-	#wake_online(error: unknown): void {
-		this.#wake.go('offline', { error });
-		this.#wake.visit().listen(window, 'online', () => {
-			this.#wake.go('armed');
+	#wake_again(error: unknown, next: number, tries: number): void {
+		const online = next === WAIT_ONLINE;
+		const rewake = () => {
+			this.#wake.go('armed', { tries: online ? 0 : tries });
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a wake; its hydrate says its own failure
 			void this.#fire_hydrate();
-		});
+		};
+		this.#wake.go(online ? 'offline' : 'retrying', { error });
+		if (online) this.#wake.visit().listen(window, 'online', rewake);
+		else this.#wake.visit().later(rewake, next);
 	}
 
 	/**

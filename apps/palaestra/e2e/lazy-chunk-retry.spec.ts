@@ -128,7 +128,7 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('the hydrate core dropped until a wake fails: the next wake loads it afresh', async ({
+	test('the hydrate core dropped twice (a wake’s load and its fresh-URL retry): the island still wakes on its backoff (#2271)', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -136,7 +136,29 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		page.on('console', (m) => log_error(m, logged));
 		const seen = await drop(page, 'hydrate core', 2);
 		await page.goto('/lazy-retry');
-		// the near island's wake gives up after its retry: its HTML stays, dead but real
+		check('the near island hydrated', await hydrated(page, 'near', 5000));
+		check('it counts', await counts(page, 'near'));
+		check(
+			'nothing said: a dropped download is tried again',
+			!logged.some((t) => t.includes('island_load_failed')),
+			logged.join('\n')
+		);
+		check(
+			'dropped twice, then served',
+			seen.dropped === 2 && seen.served >= 1,
+			JSON.stringify(seen)
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('the hydrate core dropped until the wake’s three tries run out (six downloads, 0.5 s and 1 s apart): the next wake loads it afresh', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await drop(page, 'hydrate core', 6);
+		await page.goto('/lazy-retry');
 		await expect.poll(() => logged.some((t) => t.includes('island_load_failed'))).toBe(true);
 		check('the near island did not hydrate', !(await hydrated(page, 'near', 500)));
 		// a later wake, in the same tab
@@ -144,8 +166,8 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		check('the far island hydrated', await hydrated(page, 'far'));
 		check('it counts', await counts(page, 'far'));
 		check(
-			'dropped twice, then served',
-			seen.dropped === 2 && seen.served >= 1,
+			'dropped six times, then served',
+			seen.dropped === 6 && seen.served >= 1,
 			JSON.stringify(seen)
 		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
@@ -175,23 +197,23 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('the hydrate core dropped until a wake fails: a click wake after it lands its click', async ({
+	test('the hydrate core dropped until a wake’s three tries run out (six downloads): a click wake after it lands its click', async ({
 		page
 	}) => {
 		const thrown = errors(page);
 		const logged: string[] = [];
 		page.on('console', (m) => log_error(m, logged));
-		const seen = await drop(page, 'hydrate core', 2);
+		const seen = await drop(page, 'hydrate core', 6);
 		await page.goto('/lazy-retry');
-		await expect.poll(() => seen.dropped).toBe(2);
+		await expect.poll(() => seen.dropped).toBe(6);
 		// (the wake fails once its retry is known to have got no response: in WebKit, which gives a
 		// dropped download no timing entry, only after the runtime's wait for one runs out)
 		await expect.poll(() => logged.some((t) => t.includes('island_load_failed'))).toBe(true);
 		await page.locator('[data-i-btn]').click();
 		check('the click replayed once the island woke', await replayed_once(page));
 		check(
-			'dropped twice, then served',
-			seen.dropped === 2 && seen.served >= 1,
+			'dropped six times, then served',
+			seen.dropped === 6 && seen.served >= 1,
 			JSON.stringify(seen)
 		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));

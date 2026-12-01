@@ -255,6 +255,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > wake_again > timer:0",
+			"reason": "island code that failed with no response while online waits its backoff on this timer, then wakes again (#2271); the sim's network model breaks a download only while offline, so no seed reaches it yet. The test's island wakes only after this timer fires",
+			"test": "packages/core/test/browser/island-code-online-retry.test.ts",
+			"name": "an island whose code fails to download just after the browser is back online still wakes"
+		},
+		{
 			"site": "packages/core/src/runtime/kit-env.ts > kit_env > catch:0",
 			"reason": "the server's env channel whose text does not decode reads as an empty env, said with kit_env_missing, so Kit's patched $app/env/public still evaluates and the island hydrates; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/browser/side-channel-seeds.test.ts",

@@ -105,6 +105,16 @@ function response_landed(url: string): Promise<number | null> {
 	});
 }
 
+// oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each failed retry's own error notes its verdict once, read by whoever heard that error, and leaves with the error
+const dropped = new WeakMap<Error, Promise<boolean>>();
+
+/** Whether `error` is a fresh-URL retry whose own download got no response: a network failure,
+ *  which a later try can heal. A file the server answered for (a 404), a stuck loader (a
+ *  dependency's failure) and a first load are not. */
+export function import_dropped(error: unknown): Promise<boolean> {
+	return (error instanceof Error && dropped.get(error)) || Promise.resolve(false);
+}
+
 /** A failed dynamic import's message: Chromium "Failed to fetch dynamically imported module: <url>",
  *  Firefox "error loading dynamically imported module: <url>". */
 const FAILED_IMPORT_RE = /dynamically imported module:?\s+\S/i;
@@ -236,7 +246,13 @@ export function import_again<T>(
 				// Whether its own file came is read once its timing entry lands (Firefox on a loaded
 				// machine: after the import rejects; WebKit gives a dropped download none, so the wait
 				// runs out). The caller hears the failure now; a later call waits for the verdict.
-				const verdict: Promise<void> = response_landed(url).then((status) => {
+				const landed = response_landed(url);
+				if (error instanceof Error)
+					dropped.set(
+						error,
+						landed.then((status) => status === null)
+					);
+				const verdict: Promise<void> = landed.then((status) => {
 					// its own file came, and it still failed: a dependency's failure, which no URL fixes
 					if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
 						reload.once('reload', () => say_reload_needed(url, error));
