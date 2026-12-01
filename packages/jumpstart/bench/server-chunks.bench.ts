@@ -123,7 +123,7 @@ bench(
 	'jumpstart: the groups asked about every module of a 225-block build, after the graph walk',
 	({ a, chunks }) => {
 		chunks.regions.reset();
-		chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+		chunks.graph(a.ids, (id) => a.info.get(id) ?? null, parseAst);
 		let n = chunks.stuck(a.output, parseAst) === null ? 0 : 1;
 		for (const id of a.ids) {
 			if (chunks.framework(id)) n++;
@@ -166,7 +166,7 @@ bench(
 	{
 		setup: () => {
 			const { a, chunks } = shaped(225);
-			chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+			chunks.graph(a.ids, (id) => a.info.get(id) ?? null, parseAst);
 			const env = chunks.environment('1.3.4') as {
 				build: { rolldownOptions: { output: { codeSplitting: { groups: Group[] } } } };
 			};
@@ -193,7 +193,7 @@ bench(
 	{
 		setup: () => {
 			const { a, chunks } = shaped(225);
-			chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
+			chunks.graph(a.ids, (id) => a.info.get(id) ?? null, parseAst);
 			return { chunks };
 		}
 	}

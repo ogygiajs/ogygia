@@ -170,7 +170,7 @@ describe('the server chunks', () => {
 			isEntry: id === entry,
 			importedIds: id === entry ? imports : []
 		});
-		chunks.graph([entry, ...imports], info);
+		chunks.graph([entry, ...imports], info, parseAst);
 		expect(chunks.framework('/x/node_modules/svelte/src/index.js')).toBe(true);
 		expect(chunks.framework('\0/x/node_modules/svelte/src/index.js?commonjs')).toBe(true);
 		expect(chunks.framework(`${root}/src/lib/util.js`)).toBe(false);
@@ -223,7 +223,7 @@ describe('the server chunks', () => {
 			},
 			[`${root}/src/util.js`]: { isEntry: false, importedIds: [] }
 		};
-		chunks.graph(Object.keys(info), (id) => info[id] ?? null);
+		chunks.graph(Object.keys(info), (id) => info[id] ?? null, parseAst);
 		expect(chunks.shared(`${root}/src/util.js`)).toBe(true);
 		expect(chunks.shared(`${root}/src/A.svelte`)).toBe(false);
 	});

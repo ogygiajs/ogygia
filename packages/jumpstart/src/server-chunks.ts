@@ -1,7 +1,7 @@
-import type { EnvironmentOptions, ESTree, Logger, Plugin, ViteBuilder } from 'vite';
+import type { EnvironmentOptions, Logger, Plugin, ViteBuilder } from 'vite';
 import type { RegionsSeam } from '@ogygia/compiler/vite';
 import { await_cycle, rendered_init, type AwaitCycle, type RenderedInit } from './await-cycle.ts';
-import { reads_beside } from './beside.ts';
+import { reads_beside, type Parse } from './beside.ts';
 import { Dependencies } from './dependencies.ts';
 import { Externals } from './externals.ts';
 import { OgygiaError, line } from './messages.ts';
@@ -38,9 +38,6 @@ export interface ModuleInfo {
 	code?: string | null;
 	inputFormat?: 'es' | 'cjs' | 'unknown';
 }
-
-/** Rolldown's parser, as a plugin's `this.parse`. */
-export type Parse = (code: string, options: { sourceType: 'module' }) => ESTree.Program;
 
 type Order =
 	| { kind: 'strict' }
@@ -115,7 +112,7 @@ export class ServerChunks {
 	}
 
 	/** Reads the built server graph (`ids`, `info` as Rolldown's `getModuleIds`, `getModuleInfo`). */
-	graph(ids: Iterable<string>, info: (id: string) => ModuleInfo | null): void {
+	graph(ids: Iterable<string>, info: (id: string) => ModuleInfo | null, parse: Parse): void {
 		const graph = new Map<string, { entry: boolean; imports: readonly string[] }>();
 		const imports = new Map<string, readonly string[]>();
 		const beside = new Set<string>();
@@ -124,12 +121,10 @@ export class ServerChunks {
 			if (!m) continue;
 			graph.set(id, { entry: m.isEntry, imports: m.importedIds });
 			if (m.inputFormat !== 'cjs') imports.set(id, m.importedIds);
-			const code = m.code;
-			if (typeof code === 'string' && reads_beside(code)) {
-				const clean = clean_id(id);
-				const name = this.#dependencies?.has(clean) ? this.#dependencies.package(clean) : null;
-				if (name) beside.add(name);
-			}
+			const clean = clean_id(id);
+			const name = this.#dependencies?.has(clean) ? this.#dependencies.package(clean) : null;
+			if (name === null || beside.has(name) || typeof m.code !== 'string') continue;
+			if (reads_beside(m.code, m.inputFormat, parse)) beside.add(name);
 		}
 		this.#beside = beside;
 		this.#imports = imports;
@@ -282,8 +277,8 @@ export class ServerChunks {
 		};
 		const retry = (builder: ViteBuilder) => this.retry(builder);
 		const strict = (configured: boolean | undefined) => this.strict(configured);
-		const graph = (ids: Iterable<string>, info: (id: string) => ModuleInfo | null) =>
-			this.graph(ids, info);
+		const graph = (ids: Iterable<string>, info: (id: string) => ModuleInfo | null, parse: Parse) =>
+			this.graph(ids, info, parse);
 		const report = (
 			bundle: Record<string, OutputChunk>,
 			config: true | readonly string[],
@@ -314,7 +309,11 @@ export class ServerChunks {
 			},
 			buildEnd() {
 				if (this.environment.name === SERVER_ENVIRONMENT)
-					graph(this.getModuleIds(), (id) => this.getModuleInfo(id));
+					graph(
+						this.getModuleIds(),
+						(id) => this.getModuleInfo(id),
+						(code, options) => this.parse(code, options)
+					);
 			},
 			generateBundle(_output, bundle) {
 				if (this.environment.name === SERVER_ENVIRONMENT)

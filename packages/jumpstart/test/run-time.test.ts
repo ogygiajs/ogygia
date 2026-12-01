@@ -125,7 +125,8 @@ async function build(root: string, toy: Toy, jumpstart: boolean, app = true): Pr
 			const context = {
 				environment: ssr,
 				getModuleIds: () => this.getModuleIds(),
-				getModuleInfo: (id: string) => this.getModuleInfo(id)
+				getModuleInfo: (id: string) => this.getModuleInfo(id),
+				parse: (code: string, options: { sourceType: 'module' }) => this.parse(code, options)
 			};
 			hook(p.buildEnd).call(context);
 		},
