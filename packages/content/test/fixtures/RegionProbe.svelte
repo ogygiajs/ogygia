@@ -6,4 +6,9 @@
 	const ctx = get_shell_context();
 </script>
 
-<span class="probe" data-base={ctx?.base} data-same-site={ctx?.site === site}>region</span>
+<span
+	class="probe"
+	data-base={ctx?.base}
+	data-same-site={ctx?.site === site}
+	data-title={ctx?.title ?? ''}>region</span
+>

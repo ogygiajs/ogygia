@@ -63,6 +63,14 @@ describe('SearchPage', () => {
 		);
 	});
 
+	it("sets the document title, with the site's name when a shell gives one (#2330)", async () => {
+		const own = await render(SearchPage, { props: { title: 'Find' } });
+		expect(own.head).toContain('<title>Find</title>');
+		const shell = new Map([[Symbol.for('ogygia.content.shell'), { base: '', title: 'Acme' }]]);
+		const shelled = await render(SearchPage, { props: {}, context: shell });
+		expect(shelled.head).toContain('<title>Search — Acme</title>');
+	});
+
 	it('counts one result in the singular', async () => {
 		expect(await search_page({ q: 'x', hits: [hit('a')] })).toContain('1 result for “x”');
 	});
