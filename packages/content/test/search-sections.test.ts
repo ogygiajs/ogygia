@@ -7,6 +7,7 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { split_sections } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
+import { heading_lines } from '../src/heading-lines.ts';
 import { warm_shiki } from './_shiki-warm.ts';
 
 warm_shiki();
@@ -16,14 +17,15 @@ const LINES_RE = /export const __ogygia_heading_lines = (\[[^\]]*\]);/;
 
 /** The page compiled as `/x/page.svx`, then split as the search index splits it: [anchor, text]. */
 async function sections(source: string, options?: MarkdownOptions) {
-	const out = await ogygiaPreprocess(options).markup?.({ content: source, filename: '/x/page.svx' });
+	const out = await ogygiaPreprocess(options).markup?.({
+		content: source,
+		filename: '/x/page.svx'
+	});
 	const code = (out as { code: string }).code;
 	const { headings } = JSON.parse(METADATA_RE.exec(code)![1]) as { headings: Heading[] };
 	const lines = LINES_RE.exec(code);
-	return split_sections(source, headings, lines ? JSON.parse(lines[1]) : undefined).map((c) => [
-		c.heading?.id ?? null,
-		c.text
-	]);
+	if (lines) heading_lines.set(headings, JSON.parse(lines[1]));
+	return split_sections(source, headings).map((c) => [c.heading?.id ?? null, c.text]);
 }
 
 describe('search sections follow the parsed headings (#2281)', () => {
@@ -93,7 +95,7 @@ describe('search sections follow the parsed headings (#2281)', () => {
 			`)
 		).toEqual([
 			[null, 'Lead'],
-			['raw', 'The sample:'],
+			['raw', 'The sample: In html'],
 			['rss', 'Feed text.']
 		]);
 	});
@@ -121,6 +123,25 @@ describe('search sections follow the parsed headings (#2281)', () => {
 		).toEqual([
 			[null, 'Lead'],
 			['setup', 'Setup text. Detail Detail text.'],
+			['usage', 'Usage text.']
+		]);
+	});
+
+	it('a heading in a blockquote starts its own section, and the next one keeps its anchor', async () => {
+		expect(
+			await sections(dedent`
+				Lead
+
+				> ## Quoted
+				> quoted text
+
+				## Usage
+
+				Usage text.
+			`)
+		).toEqual([
+			[null, 'Lead'],
+			['quoted', 'quoted text'],
 			['usage', 'Usage text.']
 		]);
 	});

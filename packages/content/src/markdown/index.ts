@@ -20,6 +20,12 @@ import { RegionStore } from '../region-store.ts';
 import { remarkHeadingId } from './remark-heading-id.ts';
 import { remarkHeadings, type RemarkHeadingsOptions } from './remark-headings.ts';
 import { remarkLinks } from './remark-links.ts';
+import {
+	collecting_heading_lines,
+	CompileHeadings,
+	heading_lines_export,
+	remarkHeadingLines
+} from './heading-lines.ts';
 import { remarkCodeIds } from './remark-code-ids.ts';
 import { transform_containers } from './containers.ts';
 import { transform_tabs } from './tabs.ts';
@@ -383,7 +389,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 	// heading-id (explicit `{#id}`) must run before the collector so explicit ids win.
 	// Passed as `[attacher, options]` (unified/mdsvex plugin form), not called.
 	const collector = headings
-		? [[remarkHeadings, typeof headings === 'object' ? headings : {}]]
+		? [[remarkHeadings, typeof headings === 'object' ? headings : {}], remarkHeadingLines]
 		: [];
 
 	const remark_staged = split_staged(remark);
@@ -537,16 +543,27 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			// Tab groups first (they emit `:::`-free `<TabGroup>`/`<Tab>`), then admonition containers.
 			let raw = input.content;
 			let inject_tabs = false;
+			let origin: number[] | null = null;
 			if (isContent) {
 				if (tabs) {
-					const t = transform_tabs(raw);
+					const tab_origin: number[] = [];
+					const t = transform_tabs(raw, tab_origin);
+					if (t.code !== raw) origin = tab_origin;
 					raw = t.code;
 					// Only inject when the author hasn't already imported TabGroup. Match a real import STATEMENT
 					// (line-anchored, `import … TabGroup … from`), so prose like "the ability to import …" pairing
 					// with the injected `<TabGroup>` tag can't be mistaken for an existing import.
 					inject_tabs = t.used && !TAB_IMPORT_RE.test(raw);
 				}
-				if (containers) raw = transform_containers(raw);
+				if (containers) {
+					const box_origin: number[] = [];
+					const boxed = transform_containers(raw, box_origin);
+					if (boxed !== raw) {
+						const before = origin;
+						origin = before ? box_origin.map((i) => before[i]!) : box_origin;
+						raw = boxed;
+					}
+				}
 			}
 			// OWNERSHIP RULE (load-bearing): the island transform runs here for CONTENT files ONLY.
 			// Islands in a `.svelte` belong to the Vite plugin's transform hook, which runs BEFORE
@@ -561,7 +578,10 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			);
 			// (nothing drops mdsvex's start, so this is never STALE)
 			if (md === STALE) return undefined;
-			const out = await md.markup?.(raw === input.content ? input : { ...input, content: raw });
+			const seen = new CompileHeadings();
+			const out = await collecting_heading_lines(seen, () =>
+				md.markup?.(raw === input.content ? input : { ...input, content: raw })
+			);
 			let code = markup_code(out, raw);
 			const extra: string[] = [];
 			const reads: string[] = [];
@@ -599,6 +619,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			// content_css_key(abs) is the SAME key the emit + handoff use (derived from the absolute path
 			// on both sides), so they match without threading `root`.
 			lines.push(`export const __ogygia_css = ${JSON.stringify(content_css_key(path))};`);
+			if (seen.parsed?.length) lines.push(heading_lines_export(seen.source_lines(origin)));
 			lines.push(...extra);
 			// REGION path: a pure-static `.md` re-emits as a serialized region — content as data, one
 			// `{@html}` reference in the template, body pre-baked. Only when nothing dynamic touched the

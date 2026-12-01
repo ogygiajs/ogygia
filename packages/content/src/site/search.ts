@@ -5,10 +5,10 @@ import { OgygiaError } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { escapeText as esc_html } from '@ogygia/core/plugin/utils';
 import { markup_text } from '@ogygia/core/internal/instruments';
-import { slugify } from '../markdown/remark-headings.ts';
+import { heading_lines } from '../heading-lines.ts';
 
 const FRONTMATTER_BLOCK_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
-const CODE_FENCE_G = /```[\s\S]*?```/g;
+const CODE_FENCE_G = /(`{3,}|~{3,})[\s\S]*?\1/g;
 const INLINE_CODE_G = /`([^`]*)`/g;
 const LT_G = /</g;
 const MD_IMAGE_G = /!\[[^\]]*\]\([^)]*\)/g;
@@ -17,8 +17,6 @@ const HEADING_HASHES_G = /^#{1,6}\s+/gm;
 const MD_MARKS_G = /[*_~>]/g;
 const WS_G = /\s+/g;
 const WS_RE = /\s+/;
-const HEADING_LINE_RE = /^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*(?:\{#([^}]+)\})?[ \t]*$/;
-const FENCE_OPEN_RE = /^[ \t>]*(`{3,}|~{3,})(.*)$/;
 
 /** One searchable document — a page SECTION (split by heading), or the page lead. Mount-independent:
  *  stores `slug` + `anchor`, so href is computed per query with the caller's `base`. */
@@ -88,54 +86,32 @@ export function strip_prose(src: string): string {
 		.trim();
 }
 
-function pair_heading(line: string, headings: Heading[], from: number): number {
-	const m = HEADING_LINE_RE.exec(line);
-	if (!m) return -1;
-	const depth = m[1].length;
-	const key = slugify(strip_prose(m[2]));
-	const explicit = m[3];
-	for (let i = from; i < headings.length; i++) {
-		const h = headings[i];
-		if (h.depth === depth && (h.id === explicit || slugify(h.text) === key)) return i;
-	}
-	return headings[from]?.depth === depth ? from : -1;
-}
-
 /**
- * Split a page's source into `{ heading, text }` chunks, one per collected heading. Only a heading
- * line that pairs with a collected heading starts a chunk: a heading at a depth the collector skips
- * stays in its section's text, and a fence's lines are code, never a heading and never indexed.
+ * Split a page's source into `{ heading, text }` chunks, one per collected heading, at the line where
+ * the markdown parser found it. A page compiled without those lines is one chunk.
  */
 export function split_sections(
 	source: string,
 	headings: Heading[]
 ): { heading: Heading | null; text: string }[] {
-	const body = source.replace(FRONTMATTER_BLOCK_RE, '');
-	const lines = body.split('\n');
+	const lines = heading_lines.get(headings) ?? [];
+	const starts = new Map<number, Heading>();
+	headings.forEach((h, i) => {
+		const line = lines[i];
+		if (typeof line === 'number') starts.set(line, h);
+	});
 	const chunks: { heading: Heading | null; text: string }[] = [];
 	let current: { heading: Heading | null; lines: string[] } = { heading: null, lines: [] };
-	let next_heading = 0;
-	let fence: RegExp | null = null;
 
-	for (const line of lines) {
-		if (fence) {
-			if (fence.test(line)) fence = null;
-			continue;
-		}
-		const open = FENCE_OPEN_RE.exec(line);
-		if (open && !(open[1][0] === '`' && open[2].includes('`'))) {
-			fence = new RegExp(`^[ \\t>]*${open[1][0]}{${open[1].length},}[ \\t]*$`);
-			continue;
-		}
-		const paired = pair_heading(line, headings, next_heading);
-		if (paired > -1) {
+	source.split('\n').forEach((line, i) => {
+		const heading = starts.get(i);
+		if (heading) {
 			chunks.push({ heading: current.heading, text: current.lines.join('\n') });
-			current = { heading: headings[paired], lines: [] };
-			next_heading = paired + 1;
+			current = { heading, lines: [] };
 		} else {
 			current.lines.push(line);
 		}
-	}
+	});
 	chunks.push({ heading: current.heading, text: current.lines.join('\n') });
 	return chunks
 		.map((c) => ({ heading: c.heading, text: strip_prose(c.text) }))

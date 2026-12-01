@@ -24,6 +24,7 @@ import {
 	strip_prose
 } from '../src/site/search.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { heading_lines } from '../src/heading-lines.ts';
 
 type Meta = { headings: Heading[] };
 
@@ -96,6 +97,12 @@ function docsFixture() {
 }
 
 /** A source-bearing fixture (entries carry raw markdown) for the search projection + engine. */
+/** Headings with the source line each starts on, as a compiled markdown page carries them. */
+function lined(headings: Heading[], lines: number[]): Heading[] {
+	heading_lines.set(headings, lines);
+	return headings;
+}
+
 function searchable() {
 	return content({
 		loader: fromArray([
@@ -103,7 +110,7 @@ function searchable() {
 				id: 'start/install',
 				filePath: 'content/docs/00-start/00-install/+doc.svx',
 				data: { title: 'Install' },
-				meta: { headings: [{ depth: 2, id: 'setup', text: 'Setup' }] },
+				meta: { headings: lined([{ depth: 2, id: 'setup', text: 'Setup' }], [4]) },
 				source: async () =>
 					dedent`
 						# Install
@@ -789,98 +796,25 @@ describe('search — projection', () => {
 			{ depth: 2 as const, id: 'setup', text: 'Setup' },
 			{ depth: 2 as const, id: 'usage', text: 'Usage' }
 		];
+		heading_lines.set(headings, [4, 8]);
 		const chunks = split_sections(source, headings);
 		expect(chunks.map((c) => c.heading?.id ?? null)).toEqual([null, 'setup', 'usage']);
 		expect(chunks[1].text).toContain('Run the installer');
 	});
 
-	it('a `##` line inside a code fence starts no section: every later section keeps its own anchor', () => {
-		const source = dedent`
-				# Emit
-
-				Lead text.
-
-				## Raw
-
-				The raw sample:
-
-				\`\`\`md title=llms.txt
-				## Getting started
-				fenced words
-				\`\`\`
-
-				~~~
-				## Tilde fenced
-				~~~
-
-				## Rss
-
-				Feed text.
-
-				## Limits
-
-				Limit text.
-			`;
-		const headings = [
-			{ depth: 2 as const, id: 'raw', text: 'Raw' },
-			{ depth: 2 as const, id: 'rss', text: 'Rss' },
-			{ depth: 2 as const, id: 'limits', text: 'Limits' }
-		];
-		const chunks = split_sections(source, headings);
-		expect(chunks.map((c) => [c.heading?.id ?? null, c.text])).toEqual([
-			[null, 'Emit Lead text.'],
-			['raw', 'The raw sample:'],
-			['rss', 'Feed text.'],
-			['limits', 'Limit text.']
-		]);
-	});
-
-	it('a heading at a depth the collector skips stays in its section: later sections keep their anchors', () => {
-		// `markdown.headings: { maxDepth: 2 }` collects only the `##` headings
-		const source = dedent`
-				Lead text.
+	it('a page whose headings carry no source lines is one section', () => {
+		const headings = [{ depth: 2 as const, id: 'setup', text: 'Setup' }];
+		const chunks = split_sections(
+			dedent`
+				Lead.
 
 				## Setup
 
-				Setup text.
-
-				### Detail
-
-				Detail text.
-
-				## Usage
-
-				Usage text.
-			`;
-		const headings = [
-			{ depth: 2 as const, id: 'setup', text: 'Setup' },
-			{ depth: 2 as const, id: 'usage', text: 'Usage' }
-		];
-		const chunks = split_sections(source, headings);
-		expect(chunks.map((c) => [c.heading?.id ?? null, c.text])).toEqual([
-			[null, 'Lead text.'],
-			['setup', 'Setup text. Detail Detail text.'],
-			['usage', 'Usage text.']
-		]);
-	});
-
-	it('a heading the collector found but the lines do not show is skipped, and the next one still pairs by its text', () => {
-		// a heading in a blockquote is collected, yet its line starts with `>`
-		const source = dedent`
-				Lead text.
-
-				> ## Quoted
-
-				## Usage
-
-				Usage text.
-			`;
-		const headings = [
-			{ depth: 2 as const, id: 'quoted', text: 'Quoted' },
-			{ depth: 2 as const, id: 'usage', text: 'Usage' }
-		];
-		const chunks = split_sections(source, headings);
-		expect(chunks.at(-1)).toEqual({ heading: headings[1], text: 'Usage text.' });
+				Run it.
+			`,
+			headings
+		);
+		expect(chunks).toEqual([{ heading: null, text: 'Lead. Setup Run it.' }]);
 	});
 
 	it('build_docs makes one document per section, with slug + anchor', async () => {

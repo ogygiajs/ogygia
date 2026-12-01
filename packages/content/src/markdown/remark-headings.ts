@@ -18,7 +18,11 @@ type MdNode = {
 	value?: string;
 	children?: MdNode[];
 	data?: { hProperties?: Record<string, string> } & Record<string, unknown>;
+	position?: { start?: { line?: number } };
 };
+
+/** Where `file.data` holds the parsed line (1-based) of each collected heading, beside them. */
+export const HEADING_LINES_DATA = 'ogygia_heading_lines';
 
 /** GitHub-ish slug: lowercase, strip punctuation, spaces → dashes. */
 export function slugify(text: string): string {
@@ -56,6 +60,7 @@ export function remarkHeadings(options: RemarkHeadingsOptions = {}) {
 
 	return (tree: MdNode, file: { data: Record<string, unknown> }): void => {
 		const headings: Heading[] = [];
+		const lines: (number | null)[] = [];
 		const seen = new Map<string, number>();
 		const stack: Frame[] = [];
 
@@ -103,6 +108,7 @@ export function remarkHeadings(options: RemarkHeadingsOptions = {}) {
 
 				if (depth >= min && depth <= max) {
 					headings.push({ depth: depth as 2 | 3 | 4, id, text });
+					lines.push(node.position?.start?.line ?? null);
 				}
 			}
 			if (Array.isArray(node.children)) node.children.forEach(walk);
@@ -112,5 +118,6 @@ export function remarkHeadings(options: RemarkHeadingsOptions = {}) {
 
 		const fm = (file.data.fm ??= {}) as Record<string, unknown>;
 		fm.headings = headings;
+		file.data[HEADING_LINES_DATA] = lines;
 	};
 }

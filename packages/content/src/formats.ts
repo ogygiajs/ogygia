@@ -3,6 +3,7 @@ import type { Heading, LinkRef } from './index.ts';
 import { region } from '@ogygia/core';
 import { prebaked_region } from '@ogygia/core/internal';
 import { OgygiaError } from './messages/runtime.ts';
+import { heading_lines } from './heading-lines.ts';
 import {
 	defineSource,
 	toRawSource,
@@ -56,6 +57,14 @@ const markdown_format: Format<unknown, MarkdownMeta> = (resolved, id) => {
 			? (mod.__ogygia_source as () => Promise<string>)
 			: undefined;
 	const baked = (mod.__ogygia_region as { html?: string } | undefined)?.html;
+	const page_headings = Array.isArray(headings) ? headings : [];
+	const lines: unknown = mod.__ogygia_heading_lines;
+	if (
+		Array.isArray(lines) &&
+		lines.length === page_headings.length &&
+		lines.every((l) => l === null || Number.isInteger(l))
+	)
+		heading_lines.set(page_headings, lines as (number | null)[]);
 	const css_id = typeof mod.__ogygia_css === 'string' ? mod.__ogygia_css : undefined;
 	return {
 		data,
@@ -69,7 +78,7 @@ const markdown_format: Format<unknown, MarkdownMeta> = (resolved, id) => {
 			: {}),
 		...(source ? { source } : {}),
 		meta: {
-			headings: Array.isArray(headings) ? headings : [],
+			headings: page_headings,
 			links: Array.isArray(links) ? links : []
 		}
 	};
