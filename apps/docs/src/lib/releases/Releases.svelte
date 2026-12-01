@@ -186,7 +186,8 @@
 <style>
 	.releases {
 		display: grid;
-		grid-template-columns: 272px minmax(0, 1fr) 232px;
+		/* the same three columns as the header above, so its rules run straight down */
+		grid-template-columns: var(--side-w) minmax(0, 1fr) var(--rail-w);
 		min-height: calc(100vh - 57px);
 	}
 	main {
@@ -207,7 +208,7 @@
 		height: calc(100vh - 57px);
 		overflow-y: auto;
 		padding: 2rem 1.125rem;
-		border-right: 1px solid var(--line);
+		border-right: 1px solid var(--rule);
 	}
 	.nav-label {
 		margin: 0 0 0.5rem;
@@ -561,7 +562,8 @@
 		align-self: start;
 		max-height: calc(100vh - 57px);
 		overflow-y: auto;
-		padding: 2rem 1.25rem 2rem 0;
+		padding: 2rem 1.25rem;
+		border-left: 1px solid var(--rule);
 	}
 	.rail .nav-label {
 		padding-inline: 0;
@@ -606,7 +608,7 @@
 
 	@media (max-width: 75rem) {
 		.releases {
-			grid-template-columns: 248px minmax(0, 1fr);
+			grid-template-columns: var(--side-w) minmax(0, 1fr);
 		}
 		.rail {
 			display: none;
