@@ -17,6 +17,7 @@
 	import '$lib/styles/shell-skin.css'; // the site's LOOK on the .ph-* hooks
 	import '$lib/styles/docs-sea.css';
 	import SiteHeader from '$lib/SiteHeader.svelte';
+	import SeaFoot from '$lib/sea/SeaFoot.svelte';
 	import * as ogygia from 'ogygia';
 	import { page } from '$app/state';
 	import { meta } from '$lib/docs.remote';
@@ -98,6 +99,7 @@
 	<div class="home-page" data-sveltekit-preload-data="hover">
 		<SiteHeader />
 		{@render children()}
+		{#if !isHome}<SeaFoot />{/if}
 	</div>
 {:else}
 	<!-- Docs: the SAME shared header on top (DocsShell's `header` snippet), so the sidebar carries only
@@ -112,6 +114,7 @@
 				<SectionSwitcher current={docSection} />
 			{/snippet}
 			{@render children()}
+			<SeaFoot />
 		</DocsShell>
 	</div>
 {/if}
