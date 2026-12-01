@@ -34,7 +34,11 @@ for (const path of [
 	'app/n',
 	'app/o',
 	'app/p',
-	'app/q'
+	'app/q',
+	'app/r',
+	'app/s',
+	'app/t',
+	'app/u'
 ])
 	wire_loaders[path] = loader(path);
 
@@ -45,6 +49,13 @@ const { class_download_failure, class_given_up, give_up_class } =
 const { runtime_session } = await import('../../src/runtime/session.ts');
 
 /** A navigation's incoming document whose page seed is `text`. */
+/** A page the router swapped in: the visit on screen from here on. */
+function on_screen() {
+	const visit = runtime_session.next_visit();
+	runtime_session.reset(visit);
+	return visit;
+}
+
 function next_document(text: string): Document {
 	const doc = document.implementation.createHTMLDocument('next');
 	const s = doc.createElement('script');
@@ -132,23 +143,62 @@ test('the context an island reads loads its classes: a provide around it and the
 	document.body.append(root, provide);
 	const island = region('');
 	provide.append(island.parentElement!);
-	await wire_classes_for(island);
+	expect(wire_classes_for(island), 'none in its own props').toBeNull();
+	await page_values_ready(island);
 	expect(loaded.sort()).toEqual(['app/d', 'app/e']);
 });
 
 test('the page seed is read again after a navigation swaps the page in', async () => {
 	seed('{}');
-	expect(wire_classes_for(region(''))).toBeNull();
+	expect(page_values_ready(region(''))).toBeNull();
 	seed('[{"x":["app/c#1"]}]');
 	document.dispatchEvent(new Event('og:after-swap'));
-	await wire_classes_for(region(''));
+	await page_values_ready(region(''));
 	expect(loaded).toEqual(['app/c']);
+});
+
+test('regions that wake while the page settles a class it holds load it once, through the page, never once each (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	let online = false;
+	const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')!;
+	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
+	try {
+		seed('[{"x":["app/s#1"]}]');
+		document.dispatchEvent(new Event('og:after-swap'));
+		fail = 'app/s';
+		const first = region('');
+		wire_classes_for(first);
+		const ready = page_values_ready(first)!;
+		await new Promise((r) => setTimeout(r, 300));
+		const tried = loaded.filter((p) => p === 'app/s').length;
+		for (let i = 0; i < 5; i++) {
+			const later = region('');
+			expect(wire_classes_for(later), 'nothing of its own to load').toBeNull();
+			void page_values_ready(later);
+		}
+		await new Promise((r) => setTimeout(r, 300));
+		expect(
+			loaded.filter((p) => p === 'app/s'),
+			'no load of their own'
+		).toHaveLength(tried);
+		fail = null;
+		online = true;
+		window.dispatchEvent(new Event('online'));
+		await ready;
+		expect(
+			loaded.filter((p) => p === 'app/s'),
+			'one more, the page’s'
+		).toHaveLength(tried + 1);
+	} finally {
+		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
 });
 
 test('a navigation’s seed settles its classes before it is read: one that fails with an answer is given up at once, said once with how it failed (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	fail = 'app/h';
-	const visit = runtime_session.next_visit();
+	const visit = on_screen();
 	const doc = next_document('[{"x":["app/h#Stamp"],"y":["app/i#Stamp"]}]');
 	await page_classes_for(doc, visit);
 	expect(loaded).toEqual(expect.arrayContaining(['app/h', 'app/i']));
@@ -161,19 +211,17 @@ test('a navigation’s seed settles its classes before it is read: one that fail
 	// (no boot here to word it: the code's link, with how it failed)
 	expect(error.message).toContain('failure=failed');
 	said.mockRestore();
-	visit.scope.close();
 });
 
 test('each class a page value holds has its own tries: two that fail are each given up and said (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	failing.add('app/l').add('app/m');
-	const visit = runtime_session.next_visit();
+	const visit = on_screen();
 	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit);
 	expect(class_given_up('app/l#A')).toBe(true);
 	expect(class_given_up('app/m#B')).toBe(true);
 	expect(said).toHaveBeenCalledTimes(2);
 	said.mockRestore();
-	visit.scope.close();
 });
 
 test('while the browser is offline a page value’s class is never given up: it waits for the network, then loads (#2289)', async () => {
@@ -235,13 +283,12 @@ test('a class the page before gave up as dropped is tried afresh by the next pag
 	failing.add('app/n');
 	const before = runtime_session.next_visit();
 	give_up_class('app/n#Stamp', 'dropped', before.scope);
-	const next = runtime_session.next_visit();
+	const next = on_screen();
 	const loads = loaded.filter((p) => p === 'app/n').length;
 	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next);
 	expect(loaded.filter((p) => p === 'app/n').length, 'loaded again').toBeGreaterThan(loads);
 	expect(said, 'said for the next page').toHaveBeenCalledTimes(1);
 	before.scope.close();
-	next.scope.close();
 	said.mockRestore();
 });
 
@@ -282,6 +329,64 @@ test('a region whose page ends while its values settle settles them again for th
 		expect(class_given_up('app/q#1'), 'the page on screen settled its own class').toBe(true);
 	} finally {
 		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
+});
+
+test('a region the navigation took off the page while its values settled settles nothing for the next page: nothing loads, nothing is said (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	let online = false;
+	const real = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')!;
+	Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => online });
+	try {
+		const provide = document.createElement('ogygia-provide');
+		const payload = document.createElement('script');
+		payload.type = 'application/json';
+		payload.setAttribute('data-ogygia-provide', '');
+		payload.textContent = '[{"v":["app/r#1"]}]';
+		provide.append(payload);
+		document.body.append(provide);
+		const island = region('');
+		provide.append(island.parentElement!);
+		fail = 'app/r';
+		const ready = page_values_ready(island)!;
+		await new Promise((r) => setTimeout(r, 200));
+		const tried = loaded.filter((p) => p === 'app/r').length;
+		provide.remove();
+		online = true;
+		runtime_session.reset(runtime_session.next_visit());
+		await ready;
+		await new Promise((r) => setTimeout(r, 300));
+		expect(
+			loaded.filter((p) => p === 'app/r'),
+			'no load for the next page'
+		).toHaveLength(tried);
+		expect(class_given_up('app/r#1')).toBe(false);
+		expect(said).not.toHaveBeenCalled();
+	} finally {
+		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
+});
+
+test('a navigation’s page gives a class up before it commits: said only once the page swaps in, never when the navigation is called off (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		failing.add('app/t').add('app/u');
+		const called_off = runtime_session.next_visit();
+		await page_classes_for(next_document('[{"x":["app/t#Stamp"]}]'), called_off);
+		expect(class_given_up('app/t#Stamp'), 'given up, so its seed reads').toBe(true);
+		called_off.scope.close();
+		document.dispatchEvent(new Event('og:after-swap'));
+		expect(said, 'a page that never showed says nothing').not.toHaveBeenCalled();
+
+		const next = runtime_session.next_visit();
+		await page_classes_for(next_document('[{"x":["app/u#Stamp"]}]'), next);
+		expect(said, 'not before its swap').not.toHaveBeenCalled();
+		runtime_session.reset(next);
+		document.dispatchEvent(new Event('og:after-swap'));
+		expect(said, 'said once it swapped in').toHaveBeenCalledTimes(1);
+	} finally {
 		said.mockRestore();
 	}
 });

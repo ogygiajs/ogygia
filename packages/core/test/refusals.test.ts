@@ -73,7 +73,7 @@ describe('refused by code', () => {
 		expect(message).toContain('the value that holds it was not read');
 		expect(message).not.toContain('region');
 		expect(message).not.toContain('import the class as a VALUE');
-		expect(message).not.toContain('read its values as missing');
+		expect(message).not.toContain('read their values as missing');
 		note_class_download('test/refusals-dropped', undefined);
 	});
 
@@ -83,15 +83,18 @@ describe('refused by code', () => {
 			false
 		);
 		const dropped = new CoreError('transportable_class_missing', {
-			tag: 'a#A',
+			tag: 'src/lib/stamp.ts',
 			failure: 'dropped'
 		}).message;
 		const failed = new CoreError('transportable_class_missing', {
-			tag: 'a#A',
+			tag: 'src/lib/stamp.ts',
 			failure: 'failed'
 		}).message;
+		expect(dropped).toContain('the transportable classes of module "src/lib/stamp.ts"');
 		expect(dropped).toContain('no response');
-		expect(dropped).toContain('read its values as missing');
+		expect(dropped).toContain('read their values as missing');
+		expect(dropped, 'the next page tries it again too').toContain('the next page that holds them');
+		expect(failed).toContain('the transportable classes of module "src/lib/stamp.ts"');
 		expect(failed).toContain('got an answer');
 		expect(failed).toContain('a module it imports that failed');
 		expect(failed).not.toContain('the server answered');

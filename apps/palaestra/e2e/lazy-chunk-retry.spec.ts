@@ -474,6 +474,11 @@ test.describe('a class in the page context or seed whose module drops is tried a
 				seen.at.at(-1)! >= 1_400 && seen.served.length === 0,
 				JSON.stringify(seen)
 			);
+			check(
+				'the page’s tries alone, not one set per island: 3 loads of 2 downloads each',
+				seen.at.length === 6,
+				JSON.stringify(seen)
+			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
 
@@ -637,6 +642,59 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check(
 			'the island whose props hold it did not hydrate',
 			!(await stamp_hydrated(page, 'props', 500))
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a navigation called off after its page gave the class up says nothing: only a page that swaps in says it', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const sheet = { held: false, release: () => {} };
+		const class_asked = { n: 0 };
+		await page.route(
+			(url) => url.pathname.endsWith('.js') || url.pathname.endsWith('.css'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				const body = await response.text();
+				if (CHUNKS['class module'].test(body)) {
+					class_asked.n++;
+					return route.continue({
+						url: new URL('/no-such-class-2289.js', route.request().url()).href
+					});
+				}
+				if (body.includes('called-off-mark') && !sheet.held) {
+					sheet.held = true;
+					await new Promise<void>((resolve) => (sheet.release = resolve));
+				}
+				return route.continue();
+			})
+		);
+		await page.goto('/lazy-retry-class-refresh', { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => Symbol.for('ogygia.nav') in globalThis);
+		type Nav = { goto(url: string): Promise<void> };
+		const nav_to = (url: string) =>
+			page.evaluate(
+				(to) =>
+					void (globalThis as unknown as Record<symbol, Nav>)
+						[Symbol.for('ogygia.nav')]!.goto(to)
+						.catch(() => {}),
+				url
+			);
+		await nav_to('/lazy-retry-class-nav/called-off');
+		await expect.poll(() => sheet.held, { timeout: 10_000 }).toBe(true);
+		check('its page asked for the class', class_asked.n > 0, JSON.stringify(class_asked));
+		await page.waitForTimeout(1_000);
+		await nav_to('/lazy-retry-class-refresh?again');
+		sheet.release();
+		await page.waitForURL(/lazy-retry-class-refresh\?again/, { timeout: 10_000 });
+		await page.waitForTimeout(1_500);
+		check(
+			'nothing said for the page that never showed',
+			(await said(logged)).length === 0,
+			logged.join('\n')
 		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
