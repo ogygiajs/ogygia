@@ -55,8 +55,30 @@
 					/></svg
 				>
 			</a>
+			<button
+				class="site-menu-btn"
+				popovertarget="site-menu"
+				aria-label="Menu"
+				aria-controls="site-menu"
+			>
+				<svg
+					width="20"
+					height="20"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.75"
+					aria-hidden="true"><path d="M3 7h18M3 12h18M3 17h18" /></svg
+				>
+			</button>
 		</div>
 	</div>
+	<nav id="site-menu" class="site-menu" popover aria-label="Site">
+		{#each links as l (l.href)}
+			<a href={l.href} aria-current={here(l.match)}>{l.name}</a>
+		{/each}
+		<a href="https://github.com/ogygiajs/ogygia" target="_blank" rel="noreferrer">GitHub</a>
+	</nav>
 </header>
 
 <style>
@@ -154,6 +176,50 @@
 	.site-gh:hover {
 		color: var(--text);
 	}
+	/* the phone menu: a native popover, so it opens with no script and closes on a tap outside */
+	.site-menu-btn {
+		display: none;
+		align-items: center;
+		justify-content: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--text);
+		cursor: pointer;
+	}
+	.site-menu {
+		position: fixed;
+		inset: 3.5rem 0 auto auto;
+		width: min(100vw, 18rem);
+		margin: 0;
+		padding: 0;
+		border: 1px solid var(--line-strong);
+		border-top: 0;
+		background: var(--bg);
+		color: var(--text);
+		box-shadow: 8px 8px 0 color-mix(in srgb, var(--accent) 35%, transparent);
+	}
+	.site-menu:popover-open {
+		display: flex;
+		flex-direction: column;
+	}
+	.site-menu a {
+		padding: 1rem 1.25rem;
+		border-bottom: 1px solid var(--line);
+		color: var(--text-dim);
+		font: 500 1.05rem/1 var(--font-body);
+		text-transform: lowercase;
+		text-decoration: none;
+	}
+	.site-menu a:last-child {
+		border-bottom: 0;
+	}
+	.site-menu a[aria-current] {
+		color: var(--text);
+		box-shadow: inset 3px 0 0 var(--accent);
+	}
 	/* a narrower window: the right block keeps its links and the theme; GitHub steps out */
 	@media (max-width: 1239px) {
 		.site-links {
@@ -178,6 +244,13 @@
 		.site-crumb,
 		.site-links {
 			display: none;
+		}
+		.site-menu-btn {
+			display: inline-flex;
+		}
+		.site-tools {
+			gap: 0.25rem;
+			padding: 0 0.75rem;
 		}
 		.site-search :global(.og-search-trigger-label),
 		.site-search :global(.og-search-kbd) {
