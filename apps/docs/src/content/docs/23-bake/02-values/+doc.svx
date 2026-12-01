@@ -19,7 +19,7 @@ export const holidays = import.meta.og.bake(async () => {
 // becomes, at build: export const holidays = (new Map([["2026-01-01","New Year's Day"], …]));
 ```
 
-## Supported values {#supported}
+## Supported values
 
 - JSON values: strings, numbers, booleans, `null`, plain objects and arrays.
 - `undefined`, `NaN`, `Infinity`, `-0` and `BigInt`.
@@ -28,11 +28,11 @@ export const holidays = import.meta.og.bake(async () => {
 - Repeated and circular references: an object that appears twice is one object in the output, and a cycle stays a cycle.
 - A getter is read once, at build, and its value is written.
 
-The result is a fresh value in every module that imports it, the same as any other constant. A frozen object comes back unfrozen.
+The result is written as a literal, so it's an ordinary value of the module, built when the module loads. A frozen object comes back unfrozen.
 
-## Errors {#errors}
+## Errors
 
-A result devalue can't write fails the build with [`macro_bake_not_serializable`](/e/macro_bake_not_serializable), naming the file, the line and the value. That's:
+A result devalue can't write fails the build with [`macro_bake_not_serializable`](/e/macro_bake_not_serializable), naming the file, the line and what kind of value it was (`Cannot stringify a function`, `Cannot stringify arbitrary non-POJOs`). It doesn't say where in the result the value sits yet ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)). That's:
 
 - a function, anywhere in the result;
 - a symbol;

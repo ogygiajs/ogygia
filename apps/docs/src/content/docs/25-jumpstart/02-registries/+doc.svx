@@ -17,17 +17,17 @@ import Quote from './blocks/Quote.svelte' with { wake: 'none' };
 export const blocks = { Hero, Gallery, Quote };
 ```
 
-## What counts {#registry}
+## What counts
 
 A registry is a script module, `.ts` or `.js` (also `.mts`, `.cts`, `.mjs`, `.cjs`), that marks region imports, as above. A `.svelte` component that marks regions is not a registry: its regions stay where the bundler puts them.
 
-## Chunk names {#names}
+## Chunk names
 
 Each registry's chunk is named `regions-` and the registry's file name without its extension, with anything but letters, digits, `_` and `-` turned into `-`: `src/lib/blocks.ts` becomes `regions-blocks`. Two registries with the same file name get `regions-blocks` and `regions-blocks-2`, in path order. No registry can take the name `server` or `shared`, whatever its file is called.
 
 The chunk holds the registry module, the components its regions render, and the modules ogygia writes for those regions.
 
-## Shared code {#shared}
+## Shared code
 
 App code that a registry's blocks import and that a page outside the registry also imports goes in a chunk called `shared`. Without it, the bundler might put that code in the registry's chunk, and the light page would load every block to get it. Code only the registry reaches is left to the bundler, which never makes a light page load it. Dependencies are never in `shared`: they're in `server`.
 
@@ -36,7 +36,7 @@ App code that a registry's blocks import and that a page outside the registry al
 export const price = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
 ```
 
-## Edge cases {#edge-cases}
+## Edge cases
 
 - **A component both a registry and a `.svelte` file mark** stays where the bundler puts it, outside the registry's chunk, since a page that never imports the registry renders it too.
 - **A component two registries mark** goes with the first registry by path.

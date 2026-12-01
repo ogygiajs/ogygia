@@ -48,7 +48,9 @@ Keep: plain facts, numbers, and every real API name exactly as it is.
    explaining. `###` for parts of a section.
    Headings get their anchor from their text (an `###`'s is scoped under its parent,
    `parent-child`, on purpose), so write `{#id}` only to keep an old anchor working after a
-   rename.
+   rename. One exception: a package overview's standard sections keep the same short ids in
+   every section (`{#install}`, `{#how}`, `{#with-others}`, `{#map}`, `{#moved}`), so links
+   between packages can name them the same way.
 5. **Edge cases and limits**: what doesn't work, what errors you'll see and what to do about them.
    Link the error page (`/e/<code>`) when a message code exists.
 6. **Related**: the frontmatter `related:` list for "keep reading".

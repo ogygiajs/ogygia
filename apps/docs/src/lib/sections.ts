@@ -57,12 +57,6 @@ export const SECTIONS: Section[] = [
 		home: '/docs/postrender/overview'
 	},
 	{
-		key: 'datashake',
-		name: 'Datashake',
-		blurb: 'Ship only the page data islands read',
-		home: '/docs/datashake/overview'
-	},
-	{
 		key: 'rewrite',
 		name: 'Rewrite',
 		blurb: 'Your own pass over the HTML, kept hydratable',
@@ -85,6 +79,12 @@ export const SECTIONS: Section[] = [
 		name: 'Federation',
 		blurb: 'Pages and widgets shared between apps',
 		home: '/docs/federation/overview'
+	},
+	{
+		key: 'datashake',
+		name: 'Datashake',
+		blurb: 'Ship only the page data islands read',
+		home: '/docs/datashake/overview'
 	},
 	{
 		key: 'bake',

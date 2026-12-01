@@ -9,7 +9,7 @@ related:
 
 A load that fetches data nobody reads costs the server its wait, and a key an island reads whole costs every visitor its bytes. The data part of a report follows each `page.data` key from the upstream call that produced it to the islands that read it, so both kinds of waste have a name and a line.
 
-The usual fix is to read keys by name in an island, so [seed shaping](/docs/data-state/page-data#seed) (`dataShake()`) can ship only those:
+The usual fix is to read keys by name in an island, so [seed shaping](/docs/datashake/reads) (`dataShake()`) can ship only those:
 
 ```svelte title=src/lib/CartBadge.svelte
 <script lang="ts">

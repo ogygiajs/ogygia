@@ -20,11 +20,11 @@ export default defineConfig({
 });
 ```
 
-## When to list a package {#when}
+## When to list a package
 
 List a package that:
 
-- **has a native addon**, a compiled `.node` file, such as sharp or a database driver;
+- **has a native addon**, a compiled `.node` file, such as sharp, `@resvg/resvg-js` (which [social cards](/docs/image/cards) use) or a database driver;
 - **reads files next to its own module**, through `new URL('./data.wasm', import.meta.url)`, `__dirname` or a path it builds from them. Bundled, its code moves into `chunks/server.js` and the file isn't there any more;
 - **must be one instance across the process**, because two copies would each keep their own state.
 
@@ -32,7 +32,7 @@ A package that reads a file beside itself usually fails as soon as the build run
 
 A package in `external` is imported from `node_modules` at run time, so the deploy needs it installed. Keep it in your app's `dependencies`.
 
-## Build line {#line}
+## Build line
 
 At the end of each server build, `jumpstart()` prints one line that names every package the server still imports from `node_modules`, and why ([`jumpstart_external`](/e/jumpstart_external)):
 
@@ -48,7 +48,7 @@ jumpstart: 2 outside the server bundle: @acme/db (jumpstart({ external })), shar
 
 Each package on that line is one the deploy needs installed. A package you didn't expect there, marked as kept out by Vite or another plugin, is worth a look: it's read from `node_modules` file by file, as without `jumpstart()`.
 
-## Errors {#errors}
+## Errors
 
 - An option other than `external` fails the build with [`jumpstart_option_unknown`](/e/jumpstart_option_unknown), so a typo is never ignored.
 - `external` that isn't a list of non-empty strings fails with [`jumpstart_external_invalid`](/e/jumpstart_external_invalid).

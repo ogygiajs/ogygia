@@ -30,7 +30,7 @@ export default defineConfig({
 
 ## Node and static hosts {#sharp}
 
-`sharp()` is the default. The app's image endpoint makes every live file, and the build every file a prerendered page names. List sharp in your app's `dependencies` for a server build ([Where sharp must be listed](/docs/image/overview#sharp)).
+`sharp()` is the default. The app's image endpoint makes every live file, and the build every file a prerendered page names. List sharp in your app's `dependencies` for a server build ([Where sharp must be listed](/docs/image/overview#sharp)). With [`jumpstart()`](/docs/jumpstart/external), also list it in `external`, and `@resvg/resvg-js` too if you draw social cards: both load native addons.
 
 It makes AVIF at effort 2 (of 0 to 9): about twice as fast as 4, for files about 0.2% larger. To spend more time on smaller files, raise it with `sharp({ effort: { avif } })`, a whole number from 0 to 9, else [`image_option_invalid`](/e/image_option_invalid). It applies to every file sharp makes: the build's, the dev server's and the endpoint's.
 

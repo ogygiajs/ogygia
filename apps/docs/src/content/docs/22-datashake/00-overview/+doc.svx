@@ -39,9 +39,9 @@ export default defineConfig({
 });
 ```
 
-## Page seed {#seed}
+## Page seed
 
-The page seed ships only when an island on the page reads `page` (through `$app/state` or `$app/stores`). With `dataShake()`, its `page.data` holds the union of the keys the page's islands read. An island pinned to no keys at all, one that reads only `page.url` or `page.params`, still gets the seed for those, with an empty `page.data`. The other fields (`url`, `params`, `route`, `status`, `form`, `error`) aren't shaken.
+The page seed ships only when an island on the page reads `page` (through `$app/state` or `$app/stores`). With `dataShake()`, its `page.data` holds the union of the keys the page's islands read. An island pinned to no keys at all, one that reads only `page.url` or `page.params`, still gets the seed for those, with an empty `page.data`. The other fields (`url`, `params`, `route`, `status`, `error`, `form` and `state`) aren't shaken.
 
 Each island is judged on everything it bundles: its component and every module it imports. One module in that closure that reads `page.data` whole is enough to ship all of it for that island. [Reads](/docs/datashake/reads) lists what the build can pin and what it can't.
 
@@ -60,19 +60,19 @@ export const load: PageServerLoad = async ({ params }) => ({
 });
 ```
 
-## Server islands {#holes}
+## Server islands
 
-A [server island](/docs/regions/server-islands) renders in a request of its own. When its component might read `page.data`, ogygia has to look its page up for it, which runs the page's loads again on that request. Without `dataShake()`, ogygia can't tell, so every server island's request looks the page up.
+A [server island](/docs/regions/server-islands) renders in a request of its own. When its component might read `page.data`, ogygia has to look its page up for it, which runs the page's server loads again on that request ([Regions outside the page](/docs/data-state/page-data#outside)). Without `dataShake()`, ogygia can't tell, so every server island's request looks the page up.
 
 With it, a server island whose code reads no `page.data` key skips the lookup. A live lake's request does the same.
 
-## Dev and build {#dev}
+## Dev and build
 
 The shaping happens in the build. On the dev server the seed ships all of `page.data`, so a key you just started reading is never missing while you work. The analysis still runs in dev for the [profiler](/docs/devtools/profiler/page-data), which shows which keys each island would ship and the line that makes one ship everything.
 
-## Postrender {#postrender}
+## Postrender
 
-[`postrender()`](/docs/postrender/overview) requires `dataShake()`. Without the shaping, every server island on a stored page would look the page up, running its loads on every fetch, which is the render the stored page was meant to save. Listing `postrender()` without `dataShake()` fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
+[`postrender()`](/docs/postrender/overview) requires `dataShake()`. Without the shaping, every server island on a stored page would look the page up, running its server loads on every fetch, which is the render the stored page was meant to save. Listing `postrender()` without `dataShake()` fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), naming the line to add.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -86,7 +86,7 @@ export default defineConfig({
 });
 ```
 
-## Security {#security}
+## Security
 
 Shaping makes the seed smaller, not private. A key an island reads is in the HTML, and so is everything when a read can't be pinned. Treat load data as visible to the browser, as on a `csr = true` page, and don't return anything from `load` you wouldn't send there. See [Page data](/docs/data-state/page-data#seed).
 

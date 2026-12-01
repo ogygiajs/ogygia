@@ -11,12 +11,12 @@ An element `render` gets with `restored: true` carries `og-h`. It sits in markup
 
 ogygia restores an element when it sits in markup Svelte owns (an island, or the whole body of a page Kit hydrates), when Svelte-owned markup or a hole sits inside it, and always in a region answer. An element with `restored: false` is yours: render it any way you like.
 
-## Render shape {#restored}
+## Render shape
 
 Render a restored element in "scoped" form, with three additions:
 
 - **`<slot>` wrappers.** Where the component would show the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it weren't there, so the page paints exactly like your scoped render.
-- **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Stylesheets](/docs/rewrite/elements#sheets)).
+- **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Stylesheets](/docs/rewrite/elements#stylesheets)).
 - **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
 
 An `og-h` element without `og-shadow` is left exactly as Svelte wrote it. Every other `og-*` mark is ogygia's: carry it along wherever you move a node, and don't put a marker of your own between an ogygia mark comment and its node.
@@ -31,7 +31,7 @@ In the example, a `my-button` comes back with its children inside a `<slot>`, it
 </my-button>
 ```
 
-## Restoration {#restore}
+## Restoration
 
 For each restored element, innermost first and in one task, ogygia:
 
@@ -44,7 +44,7 @@ This runs before anything reads the markup: inline, right after the chunk that h
 
 A tag the HTML parser would restructure where your render put it (an `<a>` inside the page's `<a>`, a `<div>` in a `<p>`) ships as a stand-in and comes back as the real element.
 
-## Browser warnings {#browser}
+## Browser warnings
 
 Three things can still go wrong in the browser. Each is said once per page and element name (or sheet key):
 

@@ -39,7 +39,7 @@ export default defineConfig({
 });
 ```
 
-## Types {#types}
+## Types
 
 `@ogygia/bake/types` declares `import.meta.og.bake` for TypeScript. Reference it next to `ogygia/types` in a `.d.ts` file under `src`, with no `import` or `export` in that file, so the declaration merges into the global one.
 
@@ -77,3 +77,10 @@ Reach for it when the value is the same for every visitor until the next deploy:
 | [Baked functions](/docs/bake/functions) | What a baked function can use, where calls work, dropped imports, and the build errors. |
 | [Serialization](/docs/bake/values)      | Which values a result can hold, and what fails the build.                               |
 | [`@ogygia/bake`](/docs/bake/api/bake)   | The generated API reference for the plugin.                                             |
+
+## Moved sections {#moved}
+
+These sections used to be on this page, when it was Macros' Build-time values page. Each now lives on Baked functions:
+
+- <a id="contract" href="/docs/bake/functions#rules">Rules</a>, in Baked functions
+- <a id="dropped-imports" href="/docs/bake/functions#dropped-imports">Dropped imports</a>, in Baked functions

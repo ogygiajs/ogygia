@@ -41,7 +41,7 @@ export default defineConfig({
 });
 ```
 
-## What gets rewritten {#rewritten}
+## What gets rewritten
 
 An import is rewritten when it names things a barrel re-exports, and the barrel is **pure**: every top-level statement is an import, a re-export, a type, or `export {}`. Each name then goes to the file that defines it, one import line per file:
 
@@ -53,7 +53,7 @@ An import is rewritten when it names things a barrel re-exports, and the barrel 
 
 Names the barrel can't place stay on it, in one import of their own, while the rest move.
 
-## What stays {#left-alone}
+## What stays
 
 These imports are never rewritten:
 
@@ -62,7 +62,7 @@ These imports are never rewritten:
 - **`import 'x'`**, which runs the module for its effects.
 - **`import type`**, which is erased anyway.
 - **Dynamic `import()`**.
-- **Dependencies** that you don't list in `packages` ([Dependencies](/docs/barrels/rules#packages)).
+- **Dependencies** that you don't list in `packages` ([packages](/docs/barrels/rules#packages)).
 
 And these names stay on their barrel: a name the barrel defines itself, a name two `export *` lines both give, and a name behind a module that can't be read (JSON, CommonJS, a `?raw` import).
 
@@ -81,7 +81,7 @@ And these names stay on their barrel: a name the barrel defines itself, a name t
 <icons.Star />
 ```
 
-## Dev and build {#when}
+## Dev and build
 
 `barrels()` runs in dev and in the build, on every file outside `node_modules` that's a script (`.js`, `.ts`, `.jsx`, `.tsx`, and their `.m`/`.c` forms), a `.svelte` component or a `.svelte.ts` module. In a component it reads the `<script>` blocks only. In dev it watches each barrel it went around, so an edit to the barrel still updates the files that imported through it.
 

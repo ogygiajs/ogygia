@@ -9,7 +9,7 @@ related:
 
 You want to know the pass did something, and where it didn't. `barrels()` says so in three places: a report at the end of each build, a line per rewrite when you ask for it, and the devtools' findings.
 
-## Report {#report}
+## Report
 
 At the end of each build leg (Kit builds the client, then the server), `barrels()` prints a report: how many files it rewrote out of how many it read, how many barrel imports and names moved, how many barrels it went around, and the time from the first transform to the last. Then the barrels it went around most, by names moved, with how many files imported through each.
 
@@ -30,7 +30,7 @@ barrels: 41 of 212 files rewritten — 96 barrel imports → leaves (143 names),
 
 When nothing needed rewriting, it says that in one line ([`barrels_report_none`](/e/barrels_report_none)). The report itself is [`barrels_report`](/e/barrels_report). Paths are relative to the workspace root.
 
-## debug {#debug}
+## debug
 
 `debug: true` prints each rewrite as it happens, in dev and in the build: the file, the names, the barrel they came through and the files they go to now ([`barrels_rewrite`](/e/barrels_rewrite)).
 
@@ -45,11 +45,11 @@ export default defineConfig({
 });
 ```
 
-## Skipped components {#skipped}
+## Skipped components
 
 A `.svelte` file the Svelte parser can't read keeps every import it has, so its island ships each barrel whole. `barrels()` warns once per file with [`barrels_component_skipped`](/e/barrels_component_skipped), naming the parser's error and where, and every report lists the skipped components. The Svelte compiler reports the syntax error itself; fix it and the imports are rewritten.
 
-## Why a barrel stayed {#why}
+## Why a barrel stayed
 
 The [devtools](/docs/devtools/overview) raise `island-barrel` when an island still imports a barrel whole. With `barrels()` listed, the finding also quotes why the pass left that barrel, and the fix for each reason:
 

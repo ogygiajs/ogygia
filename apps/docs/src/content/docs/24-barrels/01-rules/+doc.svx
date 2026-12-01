@@ -28,7 +28,7 @@ export default defineConfig({
 });
 ```
 
-## Pure barrels {#pure}
+## Pure barrels
 
 A barrel is **pure** when it contributes no code of its own. Every top-level statement is one of:
 
@@ -48,7 +48,7 @@ export * from './icon';
 export type { ButtonProps } from './types';
 ```
 
-## force {#force}
+## force
 
 `force` lists impure barrels to rewrite anyway. The names move to their files as usual, and the importer keeps a bare `import 'barrel'` so the barrel's own code still runs. Use it when that code is cheap or must run once anyway, such as a call that registers custom elements.
 
@@ -61,13 +61,13 @@ import Button from '/…/src/lib/components/Button.svelte';
 import '$lib/components';
 ```
 
-## keep {#keep}
+## keep
 
 `keep` lists modules whose imports are never rewritten, whatever else says, such as a barrel that creates a store the app depends on being imported from that one place. It wins over `force` and `packages`.
 
-## Dependencies {#packages}
+## packages
 
-Packages in `node_modules` are opt-in, through `packages`. In dev, Vite pre-bundles a package's bare imports, so a leaf import that skips the optimizer while another importer gets the pre-bundled copy loads two instances of one module. List a package when you know that's safe: an ESM component library that's excluded from `optimizeDeps`.
+Dependencies, the packages in `node_modules`, are opt-in, through `packages`. In dev, Vite pre-bundles a package's bare imports, so a leaf import that skips the optimizer while another importer gets the pre-bundled copy loads two instances of one module. List a package when you know that's safe: an ESM component library that's excluded from `optimizeDeps`.
 
 A plain string matches the specifier and every subpath (`'@acme/ui'` covers `@acme/ui/components`).
 
@@ -85,13 +85,15 @@ export default defineConfig({
 });
 ```
 
-## followPackages {#follow-packages}
+## followPackages
 
 While building a barrel's map, `export * from` can lead into a package. With `followPackages: true` (the default), `barrels()` reads through it, so a name a package re-exports is placed at its real file. With `false`, a star that reaches `node_modules` makes the barrel **opaque** for the names it can't see: those stay on the barrel import, and the rest still move.
 
-## importers {#importers}
+## importers
 
 `importers: { include, exclude }` picks the files whose imports are rewritten. By default that's every script and component outside `node_modules`. `exclude` takes files out of that set. `include`, when given, replaces it: only the files it matches are rewritten, `node_modules` included if it matches them.
+
+Use one or the other. With `include` set, `exclude` is ignored today, so leave the files you don't want out of `include` instead ([#2313](https://github.com/ogygiajs/ogygia/issues/2313)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -104,7 +106,7 @@ export default defineConfig({
 });
 ```
 
-## Matchers {#matchers}
+## Matchers
 
 `packages`, `force`, `keep`, `importers.include` and `importers.exclude` each take a list of matchers. A matcher is tested against the module's resolved file path and against the specifier as you wrote it:
 

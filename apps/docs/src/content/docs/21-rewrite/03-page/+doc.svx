@@ -20,33 +20,34 @@ export const print = rewrite({
 });
 ```
 
-## Streaming {#streaming}
+## Streaming
 
 A document a page rewrite runs on is held until its last chunk and rewritten once, so a streamed page stops streaming. If you only need to touch some elements, [`{ match, render }`](/docs/rewrite/elements) keeps the stream: it renders each chunk as it goes.
 
-## Failures {#page}
+## Failures
 
 A `page` function that throws, or that drops ogygia's `og-h` marks from an element ogygia restores, sends the HTML as ogygia rendered it and says [`rewrite_page_failed`](/e/rewrite_page_failed), once for that document or answer. In dev it throws instead, so a broken rewrite shows at once.
 
-Carry every `og-*` attribute and comment along wherever the function moves a node, the same rule [restored elements](/docs/rewrite/restored#restored) follow.
+Carry every `og-*` attribute and comment along wherever the function moves a node, the same rule [restored elements](/docs/rewrite/restored#render-shape) follow.
 
-## Plain strings {#html}
+## Plain strings
 
 A page rewrite also has `.html(str, ctx?)`, which runs the function on a plain string outside any request, with no marks: for a proxy or a script. `ctx` is optional, and each field you leave out has a default: `kind` is `'document'`, `csr` is `false`, and `event`, `url` and `signal` come from a GET for `/`.
 
 ```ts title=scripts/stamp.ts
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { rewrite } from '@ogygia/rewrite';
 
 const stamp = rewrite({
   page: (html) => html.replace('</body>', '<footer>Printed copy</footer></body>')
 });
 
-const html = await readFile('build/prerendered/pages/about.html', 'utf8');
+const html = await readFile('build/prerendered/about.html', 'utf8');
+await mkdir('print', { recursive: true });
 await writeFile('print/about.html', await stamp.+++html+++(html));
 ```
 
-## Multiple rewrites {#several}
+## Multiple rewrites
 
 List them in order, all before `ogygia.handle()`. They run in that order on one marking of the HTML: a later one sees an earlier one's output, marks intact. A rewrite listed after `ogygia.handle()` fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia).
 

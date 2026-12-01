@@ -48,7 +48,7 @@ export default defineConfig({
 });
 ```
 
-## Server handle {#handle}
+## Server handle
 
 `rewrite()` from `@ogygia/rewrite` makes a Kit handle. List it before `ogygia.handle()` in `sequence()`. ogygia reads the request's rewrites when its own handle starts, so a rewrite listed after it fails with [`rewrite_after_ogygia`](/e/rewrite_after_ogygia).
 
@@ -57,15 +57,17 @@ It takes one of two shapes:
 - **`{ match, render }`** sends the custom elements `match` picks to `render`, a batch at a time, and puts each result in the element's place. The rest of the page goes out byte for byte. See [Custom elements](/docs/rewrite/elements).
 - **`{ page }`** gets the whole document, or a whole region answer, as one string. See [Page rewrites](/docs/rewrite/page).
 
-Both run on pages and on region answers (the HTML a server island or a lake fetches), so a web component inside a hole renders too. Several rewrites run in the order you list them, on one marking of the HTML ([Multiple rewrites](/docs/rewrite/page#several)).
+Both run on pages and on region answers (the HTML a server island or a lake fetches), so a web component inside a hole renders too. Several rewrites run in the order you list them, on one marking of the HTML ([Multiple rewrites](/docs/rewrite/page#multiple-rewrites)).
+
+With [postrender](/docs/postrender/overview), list `postrender.handle()` first, then your rewrites, then `ogygia.handle()` ([Combining packages](/docs/start/packages#several-packages-in-one-app)).
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
+import { postrender } from '@ogygia/postrender';
 import { components } from '$lib/server/components';
-import { print } from '$lib/server/print';
 
-export const handle = sequence(+++components, print+++, ogygia.handle());
+export const handle = sequence(postrender.handle(), +++components+++, ogygia.handle());
 ```
 
 ## How it works {#how}
@@ -82,17 +84,8 @@ The old `ogygia.handle({ transform })` option is gone: passing it fails with [`h
 
 ## Integrations {#with-others}
 
-- **[Postrender](/docs/postrender/overview).** List `postrender.handle()` first, then your rewrites, then `ogygia.handle()`, as in the example ([Combining packages](/docs/start/packages#several-packages-in-one-app)).
+- **[Postrender](/docs/postrender/overview).** List `postrender.handle()` first, then your rewrites, then `ogygia.handle()`, as in [Server handle](#server-handle).
 - **[Web components](/docs/app/web-components).** A web component that paints before its JavaScript loads, and where one can sit inside an island ([DOM ownership](/docs/regions/dom-ownership)).
-
-```ts title=src/hooks.server.ts
-import { sequence } from '@sveltejs/kit/hooks';
-import * as ogygia from 'ogygia/server';
-import { postrender } from '@ogygia/postrender';
-import { components } from '$lib/server/components';
-
-export const handle = sequence(postrender.handle(), components, ogygia.handle());
-```
 
 ## Package contents {#map}
 
@@ -104,3 +97,18 @@ export const handle = sequence(postrender.handle(), components, ogygia.handle())
 | [Testing](/docs/rewrite/testing)                 | `.check()` in a test, and the dev check that compares every restored element.                   |
 | [`@ogygia/rewrite`](/docs/rewrite/api/rewrite)   | The generated API reference for the handle and its types.                                       |
 | [`@ogygia/rewrite/vite`](/docs/rewrite/api/vite) | The generated API reference for the plugin.                                                     |
+
+## Moved sections {#moved}
+
+These sections used to be on this page, when it was the single Server transforms page. Each now lives on its own page:
+
+- <a id="render" href="/docs/rewrite/elements#render-function">Render function</a>, in Custom elements
+- <a id="streaming" href="/docs/rewrite/elements#streaming">Streaming</a>, in Custom elements
+- <a id="failures" href="/docs/rewrite/elements#failures">Failures</a>, in Custom elements
+- <a id="sheets" href="/docs/rewrite/elements#stylesheets">Stylesheets</a>, in Custom elements
+- <a id="restored" href="/docs/rewrite/restored#render-shape">Render shape</a>, in Restored elements
+- <a id="restore" href="/docs/rewrite/restored#restoration">Restoration</a>, in Restored elements
+- <a id="several" href="/docs/rewrite/page#multiple-rewrites">Multiple rewrites</a>, in Page rewrites
+- <a id="page" href="/docs/rewrite/page">Page rewrites</a>
+- <a id="check" href="/docs/rewrite/testing#check">check()</a>, in Testing
+- <a id="dev-check" href="/docs/rewrite/testing#dev-check">Dev check</a>, in Testing

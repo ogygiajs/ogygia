@@ -41,7 +41,7 @@ export default defineConfig({
 });
 ```
 
-## Server chunks {#chunks}
+## Server chunks
 
 In the server build, and only there:
 
@@ -60,26 +60,26 @@ The rest of your app's code is split as Kit splits it, per route.
   entries/pages/…             each route, as Kit builds it
 ```
 
-## What doesn't change {#unchanged}
+## What doesn't change
 
 - **The client build.** Islands, the runtime and every browser file are built as before.
 - **Dev.** The dev server is untouched.
 - **Your pages.** Every page, and every hole it asks for, is served byte for byte as without `jumpstart()`. ogygia's own tests build each page both ways and compare them.
 
-## Adapters {#adapters}
+## Adapters
 
 `adapter-node` and `adapter-vercel` keep the chunks as built. An adapter that bundles the server again with its own tool may merge or split them its own way, and the deploy then has whatever shape that tool gives it.
 
 Packages in `external` stay imports, so the deploy needs them installed where the server runs. With `adapter-node`, that's the `node_modules` beside the build: keep them in your `dependencies`.
 
-## Measuring {#measuring}
+## Measuring
 
 What matters is the time from process start to the first response on a cold instance. Build with and without `jumpstart()`, start each build in a fresh process, and time the first request to a heavy page and to a light one. The file count is a quick proxy: `find build/server -name '*.js' | wc -l` before and after.
 
 ## Integrations {#with-others}
 
 - **[Content blocks](/docs/content/blocks).** A block registry is the case `jumpstart()` was made for: a CMS page loads its blocks' chunk, and every other page skips it.
-- **[Image](/docs/image/deploy).** sharp has a native addon, so list it in `external` when your server makes images.
+- **[Image](/docs/image/deploy).** sharp and `@resvg/resvg-js` load native addons, so list `sharp` in `external` when your server makes images, and `@resvg/resvg-js` too if it draws [social cards](/docs/image/cards).
 
 ## Package contents {#map}
 

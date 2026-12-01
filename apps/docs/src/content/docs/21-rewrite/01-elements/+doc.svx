@@ -35,7 +35,7 @@ import { components } from '$lib/server/components';
 export const handle = sequence(+++components+++, ogygia.handle());
 ```
 
-## Matching {#match}
+## Matching
 
 `match` picks the elements:
 
@@ -57,7 +57,7 @@ export const components = rewrite({
 });
 ```
 
-## Render function {#render}
+## Render function
 
 `render(elements, ctx)` is called once per chunk of a streamed page with every match in that chunk, and once per region answer. It may be async.
 
@@ -84,7 +84,7 @@ export const components = rewrite({
 });
 ```
 
-## Stylesheets {#sheets}
+## Stylesheets
 
 A result's `sheets` is a list of `{ key, css, scope }`:
 
@@ -112,11 +112,11 @@ export const components = rewrite({
 });
 ```
 
-## Streaming {#streaming}
+## Streaming
 
-A streamed page goes out chunk by chunk, and each chunk's matches are rendered in one call and sent with that chunk. An element that starts in one chunk and ends in a later one (an `{#await}` inside it) goes out as ogygia rendered it and renders in the browser. Dev says [`rewrite_element_split`](/e/rewrite_element_split), once per response. Keep streamed blocks out of matched elements, or put the element inside the streamed block.
+A streamed page goes out chunk by chunk, and each chunk's matches are rendered in one call and sent with that chunk. An element that starts in one chunk and ends in a later one (an `{#await}` inside it) goes out as ogygia rendered it and renders in the browser. Dev says [`rewrite_element_split`](/e/rewrite_element_split), once per response and element name. Keep streamed blocks out of matched elements, or put the element inside the streamed block.
 
-## Failures {#failures}
+## Failures
 
 A failed render never breaks the page:
 
