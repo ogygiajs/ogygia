@@ -227,19 +227,17 @@ const hydrate_core = plainFlights({
 });
 
 function absorb_page_facts_now(): void {
-	if (runtime_session.visit.facts.length && loaded_core)
+	const visit = runtime_session.visit;
+	if (visit.facts.length && loaded_core)
 		// oxlint-disable-next-line ogygia/no-silent-failures -- devalue's download failed: the facts stay queued, and the next wake's load absorbs them (and says a failure)
 		void (
 			HAS & F_WIRE_CLASSES
-				? Promise.all([
-						load_devalue(),
-						wire_classes.page_classes_for(document, runtime_session.visit, 'facts')
-					])
+				? Promise.all([load_devalue(), wire_classes.page_classes_for(document, visit, 'facts')])
 				: load_devalue()
 		).then(
 			() => {
 				loaded_core?.seed_page_once();
-				if (HAS & F_WIRE_CLASSES) wire_classes.page_applied(runtime_session.visit);
+				if (HAS & F_WIRE_CLASSES) wire_classes.page_applied(visit);
 			},
 			() => {}
 		);

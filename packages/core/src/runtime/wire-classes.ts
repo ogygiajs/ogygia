@@ -193,17 +193,24 @@ const VERDICT_FAILURE: Readonly<Record<DownloadVerdict, ClassFailure>> = {
 	unknown: 'unknown'
 };
 
+const given_up_for = (path: string, holder: Holder): boolean =>
+	class_given_up(path, holder.life) || class_given_up(path, holder.visit.scope);
+
+const settled_now = (path: string, holder: Holder): boolean =>
+	class_download_failure(path) === undefined || given_up_for(path, holder);
+
 async function attempt(m: PageClass, path: string, holder: Holder, tries: number): Promise<void> {
 	m.go('loading', { tries });
 	const visit = m.visit();
 	$await(visit.task(() => load(path)));
 	const failure = class_download_failure(path);
-	if (failure === undefined || class_given_up(path, holder.life)) {
+	if (failure === undefined || given_up_for(path, holder)) {
 		m.go('settled');
 		return;
 	}
 	const after = $await(visit.task(() => download_next(failure, tries + 1, region_fetch)));
-	if (after.next === GIVE_UP) {
+	if (settled_now(path, holder)) m.go('settled');
+	else if (after.next === GIVE_UP) {
 		const tab = after.verdict === 'answered' && holder.key === holder.visit;
 		give_up_class(path, VERDICT_FAILURE[after.verdict], tab ? null : holder.life);
 		m.go('settled');
@@ -221,7 +228,7 @@ async function attempt(m: PageClass, path: string, holder: Holder, tries: number
 function settle(path: string, holder: Holder): Promise<unknown> {
 	const m: PageClass = fsm.createRun(page_class_definition);
 	holder.life.defer(() => m.stop());
-	if (class_given_up(path, holder.life)) m.go('settled');
+	if (given_up_for(path, holder)) m.go('settled');
 	// oxlint-disable-next-line ogygia/no-silent-failures -- an attempt never rejects: it moves its machine, which its waiters read
 	else void attempt(m, path, holder, 0);
 	return m.wait('settled');
