@@ -140,10 +140,12 @@
 	.site-search > :global(*) {
 		width: min(100%, 420px);
 	}
+	/* links on the left; the theme and GitHub buttons sit together at the right end */
 	.site-links {
 		display: flex;
 		align-items: center;
 		gap: 1.25rem;
+		margin-right: auto;
 	}
 	.site-links a {
 		color: var(--text-dim);
@@ -168,7 +170,6 @@
 	}
 	.site-tools {
 		gap: 0.9rem;
-		justify-content: space-between;
 		padding-right: 1.25rem;
 	}
 	.site-gh {
