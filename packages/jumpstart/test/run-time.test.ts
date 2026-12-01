@@ -376,7 +376,25 @@ describe('when a module runs, with jumpstart and without', () => {
 		expect(on).toEqual(off);
 	});
 
-	it('the one difference: a dependency that awaits at its top level holds back the dependencies a page lists after it, which without jumpstart run while it waits', async () => {
+	it('a difference: a page runs its own module and a dependency in the order it lists them, in source order, where without jumpstart the dependency, imported from node_modules, runs first', async () => {
+		const [off, on] = await twin(
+			{
+				files: {
+					'src/index.js': `import 'kit';\n${log('index')}`,
+					'src/p.js': `import './own.js'; import 'dep';\n${log('p')}`,
+					'src/own.js': log('own'),
+					'node_modules/kit/index.js': log('kit'),
+					'node_modules/dep/index.js': log('dep')
+				},
+				inputs: { index: 'src/index.js', p: 'src/p.js' }
+			},
+			['index.js', 'p.js']
+		);
+		expect(off).toEqual(['index.js: kit, index', 'p.js: dep, own, p']);
+		expect(on).toEqual(['index.js: kit, index', 'p.js: own, dep, p']);
+	});
+
+	it('a difference: a dependency that awaits at its top level holds back the dependencies a page lists after it, which without jumpstart run while it waits', async () => {
 		const [off, on] = await twin(
 			{
 				files: {
