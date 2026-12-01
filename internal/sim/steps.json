@@ -195,6 +195,48 @@
 	],
 	"covered": [
 		{
+			"step": "page class: idle -> loading",
+			"reason": "new with the page's settle of a page value's class (#2289): the sim's apps hold no transportable class in a page seed or context yet; a real test settles one",
+			"test": "packages/core/test/browser/wire-classes.test.ts",
+			"name": "a class the page before gave up as dropped is tried afresh by the next page, at once, and said for it (#2289)"
+		},
+		{
+			"step": "page class: idle -> settled",
+			"reason": "a class the tab gave up settles with no load (#2289); the sim holds no page-value class",
+			"test": "packages/core/test/browser/wire-classes.test.ts",
+			"name": "a class given up for the tab is said once by each page that reads it, on A then on D, and D downloads nothing (#2289)"
+		},
+		{
+			"step": "page class: loading -> settled",
+			"reason": "a class whose download got an answer is given up at once (#2289); the sim holds no page-value class",
+			"test": "packages/core/test/browser/wire-classes.test.ts",
+			"name": "a navigation’s seed settles its classes before it is read: one that fails with an answer is given up at once, said once with how it failed (#2289)"
+		},
+		{
+			"step": "page class: loading -> retrying",
+			"reason": "a class whose download got no response online is tried again on the backoff (#2289); the sim holds no page-value class, and only a real browser's dropped download gives that verdict",
+			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
+			"name": "in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class"
+		},
+		{
+			"step": "page class: retrying -> loading",
+			"reason": "the backoff ran out and the class loads again (#2289); the sim holds no page-value class",
+			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
+			"name": "in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class"
+		},
+		{
+			"step": "page class: loading -> offline",
+			"reason": "a class that failed while the browser is offline waits for the network (#2289); the sim holds no page-value class",
+			"test": "packages/core/test/browser/wire-classes.test.ts",
+			"name": "while the browser is offline a page value’s class is never given up: it waits for the network, then loads (#2289)"
+		},
+		{
+			"step": "page class: offline -> loading",
+			"reason": "the browser is back online and the class loads again (#2289); the sim holds no page-value class",
+			"test": "packages/core/test/browser/wire-classes.test.ts",
+			"name": "while the browser is offline a page value’s class is never given up: it waits for the network, then loads (#2289)"
+		},
+		{
 			"step": "wake: waking -> retrying",
 			"reason": "new with the island code retry (#2271): it needs island code to fail with no response while online, and the sim's network model breaks a download only while offline; the next sweep's --write moves it to reached if the fake browser takes it",
 			"test": "packages/core/test/browser/island-code-online-retry.test.ts",

@@ -72,6 +72,26 @@ stateDiagram-v2
   fails at once: no retry heals it. "Its code" is every chunk the wake needs: a transportable class
   module's failure reaches the wake as its decode's `transportable_class_missing`, which carries
   the failed download as its `cause` (`failed_download`), and follows the same rule (#2280).
+  A class in a page value (the page seed, a provided context) is the page's, not the region's
+  (#2289): every region reads the page values, so none fails for one. After its load slot, the
+  wake (and a live region's first tick) waits for the page to settle those classes
+  (`wire-classes.ts` `page_values_ready`). The page tries each class once for all its regions, as
+  a `page class` machine (`loading`, `retrying`, `offline`, `settled`) on the page visit's scope,
+  so a region that leaves does not stop it. Its next step is the wake's own rule
+  (`network.ts` `download_next`, on `region_fetch`): only a download that dropped is tried on the
+  backoff, and waits for `online` while offline; one that got an answer, or whose loader cannot
+  tell (`unknown`: no file to ask again), is given up at once. The wake follows the same rule for
+  its code. Once given up (`give_up_class`) the values read as missing, and each page that reads it
+  says it once. A dropped or unknown class is given up for that page only; one whose download got
+  an answer, for the tab. A settle checks its holder's and its page's give-ups before its first load
+  (a soft refresh downloads nothing its page gave up), gives up nothing when another load mended
+  the module while it waited for its verdict, and the page and a soft refresh never download one
+  class at once. A region whose own props hold a page class
+  loads it only through the page, so once the page gave it up, the region fails at once
+  (`given_up_failure`), with no tries of its own; a props class already given up is not loaded. A
+  navigation or `invalidateAll` settles the next seed's classes the same way before reading it
+  (`page_classes_for`), on its own holder, so its give-ups stay its own until it commits (a
+  called-off one leaves none). Page facts settle the page's own seed classes before they seed it.
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is.
 

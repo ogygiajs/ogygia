@@ -16,7 +16,8 @@ import {
 	L_FRAMES_SUBSCRIBE,
 	L_FRAMES_TICKET,
 	L_HOOKS,
-	L_MORPH
+	L_MORPH,
+	L_PAGE_VALUES_READY
 } from './boot-link-index.ts';
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import {
@@ -263,6 +264,7 @@ async function live_hydrate(
 		} finally {
 			release();
 		}
+		$await(turn.wait(boot_link()[L_PAGE_VALUES_READY]?.(el)));
 		if (!ours()) return;
 		link.use_code_sheets(el, mod);
 		// (Kit cannot start: the region keeps its swapped HTML, and the wait said why)
