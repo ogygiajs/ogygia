@@ -537,8 +537,12 @@
 		font: 400 0.75rem/1.6 var(--font-mono);
 		color: var(--text-faint);
 	}
-	.bumped span {
-		margin-right: 0.5rem;
+	.bumped {
+		overflow-wrap: anywhere;
+	}
+	/* the label on its own line; the package names follow as a plain comma list */
+	.bumped > span:first-child {
+		display: block;
 		font-family: var(--font-body);
 		font-size: 0.8125rem;
 	}

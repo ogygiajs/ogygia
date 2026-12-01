@@ -10,12 +10,13 @@
 	import { Search as SearchBox } from '@ogygia/content' with { wake: 'idle' };
 	import { ThemeToggle as Theme } from '@ogygia/content' with { wake: 'load' };
 
-	let { section = null, inShell = false }: { section?: string | null; inShell?: boolean } =
-		$props();
+	// the active link in the nav says which part of the site you're in; no separate crumb
+	let { inShell = false }: { inShell?: boolean } = $props();
 
 	const links = [
 		{ href: '/docs/start/overview', name: 'Docs', match: '/docs' },
 		{ href: '/releases', name: 'Releases', match: '/releases' },
+		{ href: '/tests', name: 'Tests', match: '/tests' },
 		{ href: '/playground/getting-started/installation', name: 'Playground', match: '/playground' }
 	];
 	const here = (match: string) =>
@@ -29,9 +30,6 @@
 				<Logo size={22} decorative />
 				<span class="site-brand-word">ogygia</span>
 			</a>
-			{#if section}
-				<span class="site-crumb">{section}</span>
-			{/if}
 		</div>
 		<div class="site-cell site-search">
 			<SearchBox base="/docs" placeholder="Search docs" />
@@ -125,14 +123,6 @@
 		font: 650 1.4rem/1 var(--font-body);
 		font-stretch: 78%;
 		letter-spacing: -0.035em;
-	}
-	.site-crumb {
-		padding-left: 0.85rem;
-		border-left: 1px solid var(--line);
-		font: 0.6875rem/1 var(--font-mono);
-		letter-spacing: 0.02em;
-		text-transform: lowercase;
-		color: var(--text-faint);
 	}
 	.site-search {
 		justify-content: center;
@@ -245,7 +235,6 @@
 	/* a phone: the name and the theme. Search and the menu live in the bottom bar on docs pages,
 	   and in the header's own search on the homepage */
 	@media (max-width: 720px) {
-		.site-crumb,
 		.site-links {
 			display: none;
 		}

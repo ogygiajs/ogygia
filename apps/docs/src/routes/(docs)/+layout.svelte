@@ -36,7 +36,6 @@
 	// The test report: wide tables, so the homepage's full-width frame rather than the docs sidebar.
 	const isTests = /^\/tests(\/|$)/.test(page.url.pathname);
 	// Breadcrumb after the wordmark: `ogygia │ Docs` / `ogygia │ Tests`; nothing on the homepage.
-	const section = isHome ? null : isTests ? 'Tests' : isReleases ? 'Releases' : 'Docs';
 
 	// The leak-free shell bundle (nav + switcher) — docs pages only. Skipped on the homepage (no
 	// sidebar) and bare canvases, which also saves the nav-tree fetch there. csr=false → every nav is
@@ -97,7 +96,7 @@
 	     content, no docs sidebar. The header is FIXED, so the content clears its height. -->
 
 	<div class="home-page" data-sveltekit-preload-data="hover">
-		<SiteHeader {section} />
+		<SiteHeader />
 		{@render children()}
 	</div>
 {:else}
@@ -106,7 +105,7 @@
 	<div data-sveltekit-preload-data="hover">
 		<DocsShell meta={shellMeta!} base="/docs" home="/" title="ogygia" tools={null}>
 			{#snippet header()}
-				<SiteHeader section="Docs" inShell />
+				<SiteHeader inShell />
 			{/snippet}
 			<!-- The section switcher heads the sidebar (desktop) and the bottom bar's nav sheet (phone). -->
 			{#snippet side()}
