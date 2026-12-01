@@ -83,8 +83,10 @@ stateDiagram-v2
   tell (`unknown`: no file to ask again), is given up at once. The wake follows the same rule for
   its code. Once given up (`give_up_class`) the values read as missing, and each page that reads it
   says it once. A dropped or unknown class is given up for that page only; one whose download got
-  an answer, for the tab. A settle checks its holder's give-up before its first load, and the page
-  and a soft refresh never download one class at once. A region whose own props hold a page class
+  an answer, for the tab. A settle checks its holder's and its page's give-ups before its first load
+  (a soft refresh downloads nothing its page gave up), gives up nothing when another load mended
+  the module while it waited for its verdict, and the page and a soft refresh never download one
+  class at once. A region whose own props hold a page class
   loads it only through the page, so once the page gave it up, the region fails at once
   (`given_up_failure`), with no tries of its own; a props class already given up is not loaded. A
   navigation or `invalidateAll` settles the next seed's classes the same way before reading it
