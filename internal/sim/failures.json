@@ -885,6 +885,18 @@
 			"name": "a root that cannot adopt its sheet leaves the others in the answer theirs"
 		},
 		{
+			"site": "packages/rewrite/src/restore.ts > restore_roots > declarative > catch:0",
+			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30): browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
+			"test": "packages/rewrite/test/check-jsdom.test.ts",
+			"name": "check() of a region restores its host under jsdom"
+		},
+		{
+			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > take > catch:0",
+			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30), seen by a replace-handoff root's observer: browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
+			"test": "packages/rewrite/test/check-jsdom.test.ts",
+			"name": "a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer"
+		},
+		{
 			"site": "packages/core/src/runtime/entry-locations.ts > run > fetch:0",
 			"reason": "the build map's read failing on the network: only an identity-only load reads it, and the sim's faults touch that document; proved: a failed read kept (keep: () => Infinity) turns the test red",
 			"test": "packages/core/test/browser/entry-location-map-unread.test.ts",
@@ -6021,6 +6033,12 @@
 			"why": "the import of vite runs only inside the ogygia Vite plugin (vite/index.ts hands each component to preprocess_component_for_css), and vite is a required peer of @ogygia/compiler: a process running the plugin has vite to import.",
 			"by": "packages/compiler/package.json",
 			"name": "\"vite\": \"catalog:peers\""
+		},
+		{
+			"site": "packages/compiler/src/vite/core-halves.ts > CoreHalves > read > parse:0",
+			"why": "it parses core's own package.json, the file core's contract module already parsed while it loaded (OGYGIA_VERSION), and the compiler imports that module before any plugin is made: a package.json that does not parse fails that import first, so this parse never sees one.",
+			"by": "packages/core/src/contract/core-files.ts",
+			"name": "OGYGIA_VERSION"
 		},
 		{
 			"site": "packages/compiler/src/vite/index.ts > ogygia > generateBundle > import:0",

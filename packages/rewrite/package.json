@@ -75,6 +75,7 @@
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"happy-dom": "catalog:sim",
+		"jsdom": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
 		"svelte": "catalog:",

@@ -626,7 +626,11 @@ export function restore_roots(
 		return is(value) ? (value as never) : (g[name] = make());
 	};
 	const declarative = (served: HTMLElement): HTMLElement | null => {
-		if (served.matches(':defined')) return null;
+		// @why jsdom 27 to 30 throw matching `:defined` in a document with no window, where a parsed custom element is undefined (test: test/check-jsdom.test.ts › check() of a region restores its host under jsdom)
+		try {
+			if (served.matches(':defined')) return null;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- an engine that cannot tell: the host is in a windowless document, where it never upgraded
+		} catch {}
 		const inert = data(
 			'__og_inert',
 			(v) => (v as Node | null)?.nodeType === 9,
@@ -661,7 +665,13 @@ export function restore_roots(
 		const root = rec.root;
 		const sent = new Set<Node>(Array.from(root.childNodes));
 		const take = (records: MutationRecord[]) => {
-			if (!root.host.matches(':defined')) return;
+			// @why jsdom 27 to 30 throw matching `:defined` in a document with no window, where a parsed custom element is undefined (test: test/check-jsdom.test.ts › check() of a region restores its host under jsdom)
+			try {
+				if (!root.host.matches(':defined')) return;
+				// oxlint-disable-next-line ogygia/no-silent-failures -- an engine that cannot tell: the host is in a windowless document, where it never upgraded, so nothing it adds is its own
+			} catch {
+				return;
+			}
 			for (const r of records)
 				for (const n of Array.from(r.addedNodes))
 					if (!sent.has(n)) {
