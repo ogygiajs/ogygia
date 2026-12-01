@@ -3353,8 +3353,8 @@
 			"reason": "browser only, dev and e2e builds: takes the first document's head once (DOM nodes, not cloneable) and installs the rule; proven in packages/core/test/browser/spa-head-deny.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/rules.ts > watch_head > map:0~7d8330",
-			"reason": "browser only, dev and e2e builds: one head node's outerHTML (a DOM node, not cloneable), constant work; proven in packages/core/test/browser/spa-head-deny.test.ts"
+			"id": "packages/core/src/runtime/rules.ts > candidate_key",
+			"reason": "browser only, dev and e2e builds: one head node's src or outerHTML (a DOM node, not cloneable), constant work; proven in packages/core/test/browser/spa-head-deny.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > watch_head > __og_head_deny",

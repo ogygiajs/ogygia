@@ -453,12 +453,9 @@ function programs_shipped(): string | null {
 
 type HeadDeny = Parameters<NonNullable<PageGlobals['__og_head_deny']>>[0];
 
-/** The first document's own candidates (its server sent them, as `outerHTML`): never counted.
+/** The first document's own candidates (its server sent them, by `candidate_key`): never counted.
  *  Null: not watched yet. */
 let first_head: ReadonlySet<string> | null = null;
-/** The first document's own candidate nodes: never counted, whatever is written on them since (the
- *  runtime script takes each answer's mark). */
-let first_nodes: ReadonlySet<Element> = new Set();
 /** The router's deny (./head-deny.ts), handed in as its lazy chunk loads (a lazy chunk never
  *  imports a boot module: test/runtime-boot-svelte-free.test.ts). Null: no navigation can have
  *  adopted anything yet. */
@@ -467,12 +464,17 @@ let head_deny: HeadDeny | null = null;
 const head_candidates = (): Element[] =>
 	Array.from(document.head.querySelectorAll(`base, meta[http-equiv], script[${OGYGIA_RUNTIME}]`));
 
+/** A candidate as the first document had it: its runtime script by its address (it takes each
+ *  answer's mark since), any other by its `outerHTML`. */
+function candidate_key(node: Element): string {
+	return node.tagName === 'SCRIPT' ? `script ${node.getAttribute('src')}` : node.outerHTML;
+}
+
 function head_not_adopted(): string | null {
 	if (head_deny === null || first_head === null) return null;
 	for (const node of head_candidates()) {
-		const html = node.outerHTML;
-		if (head_deny(node) && !first_nodes.has(node) && !first_head.has(html))
-			return `${html.slice(0, 160)} came into the head after the first document`;
+		if (head_deny(node) && !first_head.has(candidate_key(node)))
+			return `${node.outerHTML.slice(0, 160)} came into the head after the first document`;
 	}
 	return null;
 }
@@ -481,8 +483,7 @@ function head_not_adopted(): string | null {
  *  denies (`__og_head_deny`, called by ./router-nav.ts with ./head-deny.ts's). */
 export function watch_head(): void {
 	if (first_head === null) runtime_rules.add('rule_head_adopted', head_not_adopted);
-	first_head = new Set(head_candidates().map((n) => n.outerHTML));
-	first_nodes = new Set(head_candidates());
+	first_head = new Set(head_candidates().map(candidate_key));
 	(globalThis as PageGlobals).__og_head_deny = (deny) => (head_deny = deny);
 }
 
