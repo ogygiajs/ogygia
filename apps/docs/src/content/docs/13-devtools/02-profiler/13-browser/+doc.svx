@@ -13,7 +13,7 @@ Nothing to set up: log in at `/__profiler` (on the dev server there's no login),
 
 ## Visit reporting {#visit-reporting}
 
-The profiler puts a small reporting script into documents served to its own logged-in user, and only to them: the site-wide `og_profiler_beacon` cookie, signed for your session, is what tells the server you're that user. Visitors never get the script and pay nothing. The documents that carry it are marked `private, no-store`, so no shared cache keeps them, and they carry `Document-Policy: js-profiling` so Chromium lets the page sample its own CPU.
+The profiler puts a small reporting script into documents served to its own logged-in user, and only to them: the site-wide `og_profiler_beacon` cookie, signed for your session, is what tells the server you're that user. Visitors never get the script and pay nothing. The documents that carry it are marked `private, no-store`, so no shared cache keeps them, and, with `clientCpu` on (the default), they carry `Document-Policy: js-profiling` so Chromium lets the page sample its own CPU.
 
 The script is inline in the document's head and needs nothing else, so every page gets a browser side, including one that never boots ogygia's runtime (a Kit-hydrated `csr = true` page, or one with no island). On a page with islands, the plugin's browser half adds each island's wake and hydration from the runtime's own hooks.
 

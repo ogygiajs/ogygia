@@ -1,26 +1,67 @@
 ---
 title: Production
-summary: Running the profiler on a real deploy, behind a secret, a login and your own access control. Serverless hosts, the source maps the build keeps for the profiler, and every message it prints are here too.
+summary: Whether the profiler should ship in a build, and how to run it in one when it does, behind a secret, a login and your own access control. Serverless hosts, source maps and every message it prints are here too.
 related:
   - devtools/profiler/configuration
   - devtools/profiler/storage
   - devtools/profiler/scripts
 ---
 
-A production build runs the same profiler as the dev server, behind a lock. Until you give it a secret of 16 bytes or more, nobody can log in or record. With one, its pages ask for a login, and scripts send the secret in a header.
+A build with the plugin listed runs the same profiler as the dev server, behind a lock. Until you give it a secret of 16 bytes or more, nobody can log in or record. With one, its pages ask for a login, and scripts send the secret in a header.
+
+## Recommended setup {#recommended}
+
+The lock has known holes today ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)), so the recommended default is to leave devtools out of production builds entirely, and to profile a build made for staging or preview instead:
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    ogygia(),
+    +++...(mode !== 'production' ? [devtools({ profiler: true })] : [])+++,
+    sveltekit()
+  ]
+}));
+```
+
+`vite build` builds in `production` mode, so that deploy has no profiler and no dock at all. `vite build --mode staging` builds the same app with them, for a deploy only your team can open.
+
+## Builds that keep it {#advanced}
+
+Keeping the profiler in a production build is the advanced option: it lets you profile the real deploy, on its real hardware and data. If you choose it:
+
+- Set a [secret](#secret) of 16 bytes or more, and keep it out of URLs and logs.
+- Put your own access control in front of the profiler: a VPN, an IP allow-list, or your host's password protection.
+- Don't record on a deploy the public can reach, and leave `serverTiming` off there, until #2307 is fixed ([Public deploys](#public-deploys)).
+- Keep the dock out with `dock: mode !== 'production'`, so visitors' pages carry no launcher.
+
+```ts title=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { ogygia } from 'ogygia/vite';
+import { devtools } from '@ogygia/devtools/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig(({ mode }) => ({
+  plugins: [ogygia(), devtools({ +++dock: mode !== 'production'+++, profiler: true }), sveltekit()]
+}));
+```
 
 ```bash
 OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32)
 ```
 
-The request log runs either way, invisibly, so the dashboard has history the moment you log in.
+The request log runs whether anyone logs in or not, invisibly, so the dashboard has history the moment you do.
 
 ## Secret
 
-The secret is read from `OGYGIA_PROFILER_SECRET` when the server starts, or from the `secret` option. It must be at least 16 bytes. What `/__profiler` answers depends on the secret:
+The secret comes from the `secret` option, or from `OGYGIA_PROFILER_SECRET`, read when the profiler loads on the server's first request (with `onDemand`, the first request to `/__profiler`). It must be at least 16 bytes. What `/__profiler` answers depends on the secret:
 
 - **No secret**: a plain-text 404, "ogygia profiler is installed but disabled". (Its text says `ogygia({ profiler: { secret } })`; the option is `devtools({ profiler: { secret } })`, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
-- **A secret under 16 bytes**: the server prints [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) when it starts, nobody can log in, send `x-profiler-key` or profile with `x-profile`, and `/__profiler` is passed on to your app, which usually answers its own 404 page ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Check the server's log when the profiler seems missing.
+- **A secret under 16 bytes**: the server prints [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) when the profiler loads, nobody can log in, send `x-profiler-key` or profile with `x-profile`, and `/__profiler` is passed on to your app, which usually answers its own 404 page ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). When the profiler seems missing, send the server one request and then check its log.
 - **16 bytes or more**: the login page.
 
 Prefer the environment variable. A `secret` written in `vite.config.ts` is baked into the server build, which is what you want only on a host whose running function sees no environment variables ([Serverless hosts](#serverless-and-edge)).
@@ -34,7 +75,7 @@ Open `/__profiler` and log in with the secret. The profiler sets a session cooki
 - **Sessions** are a random id the server signs (HMAC-SHA256 under a key derived from the secret). A session lasts 12 hours. The cookie, `og_profiler`, is `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, and scoped to the profiler's path.
 - **Logout** (`POST /__profiler/logout`) ends the session on the instance that answers it. Another instance accepts it until it expires. Changing the secret ends every session everywhere.
 - **Don't put the secret in a URL**, where a log, a cache or a shared link could keep it. There's no `?key=` parameter: a browser uses the cookie, and a script uses the [`x-profiler-key` header](/docs/devtools/profiler/scripts#auth). A `?key=` is ignored, and the redirect to the login copies it into the login page's `next=` address, so it ends up in logs anyway.
-- **Wrong keys lock the address out.** Wrong keys through the login form, `x-profiler-key` and `x-profile` share one budget per client address: after ten in 15 minutes, every key from that address is refused, the right one included, until the window passes. The login form then answers `429` with `retry-after: 900`; a request with `x-profiler-key` is redirected to the login (a `303`) as if it had no key; and an `x-profile` request is answered without a profile. Every check runs in constant time.
+- **Wrong keys lock the address out.** Wrong keys through the login form, `x-profiler-key` and `x-profile` share one budget per client address: after ten in 15 minutes, every key from that address is refused, the right one included, until the window passes. The login form then answers `429` with `retry-after: 900`; a request with `x-profiler-key` is redirected to the login (a `303`) as if it had no key; and an `x-profile` request is answered without a profile. A browser that's already logged in isn't affected: its session cookie is checked before any key. Every check runs in constant time.
 - **The budget is per client address**, as Kit's `getClientAddress()` reports it. Behind a proxy or a CDN, tell your adapter where the real address is (adapter-node's `ADDRESS_HEADER` and `XFF_DEPTH`). Otherwise every request carries the proxy's address, and on a platform with no client address at all every caller shares one budget, so ten wrong keys from anyone lock you out too ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)).
 - **A second cookie, `og_profiler_beacon`,** is site-wide and carries no secret. It tells the server to put the visit-reporting script into your documents, so the [browser metrics](/docs/devtools/profiler/browser) of a report fills in while you use the site. It's signed for your session and ends with it.
 
@@ -46,16 +87,19 @@ The bare report page (`/__profiler/report/<id>`) is reachable without a login, s
 
 Two known problems ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)) make the profiler unsafe to record with on a deploy anyone can reach:
 
-- **Nested traces leak upstream URLs.** With `serverTiming` on, any request that sends an `x-og-trace` header, with no login, gets back a summary of the request's outbound calls, full URLs and query strings included. In a build that happens for every request made while a recording runs. Checked on a production build: during a page profile, an anonymous request got `https://…/hell/api/reviews?ms=60` back.
-- **Anyone can lock you out.** Ten wrong `x-profile` headers, which need no login, use up the budget for an address for 15 minutes, and behind an unconfigured proxy that budget is everyone's.
+- **Nested traces leak upstream URLs.** With `serverTiming` on, any request that sends an `x-og-trace` header, with no login, gets back a summary of the request's outbound calls, full URLs and query strings included: `https://api.example.com/reviews?token=…`. On the dev server that's every request. In a build it's every request made while a page profile runs, and a request profiled with `x-profile`.
+- **Anyone can lock out your scripts and new logins.** Ten wrong `x-profile` headers, which need no login, use up the budget for an address for 15 minutes, and behind an unconfigured proxy that budget is everyone's. A browser that's already logged in keeps working, so stay logged in in one browser while you work.
 
 Until #2307 is fixed:
 
 - Keep the profiler behind your own access control on a public deploy: a VPN, an IP allow-list, or your host's password protection in front of the whole preview.
 - Don't record (page profiles, the trap, sampling, windows) on a deploy the public can reach, and leave `serverTiming` off there. Profile a staging or preview deploy that only your team can open.
 - Give your adapter the real client address, as above.
+- Give a [site sink](/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances) its own `key`: without one, the profiler's secret goes to the sink's host as a bearer token on every post ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 24).
 
-The always-on request log and an idle profiler expose nothing: without the secret, every profiler route stays closed.
+The always-on request log and an idle profiler expose nothing: without the secret, every profiler route stays closed. Or leave the profiler out of the build, the [recommended default](#recommended).
+
+The dev server has no lock at all: anyone who can reach it can use the profiler, read your source lines through it, and record. Don't expose `vite dev --host` on a network you don't trust.
 
 ## Serverless hosts {#serverless-and-edge}
 
@@ -69,7 +113,7 @@ Three things make a serverless host work:
 
 A page profile fits inside the host's request limit ([Limits](/docs/devtools/profiler/recording#limits)), and the trap and sampling don't run there.
 
-**Build-time secrets.** Some hosts (Amplify, Lambda behind a build step) hand console variables to the build only, and the running function doesn't see them. Pass the secret through the config there, and keep the option unconditional:
+**Build-time secrets.** Some hosts (Amplify, Lambda behind a build step) hand console variables to the build only, and the running function doesn't see them. For a build that keeps the profiler on such a host (a staging deploy, or the [advanced option](#advanced)), pass the secret through the config, and keep the `profiler` option itself unconditional:
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -86,7 +130,7 @@ export default defineConfig({
 });
 ```
 
-A guard like `profiler: env.SECRET && { secret }` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (often an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404, and the build prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty), so the two cases are easy to tell apart. A secret that's set but under 16 bytes falls through to your routing too ([Secret](#secret)); the server's log then has `devtools_profiler_secret_short`.
+A guard like `profiler: env.SECRET && { secret }` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (often an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404, and the build prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty), so the two cases are easy to tell apart. A secret under 16 bytes behaves like the guard ([Secret](#secret)).
 
 ## Source maps {#sharper-names-with-source-maps}
 
@@ -112,7 +156,7 @@ Everything the profiler prints is a message code, with a page under `/e/<code>`:
 
 | Code                                                                                              | When                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short)                             | The server started with a secret under 16 bytes. Its pages stay closed.                                                                                                                                                                                                                                                                          |
+| [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short)                             | The profiler loaded with a secret under 16 bytes. Its pages stay closed.                                                                                                                                                                                                                                                                         |
 | [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty)                             | The build has a `secret` option that is empty, because the variable it reads wasn't set where the build ran.                                                                                                                                                                                                                                     |
 | [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected)                     | A browser's session cookie wasn't accepted, or it looped back right after logging in.                                                                                                                                                                                                                                                            |
 | [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed)                             | The profiler couldn't load on the first request (a dev server mid-edit, a broken install). Requests are answered without it, and the next one tries again. A runtime without `node:inspector` gets `devtools_profiler_runtime_unsupported` instead, whatever this message's text says ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)). |

@@ -39,7 +39,7 @@ Outside a recording each of these is one `if` and then your function: nothing is
 | `bytes` | A size, shown and fitted the same way.                                                                        |
 | `key`   | What the call was for, shown on the span.                                                                     |
 
-For a stream or an event you can't wrap in a function, open one by hand. `span.start(name, attrs?)` returns a handle with `set(key, value)`, `end(attrs?)` and `fail(error?)`; ending twice does nothing.
+For a stream or an event you can't wrap in a function, open one by hand. `span.start(name, attrs?)` returns a handle with `set(key, value)`, `end(attrs?)` and `fail(error)`; ending twice does nothing.
 
 ```ts title=src/lib/server/feed.ts
 import { span } from '@ogygia/devtools/profiler';
@@ -99,7 +99,9 @@ The `attrs` function gets the result and then the call's arguments, so a span ca
 
 ## tag {#tags}
 
-`tag(key, value)` stamps the current request's log entry. Values are strings, numbers or booleans, cut to 64 characters, and a request keeps at most 16 keys. The request rows in a report show the tags, and the dashboard's slowest-routes table splits by any tag (`/__profiler?by=tenant`), which answers "slow for everyone, or for tenant X?".
+`tag(key, value)` stamps the request it runs in, while a recording runs: a page profile's renders, or a request profiled with `x-profile`. Outside a recording it does nothing, like `span()`, so live traffic carries no tags. Values are strings, numbers or booleans, cut to 64 characters, and a request keeps at most 16 keys.
+
+The report's request rows show the tags, and `?by=<key>` on the dashboard splits the slowest routes by a tag among the requests that carry one. Since ordinary requests carry none, that split can't yet tell you "slow for everyone, or for tenant X?" across real traffic ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 21).
 
 ## performance.measure {#user-timings}
 

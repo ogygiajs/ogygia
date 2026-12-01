@@ -64,29 +64,29 @@ Sections the recording had nothing for are `null` or empty. A window's stop adds
 
 Every route sits under the profiler's `path` (`/__profiler` by default) and, except where noted, needs the login or `x-profiler-key` in a build. A route that changes state takes `POST` only, and a `GET` to it answers `405`.
 
-| Route                            | Method    | What it does                                                                                                               |
-| -------------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/`                              | GET       | The [dashboard](/docs/devtools/profiler/overview#dashboard). `?by=<tag>` splits the slowest routes by a tag.               |
-| `/run?p=&runs=&format=&against=` | GET       | The progress page that runs a page profile and opens its report.                                                           |
-| `/page?p=…`                      | POST      | A [page profile](/docs/devtools/profiler/recording#page-parameters).                                                       |
-| `/window/start`, `/window/stop`  | POST      | A [recording window](/docs/devtools/profiler/recording#windows).                                                           |
-| `/replay/<id>`                   | POST      | [Profile a caught request again](/docs/devtools/profiler/recording#replay-a-caught-request).                               |
-| `/reset`                         | POST      | Free a wedged recording.                                                                                                   |
-| `/status.json`                   | GET       | `{ recording, inflight, rss_mb, reports }`.                                                                                |
-| `/reports.json`                  | GET       | The reports the [store](/docs/devtools/profiler/storage) holds: `[{ id, label, page, created }]`. Empty with no store.     |
-| `/report/<id>`                   | GET       | The report page. Open without a login, for [share links](/docs/devtools/profiler/storage#share-links); its data needs one. |
-| `/report/<id>.json`              | GET, POST | The JSON report. A `POST` carries the report in its body, so any instance can answer.                                      |
-| `/report/<id>.dump`              | GET, POST | The plain dump.                                                                                                            |
-| `/report/<id>.html`              | GET, POST | The [standalone HTML](/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html) (a build only).        |
-| `/report/<id>.ogp`               | POST      | The encrypted `.ogp`, built from the report the request carries.                                                           |
-| `/report/<id>/raw`               | GET       | The raw `.cpuprofile`, from the instance that recorded it.                                                                 |
-| `/compare/<a>/<b>`               | GET       | [Two reports side by side](/docs/devtools/profiler/compare#compare-two-reports-and-history).                               |
-| `/site?from=<url>`               | GET       | The [site view](/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake).                      |
-| `/view`                          | GET, POST | [Import an `.ogp`](/docs/devtools/profiler/storage#import). The `POST` takes the file's bytes and an `x-ogp-key` header.   |
-| `/login`                         | GET, POST | The login page and form. Always reachable.                                                                                 |
-| `/logout`                        | POST      | End the session. Always reachable.                                                                                         |
-| `/amondin`                       | POST      | Where your browser posts its visits ([Browser metrics](/docs/devtools/profiler/browser)).                                  |
-| `/source?p=&l=&to=`              | GET       | A few lines of a source file, for an opened row. Dev only, and only files inside the project.                              |
+| Route                            | Method    | What it does                                                                                                                                                       |
+| -------------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/`                              | GET       | The [dashboard](/docs/devtools/profiler/overview#dashboard). `?by=<tag>` splits the slowest routes by a tag (only requests made while a recording ran carry tags). |
+| `/run?p=&runs=&format=&against=` | GET       | The progress page that runs a page profile and opens its report.                                                                                                   |
+| `/page?p=…`                      | POST      | A [page profile](/docs/devtools/profiler/recording#page-parameters).                                                                                               |
+| `/window/start`, `/window/stop`  | POST      | A [recording window](/docs/devtools/profiler/recording#windows).                                                                                                   |
+| `/replay/<id>`                   | POST      | [Profile a caught request again](/docs/devtools/profiler/recording#replay-a-caught-request).                                                                       |
+| `/reset`                         | POST      | Free a wedged recording.                                                                                                                                           |
+| `/status.json`                   | GET       | `{ recording, inflight, rss_mb, reports }`.                                                                                                                        |
+| `/reports.json`                  | GET       | The reports the [store](/docs/devtools/profiler/storage) holds, newest 20: `[{ id, label, page, created }]`. Empty with no store.                                  |
+| `/report/<id>`                   | GET       | The report page. Open without a login, for [share links](/docs/devtools/profiler/storage#share-links); its data needs one.                                         |
+| `/report/<id>.json`              | GET, POST | The JSON report. A `POST` carries the report in its body, so any instance can answer.                                                                              |
+| `/report/<id>.dump`              | GET, POST | The plain dump.                                                                                                                                                    |
+| `/report/<id>.html`              | GET, POST | The [standalone HTML](/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html) (a build only).                                                |
+| `/report/<id>.ogp`               | POST      | The encrypted `.ogp`, built from the report the request carries.                                                                                                   |
+| `/report/<id>/raw`               | GET       | The raw `.cpuprofile`, from the instance that recorded it.                                                                                                         |
+| `/compare/<a>/<b>`               | GET       | [Two reports side by side](/docs/devtools/profiler/compare#compare-two-reports-and-history).                                                                       |
+| `/site?from=<url>`               | GET       | The [site view](/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake).                                                              |
+| `/view`                          | GET, POST | [Import an `.ogp`](/docs/devtools/profiler/storage#import). The `POST` takes the file's bytes and an `x-ogp-key` header.                                           |
+| `/login`                         | GET, POST | The login page and form. Always reachable.                                                                                                                         |
+| `/logout`                        | POST      | End the session. Always reachable.                                                                                                                                 |
+| `/amondin`                       | POST      | Where your browser posts its visits ([Browser metrics](/docs/devtools/profiler/browser)).                                                                          |
+| `/source?p=&l=&to=`              | GET       | A few lines of a source file, for an opened row. Dev only, and only files inside the project.                                                                      |
 
 A `POST` with a report in its body (`.json`, `.dump`, `.html`, `.ogp`) takes either the report's `.ogp` bytes (`content-type: application/octet-stream`, which only this server's secret opens) or its dump as gzipped JSON (`x-og-encoding: gzip`), up to 32 MB.
 
@@ -167,7 +167,7 @@ The budget is a JSON file. Every key is optional, and `pages` overrides any of t
 | `render_pct`                         | `8`        | The median render grew by more than this percent…                                                                                                                                         |
 | `render_floor_ms`                    | `5`        | …and by more than this many ms, so a 2 ms page can't fail on 1 ms of noise.                                                                                                               |
 | `render_max_ms`                      | none       | The median render is over this, ms.                                                                                                                                                       |
-| `busy_pct`                           | `15`       | CPU busy grew by more than this percent.                                                                                                                                                  |
+| `busy_pct`                           | `15`       | CPU busy grew by more than this percent, and by more than `render_floor_ms`.                                                                                                              |
 | `component_pct`                      | `25`       | One component's self time grew by more than this percent (and at least 2 ms).                                                                                                             |
 | `seed_kb`, `seed_max_kb`             | `20`, none | The seed grew by more than this many KB, or is over the cap.                                                                                                                              |
 | `props_kb`                           | `30`       | Island props grew by more than this many KB.                                                                                                                                              |

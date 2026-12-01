@@ -60,7 +60,7 @@ The benchmark lives in its own repository, [ogygiajs/bench](https://github.com/o
 The numbers above are for a test app. Yours depend on your islands, your data and your server. Four tools measure them, and all of them read the same events the runtime and the server emit, so they agree with each other.
 
 - **The dock** ([`@ogygia/devtools`](/docs/devtools/dock/overview)): open any `csr = false` page in dev and click **og devtools** (or press **Alt+O**). Lens outlines every region with its kind and wake. The Bytes tab weighs each island's code, the Timeline shows when it woke, and the Page tab shows the vitals, a waterfall of island wakes and hole answers, what held the first paint, and findings that name the islands at fault.
-- **The SSR profiler** ([`/__profiler`](/docs/devtools/profiler/overview)): profile a route by URL to see where its server render spent its time, by component, function, network call and allocation. Profile a production build: dev numbers are mostly Vite.
+- **The SSR profiler** ([`/__profiler`](/docs/devtools/profiler/overview)): profile a route by URL to see where its server render spent its time, by component, function, network call and allocation. Compare numbers on a build (one made in a non-production mode, such as `vite build --mode staging`): the dev server finds the same lines, but its timings include Vite's work.
 - **Tests** ([`@ogygia/testing`](/docs/testing/overview)): the same measurements as Playwright checks, so a slow page fails CI instead of being found by hand a few releases later.
 - **The command line** ([`ogygia perf` and `ogygia bisect`](/docs/cli/commands#perf)): render pages under the profiler against a budget in CI, and find the commit that made a page slower.
 

@@ -17,9 +17,13 @@ import { ogygia } from 'ogygia/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
-  plugins: [ogygia(), devtools({ +++profiler: true+++ }), sveltekit()]
-});
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    ogygia(),
+    ...(mode !== 'production' ? [devtools({ +++profiler: true+++ })] : []),
+    sveltekit()
+  ]
+}));
 ```
 
 ## How it works {#how-it-works}
@@ -43,7 +47,7 @@ The profiler ships in `@ogygia/devtools`:
 pnpm add @ogygia/devtools
 ```
 
-You turn it on in `vite.config.ts` and nowhere else. List `devtools()` after `ogygia()` and before `sveltekit()`, as above. `ogygia.handle()` mounts the profiler for you, so there's no hook to add and no route files to write: `src/hooks.server.ts` stays a plain `sequence(...)`.
+You turn it on in `vite.config.ts` and nowhere else. List `devtools()` after `ogygia()` and before `sveltekit()`, as above. The `mode` check is the recommended default: devtools are on in dev and in builds for other modes (`vite build --mode staging`), and left out of production builds entirely. Keeping the profiler in a production build is an advanced option with caveats; [Production](/docs/devtools/profiler/production) explains both. `ogygia.handle()` mounts the profiler for you, so there's no hook to add and no route files to write: `src/hooks.server.ts` stays a plain `sequence(...)`.
 
 `devtools({ profiler: true })` also turns on the [dock](/docs/devtools/dock/overview). For the profiler alone, turn the dock off. To change a setting, pass an object in place of `true`. [Configuration](/docs/devtools/profiler/configuration) lists every option.
 
@@ -53,13 +57,15 @@ import { ogygia } from 'ogygia/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     ogygia(),
-    devtools({ +++dock: false+++, profiler: { maxReports: 12 } }),
+    ...(mode !== 'production'
+      ? [devtools({ +++dock: false+++, profiler: { maxReports: 12 } })]
+      : []),
     sveltekit()
   ]
-});
+}));
 ```
 
 The profiler's own code loads on the first request through a dynamic import, so the plugin costs nothing at boot. If it can't load (a dev server in the middle of an edit, or a broken install), every request is still answered and the server prints [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed) once. The next request tries again.
@@ -68,16 +74,16 @@ The profiler's own code loads on the first request through a dynamic import, so 
 
 Where the profiler runs decides how open it is and how exact its numbers are:
 
-| Where                         | Access                                                                                                                                                                                                                                                                                                                   | Numbers                                                                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `vite dev`                    | Open at `/__profiler`, no login. The `x-profile` header profiles a request whatever its value.                                                                                                                                                                                                                           | Include Vite's module loading and transforms (the `dev-mode` note says so). The page's files aren't weighed. Good for finding the lines. |
-| `vite build` + `vite preview` | Production rules: nobody can log in or record until you set a secret of 16 bytes or more, then `/__profiler` asks for a [login](/docs/devtools/profiler/production#in-production). With no secret it answers a plain 404; a shorter one falls through to your app ([Secret](/docs/devtools/profiler/production#secret)). | Real: the code your visitors run, its JS weighed, its source maps read.                                                                  |
-| A deployed build              | The same login.                                                                                                                                                                                                                                                                                                          | Real, on the host's own hardware. [Production](/docs/devtools/profiler/production) covers serverless hosts.                              |
+| Where                                        | Access                                                                                                                                                                                                                                                                                                              | Numbers                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `vite dev`                                   | Open at `/__profiler`, no login, to anyone who can reach the dev server. The `x-profile` header profiles a request whatever its value. Don't expose `vite dev --host` on a network you don't trust.                                                                                                                 | Include Vite's module loading and transforms (the `dev-mode` note says so). The page's files aren't weighed. Good for finding the lines. |
+| `vite build --mode staging` + `vite preview` | Build rules: nobody can log in or record until you set a secret of 16 bytes or more, then `/__profiler` asks for a [login](/docs/devtools/profiler/production#in-production). With no secret it answers a plain 404; a shorter one falls through to your app ([Secret](/docs/devtools/profiler/production#secret)). | Real: the code your visitors run, its JS weighed, its source maps read.                                                                  |
+| A deployed build                             | The same login, on a staging or preview deploy only your team can open. A production build has no profiler with the recommended setup ([Production](/docs/devtools/profiler/production)).                                                                                                                           | Real, on the host's own hardware. [Production](/docs/devtools/profiler/production) covers serverless hosts.                              |
 
-To profile a build on your own machine, build it and start the preview with a secret. Then open `http://localhost:4173/__profiler` and log in with the same string:
+To profile a build on your own machine, build it in a mode other than `production`, so the plugin is listed, and start the preview with a secret. Then open `http://localhost:4173/__profiler` and log in with the same string:
 
 ```bash
-pnpm vite build
+pnpm vite build --mode staging
 OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32) pnpm vite preview
 ```
 
@@ -108,7 +114,7 @@ A few things exist only in dev: an opened row shows your source lines with the h
 - **Fix once, faster on every page**: [slow lines that several pages share](/docs/devtools/profiler/compare#fix-once-faster-on-every-page).
 - **Reports**: the reports this instance holds, each with its biggest fix, plus the ones a [store](/docs/devtools/profiler/storage) or this browser kept.
 - **Holes on this server**: every [deferred hole](/docs/regions/server-islands) the server answered, with its cache and render-slot figures.
-- **Slowest routes**: p50 and p95 per route from the always-on request log. Split it by any [`tag()`](/docs/devtools/profiler/spans#tags) with `?by=<key>`.
+- **Slowest routes**: p50 and p95 per route from the always-on request log. `?by=<key>` splits it by a [`tag()`](/docs/devtools/profiler/spans#tags), though only requests made while a recording ran carry tags.
 - **Recent requests**: the request log itself, the last 500 by default.
 
 The sidebar adds **Whole site** (the [site view](/docs/devtools/profiler/compare#the-whole-site-the-request-cloud-and-the-layer-cake)) and **Import .ogp**. **Reset** frees a wedged recording.
@@ -121,7 +127,7 @@ On a runtime that lacks one of those (an edge runtime such as Cloudflare Workers
 
 On a serverless Node host (AWS Lambda, Amplify, Vercel, Netlify) recording works, but the instance is short-lived. Take the report with you as a file, or give every instance a shared store. [Serverless hosts](/docs/devtools/profiler/production#serverless-and-edge) covers both.
 
-It's built to stay in a production build: every route stays closed until you set a secret and log in, the secret is compared in constant time, and the CPU is sampled only while a recording runs. [Overhead](/docs/devtools/profiler/configuration#cost-and-safety) has the numbers. Until [#2307](https://github.com/ogygiajs/ogygia/issues/2307) is fixed, don't record on a deploy the public can reach; [Public deploys](/docs/devtools/profiler/production#public-deploys) says why and what to do.
+In any build, every route stays closed until you set a secret and log in, and the CPU is sampled only while a recording runs ([Overhead](/docs/devtools/profiler/configuration#cost-and-safety)). Even so, leave devtools out of production builds until [#2307](https://github.com/ogygiajs/ogygia/issues/2307) is fixed. [Production](/docs/devtools/profiler/production) explains the recommended setup and the advanced option of keeping the profiler in.
 
 ## Next steps {#what-you-get}
 

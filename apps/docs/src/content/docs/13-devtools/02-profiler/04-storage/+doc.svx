@@ -181,7 +181,7 @@ export default defineConfig({
     ogygia(),
     devtools({
       profiler: {
-        +++sink: { url: 'https://example.com/profiler-rows', every: 10_000 }+++
+        +++sink: { url: 'https://example.com/profiler-rows', key: process.env.PROFILER_SINK_KEY, every: 10_000 }+++
       }
     }),
     sveltekit()
@@ -189,7 +189,7 @@ export default defineConfig({
 });
 ```
 
-Each instance posts NDJSON (`content-type: application/x-ndjson`): one small row per request (path, route, ms, CPU, waiting and status), one summary per sampling window (its hot functions), and a caught request with its dump. `key` goes as a bearer token in `authorization` and defaults to the profiler's secret. A long-lived host posts every `every` ms (10 seconds by default, 1 second at least); a serverless one posts after each request. Up to 512 KB waits in memory between posts, oldest request rows dropped first.
+Each instance posts NDJSON (`content-type: application/x-ndjson`): one small row per request (path, route, ms, CPU, waiting and status), one summary per sampling window (its hot functions), and a caught request with its dump. `key` goes as a bearer token in `authorization`. Without one it defaults to the profiler's secret, which then travels in every post to whoever runs the sink and their request logs, and that secret opens every profiler route. Always give the sink its own `key` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 24). A long-lived host posts every `every` ms (10 seconds by default, 1 second at least); a serverless one posts after each request. Up to 512 KB waits in memory between posts, oldest request rows dropped first.
 
 Posts go one at a time, in order, each with an `idempotency-key` header so the sink can drop a copy it already stored. A failed post is tried four times over about 30 seconds; after that its rows are dropped and the server prints [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered). The site page shows the sink's last answer.
 

@@ -39,16 +39,16 @@ Install `@ogygia/devtools`, then list `devtools()` after `ogygia()` and before `
 pnpm add @ogygia/devtools
 ```
 
-Because the plugin list is ordinary code, you decide where the devtools are on. The usual choice is everywhere except production builds: the dev server, plus any preview or QA build that runs in another mode (`vite build --mode staging`). A build that does list the plugin shows nothing to visitors until a browser turns the devtools on. [Builds](/docs/devtools/dock/overview#build) covers that.
+Because the plugin list is ordinary code, you decide where the devtools are on. The recommended default is everywhere except production builds: the dev server, plus any preview or QA build that runs in another mode (`vite build --mode staging`). A build that does list the plugin shows nothing to visitors until a browser turns the devtools on. [Builds](/docs/devtools/dock/overview#build) covers that. Keeping the profiler in a production build is an advanced option with known caveats; [Production](/docs/devtools/profiler/production) explains it.
 
 ## Options {#options}
 
 `devtools()` takes two options:
 
-| Option     | Default | What it does                                                                                                                                                                                                                                                                     |
-| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                                                    |
-| `profiler` | off     | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Configuration](/docs/devtools/profiler/configuration#options)). In a production build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
+| Option     | Default | What it does                                                                                                                                                                                                                                                          |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dock`     | `true`  | The dock, and the runtime events it reads. On the dev server its launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.                                                                                         |
+| `profiler` | off     | The SSR profiler. Pass `true`, or an object of its options (`{ secret, path, sampleInterval, … }`, listed under [Configuration](/docs/devtools/profiler/configuration#options)). In a build, its pages stay closed until you set a secret (`OGYGIA_PROFILER_SECRET`). |
 
 So `devtools()` is the dock alone, `devtools({ profiler: true })` is both, and `devtools({ dock: false, profiler: true })` is the profiler without the dock. With the dock off, pages still carry the small script that sends the profiler what the browser measured, so the profiler's reports keep their browser side.
 
@@ -69,13 +69,13 @@ The devtools are compiled in only where the plugin is listed. Where it isn't, th
 
 Where it is listed, what a page carries depends on where it runs:
 
-| Where                                   | The dock                                                                                                               | The profiler                                                                        |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `vite dev`                              | Always on. The launcher shows on every page, and the dock's code loads once the page is idle.                          | Open at `/__profiler`, with no login.                                               |
-| A build, for a visitor                  | Nothing to see. No launcher, no measuring, no server events in the HTML. The runtime still keeps its events in memory. | `/__profiler` answers 404 with no secret set, and asks for a login with one.        |
-| A build, in a browser that turned it on | The launcher shows. The dock's code loads when you open it. Pages are measured from the start.                         | The same login. The dock's Profiler and Record tabs reach it once you've logged in. |
+| Where                                   | The dock                                                                                                               | The profiler                                                                                                                               |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `vite dev`                              | Always on. The launcher shows on every page, and the dock's code loads once the page is idle.                          | Open at `/__profiler`, with no login, to anyone who can reach the dev server. Don't expose `vite dev --host` on a network you don't trust. |
+| A build, for a visitor                  | Nothing to see. No launcher, no measuring, no server events in the HTML. The runtime still keeps its events in memory. | No secret: `/__profiler` answers a plain 404. A secret under 16 bytes: the path is passed on to your app. 16 bytes or more: the login.     |
+| A build, in a browser that turned it on | The launcher shows. The dock's code loads when you open it. Pages are measured from the start.                         | The same login. The dock's Profiler and Record tabs reach it once you've logged in.                                                        |
 
-A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. [Profiler: login](/docs/devtools/profiler/production#in-production) explains the profiler's login.
+A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. Its advice, listing the plugin only when `mode !== 'production'`, is the recommended default; if you keep the profiler in on purpose, keep only the dock out with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). [Profiler: login](/docs/devtools/profiler/production#in-production) explains the profiler's login.
 
 ## First look {#first-look}
 
