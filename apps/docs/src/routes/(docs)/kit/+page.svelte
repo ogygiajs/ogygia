@@ -11,7 +11,7 @@
 	description="A Kit-hydrated route that keeps the client build available — islands still work as normal components."
 />
 
-<main class="shell" style="padding-top: 2.5rem; padding-bottom: 4rem;">
+<div class="shell" style="padding-top: 2.5rem; padding-bottom: 4rem;">
 	<p class="eyebrow">Kit coexistence</p>
 	<h1 style="font-size: clamp(2rem, 4vw, 3rem);">csr = true route</h1>
 	<p>
@@ -24,4 +24,4 @@
 	<div style="margin-top: 2rem; max-width: 280px;">
 		<Counter start={42} label="Kit-page counter" />
 	</div>
-</main>
+</div>

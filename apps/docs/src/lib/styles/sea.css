@@ -71,6 +71,21 @@
 .sea-home a:not(.btn) {
 	color: var(--g-ink);
 }
+/* a link inside a line of text is green ink on green-grey ink: the underline tells them apart */
+.sea-home p > a:not(.btn) {
+	text-decoration: underline;
+	text-decoration-thickness: from-font;
+	text-underline-offset: 0.14em;
+}
+
+.sea-home .vh {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
 
 /* the small mono lines: the label at the top of a block */
 .sea-home .label {

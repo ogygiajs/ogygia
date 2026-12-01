@@ -65,13 +65,13 @@
 	--ink: #0c110e;
 	--ink-2: #44504a;
 	--ink-3: #56615a;
-	--g: #0f7a4f;
+	--g: #0e734a;
 	--g-ink: #0a5c3b;
 	--g-soft: #d6ebdf;
 	--on-g: #f3f4ef;
 	--rule: #0c110e;
 	--hair: rgb(12 17 14 / 0.12);
-	--warn: #9a6b1c;
+	--warn: #895f19;
 }
 
 @media (prefers-color-scheme: light) {
@@ -84,13 +84,13 @@
 		--ink: #0c110e;
 		--ink-2: #44504a;
 		--ink-3: #56615a;
-		--g: #0f7a4f;
+		--g: #0e734a;
 		--g-ink: #0a5c3b;
 		--g-soft: #d6ebdf;
 		--on-g: #f3f4ef;
 		--rule: #0c110e;
 		--hair: rgb(12 17 14 / 0.12);
-		--warn: #9a6b1c;
+		--warn: #895f19;
 	}
 }
 

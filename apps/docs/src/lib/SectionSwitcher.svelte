@@ -31,12 +31,9 @@
 {/snippet}
 
 <DropdownMenu.Root>
-	<DropdownMenu.Trigger
-		class="sec-sw-trigger"
-		aria-label="Docs section: {here.name}. Switch section"
-	>
+	<DropdownMenu.Trigger class="sec-sw-trigger">
 		<span class="sec-sw-text">
-			<span class="sec-sw-name">{here.name}</span>
+			<span class="sec-sw-name"><span class="sec-sw-vh">Docs section: </span>{here.name}</span>
 			<span class="sec-sw-blurb">{here.blurb}</span>
 		</span>
 		<svg
@@ -107,6 +104,14 @@
 	.sec-sw-name {
 		font: 600 0.875rem/1.2 var(--font-body);
 		letter-spacing: -0.014em;
+	}
+	.sec-sw-vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.sec-sw-blurb {
 		overflow: hidden;

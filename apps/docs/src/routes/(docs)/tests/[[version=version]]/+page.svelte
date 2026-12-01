@@ -96,7 +96,8 @@
 	</ul>
 
 	<h2 id="engines">By browser engine</h2>
-	<div class="table-wrap">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div class="table-wrap" role="region" aria-labelledby="engines" tabindex="0">
 		<table>
 			<caption>Browser and end-to-end tests, run once in each engine.</caption>
 			<thead>
@@ -141,7 +142,8 @@
 	</ul>
 
 	<h2 id="packages">By package</h2>
-	<div class="table-wrap">
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<div class="table-wrap" role="region" aria-labelledby="packages" tabindex="0">
 		<table>
 			<caption>Pick a package to see each of its tests and its result in each engine.</caption>
 			<thead>

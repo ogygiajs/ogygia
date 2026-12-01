@@ -233,6 +233,10 @@
 		.site-nav-inner {
 			grid-template-columns: auto minmax(0, 1fr) auto;
 		}
+		/* the right block sizes to its content here, and a size container has no content size */
+		.site-tools {
+			container-type: normal;
+		}
 		.site-cell {
 			padding: 0 1rem;
 		}
@@ -269,7 +273,15 @@
 			gap: 0.25rem;
 			padding: 0 0.75rem;
 		}
-		.site-search :global(.og-search-trigger-label),
+		/* the label stays the link's name for a screen reader, out of sight */
+		.site-search :global(.og-search-trigger-label) {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
 		.site-search :global(.og-search-kbd) {
 			display: none;
 		}

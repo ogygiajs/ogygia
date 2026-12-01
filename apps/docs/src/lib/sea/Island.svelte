@@ -45,8 +45,7 @@
 				srcset="{url(`island-${look}-1440`)} 1440w, {url(`island-${look}-2880`)} 2880w"
 				sizes="(max-width: 760px) 1000px, 100vw"
 				alt=""
-				loading="lazy"
-				decoding="async"
+				fetchpriority="high"
 			/>
 			<div class="crown">
 				{#each palm.fronds as f, i (i)}

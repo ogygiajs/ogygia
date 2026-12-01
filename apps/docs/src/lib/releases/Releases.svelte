@@ -507,6 +507,9 @@
 	}
 	.text :global(a) {
 		color: var(--accent);
+		text-decoration: underline;
+		text-decoration-thickness: from-font;
+		text-underline-offset: 0.14em;
 	}
 	.credits {
 		display: flex;

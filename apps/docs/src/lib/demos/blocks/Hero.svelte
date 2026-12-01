@@ -3,7 +3,7 @@
 </script>
 
 <div class="blk blk-hero">
-	<h4>{title}</h4>
+	<h2>{title}</h2>
 	{#if tagline}<p>{tagline}</p>{/if}
 </div>
 
@@ -13,7 +13,7 @@
 		border: 1px solid var(--g);
 		background: var(--g-soft);
 	}
-	.blk-hero h4 {
+	.blk-hero h2 {
 		margin: 0 0 0.25rem;
 		font: 650 1.35rem/1.1 var(--font-body);
 		font-stretch: 82%;

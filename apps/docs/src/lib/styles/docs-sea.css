@@ -99,7 +99,7 @@
 	color: var(--ink-3);
 }
 .og-shell .og-title {
-	margin: 3rem 0 0;
+	margin: 1.5rem 0 0;
 	font: 650 clamp(56px, 6.4vw, 104px) / 0.86 var(--font-body);
 	font-stretch: 78%;
 	letter-spacing: -0.055em;
@@ -562,7 +562,7 @@
 		padding: 1rem 1rem 3rem;
 	}
 	.og-shell .og-title {
-		margin-top: 1.75rem;
+		margin-top: 1rem;
 		font-size: 56px;
 	}
 	.og-shell .og-summary {

@@ -216,6 +216,23 @@
 	}
 
 	const current = $derived(REGIONS.find((r) => r.id === picked) ?? null);
+
+	const uid = $props.id();
+	const TAB_KEYS: Readonly<Record<string, (i: number) => number>> = {
+		ArrowRight: (i) => (i + 1) % TABS.length,
+		ArrowLeft: (i) => (i - 1 + TABS.length) % TABS.length,
+		Home: () => 0,
+		End: () => TABS.length - 1
+	};
+	/** The tab list's arrow keys, Home and End: move the selection and the focus together. */
+	function tab_keys(e: KeyboardEvent & { currentTarget: HTMLElement }) {
+		const step = TAB_KEYS[e.key];
+		if (!step) return;
+		e.preventDefault();
+		const next = TABS[step(TABS.findIndex((t) => t.id === active))];
+		active = next.id;
+		e.currentTarget.ownerDocument.getElementById(`${uid}-tab-${next.id}`)?.focus();
+	}
 </script>
 
 <div class="mock" {@attach owner}>
@@ -252,14 +269,18 @@
 			{#each TABS as t (t.id)}
 				<button
 					role="tab"
+					onkeydown={tab_keys}
+					id="{uid}-tab-{t.id}"
 					aria-selected={active === t.id}
+					aria-controls="{uid}-panel"
+					tabindex={active === t.id ? 0 : -1}
 					class:on={active === t.id}
 					onclick={() => (active = t.id)}>{t.label}</button
 				>
 			{/each}
 		</div>
 
-		<div class="panel" role="tabpanel">
+		<div class="panel" role="tabpanel" id="{uid}-panel" aria-labelledby="{uid}-tab-{active}">
 			{#if current}
 				<div class="actions">
 					<button class="back" onclick={() => (picked = null)}>‹ back</button>
@@ -454,19 +475,19 @@
 	>
 		{#if overlay}<span class="tag"
 				>{r.name} {r.wake}{r.kind === 'island' && awake(r) ? ` · ${kb(r.js)}` : ''}</span
-			>{/if}
+			>{:else}<span class="vh">{r.name}</span>{/if}
 		<span class="fake"></span>
 		{#if r.kind === 'lake'}<span class="fake short"></span><span class="fake"></span>{/if}
 	</button>
 {/snippet}
 
 {#snippet table(head: string[], clickable: boolean, cells: (r: Region) => string[])}
-	<div class="grid" role="table">
-		<div class="tr head" role="row">
-			{#each head as h (h)}<span role="columnheader">{h}</span>{/each}
-		</div>
-		{#each REGIONS as r (r.id)}
-			{#if clickable}
+	{#if clickable}
+		<div class="grid">
+			<div class="tr head" aria-hidden="true">
+				{#each head as h (h)}<span>{h}</span>{/each}
+			</div>
+			{#each REGIONS as r (r.id)}
 				<button
 					class="tr"
 					class:lit={hovered === r.id}
@@ -474,27 +495,36 @@
 					onpointerenter={() => (hovered = r.id)}
 					onpointerleave={() => (hovered = null)}
 				>
-					{@render row(r, cells)}
+					{@render row(r, cells, undefined)}
 				</button>
-			{:else}
-				<div class="tr" role="row">{@render row(r, cells)}</div>
-			{/if}
-		{/each}
-	</div>
+			{/each}
+		</div>
+	{:else}
+		<div class="grid" role="table" aria-label="{TABS.find((t) => t.id === active)?.label} tab">
+			<div class="tr head" role="row">
+				{#each head as h (h)}<span role="columnheader">{h}</span>{/each}
+			</div>
+			{#each REGIONS as r (r.id)}
+				<div class="tr" role="row">{@render row(r, cells, 'cell')}</div>
+			{/each}
+		</div>
+	{/if}
 {/snippet}
 
-{#snippet row(r: Region, cells: (r: Region) => string[])}
-	<span><i class="sw {r.kind}"></i>{r.name}</span>
-	{#each cells(r) as c, i (i)}<span class:cold={c === 'cold'}>{c}</span>{/each}
+{#snippet row(r: Region, cells: (r: Region) => string[], role: 'cell' | undefined)}
+	<span {role}><i class="sw {r.kind}"></i>{r.name}</span>
+	{#each cells(r) as c, i (i)}<span {role} class:cold={c === 'cold'}>{c}</span>{/each}
 {/snippet}
 
 <style>
 	.mock {
 		--k-island: var(--g);
 		/* the dock's own kind colours: lake amber, hole violet (BoundaryOverlay, LensTab) */
-		--k-lake: #e8a23a;
-		--k-hole: #9b84f0;
-		--k-cold: #94a3b8;
+		--k-lake: light-dark(#925e11, #e8a23a);
+		--k-hole: light-dark(#6d4ce9, #9b84f0);
+		--k-cold: light-dark(#586b85, #94a3b8);
+		--k-del: light-dark(#c92a2a, #e06c6c);
+		--k-ink: light-dark(#f3f4ef, #08110c);
 		border: 1px solid var(--rule);
 		background: var(--paper);
 		box-shadow: 8px 8px 0 var(--g-soft);
@@ -538,7 +568,7 @@
 	.run {
 		padding: 0.2rem 0.55rem;
 		background: var(--g);
-		color: #08110c;
+		color: var(--k-ink);
 		font-weight: 700;
 	}
 	.run:disabled {
@@ -608,8 +638,16 @@
 		left: 0;
 		padding: 0.12rem 0.35rem;
 		background: var(--k);
-		color: #08110c;
+		color: var(--k-ink);
 		font-size: 0.5625rem;
+		white-space: nowrap;
+	}
+	.vh {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 		white-space: nowrap;
 	}
 	.fake {
@@ -761,7 +799,7 @@
 		font: inherit;
 	}
 	.diff .del {
-		color: #e06c6c;
+		color: var(--k-del);
 	}
 	.diff .add {
 		color: var(--g-ink);
@@ -889,7 +927,7 @@
 	}
 	.t-track .dur.inside {
 		margin: 0 0.3rem 0 0;
-		color: #08110c;
+		color: var(--k-ink);
 	}
 	.t-track i.dot {
 		width: 0.4rem;
