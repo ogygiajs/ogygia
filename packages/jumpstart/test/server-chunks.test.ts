@@ -112,6 +112,25 @@ describe('the server chunks', () => {
 		expect(now.filter((l) => l.includes('jumpstart_run_order'))).toEqual([]);
 	});
 
+	it('on a Vite that gives no Rolldown version, says so and how to update, never "Rolldown undefined"', () => {
+		const p = new ServerChunks(new Options()).plugin();
+		const lines: string[] = [];
+		const logger = { info: () => {}, warn: (line: string) => lines.push(line) };
+		(p.configResolved as (c: object) => void)({ root: app_root(), logger });
+		(p.configEnvironment as unknown as Hook).call({ meta: {} } as never, 'ssr', {}, BUILD);
+		output(p, 'ssr');
+		const environment = { name: 'ssr', config: { resolve: { external: [] } } };
+		(p.generateBundle as (this: object, o: object, b: object) => void).call(
+			{ environment },
+			{},
+			{}
+		);
+		expect(lines).toHaveLength(1);
+		expect(lines).toEqual([expect.stringContaining('a Rolldown that does not give its version')]);
+		expect(lines[0]).toContain('update Rolldown to 1.3.3 or later');
+		expect(lines[0]).not.toMatch(/Rolldown (undefined|\s)/);
+	});
+
 	it('keeps the strictExecutionOrder the Vite config sets, on or off', () => {
 		for (const configured of [true, false]) {
 			const p = new ServerChunks(new Options()).plugin();
