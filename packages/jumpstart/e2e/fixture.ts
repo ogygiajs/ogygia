@@ -1,5 +1,6 @@
 /**
- * ONE OF JUMPSTART'S COMMITTED FIXTURE APPS (e2e/app, e2e/app-kit3, e2e/plain), built through its
+ * ONE OF JUMPSTART'S COMMITTED FIXTURE APPS (e2e/app, e2e/app-kit3, e2e/plain, e2e/await-cycle,
+ * e2e/older), built through its
  * normal `vite build` with or without `jumpstart()` (the `JUMPSTART*` switches its Vite config
  * reads), each build into its own directory, and served by `vite preview` or Vite's dev server.
  */
@@ -24,8 +25,6 @@ const HOLE_ADDRESS_RE = /__ogygia__\?[^"]+/;
 export interface Variant {
 	jumpstart: boolean;
 	external?: readonly string[];
-	/** Rolldown's strictExecutionOrder on the server build (e2e/plain only: the canary). */
-	strict?: boolean;
 }
 
 /** What a build printed, and where its server output is. */
@@ -41,7 +40,7 @@ export class Fixture {
 	url = '';
 	#server: ChildProcess | null = null;
 
-	constructor(name: 'app' | 'app-kit3' | 'plain' | 'bench-app') {
+	constructor(name: 'app' | 'app-kit3' | 'plain' | 'bench-app' | 'await-cycle' | 'older') {
 		this.dir = path.join(E2E, name);
 	}
 
@@ -155,6 +154,46 @@ export class Fixture {
 		return Number(counted[1]);
 	}
 
+	/**
+	 * In a fresh process: imports the server output's entry, starts Kit's server, then asks for each
+	 * of `routes` in turn. After each step, what the app's modules wrote to
+	 * `globalThis.__jumpstart_e2e_ran` (the modules that ran, in order), and each route's status.
+	 */
+	static async ran(server: string, routes: readonly string[]): Promise<string[]> {
+		const url = (file: string) => JSON.stringify(new URL(`file://${path.join(server, file)}`).href);
+		const script = dedent`
+			const ran = (globalThis.__jumpstart_e2e_ran ??= []);
+			const steps = [];
+			const step = (name) => steps.push(\`\${name}: \${ran.splice(0).join(', ')}\`);
+			const { Server } = await import(${url('index.js')});
+			step('import the entry');
+			const { manifest } = await import(${url('manifest.js')});
+			step('import the manifest');
+			const server = new Server(manifest);
+			await server.init({ env: {} });
+			step('init');
+			for (const route of ${JSON.stringify(routes)}) {
+				const res = await server.respond(new Request(\`http://localhost\${route}\`), {
+					getClientAddress: () => '127.0.0.1'
+				});
+				await res.text();
+				step(\`\${route} \${res.status}\`);
+			}
+			console.log(JSON.stringify(steps));
+		`;
+		const child = spawn(process.execPath, ['--input-type=module', '-e', script], {
+			env: { ...process.env, NODE_OPTIONS: undefined, OGYGIA_SECRET: SECRET },
+			stdio: ['ignore', 'pipe', 'pipe']
+		});
+		let out = '';
+		let err = '';
+		child.stdout.on('data', (d: Buffer) => (out += d.toString()));
+		child.stderr.on('data', (d: Buffer) => (err += d.toString()));
+		const code = await new Promise<number | null>((r) => child.once('exit', r));
+		if (code !== 0) throw new Error(`running ${server} failed:\n${err}`);
+		return JSON.parse(out.trim().split('\n').pop()!) as string[];
+	}
+
 	#vite(args: string[], v: Variant): ChildProcess {
 		const vite = path.join(this.dir, 'node_modules/vite/bin/vite.js');
 		return spawn(process.execPath, [vite, ...args], {
@@ -165,8 +204,7 @@ export class Fixture {
 				OGYGIA_SECRET: SECRET,
 				JUMPSTART: v.jumpstart ? '1' : '',
 				JUMPSTART_EXTERNAL: (v.external ?? []).join(','),
-				JUMPSTART_OUT: Fixture.out(v),
-				JUMPSTART_STRICT: v.strict ? '1' : ''
+				JUMPSTART_OUT: Fixture.out(v)
 			},
 			stdio: ['ignore', 'pipe', 'pipe']
 		});

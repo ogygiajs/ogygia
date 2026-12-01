@@ -3,8 +3,10 @@ import path from 'node:path';
 
 const NODE_MODULES_RE = /[\\/]node_modules[\\/]/;
 const BACKSLASH_G = /\\/g;
+const PACKAGE_RE = /\/node_modules\/((?:@[^/]+\/)?[^/@][^/]*)\/(?!.*\/node_modules\/)/;
 
 interface Manifest {
+	name?: string;
 	dependencies?: Record<string, string>;
 	devDependencies?: Record<string, string>;
 	peerDependencies?: Record<string, string>;
@@ -57,6 +59,16 @@ export class Dependencies {
 		if (id.startsWith(this.#root)) return false;
 		for (const dir of this.#linked) if (id.startsWith(dir)) return true;
 		return false;
+	}
+
+	/** The name of the package the dependency module `id` (a clean absolute path) belongs to: the
+	 *  folder after its last `node_modules`, or a linked package's own name. */
+	package(id: string): string | null {
+		const installed = PACKAGE_RE.exec(id);
+		if (installed) return installed[1]!;
+		for (const dir of this.#linked)
+			if (id.startsWith(dir)) return Dependencies.#manifest(dir)?.name ?? dir.slice(0, -1);
+		return null;
 	}
 
 	static #manifest(dir: string): Manifest | null {

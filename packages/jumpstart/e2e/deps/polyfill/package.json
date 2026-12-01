@@ -1,0 +1,10 @@
+{
+	"name": "jumpstart-e2e-polyfill",
+	"version": "0.0.0",
+	"private": true,
+	"description": "A dependency of jumpstart's plain fixture app that one page imports before a dependency other pages share, like a polyfill a shared library needs: it writes its name to the run log, and must run before the shared one. The twin check of module order.",
+	"type": "module",
+	"exports": {
+		".": "./index.js"
+	}
+}

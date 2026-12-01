@@ -1,6 +1,7 @@
 /**
  * JUMPSTART'S FULL COLD-START BENCH, run by hand (never in CI): the research lab's Docker bench
- * (internal/notes/design/server-chunks.md) over e2e/bench-app's two builds. Each measurement is a
+ * (internal/notes/design/server-chunks.md on the research/server-chunks branch) over
+ * e2e/bench-app's two builds. Each measurement is a
  * fresh container on a slow box (--cpus=0.7, 1 GB) with the OS file cache dropped, on two disks:
  * `cold` (cache dropped, full speed) and `slow` (cache dropped, reads throttled to 400 IOPS and
  * 20 MB/s). Needs Docker with cgroup v2; the throttled device is `/dev/vdb` on Docker Desktop's VM

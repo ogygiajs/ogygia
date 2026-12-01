@@ -1,6 +1,7 @@
 /**
  * JUMPSTART'S COLD-START BENCH, Node only (the light version of the research lab's Docker bench,
- * internal/notes/design/server-chunks.md; the full one is ./docker.ts, run by hand). It writes the
+ * internal/notes/design/server-chunks.md on the research/server-chunks branch; the full one is
+ * ./docker.ts, run by hand). It writes the
  * bench app's source (e2e/bench-app, 225 blocks: `node e2e/generate.ts bench`), builds it with
  * adapter-node without jumpstart() and with it, and then, in fresh Node processes:
  *
