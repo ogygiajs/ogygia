@@ -36,7 +36,7 @@ A slow request also gets **profile it on the server**, which profiles that exact
 
 Untick **and the server** to record the browser alone. Without the profiler, the box isn't there. The tab looks for the profiler at `/__profiler` only, so a profiler moved to another `path` isn't found ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In a build, log in to it in the same browser first.
 
-## Report {#report}
+## Report
 
 After you stop, the tab shows:
 
@@ -76,6 +76,6 @@ The report stays in the tab until the next recording. An island's card shows its
 
 [@ogygia/testing](/docs/testing/overview)'s `ogygia.record()` records a session the same way inside a test, and returns these findings with the same codes.
 
-## Limits {#limits}
+## Limits
 
 The tab says which measurements this browser can't take, as the [Page tab does](/docs/devtools/dock/page-load#unmeasured): without interaction timing there are no slow interactions, and without the CPU sampler no function names. A recording runs until you press **■ Stop**; closing the tab or the browser drops it. Pressing **■ Stop** twice is safe.

@@ -165,7 +165,7 @@ That gives a site header its usual shape: static markup for the menu, holes for 
 </header>
 ```
 
-## Server HTML {#server-html}
+## Server HTML
 
 A lake is server HTML, so it needs a server render to adopt. If Kit mounts a lake fresh during a client-side navigation, there's no HTML for it. ogygia restores it when the document rendered it before; otherwise it stays empty, and dev warns ([`lake_mounted_without_html`](/e/lake_mounted_without_html)).
 

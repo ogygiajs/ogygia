@@ -27,7 +27,7 @@ export const router = routes({
 });
 ```
 
-## Members {#members}
+## Members
 
 | Member                                         | What it is                                                                                                         |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -50,7 +50,7 @@ export const router = routes({
 
 Each request gets its own `c`. The page's loads, its action and its gate all see the same one, so `c.state` set in the [table-wide load](/docs/router/loads#table-load) is there in the handler.
 
-## Headers {#headers}
+## Headers
 
 `c.setHeaders({ name: value })` sets headers on the response the router builds, from a load, an action or a handler. Use it rather than `c.event.setHeaders`: Kit's own reaches only responses Kit builds through `resolve()`, which a table served from the hook skips.
 
@@ -63,7 +63,7 @@ These rough edges are tracked in [#2293](https://github.com/ogygiajs/ogygia/issu
 
 A [streamed](/docs/router/streaming) page sends its headers with the first yield, so set them in a load or before the first yield.
 
-## Cookies {#cookies}
+## Cookies
 
 Reading cookies with `c.cookies.get()` works however the table is served. Setting them doesn't yet: from the hook (`router.handle`), a cookie set with `c.cookies.set()` or `c.cookies.delete()` never reaches the browser, because Kit adds `set-cookie` only to responses it builds itself ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)). From a [catch-all route](/docs/router/serve#catch-all), it arrives as usual.
 

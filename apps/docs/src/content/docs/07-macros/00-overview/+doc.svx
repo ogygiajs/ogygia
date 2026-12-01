@@ -47,7 +47,7 @@ A region isn't a macro: you mark it on its import (`import { Header } from '$lib
 
 A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Plugins](/docs/core/plugins#the-build-context-b) describes it.
 
-## Types {#types}
+## Types
 
 TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$` and `source`, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
 
@@ -70,7 +70,7 @@ These macros live on `import.meta` because they behave like Vite's own `import.m
 
 A runtime wrapper around `import.meta.glob` is the pattern these macros replace.
 
-## Rules {#rules}
+## Rules
 
 - **What the build reads is literal.** A glob, a language or a repo spec is a plain string. A template literal with `${…}` is a runtime value, so it fails the build and names the expression. `$` and `bake` take their function written inline, since the build reads its source.
 - **Found by parsing.** A call is found by parsing the code, not by searching its text, so the same words in a comment, a string or a code block are never taken for a call.

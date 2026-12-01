@@ -35,7 +35,7 @@ export const greeting = query(async () => 'Hello from the server');
 <Greeting />
 ```
 
-## query {#query}
+## query
 
 An island reads a query the way a Kit component does. `await` it for the value; that `await` runs during the server render, so the HTML has the data. A query object also has `.current` (the last value, kept while a new call is out), `.loading`, `.error` and `.refresh()`.
 
@@ -49,7 +49,7 @@ A result is written into the page only when an island on the page can call that 
 
 In dev, the island fetches again when it wakes. Check data flows against a production build.
 
-## Demo {#demo}
+## Demo
 
 This counter is a client island. It reads a `query` and changes the value through two `command`s. The value lives on the server, so each click is a real round trip, and a `.refresh()` reads the value again afterwards. Open this page in a second tab, and both tabs share the count.
 
@@ -81,7 +81,7 @@ export const reset = command(async () => {
 });
 ```
 
-## command {#command}
+## command
 
 A `command` sends a POST to its endpoint and runs on the server. Call it from an event handler in the island. It doesn't refresh anything on its own: tell the queries that changed, as the next section shows.
 
@@ -140,7 +140,7 @@ export const like = command(async () => {
 </button>
 ```
 
-## Forms {#forms}
+## Forms
 
 `form()` works inside an island: spread it onto a `<form>`. Without JavaScript, or before the island wakes, the form posts as a normal browser form and the page reloads with the result. Once the island is live, Kit submits it with `fetch`, with no reload.
 

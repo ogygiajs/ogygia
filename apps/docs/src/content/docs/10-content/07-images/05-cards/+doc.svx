@@ -18,7 +18,7 @@ export const ShareCard = import.meta.og.image.card<{ title: string; section?: st
 );
 ```
 
-## Install {#install}
+## Install
 
 Cards are drawn by three packages your app installs, so an app with no card loads none of them: [satori-html](https://github.com/natemoo-re/satori-html) reads the component's HTML and CSS, [satori](https://github.com/vercel/satori) lays it out and draws it as SVG, and resvg (`@resvg/resvg-js`) turns that into a PNG. They load on the first card drawn.
 

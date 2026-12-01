@@ -33,7 +33,7 @@ On the dev server, modules load one at a time and a page compiles on its first r
 
 <DockMock pair tab="page" />
 
-## Findings {#findings}
+## Findings
 
 **Findings** lists what the browser measured going wrong, worst first. Each one says what happened, with numbers, and how to fix it. Each one names its islands: hover the finding to light them up on the page (while the Lens overlay is on), or click an island's chip to open [its card](/docs/devtools/dock/regions#card). When nothing looks wrong, the tab says "Nothing the browser measured looks wrong on this visit."
 
@@ -64,7 +64,7 @@ The time on the right is how long the hole showed its fallback. A hole whose ans
 
 The server's two parts come from the hole answer's `Server-Timing` header (`og-queue`, `og-render`). The server sends it only to a browser that measures: the dev server, a browser with the devtools turned on, or the profiler's logged-in user. Nobody else learns how busy your server is.
 
-## Main thread {#main-thread}
+## Main thread
 
 **Main thread** uses the browser's own sampler (the JS Self-Profiling API, in Chromium) to record the page load: the first 8 seconds, and up to 20 while islands are still waking. It shows busy time by kind of code (your `app`, `ogygia`, `svelte`, a `dependency`, a `page script`, the `browser`, and the `devtools` themselves) and the functions that ran, with their file and line. Each island's row shows the CPU used inside its hydrate window. Press **record 5 s** to sample again while you use the page, for a click or a navigation. The trace stays in the page.
 
@@ -83,7 +83,7 @@ Without the header, or in a browser without the API, the section says so and the
 
 **Files by type** counts scripts, styles, images, fonts and fetches, with their bytes. Every file counts, not only the first ones: the browser's resource list stops at 250 entries unless a page asks for more, and the devtools ask for up to 3,000.
 
-## Styles {#styles}
+## Styles
 
 **Styles** lists every stylesheet on the page, linked or inline, with its rule count, its size, whether it held the first paint, and how many of its rules match nothing on the page right now. The dock's own styles are left out.
 

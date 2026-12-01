@@ -56,7 +56,7 @@ The `kind` is the pattern's code in the JSON (`patterns[].kind`).
 | kept after render             | `kept-per-render`      | Memory still alive after a warm render ([Retained memory](/docs/devtools/profiler/memory#memory-kept-after-every-render)).                                                                                                                                                                                                                                                                 |
 | ships all page data           | `seed-whole-read`      | An island that takes `page.data` whole ([Oversized island data](/docs/devtools/profiler/page-data#an-island-that-ships-all-the-page-data)).                                                                                                                                                                                                                                                |
 
-## Recognition {#recognition}
+## Recognition
 
 A pattern is reported only where the profile actually paid for it: the line has its own CPU time or allocations, the code has the right shape, and the context agrees (the line sits in a loop, its function ran more than once, or a caller runs it from a loop). A pattern that would save under a millisecond isn't reported. The code is read with a small tokenizer, not regular expressions, and only for the lines the report names.
 

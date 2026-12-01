@@ -83,7 +83,7 @@ export class Cart {
 }
 ```
 
-## Limits {#limits}
+## Limits
 
 - **The server never remembers an instance.** Each request decodes fresh, so one visitor's object can't reach another's page. Create instances per request, in the page or in `load`.
 - **It doesn't cross into another app.** A wired instance can't pass into a [federated](/docs/federation/overview) fragment from another build ([`wired_class_foreign`](/e/wired_class_foreign)): pass its data instead.

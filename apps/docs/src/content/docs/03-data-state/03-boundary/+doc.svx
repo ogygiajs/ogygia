@@ -50,7 +50,7 @@ The same rules apply to island props, context values and the props of a held reg
 | A bare function as a prop                       | Taken for a snippet, so it can freeze quietly.                                  | Mark it with `import.meta.og.$`, or don't pass it.                  |
 | A DOM node, a class with no codec               | **Refused**, with the path to the part that can't cross.                        | Change the value.                                                   |
 
-## Functions {#functions}
+## Functions
 
 A function can't be serialized: there's no way to read what it closed over. What can cross is where its code lives plus what it captured. `import.meta.og.$(fn)` marks a function for that. The build moves the function into a module of its own, turns each local it captures into a parameter, and the island rebuilds the function from that module and the captured values. Its source is never written into the page.
 
@@ -105,7 +105,7 @@ Give `import.meta.og.$` something other than an inline function, and it checks t
 />
 ```
 
-## Stores {#stores}
+## Stores
 
 A store (`writable`, or any object with `subscribe`) crosses live with no mark. Its current value crosses when the page renders, and in the browser every island that gets the store, by prop or context, gets the **same store**. A `set` in one island repaints every other. The same store under two context keys stays one store.
 
@@ -163,7 +163,7 @@ A `$store` read inside a snippet that crosses into an island is a frozen copy to
 
 Some context is only read by the server-rendered page around the islands: element refs, a callback, a large config. `setContext(key, value, { islands: false })` keeps it out of the HTML, and same-tree `getContext` still reads it. See [Swap the import in an existing layout](/docs/data-state/state-context#drop-in).
 
-## Secrets {#secrets}
+## Secrets
 
 Everything that crosses is written into the page's HTML, readable by anyone who views the source. ogygia doesn't filter it: a token in a prop or a context value ships. Pass the browser only what it may see, and read anything private on the server, in a remote function or a server island.
 

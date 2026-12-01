@@ -89,7 +89,7 @@ export default defineConfig({
 });
 ```
 
-## Streaming {#streaming}
+## Streaming
 
 Kit lets `load` return a **promise** anywhere in its data, so the page goes out right away and the value follows. On a `csr = false` page, Kit's own stream has nothing to feed, since there's no page-level client. An island does have one, and ogygia streams the promise into it.
 
@@ -124,7 +124,7 @@ export const load = ({ locals }) => ({
 {/await}
 ```
 
-## Custom types {#custom-types}
+## Custom types
 
 Types you teach Kit with the [`transport`](https://svelte.dev/docs/kit/hooks#Universal-hooks-transport) hook arrive in islands as real instances, in plain data and inside a streamed promise. Keep ogygia's entries in the same object.
 
@@ -152,7 +152,7 @@ export const transport = {
 };
 ```
 
-## Kit pages {#kit-pages}
+## Kit pages
 
 A component used both in an island and on a `csr = true` page reads the right `page` on both. On an ogygia page the seed feeds it; on a page Kit hydrates, ogygia hands it Kit's own live `page`. So reading `page.data` in a shared header or footer is safe everywhere, with no guard.
 

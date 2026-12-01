@@ -79,7 +79,7 @@ Each tile is a separate bundle, but they all hold **one live object**. When the 
 </select>
 ```
 
-## Tile data {#tile-data}
+## Tile data
 
 Each tile calls its own query. Derive the call from the shared filters, and the tile fetches again by itself when they change.
 
@@ -159,7 +159,7 @@ Render it inside a tile, such as `Revenue`, so it runs in that island and can re
 {/each}
 ```
 
-## Server tiles {#server-tiles}
+## Server tiles
 
 Not every tile needs JavaScript. A "recent orders" list nobody interacts with can be a [server island](/docs/regions/server-islands): HTML rendered per request, with no client code. A tile below the fold can wait until it scrolls into view before it costs the server a render.
 
@@ -217,7 +217,7 @@ A region with no schedule morphs in place on each tick, so focus and open popove
 
 Use `query.live` only for data that changes on its own. Data that changes because the visitor acted is cheaper as a plain query that `$derived` calls again.
 
-## Drill-down {#drill-down}
+## Drill-down
 
 Dashboards navigate: from the overview to orders to one order. With the [SPA router](/docs/app/spa-router) those are real routes with URLs, a working Back button and `load` functions, not modal state.
 

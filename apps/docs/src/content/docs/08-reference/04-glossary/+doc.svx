@@ -71,7 +71,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Rewrite**: your own pass over the HTML ogygia sends, such as a server render of web components. ogygia puts back whatever it moved before anything hydrates. See [Server transforms](/docs/app/server-transforms).
 - **Streamed page**: a server-router page that yields its parts as they're ready, on one response. See [Streaming](/docs/router/streaming).
 
-## Navigation {#navigation}
+## Navigation
 
 - **SPA router**: ogygia's client-side navigation for `csr = false` pages, on by default. It swaps the page in place and keeps chrome alive. See [SPA router](/docs/app/spa-router).
 - **Soft refresh**: what `invalidateAll()` does. It fetches the page again and updates `page.data` with no body swap and no island remount. See [Refresh the page's data](/docs/app/spa-router#invalidate).

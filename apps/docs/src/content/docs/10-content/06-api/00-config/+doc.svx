@@ -105,7 +105,7 @@ Every key of `content({ markdown })`, with its default. [Markdown](/docs/content
 | `region`         | `false`                                          | Compiles a static `.md` file to plain HTML data instead of a component. Skipped for every file while `overrides` is on.                                                                                                    |
 | `layout`         | none                                             | Passed to mdsvex's `layout`.                                                                                                                                                                                               |
 
-## Presets {#presets}
+## Presets
 
 `presets` names other markdown settings for some collections: a blog with other themes, a corpus with overrides on. A [loader macro](/docs/content/macros/loaders#preset) opts a collection in with `{ preset: 'name' }`, and its files compile with the preset's `markdown` merged over the app's `markdown`. The merge is per top-level key: a key the preset sets replaces the app's value whole (a preset's `code: {}` drops the app's transformers), and a key it leaves out keeps the app's. Each opted-in file compiles as its own module, so the same file read by another collection, with another preset or none, renders independently.
 

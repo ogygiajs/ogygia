@@ -16,7 +16,7 @@ Two numbers appear everywhere here, and they're easy to confuse:
 
 In a page profile, both are added up over every run, and the **per call** column brings them back to one call.
 
-## CPU by self time {#cpu-by-self-time}
+## CPU by self time
 
 An interactive treemap where each box is real work, sized by its self time, so the largest box is the bottleneck. Click a box to zoom in, and use the breadcrumb to zoom out. Hover a box for its file and cost. Because it's built from self time, structural parents like `_layout` and `Root` barely show, and only code that burns CPU takes up space.
 
@@ -52,7 +52,7 @@ A row from a dependency names its package in a chip (`devalue`, `@sveltejs/kit`)
 
 `hot-function` warns when one function of yours or a package's holds 20% of busy time, or three together hold 40% with the first at 12% or more, each 5 ms or more. `serialization` warns when `devalue` or a package's `stringify` takes 10% of busy time and 5 ms or more.
 
-## Flame graph and raw profile {#flame-graph-and-raw-profile}
+## Flame graph and raw profile
 
 A flame graph of the merged call tree for the whole window, and a **.cpuprofile** download of the raw V8 profile. Open that file in Chrome DevTools' Performance panel or at speedscope.app to use their tools on the same data. The raw profile stays on the instance that recorded it.
 

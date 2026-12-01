@@ -126,7 +126,7 @@ On a `csr = false` page, the page's own `<script>` never runs in the browser, so
 export const csr = false;
 ```
 
-## Kit pages {#kit-pages}
+## Kit pages
 
 A route that is one big interactive app can stay `csr = true`. The two kinds of route live side by side:
 
@@ -201,7 +201,7 @@ export default {
 /// <reference types="@ogygia/content/types" />
 ```
 
-## Other features {#other-features}
+## Other features
 
 Flags, images, the server router, postrender, federation, devtools and the rest are separate packages. Each one is installed on its own and listed once in `plugins`, after `ogygia()` and before `sveltekit()`. Some also add a line to `hooks.server.ts`. [Packages](/docs/start/packages) lists them all, with their plugins and where each is documented.
 

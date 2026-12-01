@@ -16,7 +16,7 @@ export const nav = +++import.meta.og.bake+++(() => buildNav());
 // becomes, at build: export const nav = { items: [ … the computed tree … ] };
 ```
 
-## Setup {#setup}
+## Setup
 
 `bake` comes with its own package, `@ogygia/bake`. Install it, list its plugin beside `ogygia()`, and add its types.
 
@@ -50,11 +50,11 @@ It runs after every other macro, since `fn` may use code those rewrite. In dev i
 
 It works in `.ts` and `.js` modules and in a `.svelte` component's `<script>`, in your app's own source and in files an installed package lists in `"ogygia.files"`.
 
-## Dropped imports {#dropped-imports}
+## Dropped imports
 
 Once a function is baked, an import that **only** fed it is dead code, so `bake` removes it. In the example at the top, the import of `$lib/server/nav-builder` disappears from the output, so `src/lib/nav.ts` can be imported by an island: Kit's guard against server code in the browser has nothing to object to. An import the rest of the module still uses stays.
 
-## Contract {#contract}
+## Contract
 
 `fn` must be **self-contained**:
 

@@ -54,7 +54,7 @@ The one setting that isn't here is where reports are stored. A store is a live o
 
 A `trap` or `sample` on a serverless host is ignored, and the dashboard says so under **In the background**.
 
-## On demand {#on-demand}
+## On demand
 
 By default the profiler mounts on the server's first request, and from then on its request log, trap and sampler run from boot. With `onDemand: true`, its module isn't even imported until a request for its path arrives. Until then the app pays what an app without a profiler pays: no import on a cold start, no request log and no per-request timing.
 
@@ -71,7 +71,7 @@ export default defineConfig({
 
 After the first request to `/__profiler`, that instance runs the profiler as usual. The cost is history: the request log, the trap and the sampler start from that first visit, a [store](/docs/devtools/profiler/storage) set with `setProfilerStore()` is read then too, and an `x-profile` request is profiled only by an instance that has already loaded the profiler. Use it on serverless hosts (Lambda, Amplify), where every cold start would otherwise pay the profiler's import on its first response.
 
-## Server-Timing {#server-timing}
+## Server-Timing
 
 With `serverTiming` on, every response the profiler sees carries `Server-Timing` entries, which your browser's Network panel and the dock's Record tab read:
 

@@ -26,7 +26,7 @@ export const registry = import.meta.og.regions('./blocks/*.svelte');
 
 `regions` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Keys {#keys}
+## Keys
 
 `Hero.svelte` becomes `Hero`, and `hero-banner.svelte` becomes `hero-banner`. Nothing is recased, because the key has to equal the `type` string in your content exactly, and you control both. Files in sub-folders (`'./blocks/**/*.svelte'`) are keyed by their name alone, so two files with one name in different folders fail the build with [`content_regions_key_collision`](/e/content_regions_key_collision), naming both.
 
@@ -45,7 +45,7 @@ export const registry = {
 };
 ```
 
-## Rules {#rules}
+## Rules
 
 - **The glob is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./blocks/' + x`) with [`call_arg_in_expression`](/e/call_arg_in_expression).
 - **A glob that matches nothing gives `{}`.** That's no error, so a typo in the path drops every block. The only sign is a dev-only [`content_block_unregistered`](/e/content_block_unregistered) warning for each block the page can't find.

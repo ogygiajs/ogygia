@@ -38,7 +38,7 @@ The plain layout is on [the site page](/docs/content/sites/site#render). Here it
 </DocsShell>
 ```
 
-## Docs shell {#docs-shell}
+## Docs shell
 
 `DocsShell` is the default export of `@ogygia/content/docs-shell`. On a wide screen it draws a header (the site name, your links, search, the theme toggle), the sidebar on the left and the page beside it. At 900 pixels wide or less the header and sidebar hide, and a bottom bar takes over: search, the theme toggle and a menu button that opens the sidebar in a sheet.
 
@@ -102,7 +102,7 @@ When you pass `header`, as a snippet or `null`, the shell takes its **panel form
 
 Snippets render on the server. `actions` and `side` also render in the phone sheet, which is an island, so they cross into it the way [snippets cross into islands](/docs/regions/snippets#captures): as a snapshot of the values they read when the page rendered.
 
-## Blog shell {#blog-shell}
+## Blog shell
 
 `BlogShell` is a header (the blog's name, your links, the theme toggle, optional search, `actions`) over one centered column, with no sidebar. It needs no site data at all. Its props are `title` (default `'Blog'`, also the end of each `<title>`), `base`, `links`, `search` (default `false`; `true` adds the search box, which needs `{base}/search.json`), and the `brand` and `actions` snippets. Unlike `DocsShell`, the blog components carry their own layout in component styles, painted from the same `--og-*` tokens, so `theme.css` alone gives the stock look and `shell.css` isn't needed. Those styles are scoped to the component and sit outside `@layer ogygia` ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)), so a rule of yours needs a more specific selector to win (`.og-bmain .og-blog-card`, say), and the hover rules are heavier still.
 
@@ -228,7 +228,7 @@ Every component is exported from `@ogygia/content` (`DocsShell` from `@ogygia/co
 
 Two helpers go with them. `getShellContext()` returns what a shell or `Frame` shares with the components inside it: `base` always; `title` under `DocsShell` and `BlogShell`; `site` and `components` under `Frame` and `DocsShell site={…}`. `Frame` sets no `title`, so `<Doc>` inside it writes the page's title with no site name after it ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). `roving({ selector, orientation?, loop? })` is the arrow-key behavior of the sidebar as an attachment (`{@attach roving({ selector: 'a' })}`), for a nav of your own.
 
-## Styling {#styling}
+## Styling
 
 The components import no CSS, and `DocsShell`, `Frame` and the rest of the docs components carry no look of their own. The exceptions keep scoped rules outside any layer: `Doc` has one that shows its phone heading list at 900 pixels wide or less, `ThemeToggle` styles its own button (size, border, radius, background, the icon swap), and the blog components are described above ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). Each element carries an `.og-*` class, and two stylesheets paint them:
 

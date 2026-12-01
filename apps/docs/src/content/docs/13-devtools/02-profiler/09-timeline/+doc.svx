@@ -104,7 +104,7 @@ A universal load that waits 5 ms or more gets `universal-load`, because on a pag
 
 The list under the drawing is the same graph as text, longest chain first. Many arrows on one lane is what a serial page looks like; the same calls spread over several lanes with no arrows is a parallel one.
 
-## What if {#what-if}
+## What if
 
 Under the causality graph, **What if…** lets you change a call and see the render under a model of it: _parallel_ starts the call together with the call it waited for, _cache_ makes it instant, and _remove_ takes it out. The wall time is recomputed from the graph, with the longest remaining chain spelled out. The CPU between calls stays as recorded; only the waits move. It's a model and says so, but "those eight product calls together: 412 ms becomes 260" is a plan you can test before touching code.
 
@@ -136,7 +136,7 @@ While a recording runs, every outbound call carries an `x-og-trace` request head
 
 Turn `serverTiming` on only where every client is yours: [Public deploys](/docs/devtools/profiler/production#public-deploys) says what the trace exposes.
 
-## Waiting by function {#waiting-by-function}
+## Waiting by function
 
 The waterfall covers HTTP, but a render also waits on things HTTP never sees: a file read, a `setTimeout`, a DNS lookup, a raw socket. This table times that I/O with `async_hooks` and charges each wait to the nearest frame in _your_ code, so a slow `readManifest` shows up as the function that waited rather than a slice of "idle". Each row gives the function, its kind of wait (timer, fs, dns or tcp), how many times and the total. When the breakdown is mostly idle and the network looks clean, the missing time is usually here. In the JSON it's `waiting`.
 

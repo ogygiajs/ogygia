@@ -102,7 +102,7 @@ export const search = query(v.string(), async (q) => {
 <Search />
 ```
 
-## Demo {#demo}
+## Demo
 
 The demo below is that search box, as an island on this page. Try `svelte`, `kit`, `vite` or `ogygia`; anything else returns the empty state. This page never imports either result component.
 

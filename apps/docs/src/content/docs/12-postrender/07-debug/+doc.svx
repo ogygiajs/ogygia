@@ -94,7 +94,7 @@ curl -s 'http://localhost:4173/pricing?fresh' -o /dev/null -D - | grep -i x-ogyg
 # (nothing: rendered for this request)
 ```
 
-## Messages {#messages}
+## Messages
 
 Postrender's own messages, each with a page that explains it:
 

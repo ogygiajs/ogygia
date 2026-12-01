@@ -74,7 +74,7 @@ The macro needs literal paths, so to pick an image at run time, read every candi
 {/each}
 ```
 
-## `<Img>` {#img}
+## `<Img>`
 
 `<Img>` renders one descriptor. Its props say how the image sits on the page; a `preset` names a set of them, and the props you pass say over the preset's.
 
@@ -106,7 +106,7 @@ Besides these, `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy` 
 <Img {of} preset="avatar" alt={name} class="avatar" title={name} />
 ```
 
-## Presets {#presets}
+## Presets
 
 A preset is a name for how your site shows an image. Declare it once in `image({ presets })` and pick it with `<Img preset="…">`. It takes the same keys as the props above (`layout`, `width`, `height`, `aspect`, `position`, `sizes`, `priority`, `placeholder`, `morph`, `art`) plus two that only a preset or `getImage()` can set: `quality` (1 to 100) and `formats` (best first). A preset name starts with a letter and holds letters, digits, `-` and `_`.
 
@@ -149,7 +149,7 @@ export default defineConfig({
 <Img of={cover} preset="thumb" +++width={200}+++ alt="" /> <!-- the thumb, smaller -->
 ```
 
-## Layouts {#layouts}
+## Layouts
 
 The layout says how the image sits in its container. The files, the `srcset` and the `sizes` follow from it:
 
@@ -198,7 +198,7 @@ A file named for a crop carries its position, so `top` and `attention` crops of 
 <Img of={portrait} +++width={120} height={120} position="top"+++ alt="" />
 ```
 
-## Priority {#priority}
+## Priority
 
 Give `priority` to the one image that is the page's largest paint, usually the hero. It sets `loading="eager"`, `decoding="sync"` and `fetchpriority="high"`, and adds a `<link rel="preload" as="image">` to the head for the best format, with the same `imagesrcset` and `imagesizes`, so the browser starts the download before it reads the body.
 
@@ -307,7 +307,7 @@ Sizes are whole pixels. A `width` or `height` with a fraction (`width={1000 / 3}
 
 `getImage()` follows the same rules.
 
-## `getImage()` {#getimage}
+## `getImage()`
 
 `getImage(descriptor, options?)` returns what `<Img>` would render, as data: the same files and the same URLs (signed on a live server, the build's files on a prerendered page, an encoder's links where it names them). Use it for a CSS background, an `og:image`, or a `<picture>` of your own. Like `<Img>`, it runs on the server.
 

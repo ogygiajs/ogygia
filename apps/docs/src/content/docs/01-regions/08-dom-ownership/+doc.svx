@@ -17,7 +17,7 @@ This matters when you put a third-party widget inside an island, such as a web c
 </div>
 ```
 
-## Owners {#owners}
+## Owners
 
 | Owner               | What it is                                                                                                       | What ogygia does with it                                                          |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -58,7 +58,7 @@ To render a web component on the server so it paints before its JavaScript loads
 <x-search data-ogygia-keep="search"><form action="/search"><input name="q" /></form></x-search>
 ```
 
-## Conflicts {#conflicts}
+## Conflicts
 
 If a web component changes its children in a place Svelte's hydration **does** read, such as a custom element whose children use `{expressions}` or blocks, both can't win. Svelte binds nodes by position, so ogygia removes the nodes the component added and lets the island hydrate.
 

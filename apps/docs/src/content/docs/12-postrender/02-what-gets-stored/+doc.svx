@@ -197,7 +197,7 @@ import { securityHeaders } from '$lib/server/security-headers';
 export const handle = sequence(+++noEncodedSlash, securityHeaders+++, postrender.handle(), ogygia.handle());
 ```
 
-## Blind spots {#blind-spots}
+## Blind spots
 
 Postrender knows only what the render reads through Kit's request event. It can't tell that these differ per visitor:
 

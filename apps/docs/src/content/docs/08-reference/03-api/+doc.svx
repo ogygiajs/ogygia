@@ -51,7 +51,7 @@ Each other package has its own import paths. Install the package, then import fr
 
 Every package except `@ogygia/tsdown-plugin-svelte` releases at `ogygia`'s version. Keep them in step.
 
-## `ogygia` {#ogygia}
+## `ogygia`
 
 You can import names one by one or as a namespace (`import * as ogygia from 'ogygia'`). Each name links to its entry on the generated page.
 
@@ -182,7 +182,7 @@ These are written on a component import, not called. [Regions](/docs/regions/ove
 | `preset`   | Uses a named bundle from `ogygia({ presets })`. Stands alone.                                   | a preset name                                                                                                     |
 | `region`   | Marks a held region with no schedule. Stands alone.                                             | `'raw'`                                                                                                           |
 
-## `ogygia/vite` {#ogygiavite}
+## `ogygia/vite`
 
 `ogygia(options)` is the Vite plugin. List it before `sveltekit()`, and before any other ogygia plugin. Every option is optional, and a key it doesn't have fails the build ([`option_unknown`](/e/option_unknown)). The full types are on the [generated page](/docs/api/vite#ogygiaoptions).
 
@@ -332,7 +332,7 @@ export const handle = ogygia.handle({ secret: OGYGIA_SECRET });
 
 A hole's URL names the component it renders, so a page cached across a deploy keeps its holes as long as those components still exist. A hole whose component was moved, renamed or removed is refused (`x-ogygia-deny: unknown-id`) and keeps its fallback.
 
-## `ogygia/server` {#ogygiaserver}
+## `ogygia/server`
 
 `handle(options)` is the SvelteKit server handle. It serves the region endpoint (each hole's request and the router's batch), injects the runtime and the page's seeds, and runs the server half of every listed plugin. `ogygia/hooks` is the same module.
 
@@ -350,7 +350,7 @@ export const handle = ogygia.handle();
 
 An HTML pass of your own is not a handle option: it's [`rewrite()`](/docs/app/server-transforms) from `@ogygia/rewrite`, listed before `ogygia.handle()`. Passing `transform` throws [`handle_transform_moved`](/e/handle_transform_moved).
 
-## `ogygia/app` {#ogygiaapp}
+## `ogygia/app`
 
 `$app/navigation` for islands. On a `csr = false` page Kit's client never starts, so Kit's own functions have nothing to drive; these drive the ogygia router. See [Navigate from code](/docs/app/spa-router#navigate-from-code).
 
@@ -358,7 +358,7 @@ An HTML pass of your own is not a handle option: it's [`rewrite()`](/docs/app/se
 
 The navigation types (`NavTarget`, `BeforeNavigation`, `AfterNavigation` and the callback types) are on [the generated page](/docs/api/app).
 
-## `ogygia/events` {#ogygiaevents}
+## `ogygia/events`
 
 The event layer: a typed stream of what ogygia did (island wakes, server renders, navigations) and the helpers to read it (`add_sink`, `snapshot`, `clear`). It's compiled into your app only when a plugin asks for it, as `devtools()` does. [Event stream](/docs/devtools/dock/events) shows how to use it, and `@ogygia/insights` turns the stream into findings.
 

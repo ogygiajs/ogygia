@@ -28,7 +28,7 @@ export const GET = docs.emit.sitemap({ base: '/docs' });
 
 All of them except RSS read the public view: drafts and pages that only a [read context](/docs/content/sites/site#context) shows are left out. The RSS feed lists exactly what its `items` function returns.
 
-## Origin {#origin}
+## Origin
 
 A sitemap and a feed need absolute URLs, and a prerendered file has no real request to read the origin from. Each emission takes its origin from, in order: its own `origin` option, the site's `data.origin`, and finally the request's origin. While prerendering, that last one is Kit's [`kit.prerender.origin`](https://svelte.dev/docs/kit/configuration#prerender), which defaults to `http://sveltekit-prerender`. Set the origin once on the site, and every emission is right:
 
@@ -46,7 +46,7 @@ export const docs = site({
 
 `base` works the same way: each emission's `base` option, else the site's `base`, else `''`. With both set on the site, as above, `docs.emit.sitemap()` needs no options.
 
-## Sitemap {#sitemap}
+## Sitemap
 
 `emit.sitemap({ base?, origin? })` lists every page in the sidebar tree, in reading order, as `<url><loc>…</loc></url>` with the origin and base in front. Plain links in the outline aren't pages and aren't listed. It answers with `content-type: application/xml`.
 
@@ -94,7 +94,7 @@ export const { GET, entries } = docs.emit.raw();
 - On a [site with dimensions](/docs/content/sites/dimensions#matrix), every version and language is served, at its own prefixed address.
 - It answers as `text/markdown; charset=utf-8`.
 
-## RSS {#rss}
+## RSS
 
 `emit.rss({ title, items, description?, base?, origin? })` writes an RSS 2.0 feed. Unlike the others it doesn't read the outline: `items` is a function that returns the posts (or a promise of them), each `{ href, title, date, description? }`. `href` is a path from the root, which the origin is put in front of. `date` is `YYYY-MM-DD`, written as the item's `pubDate` at midnight UTC. Items are sorted newest first whatever order you give them. The channel's link is the origin plus `base`.
 
@@ -118,7 +118,7 @@ export const GET = blog.emit.rss({
 });
 ```
 
-## Limits {#limits}
+## Limits
 
 - On a site with dimensions, the sitemap and `llms.txt` list only the default version and language.
 - Each emission is built when it's requested. Prerender them, or they rebuild on every request.

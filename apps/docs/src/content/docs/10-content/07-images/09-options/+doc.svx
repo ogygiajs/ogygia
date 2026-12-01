@@ -43,7 +43,7 @@ export default defineConfig({
 | `theme`       | none                                     | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/content/images/twins#theme)).                                              |
 | `remote`      | none                                     | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/content/images/remote#hosts)).                                                                                     |
 
-## Presets {#presets}
+## Presets
 
 A preset takes these keys. Each prop an `<Img>` passes says over the preset's value. A preset name starts with a letter and holds letters, digits, `-` and `_`.
 
@@ -144,7 +144,7 @@ export default defineConfig({
 });
 ```
 
-## Limits {#limits}
+## Limits
 
 | Limit                                      | Value                       | What happens past it                                                                 |
 | ------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------ |

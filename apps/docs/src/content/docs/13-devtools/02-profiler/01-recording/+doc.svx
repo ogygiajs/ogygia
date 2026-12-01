@@ -168,7 +168,7 @@ The V8 inspector is one per process, so only one recording runs at a time:
 
 `GET /__profiler/status.json` answers `{ recording, inflight, rss_mb, reports }`, cheaply, for a script that wants to know. When a recording is stuck (its request died before it cleaned up), **Reset** on the dashboard (`POST /__profiler/reset`) frees the recorder and ends any window.
 
-## Limits {#limits}
+## Limits
 
 A recording renders your page many times and can't be allowed to take the server down. These limits apply to every page profile:
 

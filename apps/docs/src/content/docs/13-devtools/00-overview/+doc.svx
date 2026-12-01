@@ -41,7 +41,7 @@ pnpm add @ogygia/devtools
 
 Because the plugin list is ordinary code, you decide where the devtools are on. The recommended default is everywhere except production builds: the dev server, plus any preview or QA build that runs in another mode (`vite build --mode staging`). A build that does list the plugin shows nothing to visitors until a browser turns the devtools on. [Builds](/docs/devtools/dock/overview#build) covers that. Keeping the profiler in a production build is an advanced option with known caveats; [Production](/docs/devtools/profiler/production) explains it.
 
-## Options {#options}
+## Options
 
 `devtools()` takes two options:
 
@@ -81,7 +81,7 @@ Where it is listed, what a page carries depends on where it runs:
 
 A build with the dock listed prints [`devtools_on_in_build`](/e/devtools_on_in_build) once, so a dock left on by mistake gets noticed before it ships. Its advice, listing the plugin only when `mode !== 'production'`, is the recommended default; if you keep the profiler in on purpose, keep only the dock out with `dock: mode !== 'production'` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 22). [Profiler: login](/docs/devtools/profiler/production#in-production) explains the profiler's login.
 
-## First look {#first-look}
+## First look
 
 Start the dev server and open any page with `csr = false`. Click **og devtools** at the bottom right to open the dock, or press **Alt+O** (not yet on a Mac, [#2304](https://github.com/ogygiajs/ogygia/issues/2304)). In the **Lens** tab, press **show overlay** to see every region outlined on the page, with a list of each one's kind, wake, JS cost and state beside it.
 

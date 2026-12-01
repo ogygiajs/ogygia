@@ -61,7 +61,7 @@ A page can skip the transition with a meta tag in its head. The router reads it 
 </svelte:head>
 ```
 
-## Links {#links}
+## Links
 
 The router takes a click on an `<a href>` when all of these are true:
 
@@ -184,7 +184,7 @@ When the next page has [server islands](/docs/regions/server-islands), the route
 
 The answer streams back out of order: each hole's HTML arrives as soon as that hole has rendered, so a fast one lands before a slow one whatever their order on the page. A [command that returns a region](/docs/regions/live-regions#repaint-after-command) uses the same single-response path, so one round trip both changes the data and repaints.
 
-## Server delta {#server-delta}
+## Server delta
 
 By default the server renders the whole next page on every navigation. With `serverDelta` on, the browser tells the server which islands it already holds, and the server renders only the ones whose inputs changed:
 
@@ -231,7 +231,7 @@ export async function load({ params, request }) {
 }
 ```
 
-## Redirects {#redirects}
+## Redirects
 
 A `redirect()` in a server load works across a client navigation. The router follows it, shows the page it landed on, and writes that address to the address bar. The redirect doesn't get a history entry of its own, so Back skips it, as on a full page load. A redirect to another origin becomes a full browser navigation.
 

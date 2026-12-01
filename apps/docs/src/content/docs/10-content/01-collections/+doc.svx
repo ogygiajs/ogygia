@@ -236,7 +236,7 @@ export const docNav = withRemotes<{ title: string }>(docs).list({
 
 `list` sends data, not bodies. When the browser has to render something it fetched (a search result, an item in a feed), map the entry to a held region of one of your own components, imported `with { region: 'raw' }` or with a `wake` mark, and return that. `<Region>` fetches and renders it. [Held regions](/docs/regions/held-regions) explains the marks.
 
-## Relations {#relations}
+## Relations
 
 `relations` declares which frontmatter fields point at other entries. It's a function that gets the collection's own handle, so a collection can point at itself without naming the `const` it's being assigned to. It returns an object: each key is a frontmatter field, each value the collection that field's ids belong to.
 

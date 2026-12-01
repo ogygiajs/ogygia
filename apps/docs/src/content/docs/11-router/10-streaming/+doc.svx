@@ -75,7 +75,7 @@ Mark the import of a component you yield: `with { region: 'raw' }`, or a `wake` 
 - **The visitor leaving ends the generator.** The router calls its `return()`, so a `finally` in it runs. A cleanup that throws is logged as [`request_cleanup_failed`](/e/request_cleanup_failed).
 - **Compressing proxies.** A streamed response carries `cache-control: no-transform`, added to any `cache-control` the page set. A proxy or CDN that compresses a response buffers it first, which turns the stream into one late paint; `no-transform` asks it to pass the bytes through. If your CDN compresses anyway, exempt these routes from compression or accept buffered delivery.
 
-## Late regions {#late-regions}
+## Late regions
 
 A load can return a promise of a region instead of waiting for it. Place it with `<Region of={data.part}>` and give the `Region` a `placeholder` snippet. The page goes out with the placeholder in place. When the promise settles, the region is baked and sent down the same response, and swaps in. This works on any router page answering a `GET`, streamed or not, and needs no generator.
 

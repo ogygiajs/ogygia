@@ -140,7 +140,7 @@ The index covers what the public sees: pages hidden by the collection's `filter`
 
 The server builds its index on the first query and keeps it. When the content changes (a [live source](/docs/content/collections#live), an edit in dev), the next query builds it again; a build that fails isn't kept.
 
-## Ranking {#ranking}
+## Ranking
 
 The default engine matches with a typo tolerance of one letter and weighs a match in the page title three times and in a heading twice as much as one in the text. It then reorders the hits. A hit moves up when its page title holds the whole query (more) or every word of it (less), and when its heading holds every word. The page's opening text gets one more lift when the title holds the query, so it usually comes before its own sections, and searching for a page's name usually finds that page first.
 

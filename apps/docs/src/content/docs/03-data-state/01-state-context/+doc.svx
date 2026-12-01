@@ -42,7 +42,7 @@ In the example, a layout sets a theme with `setContext` from `ogygia` instead of
 <span>Theme: {theme}</span>
 ```
 
-## Module state {#module-state}
+## Module state
 
 A module with `$state` at its top level is one instance in the browser, shared by every island that imports it, because the page loads that module once. This needs no setup.
 
@@ -133,7 +133,7 @@ The codec only copies data. The object stays live because the server gives each 
 
 The browser remembers rebuilt instances, but the **server never does**. Every request, and every server island render, decodes fresh, so one visitor's state never renders into another visitor's HTML. Create the instance per request, in the page or in `load`, like any other prop. The `encode` result travels with the props, so the server HTML and the first paint in the browser agree.
 
-## Context {#context}
+## Context
 
 A prop is right when one object goes to two known islands. When a value has to reach many islands spread over the page, such as the signed-in user, a theme or a cart that a header badge and a product button both read, threading it through props is noise. Context gives it once, above them.
 

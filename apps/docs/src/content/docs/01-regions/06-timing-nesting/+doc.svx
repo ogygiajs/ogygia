@@ -19,7 +19,7 @@ Every region depends on two things: **when** it wakes, and **what happens** when
 <Reviews />
 ```
 
-## Schedules {#schedules}
+## Schedules
 
 `wake` and `fetch` share one set of timing words, so you learn them once. `wake` is when an island's JavaScript runs. `fetch` is when a [server island](/docs/regions/server-islands)'s HTML arrives.
 
@@ -103,7 +103,7 @@ Use it to render a real link instead of calling `window.open`. Keep gesture-gate
 {/if}
 ```
 
-## Early clicks {#early-clicks}
+## Early clicks
 
 The click replay isn't only for `interaction`. A `load`, `idle`, `visible` or media-query island is server HTML with no handlers until it wakes. A press on it before then wakes it at once, and the click is replayed when it's live. A Ctrl, Cmd, Shift or middle click on a link opens it the way the browser normally would.
 
@@ -139,7 +139,7 @@ export default defineConfig({
 <Chart />
 ```
 
-## Downloads {#downloads}
+## Downloads
 
 The schedule decides when an island's code downloads, not only when it runs. None of this needs configuration:
 
@@ -171,7 +171,7 @@ In the examples, the hero image is marked `fetchpriority="high"`, once on an `<i
 
 **Each island's CSS is linked only when it renders.** On a `csr = false` page, the server links a stylesheet for each island that actually rendered, and nothing for the rest. A marked import the page never places, or the other blocks of a registry, cost no stylesheet and no download hint. Kit's own links cover the page's and layouts' styles. Kit's `inlineStyleThreshold` applies to island styles too: a sheet under the threshold ships as a `<style>` in the head instead of a blocking `<link>`, so many small island sheets cost no requests before the first paint.
 
-## Nesting {#nesting}
+## Nesting
 
 To find out what a nested region does, walk up the tree: **the closest marked parent decides**.
 

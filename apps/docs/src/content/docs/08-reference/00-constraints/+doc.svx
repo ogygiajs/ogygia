@@ -104,7 +104,7 @@ Each island is its own root, so what you hand it is serialized into the page and
 | Remote functions called from the browser get plain data, not regions, snippets, functions, stores or wired instances.          | server error, `400`, [`remote_arg_not_data`](/e/remote_arg_not_data)                                                                                                                                                                            | Send an id and build the value on the server.                                                                                                       |
 | Everything that crosses is public: it's in the HTML.                                                                           | No code. ogygia doesn't filter props or context.                                                                                                                                                                                                | Read secrets on the server, in a remote function or a server island.                                                                                |
 
-## Context {#context}
+## Context
 
 Svelte's tree context doesn't reach an island in the browser, because each island is its own root. ogygia carries context across through the page. [Reach a subtree with context](/docs/data-state/state-context#context) shows each form.
 
@@ -163,7 +163,7 @@ A server island's HTML, and a held region's, is fetched from a signed endpoint. 
 | A server island's render doesn't throw.                                                                              | server warning, [`region_render_failed`](/e/region_render_failed). The hole's request gets a `500` and keeps its fallback. | Catch the error in the component, or fix what it names.                                                                               |
 | A server island's render finishes within 10 seconds.                                                                 | server warning, [`region_render_abandoned`](/e/region_render_abandoned)                                                    | Give a slow upstream fetch its own timeout.                                                                                           |
 
-## Nesting {#nesting}
+## Nesting
 
 One rule decides nesting: the closest marked parent wins. [Nest regions inside each other](/docs/regions/timing-nesting#nesting) has the full table.
 
@@ -173,7 +173,7 @@ One rule decides nesting: the closest marked parent wins. [Nest regions inside e
 | A server island inside an island renders inline, as part of the island. | dev warning, [`nested_server_island_inline`](/e/nested_server_island_inline)                                                                                        | Move it out of the island, or into a lake inside it. |
 | A server island makes no JavaScript of its own.                         | No code: it never hydrates.                                                                                                                                         | Nest a `wake` island inside its component.           |
 
-## Macros {#macros}
+## Macros
 
 `import.meta.og.*` calls are rewritten by the build, so the build has to read their arguments. [Macros](/docs/macros/overview#rules) has the shared rules.
 
@@ -199,7 +199,7 @@ An installed package's files are compiled like your own only when the package de
 | Each `ogygia.files` path exists.                                                       | build warning, [`package_files_missing`](/e/package_files_missing). The entry is skipped.                                                                                                                           | Fix or remove the entry.                                                                             |
 | A library build never bundles `ogygia`.                                                | The app gets a second copy that can't resolve ogygia's build-time modules.                                                                                                                                          | Keep `ogygia` external ([If your package imports ogygia](/docs/reference/packaging#imports-ogygia)). |
 
-## Production {#production}
+## Production
 
 [Set the production variables](/docs/start/install#production) walks through the setup these protect.
 
@@ -214,7 +214,7 @@ An installed package's files are compiled like your own only when the package de
 | The deploy ships the server output whole.                                              | server error, logged once, [`island_deps_handoff_missing`](/e/island_deps_handoff_missing). Holes render unstyled and nothing is preloaded.                                                                                                                                                                                                                                | Ship `og-region-deps.json` beside the server output, or let the build inline it.                               |
 | A page cached past `maxPageAge` doesn't get its holes.                                 | The endpoint answers `403` (`x-ogygia-deny: renew-window`) and the hole keeps its fallback.                                                                                                                                                                                                                                                                                | Raise [`maxPageAge`](/docs/reference/api#ogygiavite-maxpageage) to your CDN's longest cache life.              |
 
-## Feature packages {#feature-packages}
+## Feature packages
 
 Each package checks its own wiring. The most common ones are below; each package's pages list the rest.
 

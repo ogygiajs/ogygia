@@ -141,7 +141,7 @@ It degrades by itself. Where ESI isn't processed (straight to your server, in de
 
 One `stitch: 'serve'` hole makes the whole page served per visitor from your server, its `edge` holes included: they're stitched at your server too, and the page isn't cached at the CDN. A page whose stitched holes are all `edge` stays cacheable.
 
-## Limits {#limits}
+## Limits
 
 - **`stitch` needs `render: 'deferred'`.** On any other import it fails the build ([`region_import_invalid`](/e/region_import_invalid)).
 - **In a preset**, `stitch: true` means `'serve'`. The `OgygiaPreset` type doesn't list `stitch` yet, though the build accepts it ([#2278](https://github.com/ogygiajs/ogygia/issues/2278)).

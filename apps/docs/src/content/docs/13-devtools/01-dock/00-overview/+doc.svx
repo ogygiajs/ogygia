@@ -100,7 +100,7 @@ The tabs are a real tab list, so a screen reader announces them as tabs with the
 
 On a Mac, **Option+O** types `ø`, and the dock checks for the letter `o`, so the shortcut doesn't open it there with most keyboard layouts. Click the launcher instead. This is a known bug ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
-## Tabs {#tabs}
+## Tabs
 
 | Tab           | Answers                                                               | More                                                   |
 | ------------- | --------------------------------------------------------------------- | ------------------------------------------------------ |

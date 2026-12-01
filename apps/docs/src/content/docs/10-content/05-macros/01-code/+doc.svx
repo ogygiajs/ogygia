@@ -24,7 +24,7 @@ A component that shows code (a feature on a landing page, an example beside a de
 
 `code` comes with `@ogygia/content`: list its `content()` plugin beside `ogygia()` and add `/// <reference types="@ogygia/content/types" />` to `src/ogygia.d.ts` ([Install](/docs/content/overview#install)). It works without the `markdown` option, at the default [code settings](/docs/content/markdown#code). Without the plugin, a call fails the build with [`macro_needs_plugin`](/e/macro_needs_plugin).
 
-## Arguments {#arguments}
+## Arguments
 
 - **`source`** is the code. A template literal is usually easiest, since code is full of quotes and `<`, none of which need escaping in one.
 - **`lang`** is the language, as you'd write it after the backticks of a code block: `'ts'`, `'svelte'`, `'bash'`. A language your settings don't load renders as plain text.
@@ -32,7 +32,7 @@ A component that shows code (a feature on a landing page, an example beside a de
 
 All three are read at build time, so each must be written in the source: a string or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and fewer than two or more than three arguments with [`content_code_arity`](/e/content_code_arity).
 
-## Dedent {#dedent}
+## Dedent
 
 A snippet inside a call is indented to match the code around the call. `code()` takes off the indentation every line shares and trims blank lines at the start and end, so the snippet renders flush left with its own indentation kept. Write it nested where it sits.
 

@@ -55,7 +55,7 @@ export function measure_feed(stream: Readable): Readable {
 }
 ```
 
-## Spans table {#spans-table}
+## Spans table
 
 The report's **Spans** table lists each span name with its count, time per render, p50, max, cache hits and misses, errors and caller. It carries three totals, like the components table:
 
@@ -107,7 +107,7 @@ The report's request rows show the tags, and `?by=<key>` on the dashboard splits
 
 A `performance.measure()` call on the server during a recording is kept too, up to 5,000 per recording, and listed under **User timings** with its count, total, average and max. It's a way to time code you can't import the profiler into. In the JSON it's `user_timings`.
 
-## mark {#mark}
+## mark
 
 The server profile can't see the visitor's browser, where a design system's components hydrate, a widget boots and a font arrives. `mark` from `@ogygia/devtools/profiler/client` is the browser's counterpart of `span`:
 

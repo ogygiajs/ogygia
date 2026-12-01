@@ -85,7 +85,7 @@ When a browser sends a session cookie the server doesn't accept, or loops back t
 
 The bare report page (`/__profiler/report/<id>`) is reachable without a login, so a [share link](/docs/devtools/profiler/storage#share-links) opens for anyone who has its password. The page shows a stored report only to a logged-in visitor; every other route, including the report's `.json`, `.dump`, `.html` and raw profile, needs the login.
 
-## Public deploys {#public-deploys}
+## Public deploys
 
 Two known problems ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)) make the profiler unsafe to record with on a deploy anyone can reach:
 

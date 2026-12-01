@@ -13,7 +13,7 @@ On top of collections, `site()` arranges them into a site: a sidebar, prev/next 
 
 The whole design rests on one split. The corpus (compiled markdown, often megabytes) lives in server modules and never enters a browser bundle. What crosses to the browser is plain data, or a body already rendered to HTML.
 
-## Install {#install}
+## Install
 
 Install the package and list its `content()` plugin beside `ogygia()`. The `markdown` option turns on `.md` and `.svx` files; a collection of JSON or CMS data needs only `content()`. Its peer dependencies are `shiki`, `@ogygia/core` and `@ogygia/compiler` (plus Kit, Svelte and Vite, which you have). `ogygia` already brings the two `@ogygia` ones, so install `shiki` too if your package manager doesn't add peers for you.
 

@@ -66,7 +66,7 @@ export const router = routes({
 });
 ```
 
-## Props {#props}
+## Props
 
 The page component gets three props, as a Kit `+page.svelte` does:
 
@@ -116,7 +116,7 @@ export const router = routes({
 });
 ```
 
-## Layouts {#layouts}
+## Layouts
 
 `layout(name, Component, { load, error, config })` is Kit's `+layout.svelte` with its server load. Apply it to a table, and every page inside renders within the layout. The result is a table with the same keys, so you can pass it to `routes()` or spread it into a bigger table.
 

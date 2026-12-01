@@ -13,7 +13,7 @@ This page lists them all. The code in the first column is the one [@ogygia/testi
 
 Some of the numbers below come from the dev server, which serves modules one at a time and compiles a page on its first request. A finding caused only by that compile is downgraded to a note that says "reload for a warm reading".
 
-## Hydration {#hydration}
+## Hydration
 
 Whether each island woke from the server's markup. The [Hydration tab](/docs/devtools/dock/regions#hydration) shows the same thing island by island.
 
@@ -76,7 +76,7 @@ What the page downloaded, and how.
 | `hole-batch-missed` | The one request for several holes ended without some of them, so each fetched on its own afterwards. When something in front of `ogygia.handle()` refused it (`401`, `403`, `404`, `405`, a redirect), let `POST` through to the islands endpoint.                                                                                                                    |
 | `html-held-open`    | The page painted early, but its HTML kept coming for 250 ms or more, and the islands woke only after it ended, because islands wake once the whole document is in. When a load's streamed promise held it, it names the `page.data` key that settled last. Await it in the load, or move the part that needs it into a server island.                                 |
 
-## Vitals {#vitals}
+## Vitals
 
 A vital that isn't good gets a finding that explains it. When the tab can't split it, the finding is the bare value, with the code `vital-ttfb`, `vital-fcp`, `vital-lcp`, `vital-cls` or `vital-inp`.
 
@@ -100,14 +100,14 @@ A vital that isn't good gets a finding that explains it. When the tab can't spli
 | `image-oversized`    | Images are sent far bigger than they show, 50 KB or more of pixels nobody sees. Serve a `srcset` with `sizes`.                                                                                                                                                                                                                                                                                                                                       |
 | `images-eager-below` | Images of 20 KB or more, 1.5 screens or more down, loaded at the start, 100 KB or more in all, competing with the first screen's files. Give them `loading="lazy"` and their size.                                                                                                                                                                                                                                                                   |
 
-## Navigation {#navigation}
+## Navigation
 
 | Code              | Raised when                                                                                                                                                                                                                                                                                                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `slow-navigation` | An in-app navigation took 400 ms or more before the new page showed (a warning past a second). It splits it into fetching the page (the server's first byte, then the download and its size), loading its stylesheets, and swapping it in. A link prefetched on hover says how much earlier its request began. It counts the islands the new page woke and names the heaviest. |
 | `bfcache-blocked` | Back and Forward load the page from the server again instead of restoring it: a script adds an `unload` listener, the page is served `no-store`, or the browser gave other reasons. Listen to `pagehide` instead of `unload`.                                                                                                                                                  |
 
-## Other origins {#other-origins}
+## Other origins
 
 Scripts and styles from other origins. A well-known service gets its kind (tag manager, analytics, ads, session replay, chat, A/B testing, consent, fonts, library CDN) and advice for that kind.
 
@@ -117,7 +117,7 @@ Scripts and styles from other origins. A well-known service gets its kind (tag m
 | `third-party-blocking` | A script or style from another origin held the first paint. Load it `async` or `defer`, self-host it, or preconnect.                                                                                                                                                                                                |
 | `third-party-edits`    | An island didn't wake from the server's markup (it changed, was healed, recovered or failed), and scripts from another origin ran before it woke.                                                                                                                                                                   |
 
-## Styles {#styles}
+## Styles
 
 | Code            | Raised when                                                                                                                                                                                                                                                                                                                                                      |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

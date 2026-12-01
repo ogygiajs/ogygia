@@ -126,7 +126,7 @@ export const router = routes({
 <form method="POST" action="?/logout"><button>Sign out</button></form>
 ```
 
-## Types {#types}
+## Types
 
 `App['/path']['form']` is built from what the actions return. It's the union of every action's return type, with each `fail(status, data)` unwrapped to its `data`, plus `null`. A page with no actions has `form: null`. An action that only redirects adds nothing, since `redirect()` never returns.
 
@@ -156,6 +156,6 @@ To submit without leaving the page, put the form in an [island](/docs/regions/cl
 
 Fields the visitor typed into islands come back when they return to the page, with no setup. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
 
-## CSRF {#csrf}
+## CSRF
 
 Served from Kit, through `router.handle` or a catch-all route, a post goes through Kit's own origin check first. In production, a cross-site form post is refused with a 403 before the action runs, unless the origin is in Kit's `csrf.trustedOrigins`.

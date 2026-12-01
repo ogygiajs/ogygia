@@ -21,7 +21,7 @@ import { PostgresStore } from '@ogygia/devtools/profiler/storage/postgres';
 export const handle = ogygia.handle();
 ```
 
-## Memory {#memory}
+## Memory
 
 Each instance keeps its last `maxReports` reports (6 by default) in memory, oldest out first. The dashboard lists them. A restart loses them, unless a store or your browser kept a copy.
 
@@ -128,7 +128,7 @@ export class KvStore implements ProfilerStore {
 }
 ```
 
-## Exports {#exports}
+## Exports
 
 The row of actions at the top of a report page, and the links under it:
 
@@ -154,7 +154,7 @@ These actions work on a serverless host too, where the instance that made the re
 
 To read an `.ogp` with no server at all, use [`ogp_decode()`](/docs/devtools/profiler/scripts#report-in-code) or the `ogygia_profile_open` MCP tool.
 
-## Share links {#share-links}
+## Share links
 
 **Share link** turns the report into a URL with the report itself in its `#fragment`, encrypted with a password you choose (AES-GCM, its key from PBKDF2 with 210,000 rounds). The fragment never reaches a server, so nothing is stored anywhere: the recipient opens the link, types the password, and the report renders in their browser without a login.
 

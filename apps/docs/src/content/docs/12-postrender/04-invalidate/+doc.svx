@@ -171,7 +171,7 @@ On the first request after a server starts with a new build that may use the sto
 
 You don't write anything for this. To clear everything by hand, call `postrender.invalidateWhere({ prefix: '/' })`.
 
-## TTL {#ttl}
+## TTL
 
 A stored page is cleared after `ttl` seconds, whatever happens. Set it with `postrender({ ttl })`. The default is 86400, one day. A value is rounded down to whole seconds and held between 1 and 86400, so no page is stored for more than a day.
 

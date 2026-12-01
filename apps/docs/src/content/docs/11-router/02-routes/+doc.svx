@@ -30,7 +30,7 @@ export type App = typeof router.$infer;
 
 The key types everything under it. In the load above, `c.params.slug` is a `string`, and `c.params.id` would be a type error. That holds for loads, actions and handlers, at the top of the table, inside [layouts](/docs/router/pages#layouts) and behind [`when()`](#when).
 
-## Patterns {#patterns}
+## Patterns
 
 Patterns use Kit's route grammar, written as a path instead of folders. Every key starts with `/`.
 

@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => ({
 }));
 ```
 
-## How it works {#how-it-works}
+## How it works
 
 While a render runs, the profiler watches the **whole Node process** through the built-in V8 inspector and splits the wall clock into everything that happened during it:
 
@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => ({
 
 The profiler's own code loads on the first request through a dynamic import, so the plugin costs nothing at boot. If it can't load (a dev server in the middle of an edit, or a broken install), every request is still answered and the server prints [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed) once. The next request tries again.
 
-## Dev and builds {#dev-and-builds}
+## Dev and builds
 
 Where the profiler runs decides how open it is and how exact its numbers are:
 
@@ -104,7 +104,7 @@ Which `page.data` keys each island reads is normally the build's answer. On the 
 
 A few things exist only in dev: an opened row shows your source lines with the hot line marked (`GET /__profiler/source`, which reads only files inside the project). And a few exist only in a build: the page's weight and score parts that need it, and the [standalone HTML](/docs/devtools/profiler/storage#take-the-report-with-you-the-standalone-html) download.
 
-## Dashboard {#dashboard}
+## Dashboard
 
 `/__profiler` opens on the dashboard. From top to bottom:
 

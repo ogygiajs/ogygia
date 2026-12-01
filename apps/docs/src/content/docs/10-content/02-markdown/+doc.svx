@@ -30,7 +30,7 @@ Static HTML everywhere, except the counter below.
 <Counter start={3} />
 ```
 
-## Setup {#setup}
+## Setup
 
 Markdown compiles only when the `content()` plugin has a `markdown` option, even an empty one, and the svelte config takes the plugin's preprocessor. [Install](/docs/content/overview#install) shows both files. All settings live in `content({ markdown })` in `vite.config.ts`; `preprocess()` and `extensions()` in `svelte.config.js` take no arguments and read them from there.
 
@@ -45,7 +45,7 @@ The svelte config has to be loaded after the plugin list is built. If something 
 
 Content of a markdown file is Svelte once it compiles, so a `{` in prose starts a Svelte expression. Put braces in backticks, or write `&#123;`. A `<` that can't start a tag (`a < b`) is safe as it is.
 
-## Frontmatter {#frontmatter}
+## Frontmatter
 
 The block between the `---` lines at the top of a file becomes the entry's `data`, checked by the collection's [schema](/docs/content/collections#schema). It's read by a YAML parser built for frontmatter:
 
@@ -93,7 +93,7 @@ With the default settings, every heading gets an `id`, so it can be linked to. W
 </nav>
 ```
 
-## Callouts {#callouts}
+## Callouts
 
 A `:::` block makes a callout: `tip`, `info`, `note` (styled as info), `important`, `warning`, `caution` (styled as warning) and `danger`. Text after the name on the opening line is the title; without one, the title is the name in capitals (`TIP`, `WARNING`), except `details`, which shows `Details`. `details` makes a native `<details>` disclosure whose title is its summary.
 
@@ -115,7 +115,7 @@ Props must be serializable. (This box is the example above, rendered.)
 An `.og-admonition` wrapper the theme styles. Markdown keeps rendering inside it, including code, links and lists.
 :::
 
-## Tabs {#tabs}
+## Tabs
 
 Two kinds of block become tabs. Both compile to the `TabGroup` and `Tab` components, and the compiler adds their import to the file.
 

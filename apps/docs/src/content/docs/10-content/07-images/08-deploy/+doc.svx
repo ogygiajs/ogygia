@@ -107,7 +107,7 @@ A `remoteImage()` with links is `/cdn-cgi/image/<options>/https://images.cms.exa
 
 Cloudflare and sharp blur, sharpen and scale differently, so their files differ a little. An animated image keeps its frames, but Cloudflare delivers one past 50 megapixels over all its frames untransformed. AVIF past 1200 pixels a side comes back as WebP or JPEG. A remote source is cropped with `fit=crop`, so it's never enlarged. The Worker's bundle holds no sharp.
 
-## Vercel {#vercel}
+## Vercel
 
 On adapter-vercel, `vercel()` names each file of a page rendered on request as a link to Vercel's [Image Optimization](https://vercel.com/docs/image-optimization), `/_vercel/image?url=%2F_app%2Fimmutable%2Fassets%2Fhero.Ab12.jpg&w=640&q=60`, made and kept by Vercel's CDN. An island names the same links in the browser. A prerendered page's files are still made by the build, with sharp, as static files.
 

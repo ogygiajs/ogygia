@@ -141,7 +141,7 @@ export const blog = content({
 });
 ```
 
-## Rules {#rules}
+## Rules
 
 - **The path is a string in the source.** A variable fails with [`call_arg_not_literal`](/e/call_arg_not_literal), a template literal with `${…}` with [`call_arg_interpolated`](/e/call_arg_interpolated), and an expression around the string (`'./a' + b`) with [`call_arg_in_expression`](/e/call_arg_in_expression). A source that changes at runtime, a CMS or a database, is a [source you write](/docs/content/collections#sources).
 - **Only the four names exist.** `import.meta.og.loader.yaml()` fails with [`content_loader_unknown`](/e/content_loader_unknown).

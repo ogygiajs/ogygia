@@ -188,7 +188,7 @@ it('restores the light DOM exactly', async () => {
 });
 ```
 
-## Dev check {#dev-check}
+## Dev check
 
 In dev, ogygia sends each restored element's original children with the page, and the restore compares them: node types, tags, text, comments and attributes. A difference is an error in the console that names the first node that differs ([`restore_markup_broken`](/e/restore_markup_broken)), and an `ogygia:restore-mismatch` event.
 

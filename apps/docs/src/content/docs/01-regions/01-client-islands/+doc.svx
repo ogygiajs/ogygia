@@ -61,7 +61,7 @@ In the example, the menu wakes at once, the comments when they scroll into view,
 <Comments />
 ```
 
-## Props {#props}
+## Props
 
 Props work as they do on any component, with one difference: the server serializes them into the page, and the browser reads them back when the island wakes. So a prop has to be data:
 

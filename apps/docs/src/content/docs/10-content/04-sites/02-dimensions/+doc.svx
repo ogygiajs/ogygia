@@ -29,7 +29,7 @@ export const docs = site({
 // /docs/v1/routing  → v1
 ```
 
-## Axes {#axes}
+## Axes
 
 `dimensions({ axes, resolve })` takes the axes as an object keyed by name, and a `resolve` function that returns the outline for one coordinate. Each axis takes:
 
@@ -70,7 +70,7 @@ export const docs = site({
 });
 ```
 
-## URLs {#urls}
+## URLs
 
 The default value of each axis is left out of the URL. Every other value is a leading segment, in the order the axes are declared. With the two axes above:
 
@@ -108,7 +108,7 @@ A fallback page is shown, but it isn't part of its coordinate's tree: it doesn't
 <Doc {view} {eyebrow} />
 ```
 
-## Switcher {#switcher}
+## Switcher
 
 `docs.switcher(slug, { base? })` returns the picker for the coordinate in `slug`: one entry per axis with its `axis` name (what `<Switcher for>` matches), its `label`, its `current` value and its `options`. Each option has a `value`, an `href`, `current`, and `missing`. The `href` is the same page in that value, or the fallback page when the axis falls back. When the page doesn't exist there at all, the `href` is that coordinate's first page and `missing` is `true`, so a link never dead-ends. On a site without dimensions, `switcher()` returns `null`.
 
@@ -153,7 +153,7 @@ Each read decides which coordinate it serves:
 - **Prev and next** stay inside the page's coordinate.
 - **`related` links, the "keep reading" cards and bare prose links** don't. They resolve in the default coordinate, or the first coordinate whose outline holds the collection, so on a fallback page or with a collection shared across coordinates they can take the reader to another version or language ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)).
 
-## Sources {#sources}
+## Sources
 
 `resolve` returns a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value, or a promise of any of them. It's called once per coordinate, the first time that coordinate is read, and the answer is kept. A `resolve` that throws isn't kept, so the next read of that coordinate tries again.
 

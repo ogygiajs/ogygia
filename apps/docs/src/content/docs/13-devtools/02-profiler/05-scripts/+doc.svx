@@ -60,7 +60,7 @@ Sections the recording had nothing for are `null` or empty. A window's stop adds
 
 `/__profiler/report/<id>.dump` answers the plain dump instead: `{ kind: 'ogygia-profiler-dump', version, meta, analysis, extras }`, the portable form a store and the `.ogp` export carry, and what `report_json()` below turns into this JSON.
 
-## Routes {#routes}
+## Routes
 
 Every route sits under the profiler's `path` (`/__profiler` by default) and, except where noted, needs the login or `x-profiler-key` in a build. A route that changes state takes `POST` only, and a `GET` to it answers `405`.
 
@@ -117,7 +117,7 @@ if (is_dump(dump)) {
 
 [`@ogygia/devtools/report`](/docs/devtools/api/report) has the signatures.
 
-## MCP {#mcp}
+## MCP
 
 `npx ogygia mcp` gives an AI agent the profiler as tools, and `npx ogygia ai` registers it for Claude Code ([MCP server](/docs/cli/commands#mcp)):
 
@@ -189,6 +189,6 @@ npx ogygia bisect --good v1.4.0 --bad HEAD --page /products \
 
 It measures the two ends first and sets the bar halfway between them (`--margin 0.5`), so noise below the bar can't mislead the search. A commit that fails to build is skipped, and the search steps around it. Ten commits take four builds, and a hundred take seven.
 
-## Tests {#tests}
+## Tests
 
 [`@ogygia/testing`](/docs/testing/guide) reads the same reports inside Playwright: `ogygia.profile(path)` returns a page's report for matchers like `toMeetBudget()`, and `ogygia.record(actions, { server: true })` puts a [window](/docs/devtools/profiler/recording#windows) around a test's actions.

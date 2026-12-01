@@ -32,7 +32,7 @@ export const router = routes({
 
 The [SPA router](/docs/app/spa-router#redirects) follows a redirect within your site without a full page load.
 
-## Error pages {#error-pages}
+## Error pages
 
 An `error()` thrown on a page's branch renders an error page, the router's `+error.svelte`. You set them on the table and on layouts:
 
@@ -101,7 +101,7 @@ An error page is a component. It gets these props:
 <a href="/">Back home</a>
 ```
 
-## Endpoint errors {#endpoint-errors}
+## Endpoint errors
 
 An endpoint has no error page. `error(status, message)` there answers JSON, `{ "error": message, "status": status }`, with that status. The [typed client](/docs/router/endpoints#client-answers) throws it as an `ApiError` with that object as its `body`.
 

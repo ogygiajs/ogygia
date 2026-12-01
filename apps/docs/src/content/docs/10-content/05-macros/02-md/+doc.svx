@@ -41,12 +41,12 @@ A region made by `md()` is plain HTML, so the passage can't hold anything that h
 
 With `markdown.overrides` on, links, images and inline code become components, so any passage that has one fails with `content_md_dynamic`.
 
-## Rules {#rules}
+## Rules
 
 - **`text` is written in the source.** A string, or a template literal with no `${…}`. An interpolation fails with [`content_code_interpolated`](/e/content_code_interpolated), a variable or expression with [`content_code_not_static`](/e/content_code_not_static), and a call without exactly one argument with [`content_md_arity`](/e/content_md_arity).
 - **It's rewritten in scripts.** A `.ts` or `.js` module or a `.svelte` component's `<script>`, not the template ([`macro_in_markup`](/e/macro_in_markup)). The `<script>` of a `.svx` or `.md` file isn't compiled for it yet, and a call there fails the build with the same code. Call it in a `.ts` module and import the region into the page.
 - **No local images.** A passage has no file of its own, so a relative image path has nothing to resolve from. Put the image in the component, with [`<Img>`](/docs/content/images/show); with `@ogygia/image` listed, a local image in a passage fails the build with [`image_markdown_no_file`](/e/image_markdown_no_file).
 
-## md vs code {#md-vs-code}
+## md vs code
 
 [`code`](/docs/content/macros/code) renders one highlighted snippet, with a language and the code block's meta. `md` renders a passage, with headings, lists and prose, and code blocks inside it. Use `code` for exactly one block, `md` for a passage. Both give a region you render the same way.

@@ -15,7 +15,7 @@ Every tab here reads the page as it is now. Hovering a row in the Hydration tab 
   import DockMock from '$lib/demos/DockMock.svelte' with { wake: 'visible' };
 </script>
 
-## Lens {#lens}
+## Lens
 
 The **Lens** tab is the starting point. Press **show overlay**, and every `<ogygia-region>` on the page gets a box, labelled with its component name, its wake (or `lake`, `hole`), and its JS cost. The boxes are tinted by kind, island, lake or hole, and an island's box is dashed while it's still cold. The overlay doesn't catch the pointer, so the page keeps working under it, and the boxes follow the page as you scroll.
 
@@ -50,7 +50,7 @@ The card has these parts, each shown when there's something in it:
 - **props**: the props the server sent it, decoded into a tree you can fold. A value that crossed as a shared object (a wired class, a store, a held region) shows as a chip with its hub id.
 - **identity**: its fingerprint, entry, mode and state.
 
-## Hydration {#hydration}
+## Hydration
 
 The **Hydration** tab answers one question per island: did it wake from the server's markup? Each island gets one status, worst first:
 
@@ -76,7 +76,7 @@ Two cases read differently than you'd expect:
 
 <DockMock pair tab="hydration" />
 
-## Bytes {#bytes}
+## Bytes
 
 The **Bytes** tab is the byte ledger. It reads differently in a build and on the dev server, because only a build has its final files.
 
@@ -93,7 +93,7 @@ The runtime's own files get a row. The **page** row counts every file once, over
 
 <DockMock pair tab="bytes" />
 
-## Wire {#wire}
+## Wire
 
 The **Wire** tab shows the data the server sent across each boundary. It reads the server's events for this page, so it needs `ogygia.handle()` in your hooks and, in a build, the devtools turned on before the page loaded.
 
@@ -106,7 +106,7 @@ An empty tab says "no server crossings recorded": the page came without the serv
 
 <DockMock pair tab="wire" />
 
-## Hub {#hub}
+## Hub
 
 The **Hub** tab shows the objects several islands share. A wired class, a store, a snippet, a held region or a function that crosses to the browser has one id, and the browser decodes it once per id, so every island holding it gets the same live object. See [Share one live object](/docs/data-state/state-context#sharing-state) and [Serialization](/docs/data-state/boundary).
 
@@ -114,7 +114,7 @@ Each row is one object: its name (the class or export name, else a short id), it
 
 A page with nothing shared says "no hub activity on this page". The hint after it names two pages from ogygia's own test app, which your app doesn't have ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)).
 
-## Nav {#nav}
+## Nav
 
 The **Nav** tab shows what the last in-app navigation did with each region. ogygia's [SPA router](/docs/app/spa-router) changes the page in place, so each region on the new page gets one decision:
 
@@ -129,7 +129,7 @@ At the top: where it went from and to, whether it was **reconciled in place** or
 
 Before the first in-app navigation, the tab says "no navigation yet".
 
-## Timeline {#timeline}
+## Timeline
 
 The **Timeline** tab puts the islands' steps on one time axis: one lane per island, plus a **page / nav** lane for the runtime's boot and navigations. A hole has no fingerprint in the browser, so its steps show in the page / nav lane ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Each lane shows the first time each step happened: scheduled, woke, hydrating, done, and a replayed click. A bar runs from the island's first step to done, with the time beside it. A bar still open on the right is an island still waking; a red one failed. Hover a dot for the step and its time.
 

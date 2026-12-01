@@ -97,7 +97,7 @@ A group takes four more options:
 | `badge`     | A label after the group's name in the sidebar.                                                                                                                                                                                           |
 | `collapsed` | Carried into the [tree](/docs/content/sites/site#nav-tree) as `collapsed: true` for a sidebar you draw yourself. The built-in `Sidebar` shows every group open today ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).          |
 
-## Placement {#placement}
+## Placement
 
 Every entry lands in the tree exactly once. The outline reads your list from top to bottom: an item takes the entries it names, a later item that names an entry already placed skips it, and a bare collection takes whatever of it is left. So you can `pick()` a few pages into a "Start here" group and then list the collection to sweep up the rest, without either one showing twice.
 
@@ -135,7 +135,7 @@ export const posts = content({
 export const blog = site({ outline: posts });
 ```
 
-## Redirects {#redirects}
+## Redirects
 
 When a page moves, list its old addresses in its frontmatter under `redirect_from`, as one string or a list. Each old address joins the group's `base` the same way the page's own address does.
 
@@ -187,7 +187,7 @@ const guides = content({
 export const docs = site({ outline: guides, prevNext: 'graph', trail: 'group' });
 ```
 
-## Outline API {#outline-api}
+## Outline API
 
 `docs.outline` is the built outline. Custom chrome and [custom checks](/docs/content/sites/checks#custom) use it to look up addresses. Each method takes an optional read context, `{}` (the public view) by default: last, except `neighbors`, which takes it third, before `scope` (`'site'` or `'group'`, as [`trail`](#prev-next)):
 

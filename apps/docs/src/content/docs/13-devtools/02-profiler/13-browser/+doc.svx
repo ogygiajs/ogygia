@@ -11,7 +11,7 @@ A server profile ends at the first byte. What the visitor feels comes after: dow
 
 Nothing to set up: log in at `/__profiler` (on the dev server there's no login), then open the page you profiled. The next report of that page, or the one you just made, fills in its browser side. Each report reads its own visit, the first one your browser sent after the report was made, so a second profile after a fix reads the second visit, not a mix.
 
-## Visit reporting {#visit-reporting}
+## Visit reporting
 
 The profiler puts a small reporting script into documents served to its own logged-in user, and only to them: the site-wide `og_profiler_beacon` cookie, signed for your session, is what tells the server you're that user. Visitors never get the script and pay nothing. The documents that carry it are marked `private, no-store`, so no shared cache keeps them, and, with `clientCpu` on (the default), they carry `Document-Policy: js-profiling` so Chromium lets the page sample its own CPU.
 
@@ -50,7 +50,7 @@ A few are the report's own:
 
 With the browser's CPU trace, a slow hydrate names the function that took the time ("mostly `render_rows` (Heavy.svelte:11)"). In the dock's Profiler tab, hovering one of these findings lights up its islands on the page.
 
-## Third parties {#third-parties}
+## Third parties
 
 Every origin other than the page's own counts as a third party. The report groups what each served by origin, with a kind read from the host name (tag manager, analytics, ads, session replay, chat, A/B testing, consent, fonts, library CDN). For each origin it shows the JS it served, how many of its scripts the page never names (a tag manager's tags), whether it held up the first paint, and, with the browser CPU, how long its code ran on the main thread. Three findings come from it:
 
@@ -60,7 +60,7 @@ Every origin other than the page's own counts as a third party. The report group
 
 The dock's Page tab shows the same table, from the same code.
 
-## Browser CPU {#browser-cpu}
+## Browser CPU
 
 When the browser supports JS Self-Profiling (Chromium), the page records its first 8 seconds of main-thread CPU, sampling every 10 ms, and sends it in. The report then gets a **browser CPU** section built like the server's: components by self time (each island's component, from the chunk it hydrated from), hot functions and a flame graph. It answers what the server can't: which island's hydration ate the main thread, and whether that was your code, a dependency or Svelte. The JSON lists each island's hydrate window under `browser.cpu.by_island`.
 
@@ -78,10 +78,10 @@ A row with advice carries a mark. Opening it shows the modules the browser downl
 
 This table feeds the island findings (`wake-inert`, `wake-crowd`, `islands-js-heavy`, `island-heavy-module`, `island-barrel`, `never-hydrated`, `hydration-mismatch`, `client-hydrate` and `island-browser-read`), and several of them link back to its rows. [Findings](/docs/devtools/profiler/findings#data) gives each one's trigger and threshold.
 
-## Island cost heatmap {#island-cost-heatmap}
+## Island cost heatmap
 
 Every island on one grid, with a column per cost: server render time, markup bytes, props bytes, unique JS, hydration time, when it finished waking during the visit, the first interaction inside it, and the layout shift its nodes caused. Each cell is shaded against the largest value in its column, and rows are sorted by how many columns an island leads. An island dark across its whole row should be static or wake later; one dark only in JS needs a smaller closure; one whose first interaction came seconds after it woke could wake on interaction. Click a column to sort by it.
 
-## DOM time travel {#dom-time-travel}
+## DOM time travel
 
 Each island's markup at three moments (as the server sent it, after it hydrated, and when the page went away), with the diff between them, and the visit's layout shifts drawn on a page-shaped map with the island that moved. When an island's hydrated markup differs from the server's, you see exactly which nodes changed: a design system inserting marks, a script rewriting text, or hydration rendering again. The snapshots are large, so they live only in the browser that made the visit and never reach the server. Open the page once while logged in, and the report reads them from that browser.

@@ -147,7 +147,7 @@ export const entries: EntryGenerator = async () =>
   (await router.entries()).map(({ path }) => ({ +++path: path.slice('/app/'.length)+++ }));
 ```
 
-## Kit routes {#kit-routes}
+## Kit routes
 
 One app can have both. Kit's file routes keep working for every path the table doesn't answer, and you can move routes from one to the other one at a time.
 

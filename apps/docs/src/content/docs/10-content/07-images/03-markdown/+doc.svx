@@ -18,7 +18,7 @@ cover: ./cover.jpg
 ![The harbor in the evening](./harbor.jpg "Seen from the pier")
 ```
 
-## Setup {#setup}
+## Setup
 
 List `content({ markdown })` and `image()` together. The image plugin offers the content plugin a markdown step, and the content plugin runs it on every `.md` and `.svx` file. There's nothing else to set up. [Publish content](/docs/content/overview#install) covers the content plugin's own setup (its `svelte.config.js` lines and types).
 

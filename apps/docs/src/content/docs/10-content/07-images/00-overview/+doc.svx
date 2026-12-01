@@ -31,7 +31,7 @@ What you get:
 - **No client JavaScript.** `<Img>` writes no script and no inline event handler.
 - **Markdown, CMS images and share cards.** `![alt](./photo.jpg)` in a post, an image whose URL comes from a CMS at request time, and a Svelte component drawn as a PNG for `og:image` all go through the same path.
 
-## Install {#install}
+## Install
 
 Install the package and [sharp](https://sharp.pixelplumbing.com), the encoder. Then list the `image()` plugin beside `ogygia()`, before `sveltekit()`, with the presets your site uses. A preset is a name for how an image is shown; [Img component](/docs/content/images/show#presets) covers what goes in one.
 
