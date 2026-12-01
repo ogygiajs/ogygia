@@ -167,7 +167,7 @@ test('regions that wake while the page settles a class it holds load it once, th
 		document.dispatchEvent(new Event('og:after-swap'));
 		fail = 'app/s';
 		const first = region('');
-		wire_classes_for(first);
+		expect(wire_classes_for(first), 'nothing of its own to load').toBeNull();
 		const ready = page_values_ready(first)!;
 		await new Promise((r) => setTimeout(r, 300));
 		const tried = loaded.filter((p) => p === 'app/s').length;
