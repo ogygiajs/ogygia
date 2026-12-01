@@ -1,6 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
+import { isScriptUrl } from '@ogygia/core/plugin/utils';
 import { rewrite_pass, type Step } from './pass.ts';
-import { restore } from './restore.ts';
+import { restore_roots, restore_with, type RestorerGlobals } from './restore.ts';
 import type { CheckOptions, RewriteCheck } from './types.ts';
 
 export function check_event(event?: RequestEvent): RequestEvent {
@@ -54,12 +55,13 @@ export async function check(
 	const mismatches: string[] = [];
 	const heard = (e: Event) => mismatches.push((e as CustomEvent<{ diff: string }>).detail.diff);
 	let dom: Document | DocumentFragment;
+	const own: RestorerGlobals = {};
 	if (kind === 'document') {
 		// oxlint-disable-next-line ogygia/html-sink -- .check() parses the markup a test hands it, into a document of its own that runs no script and is never inserted
 		dom = new DOMParser().parseFromString(out, 'text/html');
 		// oxlint-disable-next-line ogygia/owned-effects -- a listener on a document only this call holds: it goes with it
 		dom.addEventListener('ogygia:restore-mismatch', heard);
-		restore(dom);
+		restore_with(isScriptUrl, restore_roots(own, dom), dom);
 	} else {
 		const inert = document.implementation.createHTMLDocument('');
 		const t = inert.createElement('template');
@@ -70,7 +72,7 @@ export async function check(
 		// oxlint-disable-next-line ogygia/owned-effects -- a listener on an element only this call holds: it goes with it
 		box.addEventListener('ogygia:restore-mismatch', heard);
 		box.append(dom);
-		restore(box);
+		restore_with(isScriptUrl, restore_roots(own, inert), box);
 		dom.append(...Array.from(box.childNodes));
 	}
 	return { html: out, head, restored, failed, dom, mismatches };

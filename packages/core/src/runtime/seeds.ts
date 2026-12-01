@@ -18,6 +18,7 @@ import { warn } from '../messages/lazy.ts';
 import { REF_WIRE_KEY } from '../ref-key.ts';
 import { PAGE_SEED_SELECTOR } from '../page-seed-selector.ts';
 import { OGYGIA_PAGE_UNSHIPPED } from '../wire-markup.ts';
+import { page_hook } from '../page-globals.ts';
 
 const session = () => boot_link()[L_RUNTIME_SESSION];
 const server_channel = (doc: Document, selector: string) =>
@@ -92,9 +93,7 @@ const watch_unshipped: (raw: PageSeed | null, attr: string | null) => void = $ru
 		raw.data = new Proxy(raw.data as Record<string, unknown>, {
 			get(target, key, receiver) {
 				if (typeof key === 'string' && left.has(key) && !(key in target))
-					(globalThis as { __og_unshipped_read?: (key: string) => void }).__og_unshipped_read?.(
-						key
-					);
+					page_hook('__og_unshipped_read')?.(key);
 				return Reflect.get(target, key, receiver);
 			}
 		});

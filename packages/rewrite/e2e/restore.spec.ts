@@ -202,3 +202,40 @@ test('a router-fetched page is rendered as an answer: every host planned, and th
 	expect((load.headers()['vary'] ?? '').toLowerCase()).toContain('x-ogygia-spa');
 	expect((nav.headers()['vary'] ?? '').toLowerCase()).toContain('x-ogygia-spa');
 });
+
+test('og-handoff="replace" through the real runtime: the document’s host, a hole answer’s host already defined, and a router page’s host each end with the component’s render alone, and a classic head listener hears each', async ({
+	page
+}) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+	await page.goto('/restore-lab/handoff');
+	const own = '<i class="own">own</i><slot></slot>';
+	const root_of = (swap: string) =>
+		page.evaluate(
+			(s) => document.querySelector(`demo-swap[data-swap="${s}"]`)?.shadowRoot?.innerHTML ?? null,
+			swap
+		);
+	await expect.poll(() => root_of('doc')).toBe(own);
+	await expect.poll(() => root_of('hole')).toBe(own);
+	await page.locator('[data-swap-count]').click();
+	await expect(page.locator('[data-swap-count]')).toHaveText('swap count 1');
+	type Heard = { swap: string | null; html: string; sheets: number }[];
+	const heard = () => page.evaluate(() => (window as unknown as { __heard: Heard }).__heard);
+	const first = await heard();
+	expect(first.find((h) => h.swap === 'doc')).toMatchObject({ sheets: 1 });
+	expect(first.find((h) => h.swap === 'doc')!.html).toContain('server');
+	expect(first.find((h) => h.swap === 'hole')).toEqual({ swap: 'hole', html: own, sheets: 1 });
+	const documents: string[] = [];
+	page.on('request', (r) => r.resourceType() === 'document' && documents.push(r.url()));
+	await page.locator('[data-swap-go]').click();
+	await expect(page.locator('[data-swap-page="b"]')).toBeVisible();
+	expect(documents, 'an in-place navigation').toEqual([]);
+	await expect.poll(() => root_of('nav')).toBe(own);
+	expect((await heard()).find((h) => h.swap === 'nav')).toEqual({
+		swap: 'nav',
+		html: own,
+		sheets: 1
+	});
+	expect(errors).toEqual([]);
+});

@@ -1,0 +1,21 @@
+{
+	"name": "jumpstart-e2e-await-cycle",
+	"version": "0.0.1",
+	"private": true,
+	"description": "@ogygia/jumpstart's e2e app whose server code awaits at its top level under an import cycle (a barrel that a module it re-exports imports back), from a page's load and from a component, on SvelteKit 2.",
+	"type": "module",
+	"scripts": {
+		"build": "vite build",
+		"preview": "vite preview"
+	},
+	"dependencies": {
+		"ogygia": "workspace:*"
+	},
+	"devDependencies": {
+		"@ogygia/jumpstart": "workspace:*",
+		"@sveltejs/kit": "catalog:",
+		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"svelte": "catalog:",
+		"vite": "catalog:jumpstart"
+	}
+}

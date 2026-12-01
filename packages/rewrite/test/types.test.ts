@@ -50,6 +50,16 @@ describe('rewrite()', () => {
 			// @ts-expect-error a sheet's scope is page or shadow
 			const bad_scope: RewriteSheet = { key: 'k', css: '', scope: 'host' };
 			void bad_scope;
+			const with_attrs: RewriteSheet = {
+				key: 'k',
+				css: '',
+				scope: 'page',
+				attrs: { nonce: 'n', media: 'screen' }
+			};
+			void with_attrs;
+			// @ts-expect-error a sheet attribute's value is a string
+			const bad_attr: RewriteSheet = { key: 'k', css: '', scope: 'page', attrs: { media: 1 } };
+			void bad_attr;
 			// @ts-expect-error render gives results back, never nothing
 			rewrite({ match: 'x-', render: () => undefined });
 			// @ts-expect-error an element rewrite has no .html()

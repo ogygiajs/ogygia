@@ -1,10 +1,6 @@
 {
 	"exempt": [
 		{
-			"id": "packages/devtools/src/profiler/profiler-router.ts > build_profiler_router > routes:0~71c217 > /amondin > POST",
-			"reason": "the profiler's page-visit route: one call that hands the request to Profiler > #beacon, whose cost is the handler's; takes a live request context, so it can't be cloned; proven in packages/devtools/test/profiler-routes.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > some:0~0d9b89",
 			"reason": "build time, once per client build: finds the chunk that bundles the hydrate core among the bundle's chunks; proven in packages/compiler/test/island-deps.test.ts"
 		},
@@ -1155,10 +1151,6 @@
 		{
 			"id": "packages/postrender/src/server.ts > defineServer:0 > response > settle",
 			"reason": "settles the request's own flight (needs a live request context), constant work; proven in packages/postrender/e2e/postrender.spec.ts S20 and S21"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > show",
-			"reason": "browser only, inside the inlined standalone beacon script: reopens the visit, constant work; proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #take",
@@ -2593,10 +2585,6 @@
 			"reason": "browser only: one dynamic import of the realm's restorer at boot, where the document carried none; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:0~eb0d99",
-			"reason": "browser only: the restorer in, two assignments"
-		},
-		{
 			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f",
 			"reason": "browser only: the restorer's failed load, said once (packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts)"
 		},
@@ -2609,12 +2597,24 @@
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~0364ba > boot > report",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > boot > report",
 			"reason": "browser only: one call of the restore report at boot, or once the realm's restorer is in"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > defineClient:0~0364ba > hooks > answerParsed > then:0~a9247d",
+			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > hooks > answerParsed > then:0~fb4610",
 			"reason": "browser only: one restore of an answer that waited for the realm's restorer; the restore itself is measured (packages/rewrite/bench/restore.bench.ts)"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > restore_ready",
+			"reason": "one page_data read with a thenable check, constant work, once per answer or page built while the page has no restorer yet; proven in packages/core/test/page-data-inherited.test.ts and packages/rewrite/test/browser/client-restorer.test.ts"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > restore_ready > page_data:1~853e51",
+			"reason": "a shape check (a thenable), constant work; packages/core/test/page-data-own-element.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > adopt > data:2~9ea8b1",
+			"reason": "off the restorer bench's path (its restores hand their records to adopt, which reads no list): makes the list of waiting roots on an adopt before any root waited, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > keep_pristine",
@@ -2718,50 +2718,90 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > describe",
-			"reason": "browser only, on a found difference: names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
+			"reason": "off the restorer bench's path (its page restores clean): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > differ",
-			"reason": "browser only: compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its page restores clean): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm",
-			"reason": "browser only: one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
+			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~543c6f",
-			"reason": "browser only: one style declaration trimmed for the compare, constant work"
+			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
-			"reason": "browser only: drops one key's og-c markers from a host's elements, linear in the marked elements; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path: only for a host that refuses a shadow root, drops one key's og-c markers from its elements, linear in the marked elements; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unsafe_attr",
-			"reason": "browser only: one attribute's handler and script-URL check (is_script_url, benched in packages/core/bench/markup.bench.ts), constant work; test/browser/script-url.test.ts runs it"
+			"reason": "off the restorer bench's path (its hosts carry no attribute diff): one attribute's handler and script-URL check (is_script_url, benched in packages/core/bench/markup.bench.ts), constant work; test/browser/script-url.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > watch",
-			"reason": "browser only: adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (a Kit-hydrated page only, csr = true): adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > watch > MutationObserver:0~19a5fb",
-			"reason": "browser only: the class watch's callback over the DOM's mutation records (not recorded), linear in them"
+			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~66e0d9 > MutationObserver:0~19a5fb",
+			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
+			"reason": "off the restorer bench's path (it restores the page itself, so no root waits): makes the list of waiting roots the first time a root restored out of the page is recorded, constant work; test/restore-happy-dom.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/ownership.ts > rendered > page_data:1~c28d1f",
+			"reason": "a shape check (instanceof WeakSet), constant work; test/page-data-own-element.test.ts › \"the nodes the render placed are recorded and found …\" runs it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
-			"reason": "browser only: whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its page restores clean): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > arm > take",
+			"reason": "off the restorer bench's path (no component writes into a root there): an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > carry",
+			"reason": "off the restorer bench's path (no morph there): the morph's copy of a waiting root (a declarative root, each child copied by core's clone, the record moved), linear in the root's children; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > carry > flatMap:0~992beb",
+			"reason": "off the restorer bench's path (no morph there): one replace node mapped to its copy (a Map lookup), constant work"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
+			"reason": "one check per sheet a render returns, linear in its attrs (none for most sheets); every refused and accepted shape is proven in packages/rewrite/test/rewrite.test.ts › sheet attributes"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > restore_handoff_unknown > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > restore_handoff_unknown > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > config_helper_moved > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > config_helper_moved > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > assign:1~2812f9 > extensions",
+			"reason": "a tombstone: throws config_helper_moved when an old svelte config calls it, never on a working app; packages/compiler/test/vite-hooks.test.ts proves it"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > assign:1~2812f9 > preprocess",
+			"reason": "a tombstone: throws config_helper_moved when an old svelte config calls it, never on a working app; packages/compiler/test/vite-hooks.test.ts proves it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_adopt > waiting",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
-		},
-		{
-			"id": "packages/rewrite/src/restore.ts > restore_adopt > where",
 			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{
@@ -3425,568 +3465,8 @@
 			"reason": "one property of the realm's object against the key hooks (an oxc AST node: not replayable), constant work; proven in packages/core/test/plugins.test.ts"
 		},
 		{
-			"id": "packages/devtools/src/profiler/amondin.ts > beacon_critical",
-			"reason": "browser only: keeps the critical wait's three numbers for the visit (module state: not replayable), constant work"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > _restart_page_beacon",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > addEventListener:1~dfd6f3",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > changed",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > hydrated",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > input_on",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > join",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > keep_traces",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > nav_at",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > page",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > record_cpu",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > record_cpu > Promise:0~ae73a0",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > send",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > shift",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > shift > room:2~73a327",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > state",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > attr_changes",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > bare",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > beacon_mark",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > filter:0~8f06f4",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > filter:0~a73cb8",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > find:0~0a6610",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > find:0~bc3069",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > find:0~e3ec81",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > map:0~2193e7",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > map:0~65cce3",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > map:0~c1fd37",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > nav > map:0~f96977",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > sort:0~4c8f5b",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > sort:0~573645",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > sort:0~b014bc",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > type_of",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > charge",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > copy_of",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > describe_target",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > dom_shape",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > dom_shape > brief",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > dom_shape > sort:0~5ea730",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > ext_of",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush_cpu",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush_visit",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush_visit > send:1~6c0c97",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_faces_of",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_faces_of > filter:0~f6e8db",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_faces_of > map:0~6868ce",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_urls",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > fp_of",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > images_eager_below",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > images_unsized",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_seen",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_seen > setTimeout:0~60830c",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_with_scripts",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_with_scripts > sort:0~573645",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > keep_trace",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > make_profiler",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > nav_entry",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > nav_phases",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > nav_phases > put",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > addEventListener:1~be19cd",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > first",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > first > <anonymous>~289846",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > note_input",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > note_input > <anonymous>~2e916d",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~39305c",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~501833",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~501833 > room:2~72d4ff",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~9b53b9",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > push:0~c17dba > map:0~36304b",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > push:0~c17dba > sort:0~e31e69",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > push:0~ea2ba0 > map:0~e32754",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > room:2~1b81bf",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > room:2~4aabdf",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > some:0~f26c7b",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~c38d55",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~c7b584",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~c7b584 > room:2~3a8aa2",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~e7079f",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onblocked",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onerror",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onsuccess",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onupgradeneeded",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > oversized_images",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > paint_blocker",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > paint_blocker > <anonymous>~824531",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > paint_blocker > <anonymous>~e89c1b",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > post_trace",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > preloads_never_used",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > preloads_never_used > read_sheets",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > preloads_never_used > some:0~de3412",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > rect_of",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > resend_soon",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > resend_soon > setTimeout:0~e2c5ea",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > resource_type",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > room",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > room > findIndex:0~9d1681",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > schedule",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > send_after_preload_check",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > send_after_preload_check > addEventListener:1~32c758",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_cpu",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_cpu > check",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_interaction_cpu",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_interaction_cpu > setTimeout:0~60830c",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > stop",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > stop > catch:0~a1b2d0",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > stop_interaction_cpu",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > arr",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > onsuccess",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > union:2~90267e",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~0564b0",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~0a5830",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~2f9524",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~6624ce",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~7e6e9f",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > union",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > supports",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_attrs",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_name",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tool_made",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > unquote",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > unsupported_types",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > unsupported_types > filter:0~b0de67",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > watch_frame_gaps",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > watch_frame_gaps > tick",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > watch_frame_gaps > tick > room:2~3a8aa2",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
 			"id": "packages/devtools/src/document-request.ts > is_document_request",
 			"reason": "two header reads of a Request (not cloneable), constant work, once per request"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > page",
-			"reason": "browser only: the page beacon on a globalThis key (hidden state), one property read"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > beacon_warning > room:2~73a327",
-			"reason": "browser only: one warning's time for the page beacon's room check, constant work"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > island_record > room:2~e000b1",
-			"reason": "browser only: one island's start time for the page beacon's room check, constant work"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > describe_region",
-			"reason": "browser only: a DOM element to a short label (not replayable), at most a 30-character slice"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > part > visit",
-			"reason": "browser only: copies the regions' visit lists for the page beacon (module state: not replayable), linear in the kept entries; proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > part > snapshots",
-			"reason": "browser only: the hydrated snapshots, re-read from the DOM on the final send (not replayable), linear in the kept snapshots"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin.ts > part > waking",
-			"reason": "browser only: whether a region is still waking (a DOM query: not replayable), one querySelectorAll"
 		},
 		{
 			"id": "packages/devtools/src/server.ts > dock_measures",
@@ -4019,14 +3499,6 @@
 		{
 			"id": "packages/devtools/src/messages/runtime.ts > DEVTOOLS_WARNINGS > devtools_page_beacon_load_failed > details",
 			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/devtools/src/page-amondin-start.ts > start_page_beacon",
-			"reason": "browser only, a build's switched-on dock: loads and starts the page beacon once per document (its loader, a function: not cloneable); proven in packages/devtools/e2e/dock-switch.spec.ts"
-		},
-		{
-			"id": "packages/devtools/src/page-amondin-start.ts > start_page_beacon > load",
-			"reason": "browser only: the default loader, one dynamic import of the beacon's chunk, once per document"
 		},
 		{
 			"id": "packages/devtools/src/client.ts > plugin > hooks > regionMount",
@@ -4169,30 +3641,6 @@
 			"reason": "the sort comparator of a call's parameters (a closure Array.sort calls, not replayable on its own), constant work per pair; frameAddress around it is proven in packages/core/test/frame-address.test.ts (#916)"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #wake_again",
-			"reason": "browser only, an error path: an island whose code failed to download waits for the window's online event or its backoff (a live element and window, not cloneable), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891) and island-code-online-retry.test.ts (#2271)"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_dropped",
-			"reason": "an error path, constant work: one WeakMap read; it returns a promise (not cloneable); proven in packages/core/test/import-again.test.ts and test/browser/island-code-online-retry.test.ts (#2271)"
-		},
-		{
-			"id": "packages/core/src/runtime/network.ts > next_try",
-			"reason": "an error path, constant work: two comparisons and one backoffAfter (itself measured); reads navigator.onLine and the backoff's randomness, so a replay sees hidden state; proven in packages/core/test/network-next-try.test.ts (#2271)"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > failed_download",
-			"reason": "an error path, constant work: walks an error's cause chain (a few links) for the first failed import; an Error with a cause is not replayable; proven in packages/core/test/import-again.test.ts (#2280)"
-		},
-		{
-			"id": "packages/core/src/runtime/wire-classes.ts > load > then:0~67239b",
-			"reason": "browser only: a class module's import landing (a promise callback, not replayable), constant work: clears its failed download; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
-		},
-		{
-			"id": "packages/core/src/runtime/wire-classes.ts > load > then:1~73a755",
-			"reason": "browser only, an error path: a class module's import failing (a promise callback, not replayable), constant work: notes the failed download; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
-		},
-		{
 			"id": "packages/core/src/runtime/network.ts > browser_offline",
 			"reason": "browser only: reads navigator.onLine (hidden state: the browser's network), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891)"
 		},
@@ -4301,22 +3749,6 @@
 			"reason": "a live Vite transform hook (its this.resolve is the plugin context, not recorded); returns at once for a module without import_again or a file token; proven in packages/compiler/test/lazy-files.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10",
-			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > wait",
-			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > then:0~85ee5e",
-			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > then:0~85ee5e > once:1~b3964f",
-			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/import-again.ts > downloaded",
 			"reason": "browser only: whether the download record or the page's timeline holds a URL (a Map read, one timeline query: the timeline is the browser's, not replayable), once per critical preload link while the load scheduler waits; proven in packages/core/test/import-again.test.ts and packages/core/test/browser/load-scheduler.test.ts"
 		},
@@ -4415,66 +3847,6 @@
 		{
 			"id": "packages/devtools/src/devtools/session.ts > resume_session",
 			"reason": "browser only: starts the recorder on the saved parts (module state, the document's body), once per document; proven by packages/testing/e2e/ogygia-testing.spec.ts (record() across a full page load)"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeAnswered",
-			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeBatchMissed",
-			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeFailed",
-			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > regionFailed",
-			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > regionHydrated",
-			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > beacon_hook",
-			"reason": "browser only: one hook call to the beacon, once per page (first_handling), a switch on the hook name (a DOM element in the event: not cloneable)"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > criticalSettled",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > entryFallback",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > holeAnswered",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > holeBatchMissed",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > holeFailed",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > navigated",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > regionFailed",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > regionHydrated",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > warning",
-			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
 		},
 		{
 			"id": "packages/devtools/src/client.ts > plugin > boot > realm_boot:1~ef831d > lend",
@@ -4603,10 +3975,6 @@
 		{
 			"id": "packages/testing/src/index.ts > withOgygia > extend:0~40fb42 > ogygia > Ogygia:0~36a362 > addInitScript",
 			"reason": "keeps the driver's injection to await before the test's first load (a live Page: not recorded), once per test; proven by packages/testing/e2e/ogygia-testing.spec.ts"
-		},
-		{
-			"id": "packages/devtools/src/client-amondin.ts > plugin > boot",
-			"reason": "browser only: installs the beacon once per page (install_beacon), constant work of its own"
 		},
 		{
 			"id": "packages/devtools/src/client.ts > plugin > hooks > regionWoke",
@@ -5173,18 +4541,6 @@
 			"reason": "browser only: one query of the page's regions, then region_names; proven in packages/core/test/browser/form-restore-region-identity.test.ts"
 		},
 		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_name_end",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_end",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > pieces",
-			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
-		},
-		{
 			"id": "packages/core/src/messages/core.ts > ERRORS > page_promise_unresolved > details",
 			"reason": "a message's wording, read once when the error is shown: constant work"
 		},
@@ -5263,10 +4619,6 @@
 		{
 			"id": "packages/core/src/server/fn-manifest-script.ts > fn_manifest_script > map:0~9c7d1b",
 			"reason": "the map callback of one manifest entry (a closure fn_manifest_script calls), one JSON.stringify of the tag, constant work per entry"
-		},
-		{
-			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > comment_end",
-			"reason": "profiler only (a page a developer opens): where one comment ends, a few prefix checks and one indexOf, linear in the comment"
 		},
 		{
 			"id": "packages/devtools/src/profiler/dom-diff.ts > tokenize_html > markup_tokens:1~8f6eed",
@@ -6429,7 +5781,7 @@
 			"reason": "browser, dev and rules builds only: one JSON.parse of the seed's left-out key list and one Proxy, once per page seed; proven in packages/core/test/browser/seed-unshipped.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/seeds.ts > watch_unshipped > Proxy:1~2cf71b > get",
+			"id": "packages/core/src/runtime/seeds.ts > watch_unshipped > Proxy:1~0c17f5 > get",
 			"reason": "browser, dev and rules builds only: one set lookup per page.data read, constant work; proven in packages/core/test/browser/seed-unshipped.test.ts"
 		},
 		{
@@ -6769,11 +6121,35 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_ERRORS > jumpstart_await_cycle > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > retry",
+			"reason": "wraps Vite's builder (functions, not cloneable), once per vite build, constant work; packages/jumpstart/test/run-time.test.ts and e2e/jumpstart.spec.ts run it"
+		},
+		{
+			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > retry > build",
+			"reason": "runs Vite's own environment build (async, the file system), at most twice per vite build; packages/jumpstart/test/run-time.test.ts and e2e/jumpstart.spec.ts run it"
+		},
+		{
+			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > order > line:1~91dd47 > map:0~7429bf",
+			"reason": "names the cycle's modules in the fallback line, once per build that fell back, linear in the cycle; reached only after retry builds again, which packages/jumpstart/test/run-time.test.ts runs"
+		},
+		{
 			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_external > details",
 			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_external_none > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_file_beside > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_run_order > details",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -6791,10 +6167,6 @@
 		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > constructor",
 			"reason": "stores the options, constant work"
-		},
-		{
-			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > environment",
-			"reason": "builds the SSR environment's options (functions, not cloneable), once per build, constant work; packages/jumpstart/test/server-chunks.test.ts runs it"
 		},
 		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin",
@@ -6819,10 +6191,6 @@
 		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin > configResolved",
 			"reason": "a Vite hook: runs once per build in Rolldown's plugin context (`this.environment`, `getModuleInfo`), which a recorded input cannot replay; packages/jumpstart/e2e/jumpstart.spec.ts runs it on Kit 2 and Kit 3"
-		},
-		{
-			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin > configResolved > resolved:1~f83163",
-			"reason": "the logger callback Vite's resolved config hands, one call per build; packages/jumpstart/e2e/jumpstart.spec.ts runs it"
 		},
 		{
 			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > plugin > environment",
@@ -6863,6 +6231,34 @@
 		{
 			"id": "packages/core/src/runtime/reload-needed.ts > file_without_retry_mark",
 			"reason": "one URL parse per region on the page, browser only, once per page at most; test/browser/reload-needed-hook.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > page_hook",
+			"reason": "browser only: one window read and one typeof check per hook call, constant work; proven in packages/core/test/browser/page-hook-named-element.test.ts"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > page_data",
+			"reason": "browser only: one own-property check and one window read per datum read, constant work; proven in packages/core/test/browser/page-data-named-element.test.ts"
+		},
+		{
+			"id": "packages/core/src/page-globals.ts > restore_log",
+			"reason": "browser only: one page_data read and one Array.isArray check, constant work; proven in packages/core/test/browser/page-data-named-element.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/disclose-version.ts > disclose_version > page_data:1~02c701",
+			"reason": "a shape check (an object holding a Set), once per boot, constant work; packages/compiler/test/disclose-version.test.ts and packages/core/test/browser/disclose-version-named-element.test.ts run it"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > restores_part",
+			"reason": "browser only: the first 20 entries of the restorer's log, once per beacon visit record, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/html-sink.ts > note_parsed",
+			"reason": "rules tier only ($rules), folded out of production: hands a parsed tree to the rules' parse check, one call per parse, constant work"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > arm_head_deny",
+			"reason": "rules tier only ($rules), folded out of production: hands the head deny list to the rules once per boot, constant work"
 		},
 		{
 			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
@@ -9073,290 +8469,6 @@
 			"reason": "build only, once per app build: one machine move; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
 		},
 		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
-			"reason": "a message's one line for its warning: one template, printed when a watched build's marked page could not be removed; test/build-end-hooks.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > details",
-			"reason": "a message's prose for its docs page: constant text"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > text",
-			"reason": "a message's one line for its warning: one template, printed when a watched build's end failed; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > details",
-			"reason": "a message's prose for its docs page: constant text"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > #make",
-			"reason": "build only, once per app build: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owes",
-			"reason": "build only, once per app build: reads one machine; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owned",
-			"reason": "build only, once per server leg start and write: reads one machine; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > open",
-			"reason": "build only, once per app build: one machine move; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted",
-			"reason": "build only, once per watch rebuild: one machine move; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted > alone:0~c78c0b",
-			"reason": "build only, once per watch rebuild: the owed end, if any (measured in its own files, write_built); test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > written",
-			"reason": "build only, once per server leg written: one machine move, then the build's end (measured in its own files, write_built); test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > close",
-			"reason": "build only, once per app build: two machine moves; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > BuildEnd > leg",
-			"reason": "build only, once per server leg: one object; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > Leg > constructor",
-			"reason": "build only, once per server leg: keeps what it is given; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > Leg > start",
-			"reason": "build only, once per server leg started: hands on to the app build; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > Leg > written",
-			"reason": "build only, once per server leg written: hands on to the app build; test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/handoff.ts > leave_handoff",
-			"reason": "build time, a few times per build: writes the environment; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > cache_dir",
-			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > BuildMakes > static close",
-			"reason": "build time, at most once per build that failed: one map lookup; test/build-end-hooks.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > drop_run",
-			"reason": "build time, at most once per build: writes the environment; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > files_of",
-			"reason": "build time, once per watched build whose end failed: reads the prerendered folders; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > ended_run",
-			"reason": "build time, once per build: one object; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > late_run",
-			"reason": "build time, once per watch rebuild: one path, no folder made; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > live_run",
-			"reason": "build time, a few times per build: one file system check; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > new_run",
-			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > opened",
-			"reason": "build time, once per build: a folder made, with a random name; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > remove_marked",
-			"reason": "build time, once per build that failed or rebuild: reads every prerendered file; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > remove_run",
-			"reason": "build time, once per build's end: one folder checked, then deleted; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > run_folder",
-			"reason": "build time, once per build's end: a few stats and real paths of one folder; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > run_folder > filter:0~0ce99a",
-			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > run_folder > some:0~7b279c",
-			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static home",
-			"reason": "build time, once per run opened: one folder made and checked, one real path; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static #remembers",
-			"reason": "build time, once per build's end: one path compared, at most one folder checked; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts",
-			"reason": "build time, once per build's end: two folders checked and resolved, three paths compared; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts > filter:0~f1eef8",
-			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > cache_runs",
-			"reason": "build time, once per run opened and once per end: one path; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > own_temp_runs",
-			"reason": "build time, once per run opened with no cache and once per end: one folder checked; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > real_parent",
-			"reason": "build time, a few times per build's end: one real path; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > own_temp_root",
-			"reason": "once per live server's store and once per build's end: one path; test/server.test.ts and test/run-folder.test.ts run it"
-		},
-		{
-			"id": "packages/image/src/store.ts > make_own_temp_root",
-			"reason": "once per live server's store and once per run opened with no cache: one folder made; test/server.test.ts and test/run-folder.test.ts run it"
-		},
-		{
-			"id": "packages/image/src/store.ts > handed_store",
-			"reason": "once per process's maker, when a build handed it a store: one folder checked; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > homes",
-			"reason": "once per folder vouched for or checked: one thread data read; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > homes > filter:0~1ecd61",
-			"reason": "once per folder vouched for or checked, over the few folders this process vouched for; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > ours",
-			"reason": "a few times per build, dev server or maker that is handed a handoff: one real path and one folder checked; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > ours > some:0~780e80",
-			"reason": "a few times per build, over the few folders this process vouched for; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > own_temp_home",
-			"reason": "a few times per build, dev server or maker that is handed a handoff: one folder checked; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > real_path",
-			"reason": "a few times per build: a few stats and one real path; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > vouch",
-			"reason": "a few times per build or dev server: one real path and one thread data write; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > within",
-			"reason": "a few times per build, over the few folders this process vouched for: one relative path; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > own_folders",
-			"reason": "build time, a few times per build or dev server that takes a held handoff: two folders checked; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > own_homes",
-			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: the few folders the image code owns; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > own_homes > filter:0~f1eef8",
-			"reason": "a few times per build, over the few folders the image code owns: one comparison each; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > run_ours",
-			"reason": "a few times per build, dev server or prerender that is handed an open run: one real path and two stats; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > run_ours > some:0~4de1f9",
-			"reason": "a few times per build, over the few folders the image code owns: one path join each; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > working_cache_home",
-			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: one stat and one real path; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > own_notes",
-			"reason": "build time, a few times per build or dev server that is handed a handoff: one notes file checked; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > vouch_cache",
-			"reason": "build time, a few times per build or dev server that takes a held handoff: one cache folder vouched for; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > text",
-			"reason": "a message's one line for its warning: one template, printed when a build or prerender is handed a notes file outside the image's runs folders; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > details",
-			"reason": "a message's prose for its docs page: constant text"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > own_folders > filter:0~2fdc19",
-			"reason": "build time, over two folders; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > temp_prefix",
-			"reason": "build time, once per build or dev server with no cache: one string; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > holds",
-			"reason": "build time, once per build's end, two path comparisons; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > text",
-			"reason": "a message's one line for its warning: one template, printed when a build's end keeps a notes folder that is no run's; test/run-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > details",
-			"reason": "a message's prose for its docs page: constant text"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_folder_refused > text",
-			"reason": "a message's one line for its warning: one template, printed when a build is handed a store or remote folder that is not the image's own; test/store-folder.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_folder_refused > details",
-			"reason": "a message's prose for its docs page: constant text"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > rooted",
-			"reason": "build time, a few times per build: one comparison, or writes the environment; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > served",
-			"reason": "build time, once per build or dev server: loads sharp and opens a store; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-files.ts > start_run",
-			"reason": "build time, once per server leg started: writes the environment; test/build-write.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > #end_owed",
-			"reason": "build only, once per app build: two machine moves around the build's end (measured in its own files, write_built); test/build-end.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/vite/build-end.ts > AppBuild > #alone",
-			"reason": "build only, a few times per app build: a lock taken and freed; test/build-end.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/vite/build-end.ts > BuildEnd > close",
 			"reason": "build only, once per app build: one machine move and a waiting end; proven in test/build-end.test.ts › when an app build hook builds the legs (Kit 3), the end waits for this plugin's last buildApp"
 		},
@@ -10083,6 +9195,990 @@
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
+			"reason": "a message's one line for its warning: one template, printed when a watched build's marked page could not be removed; test/build-end-hooks.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > text",
+			"reason": "a message's one line for its warning: one template, printed when a watched build's end failed; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_owed_end > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > #make",
+			"reason": "build only, once per app build: hands on to the end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owes",
+			"reason": "build only, once per app build: reads one machine; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > get owned",
+			"reason": "build only, once per server leg start and write: reads one machine; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > open",
+			"reason": "build only, once per app build: one machine move; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted",
+			"reason": "build only, once per watch rebuild: one machine move; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > restarted > alone:0~c78c0b",
+			"reason": "build only, once per watch rebuild: the owed end, if any (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > written",
+			"reason": "build only, once per server leg written: one machine move, then the build's end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > close",
+			"reason": "build only, once per app build: two machine moves; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > BuildEnd > leg",
+			"reason": "build only, once per server leg: one object; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > constructor",
+			"reason": "build only, once per server leg: keeps what it is given; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > start",
+			"reason": "build only, once per server leg started: hands on to the app build; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > Leg > written",
+			"reason": "build only, once per server leg written: hands on to the app build; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/handoff.ts > leave_handoff",
+			"reason": "build time, a few times per build: writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > cache_dir",
+			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > BuildMakes > static close",
+			"reason": "build time, at most once per build that failed: one map lookup; test/build-end-hooks.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > drop_run",
+			"reason": "build time, at most once per build: writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > files_of",
+			"reason": "build time, once per watched build whose end failed: reads the prerendered folders; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > ended_run",
+			"reason": "build time, once per build: one object; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > late_run",
+			"reason": "build time, once per watch rebuild: one path, no folder made; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > live_run",
+			"reason": "build time, a few times per build: one file system check; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > new_run",
+			"reason": "build time, once per build: a folder made; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > opened",
+			"reason": "build time, once per build: a folder made, with a random name; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > remove_marked",
+			"reason": "build time, once per build that failed or rebuild: reads every prerendered file; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > rooted",
+			"reason": "build time, a few times per build: one comparison, or writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > served",
+			"reason": "build time, once per build or dev server: loads sharp and opens a store; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > start_run",
+			"reason": "build time, once per server leg started: writes the environment; test/build-write.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > #end_owed",
+			"reason": "build only, once per app build: two machine moves around the build's end (measured in its own files, write_built); test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-end.ts > AppBuild > #alone",
+			"reason": "build only, a few times per app build: a lock taken and freed; test/build-end.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > remove_run",
+			"reason": "build time, once per build's end: one folder checked, then deleted; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder",
+			"reason": "build time, once per build's end: a few stats and real paths of one folder; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder > filter:0~0ce99a",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > run_folder > some:0~7b279c",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static home",
+			"reason": "build time, once per run opened: one folder made and checked, one real path; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static #remembers",
+			"reason": "build time, once per build's end: one path compared, at most one folder checked; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts",
+			"reason": "build time, once per build's end: two folders checked and resolved, three paths compared; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > RunsFolders > static trusts > filter:0~f1eef8",
+			"reason": "build time, once per build's end, over two paths; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > cache_runs",
+			"reason": "build time, once per run opened and once per end: one path; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > own_temp_runs",
+			"reason": "build time, once per run opened with no cache and once per end: one folder checked; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > real_parent",
+			"reason": "build time, a few times per build's end: one real path; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > own_temp_root",
+			"reason": "once per live server's store and once per build's end: one path; test/server.test.ts and test/run-folder.test.ts run it"
+		},
+		{
+			"id": "packages/image/src/store.ts > make_own_temp_root",
+			"reason": "once per live server's store and once per run opened with no cache: one folder made; test/server.test.ts and test/run-folder.test.ts run it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > temp_prefix",
+			"reason": "build time, once per build or dev server with no cache: one string; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > holds",
+			"reason": "build time, once per build's end, two path comparisons; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > text",
+			"reason": "a message's one line for its warning: one template, printed when a build's end keeps a notes folder that is no run's; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_kept > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/image/src/store.ts > handed_store",
+			"reason": "once per process's maker, when a build handed it a store: one folder checked; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > homes",
+			"reason": "once per folder vouched for or checked: one thread data read; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > homes > filter:0~1ecd61",
+			"reason": "once per folder vouched for or checked, over the few folders this process vouched for; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > ours",
+			"reason": "a few times per build, dev server or maker that is handed a handoff: one real path and one folder checked; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > ours > some:0~780e80",
+			"reason": "a few times per build, over the few folders this process vouched for; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > own_temp_home",
+			"reason": "a few times per build, dev server or maker that is handed a handoff: one folder checked; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > real_path",
+			"reason": "a few times per build: a few stats and one real path; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > vouch",
+			"reason": "a few times per build or dev server: one real path and one thread data write; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > within",
+			"reason": "a few times per build, over the few folders this process vouched for: one relative path; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > own_folders",
+			"reason": "build time, a few times per build or dev server that takes a held handoff: two folders checked; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > own_folders > filter:0~2fdc19",
+			"reason": "build time, over two folders; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_folder_refused > text",
+			"reason": "a message's one line for its warning: one template, printed when a build is handed a store or remote folder that is not the image's own; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_folder_refused > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/image/src/store.ts > own_homes",
+			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: the few folders the image code owns; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > own_homes > filter:0~f1eef8",
+			"reason": "a few times per build, over the few folders the image code owns: one comparison each; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > run_ours",
+			"reason": "a few times per build, dev server or prerender that is handed an open run: one real path and two stats; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > run_ours > some:0~4de1f9",
+			"reason": "a few times per build, over the few folders the image code owns: one path join each; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/store.ts > working_cache_home",
+			"reason": "a few times per build, dev server, maker or prerender that is handed a handoff: one stat and one real path; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > own_notes",
+			"reason": "build time, a few times per build or dev server that is handed a handoff: one notes file checked; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/vite/build-files.ts > vouch_cache",
+			"reason": "build time, a few times per build or dev server that takes a held handoff: one cache folder vouched for; test/store-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > text",
+			"reason": "a message's one line for its warning: one template, printed when a build or prerender is handed a notes file outside the image's runs folders; test/run-folder.test.ts runs it"
+		},
+		{
+			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_run_refused > details",
+			"reason": "a message's prose for its docs page: constant text"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profiler-router.ts > build_profiler_router > routes:0~71c217 > /amondin > POST",
+			"reason": "the profiler's page-visit route: one call that hands the request to Profiler > #beacon, whose cost is the handler's; takes a live request context, so it can't be cloned; proven in packages/devtools/test/profiler-routes.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > show",
+			"reason": "browser only, inside the inlined standalone beacon script: reopens the visit, constant work; proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > beacon_critical",
+			"reason": "browser only: keeps the critical wait's three numbers for the visit (module state: not replayable), constant work"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > _restart_page_beacon",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > addEventListener:1~dfd6f3",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > changed",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > hydrated",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > input_on",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > join",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > keep_traces",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > nav_at",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > page",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > record_cpu",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > record_cpu > Promise:0~ae73a0",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > send",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > shift",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > shift > room:2~73a327",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > api > state",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > attr_changes",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > bare",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > beacon_mark",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > filter:0~8f06f4",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > filter:0~a73cb8",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > find:0~0a6610",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > find:0~bc3069",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > find:0~e3ec81",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > map:0~2193e7",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > map:0~65cce3",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > map:0~c1fd37",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > nav > map:0~f96977",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > sort:0~4c8f5b",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > sort:0~573645",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > sort:0~b014bc",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > build_visit_now > type_of",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > charge",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > copy_of",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > describe_target",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > dom_shape",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > dom_shape > brief",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > dom_shape > sort:0~5ea730",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > ext_of",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush_cpu",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush_visit",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > flush_visit > send:1~6c0c97",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_faces_of",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_faces_of > filter:0~f6e8db",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_faces_of > map:0~6868ce",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > font_urls",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > fp_of",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > images_eager_below",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > images_unsized",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_seen",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_seen > setTimeout:0~60830c",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_with_scripts",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > interaction_with_scripts > sort:0~573645",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > keep_trace",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > make_profiler",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > nav_entry",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > nav_phases",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > nav_phases > put",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > addEventListener:1~be19cd",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > first",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > first > <anonymous>~289846",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > note_input",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not cloneable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > note_input > <anonymous>~2e916d",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~39305c",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~501833",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~501833 > room:2~72d4ff",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~9b53b9",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > push:0~c17dba > map:0~36304b",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > push:0~c17dba > sort:0~e31e69",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > push:0~ea2ba0 > map:0~e32754",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > room:2~1b81bf",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > room:2~4aabdf",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~a64809 > some:0~f26c7b",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~c38d55",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~c7b584",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~c7b584 > room:2~3a8aa2",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > observe > watch:1~e7079f",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onblocked",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onerror",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onsuccess",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > open_db > Promise:0~9a7258 > onupgradeneeded",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > oversized_images",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > paint_blocker",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > paint_blocker > <anonymous>~824531",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > paint_blocker > <anonymous>~e89c1b",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > post_trace",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > preloads_never_used",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > preloads_never_used > read_sheets",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > preloads_never_used > some:0~de3412",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > rect_of",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > resend_soon",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > resend_soon > setTimeout:0~e2c5ea",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > resource_type",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > room",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > room > findIndex:0~9d1681",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > schedule",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > send_after_preload_check",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > send_after_preload_check > addEventListener:1~32c758",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_cpu",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_cpu > check",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_interaction_cpu",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > start_interaction_cpu > setTimeout:0~60830c",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > stop",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > stop > catch:0~a1b2d0",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > stop_interaction_cpu",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not recorded); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > arr",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > onsuccess",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > union:2~90267e",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~0564b0",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~0a5830",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~2f9524",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~6624ce",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > rec > visit > union:2~7e6e9f",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > store_visit > onsuccess > union",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > supports",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_attrs",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_name",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tool_made",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > unquote",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > unsupported_types",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > unsupported_types > filter:0~b0de67",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > watch_frame_gaps",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > watch_frame_gaps > tick",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > watch_frame_gaps > tick > room:2~3a8aa2",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: never ran); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > page",
+			"reason": "browser only: the page beacon on a globalThis key (hidden state), one property read"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > beacon_warning > room:2~73a327",
+			"reason": "browser only: one warning's time for the page beacon's room check, constant work"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > island_record > room:2~e000b1",
+			"reason": "browser only: one island's start time for the page beacon's room check, constant work"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > describe_region",
+			"reason": "browser only: a DOM element to a short label (not replayable), at most a 30-character slice"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > part > visit",
+			"reason": "browser only: copies the regions' visit lists for the page beacon (module state: not replayable), linear in the kept entries; proven in packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > part > snapshots",
+			"reason": "browser only: the hydrated snapshots, re-read from the DOM on the final send (not replayable), linear in the kept snapshots"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin.ts > part > waking",
+			"reason": "browser only: whether a region is still waking (a DOM query: not replayable), one querySelectorAll"
+		},
+		{
+			"id": "packages/devtools/src/page-amondin-start.ts > start_page_beacon",
+			"reason": "browser only, a build's switched-on dock: loads and starts the page beacon once per document (its loader, a function: not cloneable); proven in packages/devtools/e2e/dock-switch.spec.ts"
+		},
+		{
+			"id": "packages/devtools/src/page-amondin-start.ts > start_page_beacon > load",
+			"reason": "browser only: the default loader, one dynamic import of the beacon's chunk, once per document"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #wake_again",
+			"reason": "browser only, an error path: an island whose code failed to download waits for the window's online event or its backoff (a live element and window, not cloneable), constant work; proven in packages/core/test/browser/hole-offline.test.ts (#891) and island-code-online-retry.test.ts (#2271)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_dropped",
+			"reason": "an error path, constant work: one WeakMap read; it returns a promise (not cloneable); proven in packages/core/test/import-again.test.ts and test/browser/island-code-online-retry.test.ts (#2271)"
+		},
+		{
+			"id": "packages/core/src/runtime/network.ts > next_try",
+			"reason": "an error path, constant work: two comparisons and one backoffAfter (itself measured); reads navigator.onLine and the backoff's randomness, so a replay sees hidden state; proven in packages/core/test/network-next-try.test.ts (#2271)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > failed_download",
+			"reason": "an error path, constant work: walks an error's cause chain (a few links) for the first failed import; an Error with a cause is not replayable; proven in packages/core/test/import-again.test.ts (#2280)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > load > then:0~67239b",
+			"reason": "browser only: a class module's import landing (a promise callback, not replayable), constant work: clears its failed download; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
+		},
+		{
+			"id": "packages/core/src/runtime/wire-classes.ts > load > then:1~73a755",
+			"reason": "browser only, an error path: a class module's import failing (a promise callback, not replayable), constant work: notes the failed download; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
+		},
+		{
+			"id": "packages/core/src/class-downloads.ts > note_class_download",
+			"reason": "browser only: notes or clears one class module's last failed download (one Map write on a page-owned record), constant work; proven in packages/core/test/browser/wire-classes.test.ts (#2280)"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10",
+			"reason": "browser only: a failed retry's import (an Error: not replayable): starts the wait for its verdict, constant work of its own; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > wait",
+			"reason": "browser only: holds (or clears) the verdict on the loader's failed state (machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > then:0~85ee5e",
+			"reason": "browser only: the retry's verdict once its timing entry lands (the loader's machine state: not replayable), one state move; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/import-again.ts > import_again > next > catch:0~261d10 > then:0~85ee5e > once:1~b3964f",
+			"reason": "browser only: says once per page that a reload is needed (a dependency's failure no URL fixes), constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeAnswered",
+			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeBatchMissed",
+			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeFailed",
+			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > regionFailed",
+			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > regionHydrated",
+			"reason": "browser only: one hook event to its beacon function (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > beacon_hook",
+			"reason": "browser only: one hook call to the beacon, once per page (first_handling), a switch on the hook name (a DOM element in the event: not cloneable)"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > criticalSettled",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > entryFallback",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > holeAnswered",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > holeBatchMissed",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > holeFailed",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > navigated",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > regionFailed",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > regionHydrated",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > hooks > warning",
+			"reason": "browser only: hands one hook event on to the realm or beacon that records it (a DOM element in the event: not replayable), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/client-amondin.ts > plugin > boot",
+			"reason": "browser only: installs the beacon once per page (install_beacon), constant work of its own"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_name_end",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > tag_end",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > pieces",
+			"reason": "browser only: inside the inlined page beacon script (standalone_beacon, sent as its own source text, so every helper lives in its one closure over the page's state: not replayable); proven in packages/devtools/e2e/profiler-beacon-standalone.spec.ts and packages/devtools/test/profiler-page-beacon-parity.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > comment_end",
+			"reason": "profiler only (a page a developer opens): where one comment ends, a few prefix checks and one indexOf, linear in the comment"
 		}
 	]
 }

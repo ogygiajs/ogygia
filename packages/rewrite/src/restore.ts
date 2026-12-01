@@ -26,31 +26,74 @@
  * `restore_late` in every build). Answers are parsed inert (core's runtime/html-sink.ts, #382), so this is the
  * page-load case: a component runtime that upgraded first.
  */
-import type { PageGlobals, PendingShadow, WaitingShadow } from '@ogygia/core/plugin/client';
+import type { PageGlobals, PendingShadow, RootWait } from '@ogygia/core/plugin/client';
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
 
 /** The restorer with core's script-URL check: what a module calls. */
 export function restore(root: Document | DocumentFragment | Element, lite?: number): number {
-	return restore_with(isScriptUrl, root, lite);
+	return restore_with(isScriptUrl, restore_roots(), root, lite);
+}
+
+/** Apply the records of roots restored out of the page whose host is in it now (`RestoreRoots.adopt`). */
+export function restore_adopt(): void {
+	restore_roots().adopt();
+}
+
+/** What the restorer keeps for a page: its own state beside core's `PageGlobals`. */
+export type RestorerGlobals = PageGlobals & {
+	__og_sheets?: Map<string, { sheet: CSSStyleSheet | null; css: string; media: string | null }>;
+	__og_class_watch?: { mo: MutationObserver; hosts: Set<Element> };
+	__og_inert?: Document;
+};
+
+/** The restorer's roots for one page (`restore_roots`). */
+export interface RestoreRoots {
+	/** Where the restorer keeps what it shares across restores: `window` on a page. */
+	g: RestorerGlobals;
+	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by `make`
+	 *  in its place. A page element of that name (`<div id="__og_sheets">`) is a property of the
+	 *  window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its own. */
+	data: <K extends keyof RestorerGlobals>(
+		name: K,
+		is: (value: unknown) => boolean,
+		make: () => NonNullable<RestorerGlobals[K]>
+	) => NonNullable<RestorerGlobals[K]>;
+	/** The page's document: a restore of it applies at once, its head takes an answer's sheets. */
+	page: Document;
+	/** A copy of a host that is not defined yet, with an empty declarative root, in its place; or
+	 *  null (defined already, or no declarative roots in this engine). */
+	declarative: (served: HTMLElement) => HTMLElement | null;
+	/** Arm a `replace` root's observer, from the moment it holds the server's tree. */
+	arm: (rec: RootWait) => void;
+	/** Apply restored roots' records: `recs`, or each waiting one whose host is in the page now. */
+	adopt: (recs?: RootWait[]) => void;
 }
 
 /* oxlint-disable ogygia/markup-from-vocabulary -- restore_with() ships as its own source (restore_with.toString()): it may name nothing outside itself, so it spells its markers */
 /** The restorer itself, self-contained: the inline script ships its source and hands it the
- *  script-URL check's source beside it (src/pass.ts `RESTORER_SCRIPT`). */
+ *  script-URL check and its page's `restore_roots()` (src/pass.ts `RESTORER_SCRIPT`).
+ *
+ *  Each restored root (not a late or invalid host's) gets one `RootWait` record, on itself and
+ *  (restored out of the page) in `__og_waiting`: the sheets to adopt, the server's nodes for
+ *  `og-handoff="replace"` (its observer armed at once), the key for `ogygia:restored`. A restore
+ *  of the page applies them at the end; one outside it once the host is in the page (a morph that
+ *  copies the host carries the record to the copy). See `restore_roots`. An `og-handoff` other
+ *  than `adopt` or `replace` (an empty one too) is adopt, logged (`handoff`). */
 export function restore_with(
 	is_script_url: (value: string) => boolean,
+	roots: RestoreRoots,
 	root: Document | DocumentFragment | Element,
 	lite?: number
 ): number {
 	const doc: Document = (root as Node).ownerDocument ?? (root as Document);
-	const head = document.head;
-	const W = window as PageGlobals & {
-		__og_sheets?: Map<string, { sheet: CSSStyleSheet | null; css: string }>;
-		__og_class_watch?: { mo: MutationObserver; hosts: Set<Element> };
-		__og_rendered?: WeakSet<Node>;
-		__og_inert?: Document;
-	};
-	const sheets = (W.__og_sheets ??= new Map());
+	const page = roots.page;
+	const head = page.head;
+	const W = roots.g;
+	const sheets = roots.data(
+		'__og_sheets',
+		(v) => v instanceof Map,
+		() => new Map()
+	);
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
 	const esc = (s: string) =>
 		typeof CSS !== 'undefined' && CSS.escape
@@ -59,7 +102,7 @@ export function restore_with(
 	// A constructed sheet can only be adopted by a root in the document that made it: a root made in
 	// an answer's inert fragment (or an incoming page's parsed document) adopts once its host is in
 	// the page — `restore_adopt()`, called right after the insertion, in the same task.
-	const live = doc === document;
+	const live = doc === page;
 	let restored = 0;
 
 	/**
@@ -75,50 +118,53 @@ export function restore_with(
 	 * goes when the last one has.
 	 */
 	const watch_classes =
-		live && document.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
+		live && page.querySelector('meta[name="ogygia-csr"][content="true"]') !== null;
 	const watch = (el: Element) => {
-		let w = W.__og_class_watch;
-		if (!w) {
-			const hosts = new Set<Element>();
-			// oxlint-disable-next-line ogygia/owned-effects -- one class watch for the document (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself once no host is left
-			const mo = new MutationObserver((records) => {
-				let removed = false;
-				for (let i = 0; i < records.length; i++) {
-					if (records[i].type === 'childList') {
-						if (records[i].removedNodes.length) removed = true;
-						continue;
+		const w = roots.data(
+			'__og_class_watch',
+			(v) => (v as { hosts?: unknown } | null)?.hosts instanceof Set,
+			() => {
+				const hosts = new Set<Element>();
+				// oxlint-disable-next-line ogygia/owned-effects -- one class watch for the document (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself once no host is left
+				const mo = new MutationObserver((records) => {
+					let removed = false;
+					for (let i = 0; i < records.length; i++) {
+						if (records[i].type === 'childList') {
+							if (records[i].removedNodes.length) removed = true;
+							continue;
+						}
+						const host = records[i].target as Element & { __og_svelte_class?: string };
+						if (!hosts.has(host)) continue;
+						// this record's NEW value: the next record's old value for the same host, else the current one
+						let now: string | null | undefined;
+						for (let j = i + 1; j < records.length && now === undefined; j++)
+							if (records[j].target === host && records[j].type === 'attributes')
+								now = records[j].oldValue;
+						if (now === undefined) now = host.getAttribute('class');
+						if ((now ?? '') !== host.__og_svelte_class) continue;
+						hosts.delete(host);
+						const own = new Set((now ?? '').split(' '));
+						for (const t of (records[i].oldValue ?? '').split(' '))
+							if (t && !own.has(t)) host.classList.add(t);
 					}
-					const host = records[i].target as Element & { __og_svelte_class?: string };
-					if (!hosts.has(host)) continue;
-					// this record's NEW value: the next record's old value for the same host, else the current one
-					let now: string | null | undefined;
-					for (let j = i + 1; j < records.length && now === undefined; j++)
-						if (records[j].target === host && records[j].type === 'attributes')
-							now = records[j].oldValue;
-					if (now === undefined) now = host.getAttribute('class');
-					if ((now ?? '') !== host.__og_svelte_class) continue;
-					hosts.delete(host);
-					const own = new Set((now ?? '').split(' '));
-					for (const t of (records[i].oldValue ?? '').split(' '))
-						if (t && !own.has(t)) host.classList.add(t);
-				}
-				// (a host moved in one task is back in: only one out of the document now has left it)
-				if (removed) for (const host of hosts) if (!host.isConnected) hosts.delete(host);
-				if (hosts.size === 0) {
-					mo.disconnect();
-					W.__og_class_watch = undefined;
-				}
-			});
-			// what leaves the document, anywhere: a watched host can go with any ancestor
-			mo.observe(document, { childList: true, subtree: true });
-			w = W.__og_class_watch = { mo, hosts };
-		}
+					// (a host moved in one task is back in: only one out of the document now has left it)
+					if (removed) for (const host of hosts) if (!host.isConnected) hosts.delete(host);
+					if (hosts.size === 0) {
+						mo.disconnect();
+						W.__og_class_watch = undefined;
+					}
+				});
+				// what leaves the document, anywhere: a watched host can go with any ancestor
+				mo.observe(page, { childList: true, subtree: true });
+				return { mo, hosts };
+			}
+		);
 		w.hosts.add(el);
 		w.mo.observe(el, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
 	};
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
-	const from: ParentNode | null = root === document ? document.body : (root as ParentNode);
+	const from: ParentNode | null = root === page ? page.body : (root as ParentNode);
 	if (from && 'querySelectorAll' in from) {
 		for (const el of Array.from(from.querySelectorAll('[data-og-head],style[data-og-stand-ins]'))) {
 			const key = el.getAttribute('data-og-head');
@@ -128,25 +174,28 @@ export function restore_with(
 		}
 	}
 
-	const sheet_for = (key: string): { sheet: CSSStyleSheet | null; css: string } | null => {
+	const sheet_for = (
+		key: string
+	): { sheet: CSSStyleSheet | null; css: string; media: string | null } | null => {
 		const have = sheets.get(key);
 		if (have) return have;
-		const sel = `template[data-og-head="${esc(key)}"]`;
+		const sel = `:is(template,style)[data-og-head="${esc(key)}"]`;
 		// (an incoming page carries its sheets in its own head until the swap)
-		const tpl = ((doc !== document && doc.head?.querySelector(sel)) ||
+		const tpl = ((doc !== page && doc.head?.querySelector(sel)) ||
 			head.querySelector(sel) ||
 			doc.querySelector(sel)) as HTMLTemplateElement | null;
 		if (!tpl) return null;
-		const css = tpl.content.textContent ?? '';
+		const css = (tpl.content ?? tpl).textContent ?? '';
+		const media = tpl.getAttribute('media');
 		let sheet: CSSStyleSheet | null = null;
 		try {
-			sheet = new CSSStyleSheet();
+			sheet = new CSSStyleSheet(media ? { media } : undefined);
 			sheet.replaceSync(css);
 			// oxlint-disable-next-line ogygia/no-silent-failures -- no constructable stylesheets: a <style> per root
 		} catch {
 			sheet = null;
 		}
-		const made = { sheet, css };
+		const made = { sheet, css, media };
 		sheets.set(key, made);
 		return made;
 	};
@@ -235,6 +284,10 @@ export function restore_with(
 		return out;
 	};
 
+	const drop_marks = (host: Element) => {
+		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-handoff', 'og-r'])
+			host.removeAttribute(name);
+	};
 	const unmark = (host: Element, k: string) => {
 		const tag = `${k}.`;
 		for (const el of Array.from(host.querySelectorAll('[og-c]')))
@@ -244,7 +297,7 @@ export function restore_with(
 			}
 		for (const mark of comments(host, `og-c ${tag}`)) mark.remove();
 		for (const mark of comments(host, `og-t ${tag}`)) mark.remove();
-		for (const name of ['og-h', 'og-shadow', 'og-keep', 'og-r']) host.removeAttribute(name);
+		drop_marks(host);
 	};
 
 	// Only the tags the server pass writes as stand-ins (./reversible.ts `implied_close`, kept
@@ -382,14 +435,20 @@ export function restore_with(
 	/** What went wrong, kept for whoever reads it later (the devtools, the profiler's beacon): the
 	 *  restorer runs while the page parses — before any listener of theirs exists. */
 	const log = (
-		kind: 'late' | 'mismatch' | 'sheet' | 'invalid',
+		kind: 'late' | 'mismatch' | 'sheet' | 'invalid' | 'handoff',
 		host: Element,
 		diff?: string,
 		key?: string
 	) => {
-		const list = (W.__og_restore_log ??= []);
+		const list = roots.data('__og_restore_log', Array.isArray, () => []);
 		if (list.length >= 50) return;
-		if (key && list.some((e) => e.kind === 'sheet' && e.key === key)) return;
+		if (
+			key !== undefined &&
+			list.some(
+				(e) => e.kind === kind && e.key === key && (kind === 'sheet' || e.host === host.localName)
+			)
+		)
+			return;
 		const island = host.closest('ogygia-region')?.getAttribute('data-og-fp') ?? undefined;
 		list.push({
 			kind,
@@ -397,7 +456,7 @@ export function restore_with(
 			// oxlint-disable-next-line ogygia/ports -- inlined as text by restore_with.toString() (no imports)
 			t: Math.round(performance.now()),
 			...(diff ? { diff: diff.slice(0, 300) } : {}),
-			...(key ? { key } : {}),
+			...(key !== undefined ? { key } : {}),
 			...(island ? { island } : {})
 		});
 	};
@@ -419,33 +478,7 @@ export function restore_with(
 	// 2. the planned hosts, innermost first (a deeper shadow root's hosts before its host's)
 	const hosts: Element[] = [];
 	for (const scope of scopes) hosts.push(...Array.from(scope.querySelectorAll('[og-h]')));
-	const declarative = (served: HTMLElement): HTMLElement | null => {
-		if (served.matches(':defined')) return null;
-		const inert = (W.__og_inert ??= document.implementation.createHTMLDocument(''));
-		const box = inert.createElement('div') as HTMLElement & {
-			setHTMLUnsafe?: (html: string) => void;
-		};
-		// oxlint-disable-next-line ogygia/html-sink -- inlined by `restore_with.toString()` (no imports): a feature test, nothing parsed
-		if (typeof box.setHTMLUnsafe !== 'function') return null;
-		const name = served.localName;
-		// oxlint-disable-next-line ogygia/html-sink -- inlined by `restore_with.toString()` (no imports): only the element's own name and an empty declarative root, in an inert document, never inserted as parsed
-		box.setHTMLUnsafe(`<${name}><template shadowrootmode="open"></template></${name}>`);
-		const made = box.firstElementChild as HTMLElement | null;
-		if (
-			!made ||
-			box.childNodes.length !== 1 ||
-			made.localName !== name ||
-			made.childNodes.length !== 0 ||
-			!made.shadowRoot ||
-			made.shadowRoot.childNodes.length !== 0
-		)
-			return null;
-		const fresh = doc.adoptNode(made);
-		for (const a of Array.from(served.attributes)) fresh.setAttributeNode(a.cloneNode() as Attr);
-		while (served.firstChild) fresh.appendChild(served.firstChild);
-		served.replaceWith(fresh);
-		return fresh;
-	};
+	const waits: RootWait[] = [];
 	for (let x = hosts.length - 1; x >= 0; x--) {
 		const served = hosts[x] as HTMLElement;
 		// Upgraded before the restore reached it (a component runtime ran first): the root its
@@ -453,7 +486,7 @@ export function restore_with(
 		// Svelte's form below, and the server's rendered copy is dropped instead of moved into a root:
 		// slotted beside the component's own render, it would show twice. Said, never silent.
 		const late = served.shadowRoot !== null;
-		const host = late ? served : (declarative(served) ?? served);
+		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
 		const keys = (host.getAttribute('og-shadow') ?? '').split(' ').filter(Boolean);
 		let shadow: ShadowRoot | null = null;
@@ -465,21 +498,12 @@ export function restore_with(
 				log('invalid', host);
 				continue;
 			}
-		const registry = shadow as (ShadowRoot & { customElementRegistry?: unknown }) | null;
-		if (live && registry?.customElementRegistry === null)
-			(
-				customElements as CustomElementRegistry & { initialize?: (root: Node) => void }
-			).initialize?.(registry);
 		if (late) {
 			host.dispatchEvent(
 				new CustomEvent('ogygia:restore-late', { bubbles: true, detail: { host: k } })
 			);
 			log('late', host);
 		}
-		// A root attached in a document without a browsing context (an answer's inert fragment, an
-		// incoming page) gets no custom element registry, and keeps none after the insertion: nothing
-		// inside it would upgrade. `restore_adopt()` initializes it once its host is in the page.
-		if (shadow && !live) (W.__og_init ??= []).push(shadow);
 		const own: CSSStyleSheet[] = [];
 		// (a DOM without adoptable sheets — jsdom has the constructor but no adoptedStyleSheets — gets a
 		// <style> per root, like a browser without constructable sheets)
@@ -494,18 +518,11 @@ export function restore_with(
 				if (s.sheet && adoptable) own.push(s.sheet);
 				else {
 					const style = doc.createElement('style');
+					if (s.media) style.setAttribute('media', s.media);
 					style.textContent = s.css;
 					shadow.appendChild(style);
 				}
 			}
-		if (shadow && own.length) {
-			if (live) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, ...own];
-			else {
-				// (on the root too: a morph that copies the host carries it to the copy's root)
-				(shadow as PendingShadow).__og_pending = own;
-				(W.__og_adopt ??= []).push({ shadow, sheets: own });
-			}
-		}
 		// Svelte's children, wherever the render put them: tagged elements, and the node after each
 		// tag comment (a text node the render dropped comes back from the mark)
 		const children: { i: number; node: Node }[] = [];
@@ -525,14 +542,34 @@ export function restore_with(
 		children.sort((a, b) => a.i - b.i);
 		const mine = new Set(children.map((c) => c.node));
 		// everything else directly under the host is the rendered tree: into the root, or (late) gone
-		for (const n of Array.from(host.childNodes))
-			if (!mine.has(n)) {
-				if (shadow) shadow.appendChild(n);
-				else n.remove();
-			}
+		const tree = Array.from(host.childNodes).filter((n) => !mine.has(n));
+		for (const n of tree) {
+			if (shadow) shadow.appendChild(n);
+			else n.remove();
+		}
+		if (shadow) {
+			const handoff = host.getAttribute('og-handoff');
+			if (handoff !== null && handoff !== 'adopt' && handoff !== 'replace')
+				log('handoff', host, undefined, handoff);
+			const rec: RootWait = {
+				root: shadow,
+				sheets: own,
+				replace: handoff === 'replace' ? tree : null,
+				key: k,
+				// oxlint-disable-next-line ogygia/ports -- inlined as text by restore_with.toString() (no imports)
+				out: performance.now()
+			};
+			(shadow as PendingShadow).__og_pending = rec;
+			roots.arm(rec);
+			waits.push(rec);
+		}
 		// Svelte's children are the RENDER's (ownership.ts `render_made`): a later morph may remove one
 		// the render stops producing; what the element's runtime adds beside them stays its own
-		const made = (W.__og_rendered ??= new WeakSet());
+		const made = roots.data(
+			'__og_rendered',
+			(v) => v instanceof WeakSet,
+			() => new WeakSet()
+		);
 		for (const c of children) {
 			host.appendChild(c.node);
 			made.add(c.node);
@@ -547,60 +584,172 @@ export function restore_with(
 		// deeper text inside the children the render trimmed or dropped
 		for (const mark of comments(host, `og-t ${tag}`)) fix_text(mark);
 		reset(host);
-		host.removeAttribute('og-h');
-		host.removeAttribute('og-shadow');
-		host.removeAttribute('og-keep');
+		drop_marks(host);
 		verify(host, k);
 		if (!late) restored++;
 	}
+	if (live) roots.adopt(waits);
+	else roots.data('__og_waiting', Array.isArray, () => []).push(...waits);
 	return restored;
 }
 
-/** Adopt the sheets of roots restored outside the page, now that their hosts are in it (after a hole
- *  answer's insertion or a router swap, in the same task: no paint in between). Each root is one of
- *  three: IN THE PAGE (adopted now); in a fragment not inserted yet (another hole's answer still
- *  waiting for its stylesheet: kept for the call after its insertion); or in ANOTHER DOCUMENT — the
- *  incoming page's parsed copy, where the swap left what it did not take (a morph kept the live
- *  host): dropped. That last one counts as connected (its document is its root), and adopting a page
- *  sheet into it throws — which stopped every root after it from getting its sheets. A fragment root
- *  still out after 30 s never goes in (a morph took a copy of it, the hole left): dropped. */
-export function restore_adopt(): void {
-	const W = window as PageGlobals;
-	// oxlint-disable-next-line ogygia/ports -- inlined as text by restore_adopt.toString() (no imports)
-	const now = performance.now();
-	const waiting = (root: WaitingShadow) => now - (root.__og_out ??= now) < 30_000;
-	const where = (root: ShadowRoot): 'page' | 'later' | 'gone' => {
-		if (root.host.isConnected) return root.host.ownerDocument === document ? 'page' : 'gone';
-		return waiting(root) ? 'later' : 'gone';
+/** The restorer's roots for one page: `g` keeps what it shares across restores (`window` on a page;
+ *  a `.check()` run passes its own, so it leaves no trace), `page` is the document restores apply
+ *  in. Self-contained like `restore_with`: the inline script ships its source too. Making one sets
+ *  the page's `__og_carry` unless a function is there already.
+ *
+ *  `adopt` applies records: `recs` (a restore of the page itself), or each record in `__og_waiting`
+ *  whose root's host is in the page now (after a hole answer's insertion or a router swap, in the
+ *  same task: no paint in between). A record whose host is anywhere else (a fragment not inserted
+ *  yet, the incoming page's parsed document, a morph that kept the live host) waits, in its place;
+ *  30 s after its restore it goes. For each, in restore order: the page's registry if the root has
+ *  none, then its sheets. Then each `replace` observer's pending records are judged (an element
+ *  already defined upgraded as it went in, and its first write hands off now); then each host in
+ *  turn hears `ogygia:restored` (bubbles, composed; `detail: { host, root }`, `host` its `og-h`
+ *  key). What is added to a host's root while its own event is dispatched is its listener's, never
+ *  the component's write, even when a listener defines the element or makes it render (a listener
+ *  that wants the handoff makes it render after the event: `queueMicrotask`). What is added to
+ *  another root during that event is judged for that root.
+ *
+ *  `arm` watches a `replace` root from the moment it holds the server's tree, out of the page too:
+ *  the first node added to it while the host is `:defined` removes the server's nodes still
+ *  directly in it (in the observer's microtask, or at `adopt`, so before paint), and the observer
+ *  goes. The `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
+ *  when the copy is not defined), copies of the children, the record (its `replace` nodes named by
+ *  their copies) and a new observer; the record keeps its place in `__og_waiting`. */
+export function restore_roots(
+	g: RestorerGlobals = window as RestorerGlobals,
+	page: Document = document
+): RestoreRoots {
+	const data: RestoreRoots['data'] = (name, is, make) => {
+		const value = {}.hasOwnProperty.call(g, name) && g[name];
+		return is(value) ? (value as never) : (g[name] = make());
 	};
-	// first: roots attached outside the page get the page's registry, so what is inside them upgrades
-	// (a browser without scoped registries never nulls it, and has no `initialize`)
-	const bare = W.__og_init;
-	if (bare?.length) {
-		const left: ShadowRoot[] = [];
-		const ce = customElements as CustomElementRegistry & { initialize?: (root: Node) => void };
-		for (const root of bare) {
-			const at = where(root);
-			if (at === 'later') left.push(root);
-			else if (
-				at === 'page' &&
+	const declarative = (served: HTMLElement): HTMLElement | null => {
+		if (served.matches(':defined')) return null;
+		const inert = data(
+			'__og_inert',
+			(v) => (v as Node | null)?.nodeType === 9,
+			() => document.implementation.createHTMLDocument('')
+		);
+		const box = inert.createElement('div') as HTMLElement & {
+			setHTMLUnsafe?: (html: string) => void;
+		};
+		// oxlint-disable-next-line ogygia/html-sink -- inlined by `restore_roots.toString()` (no imports): a feature test, nothing parsed
+		if (typeof box.setHTMLUnsafe !== 'function') return null;
+		const name = served.localName;
+		// oxlint-disable-next-line ogygia/html-sink -- inlined by `restore_roots.toString()` (no imports): only the element's own name and an empty declarative root, in an inert document, never inserted as parsed
+		box.setHTMLUnsafe(`<${name}><template shadowrootmode="open"></template></${name}>`);
+		const made = box.firstElementChild as HTMLElement | null;
+		if (
+			!made ||
+			box.childNodes.length !== 1 ||
+			made.localName !== name ||
+			made.childNodes.length !== 0 ||
+			!made.shadowRoot ||
+			made.shadowRoot.childNodes.length !== 0
+		)
+			return null;
+		const fresh = served.ownerDocument.adoptNode(made);
+		for (const a of Array.from(served.attributes)) fresh.setAttributeNode(a.cloneNode() as Attr);
+		while (served.firstChild) fresh.appendChild(served.firstChild);
+		served.replaceWith(fresh);
+		return fresh;
+	};
+	const arm = (rec: RootWait) => {
+		if (!rec.replace) return;
+		const root = rec.root;
+		const sent = new Set<Node>(Array.from(root.childNodes));
+		const take = (records: MutationRecord[]) => {
+			if (!root.host.matches(':defined')) return;
+			for (const r of records)
+				for (const n of Array.from(r.addedNodes))
+					if (!sent.has(n)) {
+						mo.disconnect();
+						rec.watch = null;
+						for (const s of rec.replace!) if (s.parentNode === root) root.removeChild(s);
+						return;
+					}
+		};
+		// oxlint-disable-next-line ogygia/owned-effects -- one observer per replace root (self-contained: the handle inlines this function, no scope reaches it); it disconnects itself at the handoff, at a carry, or when its record goes
+		const mo = new MutationObserver(take);
+		mo.observe(root, { childList: true });
+		rec.watch = { mo, sent, take };
+	};
+	const adopt = (recs?: RootWait[]) => {
+		let ready = recs;
+		if (!ready) {
+			// oxlint-disable-next-line ogygia/ports -- inlined as text by restore_roots.toString() (no imports)
+			const now = performance.now();
+			const left: RootWait[] = [];
+			ready = [];
+			for (const rec of data('__og_waiting', Array.isArray, () => [])) {
+				const host = rec.root.host;
+				if (host.isConnected && host.ownerDocument === page) ready.push(rec);
+				else if (now - rec.out < 30_000) left.push(rec);
+				else {
+					rec.watch?.mo.disconnect();
+					(rec.root as PendingShadow).__og_pending = undefined;
+				}
+			}
+			g.__og_waiting = left;
+		}
+		for (const rec of ready) {
+			const root = rec.root;
+			if (
+				page === document &&
 				(root as ShadowRoot & { customElementRegistry?: unknown }).customElementRegistry === null
 			)
-				ce.initialize?.(root);
+				(
+					customElements as CustomElementRegistry & { initialize?: (root: Node) => void }
+				).initialize?.(root);
+			if (rec.sheets.length)
+				try {
+					root.adoptedStyleSheets = [...root.adoptedStyleSheets, ...rec.sheets];
+					// oxlint-disable-next-line ogygia/no-silent-failures -- a sheet this page cannot adopt; the other roots still get theirs
+				} catch {}
 		}
-		W.__og_init = left;
-	}
-	const list = W.__og_adopt;
-	if (!list?.length) return;
-	const left: { shadow: ShadowRoot; sheets: CSSStyleSheet[] }[] = [];
-	for (const item of list) {
-		const at = where(item.shadow);
-		if (at === 'later') left.push(item);
-		else if (at === 'page')
-			try {
-				item.shadow.adoptedStyleSheets = [...item.shadow.adoptedStyleSheets, ...item.sheets];
-				// oxlint-disable-next-line ogygia/no-silent-failures -- a sheet this page cannot adopt; the other roots still get theirs
-			} catch {}
-	}
-	W.__og_adopt = left;
+		const judge = (own?: RootWait) => {
+			for (const rec of ready) {
+				const h = rec.watch;
+				if (!h) continue;
+				const records = h.mo.takeRecords();
+				if (rec !== own) h.take(records);
+				else for (const r of records) for (const n of Array.from(r.addedNodes)) h.sent.add(n);
+			}
+		};
+		judge();
+		for (const rec of ready) {
+			(rec.root as PendingShadow).__og_pending = undefined;
+			rec.root.host.dispatchEvent(
+				new CustomEvent('ogygia:restored', {
+					bubbles: true,
+					composed: true,
+					detail: { host: rec.key, root: rec.root }
+				})
+			);
+			judge(rec);
+		}
+	};
+	const carry = (from: ShadowRoot, to: Element, clone: (node: Node) => Node): Element | null => {
+		const rec = (from as PendingShadow).__og_pending;
+		if (!rec) return null;
+		(from as PendingShadow).__og_pending = undefined;
+		rec.watch?.mo.disconnect();
+		const host = declarative(to as HTMLElement) ?? to;
+		const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' });
+		const copies = new Map<Node, Node>();
+		for (const c of Array.from(from.childNodes)) {
+			const d = clone(c);
+			root.appendChild(d);
+			copies.set(c, d);
+		}
+		if (rec.replace) rec.replace = rec.replace.flatMap((n) => copies.get(n) ?? []);
+		rec.root = root;
+		(root as PendingShadow).__og_pending = rec;
+		arm(rec);
+		return host;
+	};
+	if (typeof g.__og_carry !== 'function') g.__og_carry = carry;
+	return { g, data, page, declarative, arm, adopt };
 }

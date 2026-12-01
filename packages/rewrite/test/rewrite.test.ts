@@ -510,6 +510,107 @@ describe('several rewrites', () => {
 	});
 });
 
+describe('sheet attributes', () => {
+	const with_sheets = (sheets: unknown): ElementRewrite => ({
+		match: 'demo-',
+		render: (els) => els.map((el) => ({ html: fake_scoped(el.html), sheets }) as RewriteResult)
+	});
+
+	it('are written on the sheet’s tag after its key, values escaped, on a page <style> and a shadow <template> alike', async () => {
+		const { chunk, failed } = chunked([
+			with_sheets([
+				{ key: 'p', css: 'a{}', scope: 'page', attrs: { nonce: 'a"b&c', media: 'screen' } },
+				{ key: 's', css: 'b{}', scope: 'shadow', attrs: { 'data-lib': 'x<y' } }
+			])
+		]);
+		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
+		expect(failed).toEqual([]);
+		expect(out.head).toContain(
+			'<style data-og-head="p" nonce="a&quot;b&amp;c" media="screen">a{}</style>'
+		);
+		expect(out.head).toContain('<template data-og-head="s" data-lib="x<y"><style>b{}</style>');
+	});
+
+	it('the first sheet of a key wins, attributes and all', async () => {
+		const { chunk } = chunked([
+			with_sheets([
+				{ key: 'p', css: 'a{}', scope: 'page', attrs: { media: 'print' } },
+				{ key: 'p', css: 'z{}', scope: 'page', attrs: { media: 'screen' } }
+			])
+		]);
+		const out = await chunk(doc(island('<demo-card>a</demo-card>')));
+		expect(out.head).toBe('<style data-og-head="p" media="print">a{}</style>');
+	});
+
+	for (const [attrs, reason] of [
+		[{ onload: 'x' }, 'cannot carry the attribute "onload"'],
+		[{ ONERROR: 'x' }, 'cannot carry the attribute "ONERROR"'],
+		[{ 'og-h': '0' }, 'cannot carry the attribute "og-h"'],
+		[{ 'data-og-head': 'k2' }, 'cannot carry the attribute "data-og-head"'],
+		[{ 'ogygia-x': '1' }, 'cannot carry the attribute "ogygia-x"'],
+		[{ 'data-ogygia-region-css': '1' }, 'cannot carry the attribute "data-ogygia-region-css"'],
+		[{ 'DATA-OGYGIA-X': '1' }, 'cannot carry the attribute "DATA-OGYGIA-X"'],
+		[{ 'xmlns:x': 'urn:x' }, 'cannot carry the attribute "xmlns:x"'],
+		[{ xmlns: 'urn:x' }, 'cannot carry the attribute "xmlns"'],
+		[{ 'xmlns-x': 'urn:x' }, 'cannot carry the attribute "xmlns-x"'],
+		[{ XMLNSX: 'urn:x' }, 'cannot carry the attribute "XMLNSX"'],
+		[{ shadowrootmode: 'open' }, 'cannot carry the attribute "shadowrootmode"'],
+		[{ is: 'x-style' }, 'cannot carry the attribute "is"'],
+		[{ 'a b': '1' }, 'attribute name "a b" is not a plain attribute name'],
+		[{ 'x"><script>': '1' }, 'is not a plain attribute name'],
+		[{ media: 1 }, 'attribute "media" needs a string value'],
+		[['media'], 'attrs is an object of attribute names to string values']
+	] as const)
+		it(`a sheet attribute that cannot be written fails its element with the reason: ${JSON.stringify(attrs)}`, async () => {
+			const { chunk, failed } = chunked([
+				with_sheets([{ key: 'p', css: 'a{}', scope: 'page', attrs }])
+			]);
+			const out = await chunk(doc(island('<demo-card>a</demo-card>')));
+			expect(failed.map((f) => f.code)).toEqual(['rewrite_element_failed']);
+			expect(failed[0].error).toContain(reason);
+			expect(out.html).not.toContain('Card title');
+			expect(out.head).toBe('');
+		});
+
+	it('.check() lists an element whose sheet attribute was refused', async () => {
+		const r = await rewrite(
+			with_sheets([{ key: 'p', css: 'a{}', scope: 'page', attrs: { onclick: 'x' } }])
+		).check('<demo-card>a</demo-card>');
+		expect(r.failed).toEqual([
+			{ name: 'demo-card', error: expect.stringContaining('cannot carry the attribute "onclick"') }
+		]);
+	});
+});
+
+describe('og-handoff', () => {
+	const with_handoff = (planned: boolean): ElementRewrite => ({
+		match: 'demo-',
+		render: (els) =>
+			els.map((el) =>
+				planned
+					? fake_scoped(el.html).replace(' og-shadow=', ' og-handoff="replace" og-shadow=')
+					: el.html.replace(' og-h="0"', ' og-h="0" og-handoff="replace" title="mine"')
+			)
+	});
+
+	it('on a planned host it goes to the restorer, and is never in the attribute reset', async () => {
+		const { pass } = chunked([with_handoff(true)]);
+		const out = await pass.region('<demo-card class="own">a</demo-card>');
+		expect(out).toContain('og-handoff="replace"');
+		const reset = /og-r="([^"]*)"/.exec(out.slice(0, out.indexOf('>')));
+		expect(reset).not.toBeNull();
+		expect(reset![1].replace(/&quot;/g, '"')).not.toContain('og-handoff');
+	});
+
+	it('on a host without a plan it is taken off with the other marks', async () => {
+		const { pass } = chunked([with_handoff(false)]);
+		const out = await pass.region('<demo-card>a</demo-card>');
+		expect(out).toContain('title="mine"');
+		expect(out).not.toContain('og-handoff');
+		expect(out).not.toContain('og-h=');
+	});
+});
+
 describe('region answers', () => {
 	it('every host is restored; sheets go inline for the runtime to hoist', async () => {
 		const { pass } = chunked([scoped()]);

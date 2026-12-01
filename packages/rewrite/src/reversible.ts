@@ -1069,6 +1069,7 @@ export function settle(
 					remove.add(og_h.name);
 					remove.add('og-shadow');
 					remove.add('og-keep');
+					remove.add('og-handoff');
 				} else {
 					planned_host = true;
 					const keep = new Set(
