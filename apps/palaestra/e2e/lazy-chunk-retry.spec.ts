@@ -696,6 +696,42 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			(await said(logged)).length === 0,
 			logged.join('\n')
 		);
+		// the same page again: the class stays given up (its download got an answer), and this page,
+		// which shows, says it
+		await nav_to('/lazy-retry-class-nav/called-off');
+		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
+		await page.waitForTimeout(1_500);
+		check(
+			'said once, by the page that showed',
+			(await said(logged)).length === 1,
+			logged.join('\n')
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a class whose download got an answer, page to page that both hold it (b → b2): given up once for the tab, said once on each page', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await answer_404(page);
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await page.locator('[data-to-b2]').click();
+		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
+		await expect(button).toContainText('round b2', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		await page.waitForTimeout(1_500);
+		const lines = await said(logged);
+		check('said once on each page', lines.length === 2, lines.join('\n'));
+		check(
+			'each as a failure with an answer',
+			lines.every((t) => t.includes('failure=failed')),
+			lines.join('\n')
+		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 

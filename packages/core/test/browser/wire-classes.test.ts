@@ -38,11 +38,14 @@ for (const path of [
 	'app/r',
 	'app/s',
 	'app/t',
-	'app/u'
+	'app/u',
+	'app/v',
+	'app/w',
+	'app/x'
 ])
 	wire_loaders[path] = loader(path);
 
-const { page_classes_for, page_values_ready, wire_classes_for } =
+const { page_classes_for, page_values_ready, say_page_values, wire_classes_for } =
 	await import('../../src/runtime/wire-classes.ts');
 const { class_download_failure, class_given_up, give_up_class } =
 	await import('../../src/class-downloads.ts');
@@ -204,8 +207,11 @@ test('a navigation’s seed settles its classes before it is read: one that fail
 	expect(loaded).toEqual(expect.arrayContaining(['app/h', 'app/i']));
 	expect(class_given_up('app/h#Stamp')).toBe(true);
 	expect(class_given_up('app/i#Stamp'), 'it loaded: nothing to give up').toBe(false);
+	expect(said, 'not before the page applies').not.toHaveBeenCalled();
+	say_page_values(visit);
 	await page_classes_for(doc, visit);
-	expect(said).toHaveBeenCalledTimes(1);
+	say_page_values(visit);
+	expect(said, 'once for its page').toHaveBeenCalledTimes(1);
 	const error = said.mock.calls[0]![0] as Error & { code: string };
 	expect(error.code).toBe('transportable_class_missing');
 	// (no boot here to word it: the code's link, with how it failed)
@@ -218,6 +224,7 @@ test('each class a page value holds has its own tries: two that fail are each gi
 	failing.add('app/l').add('app/m');
 	const visit = on_screen();
 	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit);
+	say_page_values(visit);
 	expect(class_given_up('app/l#A')).toBe(true);
 	expect(class_given_up('app/m#B')).toBe(true);
 	expect(said).toHaveBeenCalledTimes(2);
@@ -286,6 +293,7 @@ test('a class the page before gave up as dropped is tried afresh by the next pag
 	const next = on_screen();
 	const loads = loaded.filter((p) => p === 'app/n').length;
 	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next);
+	say_page_values(next);
 	expect(loaded.filter((p) => p === 'app/n').length, 'loaded again').toBeGreaterThan(loads);
 	expect(said, 'said for the next page').toHaveBeenCalledTimes(1);
 	before.scope.close();
@@ -386,6 +394,61 @@ test('a navigation’s page gives a class up before it commits: said only once t
 		runtime_session.reset(next);
 		document.dispatchEvent(new Event('og:after-swap'));
 		expect(said, 'said once it swapped in').toHaveBeenCalledTimes(1);
+	} finally {
+		said.mockRestore();
+	}
+});
+
+test('a class given up for the tab by a navigation called off is said by the next page that holds it, once it swaps in (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		failing.add('app/v');
+		const doc = next_document('[{"x":["app/v#Stamp"]}]');
+		const called_off = runtime_session.next_visit();
+		await page_classes_for(doc, called_off);
+		called_off.scope.close();
+		document.dispatchEvent(new Event('og:after-swap'));
+		expect(said, 'the page that never showed says nothing').not.toHaveBeenCalled();
+
+		const next = runtime_session.next_visit();
+		await page_classes_for(doc, next);
+		runtime_session.reset(next);
+		document.dispatchEvent(new Event('og:after-swap'));
+		expect(said, 'the page that shows says it').toHaveBeenCalledTimes(1);
+	} finally {
+		said.mockRestore();
+	}
+});
+
+test('a class given up for the tab is said once by each page that reads it: on A, then on D (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		failing.add('app/w');
+		const doc = next_document('[{"x":["app/w#Stamp"]}]');
+		for (const page of ['A', 'D']) {
+			const visit = runtime_session.next_visit();
+			await page_classes_for(doc, visit);
+			runtime_session.reset(visit);
+			document.dispatchEvent(new Event('og:after-swap'));
+			document.dispatchEvent(new Event('og:after-swap'));
+			expect(said, `said once more on ${page}`).toHaveBeenCalledTimes(page === 'A' ? 1 : 2);
+		}
+	} finally {
+		said.mockRestore();
+	}
+});
+
+test('a soft refresh that gives a class up says it only once the refresh applies, and a refused one says nothing (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		failing.add('app/x');
+		const visit = on_screen();
+		await page_classes_for(next_document('[{"x":["app/x#Stamp"]}]'), visit);
+		expect(said, 'refused: its commit never runs, nothing is said').not.toHaveBeenCalled();
+		say_page_values(visit);
+		expect(said, 'applied: said once').toHaveBeenCalledTimes(1);
+		say_page_values(visit);
+		expect(said, 'and only once').toHaveBeenCalledTimes(1);
 	} finally {
 		said.mockRestore();
 	}

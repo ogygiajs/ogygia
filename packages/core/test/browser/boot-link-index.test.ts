@@ -59,7 +59,8 @@ import { srcset_candidates } from '../../src/srcset.ts';
 import {
 	page_classes_for,
 	page_value_reviver,
-	page_values_ready
+	page_values_ready,
+	say_page_values
 } from '../../src/runtime/wire-classes.ts';
 
 const link = link_boot();
@@ -128,7 +129,8 @@ test('each place in the boot link holds the helper its number names', () => {
 		L_SRCSET_CANDIDATES: srcset_candidates,
 		L_PAGE_CLASSES_FOR: page_classes_for,
 		L_PAGE_VALUES_READY: page_values_ready,
-		L_PAGE_VALUE_REVIVER: page_value_reviver
+		L_PAGE_VALUE_REVIVER: page_value_reviver,
+		L_SAY_PAGE_VALUES: say_page_values
 	};
 	const places = index as unknown as Record<string, number>;
 	for (const [name, helper] of Object.entries(want)) expect(link[places[name]], name).toBe(helper);
