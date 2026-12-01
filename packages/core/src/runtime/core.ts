@@ -22,14 +22,7 @@ import {
 	on_file_load,
 	on_reload_needed
 } from './import-again.ts';
-import {
-	browser_offline,
-	download_next,
-	GIVE_UP,
-	next_try,
-	no_response,
-	WAIT_ONLINE
-} from './network.ts';
+import { download_next, GIVE_UP, next_try, no_response, WAIT_ONLINE } from './network.ts';
 import { HAS } from 'ogygia:boot';
 import {
 	answerParsed,

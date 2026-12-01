@@ -86,9 +86,6 @@ function owe(visit: PageVisit, want: Iterable<string>): void {
 	}
 }
 
-/** Who a settle is for: a page (`key` its visit, `life` its scope), or a soft refresh of it (`key`
- *  its incoming document, `life` a child of the page's scope: its give-ups are its own until it
- *  applies, and gone if it never does). */
 type Holder = {
 	readonly key: PageVisit | Document;
 	readonly life: Life;
@@ -180,12 +177,6 @@ const page_class_definition = $machine<PageClassStates>()({
 	steps: page_class_steps
 });
 
-/** A class a page value holds, settled for its holder: as an island's code wakes, on the same rule
- *  (`download_next`). `loading`: a load is out (`tries`: the loads that failed before it).
- *  `retrying`: it got no response online, or its loader cannot tell; it loads again after the
- *  `region_fetch` backoff. `offline`: it failed while the browser is offline; it loads again, with
- *  fresh tries, once the browser is back online. `settled`: it loaded, or it is given up (said by
- *  each page that reads it). Its holder's life ending stops it. */
 type PageClass = Run<PageClassStates, typeof page_class_steps>;
 
 const VERDICT_FAILURE: Readonly<Record<DownloadVerdict, ClassFailure>> = {
