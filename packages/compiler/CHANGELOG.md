@@ -1,5 +1,24 @@
 # @ogygia/compiler
 
+## 0.17.0
+
+### Patch Changes
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A vitest project with `environment: 'jsdom'` (or `happy-dom`) can now load modules that import `ogygia`: core's browser and server halves are picked by the build leg, not by the `browser` resolve condition, which vitest leaves off its jsdom environment, so the browser leg no longer gets the server half and fails with `virtual_wrong_realm`.
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On Vite 8's dev server, a module imported into the wrong build now fails with its own message (`virtual_wrong_realm`, naming the files that imported it) instead of `The "importers" property of ModuleInfo is not supported`, which hid it.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A `svelte.config.js` that still calls `ogygia.extensions()` or `ogygia.preprocess()` stops with `config_helper_moved`, naming the fix (drop it, or use the helper from `@ogygia/content/vite`), instead of a bare `ogygia.extensions is not a function`.
+
+- [#2308](https://github.com/ogygiajs/ogygia/pull/2308) [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `as_region_removed` message is gone: an `import.meta.og.asRegion(…)` call is now a type error (`asRegion` is not on `import.meta.og`) and a `TypeError` where it runs; mark the import itself instead.
+
+- [#2308](https://github.com/ogygiajs/ogygia/pull/2308) [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The `barrels_option_removed` message is gone: `ogygia({ barrels })` now fails the build with `option_unknown`, whose page names `barrels()` from `@ogygia/barrels`.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with a form named `__ogygia` that has a control named `v` (or any page element named `__ogygia`) no longer stops the runtime's boot, or a Kit page's app, with `TypeError: … add is not a function`: the version goes on `window.__ogygia.v` only when that is the window's own object holding a Set, and is written there fresh otherwise.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/core@0.17.0
+  - @ogygia/machine@0.17.0
+
 ## 0.16.5
 
 ### Patch Changes

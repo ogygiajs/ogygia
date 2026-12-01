@@ -1,5 +1,18 @@
 # @ogygia/insights
 
+## 0.17.0
+
+### Minor Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `RestoreEvent` lists every kind the restorer logs (`late`, `mismatch`, `sheet`, `invalid`, `handoff`) and its `key`, not only `late` and `mismatch`.
+
+### Patch Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A missing restore sheet or an unknown `og-handoff` no longer hides a `recovered` finding: only a restore that changed markup (`late`, `mismatch`, `invalid`) counts as the page touched.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/core@0.17.0
+  - @ogygia/machine@0.17.0
+
 ## 0.16.5
 
 ### Patch Changes

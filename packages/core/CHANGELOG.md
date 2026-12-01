@@ -1,5 +1,19 @@
 # @ogygia/core
 
+## 0.17.0
+
+### Patch Changes
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The editor hovers on the region handle and the region transport show the imports an app writes (`ogygia.handle()` from `ogygia/server`, `ogygia.transport` from `ogygia`) in place of `ogygiaHandle` and `ogygiaTransport`, which ogygia no longer exports.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of the data ogygia keeps on the window, such as `<div id="__og_sheets">` or `<div id="__og_rendered">`, no longer stops the restorer, an answer's restore, the morph or the devtools' read of the restore log with a `TypeError`, in browsers and in DOMs that make such an element the window's own property (happy-dom): that data is read only as the window's own property, and only when it has its expected shape.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of ogygia's page hooks, such as `<div id="__og_carry">`, no longer breaks the morph, a navigation, an answer's parse or the restorer with `TypeError: … is not a function`: a hook is called only when it is a function.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with a form named `__ogygia` that has a control named `v` (or any page element named `__ogygia`) no longer stops the runtime's boot, or a Kit page's app, with `TypeError: … add is not a function`: the version goes on `window.__ogygia.v` only when that is the window's own object holding a Set, and is written there fresh otherwise.
+- Updated dependencies []:
+  - @ogygia/machine@0.17.0
+
 ## 0.16.5
 
 ### Patch Changes

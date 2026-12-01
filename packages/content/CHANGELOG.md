@@ -1,5 +1,15 @@
 # @ogygia/content
 
+## 0.17.0
+
+### Patch Changes
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The editor hover on `@ogygia/content/markdown` shows the svelte config an app writes (`preprocess()` and `extensions()` from `@ogygia/content/vite`) in place of a `markdown` export the entry does not have.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/compiler@0.17.0
+  - @ogygia/core@0.17.0
+  - @ogygia/machine@0.17.0
+
 ## 0.16.5
 
 ### Patch Changes

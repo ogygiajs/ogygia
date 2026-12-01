@@ -1,5 +1,18 @@
 # @ogygia/jumpstart
 
+## 0.17.0
+
+### Patch Changes
+
+- [#2302](https://github.com/ogygiajs/ogygia/pull/2302) [`7ce4d8e`](https://github.com/ogygiajs/ogygia/commit/7ce4d8e2fc297353ea8b676526c9faf572082900) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The build now names, in one coded line (`jumpstart_file_beside`), each bundled package whose code reads a path beside its own module (`new URL('./x', import.meta.url)`, `join(__dirname, name)`, its folder joined or held in a variable, `import.meta.resolve('./x')`, a `createRequire` require of a relative path): such a read used to fail the build, and now fails only when a page that imports the package first loads, so the line is the place to catch it.
+
+- [#2302](https://github.com/ogygiajs/ogygia/pull/2302) [`7ce4d8e`](https://github.com/ogygiajs/ogygia/commit/7ce4d8e2fc297353ea8b676526c9faf572082900) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A build with `jumpstart()` no longer prints Rolldown's line asking for a `debugName` on the region registries' chunk group: the group now has one, `regions`.
+
+- [#2302](https://github.com/ogygiajs/ogygia/pull/2302) [`7ce4d8e`](https://github.com/ogygiajs/ogygia/commit/7ce4d8e2fc297353ea8b676526c9faf572082900) Thanks [@PuruVJ](https://github.com/PuruVJ)! - On Rolldown 1.3.3 or later (Vite 8.4 with a fresh lockfile), each module of the server build now runs when it runs without `jumpstart()`, in source order: a dependency that only some pages import runs when the first of them loads, not at server start (and, when only a component imports it, not in Kit's build analysis), so a module that needs your hooks to run first (a message formatted with a locale they set) no longer breaks the build. The server build turns on Rolldown's `strictExecutionOrder` for this and keeps its few chunks; each module is wrapped in a small function, so on a 225-block app the server output is about a tenth larger and the first request to its block page about 10 ms slower. A `strictExecutionOrder` the Vite config sets is kept. When the build cannot use it, on an older Rolldown or when a module awaits at its top level under an import cycle (which Rolldown never finishes running with it: `vite build` builds the server again without it, a build from Vite's `build()` stops with `jumpstart_await_cycle`), the build says why in one coded line (`jumpstart_run_order`), and every bundled dependency runs at server start.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/compiler@0.17.0
+  - @ogygia/core@0.17.0
+
 ## 0.16.5
 
 ### Patch Changes
