@@ -73,7 +73,9 @@ A dynamic import can't carry marks, so gate a static one instead:
   // const Chart = await import('$lib/Chart.svelte', { with: { wake: 'visible' } });
 
   // ✓ a static marked import, placed behind an if block
-  import Chart from '$lib/Chart.svelte' with { wake: 'visible' };
+  import Chart from '$lib/Chart.svelte' with {
+    wake: 'visible'
+  };
   let open = $state(false);
 </script>
 

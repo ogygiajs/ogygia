@@ -10,7 +10,10 @@ related:
 A test measures a page through the testing engine, a script the test side puts into every page before the page's own scripts run. The engine can only see what ogygia's runtime tells it, so the app under test has to hand the runtime's hooks over. That's the job of the `testing()` plugin. Your tests then use the `ogygia` fixture, which injects the engine and turns measuring on for the browser it drives.
 
 ```ts title=tests/fixtures.ts
-import { test as base, expect as baseExpect } from '@playwright/test';
+import {
+  test as base,
+  expect as baseExpect
+} from '@playwright/test';
 import { withOgygia } from '@ogygia/testing';
 
 export const { test, expect } = withOgygia(base, baseExpect);
@@ -42,7 +45,11 @@ import { testing } from '@ogygia/testing/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), ...(process.env.E2E ? [+++testing()+++] : []), sveltekit()]
+  plugins: [
+    ogygia(),
+    ...(process.env.E2E ? [+++testing()+++] : []),
+    sveltekit()
+  ]
 });
 ```
 
@@ -95,7 +102,9 @@ import { defineConfig } from '@playwright/test';
 import type { OgygiaTestOptions } from '@ogygia/testing';
 import { ogygiaOptions } from './tests/ogygia-options';
 
-export default defineConfig<{ ogygiaOptions: OgygiaTestOptions }>({
+export default defineConfig<{
+  ogygiaOptions: OgygiaTestOptions;
+}>({
   use: { baseURL: 'http://127.0.0.1:4173', ogygiaOptions }
 });
 ```
@@ -112,11 +121,16 @@ On a build, the profiler is closed until you start the server with a secret of 1
 import { defineConfig } from '@playwright/test';
 import type { OgygiaTestOptions } from '@ogygia/testing';
 
-const secret = process.env.OGYGIA_PROFILER_SECRET ?? 'local-secret-of-32-characters-xx';
+const secret =
+  process.env.OGYGIA_PROFILER_SECRET ??
+  'local-secret-of-32-characters-xx';
 
-export default defineConfig<{ ogygiaOptions: OgygiaTestOptions }>({
+export default defineConfig<{
+  ogygiaOptions: OgygiaTestOptions;
+}>({
   webServer: {
-    command: 'pnpm vite build && pnpm vite preview --port 4173 --strictPort',
+    command:
+      'pnpm vite build && pnpm vite preview --port 4173 --strictPort',
     url: 'http://127.0.0.1:4173',
     env: { E2E: '1', OGYGIA_PROFILER_SECRET: secret }
   },
@@ -137,9 +151,17 @@ Lean testing sets the `og_testing=lean` cookie next to `og_devtools=on`. Outside
 import { test, expect } from './fixtures';
 import { ogygiaOptions } from './ogygia-options';
 
-test.use({ ogygiaOptions: { ...ogygiaOptions, +++lean: true+++ } });
+test.use({
+  ogygiaOptions: {
+    ...ogygiaOptions,
+    +++lean: true+++
+  }
+});
 
-test('the landing page, as a visitor loads it', async ({ page, ogygia }) => {
+test('the landing page, as a visitor loads it', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
   const load = await ogygia.page();
   expect(load.engine.lean).toBe(true);
@@ -160,14 +182,18 @@ Measuring has a cost a visitor never pays: the engine checks each island's marku
 ```ts title=tests/cpu.spec.ts
 import { test, expect } from './fixtures';
 
-test('the product page keeps its main thread free', async ({ page, ogygia }) => {
+test('the product page keeps its main thread free', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/products/1');
   await ogygia.settled();
   await page.waitForTimeout(9_000); // past the page load's CPU sampler
   const load = await ogygia.page();
 
   expect(load.cpu).not.toBeNull();
-  const appMs = (load.cpu?.busy_ms ?? 0) - (load.self?.script_ms ?? 0);
+  const appMs =
+    (load.cpu?.busy_ms ?? 0) - (load.self?.script_ms ?? 0);
   expect(appMs).toBeLessThan(300);
 });
 ```

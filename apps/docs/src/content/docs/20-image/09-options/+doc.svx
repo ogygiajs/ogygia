@@ -73,9 +73,22 @@ export default defineConfig({
     ogygia(),
     image({
       presets: {
-        cover: { layout: 'fullWidth', aspect: '16/9', priority: true },
-        share: { width: 1200, height: 630, formats: ['jpeg'], quality: 85 },
-        diagram: { width: 720, formats: ['png'], placeholder: false }
+        cover: {
+          layout: 'fullWidth',
+          aspect: '16/9',
+          priority: true
+        },
+        share: {
+          width: 1200,
+          height: 630,
+          formats: ['jpeg'],
+          quality: 85
+        },
+        diagram: {
+          width: 720,
+          formats: ['png'],
+          placeholder: false
+        }
       }
     }),
     sveltekit()
@@ -117,7 +130,11 @@ The keys are checked at build; the values go to sharp as they are. A value sharp
 
 ```ts title=src/lib/images.ts
 export const scan = import.meta.og.image('./images/scan.jpg', {
-  ops: { rotate: 90, normalize: true, modulate: { saturation: 0.8 } }
+  ops: {
+    rotate: 90,
+    normalize: true,
+    modulate: { saturation: 0.8 }
+  }
 });
 ```
 
@@ -140,7 +157,11 @@ import { image } from '@ogygia/image/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), image({ formats: ['avif', 'webp', 'jpeg'], quality: 75 }), sveltekit()]
+  plugins: [
+    ogygia(),
+    image({ formats: ['avif', 'webp', 'jpeg'], quality: 75 }),
+    sveltekit()
+  ]
 });
 ```
 

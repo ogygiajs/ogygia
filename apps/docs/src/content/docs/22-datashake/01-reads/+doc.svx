@@ -47,7 +47,9 @@ The parameter must be a plain name. A helper that destructures it (`function loc
 import type { Page } from '@sveltejs/kit';
 
 export function localeOf(p: Page): string {
-  return p.data.locale ?? p.url.searchParams.get('lang') ?? 'en';
+  return (
+    p.data.locale ?? p.url.searchParams.get('lang') ?? 'en'
+  );
 }
 ```
 
@@ -103,7 +105,10 @@ The fix is always the same: read the keys you need by name. In the example, the 
   import { describe } from 'some-seo-lib';
 
   // ships title and tags
-  const meta = describe({ title: page.data.title, tags: page.data.tags });
+  const meta = describe({
+    title: page.data.title,
+    tags: page.data.tags
+  });
 </script>
 
 <p>{meta}</p>

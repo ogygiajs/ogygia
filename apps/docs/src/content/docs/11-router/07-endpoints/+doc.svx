@@ -45,7 +45,10 @@ export const router = routes({
     GET: async () => ({ posts: await posts.list() }) // typed JSON
   },
   '/feed.txt': {
-    GET: async (c) => c.text(await posts.digest(), { headers: { 'cache-control': 'max-age=300' } })
+    GET: async (c) =>
+      c.text(await posts.digest(), {
+        headers: { 'cache-control': 'max-age=300' }
+      })
   }
 });
 ```
@@ -71,14 +74,21 @@ import { routes, POST, PUT } from '@ogygia/router';
 import * as v from 'valibot';
 import { posts } from '$lib/server/posts';
 
-const NewPost = v.object({ title: v.pipe(v.string(), v.minLength(1)), body: v.string() });
+const NewPost = v.object({
+  title: v.pipe(v.string(), v.minLength(1)),
+  body: v.string()
+});
 
 export const router = routes({
   '/api/posts': {
-    POST: +++POST(NewPost, async (c) => posts.create(c.input))+++ // c.input: { title: string; body: string }
+    POST: +++ POST(NewPost, async (c) =>
+      posts.create(c.input)
+    ) +++ // c.input: { title: string; body: string }
   },
   '/api/posts/[id]': {
-    PUT: PUT(NewPost, async (c) => posts.update(c.params.id, c.input))
+    PUT: PUT(NewPost, async (c) =>
+      posts.update(c.params.id, c.input)
+    )
   }
 });
 ```
@@ -97,7 +107,10 @@ To keep a handler in its own file, check it with `satisfies Handler<'/pattern'>`
 import type { Handler } from '@ogygia/router';
 import { posts } from '$lib/server/posts';
 
-export const getPost = (async (c) => posts.get(c.params.id)) +++satisfies Handler<'/api/posts/[id]'>+++;
+export const getPost = (async (c) =>
+  posts.get(
+    c.params.id
+  )) +++satisfies Handler<'/api/posts/[id]'>;+++
 ```
 
 ## Typed client {#client}
@@ -123,10 +136,15 @@ The module loads only the path grammar, nothing from the server, so an island ca
 
   async function create() {
     try {
-      const post = await +++client.post('/api/posts', { body: { title, body: '' } })+++;
+      const post = await +++ client.post('/api/posts', {
+        body: { title, body: '' }
+      }); +++
       message = `Created ${post.id}`;
     } catch (e) {
-      message = e instanceof ApiError ? `Failed with ${e.status}` : 'Network error';
+      message =
+        e instanceof ApiError
+          ? `Failed with ${e.status}`
+          : 'Network error';
     }
   }
 </script>
@@ -153,7 +171,11 @@ export const cms = api<Cms>('https://cms.example.com', {
   headers: { authorization: `Bearer ${env.CMS_TOKEN}` }
 });
 
-export const draft = (id: string) => cms.get('/api/posts/[id]', { params: { id }, search: { draft: 1 } });
+export const draft = (id: string) =>
+  cms.get('/api/posts/[id]', {
+    params: { id },
+    search: { draft: 1 }
+  });
 ```
 
 `App` for another app is that app's `typeof router.$infer`, shared as a type through a package or a generated file. `api` and `ApiError` are also exported from `@ogygia/router`.

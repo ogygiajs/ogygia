@@ -37,7 +37,11 @@ export default defineConfig({
     content({ markdown: {} }),
     image({
       presets: {
-        cover: { layout: 'fullWidth', aspect: '16/9', priority: true },
+        cover: {
+          layout: 'fullWidth',
+          aspect: '16/9',
+          priority: true
+        },
         +++prose: { width: 720 }+++
       }
     }),
@@ -125,7 +129,12 @@ import { image } from '@ogygia/image/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), content({ markdown: {} }), image({ +++markdown: false+++ }), sveltekit()]
+  plugins: [
+    ogygia(),
+    content({ markdown: {} }),
+    image({ +++markdown: false+++ }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -162,9 +171,12 @@ import { isImage, type ImageDescriptor } from '@ogygia/image';
 import * as v from 'valibot';
 
 export const blog = content({
-  loader: import.meta.og.loader.markdown('../content/blog/*/+post.md', {
-    id: (key) => key.split('/').at(-2) ?? key
-  }),
+  loader: import.meta.og.loader.markdown(
+    '../content/blog/*/+post.md',
+    {
+      id: (key) => key.split('/').at(-2) ?? key
+    }
+  ),
   schema: v.object({
     title: v.string(),
     cover: +++v.custom<ImageDescriptor>(isImage)+++
@@ -218,12 +230,17 @@ export const work = content({
   schema: v.object({ title: v.string(), cover: v.string() })
 });
 
-const covers = import.meta.og.image.glob('../content/work/*.{png,jpg}');
+const covers = import.meta.og.image.glob(
+  '../content/work/*.{png,jpg}'
+);
 
 /** The cover a work entry names (`"cover": "acme.png"`), from src/content/work/. */
 export function cover(name: string): ImageDescriptor {
   const found = covers[`../content/work/${name}`];
-  if (!found) throw new Error(`src/content/work/ has no cover named ${name}`);
+  if (!found)
+    throw new Error(
+      `src/content/work/ has no cover named ${name}`
+    );
   return found;
 }
 ```
@@ -235,7 +252,13 @@ import { cover, work } from '$lib/work.server';
 
 export async function load() {
   const refs = await work.refs();
-  return { items: refs.map((r) => ({ id: r.id, ...r.data, cover: cover(r.data.cover) })) };
+  return {
+    items: refs.map((r) => ({
+      id: r.id,
+      ...r.data,
+      cover: cover(r.data.cover)
+    }))
+  };
 }
 ```
 
@@ -263,19 +286,30 @@ import type { ImageDescriptor } from '@ogygia/image';
 import * as v from 'valibot';
 
 export const talks = content({
-  loader: import.meta.og.loader.json('../content/talks/*/*/+detail.json', {
-    id: (key) => key.split('/').slice(-3, -1).join('/')
-  }),
+  loader: import.meta.og.loader.json(
+    '../content/talks/*/*/+detail.json',
+    {
+      id: (key) => key.split('/').slice(-3, -1).join('/')
+    }
+  ),
   schema: v.object({ title: v.string(), cover: v.string() })
 });
 
-const images = import.meta.og.image.glob('../content/talks/*/*/*.{png,jpg}');
+const images = import.meta.og.image.glob(
+  '../content/talks/*/*/*.{png,jpg}'
+);
 
 /** The image the entry `id` names by a path relative to its own folder (`./image.png`, `../x.png`). */
-export function beside(id: string, rel: string): ImageDescriptor {
+export function beside(
+  id: string,
+  rel: string
+): ImageDescriptor {
   const key = `..${decodeURIComponent(new URL(rel, `file:///content/talks/${id}/`).pathname)}`;
   const found = images[key];
-  if (!found) throw new Error(`src/content/talks/${id}/ has no image ${rel}`);
+  if (!found)
+    throw new Error(
+      `src/content/talks/${id}/ has no image ${rel}`
+    );
   return found;
 }
 ```

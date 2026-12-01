@@ -96,7 +96,12 @@ A `POST` with a report in its body (`.json`, `.dump`, `.html`, `.ogp`) takes eit
 
 ```ts title=scripts/read-report.ts
 import { readFile } from 'node:fs/promises';
-import { is_ogp, ogp_decode, is_dump, report_json } from '@ogygia/devtools/report';
+import {
+  is_ogp,
+  ogp_decode,
+  is_dump,
+  report_json
+} from '@ogygia/devtools/report';
 
 const bytes = await readFile('slow-page.ogp');
 const dump: unknown = is_ogp(bytes)
@@ -104,8 +109,14 @@ const dump: unknown = is_ogp(bytes)
   : JSON.parse(bytes.toString('utf8'));
 
 if (is_dump(dump)) {
-  const report = +++report_json(dump.analysis, dump.meta, '/__profiler', dump.extras)+++;
-  for (const f of report.findings) if (f.severity === 'warn') console.log(f.code, f.message);
+  const report = +++ report_json(
+    dump.analysis,
+    dump.meta,
+    '/__profiler',
+    dump.extras
+  ); +++
+  for (const f of report.findings)
+    if (f.severity === 'warn') console.log(f.code, f.message);
 }
 ```
 

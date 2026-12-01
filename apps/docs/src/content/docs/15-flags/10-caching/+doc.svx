@@ -14,7 +14,9 @@ import { hero } from '$lib/flags';
 import type { PageServerLoad } from './$types';
 
 // this read keeps /pricing out of postrender's store: refusal `flag:hero`
-export const load: PageServerLoad = (event) => ({ variant: hero(event) });
+export const load: PageServerLoad = (event) => ({
+  variant: hero(event)
+});
 ```
 
 ## Postrender
@@ -31,7 +33,9 @@ To keep a page stored and still run an experiment on part of it, move the part t
 
 ```svelte title=src/routes/pricing/+page.svelte
 <script lang="ts">
-  import Offer from '$lib/Offer.svelte' with { render: 'deferred' };
+  import Offer from '$lib/Offer.svelte' with {
+    render: 'deferred'
+  };
 </script>
 
 <h1>Pricing</h1>

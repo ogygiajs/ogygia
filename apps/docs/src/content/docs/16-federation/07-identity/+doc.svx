@@ -21,8 +21,10 @@ export const cmsRouter = routes(
   {
     '/orders': page(Orders, {
       load: async (c) => {
-        const viewer = +++user<Viewer>(c)+++; // undefined on your own door and for anonymous calls
-        return { orders: viewer ? await orders.for(viewer.sub) : [] };
+        const viewer = +++user<Viewer>(c);+++ // undefined on your own door and for anonymous calls
+        return {
+          orders: viewer ? await orders.for(viewer.sub) : []
+        };
       }
     })
   },
@@ -67,7 +69,11 @@ import { dash } from '$lib/server/peers';
 import { hero } from '$lib/flags';
 
 export const load: PageServerLoad = async (event) => ({
-  kpis: await dash.widget('kpis', { org: 'acme' }, { claims: { experiments: { hero: hero(event) } } })
+  kpis: await dash.widget(
+    'kpis',
+    { org: 'acme' },
+    { claims: { experiments: { hero: hero(event) } } }
+  )
 });
 ```
 

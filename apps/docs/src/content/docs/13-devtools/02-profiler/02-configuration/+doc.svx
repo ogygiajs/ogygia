@@ -65,7 +65,11 @@ import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), devtools({ profiler: { +++onDemand: true+++ } }), sveltekit()]
+  plugins: [
+    ogygia(),
+    devtools({ profiler: { +++onDemand: true+++ } }),
+    sveltekit()
+  ]
 });
 ```
 

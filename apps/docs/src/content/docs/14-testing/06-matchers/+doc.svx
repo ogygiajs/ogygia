@@ -12,11 +12,18 @@ Every report `@ogygia/testing` returns is plain JSON, so you can assert on any f
 ```ts title=tests/budget.spec.ts
 import { test, expect } from './fixtures';
 
-test('the pricing page holds its budget', async ({ page, ogygia }) => {
+test('the pricing page holds its budget', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/pricing');
   const load = await ogygia.page();
 
-  expect(load).toMeetBudget({ lcp: 2500, cls: 0.1, longTaskMs: 200 });
+  expect(load).toMeetBudget({
+    lcp: 2500,
+    cls: 0.1,
+    longTaskMs: 200
+  });
   expect(load).toHaveNoFindings({ severity: 'warn' });
   expect(await ogygia.hydration()).toHydrateCleanly();
 });
@@ -36,10 +43,18 @@ expected no ogygia findings at warn or above, found 1:
 ```ts title=tests/findings.spec.ts
 import { test, expect } from './fixtures';
 
-test('the search box has no warnings but a known slow suggest', async ({ page, ogygia }) => {
+test('the search box has no warnings but a known slow suggest', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
-  const session = await ogygia.record(() => page.getByRole('searchbox').fill('shoes'));
-  expect(session).toHaveNoFindings({ severity: 'warn', +++ignore: ['slow-requests']+++ });
+  const session = await ogygia.record(() =>
+    page.getByRole('searchbox').fill('shoes')
+  );
+  expect(session).toHaveNoFindings({
+    severity: 'warn',
+    +++ignore: ['slow-requests']+++
+  });
 });
 ```
 
@@ -98,9 +113,14 @@ export const home: Budget = {
 ```ts title=tests/hydration.spec.ts
 import { test, expect } from './fixtures';
 
-test('islands hydrate, a consent script aside', async ({ page, ogygia }) => {
+test('islands hydrate, a consent script aside', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
-  expect(await ogygia.hydration()).toHydrateCleanly({ allow: ['healed'] });
+  expect(await ogygia.hydration()).toHydrateCleanly({
+    allow: ['healed']
+  });
 });
 ```
 
@@ -111,7 +131,10 @@ Each matcher works with `.not`, and its message then says what it expected to mi
 ```ts title=tests/lab.spec.ts
 import { test, expect } from './fixtures';
 
-test('the broken lab page is caught', async ({ page, ogygia }) => {
+test('the broken lab page is caught', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/lab/broken');
   expect(await ogygia.hydration()).not.toHydrateCleanly();
 });
@@ -125,12 +148,23 @@ test('the broken lab page is caught', async ({ page, ogygia }) => {
 import { test, expect } from './fixtures';
 import { checkBudget } from '@ogygia/testing';
 
-test('the blog index, with a soft LCP line', async ({ page, ogygia }) => {
+test('the blog index, with a soft LCP line', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/blog');
-  const lines = checkBudget(await ogygia.page(), { lcp: 2500, cls: 0.1 });
+  const lines = checkBudget(await ogygia.page(), {
+    lcp: 2500,
+    cls: 0.1
+  });
 
   for (const line of lines.filter((l) => !l.ok))
-    test.info().annotations.push({ type: 'budget', description: `${line.key}: ${line.measured}` });
+    test
+      .info()
+      .annotations.push({
+        type: 'budget',
+        description: `${line.key}: ${line.measured}`
+      });
   expect(lines.find((l) => l.key === 'cls')?.ok).toBe(true);
 });
 ```

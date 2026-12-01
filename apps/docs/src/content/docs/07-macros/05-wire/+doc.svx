@@ -20,7 +20,8 @@ export class Cart {
 
   static wire = +++import.meta.og.wire+++({
     encode: (c: Cart) => $state.snapshot(c.items),
-    decode: (items: string[]) => Object.assign(new Cart(), { items })
+    decode: (items: string[]) =>
+      Object.assign(new Cart(), { items })
   });
 }
 ```
@@ -74,10 +75,15 @@ export class Cart {
 
   static wire = import.meta.og.wire({
     +++id: 'cart'+++,
-    encode: (c: Cart) => ({ items: $state.snapshot(c.items), updatedAt: c.updatedAt }),
-    decode: (d: { items: string[]; updatedAt: number }) => Object.assign(new Cart(), d),
+    encode: (c: Cart) => ({
+      items: $state.snapshot(c.items),
+      updatedAt: c.updatedAt
+    }),
+    decode: (d: { items: string[]; updatedAt: number }) =>
+      Object.assign(new Cart(), d),
     merge: (live, fresh) => {
-      if (fresh.updatedAt > live.updatedAt) live.items = fresh.items;
+      if (fresh.updatedAt > live.updatedAt)
+        live.items = fresh.items;
     }
   });
 }

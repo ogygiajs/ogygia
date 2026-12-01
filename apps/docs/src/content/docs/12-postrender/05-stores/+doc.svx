@@ -20,13 +20,24 @@ import {
   CF_ZONE_ID,
   CF_PURGE_TOKEN
 } from '$env/static/private';
-import { postrender, UpstashStore, CloudflareEdge } from '@ogygia/postrender';
+import {
+  postrender,
+  UpstashStore,
+  CloudflareEdge
+} from '@ogygia/postrender';
 
 export const handle = sequence(
   postrender.handle({
-    +++store+++: new UpstashStore({ url: UPSTASH_REDIS_REST_URL, token: UPSTASH_REDIS_REST_TOKEN }),
+    +++store+++: new UpstashStore({
+      url: UPSTASH_REDIS_REST_URL,
+      token: UPSTASH_REDIS_REST_TOKEN
+    }),
     +++edge+++: [
-      new CloudflareEdge({ zoneId: CF_ZONE_ID, apiToken: CF_PURGE_TOKEN, site: 'https://www.example.com' })
+      new CloudflareEdge({
+        zoneId: CF_ZONE_ID,
+        apiToken: CF_PURGE_TOKEN,
+        site: 'https://www.example.com'
+      })
     ]
   }),
   ogygia.handle()
@@ -50,7 +61,12 @@ import * as ogygia from 'ogygia/server';
 import { postrender, MemoryStore } from '@ogygia/postrender';
 
 export const handle = sequence(
-  postrender.handle({ store: new MemoryStore(+++5000, 256 * 1024 * 1024+++) }),
+  postrender.handle({
+    store: new MemoryStore(
+      +++ 5000,
+      256 * 1024 * 1024 +++
+    )
+  }),
   ogygia.handle()
 );
 ```
@@ -84,7 +100,12 @@ import * as ogygia from 'ogygia/server';
 import { postrender, ValkeyStore } from '@ogygia/postrender';
 import { redis } from '$lib/server/redis';
 
-export const handle = sequence(postrender.handle({ store: new +++ValkeyStore(redis)+++ }), ogygia.handle());
+export const handle = sequence(
+  postrender.handle({
+    store: new +++ValkeyStore(redis)+++
+  }),
+  ogygia.handle()
+);
 ```
 
 On Cloudflare Workers, read the binding from `cloudflare:workers`:
@@ -93,12 +114,22 @@ On Cloudflare Workers, read the binding from `cloudflare:workers`:
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { env } from 'cloudflare:workers';
-import { postrender, CloudflareKvStore, CloudflareEdge } from '@ogygia/postrender';
+import {
+  postrender,
+  CloudflareKvStore,
+  CloudflareEdge
+} from '@ogygia/postrender';
 
 export const handle = sequence(
   postrender.handle({
     store: new +++CloudflareKvStore(env.PAGES)+++,
-    edge: [new CloudflareEdge({ zoneId: env.CF_ZONE_ID, apiToken: env.CF_PURGE_TOKEN, site: 'https://www.example.com' })]
+    edge: [
+      new CloudflareEdge({
+        zoneId: env.CF_ZONE_ID,
+        apiToken: env.CF_PURGE_TOKEN,
+        site: 'https://www.example.com'
+      })
+    ]
   }),
   ogygia.handle()
 );
@@ -132,7 +163,12 @@ Two options are shared:
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import * as secrets from '$env/static/private';
-import { postrender, ValkeyStore, AkamaiEdge, CloudFrontEdge } from '@ogygia/postrender';
+import {
+  postrender,
+  ValkeyStore,
+  AkamaiEdge,
+  CloudFrontEdge
+} from '@ogygia/postrender';
 import { redis } from '$lib/server/redis';
 
 export const handle = sequence(

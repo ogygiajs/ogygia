@@ -18,9 +18,13 @@ import { postrender } from '@ogygia/postrender';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
-  if (request.headers.get('x-webhook-secret') !== env.WEBHOOK_SECRET) error(401, 'Bad secret');
+  if (
+    request.headers.get('x-webhook-secret') !==
+    env.WEBHOOK_SECRET
+  )
+    error(401, 'Bad secret');
   const { slug } = (await request.json()) as { slug: string };
-  +++await postrender.invalidate(`/blog/${slug}`)+++;
+  +++await postrender.invalidate(`/blog/${slug}`);+++
   return new Response(null, { status: 204 });
 };
 ```
@@ -43,7 +47,10 @@ import { postrender } from '@ogygia/postrender';
 export async function clearBoth(path: string): Promise<void> {
   const bare = path.replace(/\/+$/, '');
   if (bare === '') return postrender.invalidate('/');
-  await Promise.all([postrender.invalidate(bare), postrender.invalidate(`${bare}/`)]);
+  await Promise.all([
+    postrender.invalidate(bare),
+    postrender.invalidate(`${bare}/`)
+  ]);
 }
 ```
 
@@ -62,8 +69,14 @@ import { postrender } from '@ogygia/postrender';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
-  if (request.headers.get('x-webhook-secret') !== env.WEBHOOK_SECRET) error(401, 'Bad secret');
-  const { locale } = (await request.json()) as { locale: string };
+  if (
+    request.headers.get('x-webhook-secret') !==
+    env.WEBHOOK_SECRET
+  )
+    error(401, 'Bad secret');
+  const { locale } = (await request.json()) as {
+    locale: string;
+  };
   await postrender.invalidateWhere({ prefix: `/${locale}/` });
   return new Response(null, { status: 204 });
 };
@@ -78,10 +91,14 @@ The macro wraps the function and gives it back unchanged to its callers. Each ti
 ```ts title=src/lib/server/cms.ts
 export type Doc = { title: string; html: string };
 
-export const getDoc = +++import.meta.og.source+++(async (slug: string): Promise<Doc> => {
-  const res = await fetch(`https://cms.example.com/docs/${slug}`);
-  return (await res.json()) as Doc;
-});
+export const getDoc = +++ import.meta.og
+  .source +++
+  (async (slug: string): Promise<Doc> => {
+    const res = await fetch(
+      `https://cms.example.com/docs/${slug}`
+    );
+    return (await res.json()) as Doc;
+  });
 ```
 
 ```ts title=src/routes/[slug]/+page.server.ts
@@ -102,7 +119,11 @@ import { getDoc } from '$lib/server/cms';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
-  if (request.headers.get('x-webhook-secret') !== env.WEBHOOK_SECRET) error(401, 'Bad secret');
+  if (
+    request.headers.get('x-webhook-secret') !==
+    env.WEBHOOK_SECRET
+  )
+    error(401, 'Bad secret');
   const { slug } = (await request.json()) as { slug: string };
   await postrender.invalidate(+++getDoc, [slug]+++);
   return new Response(null, { status: 204 });
@@ -122,8 +143,13 @@ type ProductQuery = { id: string; currency: string };
 
 export const getProduct = import.meta.og.source(
   async (q: ProductQuery) => {
-    const res = await fetch(`https://api.example.com/products/${q.id}?currency=${q.currency}`);
-    return (await res.json()) as { name: string; price: number };
+    const res = await fetch(
+      `https://api.example.com/products/${q.id}?currency=${q.currency}`
+    );
+    return (await res.json()) as {
+      name: string;
+      price: number;
+    };
   },
   { +++key: (q) => q.id+++ }
 );
@@ -152,7 +178,9 @@ This clears the store only. A copy at your CDN isn't purged and stays until its 
 import { guestbook } from '$lib/server/guestbook';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async () => ({ entries: await guestbook.list() });
+export const load: PageServerLoad = async () => ({
+  entries: await guestbook.list()
+});
 
 export const actions: Actions = {
   default: async ({ request }) => {
@@ -185,7 +213,12 @@ import { dataShake } from '@ogygia/data-shake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), postrender({ +++ttl: 3600+++ }), dataShake(), sveltekit()]
+  plugins: [
+    ogygia(),
+    postrender({ +++ttl: 3600+++ }),
+    dataShake(),
+    sveltekit()
+  ]
 });
 ```
 

@@ -15,7 +15,9 @@ ogygia calls that other set a **twin**. Each twin becomes a `<source media>` row
 <script lang="ts">
   import { Img } from '@ogygia/image';
 
-  const chart = import.meta.og.image('./chart.png', { +++dark: './chart-dark.png'+++ });
+  const chart = import.meta.og.image('./chart.png', {
+    +++dark: './chart-dark.png'+++
+  });
 </script>
 
 <Img of={chart} width={720} alt="Visits per month" />
@@ -34,12 +36,28 @@ An art twin that crops a source with a dark file comes first as the dark file at
 
 ```html
 <picture>
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" type="image/avif" … />
-  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" type="image/webp" … />
+  <source
+    media="(max-width: 600px) and (prefers-color-scheme: dark)"
+    type="image/avif"
+    …
+  />
+  <source
+    media="(max-width: 600px) and (prefers-color-scheme: dark)"
+    type="image/webp"
+    …
+  />
   <source media="(max-width: 600px)" type="image/avif" … />
   <source media="(max-width: 600px)" type="image/webp" … />
-  <source media="(prefers-color-scheme: dark)" type="image/avif" … />
-  <source media="(prefers-color-scheme: dark)" type="image/webp" … />
+  <source
+    media="(prefers-color-scheme: dark)"
+    type="image/avif"
+    …
+  />
+  <source
+    media="(prefers-color-scheme: dark)"
+    type="image/webp"
+    …
+  />
   <source type="image/avif" … />
   <img … />
 </picture>
@@ -54,9 +72,12 @@ The dark file must have the same shape as the light one, or the build fails with
 Without more, the visitor's system setting picks.
 
 ```ts title=src/lib/charts.ts
-export const visits = import.meta.og.image('./charts/visits.png', {
-  dark: './charts/visits-dark.png'
-});
+export const visits = import.meta.og.image(
+  './charts/visits.png',
+  {
+    dark: './charts/visits-dark.png'
+  }
+);
 ```
 
 ### Follow your app's theme switch {#theme}
@@ -79,7 +100,10 @@ export default defineConfig({
   plugins: [
     ogygia(),
     image({
-      +++theme: { dark: ':root[data-theme="dark"]', light: ':root[data-theme="light"]' }+++
+      +++ theme: {
+        dark: ':root[data-theme="dark"]',
+        light: ':root[data-theme="light"]'
+      } +++
     }),
     sveltekit()
   ]
@@ -110,7 +134,13 @@ export default defineConfig({
         hero: {
           layout: 'fullWidth',
           aspect: '16/9',
-          +++art: [{ media: '(max-width: 600px)', aspect: '4/5', position: 'attention' }]+++
+          +++ art: [
+            {
+              media: '(max-width: 600px)',
+              aspect: '4/5',
+              position: 'attention'
+            }
+          ] +++
         }
       }
     }),
@@ -168,7 +198,8 @@ The moving image itself is offered as animated WebP only, whatever the formats s
 <script lang="ts">
   import { Img, type ImageDescriptor } from '@ogygia/image';
 
-  let { of, alt }: { of: ImageDescriptor; alt: string } = $props();
+  let { of, alt }: { of: ImageDescriptor; alt: string } =
+    $props();
 </script>
 
 <Img {of} preset={of.animated ? 'motion' : 'prose'} {alt} />

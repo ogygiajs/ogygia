@@ -17,12 +17,18 @@ The smallest case is a `query.live` that yields a region each time the data chan
 import { query } from '$app/server';
 import { region } from 'ogygia';
 import * as v from 'valibot';
-import StatCard from '$lib/StatCard.svelte' with { region: 'raw' };
+import StatCard from '$lib/StatCard.svelte' with {
+  region: 'raw'
+};
 import { watchStats } from '$lib/server/stats';
 
-export const stats = query.live(v.string(), async function* (id) {
-  for await (const s of watchStats(id)) yield region(StatCard, { stats: s });
-});
+export const stats = query.live(
+  v.string(),
+  async function* (id) {
+    for await (const s of watchStats(id))
+      yield region(StatCard, { stats: s });
+  }
+);
 ```
 
 ## Streaming with query.live {#live-regions}
@@ -45,7 +51,9 @@ The live connection runs in the browser, so `Stats` has to be an island. The pag
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Stats from '$lib/Stats.svelte' with { +++wake: 'load'+++ };
+  import Stats from '$lib/Stats.svelte' with {
+    +++wake: 'load'+++
+  };
 </script>
 
 <Stats id="main" />
@@ -109,7 +117,9 @@ export const addOne = () => count++;
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import BadgePanel from '$lib/BadgePanel.svelte' with { wake: 'load' };
+  import BadgePanel from '$lib/BadgePanel.svelte' with {
+    wake: 'load'
+  };
 </script>
 
 <BadgePanel />
@@ -132,10 +142,17 @@ import * as v from 'valibot';
 import Card from '$lib/Card.svelte' with { region: 'raw' };
 import { db } from '$lib/server/db';
 
-export const rename = command(v.object({ id: v.string(), name: v.string() }), async ({ id, name }) => {
-  const row = await db.rename(id, name);
-  return region(Card, { id }, +++{ version: row.updatedAt }+++);
-});
+export const rename = command(
+  v.object({ id: v.string(), name: v.string() }),
+  async ({ id, name }) => {
+    const row = await db.rename(id, name);
+    return region(
+      Card,
+      { id },
+      +++{ version: row.updatedAt }+++
+    );
+  }
+);
 ```
 
 ## Header refresh {#refresh-a-header}
@@ -164,10 +181,15 @@ import Header from '$lib/Header.svelte';
 
 export const header = query(async () => region(Header, {}));
 
-export const saveLocale = command(v.string(), async (locale) => {
-  getRequestEvent().cookies.set('locale', locale, { path: '/' });
-  await header().refresh();
-});
+export const saveLocale = command(
+  v.string(),
+  async (locale) => {
+    getRequestEvent().cookies.set('locale', locale, {
+      path: '/'
+    });
+    await header().refresh();
+  }
+);
 ```
 
 ```svelte title=src/lib/HeaderHost.svelte
@@ -182,7 +204,9 @@ export const saveLocale = command(v.string(), async (locale) => {
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import HeaderHost from '$lib/HeaderHost.svelte' with { wake: 'load' };
+  import HeaderHost from '$lib/HeaderHost.svelte' with {
+    wake: 'load'
+  };
   let { children } = $props();
 </script>
 

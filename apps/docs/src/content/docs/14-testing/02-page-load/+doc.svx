@@ -12,12 +12,22 @@ related:
 ```ts title=tests/home.spec.ts
 import { test, expect } from './fixtures';
 
-test('the home page loads within budget', async ({ page, ogygia }) => {
+test('the home page loads within budget', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
   const load = await ogygia.page();
 
-  expect(load).toMeetBudget({ lcp: 2500, cls: 0.1, islandWakeMs: 300 });
-  expect(load).toHaveNoFindings({ severity: 'warn', ignore: ['eager-offscreen'] });
+  expect(load).toMeetBudget({
+    lcp: 2500,
+    cls: 0.1,
+    islandWakeMs: 300
+  });
+  expect(load).toHaveNoFindings({
+    severity: 'warn',
+    ignore: ['eager-offscreen']
+  });
 });
 ```
 
@@ -30,10 +40,17 @@ When your own steps need the same wait, for example before a screenshot or a cli
 ```ts title=tests/carousel.spec.ts
 import { test, expect } from './fixtures';
 
-test('the carousel is ready before its screenshot', async ({ page, ogygia }) => {
+test('the carousel is ready before its screenshot', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/gallery');
-  await page.getByRole('region', { name: 'Gallery' }).scrollIntoViewIfNeeded();
-  expect(await ogygia.settled({ quiet: 500, timeout: 15_000 })).toBe(true);
+  await page
+    .getByRole('region', { name: 'Gallery' })
+    .scrollIntoViewIfNeeded();
+  expect(
+    await ogygia.settled({ quiet: 500, timeout: 15_000 })
+  ).toBe(true);
   await expect(page).toHaveScreenshot();
 });
 ```
@@ -64,10 +81,15 @@ The findings are the ones listed under [Page findings](/docs/devtools/dock/page-
 ```ts title=tests/islands.spec.ts
 import { test, expect } from './fixtures';
 
-test('no island hydrates below the fold on load', async ({ page, ogygia }) => {
+test('no island hydrates below the fold on load', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
   const load = await ogygia.page();
-  const eager = load.islands.filter((i) => i.below_fold).map((i) => i.name);
+  const eager = load.islands
+    .filter((i) => i.below_fold)
+    .map((i) => i.name);
   expect(eager).toEqual([]);
 });
 ```
@@ -95,8 +117,15 @@ Chromium measures everything. Firefox and WebKit lack some timings, and `unmeasu
 ```ts title=tests/vitals.spec.ts
 import { test, expect } from './fixtures';
 
-test('layout stays put', async ({ page, ogygia, browserName }) => {
-  test.skip(browserName !== 'chromium', 'layout shifts are measured in Chromium');
+test('layout stays put', async ({
+  page,
+  ogygia,
+  browserName
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'layout shifts are measured in Chromium'
+  );
   await page.goto('/');
   expect(await ogygia.page()).toMeetBudget({ cls: 0.05 });
 });

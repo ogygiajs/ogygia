@@ -38,7 +38,11 @@ import '$lib/flags';
 
 decide({
   overrides: (c) =>
-    +++dev+++ || (sessions.read(c.cookies?.get('session'))?.roles.includes('qa') ?? false)
+    +++dev+++ ||
+    (sessions
+      .read(c.cookies?.get('session'))
+      ?.roles.includes('qa') ??
+      false)
 });
 
 export const handle = ogygia.handle();

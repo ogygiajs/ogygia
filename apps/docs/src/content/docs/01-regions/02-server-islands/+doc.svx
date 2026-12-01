@@ -13,7 +13,9 @@ A **server island** leaves a hole instead. The page ships with a fallback in tha
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Greeting from '$lib/Greeting.svelte' with { +++render: 'deferred'+++ };
+  import Greeting from '$lib/Greeting.svelte' with {
+    +++render: 'deferred'+++
+  };
 </script>
 
 <Greeting />
@@ -68,7 +70,9 @@ The snippet is consumed by the build, so the component never receives it. It sti
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Greeting from '$lib/Greeting.svelte' with { render: 'deferred' };
+  import Greeting from '$lib/Greeting.svelte' with {
+    render: 'deferred'
+  };
 </script>
 
 <Greeting site="the shop">
@@ -126,12 +130,16 @@ In the example, `AccountSlot` keeps the layout's "Sign in" fallback for anonymou
 
 ```svelte title=src/lib/AccountSlot.svelte
 <script lang="ts">
-  import { requestEvent, keepFallback, type Fallback } from 'ogygia';
+  import {
+    requestEvent,
+    keepFallback,
+    type Fallback
+  } from 'ogygia';
   import type { RequestEvent } from '@sveltejs/kit';
 
   let props: Fallback = $props();
   const user = requestEvent<RequestEvent>()?.locals.user;
-  if (!user) +++keepFallback()+++;
+  if (!user) +++keepFallback();+++
 </script>
 
 <a href="/account">{user?.name}</a>
@@ -139,12 +147,15 @@ In the example, `AccountSlot` keeps the layout's "Sign in" fallback for anonymou
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import AccountSlot from '$lib/AccountSlot.svelte' with { render: 'deferred' };
+  import AccountSlot from '$lib/AccountSlot.svelte' with {
+    render: 'deferred'
+  };
   let { children } = $props();
 </script>
 
 <AccountSlot>
-  {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+  {#snippet ogygiaFallback()}<a href="/login">Sign in</a
+    >{/snippet}
 </AccountSlot>
 {@render children()}
 ```
@@ -161,8 +172,14 @@ In the example, the unread count arrives when the browser is idle, and the revie
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Unread from '$lib/Unread.svelte' with { render: 'deferred', fetch: 'idle' };
-  import Reviews from '$lib/Reviews.svelte' with { render: 'deferred', fetch: 'visible' };
+  import Unread from '$lib/Unread.svelte' with {
+    render: 'deferred',
+    fetch: 'idle'
+  };
+  import Reviews from '$lib/Reviews.svelte' with {
+    render: 'deferred',
+    fetch: 'visible'
+  };
 </script>
 
 <Unread />
@@ -178,7 +195,10 @@ The trigger is the first hover, focus, touch or key press anywhere inside the fa
 ```svelte title=src/lib/Nav.svelte
 <script>
   import NavMenu from '$lib/NavMenu.svelte';
-  import FullMenu from '$lib/FullMenu.svelte' with { render: 'deferred', fetch: 'interaction' };
+  import FullMenu from '$lib/FullMenu.svelte' with {
+    render: 'deferred',
+    fetch: 'interaction'
+  };
 </script>
 
 <nav>
@@ -197,7 +217,11 @@ The trigger is the first hover, focus, touch or key press anywhere inside the fa
 ```svelte title=src/lib/Nav.svelte
 <script>
   import NavMenu from '$lib/NavMenu.svelte';
-  import FullMenu from '$lib/FullMenu.svelte' with { render: 'deferred', fetch: 'interaction', +++prefetch: 'idle'+++ };
+  import FullMenu from '$lib/FullMenu.svelte' with {
+    render: 'deferred',
+    fetch: 'interaction',
+    +++prefetch: 'idle'+++
+  };
 </script>
 
 <nav>
@@ -221,10 +245,14 @@ Like `AccountMenu` above, `Cart` uses top-level `await`, so it needs Svelte's as
 <script lang="ts">
   import { requestEvent } from 'ogygia';
   import type { RequestEvent } from '@sveltejs/kit';
-  import CartButtons from '$lib/CartButtons.svelte' with { wake: 'load' };
+  import CartButtons from '$lib/CartButtons.svelte' with {
+    wake: 'load'
+  };
   import { getCart } from '$lib/cart';
 
-  const cart = await getCart(requestEvent<RequestEvent>()?.cookies.get('cart'));
+  const cart = await getCart(
+    requestEvent<RequestEvent>()?.cookies.get('cart')
+  );
 </script>
 
 <ul>
@@ -246,7 +274,15 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
-    ogygia({ presets: { pricing: { render: 'deferred', fetch: 'load', maxAge: '1h' } } }),
+    ogygia({
+      presets: {
+        pricing: {
+          render: 'deferred',
+          fetch: 'load',
+          maxAge: '1h'
+        }
+      }
+    }),
     sveltekit()
   ]
 });
@@ -254,7 +290,9 @@ export default defineConfig({
 
 ```svelte title=src/routes/pricing/+page.svelte
 <script>
-  import Pricing from '$lib/Pricing.svelte' with { preset: 'pricing' };
+  import Pricing from '$lib/Pricing.svelte' with {
+    preset: 'pricing'
+  };
 </script>
 
 <Pricing />

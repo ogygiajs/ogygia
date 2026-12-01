@@ -15,7 +15,9 @@ Every site that keeps its corpus on the server needs them. The other shape, a si
 import { remotes } from '@ogygia/content/server';
 import { docs } from './docs.server';
 
-export const { nav, meta, page, search } = remotes(docs, { base: '/docs' });
+export const { nav, meta, page, search } = remotes(docs, {
+  base: '/docs'
+});
 ```
 
 ## Setup {#create}

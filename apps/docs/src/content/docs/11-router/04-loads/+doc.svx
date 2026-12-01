@@ -73,13 +73,19 @@ import { auth } from '$lib/server/auth';
 import { teams } from '$lib/server/teams';
 import { stats } from '$lib/server/stats';
 
-const app = layout('app', Shell, { load: async (c) => ({ user: await auth.user(c.cookies) }) });
-const dash = layout('dash', DashShell, { load: async (c) => ({ team: await teams.of(c.cookies) }) });
+const app = layout('app', Shell, {
+  load: async (c) => ({ user: await auth.user(c.cookies) })
+});
+const dash = layout('dash', DashShell, {
+  load: async (c) => ({ team: await teams.of(c.cookies) })
+});
 
 export const router = routes(
   app({
     ...dash({
-      '/dashboard': page(Dashboard, { load: async () => ({ stats: await stats.today() }) })
+      '/dashboard': page(Dashboard, {
+        load: async () => ({ stats: await stats.today() })
+      })
     })
   })
 );
@@ -91,13 +97,21 @@ export const router = routes(
 The loads on a branch all start at once, as in Kit, so a page with three loads waits for the slowest, not the sum. When one load needs another's result, wrap the shared one in `load()` and await it. A `load()` value runs **once per request**: the layout's own run and every `await` of it share one result. That's Kit's `await parent()`, without waiting on the whole parent.
 
 ```ts title=src/lib/router.ts
-import { routes, page, layout, load, redirect } from '@ogygia/router';
+import {
+  routes,
+  page,
+  layout,
+  load,
+  redirect
+} from '@ogygia/router';
 import Shell from '$lib/views/Shell.svelte';
 import AdminShell from '$lib/views/AdminShell.svelte';
 import Users from '$lib/views/Users.svelte';
 import { auth } from '$lib/server/auth';
 
-const session = +++load(async (c) => ({ user: await auth.user(c.cookies) }))+++;
+const session = +++ load(async (c) => ({
+  user: await auth.user(c.cookies)
+})); +++
 
 const app = layout('app', Shell, { load: session });
 const admin = layout('admin', AdminShell, {
@@ -108,7 +122,9 @@ const admin = layout('admin', AdminShell, {
   }
 });
 
-export const router = routes(app({ ...admin({ '/admin/users': page(Users) }) }));
+export const router = routes(
+  app({ ...admin({ '/admin/users': page(Users) }) })
+);
 ```
 
 A layout's guard like `admin`'s runs beside the page's load, not before it: all the loads on a branch start together. A page load with side effects, or one that must not run for a refused visitor, should await the shared load itself and check, or the check belongs in the [table-wide load](#table-load), which does run first. A layout's guard never protects an action: on a form post, the action runs after the table-wide load and before any layout or page load. Check the visitor in the action itself, or in the table-wide load.
@@ -148,12 +164,16 @@ export const router = routes(
     '/api/me': { GET: (c) => c.state.user }
   },
   {
-    +++load: async (c) => {+++
+    +++ load: async (c) => {
+      +++
       if (c.route.id === '/login') return;
       const user = await auth.user(c.cookies);
       if (!user) {
-        if (c.route.id.startsWith('/api/')) return new Response('Unauthorized', { status: 401 });
-        const next = encodeURIComponent(c.url.pathname + c.url.search);
+        if (c.route.id.startsWith('/api/'))
+          return new Response('Unauthorized', { status: 401 });
+        const next = encodeURIComponent(
+          c.url.pathname + c.url.search
+        );
         redirect(303, `${c.href('/login')}?next=${next}`);
       }
       c.state.user = user;

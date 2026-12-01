@@ -13,7 +13,11 @@ This matters when you put a third-party widget inside an island, such as a web c
 
 ```svelte title=src/lib/StoreMap.svelte
 <div class="map">
-  <x-map +++data-ogygia-keep="map"+++ lat="48.85" lng="2.35"></x-map>
+  <x-map
+    +++ data-ogygia-keep="map"
+    +++ lat="48.85"
+    lng="2.35"
+  ></x-map>
 </div>
 ```
 
@@ -49,13 +53,20 @@ To render a web component on the server so it paints before its JavaScript loads
 </script>
 
 <!-- 1. inside {@html} -->
-<div class="search"><h3>{title}</h3>{@html markup}</div>
+<div class="search">
+  <h3>{title}</h3>
+  {@html markup}
+</div>
 
 <!-- 2. a custom element with static children -->
-<x-search><form action="/search"><input name="q" /></form></x-search>
+<x-search
+  ><form action="/search"><input name="q" /></form></x-search
+>
 
 <!-- 3. marked as yours -->
-<x-search data-ogygia-keep="search"><form action="/search"><input name="q" /></form></x-search>
+<x-search data-ogygia-keep="search"
+  ><form action="/search"><input name="q" /></form></x-search
+>
 ```
 
 ## Conflicts

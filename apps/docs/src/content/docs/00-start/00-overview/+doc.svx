@@ -13,7 +13,9 @@ ogygia is an islands architecture for SvelteKit that removes that cost. You turn
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Cart from '$lib/Cart.svelte' with { +++wake: 'visible'+++ };
+  import Cart from '$lib/Cart.svelte' with {
+    +++wake: 'visible'+++
+  };
 </script>
 
 <h1>Everything here is static HTML.</h1>
@@ -60,7 +62,9 @@ export const csr = false;
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import Search from '$lib/Search.svelte' with { wake: 'interaction' };
+  import Search from '$lib/Search.svelte' with {
+    wake: 'interaction'
+  };
   let { children } = $props();
 </script>
 
@@ -84,8 +88,12 @@ Children and [snippets](/docs/regions/snippets) passed into an island cross as r
 ```svelte title=src/routes/+page.svelte
 <script>
   import Menu from '$lib/Menu.svelte' with { wake: 'load' };
-  import Greeting from '$lib/Greeting.svelte' with { render: 'deferred' };
-  import Chart from '$lib/Chart.svelte' with { wake: 'visible' };
+  import Greeting from '$lib/Greeting.svelte' with {
+    render: 'deferred'
+  };
+  import Chart from '$lib/Chart.svelte' with {
+    wake: 'visible'
+  };
 </script>
 
 <Menu />

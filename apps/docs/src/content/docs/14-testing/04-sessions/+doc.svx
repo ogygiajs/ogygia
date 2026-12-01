@@ -16,12 +16,18 @@ test('filtering answers at once', async ({ page, ogygia }) => {
   await page.goto('/products');
 
   const session = await ogygia.record(async () => {
-    await page.getByRole('checkbox', { name: 'In stock' }).check();
+    await page
+      .getByRole('checkbox', { name: 'In stock' })
+      .check();
     await page.getByRole('button', { name: 'Apply' }).click();
   });
 
   expect(session).toHaveNoFindings({ severity: 'warn' });
-  expect(session).toMeetBudget({ maxInteractionMs: 200, slowInteractions: 0, errors: 0 });
+  expect(session).toMeetBudget({
+    maxInteractionMs: 200,
+    slowInteractions: 0,
+    errors: 0
+  });
 });
 ```
 
@@ -60,12 +66,19 @@ The server's split of each request (`server_ms`, `cpu_ms`, `net_ms`, `up`) and t
 ```ts title=tests/requests.spec.ts
 import { test, expect } from './fixtures';
 
-test('saving makes one request, and it succeeds', async ({ page, ogygia }) => {
+test('saving makes one request, and it succeeds', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/settings');
-  const session = await ogygia.record(() => page.getByRole('button', { name: 'Save' }).click());
+  const session = await ogygia.record(() =>
+    page.getByRole('button', { name: 'Save' }).click()
+  );
 
   expect(session.failed).toEqual([]);
-  expect(session.findings.map((f) => f.code)).not.toContain('repeated-requests');
+  expect(session.findings.map((f) => f.code)).not.toContain(
+    'repeated-requests'
+  );
 });
 ```
 
@@ -78,7 +91,10 @@ If the actions leave for a document with no testing API (another site, `about:bl
 ```ts title=tests/checkout-flow.spec.ts
 import { test, expect } from './fixtures';
 
-test('the checkout flow, across its pages', async ({ page, ogygia }) => {
+test('the checkout flow, across its pages', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/cart');
   const session = await ogygia.record(async () => {
     await page.getByRole('link', { name: 'Checkout' }).click();
@@ -108,11 +124,16 @@ Blocking needs a driver that can hold loads back: the fixture's has one. With a 
 ```ts title=tests/login.spec.ts
 import { test, expect } from './fixtures';
 
-test('the login button never reloads the page', async ({ page, ogygia }) => {
+test('the login button never reloads the page', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
   const session = await ogygia.record(
     async () => {
-      await page.getByRole('button', { name: 'Log in' }).click();
+      await page
+        .getByRole('button', { name: 'Log in' })
+        .click();
       await page.waitForTimeout(300);
     },
     { +++blockNavigation: true+++ }
@@ -130,11 +151,16 @@ test('the login button never reloads the page', async ({ page, ogygia }) => {
 ```ts title=tests/checkout-server.spec.ts
 import { test, expect } from './fixtures';
 
-test('buying keeps the server quick', async ({ page, ogygia }) => {
+test('buying keeps the server quick', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/cart');
   const session = await ogygia.record(
     async () => {
-      const answered = page.waitForResponse((r) => r.url().includes('/cart/checkout'));
+      const answered = page.waitForResponse((r) =>
+        r.url().includes('/cart/checkout')
+      );
       await page.getByRole('button', { name: 'Buy' }).click();
       await answered;
     },
@@ -142,7 +168,9 @@ test('buying keeps the server quick', async ({ page, ogygia }) => {
   );
 
   expect(session.server?.error).toBeUndefined();
-  expect(session.server?.window?.requests.map((r) => r.path)).toContain('/cart/checkout');
+  expect(
+    session.server?.window?.requests.map((r) => r.path)
+  ).toContain('/cart/checkout');
   expect(session).toMeetBudget({ serverBusyMs: 300 });
 });
 ```

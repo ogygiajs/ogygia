@@ -16,7 +16,9 @@ In the example, a page passes one store and a number to two islands. Each island
 ```svelte title=src/routes/+page.svelte
 <script>
   import { writable } from 'svelte/store';
-  import Counter from '$lib/Counter.svelte' with { wake: 'load' };
+  import Counter from '$lib/Counter.svelte' with {
+    wake: 'load'
+  };
 
   const count = writable(0);
 </script>
@@ -30,7 +32,8 @@ In the example, a page passes one store and a number to two islands. Each island
   let { count, step } = $props();
 </script>
 
-<button onclick={() => ($count += step)}>Count: {$count}</button>
+<button onclick={() => ($count += step)}>Count: {$count}</button
+>
 ```
 
 ## Value types {#what-crosses}
@@ -42,7 +45,7 @@ The same rules apply to island props, context values and the props of a held reg
 | Plain data, `Date`, `Map`, `Set`, `URL`, …      | A copy (devalue). Each island gets its own.                                     | Nothing.                                                            |
 | An instance of a wired class                    | **Live**: every island gets the same instance.                                  | Add a [wire codec](/docs/macros/wire) to the class.                 |
 | A store (`writable`, anything with `subscribe`) | **Live**: its value crosses, and every island shares one store.                 | Nothing. See [Stores](#stores).                                     |
-| A store with its own methods                    | Live, with its methods rebuilt from its factory.                                | Usually nothing. See [Factory stores](#stores-factory-stores).             |
+| A store with its own methods                    | Live, with its methods rebuilt from its factory.                                | Usually nothing. See [Factory stores](#stores-factory-stores).      |
 | A `derived` store                               | A frozen copy of its value. `og_derived` crosses live.                          | See [Derived stores](#derived).                                     |
 | A function                                      | Its code ships as a build file, and what it captured crosses as data.           | Mark it with `import.meta.og.$`. See [Pass a function](#functions). |
 | Children and snippets                           | Frozen to HTML, or hydrated inside the island.                                  | Nothing. See [Snippets](/docs/regions/snippets).                    |
@@ -64,7 +67,12 @@ In the example, a layout provides a price formatter that captures the tax rate, 
   let { data, children } = $props();
 
   const tax = data.taxRate;
-  setContext('fmt', +++import.meta.og.$+++((n) => `€${(n * (1 + tax)).toFixed(2)}`));
+  setContext(
+    'fmt',
+    +++ import.meta.og.$(
+      +++ (n) => `€${(n * (1 + tax)).toFixed(2)}`
+    )
+  );
 </script>
 
 {@render children()}
@@ -136,11 +144,18 @@ import { makeStore } from '$lib/make-store';
 // found by the build: it returns an object with subscribe
 export const createCart = (seed: string[] = []) => {
   const { subscribe, set, update } = writable(seed);
-  return { subscribe, set, update, add: (item: string) => update((x) => [...x, item]) };
+  return {
+    subscribe,
+    set,
+    update,
+    add: (item: string) => update((x) => [...x, item])
+  };
 };
 
 // returns a helper's result, so mark it
-export const createWishlist = +++import.meta.og.store+++((seed: string[] = []) => makeStore(seed));
+export const createWishlist = +++ import.meta.og
+  .store +++
+  ((seed: string[] = []) => makeStore(seed));
 ```
 
 When a store reaches an island whose code never loaded its factory, it becomes a plain writable: the value stays, the methods are gone, and the browser warns, naming the module to import ([`store_factory_missing`](/e/store_factory_missing)). It never crashes. A factory that returns something other than a store on some path warns at build time ([`macro_store_returns_non_store`](/e/macro_store_returns_non_store)); return a store on every path, say `writable(seed)` behind your guard.
@@ -154,7 +169,10 @@ import { og_derived } from 'ogygia';
 import { writable } from 'svelte/store';
 
 export const tally = writable(1);
-export const doubled = og_derived(tally, import.meta.og.$((n: number) => n * 2));
+export const doubled = og_derived(
+  tally,
+  import.meta.og.$((n: number) => n * 2)
+);
 ```
 
 A `$store` read inside a snippet that crosses into an island is a frozen copy too. See [Snippets](/docs/regions/snippets#captures).

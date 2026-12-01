@@ -25,7 +25,9 @@ export default defineServer<Options, State>({
   },
   state: () => ({ started: performance.now() }),
   response(ctx, res) {
-    const ms = (performance.now() - ctx.state.started).toFixed(1);
+    const ms = (performance.now() - ctx.state.started).toFixed(
+      1
+    );
     res.headers.set(ctx.options.header, `${ms}ms`);
   }
 });
@@ -67,8 +69,12 @@ import { defineServer } from '@ogygia/core/plugin';
 
 export default defineServer({
   async handle({ event }, next) {
-    if (event.url.pathname === '/__stamp') return new Response('ok');
-    return next({ transformPageChunk: ({ html }) => html.replace('</body>', '<!-- stamped --></body>') });
+    if (event.url.pathname === '/__stamp')
+      return new Response('ok');
+    return next({
+      transformPageChunk: ({ html }) =>
+        html.replace('</body>', '<!-- stamped --></body>')
+    });
   }
 });
 ```
@@ -100,7 +106,10 @@ import { defineServer } from '@ogygia/core/plugin';
 
 export default defineServer({
   done(ctx) {
-    return fetch('https://logs.example.com/hit', { method: 'POST', body: ctx.path }).then(() => {});
+    return fetch('https://logs.example.com/hit', {
+      method: 'POST',
+      body: ctx.path
+    }).then(() => {});
   }
 });
 ```

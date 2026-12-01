@@ -10,8 +10,12 @@ related:
 A page builder renders blocks from a registry: one module that imports every block a CMS page might use. Bundled with the rest of the server, that registry would make every page load every block. `jumpstart()` gives each registry a chunk of its own instead, so a page with no blocks starts as fast as before, and a CMS page loads its blocks in one read.
 
 ```ts title=src/lib/blocks.ts
-import Hero from './blocks/Hero.svelte' with { wake: 'visible' };
-import Gallery from './blocks/Gallery.svelte' with { wake: 'visible' };
+import Hero from './blocks/Hero.svelte' with {
+  wake: 'visible'
+};
+import Gallery from './blocks/Gallery.svelte' with {
+  wake: 'visible'
+};
 import Quote from './blocks/Quote.svelte' with { wake: 'none' };
 
 export const blocks = { Hero, Gallery, Quote };
@@ -33,7 +37,8 @@ App code that a registry's blocks import and that a page outside the registry al
 
 ```ts title=src/lib/format.ts
 // imported by a block and by a page with no blocks: goes in `shared`
-export const price = (cents: number): string => `$${(cents / 100).toFixed(2)}`;
+export const price = (cents: number): string =>
+  `${(cents / 100).toFixed(2)}`;
 ```
 
 ## Edge cases

@@ -16,7 +16,13 @@ import { jumpstart } from '@ogygia/jumpstart';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), jumpstart({ +++external: ['sharp', '@acme/db']+++ }), sveltekit()]
+  plugins: [
+    ogygia(),
+    jumpstart({
+      +++external: ['sharp', '@acme/db']+++
+    }),
+    sveltekit()
+  ]
 });
 ```
 

@@ -82,7 +82,12 @@ import { dataShake } from '@ogygia/data-shake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), postrender(), +++dataShake()+++, sveltekit()]
+  plugins: [
+    ogygia(),
+    postrender(),
+    +++dataShake()+++,
+    sveltekit()
+  ]
 });
 ```
 

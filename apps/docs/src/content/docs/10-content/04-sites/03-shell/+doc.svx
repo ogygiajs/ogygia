@@ -83,13 +83,21 @@ When you pass `header`, as a snippet or `null`, the shell takes its **panel form
   import '@ogygia/content/shell.css';
   import { meta } from '$lib/docs.remote';
   import SiteHeader from '$lib/SiteHeader.svelte';
-  import SectionPicker from '$lib/SectionPicker.svelte' with { wake: 'load' };
+  import SectionPicker from '$lib/SectionPicker.svelte' with {
+    wake: 'load'
+  };
 
   let { children } = $props();
   const shell = await meta();
 </script>
 
-<DocsShell meta={shell} base="/docs" home="/" title="Example" tools={null}>
+<DocsShell
+  meta={shell}
+  base="/docs"
+  home="/"
+  title="Example"
+  tools={null}
+>
   {#snippet header()}
     <SiteHeader />
   {/snippet}
@@ -115,12 +123,18 @@ A blog is a [dated collection](/docs/content/sites/outline#dated) with its own s
 
 ```ts title=src/lib/blog.remote.ts
 import { remotes, withRemotes } from '@ogygia/content/server';
-import type { BlogPostRef, PageFields, PostFields } from '@ogygia/content';
+import type {
+  BlogPostRef,
+  PageFields,
+  PostFields
+} from '@ogygia/content';
 import { blog, posts } from './blog.server';
 
 export const { page: post } = remotes(blog, { base: '/blog' });
 
-export const postList = withRemotes<PageFields & PostFields>(posts).list({
+export const postList = withRemotes<PageFields & PostFields>(
+  posts
+).list({
   map: (e): BlogPostRef => ({
     href: `/blog/${e.id}`,
     title: e.data.title,
@@ -142,7 +156,11 @@ The layout wraps the blog in the shell, the index renders the list, and the post
   let { children } = $props();
 </script>
 
-<BlogShell base="/blog" title="Example blog" links={[{ text: 'Docs', href: '/docs' }]}>
+<BlogShell
+  base="/blog"
+  title="Example blog"
+  links={[{ text: 'Docs', href: '/docs' }]}
+>
   {@render children()}
 </BlogShell>
 ```
@@ -155,7 +173,11 @@ The layout wraps the blog in the shell, the index renders the list, and the post
   const posts = await postList();
 </script>
 
-<BlogList {posts} title="Example blog" intro="Notes from the team." />
+<BlogList
+  {posts}
+  title="Example blog"
+  intro="Notes from the team."
+/>
 ```
 
 ```svelte title=src/routes/blog/[slug]/+page.svelte
@@ -196,7 +218,9 @@ The layout wraps the blog in the shell, the index renders the list, and the post
 
 <Doc {view} keepReading={view.trail.related}>
   {#snippet footer()}
-    <a href="https://example.com/edit/{view.slug}">Edit this page</a>
+    <a href="https://example.com/edit/{view.slug}"
+      >Edit this page</a
+    >
   {/snippet}
 </Doc>
 ```
@@ -298,7 +322,9 @@ Both shells add a script to the `<head>` that applies the stored choice before t
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
   import { script } from 'ogygia';
-  import { ThemeToggle } from '@ogygia/content' with { wake: 'load' };
+  import { ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
   import '@ogygia/content/theme.css';
 
   let { children } = $props();
@@ -306,7 +332,8 @@ Both shells add a script to the `<head>` that applies the stored choice before t
   const applyTheme = script((key: string) => {
     try {
       const t = localStorage.getItem(key);
-      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      if (t === 'light' || t === 'dark')
+        document.documentElement.setAttribute('data-theme', t);
     } catch {
       // no storage, as in some private windows: keep the system theme
     }
@@ -343,7 +370,9 @@ Both shells add a script to the `<head>` that applies the stored choice before t
 ```svelte title=src/lib/Header.svelte
 <script lang="ts">
   import type { Site } from '@ogygia/content';
-  import { Search, ThemeToggle } from '@ogygia/content' with { wake: 'load' };
+  import { Search, ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
 
   let { site }: { site: Site } = $props();
 </script>
@@ -357,8 +386,13 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
-  import { Sidebar } from '@ogygia/content' with { wake: 'load', keep: 'og-sidebar' };
-  import { Search, ThemeToggle } from '@ogygia/content' with { wake: 'load' };
+  import { Sidebar } from '@ogygia/content' with {
+    wake: 'load',
+    keep: 'og-sidebar'
+  };
+  import { Search, ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
   import '@ogygia/content/theme.css';
   import { meta } from '$lib/docs.remote';
 
@@ -368,10 +402,17 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
 
 <div class="og-shell">
   <a class="og-skip" href="#og-main">Skip to content</a>
-  <header class="og-header"><a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle /></header>
+  <header class="og-header">
+    <a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle
+    />
+  </header>
   <div class="og-frame">
-    <aside class="og-side"><Sidebar nav={shell.nav} base="/docs" /></aside>
-    <main class="og-main" id="og-main" tabindex="-1">{@render children()}</main>
+    <aside class="og-side">
+      <Sidebar nav={shell.nav} base="/docs" />
+    </aside>
+    <main class="og-main" id="og-main" tabindex="-1">
+      {@render children()}
+    </main>
   </div>
 </div>
 ```
@@ -391,7 +432,11 @@ import { content } from '@ogygia/content/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), content({ markdown: { +++overrides: true+++ } }), sveltekit()]
+  plugins: [
+    ogygia(),
+    content({ markdown: { +++overrides: true+++ } }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -399,9 +444,14 @@ export default defineConfig({
 import { content, site } from '@ogygia/content';
 import Figure from './Figure.svelte';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
-export const docs = site({ outline: guides, components: { img: Figure } });
+export const docs = site({
+  outline: guides,
+  components: { img: Figure }
+});
 ```
 
 ```svelte title=src/lib/Figure.svelte
@@ -409,7 +459,10 @@ export const docs = site({ outline: guides, components: { img: Figure } });
   let { src, alt }: { src?: string; alt?: string } = $props();
 </script>
 
-<figure><img {src} {alt} /><figcaption>{alt}</figcaption></figure>
+<figure>
+  <img {src} {alt} />
+  <figcaption>{alt}</figcaption>
+</figure>
 ```
 
 The route's `+page.server.ts` mounts `docs.load` and `docs.entries` from `$lib/docs` as [usual](/docs/content/sites/site#mount). The layout gives the shell the site itself, and the page reads its view with `docs.page()` in the same pass, not through the `page` remote, so the body renders inside the shell:
@@ -435,7 +488,10 @@ The route's `+page.server.ts` mounts `docs.load` and `docs.entries` from `$lib/d
   import { Doc } from '@ogygia/content';
   import { docs } from '$lib/docs';
 
-  const view = (await +++docs.page(page.params.slug ?? '', { base: '/docs' })+++)!;
+  const view = (await +++ docs.page(
+    page.params.slug ?? '',
+    { base: '/docs' }
+  )) +++!;
 </script>
 
 <Doc {view} />

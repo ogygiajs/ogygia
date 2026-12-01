@@ -40,10 +40,20 @@ An argument with glob characters (`*`, `?`, `{`, `[`), or one whose last part ha
 ```ts title=src/lib/collections.server.ts
 import { content } from '@ogygia/content';
 
-export const posts = content({ loader: import.meta.og.loader.markdown('../content/posts') });
-export const docs = content({ loader: import.meta.og.loader.folder('../content/docs') });
-export const authors = content({ loader: import.meta.og.loader.json('../content/authors') });
-export const notes = content({ loader: import.meta.og.loader.markdown('../content/notes/**/*.svx') });
+export const posts = content({
+  loader: import.meta.og.loader.markdown('../content/posts')
+});
+export const docs = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
+export const authors = content({
+  loader: import.meta.og.loader.json('../content/authors')
+});
+export const notes = content({
+  loader: import.meta.og.loader.markdown(
+    '../content/notes/**/*.svx'
+  )
+});
 ```
 
 ## Lazy loading {#lazy}
@@ -97,11 +107,14 @@ A convention of your own is an object with three methods: `segment(raw)` returns
 import { content, dated } from '@ogygia/content';
 
 export const blog = content({
-  loader: import.meta.og.loader.folder('../content/blog/**/*.md', {
-    page: /\.md$/,
-    meta: /(^|\/)index\.md$/,
-    convention: dated()
-  })
+  loader: import.meta.og.loader.folder(
+    '../content/blog/**/*.md',
+    {
+      page: /\.md$/,
+      meta: /(^|\/)index\.md$/,
+      convention: dated()
+    }
+  )
 });
 ```
 
@@ -119,11 +132,14 @@ A spec that isn't `owner/repo[@ref][:path]` throws [`content_git_spec_invalid`](
 import { content, numbered } from '@ogygia/content';
 
 export const svelte = content({
-  loader: import.meta.og.loader.git('sveltejs/svelte@main:documentation/docs', {
-    page: /\.md$/,
-    meta: /(^|\/)index\.md$/,
-    convention: numbered({ duplicates: 'allow' })
-  })
+  loader: import.meta.og.loader.git(
+    'sveltejs/svelte@main:documentation/docs',
+    {
+      page: /\.md$/,
+      meta: /(^|\/)index\.md$/,
+      convention: numbered({ duplicates: 'allow' })
+    }
+  )
 });
 ```
 
@@ -137,7 +153,9 @@ Each file compiles as its own variant, so another collection that reads the same
 import { content } from '@ogygia/content';
 
 export const blog = content({
-  loader: import.meta.og.loader.folder('../content/blog', { +++preset: 'plain'+++ })
+  loader: import.meta.og.loader.folder('../content/blog', {
+    +++preset: 'plain'+++
+  })
 });
 ```
 

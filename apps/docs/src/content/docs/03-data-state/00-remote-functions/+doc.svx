@@ -16,7 +16,9 @@ In the example, an island awaits a query. The server render awaits it too, so th
 ```ts title=src/lib/hello.remote.ts
 import { query } from '$app/server';
 
-export const greeting = query(async () => 'Hello from the server');
+export const greeting = query(
+  async () => 'Hello from the server'
+);
 ```
 
 ```svelte title=src/lib/Greeting.svelte
@@ -29,7 +31,9 @@ export const greeting = query(async () => 'Hello from the server');
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Greeting from '$lib/Greeting.svelte' with { wake: 'load' };
+  import Greeting from '$lib/Greeting.svelte' with {
+    wake: 'load'
+  };
 </script>
 
 <Greeting />
@@ -155,9 +159,12 @@ import { form } from '$app/server';
 import * as v from 'valibot';
 import { addMessage } from '$lib/server/guestbook';
 
-export const sign = form(v.object({ msg: v.pipe(v.string(), v.nonEmpty()) }), async ({ msg }) => {
-  await addMessage(msg);
-});
+export const sign = form(
+  v.object({ msg: v.pipe(v.string(), v.nonEmpty()) }),
+  async ({ msg }) => {
+    await addMessage(msg);
+  }
+);
 ```
 
 ```svelte title=src/lib/Guestbook.svelte

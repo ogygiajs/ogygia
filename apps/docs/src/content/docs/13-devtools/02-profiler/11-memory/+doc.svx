@@ -26,7 +26,8 @@ export function menu_for(locale: string): Menu {
   if (!m) {
     m = buildMenu(locale);
     cache.set(locale, m);
-    +++if (cache.size > MAX) cache.delete(cache.keys().next().value!)+++;
+    +++ if (cache.size > MAX)
+      cache.delete(cache.keys().next().value!); +++
   }
   return m;
 }

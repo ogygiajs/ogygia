@@ -16,7 +16,9 @@ The first, from the app's side, is one line:
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Widget from 'my-widgets/Widget.svelte' with { wake: 'visible' };
+  import Widget from 'my-widgets/Widget.svelte' with {
+    wake: 'visible'
+  };
 </script>
 
 <Widget count={3} />
@@ -85,7 +87,11 @@ The app's build compiles only its own source, so a mark written inside `node_mod
     "@ogygia/router": "^0.16.0"
   },
   "ogygia": {
-    "files": ["./src/widgets", "./src/pages/**/*.svelte", "./src/routes.ts"]
+    "files": [
+      "./src/widgets",
+      "./src/pages/**/*.svelte",
+      "./src/routes.ts"
+    ]
   }
 }
 ```
@@ -104,7 +110,9 @@ In the example, a panel marks its own islands. The app imports `Panel` with no m
 ```svelte title=src/widgets/Panel.svelte
 <script>
   import Tally from './Tally.svelte' with { wake: 'load' };
-  import Badge from './Badge.svelte' with { render: 'deferred' };
+  import Badge from './Badge.svelte' with {
+    render: 'deferred'
+  };
 </script>
 
 <section>
@@ -134,7 +142,9 @@ import Board from './pages/Board.svelte' with { wake: 'load' };
 import Summary from './pages/Summary.svelte';
 
 export const widget_table = {
-  '/board': page(Board, { load: () => ({ title: 'Live board' }) }),
+  '/board': page(Board, {
+    load: () => ({ title: 'Live board' })
+  }),
   '/summary': page(Summary)
 };
 ```
@@ -174,7 +184,8 @@ export default defineConfig({
   build: {
     lib: { entry: './src/index.ts', formats: ['es'] },
     rollupOptions: {
-      external: (id) => !id.startsWith('.') && !path.isAbsolute(id)
+      external: (id) =>
+        !id.startsWith('.') && !path.isAbsolute(id)
     }
   }
 });

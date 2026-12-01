@@ -22,7 +22,9 @@ import { defineConfig } from 'vite';
 export default defineConfig(({ mode }) => ({
   plugins: [
     ogygia(),
-    +++...(mode !== 'production' ? [devtools({ profiler: true })] : [])+++,
+    +++ ...(mode !== 'production'
+      ? [devtools({ profiler: true })]
+      : []) +++,
     sveltekit()
   ]
 }));
@@ -48,7 +50,14 @@ import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [ogygia(), devtools({ +++dock: mode !== 'production'+++, profiler: true }), sveltekit()]
+  plugins: [
+    ogygia(),
+    devtools({
+      +++dock: mode !== 'production'+++,
+      profiler: true
+    }),
+    sveltekit()
+  ]
 }));
 ```
 
@@ -124,7 +133,11 @@ export default defineConfig(({ mode }) => ({
     ...(mode !== 'production'
       ? [
           devtools({
-            profiler: { +++secret: process.env.OGYGIA_PROFILER_SECRET+++, onDemand: true }
+            profiler: {
+              +++ secret:
+                process.env.OGYGIA_PROFILER_SECRET +++,
+              onDemand: true
+            }
           })
         ]
       : []),

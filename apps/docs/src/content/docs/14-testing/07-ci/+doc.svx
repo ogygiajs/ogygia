@@ -11,11 +11,19 @@ A budget catches a page that got too slow. It doesn't tell you that a pull reque
 
 ```ts title=scripts/ogygia-comment.ts
 import { readFileSync } from 'node:fs';
-import { compare, toMarkdown, type CompareInput } from '@ogygia/testing';
+import {
+  compare,
+  toMarkdown,
+  type CompareInput
+} from '@ogygia/testing';
 
 // each file: the parsed `ogygia.json` attachments of one run, gathered as below
-const base = JSON.parse(readFileSync('base/ogygia-run.json', 'utf8')) as CompareInput[];
-const head = JSON.parse(readFileSync('head/ogygia-run.json', 'utf8')) as CompareInput[];
+const base = JSON.parse(
+  readFileSync('base/ogygia-run.json', 'utf8')
+) as CompareInput[];
+const head = JSON.parse(
+  readFileSync('head/ogygia-run.json', 'utf8')
+) as CompareInput[];
 
 console.log(toMarkdown(compare(base, head)));
 ```
@@ -30,10 +38,15 @@ With Playwright's JSON reporter, each attachment's body is base64 in the report.
 
 ```ts title=scripts/gather.ts
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
+import type {
+  JSONReport,
+  JSONReportSuite
+} from '@playwright/test/reporter';
 import type { CompareInput } from '@ogygia/testing';
 
-const report = JSON.parse(readFileSync(process.argv[2], 'utf8')) as JSONReport;
+const report = JSON.parse(
+  readFileSync(process.argv[2], 'utf8')
+) as JSONReport;
 const out: CompareInput[] = [];
 
 function walk(suite: JSONReportSuite): void {
@@ -42,7 +55,11 @@ function walk(suite: JSONReportSuite): void {
       for (const result of t.results)
         for (const a of result.attachments)
           if (a.name === 'ogygia.json' && a.body)
-            out.push(JSON.parse(Buffer.from(a.body, 'base64').toString('utf8')) as CompareInput);
+            out.push(
+              JSON.parse(
+                Buffer.from(a.body, 'base64').toString('utf8')
+              ) as CompareInput
+            );
   for (const child of suite.suites ?? []) walk(child);
 }
 for (const suite of report.suites) walk(suite);
@@ -75,10 +92,16 @@ For each report, the diff carries:
 import { readFileSync } from 'node:fs';
 import { compare, type CompareInput } from '@ogygia/testing';
 
-const read = (file: string) => JSON.parse(readFileSync(file, 'utf8')) as CompareInput[];
-const diffs = compare(read('base/ogygia-run.json'), read('head/ogygia-run.json'));
+const read = (file: string) =>
+  JSON.parse(readFileSync(file, 'utf8')) as CompareInput[];
+const diffs = compare(
+  read('base/ogygia-run.json'),
+  read('head/ogygia-run.json')
+);
 
-const broke = diffs.filter((d) => d.findings.added.length || d.hydration?.broke.length);
+const broke = diffs.filter(
+  (d) => d.findings.added.length || d.hydration?.broke.length
+);
 if (broke.length) {
   console.error(broke.map((d) => d.test).join('\n'));
   process.exit(1);
@@ -109,13 +132,22 @@ Real pages are noisy, and comparing one run against one run turns that noise int
 One run a side is the same rules on a single sample. Three runs a side is a good start for the pages whose first pass shows a possible regression. Playwright's `--repeat-each=3` gives you three results per test; group their attachments by `test`.
 
 ```ts title=scripts/group-runs.ts
-import type { CompareInput, OgygiaReport } from '@ogygia/testing';
+import type {
+  CompareInput,
+  OgygiaReport
+} from '@ogygia/testing';
 
 type Attachment = { test: string; reports: OgygiaReport[] };
 
-export function groupRuns(attachments: Attachment[]): CompareInput[] {
+export function groupRuns(
+  attachments: Attachment[]
+): CompareInput[] {
   const byTest = new Map<string, OgygiaReport[][]>();
-  for (const a of attachments) byTest.set(a.test, [...(byTest.get(a.test) ?? []), a.reports]);
+  for (const a of attachments)
+    byTest.set(a.test, [
+      ...(byTest.get(a.test) ?? []),
+      a.reports
+    ]);
   return [...byTest].map(([test, runs]) => ({ test, runs }));
 }
 ```

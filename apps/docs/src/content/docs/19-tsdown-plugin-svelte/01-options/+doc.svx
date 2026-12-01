@@ -69,7 +69,13 @@ export default defineConfig({
   unbundle: true,
   fixedExtension: false,
   dts: true,
-  plugins: [svelte({ +++root: fileURLToPath(new URL('.', import.meta.url))+++ })],
+  plugins: [
+    svelte({
+      +++ root: fileURLToPath(
+        new URL('.', import.meta.url)
+      ) +++
+    })
+  ],
   deps: { neverBundle: ['svelte', /\.svelte$/] }
 });
 ```

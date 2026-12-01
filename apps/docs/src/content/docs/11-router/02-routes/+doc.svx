@@ -20,9 +20,15 @@ import { posts } from '$lib/server/posts';
 export const router = routes({
   '/': page(Home),
   '/[[lang]]/about': page(About),
-  '/posts/[slug]': page(Post, { load: async (c) => ({ post: await posts.get(c.params.slug) }) }),
+  '/posts/[slug]': page(Post, {
+    load: async (c) => ({
+      post: await posts.get(c.params.slug)
+    })
+  }),
   '/files/[...path]': page(Files),
-  '/api/posts/[slug]': { GET: async (c) => posts.get(c.params.slug) }
+  '/api/posts/[slug]': {
+    GET: async (c) => posts.get(c.params.slug)
+  }
 });
 
 export type App = typeof router.$infer;
@@ -129,11 +135,20 @@ import { orders } from '$lib/server/orders';
 
 export const router = routes({
   '/checkout': page(Checkout),
-  '/checkout-v2': +++when(checkoutV2, page(NewCheckout))+++,
+  '/checkout-v2': +++ when(
+    checkoutV2,
+    page(NewCheckout)
+  ) +++,
   '/api/export': when(exportsOn, {
-    GET: async () => new Response(await orders.csv(), { headers: { 'content-type': 'text/csv' } })
+    GET: async () =>
+      new Response(await orders.csv(), {
+        headers: { 'content-type': 'text/csv' }
+      })
   }),
-  '/checkout-preview': when((c) => c.cookies?.get('preview') === '1', page(NewCheckout))
+  '/checkout-preview': when(
+    (c) => c.cookies?.get('preview') === '1',
+    page(NewCheckout)
+  )
 });
 ```
 
@@ -150,11 +165,16 @@ They're for code that needs the router's grammar without a table, like this map 
 ```ts title=src/lib/server/redirects.ts
 import { compile, match_path } from '@ogygia/router';
 
-const old = [compile('/blog/[slug]'), compile('/blog/[...rest]')];
+const old = [
+  compile('/blog/[slug]'),
+  compile('/blog/[...rest]')
+];
 
 export function newHome(pathname: string): string | null {
   const hit = match_path(old, pathname);
   if (!hit) return null;
-  return hit.pattern === '/blog/[slug]' ? `/posts/${encodeURIComponent(hit.params.slug ?? '')}` : '/posts';
+  return hit.pattern === '/blog/[slug]'
+    ? `/posts/${encodeURIComponent(hit.params.slug ?? '')}`
+    : '/posts';
 }
 ```

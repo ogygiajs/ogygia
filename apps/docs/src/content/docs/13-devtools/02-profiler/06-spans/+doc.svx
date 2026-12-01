@@ -16,10 +16,16 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params, url }) => {
   tag('host', url.hostname);
-  const user = await +++span('db.user', () => db.users.find(params.id))+++;
-  const orders = await span('db.orders', () => db.orders.byUser(user.id), (rows) => ({
-    rows: rows.length
-  }));
+  const user = await +++ span('db.user', () =>
+    db.users.find(params.id)
+  ); +++
+  const orders = await span(
+    'db.orders',
+    () => db.orders.byUser(user.id),
+    (rows) => ({
+      rows: rows.length
+    })
+  );
   return { user, orders };
 };
 ```
@@ -83,16 +89,25 @@ import { renderToString as render_core } from '$lib/server/design-system';
 import { db } from '$lib/server/db';
 
 // an ESM import is read-only, so bind the wrapped function
-export const renderToString = +++instrument(render_core, 'ds.render', (r, tag) => ({
-  tag,
-  bytes: r.html.length
-}))+++;
+export const renderToString = +++ instrument(
+  render_core,
+  'ds.render',
+  (r, tag) => ({
+    tag,
+    bytes: r.html.length
+  })
+); +++
 
 // a method on an object is patched in place; the return value restores it
-export const restore_query = instrument(db, 'query', 'db.query', (rows, sql) => ({
-  rows: rows.length,
-  key: sql.slice(0, 40)
-}));
+export const restore_query = instrument(
+  db,
+  'query',
+  'db.query',
+  (rows, sql) => ({
+    rows: rows.length,
+    key: sql.slice(0, 40)
+  })
+);
 ```
 
 The `attrs` function gets the result and then the call's arguments, so a span can carry the tag it rendered. `this` is kept. A page that renders three hundred custom elements through one `renderToString` then shows three hundred `ds.render` spans with the per-tag split, and `span-repeat` points it out. When the repeated spans ran together (in a `Promise.all`), the finding shows their wall time next to the summed work, and the fix is to make each item cheaper rather than to batch.
@@ -117,10 +132,14 @@ The server profile can't see the visitor's browser, where a design system's comp
   import { boot } from '$lib/widget';
 
   // a web-components runtime's "all hydrated" event on the document, timed from the page's start
-  mark.event('ds.hydrate', 'components-ready', undefined, { from: 'navigation' });
+  mark.event('ds.hydrate', 'components-ready', undefined, {
+    from: 'navigation'
+  });
 
   async function open() {
-    await +++mark('widget.boot', () => boot(), { version: '3' })+++;
+    await +++ mark('widget.boot', () => boot(), {
+      version: '3'
+    }); +++
   }
 </script>
 

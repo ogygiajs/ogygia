@@ -16,7 +16,10 @@ import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { router } from '$lib/router';
 
-export const handle = sequence(ogygia.handle(), +++router.handle+++);
+export const handle = sequence(
+  ogygia.handle(),
+  +++router.handle+++
+);
 ```
 
 ## Server hook {#handle}
@@ -39,7 +42,8 @@ import type { RequestHandler } from './$types';
 import { router } from '$lib/router';
 
 const serve: RequestHandler = async (event) =>
-  (await router.fetch(event.request, event)) ?? error(404, 'Not found');
+  (await router.fetch(event.request, event)) ??
+  error(404, 'Not found');
 
 export const GET = serve;
 export const fallback = serve;
@@ -121,8 +125,13 @@ import { posts } from '$lib/server/posts';
 export const router = routes(
   {
     '/posts/[slug]': page(Post, {
-      +++entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })),+++
-      load: async (c) => ({ post: await posts.get(c.params.slug) })
+      +++ entries: async () =>
+        (await posts.refs()).map((p) => ({
+          slug: p.id
+        })) +++,
+      load: async (c) => ({
+        post: await posts.get(c.params.slug)
+      })
     })
   },
   { base: '/app' }
@@ -137,14 +146,17 @@ import type { EntryGenerator, RequestHandler } from './$types';
 import { router } from '$lib/router';
 
 const serve: RequestHandler = async (event) =>
-  (await router.fetch(event.request, event)) ?? error(404, 'Not found');
+  (await router.fetch(event.request, event)) ??
+  error(404, 'Not found');
 
 export const GET = serve;
 export const fallback = serve;
 
 export const prerender = 'auto';
 export const entries: EntryGenerator = async () =>
-  (await router.entries()).map(({ path }) => ({ +++path: path.slice('/app/'.length)+++ }));
+  (await router.entries()).map(({ path }) => ({
+    +++path: path.slice('/app/'.length)+++
+  }));
 ```
 
 ## Kit routes

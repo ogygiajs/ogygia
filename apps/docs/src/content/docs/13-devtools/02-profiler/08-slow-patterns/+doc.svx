@@ -14,10 +14,16 @@ Each habit becomes a card. The card says what's happening, gives the numbers beh
 ```ts title=src/lib/format.ts
 // before: a formatter built on every call (the "formatter per call" card)
 export const price = (n: number) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD'
+  }).format(n);
 
 // after: built once, used on every call
-const usd = +++new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })+++;
+const usd = +++ new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD'
+}); +++
 export const price_fast = (n: number) => usd.format(n);
 ```
 

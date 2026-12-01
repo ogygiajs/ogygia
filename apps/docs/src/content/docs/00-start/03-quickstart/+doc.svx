@@ -56,7 +56,9 @@ Props work as usual, as long as they are data the server can serialize. A functi
 
 ```svelte title=src/routes/demo/+page.svelte
 <script>
-  import Counter from '$lib/Counter.svelte' with { +++wake: 'load'+++ };
+  import Counter from '$lib/Counter.svelte' with {
+    +++wake: 'load'+++
+  };
 </script>
 
 <h1>A static page</h1>
@@ -87,7 +89,9 @@ The other words are `'idle'`, `'visible'` and a media query. [Timing and nesting
 
 ```svelte title=src/routes/demo/+page.svelte
 <script>
-  import Counter from '$lib/Counter.svelte' with { +++wake: 'interaction'+++ };
+  import Counter from '$lib/Counter.svelte' with {
+    +++wake: 'interaction'+++
+  };
 </script>
 
 <h1>A static page</h1>
@@ -108,7 +112,9 @@ Some parts depend on who is asking but don't need to be interactive, like a gree
   import type { RequestEvent } from '@sveltejs/kit';
 
   let { site }: Fallback<{ site: string }> = $props();
-  const name = requestEvent<RequestEvent>()?.cookies.get('name') ?? 'friend';
+  const name =
+    requestEvent<RequestEvent>()?.cookies.get('name') ??
+    'friend';
 </script>
 
 <p>Welcome to {site}, {name}.</p>
@@ -116,8 +122,12 @@ Some parts depend on who is asking but don't need to be interactive, like a gree
 
 ```svelte title=src/routes/demo/+page.svelte
 <script>
-  import Counter from '$lib/Counter.svelte' with { wake: 'interaction' };
-  import Greeting from '$lib/Greeting.svelte' with { +++render: 'deferred'+++ };
+  import Counter from '$lib/Counter.svelte' with {
+    wake: 'interaction'
+  };
+  import Greeting from '$lib/Greeting.svelte' with {
+    +++render: 'deferred'+++
+  };
 </script>
 
 <Counter start={3} />

@@ -12,10 +12,14 @@ When someone shares a link, chat apps and social sites show the page's `og:image
 With `@ogygia/image`, a share card is a Svelte component. `import.meta.og.image.card()` turns it into a function of its props that returns a descriptor, like any image. A prerendered page's card is drawn by the build, and a page rendered on request has its card drawn by the image endpoint the first time a crawler asks.
 
 ```ts title=src/lib/share.ts
-export const ShareCard = import.meta.og.image.card<{ title: string; section?: string }>(
-  './ShareCard.svelte',
-  { width: 1200, height: 630, fonts: ['./fonts/source-serif.woff'] }
-);
+export const ShareCard = import.meta.og.image.card<{
+  title: string;
+  section?: string;
+}>('./ShareCard.svelte', {
+  width: 1200,
+  height: 630,
+  fonts: ['./fonts/source-serif.woff']
+});
 ```
 
 ## Install
@@ -38,17 +42,17 @@ Name the card once, in a module. `import.meta.og.image.card(component, options)`
 Like the image macro, its arguments must be written out in place. The type parameter is the props type, so a call with the wrong props doesn't compile. A path that isn't a `.svelte` file, or a bad `width` or `height`, fails the build with [`image_option_invalid`](/e/image_option_invalid); a missing component with [`image_not_found`](/e/image_not_found).
 
 ```ts title=src/lib/share.ts
-export const ShareCard = import.meta.og.image.card<{ title: string; section?: string }>(
-  './ShareCard.svelte',
-  {
-    width: 1200,
-    height: 630,
-    fonts: [
-      './fonts/source-serif.woff',
-      '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff'
-    ]
-  }
-);
+export const ShareCard = import.meta.og.image.card<{
+  title: string;
+  section?: string;
+}>('./ShareCard.svelte', {
+  width: 1200,
+  height: 630,
+  fonts: [
+    './fonts/source-serif.woff',
+    '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff'
+  ]
+});
 ```
 
 ### Fonts are files {#fonts}
@@ -71,7 +75,10 @@ What satori can't draw fails the build, or the request, with [`image_card_css`](
 
 ```svelte title=src/lib/ShareCard.svelte
 <script lang="ts">
-  let { title, section = '' }: { title: string; section?: string } = $props();
+  let {
+    title,
+    section = ''
+  }: { title: string; section?: string } = $props();
 </script>
 
 <div class="card">
@@ -129,9 +136,26 @@ Each image is fitted to the card with sharp before the draw. One past 268,402,68
 </div>
 
 <style>
-  .card { display: flex; align-items: center; gap: 48px; width: 1200px; height: 630px; padding: 64px; background: #102a43; font-family: 'Source Serif 4'; }
-  .avatar { width: 200px; height: 200px; border-radius: 100px; }
-  .title { display: flex; font-size: 64px; color: #f0f4f8; }
+  .card {
+    display: flex;
+    align-items: center;
+    gap: 48px;
+    width: 1200px;
+    height: 630px;
+    padding: 64px;
+    background: #102a43;
+    font-family: 'Source Serif 4';
+  }
+  .avatar {
+    width: 200px;
+    height: 200px;
+    border-radius: 100px;
+  }
+  .title {
+    display: flex;
+    font-size: 64px;
+    color: #f0f4f8;
+  }
 </style>
 ```
 
@@ -151,7 +175,10 @@ export async function load({ params }) {
   if (!post) error(404, 'Not found');
   return {
     title: post.data.title,
-    +++share: ShareCard({ title: post.data.title, section: 'Blog' })+++
+    +++ share: ShareCard({
+      title: post.data.title,
+      section: 'Blog'
+    }) +++
   };
 }
 ```
@@ -169,7 +196,10 @@ The descriptor's `src` is the card's own PNG, at the card's size. Make it absolu
 </script>
 
 <svelte:head>
-  <meta property="og:image" content={new URL(data.share.src, page.url).href} />
+  <meta
+    property="og:image"
+    content={new URL(data.share.src, page.url).href}
+  />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
 </svelte:head>

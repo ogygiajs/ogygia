@@ -14,13 +14,17 @@ There are two ways. A **streamed page** is an async generator in place of the co
 ```ts title=src/lib/router.ts
 import { routes, page, type Ctx } from '@ogygia/router';
 import { region } from 'ogygia';
-import Report from '$lib/views/Report.svelte' with { region: 'raw' };
+import Report from '$lib/views/Report.svelte' with {
+  region: 'raw'
+};
 import { reports } from '$lib/server/reports';
 
 export const router = routes({
   '/report': page(async function* (c: Ctx) {
     yield '<p class="skeleton">Crunching the numbers…</p>';
-    +++yield region(Report, { numbers: await reports.compute(c.url.searchParams) });+++
+    +++ yield region(Report, {
+      numbers: await reports.compute(c.url.searchParams)
+    }); +++
   })
 });
 ```
@@ -36,12 +40,24 @@ Pass an async generator function to `page()` where the component would go. It ge
 You can yield an HTML string, or a region made with `region(Component, props)` from `ogygia`. A region carries its CSS, and the islands inside it wake when it lands, with no extra code: they're self-waking custom elements.
 
 ```ts title=src/lib/router.ts
-import { routes, page, layout, type Ctx, type Params } from '@ogygia/router';
+import {
+  routes,
+  page,
+  layout,
+  type Ctx,
+  type Params
+} from '@ogygia/router';
 import { region } from 'ogygia';
 import Shell from '$lib/views/Shell.svelte';
-import Heading from '$lib/views/Heading.svelte' with { region: 'raw' };
-import Summary from '$lib/views/Summary.svelte' with { region: 'raw' };
-import Detail from '$lib/views/Detail.svelte' with { region: 'raw' };
+import Heading from '$lib/views/Heading.svelte' with {
+  region: 'raw'
+};
+import Summary from '$lib/views/Summary.svelte' with {
+  region: 'raw'
+};
+import Detail from '$lib/views/Detail.svelte' with {
+  region: 'raw'
+};
 import { reports } from '$lib/server/reports';
 
 const app = layout('app', Shell);
@@ -49,12 +65,23 @@ const app = layout('app', Shell);
 export const router = routes(
   app({
     '/reports/[id]': page(
-      async function* (c: Ctx<Params<'/reports/[id]'>>, data: { title: string }) {
+      async function* (
+        c: Ctx<Params<'/reports/[id]'>>,
+        data: { title: string }
+      ) {
         yield region(Heading, { title: data.title }); // Svelte escapes the title
-        yield region(Summary, { summary: await reports.summary(c.params.id) });
-        yield region(Detail, { detail: await reports.detail(c.params.id) });
+        yield region(Summary, {
+          summary: await reports.summary(c.params.id)
+        });
+        yield region(Detail, {
+          detail: await reports.detail(c.params.id)
+        });
       },
-      { load: async (c) => ({ title: await reports.title(c.params.id) }) }
+      {
+        load: async (c) => ({
+          title: await reports.title(c.params.id)
+        })
+      }
     )
   })
 );
@@ -83,13 +110,17 @@ A load can return a promise of a region instead of waiting for it. Place it with
 import { routes, page } from '@ogygia/router';
 import { region } from 'ogygia';
 import Dashboard from '$lib/views/Dashboard.svelte';
-import Usage from '$lib/views/Usage.svelte' with { region: 'raw' };
+import Usage from '$lib/views/Usage.svelte' with {
+  region: 'raw'
+};
 import { usage } from '$lib/server/usage';
 
 export const router = routes({
   '/dashboard': page(Dashboard, {
     load: async (c) => ({
-      +++usage: usage.forUser(c.cookies).then((rows) => region(Usage, { rows })),+++
+      +++ usage: usage
+        .forUser(c.cookies)
+        .then((rows) => region(Usage, { rows })) +++,
       greeting: 'Welcome back'
     })
   })
@@ -106,7 +137,9 @@ export const router = routes({
 
 <h1>{data.greeting}</h1>
 <Region of={data.usage}>
-  {#snippet placeholder()}<p class="skeleton">Loading usage…</p>{/snippet}
+  {#snippet placeholder()}<p class="skeleton">
+      Loading usage…
+    </p>{/snippet}
 </Region>
 ```
 

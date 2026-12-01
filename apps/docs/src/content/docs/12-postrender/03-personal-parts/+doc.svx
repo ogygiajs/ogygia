@@ -22,7 +22,9 @@ Use a server island by default, and a live lake when the signed-out version is a
 
 ```svelte title=src/routes/products/[id]/+page.svelte
 <script>
-  import CartCount from '$lib/CartCount.svelte' with { +++render: 'deferred'+++ };
+  import CartCount from '$lib/CartCount.svelte' with {
+    +++render: 'deferred'+++
+  };
   let { data } = $props();
 </script>
 
@@ -66,7 +68,10 @@ The lake needs an island around it to mount it. A live lake at the top of a page
 
 ```svelte title=src/lib/Header.svelte
 <script>
-  import Account from '$lib/Account.svelte' with { +++render: 'live', wake: 'load'+++ };
+  import Account from '$lib/Account.svelte' with {
+    +++ render: 'live',
+    wake: 'load' +++
+  };
 </script>
 
 <header>
@@ -99,12 +104,16 @@ The splice fails open. A hole whose render fails, times out or is refused keeps 
 
 ```svelte title=src/routes/products/[id]/+page.svelte
 <script>
-  import AccountMenu from '$lib/AccountMenu.svelte' with { render: 'deferred', +++stitch: 'serve'+++ };
+  import AccountMenu from '$lib/AccountMenu.svelte' with {
+    render: 'deferred',
+    +++stitch: 'serve'+++
+  };
   let { data } = $props();
 </script>
 
 <AccountMenu>
-  {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+  {#snippet ogygiaFallback()}<a href="/login">Sign in</a
+    >{/snippet}
 </AccountMenu>
 <h1>{data.product.name}</h1>
 ```
@@ -119,12 +128,16 @@ You have to turn ESI processing on for the CDN property, and let it forward the 
 
 ```svelte title=src/routes/products/[id]/+page.svelte
 <script>
-  import AccountMenu from '$lib/AccountMenu.svelte' with { render: 'deferred', +++stitch: 'edge'+++ };
+  import AccountMenu from '$lib/AccountMenu.svelte' with {
+    render: 'deferred',
+    +++stitch: 'edge'+++
+  };
   let { data } = $props();
 </script>
 
 <AccountMenu>
-  {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+  {#snippet ogygiaFallback()}<a href="/login">Sign in</a
+    >{/snippet}
 </AccountMenu>
 <h1>{data.product.name}</h1>
 ```
@@ -132,7 +145,11 @@ You have to turn ESI processing on for the CDN property, and let it forward the 
 The stored HTML wraps the hole in `<esi:remove>` and follows it with the include:
 
 ```html title="the stored HTML"
-<esi:remove><ogygia-region endpoint="…">…fallback…</ogygia-region></esi:remove><esi:include src="/__ogygia__?…" onerror="continue"/>
+<esi:remove
+  ><ogygia-region endpoint="…"
+    >…fallback…</ogygia-region
+  ></esi:remove
+><esi:include src="/__ogygia__?…" onerror="continue" />
 ```
 
 It degrades by itself. Where ESI isn't processed (straight to your server, in dev, or on a CDN without ESI), `<esi:remove>` is an unknown element whose content still shows and `<esi:include>` does nothing, so the fallback ships and the browser fetches the hole like any server island. With `onerror="continue"`, a failed include leaves the CDN's page without it.

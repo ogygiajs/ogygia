@@ -64,7 +64,9 @@ import { cms } from '$lib/server/peers';
 import Skeleton from '$lib/Skeleton.svelte';
 
 export const router = routes({
-  '/cms/[...rest]': mount(cms, { +++stream: { fallback: Skeleton }+++ })
+  '/cms/[...rest]': mount(cms, {
+    +++stream: { fallback: Skeleton }+++
+  })
 });
 ```
 
@@ -84,7 +86,9 @@ const cmsV2On = flag('cms-v2', 10);
 const cmsBeta = flag('cms-beta');
 
 export const router = routes({
-  '/cms/[...rest]': mount(+++cmsV2On.pick({ off: cmsV1, on: cmsV2 })+++),
+  '/cms/[...rest]': mount(
+    +++cmsV2On.pick({ off: cmsV1, on: cmsV2 })+++
+  ),
   '/beta/[...rest]': when(cmsBeta, mount(cmsV2))
 });
 ```
@@ -101,7 +105,10 @@ import { mount } from '@ogygia/federation';
 import { cms } from '$lib/server/peers';
 
 export const router = routes({
-  '/cms/[...rest]': mount(cms, { +++user: (c) => (c.visitor ? { sub: c.visitor.sub } : undefined)+++ })
+  '/cms/[...rest]': mount(cms, {
+    +++ user: (c) =>
+      c.visitor ? { sub: c.visitor.sub } : undefined +++
+  })
 });
 ```
 
@@ -120,7 +127,9 @@ import { mount } from '@ogygia/federation';
 import { cms } from '$lib/server/peers';
 import { sessions } from '$lib/server/sessions';
 
-const m = mount.kit(cms, { +++user: (e) => sessions.fromRequest(e.request)+++ });
+const m = mount.kit(cms, {
+  +++user: (e) => sessions.fromRequest(e.request)+++
+});
 
 export const load = m.load;
 export const actions = m.actions;

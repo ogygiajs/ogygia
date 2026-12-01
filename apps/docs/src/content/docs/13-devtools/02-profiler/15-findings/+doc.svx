@@ -10,14 +10,31 @@ related:
 A report's findings each carry a stable `code`, a `severity` (`warn` or `info`), a message and usually a `fix`. The codes don't change between versions, so a script can match them, a [CI budget](/docs/cli/perf-budgets#budget-file) can fail on them with `fail_on` (at warn level only), and a test can expect them.
 
 ```ts title=scripts/check-findings.ts
-const res = await fetch('http://localhost:4173/__profiler/page?p=/products&format=json&fields=findings', {
-  method: 'POST',
-  headers: { 'x-profiler-key': process.env.OGYGIA_PROFILER_SECRET ?? '' }
-});
-const { findings } = (await res.json()) as { findings: { severity: string; code: string; message: string }[] };
+const res = await fetch(
+  'http://localhost:4173/__profiler/page?p=/products&format=json&fields=findings',
+  {
+    method: 'POST',
+    headers: {
+      'x-profiler-key': process.env.OGYGIA_PROFILER_SECRET ?? ''
+    }
+  }
+);
+const { findings } = (await res.json()) as {
+  findings: {
+    severity: string;
+    code: string;
+    message: string;
+  }[];
+};
 
-const blocking = new Set(['sequential-awaits', 'retained-per-render', 'seed-whole']);
-const bad = findings.filter((f) => +++blocking.has(f.code)+++);
+const blocking = new Set([
+  'sequential-awaits',
+  'retained-per-render',
+  'seed-whole'
+]);
+const bad = findings.filter(
+  (f) => +++blocking.has(f.code)+++
+);
 if (bad.length) {
   for (const f of bad) console.error(`${f.code}: ${f.message}`);
   process.exit(1);

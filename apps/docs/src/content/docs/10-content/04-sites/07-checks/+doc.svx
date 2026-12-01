@@ -14,9 +14,14 @@ Turn `links()` on from the first page. Every link to an address that no longer e
 ```ts title=src/lib/docs.server.ts
 import { content, links, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
-export const docs = site({ outline: guides, checks: [+++links()+++] });
+export const docs = site({
+  outline: guides,
+  checks: [+++links()+++]
+});
 ```
 
 ## Link check {#links}
@@ -46,7 +51,9 @@ A collection whose entries have no `meta.links` (JSON, a CMS, [blocks](/docs/con
 ```ts title=src/lib/docs.server.ts
 import { content, links, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 export const docs = site({
   outline: guides,
@@ -73,7 +80,9 @@ import { docs } from '$lib/docs.server';
 
 test('every link in the docs resolves', async () => {
   const findings = await docs.check({ base: '/docs' });
-  expect(findings.filter((f) => f.severity === 'error')).toEqual([]);
+  expect(
+    findings.filter((f) => f.severity === 'error')
+  ).toEqual([]);
 });
 ```
 
@@ -97,14 +106,19 @@ export function requireSummary(): Check {
     async page(slug, { outline, ctx }): Promise<Finding[]> {
       const hit = await outline.resolve(slug, ctx);
       if (!hit) return [];
-      const entry = await hit.collection.get(hit.record.entryId, ctx);
+      const entry = await hit.collection.get(
+        hit.record.entryId,
+        ctx
+      );
       if (!entry || entry.data.summary) return [];
       return [
         {
           check: 'require-summary',
           severity: 'error',
           slug,
-          ...(hit.record.filePath ? { file: hit.record.filePath } : {}),
+          ...(hit.record.filePath
+            ? { file: hit.record.filePath }
+            : {}),
           message: `'${slug}' has no summary; llms.txt and the keep-reading cards show it.`
         }
       ];
@@ -117,9 +131,14 @@ export function requireSummary(): Check {
 import { content, links, site } from '@ogygia/content';
 import { requireSummary } from './checks';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
-export const docs = site({ outline: guides, checks: [links(), requireSummary()] });
+export const docs = site({
+  outline: guides,
+  checks: [links(), requireSummary()]
+});
 ```
 
 ## Checks vs outline errors {#structural}

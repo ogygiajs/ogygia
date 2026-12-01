@@ -77,20 +77,32 @@ A window records every request between a start and a stop: the CPU across all of
 
 ```ts title=scripts/window.ts
 const origin = 'http://localhost:4173';
-const key = { 'x-profiler-key': process.env.OGYGIA_PROFILER_SECRET ?? '' };
+const key = {
+  'x-profiler-key': process.env.OGYGIA_PROFILER_SECRET ?? ''
+};
 
-const start = await fetch(`${origin}/__profiler/window/start`, { method: 'POST', headers: key });
-const { id, header } = (await start.json()) as { id: string; header: string };
+const start = await fetch(`${origin}/__profiler/window/start`, {
+  method: 'POST',
+  headers: key
+});
+const { id, header } = (await start.json()) as {
+  id: string;
+  header: string;
+};
 
 // the requests to measure; the header lets any instance file them under this window
-await fetch(`${origin}/products`, { headers: { [header]: id } });
+await fetch(`${origin}/products`, {
+  headers: { [header]: id }
+});
 await fetch(`${origin}/cart`, { headers: { [header]: id } });
 
 const stop = await fetch(`${origin}/__profiler/window/stop`, {
   method: 'POST',
   headers: { ...key, [header]: id }
 });
-const report = (await stop.json()) as { window: { requests: { path: string; ms: number }[] } };
+const report = (await stop.json()) as {
+  window: { requests: { path: string; ms: number }[] };
+};
 console.log(report.window.requests);
 ```
 
@@ -112,7 +124,12 @@ export default defineConfig({
   plugins: [
     ogygia(),
     devtools({
-      profiler: { +++trap: { over: 800, replay: ['accept-language', 'x-tenant'] }+++ }
+      profiler: {
+        +++ trap: {
+          over: 800,
+          replay: ['accept-language', 'x-tenant']
+        } +++
+      }
     }),
     sveltekit()
   ]
@@ -150,7 +167,15 @@ import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), devtools({ profiler: { +++sample: { every: 60, window: 2000 }+++ } }), sveltekit()]
+  plugins: [
+    ogygia(),
+    devtools({
+      profiler: {
+        +++sample: { every: 60, window: 2000 }+++
+      }
+    }),
+    sveltekit()
+  ]
 });
 ```
 

@@ -19,7 +19,9 @@ export const newCheckout = flag('new-checkout', 5); // 5% of visitors, sticky
 import { newCheckout } from '$lib/flags';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = (event) => ({ v2: newCheckout(event) });
+export const load: PageServerLoad = (event) => ({
+  v2: newCheckout(event)
+});
 ```
 
 ## Kill switches
@@ -39,7 +41,10 @@ import { env } from '$env/dynamic/private';
 import { flag } from '@ogygia/flags';
 
 // on unless EXPORTS_OFF=1 is set: turn the feature off without a deploy
-export const exportsOn = flag('exports', () => +++env.EXPORTS_OFF !== '1'+++);
+export const exportsOn = flag(
+  'exports',
+  () => +++env.EXPORTS_OFF !== '1'+++
+);
 ```
 
 ## Percentages
@@ -76,7 +81,8 @@ const searchRollout = flag('search-v2-rollout', 20);
 
 export const searchV2 = flag('search-v2', (c: CtxLike) => {
   const roles = c.visitor?.roles;
-  if (Array.isArray(roles) && roles.includes('staff')) return true;
+  if (Array.isArray(roles) && roles.includes('staff'))
+    return true;
   if (c.request.headers.get('x-region') === 'eu') return false;
   return searchRollout(c);
 });

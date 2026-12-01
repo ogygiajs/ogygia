@@ -87,7 +87,8 @@ export class Cart {
 
   static wire = +++import.meta.og.wire+++({
     encode: (c: Cart) => $state.snapshot(c.items),
-    decode: (items: string[]) => Object.assign(new Cart(), { items })
+    decode: (items: string[]) =>
+      Object.assign(new Cart(), { items })
   });
 }
 ```
@@ -98,8 +99,12 @@ Create one instance and pass it to as many islands as you like. The islands are 
 
 ```svelte title=src/routes/shop/+page.svelte
 <script>
-  import CartCount from '$lib/CartCount.svelte' with { wake: 'load' };
-  import AddButton from '$lib/AddButton.svelte' with { wake: 'visible' };
+  import CartCount from '$lib/CartCount.svelte' with {
+    wake: 'load'
+  };
+  import AddButton from '$lib/AddButton.svelte' with {
+    wake: 'visible'
+  };
   import { Cart } from '$lib/cart.svelte';
 
   const cart = new Cart();
@@ -147,7 +152,8 @@ Svelte's own context follows the component tree, and islands break that tree: on
 import { createContext } from 'ogygia';
 import type { Cart } from '$lib/cart.svelte';
 
-export const [getCart, setCart, hasCart] = createContext<Cart>('cart');
+export const [getCart, setCart, hasCart] =
+  createContext<Cart>('cart');
 ```
 
 ### Set it {#set-context}
@@ -213,7 +219,9 @@ A third argument, `{ islands: false }`, keeps a key for the server-rendered tree
 ```svelte title=src/routes/shop/+page.svelte
 <script>
   import { Provide } from 'ogygia';
-  import CartBadge from '$lib/CartBadge.svelte' with { wake: 'load' };
+  import CartBadge from '$lib/CartBadge.svelte' with {
+    wake: 'load'
+  };
   import { Cart } from '$lib/cart.svelte';
 
   const cart = new Cart();
@@ -274,9 +282,14 @@ export class Cart {
 
   static wire = import.meta.og.wire({
     +++id: 'cart'+++,
-    encode: (c: Cart) => ({ items: $state.snapshot(c.items), prices: $state.snapshot(c.prices) }),
-    decode: (d: { items: string[]; prices: Record<string, number> }) =>
-      Object.assign(new Cart(), d),
+    encode: (c: Cart) => ({
+      items: $state.snapshot(c.items),
+      prices: $state.snapshot(c.prices)
+    }),
+    decode: (d: {
+      items: string[];
+      prices: Record<string, number>;
+    }) => Object.assign(new Cart(), d),
     merge: (live, fresh) => {
       live.prices = fresh.prices;
     }
@@ -299,8 +312,12 @@ Password fields are kept like any other field. Put `data-ogygia-no-keep` on ever
 ```svelte title=src/lib/VerifyForm.svelte
 <form>
   <input name="email" type="email" />
-  <input name="password" type="password" +++data-ogygia-no-keep+++ />
-  <input name="code" +++data-ogygia-no-keep+++ />
+  <input
+    name="password"
+    type="password"
+    /*MK<*/ data-ogygia-no-keep
+  />
+  <input name="code" /*MK<*/ data-ogygia-no-keep />
 </form>
 ```
 

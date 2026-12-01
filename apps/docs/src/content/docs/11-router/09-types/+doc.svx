@@ -15,10 +15,14 @@ import Post from '$lib/views/Post.svelte';
 import { posts } from '$lib/server/posts';
 
 export const router = routes({
-  '/posts/[slug]': page(Post, { load: async (c) => ({ post: await posts.get(c.params.slug) }) })
+  '/posts/[slug]': page(Post, {
+    load: async (c) => ({
+      post: await posts.get(c.params.slug)
+    })
+  })
 });
 
-export type App = +++typeof router.$infer+++;
+export type App = +++typeof router.$infer;+++
 ```
 
 `$infer` exists only as a type. Always write `typeof router.$infer`: reading `router.$infer` as a value throws.
@@ -84,7 +88,9 @@ import { posts } from '$lib/server/posts';
 
 export const router = routes({
   '/posts/[id]': page(Post, {
-    +++params: v.object({ id: v.pipe(v.string(), v.toNumber(), v.integer()) }),+++
+    +++ params: v.object({
+      id: v.pipe(v.string(), v.toNumber(), v.integer())
+    }) +++,
     load: async (c) => ({ post: await posts.byId(c.params.id) }) // c.params.id: number
   })
 });
@@ -108,10 +114,20 @@ import { posts } from '$lib/server/posts';
 
 export const router = routes({
   '/archive': page(Archive, {
-    +++search: v.object({+++
-      +++page: v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1)), '1'),+++
+    +++ search: v.object({
+      +++
+      +++ page: v.optional(
+        v.pipe(
+          v.string(),
+          v.toNumber(),
+          v.integer(),
+          v.minValue(1)
+        ),
+        '1'
+      ) +++,
       +++tag: v.optional(v.string())+++
-    +++}),+++
+      +++
+    }) +++,
     load: async (c) => ({
       list: await posts.page(c.search.page, c.search.tag), // page: number, tag: string | undefined
       page: c.search.page
@@ -154,7 +170,9 @@ The other exported types:
 import { error, type Params } from '@ogygia/router';
 import { posts } from '$lib/server/posts';
 
-export async function findPost(params: Params<'/posts/[slug]'>) {
+export async function findPost(
+  params: Params<'/posts/[slug]'>
+) {
   const post = await posts.get(params.slug);
   if (!post) error(404, 'No such post');
   return post;
@@ -167,7 +185,9 @@ import Post from '$lib/views/Post.svelte';
 import { findPost } from '$lib/server/find-post';
 
 export const router = routes({
-  '/posts/[slug]': page(Post, { load: async (c) => ({ post: await findPost(c.params) }) }),
+  '/posts/[slug]': page(Post, {
+    load: async (c) => ({ post: await findPost(c.params) })
+  }),
   '/api/posts/[slug]': { GET: (c) => findPost(c.params) }
 });
 ```

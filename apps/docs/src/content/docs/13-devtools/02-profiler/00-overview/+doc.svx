@@ -20,7 +20,9 @@ import { defineConfig } from 'vite';
 export default defineConfig(({ mode }) => ({
   plugins: [
     ogygia(),
-    ...(mode !== 'production' ? [devtools({ +++profiler: true+++ })] : []),
+    ...(mode !== 'production'
+      ? [devtools({ +++profiler: true+++ })]
+      : []),
     sveltekit()
   ]
 }));
@@ -61,7 +63,12 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     ogygia(),
     ...(mode !== 'production'
-      ? [devtools({ +++dock: false+++, profiler: { maxReports: 12 } })]
+      ? [
+          devtools({
+            +++dock: false+++,
+            profiler: { maxReports: 12 }
+          })
+        ]
       : []),
     sveltekit()
   ]

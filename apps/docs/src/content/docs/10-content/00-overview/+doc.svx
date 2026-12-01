@@ -34,7 +34,11 @@ import { content } from '@ogygia/content/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), +++content({ markdown: {} })+++, sveltekit()]
+  plugins: [
+    ogygia(),
+    +++content({ markdown: {} })+++,
+    sveltekit()
+  ]
 });
 ```
 
@@ -78,7 +82,9 @@ import { posts } from './posts.server';
 
 export const post = query(v.string(), async (id) => {
   const e = await posts.get(id);
-  return e ? { data: e.data, body: e.body ? await e.body : undefined } : null;
+  return e
+    ? { data: e.data, body: e.body ? await e.body : undefined }
+    : null;
 });
 ```
 

@@ -18,7 +18,11 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [
     ogygia(),
-    image({ +++remote: { hosts: ['images.example.com', '*.cdn.example.com'] }+++ }),
+    image({
+      +++ remote: {
+        hosts: ['images.example.com', '*.cdn.example.com']
+      } +++
+    }),
     sveltekit()
   ]
 });
@@ -61,7 +65,11 @@ export default defineConfig({
     ogygia(),
     image({
       remote: {
-        hosts: ['images.example.com', '*.cdn.example.com', 'http://127.0.0.1:4100'],
+        hosts: [
+          'images.example.com',
+          '*.cdn.example.com',
+          'http://127.0.0.1:4100'
+        ],
         maxBytes: 10_000_000,
         timeout: 5_000,
         maxAge: 3_600
@@ -92,7 +100,10 @@ In markdown, a body image or a frontmatter URL on a listed host becomes a descri
 <script lang="ts">
   import { Img } from '@ogygia/image';
 
-  const hero = import.meta.og.image('https://images.example.com/a/hero.jpg', { warm: 'cover' });
+  const hero = import.meta.og.image(
+    'https://images.example.com/a/hero.jpg',
+    { warm: 'cover' }
+  );
 </script>
 
 <Img of={hero} preset="cover" alt="The harbor at dusk" />
@@ -155,7 +166,11 @@ export async function load({ params }) {
   let { data } = $props();
 </script>
 
-<Img of={data.cover} preset="cover" alt={data.cover.alt ?? ''} />
+<Img
+  of={data.cover}
+  preset="cover"
+  alt={data.cover.alt ?? ''}
+/>
 ```
 
 ### How the files are made {#request-files}

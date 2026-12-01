@@ -14,7 +14,10 @@ import { flag, type CtxLike } from '@ogygia/flags';
 
 export const checkout = flag('new-checkout'); // kill switch
 export const promo = flag('summer-promo', 10); // rollout to 10%
-export const beta = flag('beta', (c: CtxLike) => c.visitor?.beta === true); // targeting
+export const beta = flag(
+  'beta',
+  (c: CtxLike) => c.visitor?.beta === true
+); // targeting
 export const hero = flag('hero', { control: 80, bold: 20 }); // weighted variants
 ```
 
@@ -39,7 +42,11 @@ export const internal = flag(
   (c: CtxLike) => c.request.headers.get('x-employee') === '1'
 );
 
-export const layout = flag('layout', { control: 2, grid: 1, list: 1 });
+export const layout = flag('layout', {
+  control: 2,
+  grid: 1,
+  list: 1
+});
 ```
 
 ## Variants
@@ -54,9 +61,16 @@ A boolean flag's control is `off`, so a flag nobody decided on stays off.
 import { flag } from '@ogygia/flags';
 
 // a third of visitors each; 'control' is what anonymous visitors see
-export const pricing = flag('pricing-page', { control: 1, annual: 1, monthly: 1 });
+export const pricing = flag('pricing-page', {
+  control: 1,
+  annual: 1,
+  monthly: 1
+});
 // a variant held at 0 while it's built: declared, never chosen by the weights
-export const search = flag('search', { control: 1, semantic: 0 });
+export const search = flag('search', {
+  control: 1,
+  semantic: 0
+});
 ```
 
 ## Names
@@ -83,7 +97,10 @@ import * as v from 'valibot';
 import { flag } from '@ogygia/flags';
 
 export const banner = flag('promo-banner', 0, {
-  value: v.object({ text: v.string(), tone: v.picklist(['info', 'warn']) }),
+  value: v.object({
+    text: v.string(),
+    tone: v.picklist(['info', 'warn'])
+  }),
   fallback: { text: '', tone: 'info' as const }
 });
 ```

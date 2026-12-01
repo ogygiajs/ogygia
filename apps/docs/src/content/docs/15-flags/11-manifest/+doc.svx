@@ -20,8 +20,18 @@ The manifest has every `flag()` call site in the app's source, and the sorted li
 ```json title=node_modules/.ogygia/flags-manifest.json
 {
   "flags": [
-    { "name": "hero", "kind": "flag", "file": "src/lib/flags.ts", "line": 3 },
-    { "name": "new-checkout", "kind": "flag", "file": "src/lib/flags.ts", "line": 4 }
+    {
+      "name": "hero",
+      "kind": "flag",
+      "file": "src/lib/flags.ts",
+      "line": 3
+    },
+    {
+      "name": "new-checkout",
+      "kind": "flag",
+      "file": "src/lib/flags.ts",
+      "line": 4
+    }
   ],
   "names": ["hero", "new-checkout"]
 }
@@ -48,15 +58,26 @@ Keep the manifest as a CI artifact and diff it per release: a flag that appeared
 ```ts title=scripts/stale-flags.ts
 import { readFileSync } from 'node:fs';
 
-const manifest = JSON.parse(readFileSync('node_modules/.ogygia/flags-manifest.json', 'utf8')) as {
+const manifest = JSON.parse(
+  readFileSync(
+    'node_modules/.ogygia/flags-manifest.json',
+    'utf8'
+  )
+) as {
   names: string[];
 };
 // each flag's retirement date, kept by hand in the repo
-const retire = JSON.parse(readFileSync('flags-retire.json', 'utf8')) as Record<string, string>;
+const retire = JSON.parse(
+  readFileSync('flags-retire.json', 'utf8')
+) as Record<string, string>;
 
-const overdue = manifest.names.filter((n) => retire[n] && new Date(retire[n]) < new Date());
+const overdue = manifest.names.filter(
+  (n) => retire[n] && new Date(retire[n]) < new Date()
+);
 if (overdue.length) {
-  console.error(`flags past their retirement date: ${overdue.join(', ')}`);
+  console.error(
+    `flags past their retirement date: ${overdue.join(', ')}`
+  );
   process.exit(1);
 }
 ```

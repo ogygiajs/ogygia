@@ -17,8 +17,12 @@ import '$lib/flags';
 
 decide({
   source: async (queries) => {
-    const rows = await db.flagStates(queries.map((q) => q.name));
-    return Object.fromEntries(rows.map((r) => [r.name, r.variant]));
+    const rows = await db.flagStates(
+      queries.map((q) => q.name)
+    );
+    return Object.fromEntries(
+      rows.map((r) => [r.name, r.variant])
+    );
   }
 });
 
@@ -103,7 +107,9 @@ export const within =
   (queries, c) =>
     Promise.race([
       Promise.resolve(source(queries, c)),
-      new Promise<Record<string, Resolved>>((resolve) => setTimeout(() => resolve({}), ms))
+      new Promise<Record<string, Resolved>>((resolve) =>
+        setTimeout(() => resolve({}), ms)
+      )
     ]);
 ```
 
@@ -122,12 +128,22 @@ A source is an ordinary function, so it can read a database, a config file or a 
 import type { FlagSource, Resolved } from '@ogygia/flags';
 import { db } from '$lib/server/db';
 
-let cached: { at: number; states: Record<string, Resolved> } | null = null;
+let cached: {
+  at: number;
+  states: Record<string, Resolved>;
+} | null = null;
 
 export const dbSource: FlagSource = async (queries) => {
   if (!cached || Date.now() - cached.at > 5_000) {
-    const rows = await db.flagStates(queries.map((q) => q.name));
-    cached = { at: Date.now(), states: Object.fromEntries(rows.map((r) => [r.name, r.variant])) };
+    const rows = await db.flagStates(
+      queries.map((q) => q.name)
+    );
+    cached = {
+      at: Date.now(),
+      states: Object.fromEntries(
+        rows.map((r) => [r.name, r.variant])
+      )
+    };
   }
   return cached.states;
 };
@@ -142,19 +158,37 @@ The plugin calls two functions for you: `prime_flags(c)` at the start of each re
 
 ```ts title=src/lib/flags.test.ts
 import { expect, test } from 'vitest';
-import { decide, flush_exposures, prime_flags, type ExposureEvent } from '@ogygia/flags';
+import {
+  decide,
+  flush_exposures,
+  prime_flags,
+  type ExposureEvent
+} from '@ogygia/flags';
 import { hero } from '$lib/flags';
 
 test('the source decides, and the read is exposed', async () => {
   const sent: ExposureEvent[] = [];
-  decide({ source: () => ({ hero: 'bold' }), exposure: (events) => void sent.push(...events) });
+  decide({
+    source: () => ({ hero: 'bold' }),
+    exposure: (events) => void sent.push(...events)
+  });
 
   const request = new Request('https://example.com/');
-  const c = { request, url: new URL(request.url), visitor: { sub: 'user-1' } };
+  const c = {
+    request,
+    url: new URL(request.url),
+    visitor: { sub: 'user-1' }
+  };
   await prime_flags(c);
 
   expect(hero(c)).toBe('bold');
   await flush_exposures();
-  expect(sent).toEqual([expect.objectContaining({ name: 'hero', variant: 'bold', sub: 'user-1' })]);
+  expect(sent).toEqual([
+    expect.objectContaining({
+      name: 'hero',
+      variant: 'bold',
+      sub: 'user-1'
+    })
+  ]);
 });
 ```

@@ -17,7 +17,11 @@ related:
   let { data } = $props();
 
   const share = $derived(
-    new URL(getImage(data.cover, { width: 1200, formats: ['jpeg'] }).src, page.url).href
+    new URL(
+      getImage(data.cover, { width: 1200, formats: ['jpeg'] })
+        .src,
+      page.url
+    ).href
   );
 </script>
 
@@ -58,7 +62,15 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [
     ogygia(),
-    image({ presets: { +++share: { width: 1200, height: 630, formats: ['jpeg'] }+++ } }),
+    image({
+      presets: {
+        +++ share: {
+          width: 1200,
+          height: 630,
+          formats: ['jpeg']
+        } +++
+      }
+    }),
     sveltekit()
   ]
 });
@@ -83,30 +95,51 @@ function absolute(value: string, at: URL): string {
     .split(', ')
     .map((candidate) => {
       const [url = '', ...rest] = candidate.split(' ');
-      return [new URL(url.replaceAll('&amp;', '&'), at).href, ...rest].join(' ');
+      return [
+        new URL(url.replaceAll('&amp;', '&'), at).href,
+        ...rest
+      ].join(' ');
     })
     .join(', ');
 }
 
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
+const escape = (text: string) =>
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
 
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png' };
+const TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  webp: 'image/webp',
+  png: 'image/png'
+};
 
 export async function GET({ url }) {
   const items: string[] = [];
   for (const ref of await blog.refs()) {
     const post = (await blog.get(ref.id))!;
     const body = await post.body;
-    const html = (body?.kind === 'inline' ? (body.html ?? '') : '').replace(
+    const html = (
+      body?.kind === 'inline' ? (body.html ?? '') : ''
+    ).replace(
       URL_ATTR_RE,
-      (_, attr: string, value: string) => `${attr}="${absolute(value, url)}"`
+      (_, attr: string, value: string) =>
+        `${attr}="${absolute(value, url)}"`
     );
-    const cover = new URL(getImage(post.data.cover, { width: 1200, formats: ['jpeg'] }).src, url).href;
+    const cover = new URL(
+      getImage(post.data.cover, {
+        width: 1200,
+        formats: ['jpeg']
+      }).src,
+      url
+    ).href;
     const title = `<title>${escape(post.data.title)}</title>`;
     const link = `<link>${new URL(`/blog/${ref.id}`, url).href}</link>`;
-    const type = TYPES[cover.split('.').pop() ?? ''] ?? 'application/octet-stream';
+    const type =
+      TYPES[cover.split('.').pop() ?? ''] ??
+      'application/octet-stream';
     const enclosure = `<enclosure url="${cover}" type="${type}" length="0"/>`;
-    items.push(`<item>${title}${link}${enclosure}<description>${escape(html)}</description></item>`);
+    items.push(
+      `<item>${title}${link}${enclosure}<description>${escape(html)}</description></item>`
+    );
   }
   return new Response(
     `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>A blog</title>${items.join('')}</channel></rss>`,

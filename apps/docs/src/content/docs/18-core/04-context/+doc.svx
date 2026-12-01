@@ -15,7 +15,8 @@ import { defineServer } from '@ogygia/core/plugin';
 export default defineServer<{ header: string }>({
   page(ctx) {
     if (ctx.routeConfig('stamp') === false) return;
-    if (ctx.event.cookies.get('session')) ctx.perVisitor('cookie:session');
+    if (ctx.event.cookies.get('session'))
+      ctx.perVisitor('cookie:session');
   }
 });
 ```
@@ -108,19 +109,29 @@ A capability is a signed URL for an endpoint your plugin serves, such as a fragm
 - `app.capability.open(event, message)` checks a request for one, by the URL's `exp`, `sig` and `k`. It charges the visitor's region budgets the way a server island request does: the probe budget before the signature is checked, the render budget after. It returns `{ ok: true, headers }` to answer with, or `{ ok: false, response }`, the `403` or `429` to send back.
 
 ```ts title=src/server.ts
-import { defineServer, type ServerApp } from '@ogygia/core/plugin';
+import {
+  defineServer,
+  type ServerApp
+} from '@ogygia/core/plugin';
 
-const message = (id: string) => (exp: string) => `quote|${id}|${exp}`;
+const message = (id: string) => (exp: string) =>
+  `quote|${id}|${exp}`;
 
 export default defineServer({
   request(ctx) {
     const url = ctx.event.url;
     if (url.pathname !== '/__quote') return;
     const id = url.searchParams.get('id') ?? '';
-    const opened = ctx.app.capability.open(ctx.event, message(id));
+    const opened = ctx.app.capability.open(
+      ctx.event,
+      message(id)
+    );
     if (!opened.ok) return opened.response;
     return new Response(`<p>Quote ${id}</p>`, {
-      headers: { 'content-type': 'text/html', ...opened.headers }
+      headers: {
+        'content-type': 'text/html',
+        ...opened.headers
+      }
     });
   }
 });

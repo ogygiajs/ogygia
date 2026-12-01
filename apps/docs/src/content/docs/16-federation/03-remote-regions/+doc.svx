@@ -17,7 +17,11 @@ import { cms, dash } from '$lib/server/peers';
 
 export const load: PageServerLoad = async () => ({
   article: await cms.page('/solar'),
-  kpis: await dash.widget('kpis', { org: 'acme' }, { +++render: 'deferred'+++ })
+  kpis: await dash.widget(
+    'kpis',
+    { org: 'acme' },
+    { +++render: 'deferred'+++ }
+  )
 });
 ```
 
@@ -62,7 +66,15 @@ import { dash } from '$lib/server/peers';
 import { sessions } from '$lib/server/sessions';
 
 export const load: PageServerLoad = async ({ cookies }) => ({
-  usage: await dash.widget('usage', {}, { +++claims: sessions.claims(cookies.get('session'))+++ })
+  usage: await dash.widget(
+    'usage',
+    {},
+    {
+      +++ claims: sessions.claims(
+        cookies.get('session')
+      ) +++
+    }
+  )
 });
 ```
 
@@ -88,8 +100,14 @@ import { sessions } from '$lib/server/sessions';
 export const { dash } = federate({
   name: 'shell',
   key: env.SHELL_SIGNING_KEY,
-  +++visitor: ({ cookies }) => sessions.claims(cookies?.get('session'))+++,
-  peers: { dash: { origin: 'https://dash.internal', key: env.DASH_PUBLIC_KEY } }
+  +++ visitor: ({ cookies }) =>
+    sessions.claims(cookies?.get('session')) +++,
+  peers: {
+    dash: {
+      origin: 'https://dash.internal',
+      key: env.DASH_PUBLIC_KEY
+    }
+  }
 });
 ```
 

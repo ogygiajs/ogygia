@@ -18,7 +18,10 @@ export default defineClient({
   },
   hooks: {
     regionHydrated({ el, t0, tDone }) {
-      console.info(el.tagName, `hydrated in ${(tDone - t0).toFixed(1)} ms`);
+      console.info(
+        el.tagName,
+        `hydrated in ${(tDone - t0).toFixed(1)} ms`
+      );
     },
     regionFailed({ el, message }) {
       console.warn(el, message);
@@ -78,11 +81,17 @@ The build reads the keys of `hooks` from the file, without running it. A hook no
 So write `hooks` as an object literal of plain keys inside `defineClient({ … })`. The object, or the whole argument, may sit in a module-level `const`. A spread or a computed key fails the build with [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread), and a key that isn't a runtime hook with [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown), since a misspelled hook would never be called.
 
 ```ts title=src/client.ts
-import { defineClient, type RuntimeHooks } from '@ogygia/core/plugin/client';
+import {
+  defineClient,
+  type RuntimeHooks
+} from '@ogygia/core/plugin/client';
 
 const hooks: Partial<RuntimeHooks> = {
   navigated({ to, reconciled }) {
-    console.info(`to ${to}`, reconciled ? 'in place' : 'swapped');
+    console.info(
+      `to ${to}`,
+      reconciled ? 'in place' : 'swapped'
+    );
   }
 };
 

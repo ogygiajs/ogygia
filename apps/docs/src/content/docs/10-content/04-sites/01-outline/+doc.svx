@@ -14,7 +14,9 @@ Most sites need nothing on this page beyond the first section. A [folder](/docs/
 ```ts title=src/lib/docs.server.ts
 import { content, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 export const docs = site({ outline: guides });
 ```
@@ -56,12 +58,19 @@ You can pass the list straight to `site({ outline: [...] })`, or wrap it in `out
 ```ts title=src/lib/docs.server.ts
 import { content, outline, pick, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
-const api = content({ loader: import.meta.og.loader.json('../content/api') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
+const api = content({
+  loader: import.meta.og.loader.json('../content/api')
+});
 
 export const docs = site({
   outline: outline([
-    { label: 'Start here', items: pick(guides, 'overview', 'install', 'quickstart') },
+    {
+      label: 'Start here',
+      items: pick(guides, 'overview', 'install', 'quickstart')
+    },
     guides,
     { label: 'API', items: api, base: 'api', collapsed: true },
     { label: 'Changelog', href: '/changelog' }
@@ -76,11 +85,16 @@ export const docs = site({
 ```ts title=src/lib/docs.server.ts
 import { content, pick, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 export const docs = site({
   outline: [
-    { label: 'Start here', items: pick(guides, 'quickstart', 'guides/**') },
+    {
+      label: 'Start here',
+      items: pick(guides, 'quickstart', 'guides/**')
+    },
     guides
   ]
 });
@@ -124,11 +138,14 @@ A blog orders by date, not by number. Pass `dated()` as the folder loader's conv
 import { content, dated, fields, site } from '@ogygia/content';
 
 export const posts = content({
-  loader: import.meta.og.loader.folder('../content/blog/**/*.md', {
-    page: /\.md$/,
-    meta: /(^|\/)index\.md$/,
-    convention: dated()
-  }),
+  loader: import.meta.og.loader.folder(
+    '../content/blog/**/*.md',
+    {
+      page: /\.md$/,
+      meta: /(^|\/)index\.md$/,
+      convention: dated()
+    }
+  ),
   schema: fields.post
 });
 
@@ -157,11 +174,14 @@ To read old addresses from somewhere else, pass `redirects: (entry) => …` retu
 ```ts title=src/lib/docs.server.ts
 import { content, outline, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 export const docs = site({
   outline: outline([guides], {
-    redirects: (entry) => entry.data.aliases as string[] | undefined
+    redirects: (entry) =>
+      entry.data.aliases as string[] | undefined
   })
 });
 ```
@@ -184,7 +204,11 @@ const guides = content({
   relations: (self) => ({ related: self })
 });
 
-export const docs = site({ outline: guides, prevNext: 'graph', trail: 'group' });
+export const docs = site({
+  outline: guides,
+  prevNext: 'graph',
+  trail: 'group'
+});
 ```
 
 ## Outline API
@@ -214,10 +238,21 @@ On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a
 `isDimensioned(outline)` tells the two apart, so code that can run on either kind checks first:
 
 ```ts title=src/lib/tree.ts
-import { isDimensioned, type NavTree, type Outline, type ReadContext } from '@ogygia/content';
+import {
+  isDimensioned,
+  type NavTree,
+  type Outline,
+  type ReadContext
+} from '@ogygia/content';
 
-export function treeOf(outline: Outline, base: string, ctx: ReadContext): Promise<NavTree> {
-  return isDimensioned(outline) ? outline.tree(base, undefined, ctx) : outline.tree(base, ctx);
+export function treeOf(
+  outline: Outline,
+  base: string,
+  ctx: ReadContext
+): Promise<NavTree> {
+  return isDimensioned(outline)
+    ? outline.tree(base, undefined, ctx)
+    : outline.tree(base, ctx);
 }
 ```
 

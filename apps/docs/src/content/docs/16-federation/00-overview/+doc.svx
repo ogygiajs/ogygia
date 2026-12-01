@@ -22,7 +22,12 @@ import { env } from '$env/dynamic/private';
 export const { cms } = federate({
   name: 'shell',
   key: env.SHELL_SIGNING_KEY,
-  peers: { cms: { origin: 'https://cms.example.com', key: env.CMS_PUBLIC_KEY } }
+  peers: {
+    cms: {
+      origin: 'https://cms.example.com',
+      key: env.CMS_PUBLIC_KEY
+    }
+  }
 });
 ```
 

@@ -19,15 +19,20 @@ expect.extend(ogygiaMatchers);
 test('home hydrates cleanly', async () => {
   const browser = await puppeteer.launch();
   const page = await browser.newPage();
-  await page.setCookie({ name: 'og_devtools', value: 'on', url: 'http://127.0.0.1:4173' });
+  await page.setCookie({
+    name: 'og_devtools',
+    value: 'on',
+    url: 'http://127.0.0.1:4173'
+  });
 
   // keep the injection's promise, and wait for it before the first load
   let injected: Promise<unknown> = Promise.resolve();
   const ogygia = new Ogygia({
     evaluate: (fn, arg) => page.evaluate(fn, arg),
-    addInitScript: (source) => (injected = page.evaluateOnNewDocument(source))
+    addInitScript: (source) =>
+      (injected = page.evaluateOnNewDocument(source))
   });
-  await +++injected+++;
+  await +++injected;+++
 
   await page.goto('http://127.0.0.1:4173/');
   expect(await ogygia.hydration()).toHydrateCleanly();
@@ -70,10 +75,14 @@ Puppeteer's `page.evaluate` and `page.evaluateOnNewDocument` fit `evaluate` and 
 import type { Page } from 'puppeteer';
 import type { OgygiaDriver } from '@ogygia/testing';
 
-export function puppeteerDriver(page: Page, baseURL: string): OgygiaDriver {
+export function puppeteerDriver(
+  page: Page,
+  baseURL: string
+): OgygiaDriver {
   return {
     evaluate: (fn, arg) => page.evaluate(fn, arg),
-    addInitScript: (source) => page.evaluateOnNewDocument(source),
+    addInitScript: (source) =>
+      page.evaluateOnNewDocument(source),
     async post(url, headers) {
       const res = await fetch(new URL(url, baseURL), {
         method: 'POST',
@@ -93,13 +102,26 @@ export function puppeteerDriver(page: Page, baseURL: string): OgygiaDriver {
 import 'vitest';
 import type { Budget } from '@ogygia/testing';
 
-type Status = 'failed' | 'recovered' | 'healed' | 'changed' | 'asleep' | 'clean';
+type Status =
+  | 'failed'
+  | 'recovered'
+  | 'healed'
+  | 'changed'
+  | 'asleep'
+  | 'clean';
 
 declare module 'vitest' {
   interface Assertion<T = any> {
-    toHaveNoFindings(opts?: { severity?: 'info' | 'warn' | 'error'; ignore?: string[] }): T;
+    toHaveNoFindings(opts?: {
+      severity?: 'info' | 'warn' | 'error';
+      ignore?: string[];
+    }): T;
     toMeetBudget(budget: Budget): T;
-    toHydrateCleanly(opts?: { allow?: Status[]; allowAttributeChanges?: boolean; allowInput?: boolean }): T;
+    toHydrateCleanly(opts?: {
+      allow?: Status[];
+      allowAttributeChanges?: boolean;
+      allowInput?: boolean;
+    }): T;
   }
 }
 ```
@@ -133,27 +155,45 @@ async function ready(driver: OgygiaDriver): Promise<Ogygia> {
   let injected: Promise<unknown> = Promise.resolve();
   const og = new Ogygia({
     ...driver,
-    addInitScript: (source) => (injected = driver.addInitScript?.(source) ?? injected)
+    addInitScript: (source) =>
+      (injected = driver.addInitScript?.(source) ?? injected)
   });
   await injected;
   return og;
 }
 
-test('the preview hydrates no worse than the baseline', async ({ browser }) => {
-  const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]);
+test('the preview hydrates no worse than the baseline', async ({
+  browser
+}) => {
+  const [a, b] = await Promise.all([
+    browser.newPage(),
+    browser.newPage()
+  ]);
   await turnOnDevtools(a, preview);
   await turnOnDevtools(b, baseline);
 
   const steps: string[] = [];
   const head = await ready(
-    playwrightDriver(a, { baseURL: preview, onNavigationHeld: (n) => steps.push(n.url) })
+    playwrightDriver(a, {
+      baseURL: preview,
+      onNavigationHeld: (n) => steps.push(n.url)
+    })
   );
-  const base = await ready(playwrightDriver(b, { baseURL: baseline }));
+  const base = await ready(
+    playwrightDriver(b, { baseURL: baseline })
+  );
 
-  await Promise.all([a.goto(`${preview}/pricing`), b.goto(`${baseline}/pricing`)]);
-  const [h, bl] = await Promise.all([head.hydration(), base.hydration()]);
+  await Promise.all([
+    a.goto(`${preview}/pricing`),
+    b.goto(`${baseline}/pricing`)
+  ]);
+  const [h, bl] = await Promise.all([
+    head.hydration(),
+    base.hydration()
+  ]);
 
-  const broken = (r: typeof h) => r.islands.filter((i) => i.status === 'failed').length;
+  const broken = (r: typeof h) =>
+    r.islands.filter((i) => i.status === 'failed').length;
   expect(broken(h)).toBeLessThanOrEqual(broken(bl));
 });
 ```

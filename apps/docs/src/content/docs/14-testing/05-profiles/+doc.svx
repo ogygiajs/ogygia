@@ -12,10 +12,16 @@ The browser-side calls measure what a visitor's browser saw. `ogygia.profile(pat
 ```ts title=tests/server.spec.ts
 import { test, expect } from './fixtures';
 
-test('the product page renders quickly on the server', async ({ ogygia }) => {
+test('the product page renders quickly on the server', async ({
+  ogygia
+}) => {
   const profile = await ogygia.profile('/products/1');
 
-  expect(profile).toMeetBudget({ score: 80, renderMs: 200, jsBytes: 150_000 });
+  expect(profile).toMeetBudget({
+    score: 80,
+    renderMs: 200,
+    jsBytes: 150_000
+  });
   expect(profile).toHaveNoFindings({ severity: 'error' });
 });
 ```

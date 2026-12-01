@@ -38,8 +38,12 @@ A node whose `type` isn't in the registry is never rendered as something else. I
 ```ts title=src/lib/blocks.ts
 import Hero from './blocks/Hero.svelte' with { region: 'raw' };
 import Grid from './blocks/Grid.svelte' with { region: 'raw' };
-import Feature from './blocks/Feature.svelte' with { region: 'raw' };
-import Counter from './blocks/Counter.svelte' with { wake: 'load' };
+import Feature from './blocks/Feature.svelte' with {
+  region: 'raw'
+};
+import Counter from './blocks/Counter.svelte' with {
+  wake: 'load'
+};
 
 export const registry = { Hero, Grid, Feature, Counter };
 ```
@@ -49,7 +53,9 @@ export const registry = { Hero, Grid, Feature, Counter };
 One import per block drifts out of step with the folder: add a file, forget the line. [`import.meta.og.regions('./blocks/*.svelte')`](/docs/content/macros/regions) imports every match with `region: 'raw'` and keys each by its file name. Spread interactive blocks over it.
 
 ```ts title=src/lib/blocks.ts
-import Counter from './blocks/Counter.svelte' with { wake: 'load' };
+import Counter from './blocks/Counter.svelte' with {
+  wake: 'load'
+};
 
 export const registry = {
   ...import.meta.og.regions('./blocks/*.svelte'),
@@ -101,7 +107,10 @@ import { content, blocks } from '@ogygia/content';
 import { registry } from './blocks';
 
 export const pages = content({
-  loader: blocks(import.meta.glob('../content/pages/*.json'), registry)
+  loader: blocks(
+    import.meta.glob('../content/pages/*.json'),
+    registry
+  )
 });
 ```
 
@@ -140,9 +149,15 @@ import { content, blocks } from '@ogygia/content';
 import { registry } from './blocks';
 
 export const pages = content({
-  loader: blocks(import.meta.glob('../content/pages/*.json'), registry, {
-    schedule: (props) => ({ wake: props.interactive ? 'visible' : undefined })
-  })
+  loader: blocks(
+    import.meta.glob('../content/pages/*.json'),
+    registry,
+    {
+      schedule: (props) => ({
+        wake: props.interactive ? 'visible' : undefined
+      })
+    }
+  )
 });
 ```
 
@@ -155,21 +170,34 @@ When you already hold a tree (a prop, a literal, one CMS call), you don't need a
 ```svelte title=src/lib/BlockTree.svelte
 <script lang="ts">
   import { Region } from 'ogygia';
-  import { blocks, type BlockNode, type BlockRegistry, type ResolvedBlockNode } from '@ogygia/content';
+  import {
+    blocks,
+    type BlockNode,
+    type BlockRegistry,
+    type ResolvedBlockNode
+  } from '@ogygia/content';
   import Self from './BlockTree.svelte';
 
   let {
     tree,
     registry,
     nodes
-  }: { tree?: BlockNode[]; registry?: BlockRegistry; nodes?: ResolvedBlockNode[] } = $props();
+  }: {
+    tree?: BlockNode[];
+    registry?: BlockRegistry;
+    nodes?: ResolvedBlockNode[];
+  } = $props();
 
-  const resolved = $derived(nodes ?? blocks.resolve(tree, registry ?? {}));
+  const resolved = $derived(
+    nodes ?? blocks.resolve(tree, registry ?? {})
+  );
 </script>
 
 {#each resolved as node, i (i)}
   <Region of={node.of}>
-    {#if node.children?.length}<Self nodes={node.children} />{/if}
+    {#if node.children?.length}<Self
+        nodes={node.children}
+      />{/if}
   </Region>
 {/each}
 ```
@@ -205,11 +233,26 @@ A headless CMS serves pages as JSON over HTTP. Write a raw source over its API, 
 The live demo uses local JSON in the same shape: **[/demo/builder/home](/demo/builder/home)** and **[/demo/builder/pricing](/demo/builder/pricing)** are whole pages assembled from data, where only the interactive block ships JavaScript.
 
 ```ts title=src/lib/cms-pages.server.ts
-import { content, blocks, mapRaw, type BlockNode, type RawSource } from '@ogygia/content';
+import {
+  content,
+  blocks,
+  mapRaw,
+  type BlockNode,
+  type RawSource
+} from '@ogygia/content';
 import { registry } from './blocks';
 
-type CmsElement = { component?: { name: string; options?: Record<string, unknown> }; children?: CmsElement[] };
-type CmsPage = { id: string; data: { url?: string; title?: string; blocks?: CmsElement[] } };
+type CmsElement = {
+  component?: {
+    name: string;
+    options?: Record<string, unknown>;
+  };
+  children?: CmsElement[];
+};
+type CmsPage = {
+  id: string;
+  data: { url?: string; title?: string; blocks?: CmsElement[] };
+};
 
 const API = 'https://cms.example.com/api/pages';
 
@@ -224,11 +267,18 @@ const toTree = (els: CmsElement[] = []): BlockNode[] =>
 
 const cms: RawSource<CmsPage> = {
   async refs() {
-    const pages: CmsPage[] = await fetch(API).then((r) => r.json());
-    return pages.map((p) => ({ id: (p.data.url ?? p.id).replace(/^\//, ''), value: p }));
+    const pages: CmsPage[] = await fetch(API).then((r) =>
+      r.json()
+    );
+    return pages.map((p) => ({
+      id: (p.data.url ?? p.id).replace(/^\//, ''),
+      value: p
+    }));
   },
   async get(id) {
-    const res = await fetch(`${API}?url=/${encodeURIComponent(id)}`);
+    const res = await fetch(
+      `${API}?url=/${encodeURIComponent(id)}`
+    );
     const [page]: CmsPage[] = res.ok ? await res.json() : [];
     return page ? { id, value: page } : null;
   }
@@ -236,7 +286,10 @@ const cms: RawSource<CmsPage> = {
 
 export const pages = content({
   loader: blocks(
-    mapRaw(cms, (p) => ({ meta: { title: p.data.title ?? '' }, blocks: toTree(p.data.blocks) })),
+    mapRaw(cms, (p) => ({
+      meta: { title: p.data.title ?? '' },
+      blocks: toTree(p.data.blocks)
+    })),
     registry
   )
 });

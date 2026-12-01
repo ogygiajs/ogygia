@@ -10,14 +10,17 @@ related:
 Some of a plugin's work happens before any request: a key pages set in their route config, a macro to compile, a file format that holds islands. `build(b)` is where a plugin asks the build for these. It runs once per build, when Vite loads its config, in [plugin order](/docs/core/plugins#plugin-order). Each call adds to the build, and nothing happens at run time that the build didn't set up.
 
 ```ts title=src/vite.ts
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import {
+  definePlugin,
+  type OgygiaPlugin
+} from '@ogygia/compiler/vite';
 
 export function stamp(): OgygiaPlugin {
   return definePlugin({
     name: 'ogygia-plugin-stamp',
     server: import.meta.resolve('./server.js'),
     build(b) {
-      +++b.routeConfig('stamp')+++;
+      +++b.routeConfig('stamp');+++
       if (b.dev) b.events({ lazy: true });
     }
   });
@@ -52,14 +55,20 @@ A key must be a camelCase name ([`route_config_key_invalid`](/e/route_config_key
 `b.macro(name, handler)` compiles `import.meta.og.<name>(…)` calls. The handler gets each module that contains the call, after core's own macros (`wire`, `$`, `source`, `store`) ran, and before the region transform sees it. It returns the new code, the same string when nothing changed, or a list of `{ start, end, text }` edits. Edits keep the module's source map, and a string loses it.
 
 ```ts title=src/vite.ts
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import {
+  definePlugin,
+  type OgygiaPlugin
+} from '@ogygia/compiler/vite';
 
 export function buildTime(): OgygiaPlugin {
   return definePlugin({
     name: 'ogygia-plugin-build-time',
     build(b) {
       b.macro('buildTime', (code) =>
-        code.replaceAll('import.meta.og.buildTime()', JSON.stringify(new Date().toISOString()))
+        code.replaceAll(
+          'import.meta.og.buildTime()',
+          JSON.stringify(new Date().toISOString())
+        )
       );
     }
   });
@@ -95,7 +104,10 @@ It returns `{ transform(source, filename) }`, the region transform to call from 
 The context also has `id` (with its query), `code`, `environment` (`client` or `ssr`), `resolve(spec, importer)` (as the bundler resolves it now, `null` when it can't) and `watch(file)`.
 
 ```ts title=src/vite.ts
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import {
+  definePlugin,
+  type OgygiaPlugin
+} from '@ogygia/compiler/vite';
 
 export function banner(): OgygiaPlugin {
   return definePlugin({

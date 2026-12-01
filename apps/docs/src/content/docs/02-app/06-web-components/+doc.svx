@@ -93,10 +93,19 @@ Add those classes to your own `class` list, so Svelte writes them too. A class t
   import { browser } from '$app/environment';
   import { renderCard } from '$lib/x-card/render';
 
-  let { title, active = false }: { title: string; active?: boolean } = $props();
+  let {
+    title,
+    active = false
+  }: { title: string; active?: boolean } = $props();
 </script>
 
-<x-card class={['card', active && 'active', +++'hydrated'+++]}>
+<x-card
+  class={[
+    'card',
+    active && 'active',
+    +++'hydrated'+++
+  ]}
+>
   {@html browser ? '' : renderCard({ title })}
 </x-card>
 ```

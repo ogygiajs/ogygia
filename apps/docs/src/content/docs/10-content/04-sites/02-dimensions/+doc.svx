@@ -16,12 +16,22 @@ If your versions are different content with different structures, give them sepa
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';
 
-const v1 = content({ loader: import.meta.og.loader.folder('../content/v1') });
-const v2 = content({ loader: import.meta.og.loader.folder('../content/v2') });
+const v1 = content({
+  loader: import.meta.og.loader.folder('../content/v1')
+});
+const v2 = content({
+  loader: import.meta.og.loader.folder('../content/v2')
+});
 
 export const docs = site({
   outline: dimensions({
-    axes: { version: { values: ['v2', 'v1'], default: 'v2', label: 'Version' } },
+    axes: {
+      version: {
+        values: ['v2', 'v1'],
+        default: 'v2',
+        label: 'Version'
+      }
+    },
     resolve: ({ version }) => (version === 'v1' ? v1 : v2)
   })
 });
@@ -49,20 +59,37 @@ import { content, dimensions, site } from '@ogygia/content';
 
 const corpora = {
   v2: {
-    en: content({ loader: import.meta.og.loader.folder('../content/v2/en') }),
-    de: content({ loader: import.meta.og.loader.folder('../content/v2/de') })
+    en: content({
+      loader: import.meta.og.loader.folder('../content/v2/en')
+    }),
+    de: content({
+      loader: import.meta.og.loader.folder('../content/v2/de')
+    })
   },
   v1: {
-    en: content({ loader: import.meta.og.loader.folder('../content/v1/en') }),
-    de: content({ loader: import.meta.og.loader.folder('../content/v1/de') })
+    en: content({
+      loader: import.meta.og.loader.folder('../content/v1/en')
+    }),
+    de: content({
+      loader: import.meta.og.loader.folder('../content/v1/de')
+    })
   }
 };
 
 export const docs = site({
   outline: dimensions({
     axes: {
-      version: { values: ['v2', 'v1'], default: 'v2', label: 'Version' },
-      locale: { values: ['en', 'de'], default: 'en', label: 'Language', fallback: true }
+      version: {
+        values: ['v2', 'v1'],
+        default: 'v2',
+        label: 'Version'
+      },
+      locale: {
+        values: ['en', 'de'],
+        default: 'en',
+        label: 'Language',
+        fallback: true
+      }
     },
     resolve: ({ version, locale }) =>
       corpora[version as 'v2' | 'v1'][locale as 'en' | 'de']
@@ -102,7 +129,9 @@ A fallback page is shown, but it isn't part of its coordinate's tree: it doesn't
   import * as docs from '$lib/docs.remote';
 
   const view = (await docs.page(page.params.slug ?? ''))!;
-  const eyebrow = view.coordinate ? `${view.coordinate.version} · ${view.section}` : view.section;
+  const eyebrow = view.coordinate
+    ? `${view.coordinate.version} · ${view.section}`
+    : view.section;
 </script>
 
 <Doc {view} {eyebrow} />
@@ -120,20 +149,29 @@ In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current sl
 <script lang="ts">
   import { page } from '$app/state';
   import DocsShell from '@ogygia/content/docs-shell';
-  import { Search, Switcher, ThemeToggle } from '@ogygia/content' with { wake: 'load' };
+  import {
+    Search,
+    Switcher,
+    ThemeToggle
+  } from '@ogygia/content' with { wake: 'load' };
   import '@ogygia/content/theme.css';
   import '@ogygia/content/shell.css';
   import { meta } from '$lib/docs.remote';
 
   let { children } = $props();
-  const shell = await +++meta(page.params.slug ?? '')+++;
+  const shell = await +++ meta(
+    page.params.slug ?? ''
+  ); +++
 </script>
 
 <DocsShell meta={shell} base="/docs" title="Example">
   {#snippet tools()}
     <div class="og-cheader-tools">
       <Search base="/docs" />
-      {#if shell.switcher}<Switcher switcher={shell.switcher} for="framework" />{/if}
+      {#if shell.switcher}<Switcher
+          switcher={shell.switcher}
+          for="framework"
+        />{/if}
       <ThemeToggle />
     </div>
   {/snippet}
@@ -162,18 +200,25 @@ Where a version's content comes from is up to you. A folder per version works, a
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';
 
-const v2 = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const v2 = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 const v1 = content({
-  loader: import.meta.og.loader.git('example/docs@v1.4.0:docs', {
-    page: /\.md$/,
-    meta: /(^|\/)index\.md$/
-  })
+  loader: import.meta.og.loader.git(
+    'example/docs@v1.4.0:docs',
+    {
+      page: /\.md$/,
+      meta: /(^|\/)index\.md$/
+    }
+  )
 });
 
 export const docs = site({
   outline: dimensions({
     axes: { version: { values: ['v2', 'v1'] } },
-    resolve: ({ version }) => [{ label: 'Guides', items: version === 'v1' ? v1 : v2 }]
+    resolve: ({ version }) => [
+      { label: 'Guides', items: version === 'v1' ? v1 : v2 }
+    ]
   })
 });
 ```

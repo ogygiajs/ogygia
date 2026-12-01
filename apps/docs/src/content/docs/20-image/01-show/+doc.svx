@@ -14,7 +14,9 @@ Showing an image takes two steps. `import.meta.og.image(path)` reads the file at
   import { Img } from '@ogygia/image';
 
   const hero = import.meta.og.image('../lib/images/hero.jpg');
-  const avatar = import.meta.og.image('../lib/images/avatar.jpg');
+  const avatar = import.meta.og.image(
+    '../lib/images/avatar.jpg'
+  );
 </script>
 
 <Img of={hero} preset="cover" alt="The harbor at dusk" />
@@ -100,10 +102,17 @@ Besides these, `class`, `id`, `style`, `title`, `crossorigin`, `referrerpolicy` 
 <script lang="ts">
   import { Img, type ImageDescriptor } from '@ogygia/image';
 
-  let { of, name }: { of: ImageDescriptor; name: string } = $props();
+  let { of, name }: { of: ImageDescriptor; name: string } =
+    $props();
 </script>
 
-<Img {of} preset="avatar" alt={name} class="avatar" title={name} />
+<Img
+  {of}
+  preset="avatar"
+  alt={name}
+  class="avatar"
+  title={name}
+/>
 ```
 
 ## Presets
@@ -125,7 +134,11 @@ export default defineConfig({
     ogygia(),
     image({
       presets: {
-        cover: { layout: 'fullWidth', aspect: '16/9', priority: true },
+        cover: {
+          layout: 'fullWidth',
+          aspect: '16/9',
+          priority: true
+        },
         thumb: { width: 400, aspect: '1/1' },
         avatar: { layout: 'fixed', width: 48, height: 48 },
         share: { width: 1200, height: 630, formats: ['jpeg'] },
@@ -194,8 +207,20 @@ A file named for a crop carries its position, so `top` and `attention` crops of 
   const portrait = import.meta.og.image('./portrait.jpg');
 </script>
 
-<Img of={portrait} width={300} +++aspect="4/5" position="attention"+++ alt="Our founder" />
-<Img of={portrait} +++width={120} height={120} position="top"+++ alt="" />
+<Img
+  of={portrait}
+  width={300}
+  +++ aspect="4/5"
+  position="attention"
+  +++ alt="Our founder"
+/>
+<Img
+  of={portrait}
+  +++ width={120}
+  height={120}
+  position="top"
+  +++ alt=""
+/>
 ```
 
 ## Priority
@@ -213,7 +238,13 @@ An image with twins writes one preload per candidate set, each with the media it
   const hero = import.meta.og.image('../lib/images/hero.jpg');
 </script>
 
-<Img of={hero} layout="fullWidth" aspect="16/9" +++priority+++ alt="The harbor at dusk" />
+<Img
+  of={hero}
+  layout="fullWidth"
+  aspect="16/9"
+  +++ priority
+  +++ alt="The harbor at dusk"
+/>
 ```
 
 ## Morph transitions {#morph}
@@ -241,7 +272,12 @@ Use it on at most one image per source on a page: a view transition name that ap
   const cover = import.meta.og.image('../harbor/cover.jpg');
 </script>
 
-<Img of={cover} preset="cover" +++morph+++ alt="The harbor at dusk" />
+<Img
+  of={cover}
+  preset="cover"
+  +++ morph
+  +++ alt="The harbor at dusk"
+/>
 ```
 
 ## Placeholders {#placeholder}
@@ -280,15 +316,25 @@ Here's a 1600 × 900 photo with `layout="fullWidth"` and `aspect="16/9"`, on a p
 <picture>
   <source
     type="image/avif"
-    srcset="/__ogygia__/i/…/Xk2j…-320x180/_app/immutable/assets/hero.Bx1.jpg.avif 320w, …,
-            /__ogygia__/i/…/Xk2j…-1600x900/_app/immutable/assets/hero.Bx1.jpg.avif 1600w"
-    sizes="100vw" />
+    srcset="
+      /__ogygia__/i/…/Xk2j…-320x180/_app/immutable/assets/hero.Bx1.jpg.avif   320w,
+      …,
+      /__ogygia__/i/…/Xk2j…-1600x900/_app/immutable/assets/hero.Bx1.jpg.avif 1600w
+    "
+    sizes="100vw"
+  />
   <img
     src="/__ogygia__/i/…/Xk2j…-1600x900/_app/immutable/assets/hero.Bx1.jpg.webp"
     srcset="…webp 320w, …, …webp 1600w"
-    sizes="100vw" width="1600" height="900" alt="The harbor at dusk"
-    loading="lazy" decoding="async" data-og-img="fullWidth"
-    style="background-image:url(data:image/webp;base64,…);background-size:cover;background-repeat:no-repeat;object-fit:cover;aspect-ratio:1600/900" />
+    sizes="100vw"
+    width="1600"
+    height="900"
+    alt="The harbor at dusk"
+    loading="lazy"
+    decoding="async"
+    data-og-img="fullWidth"
+    style="background-image:url(data:image/webp;base64,…);background-size:cover;background-repeat:no-repeat;object-fit:cover;aspect-ratio:1600/900"
+  />
 </picture>
 ```
 
@@ -332,10 +378,17 @@ The types `Laid`, `LaidSource`, `LaidPreload`, `GetImageOptions` and `LayoutRequ
   import { getImage } from '@ogygia/image';
 
   const photo = import.meta.og.image('../lib/images/photo.jpg');
-  const laid = getImage(photo, { layout: 'fullWidth', aspect: '21/9', formats: ['jpeg'] });
+  const laid = getImage(photo, {
+    layout: 'fullWidth',
+    aspect: '21/9',
+    formats: ['jpeg']
+  });
 </script>
 
-<section class="banner" style="background-image: url({laid.src})">
+<section
+  class="banner"
+  style="background-image: url({laid.src})"
+>
   <h1>Welcome</h1>
 </section>
 ```

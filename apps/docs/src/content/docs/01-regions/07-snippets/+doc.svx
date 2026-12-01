@@ -18,7 +18,10 @@ You don't call anything for this. Write children and snippets the way you always
 </script>
 
 <Tabs>
-  <p>Prose that never changes. It crosses as HTML and ships no code.</p>
+  <p>
+    Prose that never changes. It crosses as HTML and ships no
+    code.
+  </p>
 
   {#snippet toolbar()}
     <LiveButton />
@@ -112,7 +115,9 @@ In the example, `Toolbar` gets two region snippets: `label` is the page's `badge
 ```svelte title=src/routes/+page.svelte
 <script>
   import { region } from 'ogygia';
-  import Toolbar from '$lib/Toolbar.svelte' with { wake: 'load' };
+  import Toolbar from '$lib/Toolbar.svelte' with {
+    wake: 'load'
+  };
 
   const stamp = region.snippet({
     render: (label) => `<span class="stamp">${label}</span>`,

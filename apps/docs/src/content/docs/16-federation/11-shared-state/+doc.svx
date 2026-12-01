@@ -14,7 +14,9 @@ Put the shared values in a small contracts package that every team depends on:
 ```ts title=packages/contracts/src/index.ts
 import { SharedState } from '@ogygia/federation/shared';
 
-export const cart = new SharedState('corp.cart', { items: [] as string[] });
+export const cart = new SharedState('corp.cart', {
+  items: [] as string[]
+});
 ```
 
 ```svelte title=src/lib/AddToCart.svelte
@@ -24,7 +26,9 @@ export const cart = new SharedState('corp.cart', { items: [] as string[] });
   let { sku }: { sku: string } = $props();
 </script>
 
-<button onclick={() => +++cart.current.items.push(sku)+++}>Add to cart</button>
+<button onclick={() => /*MK<*/ cart.current.items.push(sku)}
+  >Add to cart</button
+>
 ```
 
 ```svelte title=src/lib/CartCount.svelte
@@ -63,11 +67,17 @@ Any server can set the opening value by printing a JSON script tag with the name
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
-  const seed = $derived(JSON.stringify({ items: data.cartItems }).replaceAll('<', '\\u003c'));
+  const seed = $derived(
+    JSON.stringify({ items: data.cartItems }).replaceAll(
+      '<',
+      '\\u003c'
+    )
+  );
 </script>
 
 <svelte:head>
-  {@html `<script type="application/json" data-og-shared="corp.cart">${seed}</` + `script>`}
+  {@html `<script type="application/json" data-og-shared="corp.cart">${seed}</` +
+    `script>`}
 </svelte:head>
 ```
 
@@ -80,7 +90,9 @@ Code that isn't Svelte joins through `globalThis.ogygia.shared(name)`, which ret
 ```js title=static/legacy-cart.js
 const cart = globalThis.ogygia.shared('corp.cart');
 const stop = cart.subscribe((value) => {
-  document.querySelector('#legacy-count').textContent = String(value.items.length);
+  document.querySelector('#legacy-count').textContent = String(
+    value.items.length
+  );
 });
 cart.set({ items: [...cart.get().items, 'sku-9'] });
 ```

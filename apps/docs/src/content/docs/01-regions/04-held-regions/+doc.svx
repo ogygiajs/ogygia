@@ -46,8 +46,12 @@ In a `.ts` or `.js` module, an import takes exactly one marker: `region: 'raw'`,
 In the example, `results.ts` imports one component of each kind: an interactive card, a raw empty state that can be fetched later, and a plain banner that travels only when awaited.
 
 ```ts title=src/lib/results.ts
-import PackageCard from '$lib/PackageCard.svelte' with { wake: 'load' };
-import EmptyResult from '$lib/EmptyResult.svelte' with { region: 'raw' };
+import PackageCard from '$lib/PackageCard.svelte' with {
+  wake: 'load'
+};
+import EmptyResult from '$lib/EmptyResult.svelte' with {
+  region: 'raw'
+};
 import Banner from '$lib/Banner.svelte';
 ```
 
@@ -63,13 +67,19 @@ Two pieces of setup are needed: Kit's remote functions turned on in your Kit con
 import { query } from '$app/server';
 import { region } from 'ogygia';
 import * as v from 'valibot';
-import PackageCard from '$lib/PackageCard.svelte' with { wake: 'load' };
-import EmptyResult from '$lib/EmptyResult.svelte' with { region: 'raw' };
+import PackageCard from '$lib/PackageCard.svelte' with {
+  wake: 'load'
+};
+import EmptyResult from '$lib/EmptyResult.svelte' with {
+  region: 'raw'
+};
 import { findPackage } from '$lib/server/packages';
 
 export const search = query(v.string(), async (q) => {
   const hit = await findPackage(q);
-  return hit ? region(PackageCard, hit) : region(EmptyResult, { query: q });
+  return hit
+    ? region(PackageCard, hit)
+    : region(EmptyResult, { query: q });
 });
 ```
 
@@ -96,7 +106,9 @@ export const search = query(v.string(), async (q) => {
 
 ```svelte title=src/routes/search/+page.svelte
 <script>
-  import Search from '$lib/Search.svelte' with { +++wake: 'load'+++ };
+  import Search from '$lib/Search.svelte' with {
+    +++wake: 'load'+++
+  };
 </script>
 
 <Search />
@@ -166,8 +178,13 @@ The third argument is either this schedule function or `{ version }` ([ordering 
 import { region } from 'ogygia';
 import Block from '$lib/Block.svelte' with { region: 'raw' };
 
-export function block(data: { interactive: boolean; html: string }) {
-  return region(Block, data, (d) => ({ wake: d.interactive ? 'visible' : undefined }));
+export function block(data: {
+  interactive: boolean;
+  html: string;
+}) {
+  return region(Block, data, (d) => ({
+    wake: d.interactive ? 'visible' : undefined
+  }));
 }
 ```
 
@@ -180,7 +197,9 @@ A named import from a package takes the same mark and makes the same binding. A 
 To render a whole page-builder tree from a registry, see [Blocks](/docs/content/blocks), which builds on this.
 
 ```ts title=src/lib/registry.ts
-import Widget from '$lib/Widget.svelte' with { wake: 'visible' };
+import Widget from '$lib/Widget.svelte' with {
+  wake: 'visible'
+};
 import { Header } from '@acme/ui' with { wake: 'load' };
 
 export const registry = { widget: Widget, header: Header };
@@ -212,7 +231,9 @@ import { loadFeed } from '$lib/server/feed';
 
 export const feed = query(v.string(), async (user) => {
   const items = await loadFeed(user);
-  return items.map((item) => (item.sponsored ? region(Ad, item) : region(Card, item)));
+  return items.map((item) =>
+    item.sponsored ? region(Ad, item) : region(Card, item)
+  );
 });
 ```
 
@@ -233,7 +254,9 @@ import * as v from 'valibot';
 import Card from '$lib/Card.svelte' with { region: 'raw' };
 
 // the spread drops the region's `then`, so this returns an address, not baked HTML
-export const card = query(v.string(), async (id) => ({ ...region(Card, { id }) }));
+export const card = query(v.string(), async (id) => ({
+  ...region(Card, { id })
+}));
 ```
 
 ### Turn a shape back into markup
@@ -244,13 +267,17 @@ When the shape needs interpreting (a tree, a feed with headers, a layout), send 
 import { query } from '$app/server';
 import { region } from 'ogygia';
 import * as v from 'valibot';
-import FeedList from '$lib/FeedList.svelte' with { region: 'raw' };
+import FeedList from '$lib/FeedList.svelte' with {
+  region: 'raw'
+};
 import Card from '$lib/Card.svelte' with { wake: 'visible' };
 import { loadFeed } from '$lib/server/feed';
 
 export const feedTree = query(v.string(), async (user) => {
   const items = await loadFeed(user);
-  return region(FeedList, { items: items.map((item) => region(Card, item)) });
+  return region(FeedList, {
+    items: items.map((item) => region(Card, item))
+  });
 });
 ```
 
@@ -282,7 +309,10 @@ In this example, `Tabs` is an island that gets one region per tab from a remote 
 
 {#if list.current}
   {#each list.current as tab, i}
-    <button onpointerenter={() => +++preload(tab.body)+++} onclick={() => (active = i)}>
+    <button
+      onpointerenter={() => /*MK<*/ preload(tab.body)}
+      onclick={() => (active = i)}
+    >
       {tab.label}
     </button>
   {/each}
@@ -310,9 +340,12 @@ import Preview from '$lib/Preview.svelte';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ url }) => {
-  return document(region(Preview, { id: url.searchParams.get('id') ?? '' }), {
-    title: 'Preview'
-  });
+  return document(
+    region(Preview, { id: url.searchParams.get('id') ?? '' }),
+    {
+      title: 'Preview'
+    }
+  );
 };
 ```
 

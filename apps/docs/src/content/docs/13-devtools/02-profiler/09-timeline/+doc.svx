@@ -12,7 +12,11 @@ Every table in a report adds up the whole recording. The timeline does the oppos
 The most common fix it points to is a chain of waits that didn't need to be a chain:
 
 ```ts title=src/routes/product/[id]/+page.server.ts
-import { getProduct, getReviews, getStock } from '$lib/server/api';
+import {
+  getProduct,
+  getReviews,
+  getStock
+} from '$lib/server/api';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ params }) => {
@@ -22,11 +26,11 @@ export const load: PageServerLoad = async ({ params }) => {
   // const stock = await getStock(params.id);
 
   // fast: about the slowest one
-  const [product, reviews, stock] = +++await Promise.all([
+  const [product, reviews, stock] = +++ await Promise.all([
     getProduct(params.id),
     getReviews(params.id),
     getStock(params.id)
-  ])+++;
+  ]); +++
   return { product, reviews, stock };
 };
 ```

@@ -18,7 +18,9 @@ export const actions: Actions = {
   default: async ({ params, request }) => {
     await posts.save(params.id, await request.formData());
     // clears this app's stored page, then tells every peer
-    +++await postrender.invalidate(`/cms/posts/${params.id}`)+++;
+    +++ await postrender.invalidate(
+      `/cms/posts/${params.id}`
+    ); +++
   }
 };
 ```

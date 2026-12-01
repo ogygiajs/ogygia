@@ -18,14 +18,19 @@ This API is internal and can change in any release. [Core](/docs/core/overview) 
 `definePlugin` comes from `@ogygia/compiler/vite`, which `ogygia/vite` re-exports. The package's `./vite` export holds a factory that returns it, so the app calls the factory with its options:
 
 ```ts title=src/vite.ts
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import {
+  definePlugin,
+  type OgygiaPlugin
+} from '@ogygia/compiler/vite';
 
 export interface StampOptions {
   /** The header to set (default `x-stamp`). */
   header?: string;
 }
 
-export function stamp(options: StampOptions = {}): OgygiaPlugin<{ header: string }> {
+export function stamp(
+  options: StampOptions = {}
+): OgygiaPlugin<{ header: string }> {
   return definePlugin<{ header: string }>({
     name: 'ogygia-plugin-stamp',
     server: import.meta.resolve('./server.js'),
@@ -59,7 +64,10 @@ import type { Plugin } from 'vite';
 
 export function yaml(): Plugin[] {
   return [
-    definePlugin({ name: 'ogygia-plugin-yaml', server: import.meta.resolve('./server.js') }),
+    definePlugin({
+      name: 'ogygia-plugin-yaml',
+      server: import.meta.resolve('./server.js')
+    }),
     {
       name: 'ogygia-plugin-yaml:transform',
       transform(code, id) {
@@ -84,7 +92,11 @@ import { stamp } from 'ogygia-plugin-stamp/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), stamp({ header: 'x-built-by' }), sveltekit()]
+  plugins: [
+    ogygia(),
+    stamp({ header: 'x-built-by' }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -93,13 +105,22 @@ export default defineConfig({
 `needs` names the plugins yours only works beside. An app that lists yours without one of them fails the build with [`plugin_needs_plugin`](/e/plugin_needs_plugin), which shows the line to add: the `call` to list, and `from` where to import it. `postrender()` needs `dataShake()` this way.
 
 ```ts title=src/vite.ts
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import {
+  definePlugin,
+  type OgygiaPlugin
+} from '@ogygia/compiler/vite';
 
 export function stored(): OgygiaPlugin {
   return definePlugin({
     name: 'ogygia-plugin-stored',
     server: import.meta.resolve('./server.js'),
-    needs: [{ name: '@ogygia/data-shake', call: 'dataShake()', from: '@ogygia/data-shake/vite' }]
+    needs: [
+      {
+        name: '@ogygia/data-shake',
+        call: 'dataShake()',
+        from: '@ogygia/data-shake/vite'
+      }
+    ]
   });
 }
 ```

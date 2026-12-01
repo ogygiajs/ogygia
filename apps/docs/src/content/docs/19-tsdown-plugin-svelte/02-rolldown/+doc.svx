@@ -47,6 +47,12 @@ export default defineConfig({
   input: ['src/index.ts'],
   external: ['svelte', /\.svelte$/],
   plugins: [dts(), svelte({ +++out: 'build'+++ })],
-  output: { dir: 'build', format: 'esm', preserveModules: true, preserveModulesRoot: 'src', entryFileNames: '[name].js' }
+  output: {
+    dir: 'build',
+    format: 'esm',
+    preserveModules: true,
+    preserveModulesRoot: 'src',
+    entryFileNames: '[name].js'
+  }
 });
 ```

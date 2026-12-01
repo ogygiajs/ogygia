@@ -91,7 +91,10 @@ import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { auth } from '$lib/server/auth';
 
-export const handle = sequence(auth, ogygia.handle({ endpoint: '/_server/api/__ogygia__' }));
+export const handle = sequence(
+  auth,
+  ogygia.handle({ endpoint: '/_server/api/__ogygia__' })
+);
 ```
 
 ## Transport hook {#add-the-transport-hook}
@@ -140,7 +143,8 @@ import { isOgygiaPage } from 'ogygia';
 
 export function saveTheme(theme: string) {
   // Kit pages keep the theme in localStorage; ogygia pages send it to the server
-  if (+++!isOgygiaPage()+++) localStorage.setItem('theme', theme);
+  if (+++!isOgygiaPage()+++)
+    localStorage.setItem('theme', theme);
   else document.cookie = `theme=${theme}; path=/`;
 }
 ```

@@ -71,7 +71,9 @@ And these names stay on their barrel: a name the barrel defines itself, a name t
   // rewritten: Button goes to its own file
   import { Button } from '$lib/components';
   // kept as written: this import marks a region
-  import { Chart } from '$lib/components' with { wake: 'visible' };
+  import { Chart } from '$lib/components' with {
+    wake: 'visible'
+  };
   // kept as written: a namespace import
   import * as icons from '$lib/icons';
 </script>

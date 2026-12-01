@@ -48,13 +48,17 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [
     ogygia(),
-    +++image({
+    +++ image({
       presets: {
-        cover: { layout: 'fullWidth', aspect: '16/9', priority: true },
+        cover: {
+          layout: 'fullWidth',
+          aspect: '16/9',
+          priority: true
+        },
         thumb: { width: 400, aspect: '1/1' },
         avatar: { layout: 'fixed', width: 48, height: 48 }
       }
-    })+++,
+    }) +++,
     sveltekit()
   ]
 });
@@ -102,10 +106,16 @@ When a page renders, `<Img>` works out which files the layout needs (a width, a 
 
 ```html
 <!-- a page rendered on a live server -->
-<img src="/__ogygia__/i/Hq3…/Xk2jQ81mZaPq0Lw7-1280x720/_app/immutable/assets/hero.Bx1.jpg.webp" … />
+<img
+  src="/__ogygia__/i/Hq3…/Xk2jQ81mZaPq0Lw7-1280x720/_app/immutable/assets/hero.Bx1.jpg.webp"
+  …
+/>
 
 <!-- a prerendered page -->
-<img src="/_app/immutable/og/Xk2jQ81mZaPq0Lw7-1280x720.webp" … />
+<img
+  src="/_app/immutable/og/Xk2jQ81mZaPq0Lw7-1280x720.webp"
+  …
+/>
 ```
 
 Every file name starts with the source's id. A changed image gets a new id, so new URLs, and every file can be cached forever. [Image files](/docs/image/files) has the details: signing, the file store, the build's files, cache headers and limits.

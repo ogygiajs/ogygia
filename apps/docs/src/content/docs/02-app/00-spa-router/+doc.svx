@@ -47,7 +47,12 @@ import { ogygia } from 'ogygia/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia({ router: { +++viewTransitions: false+++ } }), sveltekit()]
+  plugins: [
+    ogygia({
+      router: { +++viewTransitions: false+++ }
+    }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -113,7 +118,8 @@ In the example, the sidebar's links prefetch as they scroll into view, and the l
 <nav data-sveltekit-preload-data="viewport">
   <a href="/docs/start/install">Install</a>
   <a href="/docs/regions/overview">Regions</a>
-  <a href="/logout" data-sveltekit-preload-data="off">Log out</a>
+  <a href="/logout" data-sveltekit-preload-data="off">Log out</a
+  >
 </nav>
 
 {@render children()}
@@ -155,7 +161,10 @@ In the example, a search island sends the visitor to the results page, replacing
 
 <input
   bind:value={q}
-  oninput={() => goto(`/search?q=${encodeURIComponent(q)}`, { +++replaceState: true+++ })}
+  oninput={() =>
+    goto(`/search?q=${encodeURIComponent(q)}`, {
+      +++replaceState: true+++
+    })}
 />
 ```
 
@@ -194,7 +203,10 @@ import { ogygia } from 'ogygia/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia({ router: { +++serverDelta: true+++ } }), sveltekit()]
+  plugins: [
+    ogygia({ router: { +++serverDelta: true+++ } }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -226,7 +238,8 @@ In the example, a server load skips a "last seen" write when the fetch may not b
 import { markSeen } from '$lib/server/stats';
 
 export async function load({ params, request }) {
-  if (+++!request.headers.has('x-ogygia-purpose')+++) await markSeen(params.slug);
+  if (+++!request.headers.has('x-ogygia-purpose')+++)
+    await markSeen(params.slug);
   return { slug: params.slug };
 }
 ```
@@ -243,7 +256,9 @@ The attribute also tells ogygia that the live DOM owns the subtree. [DOM ownersh
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import SideNav from '$lib/SideNav.svelte' with { wake: 'load' };
+  import SideNav from '$lib/SideNav.svelte' with {
+    wake: 'load'
+  };
   let { children } = $props();
 </script>
 
@@ -320,8 +335,12 @@ export const prerender = true;
 ```svelte title=src/routes/+page.svelte
 <script>
   import Hero from '$lib/Hero.svelte';
-  import Recommendations from '$lib/Recommendations.svelte' with { render: 'deferred' };
-  import Greeting from '$lib/Greeting.svelte' with { render: 'deferred' };
+  import Recommendations from '$lib/Recommendations.svelte' with {
+    render: 'deferred'
+  };
+  import Greeting from '$lib/Greeting.svelte' with {
+    render: 'deferred'
+  };
 </script>
 
 <Hero />

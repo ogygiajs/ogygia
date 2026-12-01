@@ -35,12 +35,18 @@ A sitemap and a feed need absolute URLs, and a prerendered file has no real requ
 ```ts title=src/lib/docs.server.ts
 import { content, site } from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 export const docs = site({
   outline: guides,
   base: '/docs',
-  data: { title: 'Example', description: 'Docs for Example.', origin: 'https://example.com' }
+  data: {
+    title: 'Example',
+    description: 'Docs for Example.',
+    origin: 'https://example.com'
+  }
 });
 ```
 

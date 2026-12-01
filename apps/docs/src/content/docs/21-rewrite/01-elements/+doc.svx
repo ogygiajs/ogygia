@@ -22,7 +22,10 @@ export const components = rewrite({
       elements.map((el) => el.html),
       { signal: ctx.signal }
     );
-    return rendered.map((r) => ({ html: r.html, sheets: r.sheets }));
+    return rendered.map((r) => ({
+      html: r.html,
+      sheets: r.sheets
+    }));
   }
 });
 ```
@@ -32,7 +35,10 @@ import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { components } from '$lib/server/components';
 
-export const handle = sequence(+++components+++, ogygia.handle());
+export const handle = sequence(
+  +++components+++,
+  ogygia.handle()
+);
 ```
 
 ## Matching
@@ -53,7 +59,8 @@ const KNOWN = new Set(['my-card', 'my-nav', 'my-button']);
 
 export const components = rewrite({
   +++match: (name) => KNOWN.has(name)+++,
-  render: (elements) => elements.map((el) => renderElement(el.html))
+  render: (elements) =>
+    elements.map((el) => renderElement(el.html))
 });
 ```
 
@@ -78,7 +85,8 @@ export const components = rewrite({
   render: (elements) =>
     elements.map((el) => {
       let hit = cache.get(el.html);
-      if (hit === undefined) cache.set(el.html, (hit = renderElement(el.html)));
+      if (hit === undefined)
+        cache.set(el.html, (hit = renderElement(el.html)));
       return hit;
     })
 });
@@ -97,7 +105,11 @@ A restored element that names a key no sheet carries paints without it, and the 
 
 ```ts title=src/lib/server/components.ts
 import { rewrite } from '@ogygia/rewrite';
-import { renderElement, shadowCss, pageCss } from '$lib/server/renderer';
+import {
+  renderElement,
+  shadowCss,
+  pageCss
+} from '$lib/server/renderer';
 
 export const components = rewrite({
   match: 'my-',
@@ -106,7 +118,11 @@ export const components = rewrite({
       html: renderElement(el.html),
       sheets: [
         { key: 'my.page', css: pageCss, scope: 'page' },
-        +++{ key: `${el.name}.shadow`, css: shadowCss(el.name), scope: 'shadow' }+++
+        +++ {
+          key: `${el.name}.shadow`,
+          css: shadowCss(el.name),
+          scope: 'shadow'
+        } +++
       ]
     }))
 });

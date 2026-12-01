@@ -18,8 +18,9 @@ export const router = routes({
   '/posts/[slug]': page(Post, {
     load: async (c) => {
       const post = await posts.get(c.params.slug);
-      if (!post) +++error(404, 'No such post')+++;
-      if (post.movedTo) +++redirect(308, `/posts/${post.movedTo}`)+++;
+      if (!post) +++error(404, 'No such post');+++
+      if (post.movedTo)
+        +++redirect(308, `/posts/${post.movedTo}`);+++
       return { post };
     }
   })
@@ -47,10 +48,18 @@ import RootError from '$lib/views/RootError.svelte';
 import Post from '$lib/views/Post.svelte';
 import { posts } from '$lib/server/posts';
 
-const app = layout('app', Shell, { +++error: ShellError+++ });
+const app = layout('app', Shell, {
+  +++error: ShellError+++
+});
 
 export const router = routes(
-  app({ '/posts/[slug]': page(Post, { load: async (c) => ({ post: await posts.get(c.params.slug) }) }) }),
+  app({
+    '/posts/[slug]': page(Post, {
+      load: async (c) => ({
+        post: await posts.get(c.params.slug)
+      })
+    })
+  }),
   { +++error: RootError+++ }
 );
 ```
@@ -117,11 +126,14 @@ When your code catches errors around a call that may throw one of these, rethrow
 import { isHttpError, isRedirect } from '@ogygia/router';
 import { isRedirect as isKitRedirect } from '@sveltejs/kit';
 
-export async function orNull<T>(work: () => Promise<T>): Promise<T | null> {
+export async function orNull<T>(
+  work: () => Promise<T>
+): Promise<T | null> {
   try {
     return await work();
   } catch (e) {
-    if (isRedirect(e) || isHttpError(e) || isKitRedirect(e)) throw e;
+    if (isRedirect(e) || isHttpError(e) || isKitRedirect(e))
+      throw e;
     return null;
   }
 }
@@ -153,7 +165,11 @@ export const router = routes(
   { '/': page(Home) },
   {
     base: '/shop',
-    +++miss: (c) => redirect(307, c.url.pathname.replace('/shop', '/store'))+++
+    +++ miss: (c) =>
+      redirect(
+        307,
+        c.url.pathname.replace('/shop', '/store')
+      ) +++
   }
 );
 ```

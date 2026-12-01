@@ -43,7 +43,9 @@ That's all `DocsShell` needs: its search box loads `{base}/search.json` the firs
 
 ```svelte title=src/lib/Header.svelte
 <script lang="ts">
-  import { Search } from '@ogygia/content' with { wake: 'idle' };
+  import { Search } from '@ogygia/content' with {
+    wake: 'idle'
+  };
 </script>
 
 <header>
@@ -62,7 +64,9 @@ The `search` remote from [`remotes()`](/docs/content/sites/remotes) runs `docs.s
 import { remotes } from '@ogygia/content/server';
 import { docs } from './docs.server';
 
-export const { meta, page, search } = remotes(docs, { base: '/docs' });
+export const { meta, page, search } = remotes(docs, {
+  base: '/docs'
+});
 ```
 
 ```svelte title=src/lib/ServerSearch.svelte
@@ -77,8 +81,12 @@ export const { meta, page, search } = remotes(docs, { base: '/docs' });
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
   import DocsShell from '@ogygia/content/docs-shell';
-  import { ThemeToggle } from '@ogygia/content' with { wake: 'load' };
-  import ServerSearch from '$lib/ServerSearch.svelte' with { wake: 'idle' };
+  import { ThemeToggle } from '@ogygia/content' with {
+    wake: 'load'
+  };
+  import ServerSearch from '$lib/ServerSearch.svelte' with {
+    wake: 'idle'
+  };
   import '@ogygia/content/theme.css';
   import '@ogygia/content/shell.css';
   import { meta } from '$lib/docs.remote';
@@ -89,7 +97,9 @@ export const { meta, page, search } = remotes(docs, { base: '/docs' });
 
 <DocsShell meta={shell} base="/docs" title="Example">
   {#snippet tools()}
-    <div class="og-cheader-tools"><ServerSearch /><ThemeToggle /></div>
+    <div class="og-cheader-tools">
+      <ServerSearch /><ThemeToggle />
+    </div>
   {/snippet}
   {@render children()}
 </DocsShell>
@@ -110,7 +120,10 @@ export const prerender = false;
 
 export const load = async ({ url }) => {
   const q = (url.searchParams.get('q') ?? '').trim();
-  return { q, hits: q ? await docs.search(q, { base: '/docs' }) : [] };
+  return {
+    q,
+    hits: q ? await docs.search(q, { base: '/docs' }) : []
+  };
 };
 ```
 
@@ -121,7 +134,11 @@ export const load = async ({ url }) => {
   let { data } = $props();
 </script>
 
-<SearchPage q={data.q} hits={data.hits} title="Search the docs" />
+<SearchPage
+  q={data.q}
+  hits={data.hits}
+  title="Search the docs"
+/>
 ```
 
 On a site with no server at all, prerender the page without a load (`<SearchPage />` on its own). It's then only a form: it gives the trigger somewhere to go, and with JavaScript the palette takes over. The [Playground ↗](/playground) does this.
@@ -165,7 +182,10 @@ Every query settles. A failed download, a crashed worker or `destroy()` rejects 
 ```svelte title=src/lib/FindAsYouType.svelte
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { SearchClient, type SearchHit } from '@ogygia/content';
+  import {
+    SearchClient,
+    type SearchHit
+  } from '@ogygia/content';
 
   let client: SearchClient | undefined;
   let hits = $state<SearchHit[]>([]);
@@ -189,7 +209,10 @@ Every query settles. A failed download, a crashed worker or `destroy()` rejects 
   }
 </script>
 
-<input type="search" oninput={(e) => run(e.currentTarget.value)} />
+<input
+  type="search"
+  oninput={(e) => run(e.currentTarget.value)}
+/>
 {#each hits as hit (hit.href)}
   <a href={hit.href}>{hit.title}: {@html hit.excerpt}</a>
 {/each}
@@ -204,9 +227,16 @@ The worker behind the search box always uses Orama over `search.json`. With anot
 `createSearch(outline, engine)`, `buildDocs(outline)`, `splitSections`, `stripProse` and `oramaEngine()` are exported too, for building an index outside a site.
 
 ```ts title=src/lib/docs.server.ts
-import { content, site, type SearchEngine, type SearchHit } from '@ogygia/content';
+import {
+  content,
+  site,
+  type SearchEngine,
+  type SearchHit
+} from '@ogygia/content';
 
-const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+const guides = content({
+  loader: import.meta.og.loader.folder('../content/docs')
+});
 
 const naive: SearchEngine = {
   async build(sections) {
@@ -230,7 +260,10 @@ const naive: SearchEngine = {
   }
 };
 
-export const docs = site({ outline: guides, search: { engine: naive } });
+export const docs = site({
+  outline: guides,
+  search: { engine: naive }
+});
 ```
 
 ## Error handling {#errors}

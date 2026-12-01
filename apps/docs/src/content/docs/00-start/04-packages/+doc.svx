@@ -91,7 +91,13 @@ import { dataShake } from '@ogygia/data-shake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), flags(), dataShake(), postrender({ ttl: 600 }), sveltekit()]
+  plugins: [
+    ogygia(),
+    flags(),
+    dataShake(),
+    postrender({ ttl: 600 }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -115,7 +121,11 @@ import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => ({
-  plugins: [ogygia(), ...(mode !== 'production' ? [devtools()] : []), sveltekit()]
+  plugins: [
+    ogygia(),
+    ...(mode !== 'production' ? [devtools()] : []),
+    sveltekit()
+  ]
 }));
 ```
 
@@ -134,5 +144,10 @@ import { postrender } from '@ogygia/postrender';
 import { components } from '$lib/server/components';
 import { router } from '$lib/router';
 
-export const handle = sequence(postrender.handle(), components, ogygia.handle(), router.handle);
+export const handle = sequence(
+  postrender.handle(),
+  components,
+  ogygia.handle(),
+  router.handle
+);
 ```

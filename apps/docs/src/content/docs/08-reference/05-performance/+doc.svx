@@ -73,8 +73,14 @@ import { test, expect } from './fixtures';
 
 test('home stays fast', async ({ page, ogygia }) => {
   await page.goto('/');
-  expect(await ogygia.page()).toMeetBudget({ lcp: 2500, islandWakeMs: 300 });
-  expect(await ogygia.profile('/')).toMeetBudget({ renderMs: 50, jsBytes: 60_000 });
+  expect(await ogygia.page()).toMeetBudget({
+    lcp: 2500,
+    islandWakeMs: 300
+  });
+  expect(await ogygia.profile('/')).toMeetBudget({
+    renderMs: 50,
+    jsBytes: 60_000
+  });
 });
 ```
 

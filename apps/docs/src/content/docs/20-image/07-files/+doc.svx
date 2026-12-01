@@ -83,7 +83,12 @@ Each name is the recipe alone: the source's content hash, the size, and any crop
 ```html
 <img
   src="/_app/immutable/og/Xk2jQ81mZaPq0Lw7-1280x720.webp"
-  srcset="/_app/immutable/og/Xk2jQ81mZaPq0Lw7-640x360.webp 640w, …" … />
+  srcset="
+    /_app/immutable/og/Xk2jQ81mZaPq0Lw7-640x360.webp 640w,
+    …
+  "
+  …
+/>
 ```
 
 ### Image URLs on a prerendered page {#mark}
@@ -106,8 +111,12 @@ Pass a preset name, or a list of them, to the macro. The build writes those file
 - **On an edge runtime**, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production, though dev still refuses them ([Why dev refuses more than production](/docs/image/deploy#dev)).
 
 ```ts title=src/lib/images.ts
-export const hero = import.meta.og.image('./images/hero.jpg', { +++warm: 'cover'+++ });
-export const team = import.meta.og.image('./images/team.jpg', { +++warm: ['cover', 'thumb']+++ });
+export const hero = import.meta.og.image('./images/hero.jpg', {
+  +++warm: 'cover'+++
+});
+export const team = import.meta.og.image('./images/team.jpg', {
+  +++warm: ['cover', 'thumb']+++
+});
 ```
 
 ## Cache headers {#headers}
@@ -138,7 +147,12 @@ With `adapter-static`, give the host the rule yourself. On Cloudflare Pages and 
   "headers": [
     {
       "source": "/_app/immutable/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, immutable, max-age=31536000" }]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, immutable, max-age=31536000"
+        }
+      ]
     }
   ]
 }

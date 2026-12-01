@@ -17,7 +17,10 @@ export const { cms } = federate({
   name: 'shell',
   +++key: env.SHELL_SIGNING_KEY+++, // private: signs what this app sends
   peers: {
-    cms: { origin: 'https://cms.internal', +++key: env.CMS_PUBLIC_KEY+++ } // public: checks what cms sends
+    cms: {
+      origin: 'https://cms.internal',
+      +++key: env.CMS_PUBLIC_KEY+++
+    } // public: checks what cms sends
   }
 });
 ```
@@ -67,8 +70,16 @@ import { cmsRouter } from '$lib/server/router';
 federate({
   name: 'cms',
   key: env.CMS_SIGNING_KEY,
-  +++audience: ['cms.example.com', 'cms.internal:8080']+++,
-  peers: { shell: { origin: 'https://www.example.com', key: env.SHELL_PUBLIC_KEY } },
+  +++ audience: [
+    'cms.example.com',
+    'cms.internal:8080'
+  ] +++,
+  peers: {
+    shell: {
+      origin: 'https://www.example.com',
+      key: env.SHELL_PUBLIC_KEY
+    }
+  },
   expose: cmsRouter,
   base: '/cms'
 });
@@ -101,14 +112,20 @@ import { env } from '$env/dynamic/private';
 import { cmsRouter } from '$lib/server/router';
 
 // new first, old kept; a variable that isn't set is left out
-const shellKeys = [env.SHELL_2026Q4_PUBLIC_KEY, env.SHELL_PUBLIC_KEY].filter((k) => k !== undefined);
+const shellKeys = [
+  env.SHELL_2026Q4_PUBLIC_KEY,
+  env.SHELL_PUBLIC_KEY
+].filter((k) => k !== undefined);
 
 federate({
   name: 'cms',
   key: env.CMS_SIGNING_KEY,
   audience: 'cms.internal',
   peers: {
-    shell: { origin: 'https://www.example.com', +++key: shellKeys+++ }
+    shell: {
+      origin: 'https://www.example.com',
+      +++key: shellKeys+++
+    }
   },
   expose: cmsRouter,
   base: '/cms'

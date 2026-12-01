@@ -18,9 +18,14 @@ import { posts } from '$lib/server/posts';
 
 export const cmsRouter = routes(
   {
-    '/': page(Home, { load: async () => ({ posts: await posts.list() }) }),
+    '/': page(Home, {
+      load: async () => ({ posts: await posts.list() })
+    }),
     '/posts/[id]': page(Post, {
-      load: async (c) => ({ post: await posts.get(c.params.id), viewer: +++user(c)+++ ?? null })
+      load: async (c) => ({
+        post: await posts.get(c.params.id),
+        viewer: +++user(c)+++ ?? null
+      })
     })
   },
   { +++base: '/cms'+++ }
@@ -36,7 +41,12 @@ export const { shell } = federate({
   name: 'cms',
   key: env.CMS_SIGNING_KEY,
   audience: 'cms.internal',
-  peers: { shell: { origin: 'https://www.example.com', key: env.SHELL_PUBLIC_KEY } },
+  peers: {
+    shell: {
+      origin: 'https://www.example.com',
+      key: env.SHELL_PUBLIC_KEY
+    }
+  },
   +++expose: cmsRouter+++,
   base: '/cms'
 });
@@ -59,7 +69,8 @@ import * as ogygia from 'ogygia/server';
 import { cmsRouter } from '$lib/server/router';
 import '$lib/server/peers';
 
-const cms: Handle = ({ event, resolve }) => cmsRouter.handle({ event, resolve });
+const cms: Handle = ({ event, resolve }) =>
+  cmsRouter.handle({ event, resolve });
 
 export const handle = sequence(ogygia.handle(), cms);
 ```

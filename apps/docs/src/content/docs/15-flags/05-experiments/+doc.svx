@@ -46,7 +46,10 @@ import { hero } from '$lib/flags';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => ({
-  headline: hero.pick(event, { control: 'Everything you need', bold: 'Everything. Today.' }),
+  headline: hero.pick(event, {
+    control: 'Everything you need',
+    bold: 'Everything. Today.'
+  }),
   stamp: hero.stamp(event)
 });
 ```
@@ -63,8 +66,16 @@ Flags that share a `layer` string form a group. For each visitor, the layer make
 ```ts title=src/lib/flags.ts
 import { flag } from '@ogygia/flags';
 
-export const heroRedesign = flag('hero-redesign', { control: 50, bold: 50 }, { +++layer: 'hero'+++ });
-export const heroVideo = flag('hero-video', { control: 50, video: 50 }, { layer: 'hero' });
+export const heroRedesign = flag(
+  'hero-redesign',
+  { control: 50, bold: 50 },
+  { +++layer: 'hero'+++ }
+);
+export const heroVideo = flag(
+  'hero-video',
+  { control: 50, video: 50 },
+  { layer: 'hero' }
+);
 ```
 
 Mind the arithmetic. A member only experiments inside its own lane, so its real reach is its split divided by the number of members: a 50% variant in a two-member layer reaches 25% of all traffic, and adding a third member shrinks each lane to a third. Adding or removing a member reassigns lanes, so do it between experiments, not during one.

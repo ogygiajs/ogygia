@@ -21,7 +21,8 @@ import { renderElement } from '$lib/server/renderer';
 
 const components = +++rewrite+++({
   match: 'my-',
-  render: (elements) => elements.map((el) => renderElement(el.html))
+  render: (elements) =>
+    elements.map((el) => renderElement(el.html))
 });
 
 export const handle = sequence(components, ogygia.handle());
@@ -67,7 +68,11 @@ import * as ogygia from 'ogygia/server';
 import { postrender } from '@ogygia/postrender';
 import { components } from '$lib/server/components';
 
-export const handle = sequence(postrender.handle(), +++components+++, ogygia.handle());
+export const handle = sequence(
+  postrender.handle(),
+  +++components+++,
+  ogygia.handle()
+);
 ```
 
 ## How it works {#how}

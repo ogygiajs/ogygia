@@ -13,7 +13,9 @@ A **lake** takes a subtree back out. You mark its import with `wake: 'none'` ins
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Dashboard from '$lib/Dashboard.svelte' with { wake: 'load' };
+  import Dashboard from '$lib/Dashboard.svelte' with {
+    wake: 'load'
+  };
   let { data } = $props();
 </script>
 
@@ -23,7 +25,9 @@ A **lake** takes a subtree back out. You mark its import with `wake: 'none'` ins
 ```svelte title=src/lib/Dashboard.svelte
 <script>
   import Filters from '$lib/Filters.svelte';
-  import Report from '$lib/Report.svelte' with { +++wake: 'none'+++ };
+  import Report from '$lib/Report.svelte' with {
+    +++wake: 'none'+++
+  };
   let { rows } = $props();
 </script>
 
@@ -68,7 +72,9 @@ In the example, `Article` is an island, so `Reactions` hydrates with it. `Prose`
 
 ```svelte title=src/lib/Prose.svelte
 <script>
-  import CopyButton from '$lib/CopyButton.svelte' with { wake: 'visible' };
+  import CopyButton from '$lib/CopyButton.svelte' with {
+    wake: 'visible'
+  };
   let { html } = $props();
 </script>
 
@@ -105,7 +111,11 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
-    ogygia({ presets: { ticker: { render: 'live', wake: 'idle', maxAge: '10m' } } }),
+    ogygia({
+      presets: {
+        ticker: { render: 'live', wake: 'idle', maxAge: '10m' }
+      }
+    }),
     sveltekit()
   ]
 });
@@ -113,7 +123,9 @@ export default defineConfig({
 
 ```svelte title=src/lib/Sidebar.svelte
 <script>
-  import Prices from '$lib/Prices.svelte' with { preset: 'ticker' };
+  import Prices from '$lib/Prices.svelte' with {
+    preset: 'ticker'
+  };
   let open = $state(true);
 </script>
 
@@ -123,7 +135,9 @@ export default defineConfig({
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Sidebar from '$lib/Sidebar.svelte' with { wake: 'load' };
+  import Sidebar from '$lib/Sidebar.svelte' with {
+    wake: 'load'
+  };
 </script>
 
 <Sidebar />
@@ -152,15 +166,20 @@ That gives a site header its usual shape: static markup for the menu, holes for 
 
 ```svelte title=src/lib/Header.svelte
 <script>
-  import Search from '$lib/Search.svelte' with { wake: 'interaction' };
-  import Account from '$lib/Account.svelte' with { render: 'deferred' };
+  import Search from '$lib/Search.svelte' with {
+    wake: 'interaction'
+  };
+  import Account from '$lib/Account.svelte' with {
+    render: 'deferred'
+  };
 </script>
 
 <header>
   <a href="/">Home</a>
   <Search />
   <Account>
-    {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+    {#snippet ogygiaFallback()}<a href="/login">Sign in</a
+      >{/snippet}
   </Account>
 </header>
 ```

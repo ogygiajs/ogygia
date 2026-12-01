@@ -37,22 +37,37 @@ export class Filters {
   segment = $state<string | null>(null);
 
   static wire = import.meta.og.wire({
-    encode: (f: Filters) => ({ range: f.range, segment: f.segment }),
-    decode: (d: { range: string; segment: string | null }) => Object.assign(new Filters(), d)
+    encode: (f: Filters) => ({
+      range: f.range,
+      segment: f.segment
+    }),
+    decode: (d: { range: string; segment: string | null }) =>
+      Object.assign(new Filters(), d)
   });
 }
 
-export const [getFilters, setFilters] = createContext<Filters>('dashboard-filters');
+export const [getFilters, setFilters] = createContext<Filters>(
+  'dashboard-filters'
+);
 ```
 
 Set it once in the page, above the tiles. The page's script runs only on the server, so it creates one instance per request, and nothing is shared between visitors.
 
 ```svelte title=src/routes/dashboard/+page.svelte
 <script>
-  import RangePicker from '$lib/dashboard/RangePicker.svelte' with { wake: 'load' };
-  import Revenue from '$lib/dashboard/Revenue.svelte' with { wake: 'load' };
-  import TopProducts from '$lib/dashboard/TopProducts.svelte' with { wake: 'visible' };
-  import { Filters, +++setFilters+++ } from '$lib/dashboard/filters.svelte';
+  import RangePicker from '$lib/dashboard/RangePicker.svelte' with {
+    wake: 'load'
+  };
+  import Revenue from '$lib/dashboard/Revenue.svelte' with {
+    wake: 'load'
+  };
+  import TopProducts from '$lib/dashboard/TopProducts.svelte' with {
+    wake: 'visible'
+  };
+  import {
+    Filters,
+    +++setFilters+++
+  } from '$lib/dashboard/filters.svelte';
 
   setFilters(new Filters());
 </script>
@@ -88,10 +103,15 @@ import { query } from '$app/server';
 import * as v from 'valibot';
 import { revenueFor, topProducts } from '$lib/server/metrics';
 
-export const getStats = query(v.string(), (range) => revenueFor(range));
+export const getStats = query(v.string(), (range) =>
+  revenueFor(range)
+);
 
 export const getTopProducts = query(
-  v.object({ range: v.string(), segment: v.nullable(v.string()) }),
+  v.object({
+    range: v.string(),
+    segment: v.nullable(v.string())
+  }),
   ({ range, segment }) => topProducts(range, segment)
 );
 ```
@@ -132,7 +152,12 @@ A click on a chart bar sets `filters.segment`, and `TopProducts` passes `filters
   import { getFilters } from './filters.svelte';
 
   const filters = getFilters();
-  const top = $derived(getTopProducts({ range: filters.range, segment: filters.segment }));
+  const top = $derived(
+    getTopProducts({
+      range: filters.range,
+      segment: filters.segment
+    })
+  );
 </script>
 
 <ul class:stale={top.loading}>
@@ -153,8 +178,12 @@ Render it inside a tile, such as `Revenue`, so it runs in that island and can re
 
 {#each buckets as bucket, i}
   <rect
-    x={i * 24} y={100 - bucket.value} width="20" height={bucket.value}
-    onclick={() => (+++filters.segment = bucket.name+++)}
+    x={i * 24}
+    y={100 - bucket.value}
+    width="20"
+    height={bucket.value}
+    onclick={() =>
+      +++(filters.segment = bucket.name+++)}
   />
 {/each}
 ```
@@ -169,8 +198,13 @@ A server island renders on its own endpoint, so it doesn't see the page's contex
 
 ```svelte title=src/routes/dashboard/+page.svelte
 <script>
-  import RecentOrders from '$lib/dashboard/RecentOrders.svelte' with { render: 'deferred' };
-  import AuditLog from '$lib/dashboard/AuditLog.svelte' with { render: 'deferred', +++fetch: 'visible'+++ };
+  import RecentOrders from '$lib/dashboard/RecentOrders.svelte' with {
+    render: 'deferred'
+  };
+  import AuditLog from '$lib/dashboard/AuditLog.svelte' with {
+    render: 'deferred',
+    +++fetch: 'visible'+++
+  };
 </script>
 
 <RecentOrders />
@@ -196,9 +230,13 @@ import * as v from 'valibot';
 import LiveStat from './LiveStat.svelte' with { region: 'raw' };
 import { watchActiveUsers } from '$lib/server/metrics';
 
-export const activeUsers = query.live(v.string(), async function* (range) {
-  for await (const n of watchActiveUsers(range)) yield region(LiveStat, { n });
-});
+export const activeUsers = query.live(
+  v.string(),
+  async function* (range) {
+    for await (const n of watchActiveUsers(range))
+      yield region(LiveStat, { n });
+  }
+);
 ```
 
 ```svelte title=src/lib/dashboard/ActiveUsers.svelte

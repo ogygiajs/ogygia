@@ -20,12 +20,25 @@ federate({
   name: 'dash',
   key: env.DASH_SIGNING_KEY,
   audience: 'dash.internal',
-  peers: { shell: { origin: 'https://www.example.com', key: env.SHELL_PUBLIC_KEY } },
+  peers: {
+    shell: {
+      origin: 'https://www.example.com',
+      key: env.SHELL_PUBLIC_KEY
+    }
+  },
   widgets: {
     // a bare function: served, and listed in the catalog without props
-    clock: (props) => region(Clock, { zone: props.zone ?? 'UTC' }),
+    clock: (props) =>
+      region(Clock, { zone: props.zone ?? 'UTC' }),
     // { props, make }: the same, with its prop names in the catalog
-    +++kpis: { props: ['org'], make: (props, { user }) => region(Kpis, { org: props.org ?? 'acme', viewer: user ?? null }) }+++
+    +++ kpis: {
+      props: ['org'],
+      make: (props, { user }) =>
+        region(Kpis, {
+          org: props.org ?? 'acme',
+          viewer: user ?? null
+        })
+    } +++
   }
 });
 ```
@@ -54,7 +67,13 @@ A widget's name is the last segment of its URL, so it can't hold a `/`. Two name
 `/og/fragment/__catalog` lists your widgets and their props, sorted. It's unsigned on purpose: it's a list of names, not data, and a CI job can read it without a key.
 
 ```json
-{ "names": ["clock", "kpis"], "widgets": { "clock": { "props": [] }, "kpis": { "props": ["org"] } } }
+{
+  "names": ["clock", "kpis"],
+  "widgets": {
+    "clock": { "props": [] },
+    "kpis": { "props": ["org"] }
+  }
+}
 ```
 
 ## Typed stubs
@@ -64,10 +83,16 @@ A widget's name is the last segment of its URL, so it can't hold a `/`. Two name
 ```ts title=src/lib/server/dash.ts
 import type { RemoteDials } from '@ogygia/federation';
 import { dash } from '$lib/server/peers';
-import type { WidgetName, WidgetProps } from '$lib/dash-widgets';
+import type {
+  WidgetName,
+  WidgetProps
+} from '$lib/dash-widgets';
 
-export const dashWidget = <N extends WidgetName>(name: N, props: WidgetProps[N], dials?: RemoteDials) =>
-  dash.widget(name, props, dials);
+export const dashWidget = <N extends WidgetName>(
+  name: N,
+  props: WidgetProps[N],
+  dials?: RemoteDials
+) => dash.widget(name, props, dials);
 ```
 
 ## Drift checks

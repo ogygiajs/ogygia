@@ -24,9 +24,17 @@ An `og-h` element without `og-shadow` is left exactly as Svelte wrote it. Every 
 In the example, a `my-button` comes back with its children inside a `<slot>`, its root's sheet named, and one added attribute kept.
 
 ```html title="what render returns"
-<my-button og-h="0" og-shadow="my-button.shadow" og-keep="icon-name" icon-name="star" class="sc-my-button-h">
+<my-button
+  og-h="0"
+  og-shadow="my-button.shadow"
+  og-keep="icon-name"
+  icon-name="star"
+  class="sc-my-button-h"
+>
   <span class="btn sc-my-button">
-    <slot class="sc-my-button sc-my-button-s"><!--og-c 0.0 t-->Sign in</slot>
+    <slot class="sc-my-button sc-my-button-s"
+      ><!--og-c 0.0 t-->Sign in</slot
+    >
   </span>
 </my-button>
 ```

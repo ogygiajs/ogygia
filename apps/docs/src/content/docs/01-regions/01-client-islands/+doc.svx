@@ -11,7 +11,9 @@ On a `csr = false` page nothing runs in the browser unless you mark it. That's w
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Counter from '$lib/Counter.svelte' with { +++wake: 'load'+++ };
+  import Counter from '$lib/Counter.svelte' with {
+    +++wake: 'load'+++
+  };
 </script>
 
 <h1>Static heading</h1>
@@ -58,8 +60,12 @@ In the example, the menu wakes at once, the comments when they scroll into view,
 ```svelte title=src/routes/+page.svelte
 <script>
   import Menu from '$lib/Menu.svelte' with { wake: 'load' };
-  import Comments from '$lib/Comments.svelte' with { wake: 'visible' };
-  import Search from '$lib/Search.svelte' with { wake: 'interaction' };
+  import Comments from '$lib/Comments.svelte' with {
+    wake: 'visible'
+  };
+  import Search from '$lib/Search.svelte' with {
+    wake: 'interaction'
+  };
 </script>
 
 <Menu />
@@ -95,7 +101,9 @@ In the example, the layout passes the cart's size to a badge island, which copie
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import CartBadge from '$lib/CartBadge.svelte' with { wake: 'load' };
+  import CartBadge from '$lib/CartBadge.svelte' with {
+    wake: 'load'
+  };
   let { data, children } = $props();
 </script>
 
@@ -119,8 +127,12 @@ The demo below is that page. Four panels come from a list, and each picks its co
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Chart from '$lib/Chart.svelte' with { wake: 'visible' };
-  import Table from '$lib/Table.svelte' with { wake: 'visible' };
+  import Chart from '$lib/Chart.svelte' with {
+    wake: 'visible'
+  };
+  import Table from '$lib/Table.svelte' with {
+    wake: 'visible'
+  };
 
   let { data } = $props();
   const views = { chart: Chart, table: Table };
@@ -149,8 +161,12 @@ In the example, the layout wakes `Header`, `Footer` and `Ticker` at load, a seco
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import { Header, Footer, Ticker } from '@acme/ui' with { wake: 'load' };
-  import { Ticker as SlowTicker } from '@acme/ui' with { wake: 'idle' };
+  import { Header, Footer, Ticker } from '@acme/ui' with {
+    wake: 'load'
+  };
+  import { Ticker as SlowTicker } from '@acme/ui' with {
+    wake: 'idle'
+  };
   import { formatDate } from '@acme/ui';
   let { children } = $props();
 </script>
@@ -186,7 +202,10 @@ If an island already imports your store module, you may not need a boot island a
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import Analytics from '$lib/Analytics.svelte' with { wake: 'load', +++keep: 'analytics'+++ };
+  import Analytics from '$lib/Analytics.svelte' with {
+    wake: 'load',
+    +++keep: 'analytics'+++
+  };
   let { data, children } = $props();
 </script>
 
@@ -204,7 +223,10 @@ In the example, a player in the root layout keeps playing as the visitor moves b
 
 ```svelte title=src/routes/+layout.svelte
 <script>
-  import Player from '$lib/Player.svelte' with { wake: 'load', keep: 'player' };
+  import Player from '$lib/Player.svelte' with {
+    wake: 'load',
+    keep: 'player'
+  };
   let { data, children } = $props();
 </script>
 
@@ -223,7 +245,9 @@ import { test, expect } from '@playwright/test';
 
 test('cart badge counts', async ({ page }) => {
   await page.goto('/');
-  const badge = page.locator('ogygia-region[data-hydrated]', { hasText: 'Cart' });
+  const badge = page.locator('ogygia-region[data-hydrated]', {
+    hasText: 'Cart'
+  });
   await badge.getByRole('button').click();
   await expect(badge).toContainText('Cart (1)');
 });

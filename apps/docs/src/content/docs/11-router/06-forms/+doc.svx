@@ -21,10 +21,20 @@ export const router = routes({
       default: async (c) => {
         const form = await c.request.formData();
         const email = String(form.get('email') ?? '');
-        const session = await auth.login(email, String(form.get('password') ?? ''));
-        if (!session) +++return fail(400, { email, incorrect: true })+++;
-        c.cookies?.set('session', session.id, { path: '/', httpOnly: true });
-        +++redirect(303, '/')+++; // Kit's redirect, so the cookie goes with it
+        const session = await auth.login(
+          email,
+          String(form.get('password') ?? '')
+        );
+        if (!session)
+          +++ return fail(400, {
+            email,
+            incorrect: true
+          }); +++
+        c.cookies?.set('session', session.id, {
+          path: '/',
+          httpOnly: true
+        });
+        +++redirect(303, '/');+++ // Kit's redirect, so the cookie goes with it
       }
     }
   })
@@ -99,7 +109,9 @@ export const router = routes({
     load: async (c) => ({ user: await auth.user(c.cookies) }),
     actions: {
       rename: async (c) => {
-        const name = String((await c.request.formData()).get('name') ?? '');
+        const name = String(
+          (await c.request.formData()).get('name') ?? ''
+        );
         await auth.rename(c.cookies, name);
         return { renamed: name };
       },
@@ -120,10 +132,15 @@ export const router = routes({
 </script>
 
 <form method="POST" action="?/rename">
-  <input name="name" value={form?.renamed ?? data.user?.name ?? ''} />
+  <input
+    name="name"
+    value={form?.renamed ?? data.user?.name ?? ''}
+  />
   <button>Rename</button>
 </form>
-<form method="POST" action="?/logout"><button>Sign out</button></form>
+<form method="POST" action="?/logout">
+  <button>Sign out</button>
+</form>
 ```
 
 ## Types
@@ -139,11 +156,13 @@ import { fail, type Action } from '@ogygia/router';
 import { posts } from '$lib/server/posts';
 
 export const savePost = (async (c) => {
-  const body = String((await c.request.formData()).get('body') ?? '');
+  const body = String(
+    (await c.request.formData()).get('body') ?? ''
+  );
   if (!body) return fail(400, { empty: true });
   await posts.save(c.params.id, body);
   return { saved: true };
-}) +++satisfies Action<'/posts/[id]/edit'>+++;
+}) +++satisfies Action<'/posts/[id]/edit'>;+++
 ```
 
 There's no schema for form data: an action reads `FormData` itself, as in Kit. For typed, validated input, use a [remote `form()` or `command()`](/docs/data-state/remote-functions).

@@ -16,7 +16,8 @@ import { rewrite } from '@ogygia/rewrite';
 import { toPrintable } from '$lib/server/printable';
 
 export const print = rewrite({
-  page: async (html, ctx) => (ctx.kind === 'document' ? toPrintable(html) : html)
+  page: async (html, ctx) =>
+    ctx.kind === 'document' ? toPrintable(html) : html
 });
 ```
 
@@ -39,12 +40,24 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { rewrite } from '@ogygia/rewrite';
 
 const stamp = rewrite({
-  page: (html) => html.replace('</body>', '<footer>Printed copy</footer></body>')
+  page: (html) =>
+    html.replace(
+      '</body>',
+      '<footer>Printed copy</footer></body>'
+    )
 });
 
-const html = await readFile('build/prerendered/about.html', 'utf8');
+const html = await readFile(
+  'build/prerendered/about.html',
+  'utf8'
+);
 await mkdir('print', { recursive: true });
-await writeFile('print/about.html', await stamp.+++html+++(html));
+await writeFile(
+  'print/about.html',
+  await stamp
+    +++.html+++
+    (html)
+);
 ```
 
 ## Multiple rewrites
@@ -57,5 +70,9 @@ import * as ogygia from 'ogygia/server';
 import { components } from '$lib/server/components';
 import { print } from '$lib/server/print';
 
-export const handle = sequence(+++components, print+++, ogygia.handle());
+export const handle = sequence(
+  +++ components,
+  print +++,
+  ogygia.handle()
+);
 ```

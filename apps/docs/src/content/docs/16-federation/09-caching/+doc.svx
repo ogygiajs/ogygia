@@ -18,7 +18,10 @@ export const { cms } = federate({
   key: env.SHELL_SIGNING_KEY,
   peers: {
     cms: {
-      origin: ['https://cms-1.internal', 'https://cms-2.internal'],
+      origin: [
+        'https://cms-1.internal',
+        'https://cms-2.internal'
+      ],
       audience: 'cms.internal',
       key: env.CMS_PUBLIC_KEY,
       +++timeout: 800+++,

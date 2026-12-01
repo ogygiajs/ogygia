@@ -86,5 +86,6 @@ import { readFile } from 'node:fs/promises';
 // after: read once, the first time it's asked for
 let cached: Promise<Record<string, string>> | undefined;
 export const manifest = () =>
-  (cached ??= +++readFile('manifest.json', 'utf8')+++.then((t) => JSON.parse(t) as Record<string, string>));
+  (cached ??= +++readFile('manifest.json', 'utf8')+++
+    .then((t) => JSON.parse(t) as Record<string, string>));
 ```

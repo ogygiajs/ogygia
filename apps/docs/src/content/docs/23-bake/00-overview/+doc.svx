@@ -12,7 +12,9 @@ Some values are expensive to compute and never change between requests: a nav tr
 ```ts title=src/lib/nav.ts
 import { buildNav } from '$lib/server/nav-builder';
 
-export const nav = +++import.meta.og.bake+++(() => buildNav());
+export const nav = +++ import.meta.og
+  .bake +++
+  (() => buildNav());
 // becomes, at build: export const nav = { items: [ … the computed tree … ] };
 ```
 

@@ -32,8 +32,13 @@ import type { PageServerLoad } from './$types';
 
 export const config = { +++postrender: false+++ };
 
-export const load: PageServerLoad = ({ locals, setHeaders }) => {
-  setHeaders({ 'cache-control': +++'private, no-store'+++ });
+export const load: PageServerLoad = ({
+  locals,
+  setHeaders
+}) => {
+  setHeaders({
+    'cache-control': +++'private, no-store'+++
+  });
   return { name: locals.user?.name ?? null };
 };
 ```
@@ -60,7 +65,12 @@ import { dataShake } from '@ogygia/data-shake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), postrender({ +++default: false+++ }), dataShake(), sveltekit()]
+  plugins: [
+    ogygia(),
+    postrender({ +++default: false+++ }),
+    dataShake(),
+    sveltekit()
+  ]
 });
 ```
 

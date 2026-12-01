@@ -13,7 +13,8 @@ The hooks are when a plugin runs. This page is what it works with: values, wires
 import { defineServer, htmlRegion } from '@ogygia/core/plugin';
 import { html } from '@ogygia/core/plugin/utils';
 
-export const banner = (text: string) => htmlRegion(String(html`<p class="banner">${text}</p>`));
+export const banner = (text: string) =>
+  htmlRegion(String(html`<p class="banner">${text}</p>`));
 
 export default defineServer({});
 ```
@@ -45,11 +46,18 @@ The [server router](/docs/router/overview) is built on these.
 `ctx.routeConfig(key)` reads a key from the page's `config`. For Kit routes the build reads it ([Route config](/docs/core/build#route-config)). A programmatic router, whose pages are values rather than files, answers for its own paths with `registerRouteConfig(key, matcher)`:
 
 ```ts title=src/router.ts
-import { registerRouteConfig, type RouteConfig } from '@ogygia/core/plugin';
+import {
+  registerRouteConfig,
+  type RouteConfig
+} from '@ogygia/core/plugin';
 
-const tables = new Map<string, RouteConfig>([['/pricing', { stamp: false }]]);
+const tables = new Map<string, RouteConfig>([
+  ['/pricing', { stamp: false }]
+]);
 
-registerRouteConfig('my-router', (pathname) => tables.get(pathname));
+registerRouteConfig('my-router', (pathname) =>
+  tables.get(pathname)
+);
 ```
 
 The matcher returns `undefined` for a path that isn't its own, so the next matcher, then the Kit page, answers. For a path it claims, it returns the route's merged config, and a key that config lacks answers `undefined` without asking Kit. Registering the same `key` again replaces the old matcher, which matters in dev, where `hooks.server.ts` runs again on an edit.
@@ -62,8 +70,12 @@ A page rendered outside Kit's routes has no file-derived link to its components'
 import { componentCssHead } from '@ogygia/core/plugin/css';
 import { escapeText } from '@ogygia/core/plugin/utils';
 
-export async function documentHead(components: readonly unknown[], title: string): Promise<string> {
-  const css = +++await componentCssHead(components)+++;
+export async function documentHead(
+  components: readonly unknown[],
+  title: string
+): Promise<string> {
+  const css =
+    +++await componentCssHead(components);+++
   return `<title>${escapeText(title)}</title>${css}`;
 }
 ```

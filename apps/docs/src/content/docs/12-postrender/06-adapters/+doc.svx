@@ -22,7 +22,12 @@ import { CDN_TOKEN } from '$env/static/private';
 export const handle = sequence(
   postrender.handle({
     store: new KvPageStore(kv),
-    edge: [myCdn({ site: 'https://www.example.com', token: CDN_TOKEN })]
+    edge: [
+      myCdn({
+        site: 'https://www.example.com',
+        token: CDN_TOKEN
+      })
+    ]
   }),
   ogygia.handle()
 );
@@ -35,7 +40,11 @@ A store keeps entries by key. The keys are page paths, and an entry is a plain o
 ```ts title="PostrenderStore (from @ogygia/postrender)"
 interface PostrenderStore {
   get(key: string): Promise<PostrenderEntry | null>;
-  put(key: string, entry: PostrenderEntry, options: { ttl: number; tags?: string[] }): Promise<void>;
+  put(
+    key: string,
+    entry: PostrenderEntry,
+    options: { ttl: number; tags?: string[] }
+  ): Promise<void>;
   evict(key: string): Promise<void>;
   evictWhere(filter: { prefix: string }): Promise<void>;
   evictByTag?(tag: string): Promise<string[]>; // optional, but clearing by source and deploys need it
@@ -59,19 +68,28 @@ A method may throw. A `get` that throws is a miss, a `put` that throws is skippe
 This store runs on any key-value client that can expire a key and list keys by prefix. Pages go under `page:<path>`, and each tag is a set of marker keys, `tag:<tag>` and the path, so clearing a tag is one listing:
 
 ```ts title=src/lib/server/page-store.ts
-import type { PostrenderEntry, PostrenderPutOptions, PostrenderStore } from '@ogygia/postrender';
+import type {
+  PostrenderEntry,
+  PostrenderPutOptions,
+  PostrenderStore
+} from '@ogygia/postrender';
 
 /** Any key-value client with expiry and listing by prefix. */
 export interface Kv {
   get(key: string): Promise<string | null>;
-  set(key: string, value: string, ttlSeconds: number): Promise<void>;
+  set(
+    key: string,
+    value: string,
+    ttlSeconds: number
+  ): Promise<void>;
   delete(keys: string[]): Promise<void>;
   list(prefix: string): Promise<string[]>;
 }
 
 const PAGE = 'page:';
 const TAG = 'tag:';
-const mark = (tag: string, key: string) => `${TAG}${tag}\n${key}`;
+const mark = (tag: string, key: string) =>
+  `${TAG}${tag}\n${key}`;
 
 export class KvPageStore implements PostrenderStore {
   #kv: Kv;
@@ -82,27 +100,46 @@ export class KvPageStore implements PostrenderStore {
 
   async get(key: string): Promise<PostrenderEntry | null> {
     const raw = await this.#kv.get(PAGE + key);
-    return raw === null ? null : (JSON.parse(raw) as PostrenderEntry);
+    return raw === null
+      ? null
+      : (JSON.parse(raw) as PostrenderEntry);
   }
 
-  async put(key: string, entry: PostrenderEntry, { ttl, tags = [] }: PostrenderPutOptions): Promise<void> {
+  async put(
+    key: string,
+    entry: PostrenderEntry,
+    { ttl, tags = [] }: PostrenderPutOptions
+  ): Promise<void> {
     await this.#kv.set(PAGE + key, JSON.stringify(entry), ttl);
-    for (const tag of tags) await this.#kv.set(mark(tag, key), '', ttl);
+    for (const tag of tags)
+      await this.#kv.set(mark(tag, key), '', ttl);
   }
 
   async evict(key: string): Promise<void> {
     await this.#kv.delete([PAGE + key]);
   }
 
-  async evictWhere({ prefix }: { prefix: string }): Promise<void> {
+  async evictWhere({
+    prefix
+  }: {
+    prefix: string;
+  }): Promise<void> {
     const under = prefix === '/' ? '/' : `${prefix}/`;
-    await this.#kv.delete([PAGE + prefix, ...(await this.#kv.list(PAGE + under))]);
+    await this.#kv.delete([
+      PAGE + prefix,
+      ...(await this.#kv.list(PAGE + under))
+    ]);
   }
 
   async evictByTag(tag: string): Promise<string[]> {
     const marks = await this.#kv.list(mark(tag, ''));
-    const keys = marks.map((m) => m.slice(mark(tag, '').length));
-    await this.#kv.delete([...keys.map((key) => PAGE + key), ...marks]);
+    const keys = marks.map((m) =>
+      m.slice(mark(tag, '').length)
+    );
+    await this.#kv.delete([
+      ...keys.map((key) => PAGE + key),
+      ...marks
+    ]);
     return keys;
   }
 }
@@ -131,21 +168,34 @@ Postrender calls every edge at once and waits for all of them. A purge that reje
 ```ts title=src/lib/server/my-cdn.ts
 import type { EdgeAdapter } from '@ogygia/postrender';
 
-export function myCdn(opts: { site: string; token: string }): EdgeAdapter {
+export function myCdn(opts: {
+  site: string;
+  token: string;
+}): EdgeAdapter {
   const purge = async (body: unknown): Promise<void> => {
-    const res = await fetch('https://api.cdn.example.com/purge', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${opts.token}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body)
-    });
+    const res = await fetch(
+      'https://api.cdn.example.com/purge',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${opts.token}`,
+          'content-type': 'application/json'
+        },
+        body: JSON.stringify(body)
+      }
+    );
     if (!res.ok) throw new Error(`purge failed: ${res.status}`);
   };
 
   return {
     name: 'my-cdn',
-    headers: ({ ttl }) => ({ 'cache-control': `public, s-maxage=${ttl}` }),
-    purgeUrl: (path) => purge({ urls: [opts.site + encodeURI(path)] }),
-    purgeWhere: ({ prefix }) => purge({ prefix: opts.site + encodeURI(prefix) })
+    headers: ({ ttl }) => ({
+      'cache-control': `public, s-maxage=${ttl}`
+    }),
+    purgeUrl: (path) =>
+      purge({ urls: [opts.site + encodeURI(path)] }),
+    purgeWhere: ({ prefix }) =>
+      purge({ prefix: opts.site + encodeURI(prefix) })
   };
 }
 ```

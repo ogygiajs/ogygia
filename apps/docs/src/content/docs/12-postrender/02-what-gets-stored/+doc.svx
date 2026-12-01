@@ -137,7 +137,9 @@ export const load: PageServerLoad = ({ url }) => {
 import type { Handle } from '@sveltejs/kit';
 
 export const noEncodedSlash: Handle = ({ event, resolve }) =>
-  +++/%2f/i.test(event.url.pathname)+++ ? new Response('Not found', { status: 404 }) : resolve(event);
+  +++/%2f/i.test(event.url.pathname)+++
+    ? new Response('Not found', { status: 404 })
+    : resolve(event);
 ```
 
 ## Requests with cookies {#credentials}
@@ -174,14 +176,23 @@ This matters most for Kit's own `content-security-policy`. With `kit.csp` config
 ```ts title=src/lib/server/security-headers.ts
 import type { Handle } from '@sveltejs/kit';
 
-const POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+const POLICY =
+  "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
 
-export const securityHeaders: Handle = async ({ event, resolve }) => {
+export const securityHeaders: Handle = async ({
+  event,
+  resolve
+}) => {
   const response = await resolve(event);
-  if (response.headers.has('content-security-policy')) return response;
-  const headers = +++new Headers(response.headers)+++;
+  if (response.headers.has('content-security-policy'))
+    return response;
+  const headers = +++new Headers(response.headers);+++
   headers.set('content-security-policy', POLICY);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 };
 ```
 
@@ -194,7 +205,12 @@ import { postrender } from '@ogygia/postrender';
 import { noEncodedSlash } from '$lib/server/no-encoded-slash';
 import { securityHeaders } from '$lib/server/security-headers';
 
-export const handle = sequence(+++noEncodedSlash, securityHeaders+++, postrender.handle(), ogygia.handle());
+export const handle = sequence(
+  +++ noEncodedSlash,
+  securityHeaders +++,
+  postrender.handle(),
+  ogygia.handle()
+);
 ```
 
 ## Blind spots

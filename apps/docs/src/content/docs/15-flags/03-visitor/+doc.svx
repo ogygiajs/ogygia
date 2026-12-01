@@ -96,7 +96,9 @@ import { hero } from '$lib/flags';
 import { flagContext } from '$lib/flag-context';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = (event) => ({ variant: hero(flagContext(event)) });
+export const load: PageServerLoad = (event) => ({
+  variant: hero(flagContext(event))
+});
 ```
 
 For logged-out visitors, set the `og-vid` cookie in a handle, which is what `anonymousVisitor()` does on the router. Kit's `cookies.get` returns a cookie set earlier in the same request, so the very first request already sticks. The handle also imports your flags module, so every flag is [registered](/docs/flags/declaring#registration) before the first request.

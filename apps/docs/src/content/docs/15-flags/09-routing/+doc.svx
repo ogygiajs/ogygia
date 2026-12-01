@@ -32,15 +32,23 @@ The page's types come from its load, not from the component, so [`App`](/docs/ro
 import { routes, page } from '@ogygia/router';
 import { flag } from '@ogygia/flags';
 import Lab from '$lib/views/Lab.svelte'; // server HTML, no JS
-import LabLive from '$lib/views/Lab.svelte' with { wake: 'load' }; // the same file as one live island
+import LabLive from '$lib/views/Lab.svelte' with {
+  wake: 'load'
+}; // the same file as one live island
 import { stats } from '$lib/server/stats';
 
-export const csrMode = flag('csr-mode', { static: 50, hydrated: 50 });
+export const csrMode = flag('csr-mode', {
+  static: 50,
+  hydrated: 50
+});
 
 export const router = routes({
-  '/lab': page(csrMode.pick({ static: Lab, hydrated: LabLive }), {
-    load: async () => ({ stats: await stats.latest() })
-  })
+  '/lab': page(
+    csrMode.pick({ static: Lab, hydrated: LabLive }),
+    {
+      load: async () => ({ stats: await stats.latest() })
+    }
+  )
 });
 ```
 
@@ -60,7 +68,9 @@ import { orders } from '$lib/server/orders';
 export const router = routes({
   '/api/export': when(exportsOn, {
     GET: async () =>
-      new Response(await orders.csv(), { headers: { 'content-type': 'text/csv' } })
+      new Response(await orders.csv(), {
+        headers: { 'content-type': 'text/csv' }
+      })
   })
 });
 ```
@@ -77,7 +87,10 @@ import { newNav, csrMode } from '$lib/flags';
 
 export const router = routes(
   { '/cms/[...rest]': mount(cms) },
-  { visitor: anonymousVisitor(), +++flags: [newNav, csrMode]+++ }
+  {
+    visitor: anonymousVisitor(),
+    +++flags: [newNav, csrMode]+++
+  }
 );
 ```
 
@@ -96,7 +109,9 @@ import { cmsV1, cmsV2 } from '$lib/server/peers';
 import { cmsV2On, cmsRollout } from '$lib/flags';
 
 export const router = routes({
-  '/cms/[...rest]': mount(cmsV2On.pick({ off: cmsV1, on: cmsV2 })),
+  '/cms/[...rest]': mount(
+    cmsV2On.pick({ off: cmsV1, on: cmsV2 })
+  ),
   '/beta/[...rest]': when(cmsRollout, mount(cmsV2))
 });
 ```

@@ -17,8 +17,15 @@ export const { cms, dash } = federate({
   name: 'shell',
   key: env.SHELL_SIGNING_KEY,
   peers: {
-    cms: { origin: 'https://cms.internal', key: env.CMS_PUBLIC_KEY, timeout: 800 },
-    dash: { origin: 'https://dash.internal', key: env.DASH_PUBLIC_KEY }
+    cms: {
+      origin: 'https://cms.internal',
+      key: env.CMS_PUBLIC_KEY,
+      timeout: 800
+    },
+    dash: {
+      origin: 'https://dash.internal',
+      key: env.DASH_PUBLIC_KEY
+    }
   }
 });
 ```
@@ -59,7 +66,12 @@ export const { shell } = federate({
   name: 'cms',
   key: env.CMS_SIGNING_KEY,
   audience: 'cms.internal',
-  peers: { shell: { origin: 'https://www.example.com', key: env.SHELL_PUBLIC_KEY } },
+  peers: {
+    shell: {
+      origin: 'https://www.example.com',
+      key: env.SHELL_PUBLIC_KEY
+    }
+  },
   +++expose: cmsRouter+++,
   base: '/cms'
 });

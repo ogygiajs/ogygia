@@ -33,7 +33,13 @@ export const { cms } = federate({
   key: env.SHELL_SIGNING_KEY,
   peers: {
     // the cms runs with ORIGIN=https://cms.example.com and audience: ['cms.example.com', 'cms.internal']
-    cms: { origin: [+++'https://cms.internal', 'https://cms.example.com'+++], key: env.CMS_PUBLIC_KEY }
+    cms: {
+      origin: [
+        +++ 'https://cms.internal',
+        'https://cms.example.com' +++
+      ],
+      key: env.CMS_PUBLIC_KEY
+    }
   }
 });
 ```
@@ -55,7 +61,10 @@ import { createServer } from 'node:http';
 import { handler } from './build/handler.js';
 
 createServer((req, res) => {
-  if (req.url?.startsWith('/_app/immutable/') || req.url === '/_app/ogygia.json') {
+  if (
+    req.url?.startsWith('/_app/immutable/') ||
+    req.url === '/_app/ogygia.json'
+  ) {
     res.setHeader('access-control-allow-origin', '*');
   }
   handler(req, res, () => {

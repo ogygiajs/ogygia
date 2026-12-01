@@ -16,7 +16,10 @@ import { test, expect } from './fixtures';
 
 test('checkout stays fast', async ({ page, ogygia }) => {
   await page.goto('/cart');
-  expect(await ogygia.page()).toMeetBudget({ lcp: 2500, cls: 0.1 });
+  expect(await ogygia.page()).toMeetBudget({
+    lcp: 2500,
+    cls: 0.1
+  });
   expect(await ogygia.hydration()).toHydrateCleanly();
 });
 ```
@@ -41,7 +44,12 @@ const e2e = !!process.env.E2E;
 export default defineConfig({
   plugins: [
     ogygia(),
-    ...(e2e ? [+++testing()+++, devtools({ profiler: true })] : []),
+    ...(e2e
+      ? [
+          +++testing()+++,
+          devtools({ profiler: true })
+        ]
+      : []),
     sveltekit()
   ]
 });
@@ -54,7 +62,10 @@ export default defineConfig({
 ogygia doesn't import Playwright itself, so you hand it your own `test` and `expect`. `withOgygia` returns them with an `ogygia` fixture added and ogygia's matchers on `expect`. Import both from this file in every spec.
 
 ```ts title=tests/fixtures.ts
-import { test as base, expect as baseExpect } from '@playwright/test';
+import {
+  test as base,
+  expect as baseExpect
+} from '@playwright/test';
 import { withOgygia } from '@ogygia/testing';
 
 export const { test, expect } = withOgygia(base, baseExpect);
@@ -70,9 +81,15 @@ test('buying stays quick', async ({ page, ogygia }) => {
     await page.getByRole('button', { name: 'Buy' }).click();
   });
   expect(session).toHaveNoFindings({ severity: 'warn' });
-  expect(session).toMeetBudget({ maxInteractionMs: 200, errors: 0 });
+  expect(session).toMeetBudget({
+    maxInteractionMs: 200,
+    errors: 0
+  });
 
-  expect(await ogygia.profile('/cart')).toMeetBudget({ score: 80, renderMs: 200 });
+  expect(await ogygia.profile('/cart')).toMeetBudget({
+    score: 80,
+    renderMs: 200
+  });
 });
 ```
 

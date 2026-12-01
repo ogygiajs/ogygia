@@ -19,7 +19,9 @@ The usual fix is to read keys by name in an island, so [seed shaping](/docs/data
   // const data = page.data;
 
   // after: one key by name, so only `cart` ships
-  const count = $derived(+++page.data.cart+++?.items.length ?? 0);
+  const count = $derived(
+    +++page.data.cart+++?.items.length ?? 0
+  );
 </script>
 
 <span>{count}</span>

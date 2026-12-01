@@ -38,7 +38,8 @@ import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async (event) => {
   const q = event.url.searchParams.get('q') ?? '';
-  const engine = search(event) === 'semantic' ? 'vector' : 'keyword';
+  const engine =
+    search(event) === 'semantic' ? 'vector' : 'keyword';
   return json({ q, engine });
 };
 ```
@@ -54,12 +55,18 @@ import { hero, promo } from '$lib/flags';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = (event) => ({
-  label: hero.pick(event, { control: 'Buy now', bold: 'Get it today' }),
+  label: hero.pick(event, {
+    control: 'Buy now',
+    bold: 'Get it today'
+  }),
   layout: hero.pick(event, {
     control: { columns: 2, video: false },
     bold: { columns: 1, video: true }
   }),
-  banner: promo.pick(event, { off: null, on: 'Summer sale: 20% off' })
+  banner: promo.pick(event, {
+    off: null,
+    on: 'Summer sale: 20% off'
+  })
 });
 ```
 
@@ -98,7 +105,9 @@ export const load: PageServerLoad = (event) => {
 import { hero } from '$lib/flags';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = (event) => ({ stamp: hero.stamp(event) });
+export const load: PageServerLoad = (event) => ({
+  stamp: hero.stamp(event)
+});
 ```
 
 ```svelte title=src/routes/+page.svelte
@@ -131,7 +140,9 @@ Not in universal loads (`+page.ts`, `+layout.ts`): they also run in the browser,
   import { flagContext } from '$lib/flag-context';
 
   const event = requestEvent<RequestEvent>();
-  const bold = event ? hero(+++flagContext(event)+++) === 'bold' : false;
+  const bold = event
+    ? hero(+++flagContext(event)+++) === 'bold'
+    : false;
 </script>
 
 <p class:bold>Save 20% this week</p>
@@ -167,7 +178,11 @@ import { hero } from '$lib/flags';
 
 const ctx = (sub: string) => {
   const request = new Request('https://example.com/');
-  return { request, url: new URL(request.url), visitor: { sub } };
+  return {
+    request,
+    url: new URL(request.url),
+    visitor: { sub }
+  };
 };
 
 test('a visitor keeps their variant', () => {
@@ -176,7 +191,11 @@ test('a visitor keeps their variant', () => {
 
 test('an allowed override picks the variant', () => {
   decide({ overrides: () => true });
-  const request = new Request('https://example.com/?og-exp=hero:bold');
-  expect(hero({ request, url: new URL(request.url) })).toBe('bold');
+  const request = new Request(
+    'https://example.com/?og-exp=hero:bold'
+  );
+  expect(hero({ request, url: new URL(request.url) })).toBe(
+    'bold'
+  );
 });
 ```

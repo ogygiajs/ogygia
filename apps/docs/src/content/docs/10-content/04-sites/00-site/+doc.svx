@@ -21,7 +21,10 @@ const guides = content({
   loader: import.meta.og.loader.folder('../content/docs')
 });
 
-export const docs = site({ outline: guides, checks: [links()] });
+export const docs = site({
+  outline: guides,
+  checks: [links()]
+});
 ```
 
 ## Scaffold {#from-zero}
@@ -213,7 +216,8 @@ export const guides = content({
 
 export const docs = site({
   outline: guides,
-  context: ({ url }) => (url.searchParams.has('preview') ? { preview: true } : {})
+  context: ({ url }) =>
+    url.searchParams.has('preview') ? { preview: true } : {}
 });
 ```
 
@@ -230,11 +234,19 @@ export const { meta } = remotes(docs, { base: '/docs' });
 
 export const page = query(v.string(), async (slug) => {
   const { url } = getRequestEvent();
-  const context = url.searchParams.has('preview') ? { preview: true } : {};
-  const view = await docs.page(slug, { base: '/docs', context });
+  const context = url.searchParams.has('preview')
+    ? { preview: true }
+    : {};
+  const view = await docs.page(slug, {
+    base: '/docs',
+    context
+  });
   if (!view) return null;
   const { source: _source, body, ...entry } = view.entry;
-  return { ...view, entry: { ...entry, ...(body ? { body: await body } : {}) } } as PageView;
+  return {
+    ...view,
+    entry: { ...entry, ...(body ? { body: await body } : {}) }
+  } as PageView;
 });
 ```
 

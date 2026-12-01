@@ -97,25 +97,36 @@ A `csr = false` page has no client code until its islands wake, so code that mus
   {@html script(() => {
     try {
       const t = localStorage.getItem('theme');
-      if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      if (t === 'light' || t === 'dark')
+        document.documentElement.setAttribute('data-theme', t);
     } catch {}
   })}
 
   <!-- a value it needs goes in args -->
   {@html script({
     run: (href) => {
-      addEventListener('load', () => {
-        const l = document.createElement('link');
-        l.rel = 'stylesheet';
-        l.href = href;
-        document.head.appendChild(l);
-      }, { once: true });
+      addEventListener(
+        'load',
+        () => {
+          const l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.href = href;
+          document.head.appendChild(l);
+        },
+        { once: true }
+      );
     },
     args: [fontUrl]
   })}
 
   <!-- data, not code -->
-  {@html script({ ld: { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Docs' } })}
+  {@html script({
+    ld: {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Docs'
+    }
+  })}
 </svelte:head>
 
 {@render children()}
@@ -146,7 +157,11 @@ Declare it with a name, its values and a default (one of the values, or it throw
   import { preference } from 'ogygia';
   let { children } = $props();
 
-  const lang = preference({ name: 'code-language', values: ['ts', 'js'], default: 'ts' });
+  const lang = preference({
+    name: 'code-language',
+    values: ['ts', 'js'],
+    default: 'ts'
+  });
 </script>
 
 <svelte:head>
@@ -154,14 +169,22 @@ Declare it with a name, its values and a default (one of the values, or it throw
   {@html preference.switch()}
 </svelte:head>
 
-<button data-pref="code-language" data-pref-set="ts">TypeScript</button>
-<button data-pref="code-language" data-pref-set="js">JavaScript</button>
+<button data-pref="code-language" data-pref-set="ts"
+  >TypeScript</button
+>
+<button data-pref="code-language" data-pref-set="js"
+  >JavaScript</button
+>
 
 {@render children()}
 
 <style>
-  :global(:root[data-pref-code-language='js'] [data-variant='ts']),
-  :global(:root[data-pref-code-language='ts'] [data-variant='js']) {
+  :global(
+    :root[data-pref-code-language='js'] [data-variant='ts']
+  ),
+  :global(
+    :root[data-pref-code-language='ts'] [data-variant='js']
+  ) {
     display: none;
   }
 </style>
@@ -209,7 +232,10 @@ import { ogygia } from 'ogygia/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia({ visible: { margin: '200px' } }), sveltekit()]
+  plugins: [
+    ogygia({ visible: { margin: '200px' } }),
+    sveltekit()
+  ]
 });
 ```
 
@@ -239,8 +265,16 @@ export default defineConfig({
     ogygia({
       presets: {
         chart: { wake: 'visible', margin: '200px' },
-        pricing: { render: 'deferred', fetch: 'load', maxAge: '1h' },
-        menu: { render: 'deferred', fetch: 'interaction', prefetch: 'idle' },
+        pricing: {
+          render: 'deferred',
+          fetch: 'load',
+          maxAge: '1h'
+        },
+        menu: {
+          render: 'deferred',
+          fetch: 'interaction',
+          prefetch: 'idle'
+        },
         ticker: { render: 'live', wake: 'idle', maxAge: '10m' }
       }
     }),
@@ -251,7 +285,9 @@ export default defineConfig({
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Chart from '$lib/Chart.svelte' with { preset: 'chart' };
+  import Chart from '$lib/Chart.svelte' with {
+    preset: 'chart'
+  };
 </script>
 
 <Chart />

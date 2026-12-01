@@ -41,7 +41,11 @@ import { barrels } from '@ogygia/barrels';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), barrels({ report: 'all', +++debug: true+++ }), sveltekit()]
+  plugins: [
+    ogygia(),
+    barrels({ report: 'all', +++debug: true+++ }),
+    sveltekit()
+  ]
 });
 ```
 

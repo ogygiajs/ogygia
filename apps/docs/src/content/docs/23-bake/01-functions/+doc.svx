@@ -29,7 +29,10 @@ import { readTheme } from '$lib/server/theme';
 import { readLocales } from '$lib/server/locales';
 
 export const config = import.meta.og.bake(async () => {
-  const [theme, locales] = await Promise.all([readTheme(), readLocales()]);
+  const [theme, locales] = await Promise.all([
+    readTheme(),
+    readLocales()
+  ]);
   return { theme, locales, builtAt: new Date() };
 });
 ```
@@ -51,7 +54,9 @@ export const broken = import.meta.og.bake(() => widths(SIZE));
 export const ladder = import.meta.og.bake(() => widths(1200));
 
 // works: the value comes in through an import
-export const wide = import.meta.og.bake(() => widths(MAX_WIDTH));
+export const wide = import.meta.og.bake(() =>
+  widths(MAX_WIDTH)
+);
 ```
 
 ## Imports
@@ -93,9 +98,12 @@ In a component, keep the `<script>` that bakes free of TypeScript syntax: write 
 <script>
   import { readFile } from 'node:fs/promises';
 
-  const year = import.meta.og.bake(() => new Date().getFullYear());
+  const year = import.meta.og.bake(() =>
+    new Date().getFullYear()
+  );
   const version = import.meta.og.bake(
-    async () => JSON.parse(await readFile('package.json', 'utf8')).version
+    async () =>
+      JSON.parse(await readFile('package.json', 'utf8')).version
   );
 </script>
 

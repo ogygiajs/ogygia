@@ -53,11 +53,18 @@ import { posts } from '$lib/server/posts';
 
 export const router = routes({
   '/edit/[id]': page(Editor, {
-    params: v.object({ id: v.pipe(v.string(), v.toNumber(), v.integer()) }),
-    load: async (c) => ({ post: await posts.byId(c.params.id) }),
+    params: v.object({
+      id: v.pipe(v.string(), v.toNumber(), v.integer())
+    }),
+    load: async (c) => ({
+      post: await posts.byId(c.params.id)
+    }),
     actions: {
       save: async (c) => {
-        await posts.save(c.params.id, await c.request.formData());
+        await posts.save(
+          c.params.id,
+          await c.request.formData()
+        );
         return { saved: true };
       }
     },
@@ -80,7 +87,11 @@ Type them with `App['/path']`, the route's key indexed into the table's [`App` t
 <script lang="ts">
   import type { App } from '$lib/router';
 
-  let { data, form, params }: +++App['/edit/[id]']+++ = $props();
+  let {
+    data,
+    form,
+    params
+  }: +++App['/edit/[id]']+++ = $props();
 </script>
 
 <h1>Editing post {params.id}</h1>
@@ -104,7 +115,9 @@ A route can also be a federation `mount(peer)` in place of `page()`, which rende
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
-import Board from '$lib/views/Board.svelte' with { wake: 'load' };
+import Board from '$lib/views/Board.svelte' with {
+  wake: 'load'
+};
 import Hero from '$lib/views/Hero.svelte';
 import HeroBold from '$lib/views/HeroBold.svelte';
 import { hero } from '$lib/flags';
@@ -112,7 +125,11 @@ import { boards } from '$lib/server/boards';
 
 export const router = routes({
   '/': page(hero.pick({ control: Hero, bold: HeroBold })),
-  '/board/[id]': page(+++Board+++, { load: async (c) => ({ board: await boards.get(c.params.id) }) })
+  '/board/[id]': page(+++Board+++, {
+    load: async (c) => ({
+      board: await boards.get(c.params.id)
+    })
+  })
 });
 ```
 
@@ -153,8 +170,12 @@ import Dashboard from '$lib/views/Dashboard.svelte';
 import { auth } from '$lib/server/auth';
 import { teams } from '$lib/server/teams';
 
-const app = layout('app', Shell, { load: async (c) => ({ user: await auth.user(c.cookies) }) });
-const dash = layout('dash', DashShell, { load: async (c) => ({ team: await teams.of(c.cookies) }) });
+const app = layout('app', Shell, {
+  load: async (c) => ({ user: await auth.user(c.cookies) })
+});
+const dash = layout('dash', DashShell, {
+  load: async (c) => ({ team: await teams.of(c.cookies) })
+});
 
 export const router = routes(
   app({
@@ -205,7 +226,10 @@ The [SPA router](/docs/app/spa-router) moves between router pages, and between r
   import { page } from '$app/state';
 </script>
 
-<p>Hello, {page.data.user?.name ?? 'guest'}. You're on {page.route.id}.</p>
+<p>
+  Hello, {page.data.user?.name ?? 'guest'}. You're on {page
+    .route.id}.
+</p>
 ```
 
 In an island, `page.data` isn't typed by the table; see [Where inference stops](/docs/router/types#limits).
@@ -237,12 +261,19 @@ import Home from '$lib/views/Home.svelte';
 import Pricing from '$lib/views/Pricing.svelte';
 import Account from '$lib/views/Account.svelte';
 
-const marketing = layout('marketing', Shell, { +++config: { postrender: true }+++ });
+const marketing = layout('marketing', Shell, {
+  +++config: { postrender: true }+++
+});
 
 export const router = routes(
   {
-    ...marketing({ '/': page(Home), '/pricing': page(Pricing) }),
-    '/account': page(Account, { +++config: { postrender: false }+++ })
+    ...marketing({
+      '/': page(Home),
+      '/pricing': page(Pricing)
+    }),
+    '/account': page(Account, {
+      +++config: { postrender: false }+++
+    })
   },
   { +++config: { postrender: false }+++ }
 );

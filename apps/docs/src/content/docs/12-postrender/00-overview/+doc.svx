@@ -44,7 +44,12 @@ import { dataShake } from '@ogygia/data-shake/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [ogygia(), +++postrender()+++, +++dataShake()+++, sveltekit()]
+  plugins: [
+    ogygia(),
+    +++postrender()+++,
+    +++dataShake()+++,
+    sveltekit()
+  ]
 });
 ```
 
@@ -65,7 +70,10 @@ import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
 import { postrender } from '@ogygia/postrender';
 
-export const handle = sequence(+++postrender.handle()+++, ogygia.handle());
+export const handle = sequence(
+  +++postrender.handle()+++,
+  ogygia.handle()
+);
 ```
 
 ## First stored page {#see-it}

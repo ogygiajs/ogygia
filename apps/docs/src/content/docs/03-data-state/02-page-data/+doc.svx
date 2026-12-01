@@ -24,7 +24,10 @@ export const load = ({ locals }) => ({
   import { page } from '$app/state';
 </script>
 
-<p>Bonjour, {+++page.data.user.name+++}. You're on {page.url.pathname}.</p>
+<p>
+  Bonjour, {/*MK<*/ page.data.user.name}. You're on {page.url
+    .pathname}.
+</p>
 ```
 
 ```ts title=src/app.d.ts

@@ -96,7 +96,10 @@ import * as v from 'valibot';
 
 export const blog = content({
   loader: import.meta.og.loader.markdown('../content/blog'),
-  schema: [...fields.post, v.object({ cover: v.optional(v.string()) })]
+  schema: [
+    ...fields.post,
+    v.object({ cover: v.optional(v.string()) })
+  ]
 });
 ```
 
@@ -114,7 +117,10 @@ import * as v from 'valibot';
 
 export const docs = content({
   loader: import.meta.og.loader.folder('../content/docs'),
-  schema: v.object({ title: v.string(), draft: v.optional(v.boolean(), false) }),
+  schema: v.object({
+    title: v.string(),
+    draft: v.optional(v.boolean(), false)
+  }),
   filter: (e, ctx) => !e.data.draft || ctx.preview === true
 });
 
@@ -162,7 +168,10 @@ import { docs } from './docs.server';
 export const entry = query(v.string(), async (slug) => {
   const e = await docs.get(slug);
   if (!e) return null;
-  return { data: e.data, body: e.body ? +++await e.body+++ : undefined };
+  return {
+    data: e.data,
+    body: e.body ? +++await e.body+++ : undefined
+  };
 });
 ```
 
@@ -187,7 +196,8 @@ To prerender each entry, list the ids from `refs()` as the route's `entries`. A 
 import { docs } from '$lib/docs.server';
 
 export const prerender = true;
-export const entries = async () => (await docs.refs()).map((e) => ({ slug: e.id }));
+export const entries = async () =>
+  (await docs.refs()).map((e) => ({ slug: e.id }));
 ```
 
 ### Render it in the same server pass {#same-pass}
@@ -215,9 +225,11 @@ A source you write yourself reads at request time, but `list()` still defaults t
 import { withRemotes } from '@ogygia/content/server';
 import { docs } from './docs.server';
 
-export const docNav = withRemotes<{ title: string }>(docs).list({
-  map: (e) => ({ slug: e.id, title: e.data.title })
-});
+export const docNav = withRemotes<{ title: string }>(docs).list(
+  {
+    map: (e) => ({ slug: e.id, title: e.data.title })
+  }
+);
 ```
 
 ```svelte title=src/lib/DocNav.svelte
@@ -228,7 +240,9 @@ export const docNav = withRemotes<{ title: string }>(docs).list({
 </script>
 
 <ul>
-  {#each nav as item}<li><a href="/docs/{item.slug}">{item.title}</a></li>{/each}
+  {#each nav as item}<li>
+      <a href="/docs/{item.slug}">{item.title}</a>
+    </li>{/each}
 </ul>
 ```
 
@@ -277,8 +291,13 @@ import { posts } from '$lib/collections.server';
 export const load = async ({ params }) => {
   const post = await posts.get(params.slug);
   if (!post) error(404, 'Not found');
-  const author = post.rel.author as RefEntry<{ name: string }> | null;
-  return { title: post.data.title, author: author?.data.name ?? 'Unknown' };
+  const author = post.rel.author as RefEntry<{
+    name: string;
+  }> | null;
+  return {
+    title: post.data.title,
+    author: author?.data.name ?? 'Unknown'
+  };
 };
 ```
 
@@ -299,7 +318,11 @@ import { content } from '@ogygia/content';
 // '../content/posts/2026/hello.svx' → 'hello'
 export const posts = content({
   loader: import.meta.og.loader.markdown('../content/posts', {
-    id: (key) => key.split('/').pop()!.replace(/\.(svx|md)$/, '')
+    id: (key) =>
+      key
+        .split('/')
+        .pop()!
+        .replace(/\.(svx|md)$/, '')
   })
 });
 ```
@@ -330,11 +353,17 @@ export const press = content({
   schema: v.object({ title: v.string(), date: v.string() }),
   loader: {
     async refs() {
-      const rows: { slug: string; title: string; date: string }[] = await fetch(API).then((r) => r.json());
+      const rows: {
+        slug: string;
+        title: string;
+        date: string;
+      }[] = await fetch(API).then((r) => r.json());
       return rows.map((r) => ({ id: r.slug, data: r }));
     },
     async get(id) {
-      const res = await fetch(`${API}/${encodeURIComponent(id)}`);
+      const res = await fetch(
+        `${API}/${encodeURIComponent(id)}`
+      );
       return res.ok ? { id, data: await res.json() } : null;
     }
   }
@@ -351,7 +380,11 @@ There's no loader for YAML or plain-text files. Build one in a few lines with th
 - **`glob(map, { id }?)`** is the glob half of `toRawSource` on its own.
 
 ```ts title=src/lib/team.server.ts
-import { content, defineSource, toRawSource } from '@ogygia/content';
+import {
+  content,
+  defineSource,
+  toRawSource
+} from '@ogygia/content';
 import { parse } from 'yaml';
 import * as v from 'valibot';
 
@@ -359,7 +392,11 @@ export const team = content({
   schema: v.object({ name: v.string(), role: v.string() }),
   loader: defineSource(
     toRawSource<string>(
-      import.meta.glob('../content/team/*.yaml', { query: '?raw', import: 'default', eager: true })
+      import.meta.glob('../content/team/*.yaml', {
+        query: '?raw',
+        import: 'default',
+        eager: true
+      })
     ),
     (raw) => ({ data: parse(raw) as Record<string, unknown> })
   )
@@ -374,10 +411,15 @@ export const team = content({
 import { content, enrich } from '@ogygia/content';
 
 export const posts = content({
-  loader: enrich(import.meta.og.loader.markdown('../content/posts'), (ref) => ({
-    editUrl: `https://example.com/edit/${ref.id}`,
-    sections: ref.meta?.headings.filter((h) => h.depth === 2).length ?? 0
-  }))
+  loader: enrich(
+    import.meta.og.loader.markdown('../content/posts'),
+    (ref) => ({
+      editUrl: `https://example.com/edit/${ref.id}`,
+      sections:
+        ref.meta?.headings.filter((h) => h.depth === 2)
+          .length ?? 0
+    })
+  )
 });
 ```
 
@@ -405,7 +447,10 @@ export const press = content({
   schema: v.object({ title: v.string() }),
   loader: {
     async refs() {
-      return (await cms.list()).map((row) => ({ id: row.slug, data: row }));
+      return (await cms.list()).map((row) => ({
+        id: row.slug,
+        data: row
+      }));
     },
     async get(id) {
       const row = await cms.get(id);

@@ -95,12 +95,15 @@ A component's schedule rides on its import attribute, so two imports of one file
 <script lang="ts">
   import type { PageProps } from './$types';
   import Pricing from '$lib/Pricing.svelte'; // server HTML, no JS
-  import PricingLive from '$lib/Pricing.svelte' with { wake: 'visible' }; // the same file, as an island
+  import PricingLive from '$lib/Pricing.svelte' with {
+    wake: 'visible'
+  }; // the same file, as an island
 
   let { data }: PageProps = $props();
 </script>
 
-{#if data.variant === 'live'}<PricingLive />{:else}<Pricing />{/if}
+{#if data.variant === 'live'}<PricingLive />{:else}<Pricing
+  />{/if}
 ```
 
 The flag, `flag('pricing-live', { static: 50, live: 50 })`, is read in the page's server load as in [First flag](#a-first-flag). Islands get the decision as a prop, never by reading the flag in the browser ([Islands](/docs/flags/reading#islands)).

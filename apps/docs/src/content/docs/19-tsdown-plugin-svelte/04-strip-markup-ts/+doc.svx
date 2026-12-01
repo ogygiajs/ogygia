@@ -12,12 +12,22 @@ Svelte's `preprocess()` turns a component's `<script lang="ts">` into JavaScript
 import { readFileSync, writeFileSync } from 'node:fs';
 import { preprocess } from 'svelte/compiler';
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import { js_specifiers, strip_markup_ts } from '@ogygia/tsdown-plugin-svelte';
+import {
+  js_specifiers,
+  strip_markup_ts
+} from '@ogygia/tsdown-plugin-svelte';
 
 const filename = 'src/Button.svelte';
 const source = readFileSync(filename, 'utf8');
-const { code } = await preprocess(source, vitePreprocess({ script: true }), { filename });
-writeFileSync('dist/Button.svelte', js_specifiers(strip_markup_ts(code, filename)));
+const { code } = await preprocess(
+  source,
+  vitePreprocess({ script: true }),
+  { filename }
+);
+writeFileSync(
+  'dist/Button.svelte',
+  js_specifiers(strip_markup_ts(code, filename))
+);
 ```
 
 ## `strip_markup_ts`

@@ -88,7 +88,10 @@ With the default settings, every heading gets an `id`, so it can be linked to. W
 
 <nav>
   {#each headings as h}
-    <a href="#{h.id}" style:padding-left="{(h.depth - 2) * 1}rem">{h.text}</a>
+    <a
+      href="#{h.id}"
+      style:padding-left="{(h.depth - 2) * 1}rem">{h.text}</a
+    >
   {/each}
 </nav>
 ```
@@ -194,7 +197,10 @@ export const site = {};
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
-import { transformerMetaHighlight, transformerNotationDiff } from '@shikijs/transformers';
+import {
+  transformerMetaHighlight,
+  transformerNotationDiff
+} from '@shikijs/transformers';
 import { transformerTwoslash } from '@shikijs/twoslash';
 import { defineConfig } from 'vite';
 
@@ -225,13 +231,22 @@ Content ported from svelte.dev names files with a first-line comment: `/// file:
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
-import { infostring, slash_meta } from '@ogygia/content/markdown';
+import {
+  infostring,
+  slash_meta
+} from '@ogygia/content/markdown';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     ogygia(),
-    content({ markdown: { code: { meta: [infostring(), +++slash_meta()+++] } } }),
+    content({
+      markdown: {
+        code: {
+          meta: [infostring(), +++slash_meta()+++]
+        }
+      }
+    }),
     sveltekit()
   ]
 });
@@ -273,13 +288,25 @@ let +++doubled = $derived(count * 2)+++;
 import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
-import { diff_markers, inline_markers } from '@ogygia/content/markdown';
+import {
+  diff_markers,
+  inline_markers
+} from '@ogygia/content/markdown';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [
     ogygia(),
-    content({ markdown: { code: { transformers: [+++diff_markers(), inline_markers()+++] } } }),
+    content({
+      markdown: {
+        code: {
+          transformers: [
+            +++ diff_markers(),
+            inline_markers() +++
+          ]
+        }
+      }
+    }),
     sveltekit()
   ]
 });

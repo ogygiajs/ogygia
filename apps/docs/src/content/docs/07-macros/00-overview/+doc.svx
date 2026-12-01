@@ -60,7 +60,9 @@ TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$` a
 /// <reference types="@ogygia/image/types" />
 
 interface ImportMetaOg {
-  +++store<F extends (...args: never[]) => unknown>(factory: F): F;+++
+  +++ store<F extends (...args: never[]) => unknown>(
+    factory: F
+  ): F +++;
 }
 ```
 

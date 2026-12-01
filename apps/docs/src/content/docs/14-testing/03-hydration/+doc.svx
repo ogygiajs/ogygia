@@ -12,7 +12,10 @@ An island should wake from the markup the server sent. When the browser's first 
 ```ts title=tests/hydration.spec.ts
 import { test, expect } from './fixtures';
 
-test('every island hydrates from the server markup', async ({ page, ogygia }) => {
+test('every island hydrates from the server markup', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
   expect(await ogygia.hydration()).toHydrateCleanly();
 });
@@ -64,14 +67,21 @@ Since `t0` and `done` share the page's clock with a [recorded session](/docs/tes
 ```ts title=tests/wake.spec.ts
 import { test, expect } from './fixtures';
 
-test('the cart wakes only when opened', async ({ page, ogygia }) => {
+test('the cart wakes only when opened', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/');
   const before = await ogygia.hydration();
-  expect(before.islands.find((i) => i.name === 'Cart')?.status).toBe('asleep');
+  expect(
+    before.islands.find((i) => i.name === 'Cart')?.status
+  ).toBe('asleep');
 
   await page.getByRole('button', { name: 'Cart' }).click();
   const after = await ogygia.hydration();
-  expect(after.islands.find((i) => i.name === 'Cart')?.status).toBe('clean');
+  expect(
+    after.islands.find((i) => i.name === 'Cart')?.status
+  ).toBe('clean');
 });
 ```
 
@@ -85,8 +95,14 @@ For a key that survives such changes, set `islandKey` to an attribute your app r
 import { defineConfig } from '@playwright/test';
 import type { OgygiaTestOptions } from '@ogygia/testing';
 
-export default defineConfig<{ ogygiaOptions: OgygiaTestOptions }>({
-  use: { ogygiaOptions: { +++islandKey: 'data-block-id'+++ } }
+export default defineConfig<{
+  ogygiaOptions: OgygiaTestOptions;
+}>({
+  use: {
+    ogygiaOptions: {
+      +++islandKey: 'data-block-id'+++
+    }
+  }
 });
 ```
 
@@ -102,7 +118,10 @@ Both fields come from engine version 3. `toHydrateCleanly()` can let either case
 ```ts title=tests/forms.spec.ts
 import { test, expect } from './fixtures';
 
-test('the signup form hydrates cleanly', async ({ page, ogygia }) => {
+test('the signup form hydrates cleanly', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/signup');
   expect(await ogygia.hydration()).toHydrateCleanly({
     allowAttributeChanges: true,
@@ -121,7 +140,9 @@ Rules apply to attribute-only changes. An island whose every difference matches 
 import { defineConfig } from '@playwright/test';
 import type { OgygiaTestOptions } from '@ogygia/testing';
 
-export default defineConfig<{ ogygiaOptions: OgygiaTestOptions }>({
+export default defineConfig<{
+  ogygiaOptions: OgygiaTestOptions;
+}>({
   use: {
     ogygiaOptions: {
       ignoreAttributes: [
@@ -146,8 +167,13 @@ It takes only a `hydration()` report. Given any other report, it fails and says 
 ```ts title=tests/legacy.spec.ts
 import { test, expect } from './fixtures';
 
-test('the legacy page hydrates, healed islands aside', async ({ page, ogygia }) => {
+test('the legacy page hydrates, healed islands aside', async ({
+  page,
+  ogygia
+}) => {
   await page.goto('/legacy');
-  expect(await ogygia.hydration()).toHydrateCleanly({ +++allow: ['healed']+++ });
+  expect(await ogygia.hydration()).toHydrateCleanly({
+    +++allow: ['healed']+++
+  });
 });
 ```

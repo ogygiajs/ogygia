@@ -15,7 +15,9 @@ ogygia handles all of these with one idea, the **region**: a part of the page wi
 ```svelte title=src/routes/+page.svelte
 <script>
   import Menu from '$lib/Menu.svelte' with { wake: 'load' };
-  import Greeting from '$lib/Greeting.svelte' with { render: 'deferred' };
+  import Greeting from '$lib/Greeting.svelte' with {
+    render: 'deferred'
+  };
 </script>
 
 <Menu />
@@ -42,9 +44,16 @@ In the example, the page places a chart that wakes when it scrolls into view and
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Chart from '$lib/Chart.svelte' with { wake: 'visible' };
-  import Unread from '$lib/Unread.svelte' with { render: 'deferred', fetch: 'idle' };
-  import Sidebar from '$lib/Sidebar.svelte' with { wake: 'load' };
+  import Chart from '$lib/Chart.svelte' with {
+    wake: 'visible'
+  };
+  import Unread from '$lib/Unread.svelte' with {
+    render: 'deferred',
+    fetch: 'idle'
+  };
+  import Sidebar from '$lib/Sidebar.svelte' with {
+    wake: 'load'
+  };
 </script>
 
 <Chart />
@@ -54,7 +63,10 @@ In the example, the page places a chart that wakes when it scrolls into view and
 
 ```svelte title=src/lib/Sidebar.svelte
 <script>
-  import Ticker from '$lib/Ticker.svelte' with { render: 'live', wake: 'idle' };
+  import Ticker from '$lib/Ticker.svelte' with {
+    render: 'live',
+    wake: 'idle'
+  };
   import Prose from '$lib/Prose.svelte' with { wake: 'none' };
 </script>
 
@@ -99,7 +111,11 @@ export default defineConfig({
     ogygia({
       presets: {
         chart: { wake: 'visible', margin: '200px' },
-        pricing: { render: 'deferred', fetch: 'load', maxAge: '1h' }
+        pricing: {
+          render: 'deferred',
+          fetch: 'load',
+          maxAge: '1h'
+        }
       }
     }),
     sveltekit()
@@ -109,8 +125,13 @@ export default defineConfig({
 
 ```svelte title=src/routes/+page.svelte
 <script>
-  import Chart from '$lib/Chart.svelte' with { preset: 'chart' };
-  import Player from '$lib/Player.svelte' with { wake: 'load', keep: 'player' };
+  import Chart from '$lib/Chart.svelte' with {
+    preset: 'chart'
+  };
+  import Player from '$lib/Player.svelte' with {
+    wake: 'load',
+    keep: 'player'
+  };
 </script>
 
 <Chart />

@@ -16,7 +16,9 @@ import * as ogygia from 'ogygia/server';
 import { setProfilerStore } from '@ogygia/devtools/profiler/storage';
 import { PostgresStore } from '@ogygia/devtools/profiler/storage/postgres';
 
-+++setProfilerStore(new PostgresStore(process.env.DATABASE_URL ?? ''))+++;
++++ setProfilerStore(
+  new PostgresStore(process.env.DATABASE_URL ?? '')
+); +++
 
 export const handle = ogygia.handle();
 ```
@@ -64,7 +66,10 @@ import { setProfilerStore } from '@ogygia/devtools/profiler/storage';
 import { RedisStore } from '@ogygia/devtools/profiler/storage/redis';
 
 setProfilerStore(
-  new RedisStore(process.env.REDIS_URL ?? 'redis://localhost:6379', { +++ttlSeconds: 7 * 24 * 3600+++ })
+  new RedisStore(
+    process.env.REDIS_URL ?? 'redis://localhost:6379',
+    { +++ttlSeconds: 7 * 24 * 3600+++ }
+  )
 );
 
 export const handle = ogygia.handle();
@@ -181,7 +186,11 @@ export default defineConfig({
     ogygia(),
     devtools({
       profiler: {
-        +++sink: { url: 'https://example.com/profiler-rows', key: process.env.PROFILER_SINK_KEY, every: 10_000 }+++
+        +++ sink: {
+          url: 'https://example.com/profiler-rows',
+          key: process.env.PROFILER_SINK_KEY,
+          every: 10_000
+        } +++
       }
     }),
     sveltekit()

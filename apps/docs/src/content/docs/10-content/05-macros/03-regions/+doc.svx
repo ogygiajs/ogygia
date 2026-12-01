@@ -11,8 +11,12 @@ A [block](/docs/content/blocks) registry maps each `type` name your CMS sends to
 
 ```ts title=src/lib/blocks.ts
 import Hero from './blocks/Hero.svelte' with { region: 'raw' };
-import Prose from './blocks/Prose.svelte' with { region: 'raw' };
-import Callout from './blocks/Callout.svelte' with { region: 'raw' };
+import Prose from './blocks/Prose.svelte' with {
+  region: 'raw'
+};
+import Callout from './blocks/Callout.svelte' with {
+  region: 'raw'
+};
 
 export const registry = { Hero, Prose, Callout };
 ```
@@ -20,7 +24,9 @@ export const registry = { Hero, Prose, Callout };
 `import.meta.og.regions(glob)` writes those lines for you. At build time it finds every file the glob matches, relative to the module, writes one `with { region: 'raw' }` import for each, and replaces the call with an object of them, keyed by file name. A file added to the folder is in the registry on the next build.
 
 ```ts title=src/lib/blocks.ts
-export const registry = import.meta.og.regions('./blocks/*.svelte');
+export const registry = import.meta.og.regions(
+  './blocks/*.svelte'
+);
 // at build: { Callout: …, Hero: …, Prose: … }
 ```
 
@@ -37,7 +43,9 @@ Every match is imported `with { region: 'raw' }`: it renders as server HTML, shi
 A block that should hydrate needs a `wake` schedule, which the macro doesn't give. Import it yourself and spread the registry under it; a key you write after the spread replaces the one the glob made.
 
 ```ts title=src/lib/blocks.ts
-import Counter from './blocks/Counter.svelte' with { wake: 'visible' };
+import Counter from './blocks/Counter.svelte' with {
+  wake: 'visible'
+};
 
 export const registry = {
   ...import.meta.og.regions('./blocks/*.svelte'),
