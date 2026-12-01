@@ -41,7 +41,7 @@ With no `store`, pages are kept in an in-process memory store.
 
 ## Use
 
-A route opts out in Kit's own `config` (layouts merge into pages, the page's key wins). Opt out every page whose content depends on who is signed in: reading the session cookie alone doesn't keep it out of the store.
+A route opts out in Kit's own `config` (layouts merge into pages, the page's key wins). Opt out every page whose content depends on who is signed in: reading the session cookie alone doesn't keep it out of the store. Opt out `csr = true` routes too for now: their data requests are answered with the stored HTML (#2299).
 
 ```ts
 // src/routes/account/+page.ts

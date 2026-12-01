@@ -19,7 +19,9 @@ Set `postrender: false` in the route's `config`. The route renders on every requ
 
 Do this for every page whose content depends on who is signed in: an account page, a dashboard, a cart. Reading the session cookie isn't enough to keep such a page out of the store. A request with no session cookie (a crawler, a signed-out visitor, a CDN's own fetch) reads it as empty, which counts as nothing personal, so that render of the signed-out page is stored. From then on every visitor is served that copy, signed-in ones included, because a stored copy is served before any load runs. A request with a cookie never bypasses a stored page.
 
-The only other safe shape is a page that never answers a signed-out visitor with a `200`: redirect them with `303` or `307`, or answer `401`. Those responses are never stored, and a signed-in visitor's render isn't stored either, since it carries a cookie. Opting out says the same thing plainly, so prefer it.
+The only other safe shape is a page that never answers a signed-out visitor with a `200`: redirect them with `303` or `307`, or answer `401`. Those responses are never stored, and a signed-in visitor's render isn't stored either, since it carries a cookie. Never use `301` or `308` here: a permanent redirect is stored, and every signed-in visitor would be sent to the sign-in page until you clear it. Opting out says the same thing plainly, so prefer it.
+
+Opt out every `csr = true` route too, for now: a stored `csr = true` page breaks client-side navigation to it ([Which requests use the store](/docs/postrender/what-gets-stored#requests)).
 
 ```ts title=src/routes/account/+page.server.ts
 import type { PageServerLoad } from './$types';

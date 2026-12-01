@@ -18,20 +18,23 @@ curl -s -o /dev/null -D - http://localhost:4173/pricing \
 
 Every response postrender answered carries `x-ogygia-postrender`. Its value says how:
 
-| Value         | Meaning                                                                                                                              |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `stored`      | This request rendered the page, and the render was stored. The next request is a hit.                                                |
-| `hit`         | Served from the store. No load or component ran.                                                                                     |
-| `join`        | Rendered by another request that came in at the same moment, and served from what it stored.                                         |
-| `would-store` | Dev only: in a build, this render would be stored, unless the request carried a cookie ([below](#dev)).                              |
-| none          | Not answered from the store: the request isn't looked up, the render was refused, or it carried a cookie and no copy was stored yet. |
+| Value         | Meaning                                                                                                                                         |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stored`      | This request rendered the page, and the render was stored. The next request is a hit.                                                           |
+| `hit`         | Served from the store. No load or component ran.                                                                                                |
+| `join`        | Rendered by another request that came in at the same moment, and served from what it stored.                                                    |
+| `would-store` | Dev only: in a build, this render would be stored, unless the request carried a cookie. Router-table pages never get it in dev ([below](#dev)). |
+| none          | Not answered from the store: the request isn't looked up, the render was refused, or it carried a cookie and no copy was stored yet.            |
 
 A permanent redirect has no header on the request that stores it, and `hit` after that.
 
 Next to it, `last-modified` is when the page was stored, and `etag` changes whenever the stored HTML does. `cache-control` says what postrender told caches: `public, s-maxage=…` for a stored page, `private, no-store` for one it refused.
 
+The example below asks for a `/welcome` page whose load greets the visitor in their language with `request.headers.get('accept-language')`. Sent with that header, the render reads it and is refused. (Sent without it, the read comes back empty and the page is stored, as the [canonical copy](/docs/postrender/what-gets-stored#canonical).)
+
 ```bash
-curl -s -o /dev/null -D - http://localhost:4173/pricing | grep -i -e x-ogygia-postrender -e cache-control
+curl -s -o /dev/null -D - -H 'accept-language: fr' http://localhost:4173/welcome \
+  | grep -i -e x-ogygia-postrender -e cache-control
 # cache-control: private, no-store
 # (no x-ogygia-postrender: the render was refused)
 ```
@@ -41,7 +44,8 @@ curl -s -o /dev/null -D - http://localhost:4173/pricing | grep -i -e x-ogygia-po
 In `vite dev`, nothing is stored and nothing is served from the store, so every edit shows at once. The verdict still runs on every eligible page:
 
 - A page that would be stored gets `x-ogygia-postrender: would-store`. Check it in the network panel. The dev check ignores the request's cookies, and your browser almost always sends some to `localhost`, while a build never stores a render made for a request with a cookie. So read `would-store` as "the render is shareable", and check from a request without cookies (`curl`, a private window), or set the route to `'with-credentials'` ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 9).
-- A page that would be refused prints one line in the terminal, once per path, naming the read or the response that refused it ([`postrender_stays_per_request`](/e/postrender_stays_per_request)). For the pricing page, it names `/pricing` and `cookie:currency`.
+- A page that would be refused prints one line in the terminal, once per path, naming the read or the response that refused it ([`postrender_stays_per_request`](/e/postrender_stays_per_request)). For the welcome page it names `/welcome` and `header:accept-language`, since a browser always sends that header.
+- **Pages from an [`@ogygia/router`](/docs/router/overview) table are always reported as refused in dev**, blaming "the app's cache-control (no-store)". The router stamps `no-store` on every page in dev, and the dev check reads that as your choice. A build stores those pages normally, so check them there ([#2299](https://github.com/ogygiajs/ogygia/issues/2299)).
 
 To see real hits, build and run the app. `vite preview` runs the built server, with postrender storing as it will in production.
 
@@ -65,7 +69,7 @@ The usual fix for a read is to move the personal part into a [server island](/do
 When a visitor still sees content you've changed, find where the old copy lives:
 
 1. **The store.** Request the page straight from your server, not through the CDN. `x-ogygia-postrender: hit` with an old `last-modified` means the store still holds it.
-2. **The CDN.** If your server sends the new page but the CDN doesn't, the purge didn't reach it. Look for [`postrender_fanout_failed`](/e/postrender_fanout_failed) in the logs, which names the edge. Some prefix clears don't reach the CDN at all: the root `'/'` at Akamai and CloudFront, and a prefix deeper than three segments at Akamai ([Purge a CDN](/docs/postrender/stores#edges)). A CDN with no edge adapter is never purged; it keeps the page for its `s-maxage`.
+2. **The CDN.** If your server sends the new page but the CDN doesn't, the purge didn't reach it. Look for [`postrender_fanout_failed`](/e/postrender_fanout_failed) in the logs, which names the edge. Some clears don't reach some CDNs at all; [Purge a CDN](/docs/postrender/stores#edges) lists which. A CDN with no edge adapter is never purged; it keeps the page for its `s-maxage`.
 3. **The browser.** A stored page has a `last-modified` and no `max-age` (browsers ignore `s-maxage`), so a browser may treat it as fresh for a while by its own estimate, commonly a tenth of the time since `last-modified`, and show it without asking again, even after a clear. A page stored ten hours ago can stay in a browser for about an hour. A hard reload, or "Disable cache" in the browser's devtools, rules this out.
 
 If the store holds it, check the clear:
@@ -77,7 +81,7 @@ If the store holds it, check the clear:
 - **Did the write really happen?** A write the store refused still shows `x-ogygia-postrender: stored` for now ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 10), so look for [`postrender_store_failed`](/e/postrender_store_failed) in the log.
 - **Is the content itself old?** A hit shows what the loads returned when the page was stored. If a data cache under them still had the old document then, the new render stored old content. Clear the data cache first, then the page.
 
-To clear everything while you look, call `postrender.invalidateWhere({ prefix: '/' })`, and purge the whole property in your CDN's console, since that clear doesn't reach Akamai or CloudFront today.
+To clear everything while you look, call `postrender.invalidateWhere({ prefix: '/' })`, and see [Purge a CDN](/docs/postrender/stores#edges) for what that clear reaches at your CDN.
 
 ## Bypass the store {#bypass}
 

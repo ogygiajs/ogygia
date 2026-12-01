@@ -1,6 +1,6 @@
 ---
 title: Postrender
-summary: '@ogygia/postrender stores a page whole on its first request, when its render read nothing personal, and serves the stored bytes to every later visitor until you clear it. Kit, your loads and Svelte don''t run on a hit, and server islands inside the page still render per visitor.'
+summary: '@ogygia/postrender stores a page''s rendered HTML on its first request, when its render read nothing personal, and serves the stored bytes to every later visitor until you clear it. Kit, your loads and Svelte don''t run on a hit, and server islands inside the page still render per visitor.'
 related:
   - postrender/what-gets-stored
   - postrender/invalidate
@@ -9,7 +9,7 @@ related:
 
 Many pages would be prerendered if their content didn't change after the build. A CMS page, a docs page or a product listing gets a new version when an editor publishes, so it renders on every request instead, and almost every one of those renders produces the same HTML.
 
-Prerendering renders a page at build time. **Postrender** renders it at request time instead. The first request for a URL renders the page as usual. If that render read nothing personal (no cookie, no flag, no visitor's header), postrender stores the whole response and serves the stored bytes to every later request for that URL. Kit, your loads and Svelte don't run on a hit. When the content changes, you clear the page, and the next request renders it again, once.
+Prerendering renders a page at build time. **Postrender** renders it at request time instead. The first request for a URL renders the page as usual. If that render read nothing personal (no cookie, no flag, no visitor's header), postrender stores the rendered HTML and serves the stored bytes to every later request for that URL. Kit, your loads and Svelte don't run on a hit. When the content changes, you clear the page, and the next request renders it again, once.
 
 So the cost of a page moves from one render per request to one render per change. Prerendering is the special case where the only change is a deploy.
 

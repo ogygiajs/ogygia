@@ -41,18 +41,19 @@ The example above clears one post. To clear a page under both its slash forms, c
 import { postrender } from '@ogygia/postrender';
 
 export async function clearBoth(path: string): Promise<void> {
-  const bare = path.replace(/\/+$/, '') || '/';
+  const bare = path.replace(/\/+$/, '');
+  if (bare === '') return postrender.invalidate('/');
   await Promise.all([postrender.invalidate(bare), postrender.invalidate(`${bare}/`)]);
 }
 ```
 
 ## Clear a section {#prefix}
 
-`postrender.invalidateWhere({ prefix })` clears every page under a path: a locale, a section, or everything in the store with `'/'`. The `'/'` clear doesn't reach Akamai or CloudFront today, so purge those in the CDN's own console as well ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 7).
+`postrender.invalidateWhere({ prefix })` clears every page under a path: a locale, a section, or everything in the store with `'/'`.
 
 The prefix gets a leading slash and loses any trailing one, so `'blog/'`, `'/blog/'` and `'/blog'` are the same. It clears the page at the prefix and every page below it, and never a sibling that only starts with the same letters: `{ prefix: '/fr' }` clears `/fr`, `/fr/` and `/fr/about`, not `/fresh`.
 
-At the CDN, each edge purges the prefix its own way, and Akamai can only purge three segments deep. [Purge a CDN](/docs/postrender/stores#edges) has the details.
+At the CDN, each edge purges the prefix its own way, and some prefixes, `'/'` among them, don't reach every CDN today. [Purge a CDN](/docs/postrender/stores#edges) has the details.
 
 ```ts title=src/routes/api/publish-locale/+server.ts
 import { postrender } from '@ogygia/postrender';
@@ -162,7 +163,7 @@ Every stored page records the build that stored it, Kit's `version.name`, and is
 
 On the first page request after a server starts with a new build, postrender also clears the pages the previous build stored, at the store and at every edge, so they stop taking up room and no CDN keeps serving them. It finds the previous build in a record it keeps in the store. The memory store starts empty on every start, so this only matters for a shared store. With a CDN in front, each old page is purged by its own URL, one purge call per page per edge, which adds up on a large site ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 5).
 
-You don't write anything for this. To clear everything by hand, call `postrender.invalidateWhere({ prefix: '/' })`, and purge Akamai or CloudFront in their own console.
+You don't write anything for this. To clear everything by hand, call `postrender.invalidateWhere({ prefix: '/' })`.
 
 ## The TTL backstop {#ttl}
 

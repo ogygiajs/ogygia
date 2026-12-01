@@ -31,12 +31,12 @@ A request is looked up in the store, and its render may be stored, only when all
 
 - It's a `GET`. A `HEAD`, a `POST` or any other method renders as usual, and clears the stored page when it succeeds ([A post on a page clears it](/docs/postrender/invalidate#posts); [#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 2).
 - Its URL has no query string. `/blog?page=2` and even `/blog?utm_source=mail` render on every request, and are never served the stored `/blog`.
-- It's a page request: not Kit's `__data.json` request, not a [remote function](/docs/data-state/remote-functions) call (Kit hands those the page's URL), and not a server island's fetch.
+- It's a page request: not a [remote function](/docs/data-state/remote-functions) call (Kit hands those the page's URL), and not a server island's fetch. Kit's own data requests are the exception today, below.
 - The route may be stored ([Choose which pages are stored](/docs/postrender/choose)).
 - The app is running from a build, not `vite dev` and not prerendering. In dev the verdict still runs and tells you roughly what it would do, though it ignores the request's cookies ([Debug a stored page](/docs/postrender/debug#dev)).
 - The browser hasn't switched [devtools](/docs/devtools/overview) on. Its pages carry its own events, so they're never stored or served from the store.
 
-Because `__data.json` isn't stored, a page with `csr = true` is stored as a document, but a client-side navigation to it runs its loads.
+**Don't store a page with `csr = true` today.** Kit rewrites a data request's URL (`/page/__data.json`) to the page's own URL before any hook runs, so postrender looks it up as the page and answers it with the stored HTML. Kit expects data there, so a client-side navigation to that page fails, and a CDN keeps the HTML under the `__data.json` URL, where clearing the page doesn't reach it. Kit's route-resolution requests (`__route.js`) are answered the same way. Opt every `csr = true` route out with `postrender: false` until this is fixed ([#2299](https://github.com/ogygiajs/ogygia/issues/2299)). Pages with `csr = false`, ogygia's default, have no data requests and aren't affected.
 
 ```bash
 curl -s -o /dev/null -D - 'http://localhost:4173/blog' | grep -i x-ogygia-postrender
@@ -86,7 +86,7 @@ The same rule makes a signed-in page unsafe to leave eligible. Its signed-out re
 After the render, the response itself is checked. It's stored when it is:
 
 - a `200` with a `text/html` content type, a `+server.ts` that answers HTML included, or
-- a permanent redirect, `301` or `308`, with a `location`. Only its status and location are stored, and it's served with no body.
+- a permanent redirect, `301` or `308`, with a `location`. Only its status and location are stored, and it's served with no body, no `cache-control` and no edge headers. Browsers and CDNs keep permanent redirects by their own rules, often for a long time, and since it carries no cache tags, an Akamai or Cloudflare prefix clear doesn't reach it. Clear it by its path, and purge it in the CDN if you change where it points.
 
 Anything else is sent as it is and never stored: another status (`status 404`, a `302` or `307` redirect), a `set-cookie` header (`a set-cookie response header`), a non-HTML body (`a non-html response`), or a `cache-control` your app set that says `private` or `no-store` (`the app's cache-control (…)`). A page that streams Kit's load promises is refused even when no island reads them.
 
@@ -152,15 +152,14 @@ A stored page keeps the HTML exactly as rendered and its `content-type`. Postren
 
 Every other header on the response is dropped, whether your load, a hook or Kit itself set it, and the `cache-control` you set is replaced by postrender's. That applies to the first response too, the one whose render was stored. A page that needs its own headers, such as a `content-language` or a `link`, has to be opted out for now ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 4).
 
-A page with `csr = true` is stored like any other, and Kit hydrates the stored copy. A server island inside a stored page is signed for a long time, so keep `OGYGIA_SECRET` stable ([Fetch it in the browser with a server island](/docs/postrender/personal-parts#server-island)).
+A server island inside a stored page is signed for a long time, so keep `OGYGIA_SECRET` stable ([Fetch it in the browser with a server island](/docs/postrender/personal-parts#server-island)).
 
 ### A content security policy on a stored page {#csp}
 
-This matters most for Kit's own `content-security-policy`. With `kit.csp` configured, a stored page goes out with **no CSP header at all**, on the response that stored it and on every hit. In `nonce` mode it's worse: one request's nonce is baked into the HTML everyone is served. This is an open bug ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 6). Until it's fixed:
+This matters most for Kit's own `content-security-policy`. With `kit.csp` configured, a stored page goes out with **no CSP header at all**, on the response that stored it and on every hit. A nonce makes it worse: one request's nonce is baked into the HTML everyone is served. You don't have to have picked nonces for this. Kit's default `mode: 'auto'` uses a nonce on every server-rendered page that carries Kit's inline scripts, which is every `csr = true` page. This is an open bug ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 6). Until it's fixed:
 
-- **Don't store pages that use a nonce.** Opt those routes out with `postrender: false`.
-- **Opt out any route whose CSP has to restrict scripts**, since in `hash` mode the header is dropped too.
-- **For the directives that don't depend on the page** (`frame-ancestors`, `object-src`, `base-uri`, and the like), set the header from a `handle` placed first in `sequence()`, before `postrender.handle()`. It wraps every response, stored hits included.
+- **Opt out every route whose CSP restricts scripts** (`script-src`, or a `default-src` that covers scripts) with `postrender: false`, whatever its `mode`. A nonce is frozen, and hashes are dropped with the rest of the header.
+- **For the directives that don't depend on the page** (`frame-ancestors`, `object-src`, `base-uri`, and the like), set the header from a `handle` placed first in `sequence()`, before `postrender.handle()`. It wraps every response, stored hits included. Set it only when the response has none, as below: that fills the gap on stored pages and leaves Kit's own policy alone on the routes you opted out.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -170,7 +169,9 @@ import { postrender } from '@ogygia/postrender';
 
 const securityHeaders: Handle = async ({ event, resolve }) => {
   const response = await resolve(event);
-  response.headers.set('content-security-policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  if (+++!response.headers.has('content-security-policy')+++) {
+    response.headers.set('content-security-policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  }
   return response;
 };
 
