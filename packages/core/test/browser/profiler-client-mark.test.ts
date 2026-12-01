@@ -3,8 +3,8 @@
 // without the tag nothing is queued or sent.
 import { expect, test } from 'vitest';
 import { mark } from '../../../devtools/src/profiler/client.ts';
-import { _reset_beacon, _beacon_state } from '../../../devtools/src/profiler/beacon.ts';
-import { _restart_page_beacon } from '../../../devtools/src/profiler/beacon-standalone.ts';
+import { _reset_beacon, _beacon_state } from '../../../devtools/src/profiler/amondin.ts';
+import { _restart_page_beacon } from '../../../devtools/src/profiler/amondin-standalone.ts';
 import { scope, type Scope } from '@ogygia/machine';
 import { patch } from '../_patch.ts';
 
@@ -21,7 +21,7 @@ function with_tag(owner: Scope): string[] {
 	_reset_beacon();
 	const meta = document.createElement('meta');
 	meta.name = 'ogygia-profiler-beacon';
-	meta.content = '/__profiler/beacon';
+	meta.content = '/__profiler/amondin';
 	document.head.appendChild(meta);
 	owner.defer(() => meta.remove());
 	_restart_page_beacon();

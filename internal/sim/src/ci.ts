@@ -36,6 +36,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { LAST_SAID } from './watchdog.ts';
 
 const SIM = join(import.meta.dirname, '..');
 const ROOT = join(SIM, '..', '..');
@@ -127,10 +128,14 @@ const DIFF = /^at line \d+:$/;
  * What a finding is about, without what changes from seed to seed: its oracle, and what the oracle
  * said (its first two lines; for two documents compared, the page and the lines that differ),
  * without when it was seen (the action that showed it), deeper than the page's first path segment,
- * or numbers, hashes and a stack frame's file and position (a rebuilt app moves every one).
+ * or numbers, hashes and a stack frame's file and position (a rebuilt app moves every one). A dead
+ * worker's is how it died, its exit code or signal kept whole: what it last said is a server's log,
+ * other on every run.
  */
 export function signature(f: Pick<Finding, 'oracle' | 'detail'>): string {
 	const said = f.detail.replace(WHEN, '').split('\n');
+	const quoted = said.findIndex((l) => l.endsWith(LAST_SAID));
+	if (quoted !== -1) said.length = quoted + 1;
 	const about = (
 		DIFF.test(said[1] ?? '')
 			? [said[0], said.find((l) => l.startsWith('- ')), said.find((l) => l.startsWith('+ '))]
@@ -142,7 +147,7 @@ export function signature(f: Pick<Finding, 'oracle' | 'detail'>): string {
 		.replace(APP_URL, '$1')
 		.replace(/(https?:\/\/[^\s"?]*)\?[^\s"]*/g, '$1')
 		.replace(/\.[\w-]{8}\.(js|css)\b/g, '.#.$1')
-		.replace(/[0-9a-f]{8,}|\d+/g, '#');
+		.replace(/(\bexited \(\w+\))|[0-9a-f]{8,}|\d+/g, (n, exit?: string) => exit ?? '#');
 	return createHash('sha1').update(`${f.oracle} ${about}`).digest('hex').slice(0, 10);
 }
 
@@ -444,6 +449,65 @@ function file(groups: Map<string, Finding[]>): Filed[] {
 	return out;
 }
 
+/** Oracles that judge a whole batch, or a worker between seeds, not one seed: no seed's test could
+ *  ever go red for one. */
+const BATCH_ORACLES: ReadonlySet<string> = new Set(['heap', 'idle_crash']);
+
+/** Whether a finding is filed with a seeded test on a branch of its own (test/ci.test.ts). */
+export function seeded_test(f: Pick<Finding, 'oracle'>): boolean {
+	return !BATCH_ORACLES.has(f.oracle);
+}
+
+/** A new finding's issue: what the oracle said, where it was seen, and for one seed its replay,
+ *  actions, trace and the branch of its seeded test (`branch`; null for a batch's finding). */
+export function issue_body(
+	f: Finding,
+	sig: string,
+	list: readonly Finding[],
+	branch: string | null
+): string {
+	const mark = `dst-signature: ${sig}`;
+	const head = [
+		`The scheduled simulator run found something new. Oracle: \`${f.oracle}\`. Not yet read by a person: the description below is the oracle's, and the next step is to shrink it and say in plain words what a user sees.`,
+		'',
+		'```',
+		f.detail.slice(0, 3000),
+		'```',
+		''
+	];
+	if (branch === null)
+		return [
+			...head,
+			'A finding of the whole batch, not of one seed: it has no seeded test. The count and the seeds are above.',
+			'',
+			mark
+		].join('\n');
+	return [
+		...head,
+		`Seed ${f.seed}, ${f.steps} actions, network faults: ${f.faults.join(', ') || 'none'}. Seen in ${list.length} seed(s) this run, each after its own action and on its own page; one signature is one cause:`,
+		'',
+		seen(list),
+		'',
+		`Replay: \`pnpm -C internal/sim sim --seed ${f.seed} --steps ${f.steps}\` (add \`--step N\` for the trace up to action N), on the palaestra built as this run built it: \`OGYGIA_RULES=1 VITE_SIM_BUILD=v1 vite build\` in apps/palaestra, with no \`.svelte-kit/sim-builds\` beside it.`,
+		'',
+		'<details><summary>Actions</summary>',
+		'',
+		f.actions.map((a, i) => `${i + 1}. ${a}`).join('\n'),
+		'</details>',
+		'',
+		'<details><summary>Trace tail</summary>',
+		'',
+		'```',
+		f.trace_tail.join('\n'),
+		'```',
+		'</details>',
+		'',
+		`Failing test: \`internal/sim/test/found/${sig}.test.ts\` on branch \`${branch}\`.`,
+		'',
+		mark
+	].join('\n');
+}
+
 function file_one(open: Open[]): (sig: string, list: Finding[]) => Filed {
 	let made = 0;
 	return (sig, list) => {
@@ -473,41 +537,15 @@ function file_one(open: Open[]): (sig: string, list: Finding[]) => Filed {
 		}
 		if (!FILE || made >= MAX_NEW) return { sig, issue: null, repeat: false };
 		made++;
-		const branch = new FoundBranches(`https://github.com/${REPO}.git`, ROOT, env.GH_TOKEN).push(
-			sig,
-			`internal/sim/test/found/${sig}.test.ts`,
-			test_source(f, sig),
-			`test(sim): found ${sig}: ${f.oracle} (seed ${f.seed}, simulated at ${env.GITHUB_SHA ?? 'an unknown commit'})`
-		);
-		const body = [
-			`The scheduled simulator run found something new. Oracle: \`${f.oracle}\`. Not yet read by a person: the description below is the oracle's, and the next step is to shrink it and say in plain words what a user sees.`,
-			'',
-			'```',
-			f.detail.slice(0, 3000),
-			'```',
-			'',
-			`Seed ${f.seed}, ${f.steps} actions, network faults: ${f.faults.join(', ') || 'none'}. Seen in ${list.length} seed(s) this run, each after its own action and on its own page; one signature is one cause:`,
-			'',
-			seen(list),
-			'',
-			`Replay: \`pnpm -C internal/sim sim --seed ${f.seed} --steps ${f.steps}\` (add \`--step N\` for the trace up to action N), on the palaestra built as this run built it: \`OGYGIA_RULES=1 VITE_SIM_BUILD=v1 vite build\` in apps/palaestra, with no \`.svelte-kit/sim-builds\` beside it.`,
-			'',
-			'<details><summary>Actions</summary>',
-			'',
-			f.actions.map((a, i) => `${i + 1}. ${a}`).join('\n'),
-			'</details>',
-			'',
-			'<details><summary>Trace tail</summary>',
-			'',
-			'```',
-			f.trace_tail.join('\n'),
-			'```',
-			'</details>',
-			'',
-			`Failing test: \`internal/sim/test/found/${sig}.test.ts\` on branch \`${branch}\`.`,
-			'',
-			mark
-		].join('\n');
+		const branch = !seeded_test(f)
+			? null
+			: new FoundBranches(`https://github.com/${REPO}.git`, ROOT, env.GH_TOKEN).push(
+					sig,
+					`internal/sim/test/found/${sig}.test.ts`,
+					test_source(f, sig),
+					`test(sim): found ${sig}: ${f.oracle} (seed ${f.seed}, simulated at ${env.GITHUB_SHA ?? 'an unknown commit'})`
+				);
+		const body = issue_body(f, sig, list, branch);
 		const url = gh([
 			'issue',
 			'create',

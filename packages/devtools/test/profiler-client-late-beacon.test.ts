@@ -17,7 +17,7 @@ it('a mark made 11 s before the beacon loads reaches it', async () => {
 		readyState: 'complete',
 		visibilityState: 'visible',
 		querySelector: (sel: string) =>
-			sel.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/beacon' } : null,
+			sel.includes('ogygia-profiler-beacon') ? { getAttribute: () => '/__profiler/amondin' } : null,
 		querySelectorAll: () => [],
 		addEventListener: () => {},
 		removeEventListener: () => {}
@@ -29,8 +29,8 @@ it('a mark made 11 s before the beacon loads reaches it', async () => {
 	const { mark } = await import('../src/profiler/client.ts');
 	mark.start('early.boot').end();
 	await new Promise((r) => setTimeout(r, 11_000));
-	const { _restart_page_beacon } = await import('../src/profiler/beacon-standalone.ts');
-	const { beacon_page, install_beacon } = await import('../src/profiler/beacon.ts');
+	const { _restart_page_beacon } = await import('../src/profiler/amondin-standalone.ts');
+	const { beacon_page, install_beacon } = await import('../src/profiler/amondin.ts');
 	_restart_page_beacon();
 	install_beacon(false);
 	const page = beacon_page();

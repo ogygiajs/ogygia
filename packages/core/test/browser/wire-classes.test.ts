@@ -14,10 +14,11 @@ const loader = (path: string) =>
 		null,
 		import.meta.url
 	] as const;
-for (const path of ['app/a', 'app/b', 'app/c', 'app/d', 'app/e', 'app/f'])
+for (const path of ['app/a', 'app/b', 'app/c', 'app/d', 'app/e', 'app/f', 'app/g'])
 	wire_loaders[path] = loader(path);
 
 const { wire_classes_for } = await import('../../src/runtime/wire-classes.ts');
+const { class_download_failure } = await import('../../src/class-downloads.ts');
 
 /** A region whose props sidecar names `classes`. */
 function region(classes: string): Element {
@@ -57,6 +58,17 @@ test('a class module that fails to download lets the wake go on: its decode then
 	fail = 'app/b';
 	await expect(wire_classes_for(region('app/b'))).resolves.toBeDefined();
 	expect(loaded).toContain('app/b');
+});
+
+test('a class module that fails to download is noted, so its decode’s error carries the failure as its cause (#2280)', async () => {
+	fail = 'app/g';
+	await wire_classes_for(region('app/g'));
+	const failure = class_download_failure('app/g#Thing');
+	expect(failure).toBeInstanceOf(Error);
+	expect((failure as Error).message).toBe('app/g did not download');
+	fail = null;
+	await wire_classes_for(region('app/g'));
+	expect(class_download_failure('app/g#Thing'), 'it loaded: nothing is kept').toBeUndefined();
 });
 
 test('a class module that failed is not kept: the next wake that needs it loads it afresh', async () => {

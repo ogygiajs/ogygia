@@ -1,5 +1,29 @@
 # @ogygia/compiler
 
+## 0.16.5
+
+### Patch Changes
+
+- Updated dependencies [[`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef)]:
+  - @ogygia/core@0.16.5
+  - @ogygia/machine@0.16.5
+
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [[`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4)]:
+  - @ogygia/core@0.16.4
+  - @ogygia/machine@0.16.4
+
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.16.3
+  - @ogygia/machine@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

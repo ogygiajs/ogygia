@@ -195,6 +195,24 @@
 	],
 	"covered": [
 		{
+			"step": "wake: waking -> retrying",
+			"reason": "new with the island code retry (#2271): it needs island code to fail with no response while online, and the sim's network model breaks a download only while offline; the next sweep's --write moves it to reached if the fake browser takes it",
+			"test": "packages/core/test/browser/island-code-online-retry.test.ts",
+			"name": "an island whose code fails to download just after the browser is back online still wakes"
+		},
+		{
+			"step": "wake: retrying -> armed",
+			"reason": "new with the island code retry (#2271): reached only from retrying, which the sim's network model does not produce yet",
+			"test": "packages/core/test/browser/island-code-online-retry.test.ts",
+			"name": "an island whose code fails to download just after the browser is back online still wakes"
+		},
+		{
+			"step": "wake: retrying -> cold",
+			"reason": "new with the island code retry (#2271): reached only from retrying, which the sim's network model does not produce yet",
+			"test": "packages/core/test/browser/island-code-online-retry.test.ts",
+			"name": "an island that leaves the page while it waits to try its code again never arms or wakes again"
+		},
+		{
 			"step": "lake: waited -> settling",
 			"reason": "new with the lake machine (it replaced two WeakSets): the next sweep's --write moves it to reached if the fake browser takes it",
 			"test": "packages/core/test/lake-settle.test.ts",

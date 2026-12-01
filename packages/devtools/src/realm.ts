@@ -14,8 +14,8 @@ import {
 	leftover_island_seen,
 	leftover_island_gone
 } from './devtools/leftovers.ts';
-import { install_beacon } from './profiler/beacon.ts';
-import { beacon_hook } from './client-beacon.ts';
+import { install_beacon } from './profiler/amondin.ts';
+import { beacon_hook } from './client-amondin.ts';
 
 type Payload<K extends RuntimeHookName> = Parameters<RuntimeHooks[K]>[0];
 

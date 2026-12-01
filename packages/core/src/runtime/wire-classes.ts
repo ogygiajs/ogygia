@@ -1,6 +1,7 @@
 import { plainFlights } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again } from './import-again.ts';
+import { note_class_download } from '../class-downloads.ts';
 import { props_sidecar_of } from './sidecar.ts';
 import { yield_task } from './schedule.ts';
 import { download } from '../policies.ts';
@@ -26,8 +27,10 @@ const loads = plainFlights({
 
 function load(path: string): Promise<unknown> {
 	if (!loaders[path]) return Promise.resolve();
-	// oxlint-disable-next-line ogygia/no-silent-failures -- its decode then says which class is missing
-	return loads.get(path).catch(() => undefined);
+	return loads.get(path).then(
+		() => note_class_download(path, undefined),
+		(failure: unknown) => note_class_download(path, failure)
+	);
 }
 
 function scan(text: string | null | undefined, want: Set<string>): void {

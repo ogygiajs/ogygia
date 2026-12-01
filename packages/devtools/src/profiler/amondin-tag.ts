@@ -4,7 +4,7 @@
  */
 import { script } from '@ogygia/core';
 import { OGYGIA_BEACON } from '@ogygia/core/internal/server';
-import { standalone_beacon } from './beacon-standalone.ts';
+import { standalone_beacon } from './amondin-standalone.ts';
 
 /** The inline tag the profiler and the devtools put in a measured document's head. */
 export const BEACON_STANDALONE_TAG: string = script({

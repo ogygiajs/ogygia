@@ -91,7 +91,7 @@ describe('the beacon', () => {
 		const handle = profiler({ secret: SECRET });
 		const post = (body: string) =>
 			handle({
-				event: make_event('/__profiler/beacon', { method: 'POST', body }),
+				event: make_event('/__profiler/amondin', { method: 'POST', body }),
 				resolve: async () => new Response('no')
 			});
 		for (const body of bodies)

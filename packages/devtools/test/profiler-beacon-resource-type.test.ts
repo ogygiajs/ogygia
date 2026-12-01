@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { standalone_beacon, type PageBeacon } from '../src/profiler/beacon-standalone.ts';
+import { standalone_beacon, type PageBeacon } from '../src/profiler/amondin-standalone.ts';
 
 const KEY = Symbol.for('ogygia.beacon');
 
