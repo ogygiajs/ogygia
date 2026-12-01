@@ -137,7 +137,7 @@ export function page_applied(visit: PageVisit, doc?: Document): void {
 	let done = said.get(visit);
 	if (!done) said.set(visit, (done = new Set()));
 	for (const [path, how] of page) {
-		if (done.has(path)) continue;
+		if (done.has(path) || class_download_failure(path) === undefined) continue;
 		done.add(path);
 		console.error(
 			new OgygiaError('transportable_class_missing', { tag: path, failure: how }),
