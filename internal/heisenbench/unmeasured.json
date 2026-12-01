@@ -6233,7 +6233,7 @@
 			"reason": "a shape check (an object holding a Set), once per boot, constant work; packages/compiler/test/disclose-version.test.ts and packages/core/test/browser/disclose-version-named-element.test.ts run it"
 		},
 		{
-			"id": "packages/devtools/src/profiler/beacon.ts > restores_part",
+			"id": "packages/devtools/src/profiler/amondin.ts > restores_part",
 			"reason": "browser only: the first 20 entries of the restorer's log, once per beacon visit record, constant work"
 		},
 		{
