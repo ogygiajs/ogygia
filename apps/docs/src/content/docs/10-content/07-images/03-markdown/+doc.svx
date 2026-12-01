@@ -133,6 +133,8 @@ export default defineConfig({
 
 A frontmatter value that starts with `./` or `../` and ends in an image extension becomes a descriptor at build, wherever it sits: a nested object or a list works too. A missing file fails the build with [`image_not_found`](/e/image_not_found). A URL on a host `image({ remote: { hosts } })` lists (`cover: https://images.example.com/c.jpg`) becomes a descriptor too, fetched at build.
 
+A listed host's URL doesn't need an image extension: any `http(s)` URL on that host is fetched as an image, so `source: https://images.example.com/post.pdf` fails the build with [`image_remote_failed`](/e/image_remote_failed) ("not an image"). Keep other links to that host out of frontmatter, or on another host ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+
 Other strings stay strings: `images/share.png`, `diagram.png` and a URL on an unlisted host are left alone.
 
 ```md title=src/content/blog/harbor/+post.md
@@ -155,12 +157,12 @@ In the collection's schema, accept the descriptor with `isImage`, a check that a
 Define the collection in a `.server.ts` file, like every collection ([Define the collection in a server module](/docs/content/collections#define)), so its posts never reach a browser bundle.
 
 ```ts title=src/lib/blog.server.ts
-import { content, markdown } from '@ogygia/content';
+import { content } from '@ogygia/content';
 import { isImage, type ImageDescriptor } from '@ogygia/image';
 import * as v from 'valibot';
 
 export const blog = content({
-  loader: markdown(import.meta.glob('../content/blog/*/+post.md', { eager: true }), {
+  loader: import.meta.og.loader.markdown('../content/blog/*/+post.md', {
     id: (key) => key.split('/').at(-2) ?? key
   }),
   schema: v.object({
@@ -256,12 +258,12 @@ When each entry sits in its own folder with its image (`src/content/talks/<kind>
 The entry `meetup/00-intro` names `"./image.png"`, which is the glob's key `../content/talks/meetup/00-intro/image.png`. The load maps each entry as above, with `cover: beside(r.id, r.data.cover)`. A `../` path that leaves the entry folders needs a wider glob (`../content/talks/**/*.{png,jpg}`).
 
 ```ts title=src/lib/talks.server.ts
-import { content, json } from '@ogygia/content';
+import { content } from '@ogygia/content';
 import type { ImageDescriptor } from '@ogygia/image';
 import * as v from 'valibot';
 
 export const talks = content({
-  loader: json(import.meta.glob('../content/talks/*/*/+detail.json', { eager: true }), {
+  loader: import.meta.og.loader.json('../content/talks/*/*/+detail.json', {
     id: (key) => key.split('/').slice(-3, -1).join('/')
   }),
   schema: v.object({ title: v.string(), cover: v.string() })

@@ -84,7 +84,7 @@ The macro needs literal paths, so to pick an image at run time, read every candi
 | `alt`         | required        | What the image shows. Use `""` for a decorative image.                                                    |
 | `preset`      | none            | A preset from `image({ presets })`.                                                                       |
 | `layout`      | `'constrained'` | How the image sits on the page: `'constrained'`, `'fullWidth'` or `'fixed'` ([Pick a layout](#layouts)).  |
-| `width`       | none            | Display width, in CSS pixels.                                                                             |
+| `width`       | none            | Display width, in CSS pixels. Doesn't set the size with `fullWidth`.                                      |
 | `height`      | none            | Display height, in CSS pixels. With `width`, the files are cropped to that box.                           |
 | `aspect`      | none            | The box's shape, `16 / 9` or `'16/9'`. The files are cropped to it.                                       |
 | `position`    | `'center'`      | Where a crop keeps ([Crop to a shape](#crop)).                                                            |
@@ -154,7 +154,7 @@ export default defineConfig({
 The layout says how the image sits in its container. The files, the `srcset` and the `sizes` follow from it:
 
 - **`constrained`** (the default): as wide as `width`, or as the image itself when you leave `width` out. It shrinks with its container and never grows past that width. `sizes` is `(min-width: <width>px) <width>px, 100vw`. The files are the width and twice it, plus the steps of the width ladder below twice the width.
-- **`fullWidth`**: the container's full width on every screen, for heroes and banners. `sizes` is `100vw`, and the files are the whole ladder up to the image's own width.
+- **`fullWidth`**: the container's full width on every screen, for heroes and banners. `sizes` is `100vw`, and the files are the whole ladder up to the image's own width. `width` doesn't set the size: the `width` attribute is the image's own width (or its crop's), and CSS stretches it. With a `height`, the two still set the crop's shape.
 - **`fixed`**: exactly `width` × `height` CSS pixels, for avatars and icons. The files are exactly 1× and 2× the width (48 and 96 pixels for a 48-pixel avatar), as a density `srcset` (`1x`, `2x`), with no `sizes`.
 
 The ladder is `image({ breakpoints })`, `[320, 480, 640, 960, 1280, 1600, 2048]` by default. A step within a tenth of a width the layout names is left out: an image shown 900 wide gets no 960-pixel file beside its 900 one. No file is ever wider than the source can cover, so a small image never gets an upscaled file.
@@ -202,7 +202,7 @@ A file named for a crop carries its position, so `top` and `attention` crops of 
 
 Give `priority` to the one image that is the page's largest paint, usually the hero. It sets `loading="eager"`, `decoding="sync"` and `fetchpriority="high"`, and adds a `<link rel="preload" as="image">` to the head for the best format, with the same `imagesrcset` and `imagesizes`, so the browser starts the download before it reads the body.
 
-Every other image gets `loading="lazy"` and `decoding="async"`, so it downloads as the visitor scrolls near and decodes off the main thread. The profiler's [page insights](/docs/devtools/profiler/reading-reports) flag a largest paint that's still lazy (`lcp-lazy`).
+Every other image gets `loading="lazy"` and `decoding="async"`, so it downloads as the visitor scrolls near and decodes off the main thread. The profiler's page insights flag a largest paint that's still lazy (the `lcp-lazy` insight).
 
 An image with twins writes one preload per candidate set, each with the media it's shown at, so each visitor preloads only the file the `<picture>` will pick ([Dark images, art direction and less motion](/docs/content/images/twins)). An `<Img>` that renders in the browser adds no preload when the server already wrote one.
 

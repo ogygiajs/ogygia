@@ -65,7 +65,7 @@ An app with its own theme switch (a `data-theme` attribute, a class) tells the p
 
 A `<source media>` can't read an attribute, so with `theme` set, an image with a dark file renders two `<picture>`s, `data-og-theme="light"` and `data-og-theme="dark"`, and the plugin's stylesheet shows one. The dark one shows when the dark selector matches, or when the system prefers dark and the light selector doesn't; the light one otherwise. The stylesheet is a CSS file, so a strict CSP allows it, and an app without `theme` gets an empty one.
 
-Both images are lazy, and a lazy image that's hidden is never fetched, so only the shown picture downloads. A `priority` image can't be lazy, so both load, and each preload carries its theme's media: only a visitor whose chosen theme differs from the system pays for both. The `id` prop goes on the light picture's `<img>`.
+Both images are lazy, and a lazy image that's hidden is never fetched, so only the shown picture downloads. A `priority` image can't be lazy, so both pictures load for every visitor: the hidden one is only hidden, not skipped. The preloads carry each theme's media, so the system theme's file starts first. Leave `priority` off a dark-twinned image unless the double download is acceptable. The `id` prop goes on the light picture's `<img>`.
 
 Each selector is a plain CSS selector with no `{`, `}`, `;`, `<` or `>`; anything else fails with [`image_option_invalid`](/e/image_option_invalid).
 
@@ -150,7 +150,9 @@ export const hero = import.meta.og.image('./images/hero.jpg', {
 
 ## Show a still to visitors who ask for less motion {#motion}
 
-A moving image (an animated GIF or WebP) gets a still twin by itself: its first frame, in the image's formats (AVIF and WebP by default), shown at `(prefers-reduced-motion: reduce)`. A visitor whose system asks for less motion sees the still, with no script. The still's file name has `-s` after its size.
+A moving image gets a still twin by itself: its first frame, in the image's formats (AVIF and WebP by default), shown at `(prefers-reduced-motion: reduce)`. A visitor whose system asks for less motion sees the still, with no script. The still's file name has `-s` after its size.
+
+A moving image is any source sharp reads with more than one frame: an animated GIF or WebP, and also a multi-page TIFF, such as a scan, which is then shown as animated WebP too ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Export a scan's first page as its own file to show it as a still image.
 
 The still follows a system setting; it doesn't put a pause control on the page. If a long or looping animation needs one (WCAG's success criterion 2.2.2, Pause, Stop, Hide), that's still yours to add.
 
@@ -158,7 +160,7 @@ The moving image itself is offered as animated WebP only, whatever the formats s
 
 - **sharp** makes the still on any page.
 - **Cloudflare** makes it with `anim=false`.
-- **Vercel's optimizer** can't keep one frame. With `vercel()` alone, no moving image offers a still, and the build says so with [`image_still_left_out`](/e/image_still_left_out). That holds on prerendered pages too, even though the build could make the still with sharp, and the warning's advice to prerender doesn't bring it back ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Vercel can't resize a moving image either, so on a page rendered on request, and on every page in dev, the moving image itself fails with [`image_encoder_cannot`](/e/image_encoder_cannot) ([`vercel()` alone](/docs/content/images/deploy#vercel-alone)). List `sharp()` after `vercel()` and the endpoint makes them ([Vercel](/docs/content/images/deploy#vercel)).
+- **Vercel's optimizer** can't keep one frame. With `vercel()` alone, no moving image offers a still, and the build says so with [`image_still_left_out`](/e/image_still_left_out). That holds on prerendered pages too, and the warning's advice to prerender doesn't bring it back ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Vercel can't resize a moving image either, so it fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on a page rendered on request, and in dev ([why dev differs](/docs/content/images/deploy#dev)). List `sharp()` after `vercel()` and the endpoint makes them ([Vercel](/docs/content/images/deploy#vercel)).
 
 `descriptor.animated` is `true` for a moving source, so a component can pick a narrower preset for it. In markdown, `image({ markdown: { animated } })` does that for you ([Moving images in markdown](/docs/content/images/markdown#animated)).
 

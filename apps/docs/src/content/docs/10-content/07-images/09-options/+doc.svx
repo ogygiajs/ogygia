@@ -50,7 +50,7 @@ A preset takes these keys. Each prop an `<Img>` passes says over the preset's va
 | Key           | What it is                                                                                                        |
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `layout`      | `'constrained'` (the default), `'fullWidth'` or `'fixed'`.                                                        |
-| `width`       | Display width, in CSS pixels. A whole number above 0.                                                             |
+| `width`       | Display width, in CSS pixels. A whole number above 0. Doesn't set the size with `fullWidth`.                      |
 | `height`      | Display height. With `width`, the box the files are cropped to.                                                   |
 | `aspect`      | The box's shape, `16 / 9` or `'16/9'` (`'16:9'` works too).                                                       |
 | `position`    | Where a crop keeps: `'center'`, `'centre'`, `'top'`, `'bottom'`, `'left'`, `'right'`, `'attention'`, `'entropy'`. |
@@ -129,7 +129,7 @@ A quality set in more than one place is picked in this order: `getImage()`'s or 
 
 Some files are special:
 
-- **An animated GIF or WebP** is offered as animated WebP only, whatever `formats` says, with a first-frame still for visitors who ask for less motion ([Less motion](/docs/content/images/twins#motion)). Every frame is kept: a 1200 × 800 screen recording of 300 frames encodes in about half a second.
+- **An animated GIF or WebP**, or any source with more than one frame (a multi-page TIFF counts, [#2290](https://github.com/ogygiajs/ogygia/issues/2290)), is offered as animated WebP only, whatever `formats` says, with a first-frame still for visitors who ask for less motion ([Less motion](/docs/content/images/twins#motion)). Every frame is kept: a 1200 × 800 screen recording of 300 frames encodes in about half a second.
 - **An SVG** is served as it is, with no `srcset` and no placeholder: it already scales.
 - **A transparent image** gets no blur placeholder, since the blur would show through.
 
@@ -173,22 +173,22 @@ export default defineConfig({
 
 An `ImageDescriptor` is plain data: it crosses island props, sits in frontmatter and in a load's result, and is written into a module as a literal. It names no encoded file; `<Img>` picks those at render. Make descriptors with the macro, `remoteImage()` or a card maker, not by hand: the render checks the `id` and the placeholder, and a live server checks that the `id` matches the file `src` names.
 
-| Field      | What it is                                                                                                                                     |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`       | The source's identity: a hash of its bytes. For a `remoteImage()`, `r` and a hash of its URL and `version`; for a card, `c` and a hash.        |
-| `src`      | The original file's URL, shipped as an asset. A `remoteImage()`'s URL; a card's own-size PNG.                                                  |
-| `width`    | The image's width in pixels, after its EXIF orientation and `ops`.                                                                             |
-| `height`   | The image's height in pixels, the same way.                                                                                                    |
-| `format`   | The source's own format: `'avif'`, `'webp'`, `'png'`, `'jpeg'`, `'gif'`, `'svg'` or `'tiff'`.                                                  |
-| `ph`       | The placeholder, a 16-pixel-wide WebP `data:` URL. Absent for a transparent image, an SVG, a `remoteImage()`, a card, or `placeholder: false`. |
-| `animated` | `true` for an animated GIF or WebP the build read. Absent otherwise, a `remoteImage()` included.                                               |
-| `quality`  | The source's own `quality`, when the macro set one.                                                                                            |
-| `ops`      | The source's pixel operations, when it has any.                                                                                                |
-| `warm`     | The presets the build made this source's files for.                                                                                            |
-| `alt`      | Alt text the source carries: `remoteImage()`'s `alt`. A markdown image passes its text to `<Img alt>` instead.                                 |
-| `from`     | `'remote'` for a `remoteImage()`, `'card'` for a share card. Absent for a file the build read.                                                 |
-| `card`     | A card's component and props, as its file URLs carry them.                                                                                     |
-| `twins`    | The source's own twins: its `dark` file and its `art` files, each a `Twin` with its own descriptor.                                            |
+| Field      | What it is                                                                                                                                                |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | The source's identity: a hash of its bytes. For a `remoteImage()`, `r` and a hash of its URL and `version`; for a card, `c` and a hash.                   |
+| `src`      | The original file's URL, shipped as an asset. A `remoteImage()`'s URL; a card's own-size PNG.                                                             |
+| `width`    | The image's width in pixels, after its EXIF orientation and `ops`.                                                                                        |
+| `height`   | The image's height in pixels, the same way.                                                                                                               |
+| `format`   | The source's own format: `'avif'`, `'webp'`, `'png'`, `'jpeg'`, `'gif'`, `'svg'` or `'tiff'`.                                                             |
+| `ph`       | The placeholder, a 16-pixel-wide WebP `data:` URL. Absent for a transparent image, an SVG, a `remoteImage()`, a card, or `placeholder: false`.            |
+| `animated` | `true` for a source the build read with more than one frame: an animated GIF or WebP, or a multi-page TIFF. Absent otherwise, a `remoteImage()` included. |
+| `quality`  | The source's own `quality`, when the macro set one.                                                                                                       |
+| `ops`      | The source's pixel operations, when it has any.                                                                                                           |
+| `warm`     | The presets the build made this source's files for.                                                                                                       |
+| `alt`      | Alt text the source carries: `remoteImage()`'s `alt`. A markdown image passes its text to `<Img alt>` instead.                                            |
+| `from`     | `'remote'` for a `remoteImage()`, `'card'` for a share card. Absent for a file the build read.                                                            |
+| `card`     | A card's component and props, as its file URLs carry them.                                                                                                |
+| `twins`    | The source's own twins: its `dark` file and its `art` files, each a `Twin` with its own descriptor.                                                       |
 
 ## Message codes {#codes}
 

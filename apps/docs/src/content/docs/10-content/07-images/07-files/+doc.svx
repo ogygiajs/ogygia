@@ -103,7 +103,7 @@ Pass a preset name, or a list of them, to the macro. The build writes those file
 - **A prop that changes the files** (`<Img of={hero} preset="cover" width={300}>`: a layout, size, crop or `art`) asks for other files, which the endpoint makes as usual. `sizes`, `priority`, `placeholder` and `morph` change no file, so they keep the warmed ones.
 - **A name the config doesn't declare** fails the build with [`image_warm_unknown`](/e/image_warm_unknown).
 - **In dev** every file comes from the endpoint, warmed or not.
-- **On an edge runtime**, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production. Dev doesn't know that: it still asks your encoder list, and a crop or operation it can't make fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page, warmed or prerendered ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). On Vercel, `[vercel(), sharp()]` makes it work in dev too. With `cloudflare()`, which takes no `sharp()` after it, only a crop or operation Cloudflare can make works in dev.
+- **On an edge runtime**, or with an encoder that can't make a crop or operation on request, warmed files are made by the build with sharp, so they work in production, though dev still refuses them ([Why dev refuses more than production](/docs/content/images/deploy#dev)).
 
 ```ts title=src/lib/images.ts
 export const hero = import.meta.og.image('./images/hero.jpg', { +++warm: 'cover'+++ });

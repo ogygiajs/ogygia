@@ -45,7 +45,7 @@ export default {
 
 ## Use a format link previews show {#share-format}
 
-Link previews show PNG and JPEG; most show no AVIF or WebP. A [share card's](/docs/content/images/cards) `src` is already a PNG. For a photo, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. An animated image is always animated WebP, whatever `formats` says, so pick a still image for a share tag.
+Link previews show PNG and JPEG; most show no AVIF or WebP. A [share card's](/docs/content/images/cards) `src` is already a PNG. For anything else, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. Use `['jpeg']` for a photo and `['png']` for an image with transparency: JPEG has no alpha, so transparent areas take whatever color the hidden pixels hold, usually black. An animated image is always animated WebP, whatever `formats` says, so pick a still image for a share tag.
 
 In dev, a page whose `og:image` or `twitter:image` names an AVIF or WebP file says [`image_share_format`](/e/image_share_format).
 

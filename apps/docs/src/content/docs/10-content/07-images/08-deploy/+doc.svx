@@ -15,7 +15,7 @@ A prerendered page is the easy case: the build makes every file it shows, with s
 | `cloudflare()` | Cloudflare's Image Transformations links, or the Worker's Images binding | Cloudflare Workers            |
 | `vercel()`     | Vercel's Image Optimization links, for plain resizes                     | Vercel, listed with `sharp()` |
 
-All three come from `@ogygia/image/vite`. The dev server always makes files with sharp, since no platform CDN runs there, but it refuses what your encoders can't make on request. It does that on every page, even one you prerender or warm, where production would be fine because the build makes those files with sharp ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+All three come from `@ogygia/image/vite`. The dev server always makes files with sharp, but refuses what your encoders can't make on request, on every page ([Why dev refuses more than production](#dev)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -66,10 +66,10 @@ On adapter-cloudflare, list `cloudflare()`. A prerendered page's files are still
 
 With links on, the few files a link can't name (a PNG made from another format) still go to the endpoint and its binding, so add the binding either way.
 
-| Option    | Default    | What it does                                                                                               |
-| --------- | ---------- | ---------------------------------------------------------------------------------------------------------- |
-| `links`   | `true`     | Name files as Image Transformations links. `false`: the endpoint makes every file with the Images binding. |
-| `binding` | `'IMAGES'` | The Images binding's name in the Worker's wrangler config. Letters, digits, `_` and `$`.                   |
+| Option    | Default    | What it does                                                                                                        |
+| --------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| `links`   | `true`     | Name files as Image Transformations links. `false`: the endpoint makes every file with the Images binding.          |
+| `binding` | `'IMAGES'` | The Images binding's name in the Worker's wrangler config. Letters, digits, `_` and `$`, not starting with a digit. |
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -82,10 +82,16 @@ export default defineConfig({
 });
 ```
 
+Add the binding to the `wrangler.jsonc` your adapter-cloudflare app already has, beside its `main`, `assets` and `compatibility_date`:
+
 ```jsonc title=wrangler.jsonc
 {
+  "name": "my-app",
+  "main": ".svelte-kit/cloudflare/_worker.js",
+  "compatibility_date": "2025-01-01",
   "compatibility_flags": ["nodejs_compat"],
-  "images": { "binding": "IMAGES" }
+  "assets": { "binding": "ASSETS", "directory": ".svelte-kit/cloudflare" },
+  +++"images": { "binding": "IMAGES" }+++
 }
 ```
 
@@ -186,9 +192,10 @@ Anyone can ask `/_vercel/image` for any of your originals at any width in `sizes
 
 With `vercel()` alone (no `sharp()` after it), the server holds no encoder, and the function's bundle no sharp; sharp is needed to build only.
 
-- A page rendered on request that asks for a file Vercel can't make fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the need. In dev, every page does, prerendered ones included ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+- A page rendered on request that asks for a file Vercel can't make fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the need. In dev every page does ([see above](#dev)).
 - No moving image offers a reduced-motion still ([`image_still_left_out`](/e/image_still_left_out)), on prerendered pages too ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
-- A share card rendered on request is still drawn by the function, but one that shows an image fails with [`image_card_source`](/e/image_card_source), since only sharp fits a card's images.
+- A share card rendered on request is still drawn by the function at its own size, but one that shows an image fails with [`image_card_source`](/e/image_card_source), since only sharp fits a card's images.
+- A share card shown through `<Img>` or `getImage()` on a live page asks for resized AVIF and WebP files, which nothing can make: each answers `500` with [`image_settle_failed`](/e/image_settle_failed). It works in dev, where sharp makes them ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Use the card's `src` as it is, or prerender the page.
 
 Each width keeps its two `<source>` rows (AVIF at quality 60, WebP at 80): the browser picks the row, Vercel the format. `vercel dev` doesn't run the optimizer, so these files load only once deployed.
 
@@ -212,9 +219,7 @@ export const encoder = [vercel(), sharp()]; // fine
 
 ## What each encoder can make {#encoders}
 
-A page rendered on request that asks an encoder for something it can't make, with nothing after it that can, fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the encoder and the need. Pick another position or operation, prerender the page, or warm the preset: the build makes prerendered and warmed files with sharp.
-
-Prerendering or warming fixes production only. The dev server asks your encoder list for every file, so the page keeps failing in dev until the list can make it, for example `[vercel(), sharp()]` on Vercel ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+A page rendered on request that asks an encoder for something it can't make, with nothing after it that can, fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the encoder and the need. Pick another position or operation, prerender the page, or warm the preset: the build makes prerendered and warmed files with sharp. That fixes production only: dev still fails ([below](#dev)).
 
 | A file that needs                                        | sharp | Cloudflare (links and binding)                                      | Vercel                     |
 | -------------------------------------------------------- | ----- | ------------------------------------------------------------------- | -------------------------- |
@@ -234,9 +239,15 @@ Prerendering or warming fixes production only. The dev server asks your encoder 
 | `gamma`                                                  | yes   | no (Cloudflare's gamma is an exposure curve)                        | no                         |
 | AVIF, WebP                                               | yes   | `format=` (AVIF past 1200 pixels a side comes back as WebP or JPEG) | from the `Accept` header   |
 | JPEG                                                     | yes   | `format=jpeg`                                                       | no                         |
-| PNG from a PNG source                                    | yes   | no `format=` (the source's own format is kept)                      | no                         |
+| PNG from a PNG source                                    | yes   | yes (a link names no `format=`, so the PNG source's own is kept)    | no                         |
 | PNG from any other source                                | yes   | the binding only (a link's `format=` takes no `png`)                | no                         |
 | an AVIF source                                           | yes   | no (Cloudflare reads AVIF on an Enterprise plan only)               | yes                        |
 | a GIF or TIFF source                                     | yes   | yes                                                                 | no (sent as it is)         |
 | an animated source                                       | yes   | yes                                                                 | no (sent as it is)         |
 | a moving image's first frame                             | yes   | `anim=false`                                                        | no                         |
+
+### Why dev refuses more than production {#dev}
+
+The dev server makes every file with sharp, since no platform CDN runs there, but it checks each file against your encoder list as if the page rendered on request. So a crop, operation or format your encoders can't make fails with [`image_encoder_cannot`](/e/image_encoder_cannot) on every page in dev, even a page you prerender or a preset you warm, where production is fine because the build makes those files with sharp ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+
+Until that changes, the page works in dev only when the list can make the file. On Vercel, `[vercel(), sharp()]` does. With `cloudflare()`, which takes no `sharp()` after it, only a crop or operation Cloudflare can make works in dev.
