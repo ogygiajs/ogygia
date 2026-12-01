@@ -170,7 +170,7 @@ It exits with 0 when the budget passes, 1 when it fails, and 2 when the argument
 npx ogygia bisect --good <ref> --page /x --build "<cmd>" --start "<cmd>" --url <origin> [options]
 ```
 
-Finds the first commit that made a page slower. Run it in your repository: it checks out commits between `--good` and `--bad` in temporary git worktrees, builds each one, starts it, profiles the page, and binary-searches for the culprit. It measures both ends first and counts a commit as bad when its median render is past the bar between them. A commit that fails to build or measure is skipped. [First bad commit](/docs/devtools/profiler/scripts#first-bad-commit) has a worked example.
+Finds the first commit that made a page slower. Run it in your repository: it checks out commits between `--good` and `--bad` in temporary git worktrees, builds each one, starts it, profiles the page, and binary-searches for the culprit. It measures both ends first and counts a commit as bad when its median render is past the bar between them. A commit that fails to build or measure is skipped. [First bad commit](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit-first-bad-commit) has a worked example.
 
 | Flag                   | Default                   | What it does                                                                                                                                |
 | ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |

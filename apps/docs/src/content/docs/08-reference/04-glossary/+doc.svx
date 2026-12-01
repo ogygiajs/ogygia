@@ -56,7 +56,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **Data shaking** (`dataShake()`): a build helper that ships only the `page.data` keys your islands read. See [dataShake()](/docs/reference/api#ogygiavite-datashake).
 - **Query seeding**: in a production build, query results the server render awaited are written into the page, so an island reads them instead of fetching again. See [Why the island doesn't fetch twice](/docs/data-state/remote-functions#seeding).
 - **Remote function**: Kit's `query`, `command`, `form` and `prerender`, which work inside islands unchanged. See [Remote functions](/docs/data-state/remote-functions).
-- **Form continuity**: half-filled form fields in islands survive leaving a page and coming back. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
+- **Form continuity**: half-filled form fields in islands survive leaving a page and coming back. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
 
 ## The server side {#server}
 

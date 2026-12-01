@@ -29,7 +29,7 @@ A collection passed on its own is arranged from its entries' ids and order:
 - **Page names** come from the entry's `title`, or its id when there's none. A `badge` field shows after the name.
 - **A folder with its own page** (`guide` beside `guide/one`) becomes a group led by that page.
 
-How `NN-` prefixes are checked, and how `dated()` orders by a date instead, belongs to the collection: see [Order a docs folder](/docs/content/macros/loaders#folder) and [Folder options](/docs/content/macros/loaders#folder-options). An address is the entry's id, so `03-routing/+doc.svx` is served at `/routing`.
+How `NN-` prefixes are checked, and how `dated()` orders by a date instead, belongs to the collection: see [Order a docs folder](/docs/content/macros/loaders#folder) and [Folder options](/docs/content/macros/loaders#folder-folder-options). An address is the entry's id, so `03-routing/+doc.svx` is served at `/routing`.
 
 ```
 content/docs/
@@ -118,7 +118,7 @@ When a [live source](/docs/content/collections#live) or an edit in dev changes t
 
 ## Dated posts {#dated}
 
-A blog orders by date, not by number. Pass `dated()` as the folder loader's convention: a file named `2026-08-13-release.md` sorts by its date, oldest first, and is served at `/release`. A blog folder holds `.md` files rather than `+doc.svx` folders, so the loader also needs `page` (which files are posts) and `meta` (which files label sections). Without `page`, every post fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file). [Folder options](/docs/content/macros/loaders#folder-options) covers `dated()`, `dateOf()` and the rest.
+A blog orders by date, not by number. Pass `dated()` as the folder loader's convention: a file named `2026-08-13-release.md` sorts by its date, oldest first, and is served at `/release`. A blog folder holds `.md` files rather than `+doc.svx` folders, so the loader also needs `page` (which files are posts) and `meta` (which files label sections). Without `page`, every post fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file). [Folder options](/docs/content/macros/loaders#folder-folder-options) covers `dated()`, `dateOf()` and the rest.
 
 ```ts title=src/lib/blog.server.ts
 import { content, dated, fields, site } from '@ogygia/content';
@@ -242,4 +242,4 @@ export const GET = async () => {
 - **Do** treat an outline error as a real mistake: a page nobody can reach, or two pages at one address.
 - **Do** add `redirect_from` when you move a page, and keep the field in your schema.
 - **Don't** keep a separate list of pages by hand. A new file joins the sidebar as soon as the collection sees it.
-- **Don't** put order in `+meta.json`. Order comes from the `NN-` prefix (or the date); the sidebar file names the section, and `"ordered": false` in it turns the prefix check off ([Folder options](/docs/content/macros/loaders#folder-options)).
+- **Don't** put order in `+meta.json`. Order comes from the `NN-` prefix (or the date); the sidebar file names the section, and `"ordered": false` in it turns the prefix check off ([Folder options](/docs/content/macros/loaders#folder-folder-options)).

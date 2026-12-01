@@ -223,7 +223,7 @@ Dashboards navigate: from the overview to orders to one order. With the [SPA rou
 
 - **Filters can follow the visitor.** Give the codec an `id`, and the same live `Filters` instance follows the visitor from page to page within the tab, so the detail page opens with the range they chose. Without an `id`, each page starts fresh. For dashboards people share by link, keep the filters in the URL and read them in `load`. See [Keep state across navigations](/docs/data-state/state-context#continuity-surviving-navigation).
 - **An expensive tile can come along.** `with { wake: 'load', keep: 'chart' }` moves the live island into the next page instead of mounting it again, so a chart keeps its zoom and its fetched data, and the next page's props are pushed in. See [Client islands](/docs/regions/client-islands#keep).
-- **Half-filled forms come back.** A settings form left mid-edit is filled in again when the visitor returns to it in the same tab. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
+- **Half-filled forms come back.** A settings form left mid-edit is filled in again when the visitor returns to it in the same tab. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
 
 ## Built-in parts {#dont-build}
 

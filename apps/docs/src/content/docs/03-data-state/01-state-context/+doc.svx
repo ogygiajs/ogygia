@@ -125,7 +125,7 @@ The two widgets below are separate islands that share one `Cart`, passed as a pr
   <div class="doc-demo"><SharedAdd {cart} /></div>
 </div>
 
-### How it stays live {#how-it-stays-live}
+### How it stays live
 
 The codec only copies data. The object stays live because the server gives each instance one **id**, and the browser rebuilds each id once and hands every island the same object. An island that wakes late (`visible`, `idle`) gets the instance the others already hold, with its current state.
 
@@ -290,7 +290,7 @@ export class Cart {
 
 It needs the SPA router; without it, dev warns ([`keep_without_router`](/e/keep_without_router)). [Client islands](/docs/regions/client-islands#keep) has an example. To keep a block of plain markup with the islands inside it, use [`data-ogygia-keep`](/docs/app/spa-router#keep) instead.
 
-### Half-filled forms {#half-filled-forms}
+### Half-filled forms
 
 Fields a visitor typed into survive leaving the page and coming back, with no setup. Before each navigation, the router records every input, textarea and select inside an island whose value differs from what the server rendered. When the visitor comes back to the same path in the same tab, by a link or Back, each field is filled in again as its island wakes, and `input` and `change` fire so `bind:` picks the value up. The query string isn't part of the match, so `/search?q=a` and `/search?q=b` share one record. Only islands that wake within 5 seconds of the swap are filled in. The last 20 pages are remembered, in memory only.
 

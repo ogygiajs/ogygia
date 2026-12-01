@@ -177,7 +177,7 @@ The budget is a JSON file. Every key is optional, and `pages` overrides any of t
 
 The `_max_` keys are caps: a page that was always over one fails even with no growth, and a page with no baseline yet is judged by the caps alone. Run with `--runs 5` or more, because the median of five renders on a shared runner holds within a few percent and a single render doesn't.
 
-### First bad commit {#first-bad-commit}
+### First bad commit
 
 When a page got slower somewhere in the last N commits, `ogygia bisect` builds and profiles commits between a good one and a bad one in a binary search, each in its own git worktree, and names the culprit. [`bisect`](/docs/cli/commands#bisect) lists its flags.
 

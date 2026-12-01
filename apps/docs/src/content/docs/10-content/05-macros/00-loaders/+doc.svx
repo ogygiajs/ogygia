@@ -74,7 +74,7 @@ Prefixes are checked as the collection starts. Once one sibling has a prefix, th
 
 Two pages whose ids match once the prefixes are gone (`01-intro` and `02-intro`) throw [`content_folder_duplicate_id`](/e/content_folder_duplicate_id). Keep every page in a folder of its own. A `+doc.svx` at the very top of the collection doesn't fail today: it quietly becomes an entry with the id `+doc.svx`. Move it into a folder, such as `00-intro/+doc.svx`. With a custom `page` pattern, a path that ends up empty throws [`content_folder_empty_id`](/e/content_folder_empty_id). A file the glob matched that is neither a page nor a section file throws [`content_folder_unexpected_file`](/e/content_folder_unexpected_file), so a too-wide glob can't drag components that sit next to a page into the collection.
 
-### Folder options {#folder-options}
+### Folder options
 
 The second argument of `folder()` and `git()` changes the layout it reads:
 
@@ -109,7 +109,7 @@ export const blog = content({
 
 `git(spec, opts?)` builds a collection straight from another git repository, so you can publish its docs with no copy in your repo and no sync script. `spec` is `owner/repo`, optionally followed by `@ref` (a branch or a tag; the default branch otherwise) and `:path` (a folder in the repository). The repository is read from GitHub.
 
-At build time the plugin makes a shallow checkout of just that folder under `node_modules/.ogygia/content/`, and the call becomes a `folder` source over its `.md` files. `opts` are [folder options](#folder-options). A repository's docs rarely use `+doc.svx` folders, so you'll usually pass `page` and `meta`, as below; without them, any `.md` that isn't `+doc.md` or `index.md` fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file).
+At build time the plugin makes a shallow checkout of just that folder under `node_modules/.ogygia/content/`, and the call becomes a `folder` source over its `.md` files. `opts` are [folder options](#folder-folder-options). A repository's docs rarely use `+doc.svx` folders, so you'll usually pass `page` and `meta`, as below; without them, any `.md` that isn't `+doc.md` or `index.md` fails with [`content_folder_unexpected_file`](/e/content_folder_unexpected_file).
 
 The first build records the commit it checked out, in `node_modules/.ogygia/git/`, and later builds reuse that checkout without touching the network, so a host that caches `node_modules` clones nothing. It also means a branch stays at that commit: delete `node_modules/.ogygia/git/` to fetch the branch's newest commit on the next build. To pin a version on purpose, put a tag in the spec (`owner/repo@v2.1.0:docs`). A commit sha doesn't work as a ref today: the first checkout clones with `--branch`, which takes only a branch or a tag, so the build fails.
 

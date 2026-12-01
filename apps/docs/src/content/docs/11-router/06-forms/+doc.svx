@@ -154,7 +154,7 @@ There's no schema for form data: an action reads `FormData` itself, as in Kit. F
 
 To submit without leaving the page, put the form in an [island](/docs/regions/client-islands) and use a [remote `form()`](/docs/data-state/remote-functions#forms). It sends its own request, shows its result in place, and refreshes the page's data when it's done. A plain `<form method="POST">` to an action keeps working with no JavaScript at all.
 
-Fields the visitor typed into islands come back when they return to the page, with no setup. See [Half-filled forms](/docs/data-state/state-context#half-filled-forms).
+Fields the visitor typed into islands come back when they return to the page, with no setup. See [Half-filled forms](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms).
 
 ## CSRF
 

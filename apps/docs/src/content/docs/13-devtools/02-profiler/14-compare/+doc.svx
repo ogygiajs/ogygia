@@ -46,7 +46,7 @@ Every CPU, GC, allocation, component, function and path number is per render, so
 
 When both reports ran on one server and the earlier kept 8 MB or more alive per render, the page warns that the run order changes the result. Restart the server between the two.
 
-### Fix check {#fix-check}
+### Fix check
 
 When patterns went away or shrank, the comparison checks whether the fix paid off. It takes the older report's [forecast](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast), counts the parts that got done, adds them up the way the forecast does, and compares that with how much faster the median render got: "expected to save about 360 ms per render, and the median render got 364 ms faster".
 

@@ -29,7 +29,7 @@ All router settings live in one place, the `router` option of `ogygia()`:
 
 | Setting                              | What it does                                                                                                                            |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `router: true` (default)             | Router on, view transitions on, [form continuity](/docs/data-state/state-context#half-filled-forms) on.                                 |
+| `router: true` (default)             | Router on, view transitions on, [form continuity](/docs/data-state/state-context#continuity-surviving-navigation-half-filled-forms) on.                                 |
 | `router: false`                      | No router. Same-origin links are full page loads, the router's code is left out of the build, and the browser [speculates](#speculate). |
 | `router: { viewTransitions: false }` | Router on, no view transitions.                                                                                                         |
 | `router: { forms: false }`           | Router on, but half-filled form fields in islands aren't carried across navigations.                                                    |
