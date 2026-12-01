@@ -123,6 +123,12 @@
 	:global(.home-page) {
 		padding-top: 3.5rem;
 	}
+	/* the redesign has one sans face: the older skins' serif display font (card titles, pager,
+	   related links) follows the body font on the docs and the homepage */
+	:global(.og-shell),
+	:global(.home-page) {
+		--font-display: var(--font-body);
+	}
 	/* a phone: the header sits at the bottom, like the docs' bottom bar */
 	@media (max-width: 720px) {
 		:global(.home-page) {
