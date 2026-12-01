@@ -6753,6 +6753,22 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_ERRORS > jumpstart_await_cycle > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > retry",
+			"reason": "wraps Vite's builder (functions, not cloneable), once per vite build, constant work; packages/jumpstart/test/run-time.test.ts and e2e/jumpstart.spec.ts run it"
+		},
+		{
+			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > retry > build",
+			"reason": "runs Vite's own environment build (async, the file system), at most twice per vite build; packages/jumpstart/test/run-time.test.ts and e2e/jumpstart.spec.ts run it"
+		},
+		{
+			"id": "packages/jumpstart/src/server-chunks.ts > ServerChunks > order > line:1~91dd47 > map:0~7429bf",
+			"reason": "names the cycle's modules in the fallback line, once per build that fell back, linear in the cycle; reached only after retry builds again, which packages/jumpstart/test/run-time.test.ts runs"
+		},
+		{
 			"id": "packages/jumpstart/src/messages.ts > JUMPSTART_WARNINGS > jumpstart_external > details",
 			"reason": "a message table entry: wording only"
 		},

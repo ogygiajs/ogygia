@@ -11,6 +11,7 @@ import { parseAst } from 'rolldown/parseAst';
 import { bench } from '@bench/heisenbench/bench';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
+import { reads_beside } from '../src/beside.ts';
 import { ServerChunks, type OutputChunk } from '../src/server-chunks.ts';
 
 fs.mkdirSync(path.join(os.tmpdir(), 'jumpstart-bench-app'), { recursive: true });
@@ -195,6 +196,38 @@ bench(
 			const { a, chunks } = shaped(225);
 			chunks.graph(a.ids, (id) => a.info.get(id) ?? null, parseAst);
 			return { chunks };
+		}
+	}
+);
+
+const DEP_1 = '/x/node_modules/.pnpm/dep1/node_modules/dep1/f1.js';
+const READS = [
+	`const req = createRequire(import.meta.url);\nreq.resolve('./x.json');`,
+	'const u = new URL(`./${name}.wasm`, import.meta.url);',
+	'const f = `${__dirname}/x.node`;',
+	`function f(){const e=n.dirname(t.fileURLToPath(import.meta.url));return e}function g(e){return n.join(e,"x")}`
+];
+
+bench(
+	"jumpstart: a 225-block strict build's output with a top-level await under a cycle, found and named, and a read beside a module in each shape",
+	({ a, chunks, output }) => {
+		const found = chunks.stuck(output, parseAst);
+		let n = found === null ? 0 : chunks.stopped(found).message.length;
+		for (const code of READS) if (reads_beside(code, 'es', parseAst)) n++;
+		return n + a.ids.length;
+	},
+	{
+		setup: () => {
+			const { a, chunks } = shaped(225);
+			chunks.graph(a.ids, (id) => a.info.get(id) ?? null, parseAst);
+			const modules = { ...a.output['chunks/server.js']!.modules };
+			modules[DEP_1] = {
+				code: 'function init_t() { return (init_t = __esmMin((async () => { await x; })))(); }\n'
+			};
+			const output: Record<string, OutputChunk> = {
+				'chunks/server.js': { type: 'chunk', modules }
+			};
+			return { a, chunks, output };
 		}
 	}
 );
