@@ -300,7 +300,7 @@ A dependency ships islands, marked components, or whole route tables by declarin
 - `sessionCookie: false | '<name>'` — seals capability URLs to a cookie (not compatible with PPR holes)
 - `importKeys` — rename the `with { }` attribute keys the transform claims
 
-Env: `OGYGIA_SECRET` (stable MACs + island-id salt across deploys; required for PPR; prod rejects short secrets) · `ORIGIN` (Kit CSRF — POSTs 403 without it) · `OGYGIA_PROFILER_SECRET` (profiler UI auth in prod) · `OGYGIA_DEVTOOLS=1` (devtools-enabled run, needed by `ogygia_debug`) · federation keys are app-chosen names from `npx ogygia keys` (passed explicitly, never auto-read).
+Env: `OGYGIA_SECRET` (stable MACs + island-id salt across deploys; required for PPR; prod rejects short secrets) · `ORIGIN` (Kit CSRF — POSTs 403 without it) · `OGYGIA_PROFILER_SECRET` (profiler UI auth in prod) · federation keys are app-chosen names from `npx ogygia keys` (passed explicitly, never auto-read).
 
 Event layer: `ogygia/events` (`add_sink`, `snapshot`), compiled in only when a plugin asks (devtools does). Tests: `@ogygia/testing` (`withOgygia(test, expect)`; the server under test lists `testing()` from `@ogygia/testing/vite`, or `devtools()` with the dock on; `page().cpu`/`route` need the dock, `profile()` the profiler).
 

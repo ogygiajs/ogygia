@@ -34,7 +34,7 @@ A plugin package lists `@ogygia/compiler` and `@ogygia/core` as peer dependencie
 
 ## First plugin {#a-first-plugin}
 
-A plugin is the Vite plugin that `definePlugin` returns. It names its server half by location, and the server half's `response` hook adds a header to every page's response in place. (Returning a new `Response` would replace the page and drop its streamed tail, [Server hooks](/docs/core/server#request-stages-response) explains.)
+A plugin is the Vite plugin that `definePlugin` returns. It names its server half by location, and the server half's `response` hook adds a header to each response in place, pages and endpoints alike. Returning a new `Response` would replace the page and drop its streamed tail, and a response an endpoint got from `fetch()` has headers you can't change, which is what the `try` is for. [Server hooks](/docs/core/server#request-stages-response) explains both.
 
 ```ts title=src/vite.ts
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
@@ -52,7 +52,11 @@ import { defineServer } from '@ogygia/core/plugin';
 
 export default defineServer({
   response(ctx, res) {
-    res.headers.set('x-powered-by', 'ogygia');
+    try {
+      res.headers.set('x-powered-by', 'ogygia');
+    } catch {
+      // a response an endpoint passed on from fetch() has headers that can't change
+    }
   }
 });
 ```

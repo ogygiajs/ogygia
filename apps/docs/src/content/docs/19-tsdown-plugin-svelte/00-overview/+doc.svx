@@ -37,7 +37,7 @@ It needs `tsdown` 0.15 or newer and `svelte` 5.40 or newer. For the defaults, al
 pnpm add -D svelte2tsx typescript @sveltejs/vite-plugin-svelte
 ```
 
-`svelte2tsx` and `typescript` generate the `.svelte.d.ts` types, with the package's `tsconfig.json`, which it then needs; skip all three with `dts: false`. svelte2tsx needs the classic TypeScript compiler, `typescript` 5 or 6, not the native port. `@sveltejs/vite-plugin-svelte` provides the default preprocessor; skip it by passing your own `preprocess` ([Options](/docs/tsdown-plugin-svelte/options)).
+`svelte2tsx` and `typescript` generate the `.svelte.d.ts` types, with your package's `tsconfig.json`, which the build then needs. svelte2tsx needs the classic TypeScript compiler, `typescript` 5 or 6, not the native port. Skip all of this with `dts: false`. `@sveltejs/vite-plugin-svelte` provides the default preprocessor; skip it by passing your own `preprocess` ([Options](/docs/tsdown-plugin-svelte/options)).
 
 ## First config {#a-first-config}
 

@@ -119,7 +119,7 @@ if (is_dump(dump)) {
 
 ## MCP
 
-The [MCP server](/docs/cli/ai-agents#mcp-server) of `npx ogygia mcp` gives an AI agent the profiler as two tools: `ogygia_profile` profiles a URL on your running app, and `ogygia_profile_open` opens a downloaded `.ogp` with its export key. Both return a digest that leads with the same three fixes and running totals as the report's [first section](/docs/devtools/profiler/reading-reports#start-here). [Profiling](/docs/cli/ai-agents#tools-profiling) lists their arguments.
+The [MCP server](/docs/cli/ai-agents#mcp-server) of `npx ogygia mcp` gives an AI agent the profiler as two tools: `ogygia_profile` profiles a URL on your running app, and `ogygia_profile_open` opens a downloaded `.ogp` with its export key. Both return a digest that leads with the same three fixes and running totals as the report's [first section](/docs/devtools/profiler/reading-reports#start-here). [Tools](/docs/cli/ai-agents#tools) lists their arguments.
 
 ## CI budgets {#in-ci-budgets-and-the-first-bad-commit}
 

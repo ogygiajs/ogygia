@@ -7,7 +7,7 @@ related:
   - core/server
 ---
 
-Every feature package beside `ogygia` is a plugin: content, flags, postrender, federation, the server router, devtools, testing and the rest. (The CLI, the tsdown plugin and ogygia's own core, compiler and machine aren't.) A plugin is the value `definePlugin` returns, a Vite plugin the app lists once beside `ogygia()`. When Vite loads its config, `ogygia()` finds every plugin in the list, checks it, runs its build contributions, and imports its server and browser halves into the app's bundles. For the app's side of this (installing a package and listing it), see [Packages](/docs/start/packages).
+Every feature package beside `ogygia` is a plugin: content, flags, postrender, federation, the server router, devtools, testing and the rest. (The CLI, the tsdown plugin, insights and ogygia's own core, compiler and machine aren't.) A plugin is the value `definePlugin` returns, a Vite plugin the app lists once beside `ogygia()`. When Vite loads its config, `ogygia()` finds every plugin in the list, checks it, runs its build contributions, and imports its server and browser halves into the app's bundles. For the app's side of this (installing a package and listing it), see [Packages](/docs/start/packages).
 
 ::: warning Early adopters
 This API is internal and can change in any release. [Core](/docs/core/overview) says what that means for a plugin you write today.
