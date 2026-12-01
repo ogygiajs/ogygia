@@ -58,7 +58,7 @@ export default defineConfig({
 
 The table answers requests through its own Kit handle, placed after ogygia's in `sequence()`. A request the table matches gets the table's answer. Any other request goes on to the rest of your app, Kit's file routes included.
 
-You can serve it from a Kit catch-all route instead, under a prefix, which a table that [sets cookies](/docs/router/context#cookies) needs for now. [Serve a table from SvelteKit](/docs/router/serve) covers both ways and every table option.
+You can serve it from a Kit catch-all route instead, under a prefix. A table that [sets cookies](/docs/router/context#cookies) needs it for now, or has to end with Kit's own `redirect()`. [Serve a table from SvelteKit](/docs/router/serve) covers both ways and every table option.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -109,27 +109,27 @@ The component is rendered on the server only. Mark an import inside it with `wak
 
 If you know Kit's routing, each file and export you'd write there has one place in the table:
 
-| SvelteKit                                   | `@ogygia/router`                                                                               |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| the `src/routes/` tree                      | one `routes({ … })` table                                                                      |
-| `+page.svelte`                              | the first argument of `page()`                                                                 |
-| `+page.server.ts` (`load`, `actions`)       | the second argument of `page()`                                                                |
-| a universal `+page.ts` or `+layout.ts` load | none: every load runs on the server only                                                       |
-| `+layout.svelte` and its load               | [`layout(name, Component, { load })`](/docs/router/pages#layouts)                              |
-| `+error.svelte`                             | [`error`](/docs/router/errors#error-pages) on `layout()` or `routes()`                         |
-| `+page@.svelte`, `+page@name.svelte`        | [where you place the route](/docs/router/pages#break-out)                                      |
-| a `(group)` folder                          | a layout, keyed `App['(name)']`                                                                |
-| `+server.ts`                                | an [`{ GET, POST, … }` object](/docs/router/endpoints)                                         |
-| `[id=matcher]`                              | a [`params` schema](/docs/router/types#params)                                                 |
-| `await parent()`                            | [a shared `load()`](/docs/router/loads#share)                                                  |
-| `export const config`                       | [`config`](/docs/router/pages#config) on the table, a layout or a page                         |
-| `export const entries`                      | [`entries`](/docs/router/serve#prerender) on a page                                            |
-| `export const prerender`                    | a [catch-all route](/docs/router/serve#prerender) that exports `prerender` and `entries`       |
-| `export const trailingSlash`                | the table's [`slash`](/docs/router/serve#slash) option                                         |
-| `export const csr`, `export const ssr`      | none: a router page is always [server-rendered with `csr = false`](/docs/router/pages#islands) |
-| `./$types` (`PageData`, `PageProps`, …)     | [`App['/path']`](/docs/router/types#app)                                                       |
-| `redirect()`, `error()`, `fail()`           | the [same names](/docs/router/errors), from `@ogygia/router`                                   |
-| `depends()` and `invalidate(url)`           | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load                         |
+| SvelteKit                                   | `@ogygia/router`                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| the `src/routes/` tree                      | one `routes({ … })` table                                                                               |
+| `+page.svelte`                              | the first argument of `page()`                                                                          |
+| `+page.server.ts` (`load`, `actions`)       | the second argument of `page()`                                                                         |
+| a universal `+page.ts` or `+layout.ts` load | none: every load runs on the server only                                                                |
+| `+layout.svelte` and its load               | [`layout(name, Component, { load })`](/docs/router/pages#layouts)                                       |
+| `+error.svelte`                             | [`error`](/docs/router/errors#error-pages) on `layout()` or `routes()`                                  |
+| `+page@.svelte`, `+page@name.svelte`        | [where you place the route](/docs/router/pages#break-out)                                               |
+| a `(group)` folder                          | a layout, keyed `App['(name)']`                                                                         |
+| `+server.ts`                                | an [`{ GET, POST, … }` object](/docs/router/endpoints)                                                  |
+| `[id=matcher]`                              | a [`params` schema](/docs/router/types#params), which answers 404 rather than letting another route try |
+| `await parent()`                            | [a shared `load()`](/docs/router/loads#share)                                                           |
+| `export const config`                       | [`config`](/docs/router/pages#config) on the table, a layout or a page                                  |
+| `export const entries`                      | [`entries`](/docs/router/serve#prerender) on a page                                                     |
+| `export const prerender`                    | a [catch-all route](/docs/router/serve#prerender) that exports `prerender` and `entries`                |
+| `export const trailingSlash`                | the table's [`slash`](/docs/router/serve#slash) option                                                  |
+| `export const csr`, `export const ssr`      | none: a router page is always [server-rendered with `csr = false`](/docs/router/pages#islands)          |
+| `./$types` (`PageData`, `PageProps`, …)     | [`App['/path']`](/docs/router/types#app)                                                                |
+| `redirect()`, `error()`, `fail()`           | the [same names](/docs/router/errors), from `@ogygia/router`                                            |
+| `depends()` and `invalidate(url)`           | [`invalidateAll()`](/docs/router/loads#refresh), which runs every load                                  |
 
 ## Use it with other packages {#with-others}
 

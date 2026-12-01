@@ -111,6 +111,8 @@ const admin = layout('admin', AdminShell, {
 export const router = routes(app({ ...admin({ '/admin/users': page(Users) }) }));
 ```
 
+A layout's guard like `admin`'s runs beside the page's load, not before it: all the loads on a branch start together. A page load with side effects, or one that must not run for a refused visitor, should await the shared load itself and check, or the check belongs in the [table-wide load](#table-load), which does run first.
+
 A failure is shared too: if `session` throws, every `await session(c)` in that request gets the same error, and the load doesn't run again. A shared load called after its request has ended rejects with the reason the request ended.
 
 `load(fn)` used in a page's `load` slot takes the page's params, like a bare function. Outside a table, `load('/pattern', fn)` types `c.params` from the pattern.
@@ -123,9 +125,15 @@ A failure is shared too: if `session` throws, every `await session(c)` in that r
 - Return a `Response` to answer with it. No other load runs, and the route never runs.
 - Return data, and it merges into every page's `data`, outermost.
 
-Don't turn a visitor away with `error()` from this load yet. To fill in the error page, the router then runs every load on the page's branch anyway, as the visitor you just refused, and hands their data to the error page. That data reaches the browser if an island on the error page reads `page` ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)). Until that's fixed, a guard should `redirect()` to a sign-in page, or return a `Response` such as `new Response('Unauthorized', { status: 401 })`, and the loads behind it shouldn't rely on an `error()` guard to keep secrets out of their data.
+Don't turn a visitor away with `error()` from this load yet. To fill in the error page, the router then runs every load on the page's branch anyway, as the visitor you just refused, and hands their data to the error page. That data reaches the browser if an island on the error page reads `page` ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)). An `error()` from a layout's load or an action does the same. Until that's fixed, a guard should `redirect()` a page request to a sign-in page and return a `Response` to an endpoint call, and the loads behind it shouldn't rely on an `error()` guard to keep secrets out of their data.
 
 Its data isn't in the `App` type yet; see [Where inference stops](/docs/router/types#limits).
+
+The guard below lets the sign-in page through and checks everything else:
+
+- It tells routes apart by `c.route.id`, the matched key, not by `c.url.pathname`. The key is the same under a [`base`](/docs/router/serve#base) and whatever the [`slash`](/docs/router/serve#slash) policy, so the sign-in page is never sent to itself in a loop.
+- It builds the sign-in URL with `c.href()`, which puts the `base` in front.
+- An endpoint behind the guard gets a `401` `Response`, not a redirect. A redirect would send the [typed client](/docs/router/endpoints#client) to an HTML page, which it would read as the endpoint's answer.
 
 ```ts title=src/lib/router.ts
 import { routes, page, redirect } from '@ogygia/router';
@@ -136,13 +144,18 @@ import { auth } from '$lib/server/auth';
 export const router = routes(
   {
     '/': page(Home),
-    '/login': page(Login)
+    '/login': page(Login),
+    '/api/me': { GET: (c) => c.state.user }
   },
   {
     +++load: async (c) => {+++
-      if (c.url.pathname === '/login') return;
+      if (c.route.id === '/login') return;
       const user = await auth.user(c.cookies);
-      if (!user) redirect(303, `/login?next=${encodeURIComponent(c.url.pathname)}`);
+      if (!user) {
+        if (c.route.id.startsWith('/api/')) return new Response('Unauthorized', { status: 401 });
+        const next = encodeURIComponent(c.url.pathname + c.url.search);
+        redirect(303, `${c.href('/login')}?next=${next}`);
+      }
       c.state.user = user;
     }
   }
@@ -179,7 +192,7 @@ export const router = routes({
 
 - On every `GET` and `HEAD` of the page.
 - After an action, on a `POST`: the action runs first, then every load, so the page renders with fresh data and the action's `form`.
-- For the error page, when an `error()` is thrown anywhere on the branch: every load on the branch runs, the ones that hadn't started yet included, and the error page gets the data of all that succeeded. A load that already ran isn't run twice. See [Error pages](/docs/router/errors#error-data) ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)).
+- For the error page, when an `error()` is thrown anywhere on the branch: every load on the branch runs, the ones that hadn't started yet included. See [What data the error page gets](/docs/router/errors#error-data).
 
 The page's and layouts' loads never run for a `params` or `search` schema miss, which answers before they start. The table-wide load has already run by then: it runs before the page checks its schemas.
 

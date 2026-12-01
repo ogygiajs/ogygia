@@ -74,7 +74,7 @@ The params are strict: inside the table, reading `c.params.slug` on a route that
 
 Path params are strings. A page's `params` option takes a [Standard Schema](https://standardschema.dev) (Valibot, Zod, ArkType, and others) that turns them into what you need. It runs before the action and the page's and layouts' loads (only the [table-wide load](/docs/router/loads#table-load) runs earlier), and its output replaces `c.params` in the page's load and actions, `params` in `App`, and the `params` prop.
 
-A path whose params fail the schema answers a plain-text `404 Not found`: a post id that isn't a number names no post. No error page renders, and the page's and layouts' loads don't run (the table-wide load already has). It's also how to do what Kit's param matchers do.
+A path whose params fail the schema answers a plain-text `404 Not found`: a post id that isn't a number names no post. No error page renders, and the page's and layouts' loads don't run (the table-wide load already has). It's also how to do what Kit's param matchers do, with one difference: a failed schema doesn't let another route try the path, it answers 404. Two routes that differ only by a matcher in Kit need different patterns here.
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -148,6 +148,30 @@ The other exported types:
 - `CompiledPattern` is what [`compile()`](/docs/router/routes#match) returns.
 - `ApiClient<App>` and `ApiClientOptions` type the [typed client](/docs/router/endpoints#client), and `AnonymousVisitorOptions` the options of [`anonymousVisitor()`](/docs/router/context#anonymous).
 
+`Params` suits a server function that several routes' code calls with one route's params. Here a page's load and an endpoint share one lookup, and passing it the wrong route's params is a type error.
+
+```ts title=src/lib/server/find-post.ts
+import { error, type Params } from '@ogygia/router';
+import { posts } from '$lib/server/posts';
+
+export async function findPost(params: Params<'/posts/[slug]'>) {
+  const post = await posts.get(params.slug);
+  if (!post) error(404, 'No such post');
+  return post;
+}
+```
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Post from '$lib/views/Post.svelte';
+import { findPost } from '$lib/server/find-post';
+
+export const router = routes({
+  '/posts/[slug]': page(Post, { load: async (c) => ({ post: await findPost(c.params) }) }),
+  '/api/posts/[slug]': { GET: (c) => findPost(c.params) }
+});
+```
+
 ### Where the API page is older than this guide {#api-page}
 
 The [API page](/docs/router/api/router) is generated from the package's own descriptions, and a few of them are behind. Where they differ, this guide is right ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)):
@@ -157,14 +181,6 @@ The [API page](/docs/router/api/router) is generated from the package's own desc
 - **`Router.fetch`** says it returns `null` on no match. Under a `base`, an unmatched path gets a `404` response; see [An unmatched path](/docs/router/errors#unmatched).
 - **`Ctx.setHeaders`** says it always works. A repeated header or `set-cookie` answers `500`; see [Set response headers](/docs/router/context#headers).
 - **`when()`** says a gated-off route under a `base` gets the app's error page. `miss` answers first, and a request that doesn't ask for HTML gets plain text; see [An unmatched path](/docs/router/errors#unmatched).
-
-```ts title=src/lib/links.ts
-import type { Params } from '@ogygia/router';
-
-export function postUrl(p: Params<'/posts/[slug]'>): string {
-  return `/posts/${encodeURIComponent(p.slug)}`;
-}
-```
 
 ## Where inference stops {#limits}
 

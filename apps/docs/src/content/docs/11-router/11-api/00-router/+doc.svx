@@ -3,6 +3,6 @@ title: '@ogygia/router'
 summary: The server router, with routes, pages, layouts, loads, actions and endpoints.
 ---
 
-This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source. A few descriptions are older than the guide; where one differs, the guide is right. See [Where the API page is older than this guide](/docs/router/types#api-page).
 
 > MODULE: @ogygia/router

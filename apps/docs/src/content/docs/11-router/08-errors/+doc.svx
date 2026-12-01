@@ -57,7 +57,7 @@ export const router = routes(
 
 ### Which error page renders {#which}
 
-Which page renders follows Kit's rules; the [data it gets](#error-data) doesn't. The error page renders inside the layouts above it, so the visitor keeps your header and navigation:
+Which page renders mostly follows Kit's rules; the [data it gets](#error-data) doesn't. A layout's error page renders inside that layout and the layouts above it, so the visitor keeps your header and navigation:
 
 - An error from the **page's load or an action** renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
 - An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, the root one if no layout above has one, inside the layouts above it.
@@ -66,11 +66,11 @@ Which page renders follows Kit's rules; the [data it gets](#error-data) doesn't.
 
 The response has the error's status.
 
+The root error page always renders with no layout, even when every layout's load succeeded. In Kit, the root `+error.svelte` sits inside the root layout; here it doesn't. To keep your shell on errors, give the outermost layout an `error` of its own.
+
 ### What data the error page gets {#error-data}
 
-To fill in the error page, the router runs every load on the page's branch: the table-wide load, every layout's and the page's own, including loads that hadn't started when the error was thrown. A load that already ran isn't run twice. The error page and its layouts get the merged data of every load that succeeded, from below the error page's layout too. Kit gives an error page only the data of the layouts above it.
-
-So an `error()` thrown by a guard, in the table-wide load or a layout's load, still runs the loads it was meant to protect, as the visitor it refused. Their data is in the error page's `data` and in `page.data`, which ships to the browser when an island on the error page reads `page`. An action's `error()` runs every load the same way. Until this is fixed ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)), turn visitors away from a guard with [`redirect()` or a `Response`](/docs/router/loads#table-load), which runs no other load.
+To fill in the error page, the router runs every load on the page's branch: the table-wide load, every layout's and the page's own, including loads that hadn't started when the error was thrown. A load that already ran isn't run twice. The error page and its layouts get the merged data of every load that succeeded, from below the error page's layout too. Kit gives an error page only the data of the layouts above it ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)). So a guard shouldn't turn visitors away with `error()` yet; see [Guard every route](/docs/router/loads#table-load) for why, and what to do instead.
 
 ### Write an error page {#error-component}
 
@@ -111,16 +111,17 @@ Only the router's own `error()` and `redirect()` are caught. Anything else throw
 
 Kit's own `error()` from `@sveltejs/kit` isn't caught either. Kit answers it with its static error page at that error's status, so it skips your router error pages: import `error` from `@ogygia/router` in table code. Kit's own `redirect()` is also left to Kit, which answers it as a redirect; that has one use today, [setting a cookie from the hook](/docs/router/context#cookies).
 
-When your code catches errors around a call that may throw one of these, rethrow them. `isRedirect(e)` and `isHttpError(e)` tell them apart.
+When your code catches errors around a call that may throw one of these, rethrow them. `isRedirect(e)` and `isHttpError(e)` from `@ogygia/router` know only the router's own; rethrow Kit's too, with Kit's `isRedirect`, if your code uses Kit's `redirect()` for cookies.
 
 ```ts title=src/lib/server/safe.ts
 import { isHttpError, isRedirect } from '@ogygia/router';
+import { isRedirect as isKitRedirect } from '@sveltejs/kit';
 
 export async function orNull<T>(work: () => Promise<T>): Promise<T | null> {
   try {
     return await work();
   } catch (e) {
-    if (isRedirect(e) || isHttpError(e)) throw e;
+    if (isRedirect(e) || isHttpError(e) || isKitRedirect(e)) throw e;
     return null;
   }
 }
@@ -140,7 +141,7 @@ A route turned off by [`when()`](/docs/router/routes#when) counts as unmatched f
 
 ### Answer unmatched paths with miss {#miss}
 
-`miss(c)` answers the way a handler does: a returned `Response` is sent as it is, another value is sent as JSON, a thrown `redirect()` redirects, and a thrown `error()` answers JSON with its status. It runs for every method. Its `c` has empty `params`, and `c.route.id` is `''`.
+`miss(c)` answers the way a handler does: a returned `Response` is sent as it is, another value is sent as JSON, a thrown `redirect()` redirects, and a thrown `error()` answers JSON with its status. It runs for every method. Its `c` has empty `params`, and `c.route.id` is `''`. Unlike a handler's, headers it sets with `c.setHeaders()` don't reach the response when the table is served from the hook ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)); put them on the `Response` it returns.
 
 `miss` has no effect without a `base`.
 

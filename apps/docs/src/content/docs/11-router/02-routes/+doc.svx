@@ -34,23 +34,24 @@ The key types everything under it. In the load above, `c.params.slug` is a `stri
 
 Patterns use Kit's route grammar, written as a path instead of folders. Every key starts with `/`.
 
-| Pattern             | Matches                                  | `c.params`                     |
-| ------------------- | ---------------------------------------- | ------------------------------ |
-| `/about`            | `/about`                                 | `{}`                           |
-| `/posts/[slug]`     | `/posts/hello`                           | `{ slug: string }`             |
-| `/[[lang]]/about`   | `/about` and `/fr/about`                 | `{ lang?: string }`            |
-| `/files/[...path]`  | `/files`, `/files/a`, `/files/a/b/c.txt` | `{ path: string }`             |
-| `/report/[id].json` | `/report/7.json`                         | `{ id: string }`               |
-| `/[from]-[to]`      | `/paris-rome`                            | `{ from: string; to: string }` |
+| Pattern              | Matches                                  | `c.params`                     |
+| -------------------- | ---------------------------------------- | ------------------------------ |
+| `/about`             | `/about`                                 | `{}`                           |
+| `/posts/[slug]`      | `/posts/hello`                           | `{ slug: string }`             |
+| `/[[lang]]/about`    | `/about` and `/fr/about`                 | `{ lang?: string }`            |
+| `/files/[...path]`   | `/files`, `/files/a`, `/files/a/b/c.txt` | `{ path: string }`             |
+| `/report/[id].json`  | `/report/7.json`                         | `{ id: string }`               |
+| `/trips/[from]/[to]` | `/trips/paris/rome`                      | `{ from: string; to: string }` |
 
-- **`[param]`** matches one segment. A segment can mix text and params, like `[id].json`. When two params share a segment, each takes the shortest run before the text that follows it, and the last takes the rest, as in Kit.
+- **`[param]`** matches one segment. A segment can mix text and a param, like `[id].json`.
+- A segment can hold several params too: `/[from]-[to]` matches `/paris-rome`, each param taking the shortest run before the text that follows it and the last taking the rest, as in Kit. Both arrive in `c.params` at run time, but only the first is typed today: `c.params.to` is a type error, and `href()` and the typed client refuse `to` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Give each param its own segment, as `/trips/[from]/[to]` does, until that's fixed.
 - **`[[optional]]`** is a whole segment that may be missing. Its param is `undefined` then.
 - **`[...rest]`** is the last segment. It takes everything after it, slashes included, and can be empty (`''`).
 - Param names are JavaScript identifiers: a letter, `_` or `$`, then letters, digits, `_` or `$`.
 
 Params arrive decoded: `/posts/caf%C3%A9` gives `slug: 'café'`. A malformed escape like `%E0%A4` is kept as it was written instead of failing the request.
 
-Matching ignores a trailing slash: `/about` and `/about/` both match `/about`. To redirect one to the other, set the table's [`slash`](/docs/router/serve#slash) option. A path longer than 8,192 characters matches no route.
+Matching ignores a trailing slash: `/about` and `/about/` both match `/about`. To redirect one to the other, set the table's [`slash`](/docs/router/serve#slash) option. A `[...rest]` value keeps the trailing slash, though: `/files/a/` gives `path: 'a/'`, where `/posts/a/` gives `slug: 'a'` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). Set `slash: 'never'` to get one value per page. A path longer than 8,192 characters matches no route.
 
 ### What a pattern can't do {#pattern-limits}
 
@@ -62,7 +63,7 @@ Matching ignores a trailing slash: `/about` and `/about/` both match `/about`. T
 
 The error says what's wrong and names the key, but has no message code or link yet ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)). The same goes for the router's other errors, like a [duplicate layout name](/docs/router/pages#layouts) or an [`href()`](#href) it refuses.
 
-Kit's param matchers (`[id=integer]`) aren't part of the grammar, and a key with one throws the same way. To accept only numbers, give the page a [`params` schema](/docs/router/types#params): it coerces the param and answers 404 when it doesn't fit. Kit's `(group)` folders aren't part of it either; a [layout](/docs/router/pages#layouts) is what groups routes here.
+Kit's param matchers (`[id=integer]`) aren't part of the grammar, and a key with one throws the same way. To accept only numbers, give the page a [`params` schema](/docs/router/types#params): it coerces the param and answers 404 when it doesn't fit. Unlike a matcher, a failed schema doesn't let another route try the path, so two routes that differ only by a matcher in Kit (`/posts/[id=integer]` beside `/posts/[slug]`) need different patterns here. Kit's `(group)` folders aren't part of it either; a [layout](/docs/router/pages#layouts) is what groups routes here.
 
 ## Which route wins {#order}
 
@@ -72,7 +73,7 @@ From the left, segment by segment:
 
 - text beats a param: `/posts/new` beats `/posts/[slug]`;
 - a required param beats an optional one;
-- a `[...rest]` loses to any other param, unless only the rest has text after it: `/[...path]/edit` beats `/[slug]`;
+- a `[...rest]` loses to any other param: `/posts/[slug]` beats `/posts/[...rest]`;
 - a `[[optional]]` that isn't the last segment counts for nothing, so `/[[lang]]/docs` ranks like `/docs`;
 - a tie goes by the pattern's text, never by table order.
 
@@ -154,6 +155,6 @@ const old = [compile('/blog/[slug]'), compile('/blog/[...rest]')];
 export function newHome(pathname: string): string | null {
   const hit = match_path(old, pathname);
   if (!hit) return null;
-  return hit.pattern === '/blog/[slug]' ? `/posts/${hit.params.slug}` : '/posts';
+  return hit.pattern === '/blog/[slug]' ? `/posts/${encodeURIComponent(hit.params.slug ?? '')}` : '/posts';
 }
 ```

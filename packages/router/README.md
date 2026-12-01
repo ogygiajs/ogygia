@@ -34,6 +34,7 @@ export type App = typeof router.$infer;
 // src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
+import { router } from '$lib/router';
 
 export const handle = sequence(ogygia.handle(), router.handle);
 ```

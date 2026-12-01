@@ -42,7 +42,7 @@ import { posts } from '$lib/server/posts';
 
 export const router = routes({
   '/api/posts': {
-    GET: async () => ({ posts: await posts.list() }), // typed JSON
+    GET: async () => ({ posts: await posts.list() }) // typed JSON
   },
   '/feed.txt': {
     GET: async (c) => c.text(await posts.digest(), { headers: { 'cache-control': 'max-age=300' } })
