@@ -69,7 +69,7 @@ describe('SearchClient: a query is answered or rejected, never left waiting', ()
 		expect(await within(q)).toEqual({ settled: 'rejected', v: 'query failed' });
 	});
 
-	it('the index fails to load: the queries waiting on it, and every query after, are rejected', async () => {
+	it('the index fails to load: the queries waiting on it, and a term before the retry, are rejected', async () => {
 		const s = new SearchClient();
 		const w = FakeWorker.last!;
 		const early = s.query('install');
@@ -86,7 +86,7 @@ describe('SearchClient: a query is answered or rejected, never left waiting', ()
 		});
 	});
 
-	it('the worker crashes: waiting queries and later ones are rejected', async () => {
+	it('the worker crashes: waiting queries, and a term before the retry, are rejected', async () => {
 		const s = new SearchClient();
 		const w = FakeWorker.last!;
 		w.answer({ type: 'ready' });
@@ -94,6 +94,67 @@ describe('SearchClient: a query is answered or rejected, never left waiting', ()
 		w.crash('worker died');
 		expect((await within(waiting)).settled).toBe('rejected');
 		expect((await within(s.query('again'))).settled).toBe('rejected');
+	});
+
+	it('the worker crashes: the next term starts a new worker, loads the index again, and is answered (#2283)', async () => {
+		const s = new SearchClient({ base: '/docs' });
+		const first = FakeWorker.last!;
+		first.answer({ type: 'ready' });
+		first.crash('worker died');
+		await new Promise((r) => setTimeout(r, 10));
+		const q = s.query('install');
+		const second = FakeWorker.last!;
+		expect(second).not.toBe(first);
+		expect(first.terminated).toBe(true);
+		expect(second.posted[0]).toEqual({ type: 'load', url: '/docs/search.json' });
+		second.answer({ type: 'ready' });
+		const { id } = second.queries()[0] as { id: number };
+		second.answer({ type: 'result', id, hits: [{ href: '/docs/install' }] });
+		expect(await within(q)).toEqual({ settled: 'resolved', v: [{ href: '/docs/install' }] });
+	});
+
+	it('the index fails to load once: the next term loads it again and is answered (#2287)', async () => {
+		const s = new SearchClient();
+		const first = FakeWorker.last!;
+		first.answer({ type: 'error', message: 'search index failed to load (503)' });
+		await s.ready.catch(() => {});
+		await new Promise((r) => setTimeout(r, 10));
+		const q = s.query('install');
+		const second = FakeWorker.last!;
+		expect(second).not.toBe(first);
+		second.answer({ type: 'ready' });
+		const { id } = second.queries()[0] as { id: number };
+		second.answer({ type: 'result', id, hits: [{ href: '/install' }] });
+		expect(await within(q)).toEqual({ settled: 'resolved', v: [{ href: '/install' }] });
+	});
+
+	it('a crashed worker’s late messages change nothing: the new worker’s load still answers', async () => {
+		const s = new SearchClient();
+		const first = FakeWorker.last!;
+		first.crash('worker died');
+		await new Promise((r) => setTimeout(r, 10));
+		const q = s.query('install');
+		const second = FakeWorker.last!;
+		first.answer({ type: 'error', message: 'late failure' });
+		first.crash('late crash');
+		second.answer({ type: 'ready' });
+		const { id } = second.queries()[0] as { id: number };
+		second.answer({ type: 'result', id, hits: [] });
+		expect(await within(q)).toEqual({ settled: 'resolved', v: [] });
+		expect(await within(s.query('again'))).toEqual({ settled: 'waiting', v: null });
+	});
+
+	it('loads that keep failing are tried again no faster than the backoff: a term in the wait is refused at once', async () => {
+		const s = new SearchClient();
+		FakeWorker.last!.answer({ type: 'error', message: 'down (1)' });
+		await new Promise((r) => setTimeout(r, 10));
+		void s.query('a').catch(() => {});
+		const second = FakeWorker.last!;
+		second.answer({ type: 'error', message: 'down (2)' });
+		// the second failure in a row waits before the next try: this term starts no worker
+		await new Promise((r) => setTimeout(r, 10));
+		expect(await within(s.query('b'))).toEqual({ settled: 'rejected', v: 'down (2)' });
+		expect(FakeWorker.last).toBe(second);
 	});
 
 	it('destroy(): waiting queries and later ones are rejected, the worker ends', async () => {
