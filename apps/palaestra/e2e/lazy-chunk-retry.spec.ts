@@ -671,6 +671,29 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
+	test('the class in the page seed and in two islands’ own props, dropped every time: said exactly three times, once for the page and once per island', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-three');
+		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
+		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(3);
+		// (a little longer, so a late fourth report is heard too)
+		await page.waitForTimeout(3_000);
+		const lines = await said(logged);
+		check('said exactly three times', lines.length === 3, lines.join('\n'));
+		check(
+			'once for the page, once per island whose props hold it',
+			lines.filter((t) => t.includes('failure=dropped')).length === 1 &&
+				lines.filter((t) => t.includes('failure=load')).length === 2,
+			lines.join('\n')
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
 	test('a navigation called off after its page gave the class up says nothing: only a page that swaps in says it', async ({
 		page
 	}) => {

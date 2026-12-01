@@ -1,6 +1,6 @@
 // PAGE FACTS AFTER A NAVIGATION SETTLE THE PAGE ON SCREEN'S SEED CLASSES (#2289). A region's answer
 // brings page facts, and before they seed the page the runtime settles the classes the page's seed
-// holds (runtime/core.ts, through the boot link's `page_classes_for(document, visit)`). After a real
+// holds (runtime/core.ts, through the boot link's `page_classes_for(document, visit, 'facts')`). After a real
 // router navigation that is the next page's seed, never the page before's: a class only the first
 // page held is not asked for, nor said, on a page that never holds it.
 // Its own file: the class loaders are read once, when the module loads.
@@ -43,7 +43,7 @@ test('page facts after a navigation settle the next page’s seed classes, not t
 		prepare_spa_document();
 		const session = boot_link()[L_RUNTIME_SESSION];
 		// the first page's facts: its seed's class is settled (and, failing, given up) for it
-		await boot_link()[L_PAGE_CLASSES_FOR]!(document, session.visit);
+		await boot_link()[L_PAGE_CLASSES_FOR]!(document, session.visit, 'facts');
 		const on_first = asked.length;
 		expect(on_first, 'the first page asked for its class').toBeGreaterThan(0);
 
@@ -61,7 +61,7 @@ test('page facts after a navigation settle the next page’s seed classes, not t
 		said.mockClear();
 
 		// the next page's facts
-		const settled = boot_link()[L_PAGE_CLASSES_FOR]!(document, session.visit);
+		const settled = boot_link()[L_PAGE_CLASSES_FOR]!(document, session.visit, 'facts');
 		await settled;
 		expect(settled, 'the next page’s seed holds no class').toBeNull();
 		expect(asked.length, 'nothing asked for on the next page').toBe(on_first);

@@ -40,8 +40,7 @@ for (const path of [
 	'app/u',
 	'app/x',
 	'app/y',
-	'app/z',
-	'app/aa'
+	'app/z'
 ])
 	wire_loaders[path] = loader(path);
 
@@ -58,9 +57,22 @@ const answered = (path: string) =>
 		'/no-such-class-2289.js',
 		import.meta.url
 	] as const;
-for (const path of ['app/h', 'app/v', 'app/w', 'app/bb']) wire_loaders[path] = answered(path);
+for (const path of ['app/h', 'app/v', 'app/w', 'app/bb', 'app/cc'])
+	wire_loaders[path] = answered(path);
 
-const { page_applied, page_classes_for, page_values_ready, wire_classes_for } =
+/** A class module that shares its chunk: its loader knows no file, and its import fails. */
+wire_loaders['app/aa'] = [
+	async () => {
+		loaded.push('app/aa');
+		throw new TypeError(
+			`Failed to fetch dynamically imported module: ${location.origin}/shared-chunk.js`
+		);
+	},
+	null,
+	import.meta.url
+] as const;
+
+const { given_up_failure, page_applied, page_classes_for, page_values_ready, wire_classes_for } =
 	await import('../../src/runtime/wire-classes.ts');
 const { class_download_failure, class_given_up, give_up_class } =
 	await import('../../src/class-downloads.ts');
@@ -187,7 +199,7 @@ test('a soft refresh’s seed classes are the page’s once it applies: a region
 	const visit = on_screen();
 	expect(wire_classes_for(region('app/c')), 'the live seed holds it').toBeNull();
 	const refreshed = next_document('[{"x":["app/z#1"]}]');
-	await page_classes_for(refreshed, visit);
+	await page_classes_for(refreshed, visit, 'refresh');
 	expect(wire_classes_for(region('app/z')), 'not yet: the refresh has not applied').not.toBeNull();
 	page_applied(visit, refreshed);
 	expect(wire_classes_for(region('app/z')), 'the refreshed seed holds it now').toBeNull();
@@ -243,13 +255,13 @@ test('a navigation’s seed settles its classes before it is read: one that fail
 	fail = 'app/h';
 	const visit = runtime_session.next_visit();
 	const doc = next_document('[{"x":["app/h#Stamp"],"y":["app/i#Stamp"]}]');
-	await page_classes_for(doc, visit);
+	await page_classes_for(doc, visit, 'navigation');
 	expect(loaded).toEqual(expect.arrayContaining(['app/h', 'app/i']));
 	expect(class_given_up('app/h#Stamp')).toBe(true);
 	expect(class_given_up('app/i#Stamp'), 'it loaded: nothing to give up').toBe(false);
 	expect(said, 'not before the page applies').not.toHaveBeenCalled();
 	swap_in(visit);
-	await page_classes_for(doc, visit);
+	await page_classes_for(doc, visit, 'refresh');
 	page_applied(visit, doc);
 	expect(said, 'once for its page').toHaveBeenCalledTimes(1);
 	const error = said.mock.calls[0]![0] as Error & { code: string };
@@ -263,7 +275,7 @@ test('each class a page value holds has its own tries: two that fail are each gi
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	failing.add('app/l').add('app/m');
 	const visit = runtime_session.next_visit();
-	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit);
+	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit, 'navigation');
 	swap_in(visit);
 	expect(class_given_up('app/l#A')).toBe(true);
 	expect(class_given_up('app/m#B')).toBe(true);
@@ -280,9 +292,11 @@ test('while the browser is offline a page value’s class is never given up: it 
 		fail = 'app/j';
 		const visit = runtime_session.next_visit();
 		let settled = false;
-		const ready = page_classes_for(next_document('[{"x":["app/j#Stamp"]}]'), visit)!.then(
-			() => (settled = true)
-		);
+		const ready = page_classes_for(
+			next_document('[{"x":["app/j#Stamp"]}]'),
+			visit,
+			'navigation'
+		)!.then(() => (settled = true));
 		await new Promise((r) => setTimeout(r, 800));
 		expect(settled, 'it waits while offline').toBe(false);
 		expect(class_given_up('app/j#Stamp')).toBe(false);
@@ -308,7 +322,7 @@ test('a page value’s class waiting for the network stops when its page ends: n
 	try {
 		fail = 'app/k';
 		const visit = runtime_session.next_visit();
-		const ready = page_classes_for(next_document('[{"x":["app/k#Stamp"]}]'), visit)!;
+		const ready = page_classes_for(next_document('[{"x":["app/k#Stamp"]}]'), visit, 'navigation')!;
 		await new Promise((r) => setTimeout(r, 300));
 		const before = loaded.filter((p) => p === 'app/k').length;
 		visit.scope.close();
@@ -332,7 +346,7 @@ test('a class the page before gave up as dropped is tried afresh by the next pag
 	give_up_class('app/n#Stamp', 'dropped', before.scope);
 	const next = runtime_session.next_visit();
 	const loads = loaded.filter((p) => p === 'app/n').length;
-	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next);
+	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next, 'navigation');
 	swap_in(next);
 	expect(loaded.filter((p) => p === 'app/n').length, 'loaded again').toBeGreaterThan(loads);
 	expect(said, 'said for the next page').toHaveBeenCalledTimes(1);
@@ -345,7 +359,7 @@ test('a page that ends while its class loads gives nothing up and says nothing (
 	slow.add('app/o');
 	failing.add('app/o');
 	const visit = runtime_session.next_visit();
-	const ready = page_classes_for(next_document('[{"x":["app/o#Stamp"]}]'), visit)!;
+	const ready = page_classes_for(next_document('[{"x":["app/o#Stamp"]}]'), visit, 'navigation')!;
 	await new Promise((r) => setTimeout(r, 50));
 	visit.scope.close();
 	await ready;
@@ -422,14 +436,14 @@ test('a navigation’s page gives a class up before it commits: said only once t
 	try {
 		failing.add('app/t').add('app/u');
 		const called_off = runtime_session.next_visit();
-		await page_classes_for(next_document('[{"x":["app/t#Stamp"]}]'), called_off);
+		await page_classes_for(next_document('[{"x":["app/t#Stamp"]}]'), called_off, 'navigation');
 		expect(class_given_up('app/t#Stamp'), 'given up, so its seed reads').toBe(true);
 		called_off.scope.close();
 		document.dispatchEvent(new Event('og:after-swap'));
 		expect(said, 'a page that never showed says nothing').not.toHaveBeenCalled();
 
 		const next = runtime_session.next_visit();
-		await page_classes_for(next_document('[{"x":["app/u#Stamp"]}]'), next);
+		await page_classes_for(next_document('[{"x":["app/u#Stamp"]}]'), next, 'navigation');
 		expect(said, 'not before its swap').not.toHaveBeenCalled();
 		runtime_session.reset(next);
 		document.dispatchEvent(new Event('og:after-swap'));
@@ -445,13 +459,13 @@ test('a class given up for the tab by a navigation called off is said by the nex
 		failing.add('app/v');
 		const doc = next_document('[{"x":["app/v#Stamp"]}]');
 		const called_off = runtime_session.next_visit();
-		await page_classes_for(doc, called_off);
+		await page_classes_for(doc, called_off, 'navigation');
 		called_off.scope.close();
 		document.dispatchEvent(new Event('og:after-swap'));
 		expect(said, 'the page that never showed says nothing').not.toHaveBeenCalled();
 
 		const next = runtime_session.next_visit();
-		await page_classes_for(doc, next);
+		await page_classes_for(doc, next, 'navigation');
 		runtime_session.reset(next);
 		document.dispatchEvent(new Event('og:after-swap'));
 		expect(said, 'the page that shows says it').toHaveBeenCalledTimes(1);
@@ -467,7 +481,7 @@ test('a class given up for the tab is said once by each page that reads it, on A
 		const downloads: number[] = [];
 		for (const page of ['A', 'D']) {
 			const visit = runtime_session.next_visit();
-			await page_classes_for(doc, visit);
+			await page_classes_for(doc, visit, 'navigation');
 			downloads.push(loaded.filter((p) => p === 'app/w').length);
 			runtime_session.reset(visit);
 			document.dispatchEvent(new Event('og:after-swap'));
@@ -488,10 +502,9 @@ test('a class given up for the tab is said once by each page that reads it, on A
 test('a class module whose loader cannot tell how its download went is tried on the backoff and given up for its page only, worded so (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
-		failing.add('app/aa');
 		const visit = runtime_session.next_visit();
 		const started = performance.now();
-		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit);
+		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit, 'navigation');
 		expect(performance.now() - started, 'its tries ran on the backoff').toBeGreaterThanOrEqual(
 			1_400
 		);
@@ -513,13 +526,39 @@ test('a class module whose loader cannot tell how its download went is tried on 
 	}
 });
 
+test('a refused soft refresh leaves no give-up on the page: a region whose own props hold that class is not failed at once for it (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		const visit = on_screen();
+		const refused = next_document('[{"x":["app/cc#Stamp"]}]');
+		await page_classes_for(refused, visit, 'refresh');
+		expect(class_given_up('app/cc#Stamp'), 'the refresh gave it up').toBe(true);
+		expect(class_given_up('app/cc#Stamp', visit.scope), 'not the page’s: the refresh’s own').toBe(
+			false
+		);
+		expect(
+			given_up_failure(class_download_failure('app/cc#Stamp')),
+			'a region whose props hold it tries its own way'
+		).toBe(false);
+		const next_refresh = next_document('{}');
+		await page_classes_for(next_refresh, visit, 'refresh');
+		expect(
+			class_given_up('app/cc#Stamp'),
+			'a newer refresh took over: the refused one’s is gone'
+		).toBe(false);
+		expect(said).not.toHaveBeenCalled();
+	} finally {
+		said.mockRestore();
+	}
+});
+
 test('a soft refresh keeps its give-ups to itself until it applies: a region reading on the page meanwhile says none of them (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
 		seed('[{"x":["app/c#1"]}]');
 		const visit = on_screen();
 		const refresh = next_document('[{"x":["app/bb#Stamp"]}]');
-		await page_classes_for(refresh, visit);
+		await page_classes_for(refresh, visit, 'refresh');
 		expect(class_given_up('app/bb#Stamp'), 'the refresh gave it up').toBe(true);
 		await page_values_ready(region(''));
 		expect(said, 'a region read on the page: not the refresh’s to say').not.toHaveBeenCalled();
@@ -536,11 +575,11 @@ test('a soft refresh that gives a class up says it only once the refresh applies
 		failing.add('app/x');
 		const visit = on_screen();
 		const refused = next_document('[{"x":["app/x#Stamp"]}]');
-		await page_classes_for(refused, visit);
+		await page_classes_for(refused, visit, 'refresh');
 		page_applied(visit);
 		expect(said, 'refused: its commit never runs, nothing is said').not.toHaveBeenCalled();
 		const applied = next_document('[{"x":["app/x#Stamp"]}]');
-		await page_classes_for(applied, visit);
+		await page_classes_for(applied, visit, 'refresh');
 		page_applied(visit, applied);
 		expect(said, 'applied: said once').toHaveBeenCalledTimes(1);
 		page_applied(visit, applied);
