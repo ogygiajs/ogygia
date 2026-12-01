@@ -2,8 +2,8 @@
 title: Image options
 summary: Every option of the image() plugin, every preset key, every option a source takes in import.meta.og.image(), the formats and qualities files are made at, the pixel operations, and every message code the package can print.
 related:
-  - content/images/img
-  - content/images/hosting
+  - content/images/show
+  - content/images/deploy
   - reference/api
 ---
 
@@ -37,9 +37,9 @@ export default defineConfig({
 | `quality`     | 60 for AVIF, 80 for WebP and JPEG        | Encoder quality for every file, a whole number from 1 to 100. A PNG is lossless unless a quality is set.                                                                                                             |
 | `formats`     | `['avif', 'webp']`                       | The formats to offer, best first: `'avif'`, `'webp'`, `'png'`, `'jpeg'`. The last is the `<img>`'s fallback. A moving image is animated WebP whatever this says.                                                     |
 | `placeholder` | `true`                                   | Make the blur placeholder for every source.                                                                                                                                                                          |
-| `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/content/images/img#layouts)).                                                                              |
+| `breakpoints` | `[320, 480, 640, 960, 1280, 1600, 2048]` | The width ladder a responsive image is offered at, capped at the image's own width ([Pick a layout](/docs/content/images/show#layouts)).                                                                             |
 | `markdown`    | `{}`                                     | Markdown images: `{ width }` is the prose column's width when there's no `prose` preset, `{ animated }` names a moving image's preset, `false` turns them off ([Images in markdown](/docs/content/images/markdown)). |
-| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deploy images](/docs/content/images/hosting)).                                                                         |
+| `encoder`     | `sharp()`                                | Who makes live files: `sharp()`, `cloudflare()`, `vercel()`, or a list in order of priority ([Deploy images](/docs/content/images/deploy)).                                                                          |
 | `theme`       | none                                     | `{ dark, light }`: the CSS selectors an app's theme switch writes, which a dark file then follows ([Follow your app's theme switch](/docs/content/images/twins#theme)).                                              |
 | `remote`      | none                                     | Images on other hosts: `{ hosts, maxBytes?, timeout?, maxAge? }` ([Images from other hosts](/docs/content/images/remote#hosts)).                                                                                     |
 
@@ -91,7 +91,7 @@ The macro's second argument belongs to the file, whatever page shows it. `import
 | ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `quality`     | plugin  | Encoder quality, 1 to 100, for every file made from this source. A preset's or `getImage()`'s says over it.                     |
 | `placeholder` | plugin  | Make the blur placeholder. `false` makes none.                                                                                  |
-| `ops`         | none    | Pixel operations, applied before any resize or crop ([below](#ops)).                                                            |
+| `ops`         | none    | Pixel operations: turns, mirrors, filters and color changes ([below](#ops)).                                                    |
 | `warm`        | none    | A preset name, or a list: make those presets' files at build ([`warm`](/docs/content/images/files#warm)).                       |
 | `dark`        | none    | The dark file, a path of the same shape ([Show a dark version](/docs/content/images/twins#dark)).                               |
 | `art`         | none    | Other files by media condition, `{ '(max-width: 600px)': './x.jpg' }` ([Art direction](/docs/content/images/twins#art-source)). |
@@ -107,9 +107,11 @@ export const team = import.meta.og.image('./images/team.jpg', {
 
 ### Pixel operations {#ops}
 
-`ops` takes sharp's operations of the same names, applied in this order before any resize or crop: `rotate` (degrees), `flip` and `flop` (mirror vertically and horizontally), `grayscale`, `blur` (a sigma), `sharpen`, `normalize`, `negate`, `gamma`, `tint` (a color) and `modulate` (`{ brightness, saturation, hue, lightness }`). A quarter `rotate` swaps the image's width and height.
+`ops` takes sharp's operations of the same names: `rotate` (degrees), `flip` and `flop` (mirror vertically and horizontally), `grayscale`, `blur` (a sigma), `sharpen`, `normalize`, `negate`, `gamma`, `tint` (a color) and `modulate` (`{ brightness, saturation, hue, lightness }`). A quarter `rotate` swaps the image's width and height.
 
-Crops aren't an op: they belong to how a page shows the image (`aspect`, `position`). The operations ride in each file's name, so a source with `ops` has files of its own. Cloudflare can make only some operations and Vercel none ([What each encoder can make](/docs/content/images/hosting#encoders)).
+sharp applies them in its own order, not the order you write them. `flip` and `flop` come first, then `rotate`, then the resize or crop. The filters and color changes (`blur`, `sharpen`, `normalize`, `tint`, `modulate` and the like) run on the resized file's pixels, so a `blur` sigma is measured in the file's pixels and `normalize` stretches each file's own range. `gamma` is applied around the resize. Cloudflare follows the same order.
+
+Crops aren't an op: they belong to how a page shows the image (`aspect`, `position`). The operations ride in each file's name, so a source with `ops` has files of its own. Cloudflare can make only some operations and Vercel none ([What each encoder can make](/docs/content/images/deploy#encoders)).
 
 The keys are checked at build; the values are handed to sharp as they are, so stick to what sharp takes.
 
@@ -121,7 +123,7 @@ export const scan = import.meta.og.image('./images/scan.jpg', {
 
 ## Formats and quality {#formats}
 
-By default each image is offered as AVIF at quality 60 and WebP at quality 80, best first, and the `<img>`'s fallback is WebP. JPEG is made at 80 with mozjpeg, and PNG losslessly at the highest compression unless a quality is set. sharp makes AVIF at effort 2 of 0 to 9; `sharp({ effort: { avif } })` changes it ([`sharp()`](/docs/content/images/hosting#sharp)).
+By default each image is offered as AVIF at quality 60 and WebP at quality 80, best first, and the `<img>`'s fallback is WebP. JPEG is made at 80 with mozjpeg, and PNG losslessly at the highest compression unless a quality is set. sharp makes AVIF at effort 2 of 0 to 9; `sharp({ effort: { avif } })` changes it ([`sharp()`](/docs/content/images/deploy#sharp)).
 
 A quality set in more than one place is picked in this order: `getImage()`'s or the preset's, then the source's, then the plugin's, then the format's default.
 
@@ -160,12 +162,33 @@ export default defineConfig({
 
 ## Entry points and types {#exports}
 
-| Import                     | What it holds                                                                                                                                                                                                                                                          |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@ogygia/image`            | `Img`, `getImage`, `isImage`, `remoteImage`; types `ImageDescriptor`, `ImageFormat`, `ImageOps`, `Twin`, `ImageLayout`, `ImagePosition`, `ImagePreset`, `OutputFormat`, `Laid`, `LaidSource`, `LaidPreload`, `LayoutRequest`, `GetImageOptions`, `RemoteImageOptions`. |
-| `@ogygia/image/Img.svelte` | The `<Img>` component alone.                                                                                                                                                                                                                                           |
-| `@ogygia/image/vite`       | `image`, `sharp`, `cloudflare`, `vercel`; types `ImagePluginOptions`, `ImageOptions`, `ImageRemote`, `ImageTheme`, `Encoder`, `SharpOptions`, `CloudflareOptions`, `VercelOptions`, `VercelImages`, `VercelRemotePattern`.                                             |
-| `@ogygia/image/types`      | The types of `import.meta.og.image`, `.glob()` and `.card()`, for `src/ogygia.d.ts`.                                                                                                                                                                                   |
+| Import                     | What it holds                                                                                                                                                                                                                                                                                                   |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@ogygia/image`            | `Img`, `getImage`, `isImage`, `remoteImage`; types `ImageDescriptor`, `ImageFormat`, `ImageOps`, `Twin`, `ImageLayout`, `ImagePosition`, `ImagePreset`, `OutputFormat`, `Laid`, `LaidSource`, `LaidPreload`, `LayoutRequest`, `GetImageOptions`, `RemoteImageOptions`.                                          |
+| `@ogygia/image/Img.svelte` | The `<Img>` component alone.                                                                                                                                                                                                                                                                                    |
+| `@ogygia/image/vite`       | `image`, `sharp`, `cloudflare`, `vercel`; types `ImagePluginOptions`, `ImageOptions`, `ImageRemote`, `ImageTheme`, `Encoder`, `SharpOptions`, `CloudflareOptions`, `VercelOptions`, `VercelImages`, `VercelRemotePattern`, and again `ImageLayout`, `ImageOps`, `ImagePosition`, `ImagePreset`, `OutputFormat`. |
+| `@ogygia/image/types`      | The types of `import.meta.og.image`, `.glob()` and `.card()`, for `src/ogygia.d.ts`.                                                                                                                                                                                                                            |
+
+## What a descriptor holds {#descriptor}
+
+An `ImageDescriptor` is plain data: it crosses island props, sits in frontmatter and in a load's result, and is written into a module as a literal. It names no encoded file; `<Img>` picks those at render. Make descriptors with the macro, `remoteImage()` or a card maker, not by hand: the render checks the `id` and the placeholder, and a live server checks that the `id` matches the file `src` names.
+
+| Field      | What it is                                                                                                                                     |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | The source's identity: a hash of its bytes. For a `remoteImage()`, `r` and a hash of its URL and `version`; for a card, `c` and a hash.        |
+| `src`      | The original file's URL, shipped as an asset. A `remoteImage()`'s URL; a card's own-size PNG.                                                  |
+| `width`    | The image's width in pixels, after its EXIF orientation and `ops`.                                                                             |
+| `height`   | The image's height in pixels, the same way.                                                                                                    |
+| `format`   | The source's own format: `'avif'`, `'webp'`, `'png'`, `'jpeg'`, `'gif'`, `'svg'` or `'tiff'`.                                                  |
+| `ph`       | The placeholder, a 16-pixel-wide WebP `data:` URL. Absent for a transparent image, an SVG, a `remoteImage()`, a card, or `placeholder: false`. |
+| `animated` | `true` for an animated GIF or WebP the build read. Absent otherwise, a `remoteImage()` included.                                               |
+| `quality`  | The source's own `quality`, when the macro set one.                                                                                            |
+| `ops`      | The source's pixel operations, when it has any.                                                                                                |
+| `warm`     | The presets the build made this source's files for.                                                                                            |
+| `alt`      | Alt text the source carries: `remoteImage()`'s `alt`. A markdown image passes its text to `<Img alt>` instead.                                 |
+| `from`     | `'remote'` for a `remoteImage()`, `'card'` for a share card. Absent for a file the build read.                                                 |
+| `card`     | A card's component and props, as its file URLs carry them.                                                                                     |
+| `twins`    | The source's own twins: its `dark` file and its `art` files, each a `Twin` with its own descriptor.                                            |
 
 ## Message codes {#codes}
 

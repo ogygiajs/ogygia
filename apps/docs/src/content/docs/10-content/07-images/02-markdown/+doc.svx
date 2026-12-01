@@ -1,10 +1,10 @@
 ---
 title: Images in markdown and collections
-summary: With @ogygia/content, ![alt](./photo.jpg) in a post renders through <Img>, and a frontmatter path like cover ./cover.jpg becomes an image descriptor your schema can check. A JSON collection looks its images up with a glob.
+summary: 'With @ogygia/content, ![alt](./photo.jpg) in a post renders through <Img>, and a frontmatter line like cover: ./cover.jpg becomes an image descriptor your schema can check, while a JSON collection looks its images up with a glob.'
 related:
   - content/markdown
   - content/collections
-  - content/images/img
+  - content/images/show
 ---
 
 A post is mostly words, but most posts have a few pictures and a cover. With both plugins listed, the pictures in a markdown file render through `<Img>` with no import and no component in the post, and a cover named in the frontmatter becomes a descriptor you can render anywhere.
@@ -51,7 +51,7 @@ export default defineConfig({
 A local image in markdown, `![alt](./photo.jpg)`, renders through `<Img>`. Its text becomes `alt`, and its title, if it has one, becomes the `<img>`'s `title`.
 
 - **Paths are relative to the post**, like an import. `../other-post/diagram.png` reaches into another folder. A name with spaces or accents works written as it is (`![](<./my photo.jpg>)`) or URL-encoded (`./my%20photo.jpg`). An escape that doesn't decode to UTF-8 fails with [`image_path_malformed`](/e/image_path_malformed).
-- **A missing file fails the build** with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/content/images/img#src)).
+- **A missing file fails the build** with [`image_not_found`](/e/image_not_found), naming the post and the path. The file must sit under `src/` like any image ([Keep images under `src/`](/docs/content/images/show#src)).
 - **The `prose` preset** is how every body image is shown, when you declare one. Without it, `image({ markdown: { width } })` gives the prose column's width in CSS pixels. Leave both out and each image is as wide as itself.
 - **Remote images on a listed host** (`image({ remote: { hosts } })`) render through `<Img>` like local ones ([Images from other hosts](/docs/content/images/remote#build)). Any other remote image, and a site-absolute one (`/images/x.png`, served from `static/`), stays a plain `<img>`.
 - **An HTML `<img>` that names a local file** fails the build with [`image_markdown_html`](/e/image_markdown_html): it's copied as text, so its relative path would point at nothing once served. Write it as `![alt](./photo.jpg)`.
@@ -82,7 +82,7 @@ With `content({ markdown: { overrides } })` and a site's `components.img` ([Swap
 
 ### Static posts {#region}
 
-A `.md` post with a local image renders a component, so it's compiled as a Svelte component, not kept as static HTML. With [`content({ markdown: { region: true } })`](/docs/content/api/config#markdown), such a post leaves the static path; a post with no local image still takes it.
+A `.md` post with a local image, or one on a listed host, renders a component, so it's compiled as a Svelte component, not kept as static HTML. With [`content({ markdown: { region: true } })`](/docs/content/api/config#markdown), such a post leaves the static path; a post whose images all stay plain `<img>` tags still takes it.
 
 ## Give moving images their own preset {#animated}
 
@@ -253,7 +253,7 @@ export async function load() {
 
 When each entry sits in its own folder with its image (`src/content/talks/<kind>/<talk>/+detail.json` next to `image.png`, written `"cover": "./image.png"`), give each entry its folder as its id, and join the path to it.
 
-`talks/meetup/00-intro` names `"./image.png"`, which is the glob's key `../content/talks/meetup/00-intro/image.png`. The load maps each entry as above, with `cover: beside(r.id, r.data.cover)`. A `../` path that leaves the entry folders needs a wider glob (`../content/talks/**/*.{png,jpg}`).
+The entry `meetup/00-intro` names `"./image.png"`, which is the glob's key `../content/talks/meetup/00-intro/image.png`. The load maps each entry as above, with `cover: beside(r.id, r.data.cover)`. A `../` path that leaves the entry folders needs a wider glob (`../content/talks/**/*.{png,jpg}`).
 
 ```ts title=src/lib/talks.server.ts
 import { content, json } from '@ogygia/content';

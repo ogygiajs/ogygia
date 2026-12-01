@@ -1,10 +1,10 @@
 ---
 title: Dark images, art direction and less motion
-summary: One image can have other sets of files picked by a media query, called twins. A dark version follows the visitor's theme, an art-directed crop or file shows on small screens, and a GIF shows a still frame to visitors who ask for less motion. No JavaScript runs, and nothing shifts.
+summary: One image can have other sets of files picked by a media query, called twins. A dark version follows the visitor's theme, a different crop shows on small screens, and a GIF shows a still frame to visitors who ask for less motion, all with no JavaScript.
 related:
-  - content/images/img
+  - content/images/show
   - content/images/options
-  - content/images/hosting
+  - content/images/deploy
 ---
 
 Sometimes one file isn't right for every visitor. A chart drawn on white glares in dark mode. A wide hero turns into a thin strip on a phone. A looping GIF bothers someone whose system asks for less motion. Each of these is the same image with another set of files, shown under a media condition.
@@ -92,6 +92,8 @@ Art direction is a page decision, so it lives on presets and props. An art twin 
 
 A preset's `art` applies to every image shown with it. `<Img art>` replaces the preset's for that image. `getImage(of, { art })` lays out the same rows.
 
+A preset's twin can only crop (`media` plus `aspect`, `position`, `width`). Another source (`of`) goes on `<Img art>` or `getImage()`: in a preset it fails the build with [`image_option_unknown`](/e/image_option_unknown), even though the preset's type lets you write it.
+
 `media` is one condition in parentheses, like `(max-width: 600px)`: no comma and no media type, so it can be joined with the dark condition. Anything else fails the build in a preset ([`image_option_invalid`](/e/image_option_invalid)) and the render on a prop ([`image_prop_invalid`](/e/image_prop_invalid)). A twin's own source can't have twins.
 
 ```ts title=vite.config.ts
@@ -148,13 +150,15 @@ export const hero = import.meta.og.image('./images/hero.jpg', {
 
 ## Show a still to visitors who ask for less motion {#motion}
 
-A moving image (an animated GIF or WebP) gets a still twin by itself: its first frame, as AVIF and WebP, shown at `(prefers-reduced-motion: reduce)`. That's what WCAG 2.2.2 asks for, with no play button and no script. The still's file name has `-s` after its size.
+A moving image (an animated GIF or WebP) gets a still twin by itself: its first frame, in the image's formats (AVIF and WebP by default), shown at `(prefers-reduced-motion: reduce)`. A visitor whose system asks for less motion sees the still, with no script. The still's file name has `-s` after its size.
+
+The still follows a system setting; it doesn't put a pause control on the page. If a long or looping animation needs one (WCAG's success criterion 2.2.2, Pause, Stop, Hide), that's still yours to add.
 
 The moving image itself is offered as animated WebP only, whatever the formats say. Every frame is kept.
 
 - **sharp** makes the still on any page.
 - **Cloudflare** makes it with `anim=false`.
-- **Vercel's optimizer** can't keep one frame. With `vercel()` alone, no moving image offers a still, on prerendered pages too, and the build says so with [`image_still_left_out`](/e/image_still_left_out). List `sharp()` after it and the endpoint makes them ([Vercel](/docs/content/images/hosting#vercel)).
+- **Vercel's optimizer** can't keep one frame. With `vercel()` alone, no moving image offers a still, and the build says so with [`image_still_left_out`](/e/image_still_left_out). That holds on prerendered pages too, even though the build could make the still with sharp, and the warning's advice to prerender doesn't bring it back ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Vercel can't resize a moving image either, so on a page rendered on request, and on every page in dev, the moving image itself fails with [`image_encoder_cannot`](/e/image_encoder_cannot) ([`vercel()` alone](/docs/content/images/deploy#vercel-alone)). List `sharp()` after `vercel()` and the endpoint makes them ([Vercel](/docs/content/images/deploy#vercel)).
 
 `descriptor.animated` is `true` for a moving source, so a component can pick a narrower preset for it. In markdown, `image({ markdown: { animated } })` does that for you ([Moving images in markdown](/docs/content/images/markdown#animated)).
 
@@ -168,7 +172,7 @@ The moving image itself is offered as animated WebP only, whatever the formats s
 <Img {of} preset={of.animated ? 'motion' : 'prose'} {alt} />
 ```
 
-## Twins and the rest {#with}
+## Preload and warm images with twins {#with}
 
 - **`priority`** writes one preload per row set, each with the media it's shown at plus the negation of every row before it, so each visitor preloads only the file the picture will pick.
 - **`warm`** makes every twin's files too ([Make a live page's files at build](/docs/content/images/files#warm)).

@@ -1,6 +1,6 @@
 ---
 title: Deploy images
-summary: Who makes your image files on a live server is the encoder. sharp() makes them at the app's own endpoint on a Node server; cloudflare() and vercel() hand them to the platform's image CDN. A prerendered page's files are always made by the build, so a static site needs nothing more.
+summary: The encoder makes your image files on a live server, sharp() at the app's own endpoint or cloudflare() and vercel() through the platform's image CDN. A prerendered page's files are always made by the build, so a static site needs nothing more.
 related:
   - content/images/files
   - content/images/options
@@ -15,7 +15,7 @@ A prerendered page is the easy case: the build makes every file it shows, with s
 | `cloudflare()` | Cloudflare's Image Transformations links, or the Worker's Images binding | Cloudflare Workers            |
 | `vercel()`     | Vercel's Image Optimization links, for plain resizes                     | Vercel, listed with `sharp()` |
 
-All three come from `@ogygia/image/vite`. The dev server always makes files with sharp, since no platform CDN runs there, but it refuses what your production encoder couldn't make, so a page fails in dev where it would fail deployed.
+All three come from `@ogygia/image/vite`. The dev server always makes files with sharp, since no platform CDN runs there, but it refuses what your encoders can't make on request. It does that on every page, even one you prerender or warm, where production would be fine because the build makes those files with sharp ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -137,7 +137,7 @@ export default defineConfig({
 });
 ```
 
-### Options {#vercel-options}
+### Set Vercel's widths and qualities {#vercel-options}
 
 | Option      | Default                                                                       | What it does                                                                                                                                                                                                                                                                                                                               |
 | ----------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -182,12 +182,12 @@ export default {
 
 Anyone can ask `/_vercel/image` for any of your originals at any width in `sizes` and any quality in `qualities`, and Vercel bills each one it makes. That's why the defaults are tight: list only the widths and qualities your pages use. For a door no one else can open, leave `vercel()` out: the sharp endpoint signs every file.
 
-### `vercel()` alone {#vercel-alone}
+### Use `vercel()` without sharp {#vercel-alone}
 
 With `vercel()` alone (no `sharp()` after it), the server holds no encoder, and the function's bundle no sharp; sharp is needed to build only.
 
-- A page rendered on request that asks for a file Vercel can't make fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the need. So does the dev server.
-- No moving image offers a reduced-motion still ([`image_still_left_out`](/e/image_still_left_out)).
+- A page rendered on request that asks for a file Vercel can't make fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the need. In dev, every page does, prerendered ones included ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
+- No moving image offers a reduced-motion still ([`image_still_left_out`](/e/image_still_left_out)), on prerendered pages too ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 - A share card rendered on request is still drawn by the function, but one that shows an image fails with [`image_card_source`](/e/image_card_source), since only sharp fits a card's images.
 
 Each width keeps its two `<source>` rows (AVIF at quality 60, WebP at 80): the browser picks the row, Vercel the format. `vercel dev` doesn't run the optimizer, so these files load only once deployed.
@@ -213,6 +213,8 @@ export const encoder = [vercel(), sharp()]; // fine
 ## What each encoder can make {#encoders}
 
 A page rendered on request that asks an encoder for something it can't make, with nothing after it that can, fails to render with [`image_encoder_cannot`](/e/image_encoder_cannot), naming the encoder and the need. Pick another position or operation, prerender the page, or warm the preset: the build makes prerendered and warmed files with sharp.
+
+Prerendering or warming fixes production only. The dev server asks your encoder list for every file, so the page keeps failing in dev until the list can make it, for example `[vercel(), sharp()]` on Vercel ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
 | A file that needs                                        | sharp | Cloudflare (links and binding)                                      | Vercel                     |
 | -------------------------------------------------------- | ----- | ------------------------------------------------------------------- | -------------------------- |

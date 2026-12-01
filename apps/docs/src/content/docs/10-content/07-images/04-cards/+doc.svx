@@ -1,10 +1,10 @@
 ---
-title: Share cards and absolute image URLs
-summary: A share card is a Svelte component drawn as a PNG, one per page, for og:image, with no route to write and no list of pages to keep. This page also covers making any image URL absolute for og:image and RSS feeds.
+title: Share cards
+summary: A share card is a Svelte component drawn as a PNG, one per page, for og:image, with no route to write and no list of pages to keep.
 related:
-  - content/images/img
+  - content/images/urls
+  - content/images/show
   - content/images/files
-  - content/sites/emit
 ---
 
 When someone shares a link, chat apps and social sites show the page's `og:image`. Most sites want a card there: the page's title on the site's own design. Usually that means a route that draws PNGs and a list of every page to keep in sync.
@@ -14,7 +14,7 @@ With `@ogygia/image`, a share card is a Svelte component. `import.meta.og.image.
 ```ts title=src/lib/share.ts
 export const ShareCard = import.meta.og.image.card<{ title: string; section?: string }>(
   './ShareCard.svelte',
-  { width: 1200, height: 630, fonts: ['./fonts/serif.woff'] }
+  { width: 1200, height: 630, fonts: ['./fonts/source-serif.woff'] }
 );
 ```
 
@@ -44,7 +44,7 @@ export const ShareCard = import.meta.og.image.card<{ title: string; section?: st
     width: 1200,
     height: 630,
     fonts: [
-      './fonts/serif.woff',
+      './fonts/source-serif.woff',
       '@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff'
     ]
   }
@@ -55,7 +55,7 @@ export const ShareCard = import.meta.og.image.card<{ title: string; section?: st
 
 satori reads no system font, so a card draws text only with the fonts it lists. Each entry is a path relative to the file, or a package's file (`@fontsource/…/….woff`). Each must be a `.woff`, `.ttf` or `.otf` file: satori reads no WOFF2.
 
-The build reads each file's family, weight and style from the file itself. Your CSS names the family (`font-family: 'JetBrains Mono'`) and the weight. A font that's missing, in another format, or doesn't read fails with [`image_card_font`](/e/image_card_font), and so does an empty list.
+The build reads each file's family, weight and style from the file itself. Your CSS names the family and the weight: the name stored inside the file, not the file's name. `source-serif.woff` above holds the family `Source Serif 4`, so the CSS says `font-family: 'Source Serif 4'`. A font that's missing, in another format, or doesn't read fails with [`image_card_font`](/e/image_card_font), and so does an empty list.
 
 ## Write the card component {#component}
 
@@ -88,7 +88,7 @@ What satori can't draw fails the build, or the request, with [`image_card_css`](
     height: 630px;
     padding: 64px;
     background: #102a43;
-    font-family: 'Serif';
+    font-family: 'Source Serif 4';
   }
   .chip {
     display: flex;
@@ -129,7 +129,7 @@ Each image is fitted to the card with sharp before the draw. One past 268,402,68
 </div>
 
 <style>
-  .card { display: flex; align-items: center; gap: 48px; width: 1200px; height: 630px; padding: 64px; background: #102a43; font-family: 'Serif'; }
+  .card { display: flex; align-items: center; gap: 48px; width: 1200px; height: 630px; padding: 64px; background: #102a43; font-family: 'Source Serif 4'; }
   .avatar { width: 200px; height: 200px; border-radius: 100px; }
   .title { display: flex; font-size: 64px; color: #f0f4f8; }
 </style>
@@ -158,7 +158,7 @@ export async function load({ params }) {
 
 ### Put it in the head {#og-image}
 
-The descriptor's `src` is the card's own PNG, at the card's size. Make it absolute for `og:image` ([Make image URLs absolute](#absolute)). It's an image like any other, so `<Img>` and `getImage()` take it too.
+The descriptor's `src` is the card's own PNG, at the card's size. Make it absolute for `og:image` ([Make a URL absolute](/docs/content/images/urls#absolute)). It's an image like any other, so `<Img>` and `getImage()` take it too.
 
 ```svelte title=src/routes/blog/[slug]/+page.svelte
 <script lang="ts">
@@ -193,92 +193,3 @@ A card is a function of its props and the images it shows: the same props and th
 **On Workers or another edge runtime**, satori and resvg can't run. A page rendered on request names its card's file as always, and the Worker serves it from the build's static files when a prerendered page made the same card with the same props and it shows no remote image (the build names one that does by the bytes it got, which the Worker can't know). Otherwise it answers `404` and says [`image_no_encoder`](/e/image_no_encoder). A build for such an adapter with a card says so once. Prerender the pages that show cards, or have a prerendered page name the cards your live pages show.
 
 **A Vercel function** runs Node, so it draws cards like any Node server. The build names satori's text shaper (a WebAssembly file it reads by a path Vercel's file tracing can't see) in the card's server chunk, so the function bundle keeps it.
-
-## Make image URLs absolute for `og:image` and feeds {#absolute}
-
-A share image and a feed need absolute URLs, but `<Img>` and `getImage()` give root-relative ones. Make them absolute against the page's URL with `new URL(src, page.url)`. That works on a live page and on a prerendered one alike, with one setting.
-
-While a page prerenders, `page.url` names Kit's prerender origin, which defaults to `http://sveltekit-prerender`. Set `kit.prerender.origin` to your site's origin. With Kit's default, the build can't know where the file will be, and fails with [`image_mark_left`](/e/image_mark_left). A URL changed any other way (escaped, or encoded into a share link's query string) fails the same way: encode it in the browser, not in the page. [Image URLs on a prerendered page](/docs/content/images/files#mark) explains why.
-
-```js title=svelte.config.js
-import adapter from '@sveltejs/adapter-static';
-
-export default {
-  kit: {
-    adapter: adapter(),
-    +++prerender: { origin: 'https://example.com' }+++
-  }
-};
-```
-
-### Use a format link previews show {#share-format}
-
-Link previews show PNG and JPEG; most show no AVIF or WebP. A card's `src` is already a PNG. For a photo, name the format: `getImage(of, { formats: ['jpeg'] })`, or a preset with `formats`. In dev, a page whose `og:image` or `twitter:image` names an AVIF or WebP file says [`image_share_format`](/e/image_share_format).
-
-```svelte title=src/routes/blog/[slug]/+page.svelte
-<script lang="ts">
-  import { page } from '$app/state';
-  import { getImage } from '@ogygia/image';
-
-  let { data } = $props();
-
-  const share = $derived(
-    new URL(getImage(data.cover, { width: 1200, +++formats: ['jpeg']+++ }).src, page.url).href
-  );
-</script>
-
-<svelte:head>
-  <meta property="og:image" content={share} />
-</svelte:head>
-```
-
-## Put images in an RSS feed {#feed}
-
-A feed is a prerendered `+server.ts`. Awaiting a post's `body` renders it, and its `html` is the post as HTML. Make its image URLs absolute against the request's URL, and give each item its cover as an enclosure. On a live server the same code names the signed URLs at the request's origin.
-
-The enclosure's type follows the file's format: `formats: ['jpeg']` names a JPEG, but an animated cover is always animated WebP, so read the type from the file's extension. Its `length` is `0`, which RSS readers take as "not known": the file may not be made yet when the feed renders. Link the feed from a layout (`<link rel="alternate" type="application/rss+xml" href="/feed.xml">`) so Kit's crawler prerenders it. A [site](/docs/content/sites/emit) can emit a feed for you.
-
-```ts title=src/routes/feed.xml/+server.ts
-import { getImage } from '@ogygia/image';
-import { blog } from '$lib/blog.server';
-
-export const prerender = true;
-
-const URL_ATTR_RE = /\b(src|srcset)="([^"]*)"/g;
-
-function absolute(value: string, at: URL): string {
-  return value
-    .split(', ')
-    .map((candidate) => {
-      const [url = '', ...rest] = candidate.split(' ');
-      return [new URL(url.replaceAll('&amp;', '&'), at).href, ...rest].join(' ');
-    })
-    .join(', ');
-}
-
-const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-
-const TYPES: Record<string, string> = { jpg: 'image/jpeg', webp: 'image/webp', png: 'image/png' };
-
-export async function GET({ url }) {
-  const items: string[] = [];
-  for (const ref of await blog.refs()) {
-    const post = (await blog.get(ref.id))!;
-    const body = await post.body;
-    const html = (body?.kind === 'inline' ? (body.html ?? '') : '').replace(
-      URL_ATTR_RE,
-      (_, attr: string, value: string) => `${attr}="${absolute(value, url)}"`
-    );
-    const cover = new URL(getImage(post.data.cover, { width: 1200, formats: ['jpeg'] }).src, url).href;
-    const title = `<title>${escape(post.data.title)}</title>`;
-    const link = `<link>${new URL(`/blog/${ref.id}`, url).href}</link>`;
-    const type = TYPES[cover.split('.').pop() ?? ''] ?? 'application/octet-stream';
-    const enclosure = `<enclosure url="${cover}" type="${type}" length="0"/>`;
-    items.push(`<item>${title}${link}${enclosure}<description>${escape(html)}</description></item>`);
-  }
-  return new Response(
-    `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>A blog</title>${items.join('')}</channel></rss>`,
-    { headers: { 'content-type': 'application/xml' } }
-  );
-}
-```

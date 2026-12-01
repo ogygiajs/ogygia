@@ -7,7 +7,7 @@ related:
   - content/images/files
 ---
 
-Showing an image takes two steps. `import.meta.og.image(path)` reads the file at build and gives you its **descriptor**: the source, its size and its placeholder, as plain data. `<Img>` takes the descriptor and renders it, the way a preset or its own props say.
+Showing an image takes two steps. `import.meta.og.image(path)` reads the file at build and gives you its **descriptor**: the source, its size and its placeholder, as plain data ([every field](/docs/content/images/options#descriptor)). `<Img>` takes the descriptor and renders it, the way a preset or its own props say.
 
 ```svelte title=src/routes/+page.svelte
 <script lang="ts">
@@ -157,7 +157,7 @@ The layout says how the image sits in its container. The files, the `srcset` and
 - **`fullWidth`**: the container's full width on every screen, for heroes and banners. `sizes` is `100vw`, and the files are the whole ladder up to the image's own width.
 - **`fixed`**: exactly `width` × `height` CSS pixels, for avatars and icons. The files are exactly 1× and 2× the width (48 and 96 pixels for a 48-pixel avatar), as a density `srcset` (`1x`, `2x`), with no `sizes`.
 
-The ladder is `image({ breakpoints })`, `[320, 480, 640, 960, 1280, 1600, 2048]` by default. A step within a tenth of a width the layout names is left out: a 900-pixel image gets no 960-pixel file beside its 900 one. No file is ever wider than the source can cover, so a small image never gets an upscaled file.
+The ladder is `image({ breakpoints })`, `[320, 480, 640, 960, 1280, 1600, 2048]` by default. A step within a tenth of a width the layout names is left out: an image shown 900 wide gets no 960-pixel file beside its 900 one. No file is ever wider than the source can cover, so a small image never gets an upscaled file.
 
 The layout's own CSS is a zero-specificity rule on `data-og-img`: `constrained` gets `max-width: 100%; height: auto`, `fullWidth` gets `width: 100%; height: auto`, and `fixed` gets nothing. Any class of yours wins over it.
 
@@ -169,7 +169,7 @@ The layout's own CSS is a zero-specificity rule on `data-og-img`: `constrained` 
   const badge = import.meta.og.image('./badge.png');
 </script>
 
-<!-- 640 and 1280 wide, plus 320 and 480 for narrow screens -->
+<!-- 640 and 1280 wide, plus 320, 480 and 960 for narrower screens -->
 <Img of={team} width={640} alt="The team" />
 
 <!-- the container's width, the whole ladder -->
@@ -183,7 +183,7 @@ The layout's own CSS is a zero-specificity rule on `data-og-img`: `constrained` 
 
 Give an `aspect`, or both a `width` and a `height`, and every file is cut to that shape. The crop happens when the file is made, so a square thumbnail downloads a square file. The `<img>` keeps the box with `object-fit: cover` and `aspect-ratio`, and the files are never wider than the source can cover at that shape.
 
-`position` says which part of the image a crop keeps: `'center'` (the default; `'centre'` works too), `'top'`, `'bottom'`, `'left'`, `'right'`, or one of sharp's smart crops, `'attention'` (the most striking part) or `'entropy'` (the busiest). Cloudflare can't make an `'entropy'` crop and Vercel can't crop at all; [What each encoder can make](/docs/content/images/hosting#encoders) has the table.
+`position` says which part of the image a crop keeps: `'center'` (the default; `'centre'` works too), `'top'`, `'bottom'`, `'left'`, `'right'`, or one of sharp's smart crops, `'attention'` (the most striking part) or `'entropy'` (the busiest). Cloudflare can't make an `'entropy'` crop and Vercel can't crop at all; [What each encoder can make](/docs/content/images/deploy#encoders) has the table.
 
 A file named for a crop carries its position, so `top` and `attention` crops of one source are separate files. An SVG is never cropped: it scales on its own.
 
@@ -311,7 +311,7 @@ Sizes are whole pixels. A `width` or `height` with a fraction (`width={1000 / 3}
 
 `getImage(descriptor, options?)` returns what `<Img>` would render, as data: the same files and the same URLs (signed on a live server, the build's files on a prerendered page, an encoder's links where it names them). Use it for a CSS background, an `og:image`, or a `<picture>` of your own. Like `<Img>`, it runs on the server.
 
-It takes a `preset` and every prop of `<Img>` that changes the files (`layout`, `width`, `height`, `aspect`, `position`, `sizes`, `art`), plus `quality` and `formats`. It returns a `Laid`:
+It takes a `preset`, `layout`, `width`, `height`, `aspect`, `position`, `sizes` and `art`, plus `quality` and `formats`. It returns a `Laid`:
 
 | Field      | What it is                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------- |
