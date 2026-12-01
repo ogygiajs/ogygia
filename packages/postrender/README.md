@@ -52,8 +52,10 @@ export const config = { postrender: false };
 
 ```ts
 // a CMS webhook endpoint
-await postrender.invalidate('/blog/hello/');            // one URL
+await postrender.invalidate('/blog/hello');             // one URL, exactly as keyed
 await postrender.invalidateWhere({ prefix: '/blog/' }); // a subtree
 ```
+
+The key is the decoded pathname only: it ignores the host, and an encoded slash (`%2F`) collides with a real one (#2300). A stored page also loses every header but `content-type`, Kit's CSP included (#2297). Read [what gets stored](https://ogygiajs.dev/docs/postrender/what-gets-stored) before turning it on.
 
 Docs: [@ogygia/postrender](https://ogygiajs.dev/docs/postrender/overview), [what gets stored](https://ogygiajs.dev/docs/postrender/what-gets-stored) and [clearing stored pages](https://ogygiajs.dev/docs/postrender/invalidate).

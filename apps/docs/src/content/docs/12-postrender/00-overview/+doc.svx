@@ -72,7 +72,7 @@ export const handle = sequence(+++postrender.handle()+++, ogygia.handle());
 
 Nothing is stored in dev, so your edits always show (see [Debug a stored page](/docs/postrender/debug#dev)). Build the app and run it, then request a page twice. The `x-ogygia-postrender` header says what happened: `stored` on the request that rendered and stored the page, `hit` on every request served from the store.
 
-The first response also carries `cache-control: public, s-maxage=86400`, an `etag` and a `last-modified`, so a CDN in front can keep the page too. A page that read something personal gets no `x-ogygia-postrender` header and `cache-control: private, no-store` instead. [What gets stored](/docs/postrender/what-gets-stored) lists every check.
+The first response also carries `cache-control: public, s-maxage=86400`, an `etag` and a `last-modified`, so a CDN in front can keep the page too. A page that read something personal gets no `x-ogygia-postrender` header and `cache-control: private, no-store` instead, unless your app set one. [What gets stored](/docs/postrender/what-gets-stored) lists every check.
 
 ```bash
 pnpm build && pnpm preview
@@ -83,7 +83,7 @@ curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i x-ogygia-po
 # x-ogygia-postrender: hit
 ```
 
-Use a `GET`, as above, with `curl -s -o /dev/null -D -`. Don't use `curl -I`: it sends a `HEAD`, which isn't answered from the store and, today, clears the stored page ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 2).
+Use a `GET`, as above, not `curl -I` ([why](/docs/postrender/invalidate#posts)).
 
 ## Compare it with prerendering and a CDN cache {#compare}
 

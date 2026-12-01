@@ -15,7 +15,7 @@ That check alone doesn't protect a page that changes with who is signed in. Opt 
 
 ## Opt out pages that depend on the visitor {#opt-out}
 
-Set `postrender: false` in the route's `config`. The route renders on every request, and postrender doesn't watch it or stamp its headers.
+Set `postrender: false` in the route's `config`. The route renders on every request, and postrender doesn't watch it or set any of its headers.
 
 Do this for every page whose content depends on who is signed in: an account page, a dashboard, a cart. Reading the session cookie isn't enough to keep such a page out of the store. A request with no session cookie (a crawler, a signed-out visitor, a CDN's own fetch) reads it as empty, which counts as nothing personal, so that render of the signed-out page is stored. From then on every visitor is served that copy, signed-in ones included, because a stored copy is served before any load runs. A request with a cookie never bypasses a stored page.
 
@@ -23,14 +23,17 @@ The only other safe shape is a page that never answers a signed-out visitor with
 
 Opt out every `csr = true` route too, for now: a stored `csr = true` page breaks client-side navigation to it ([Which requests use the store](/docs/postrender/what-gets-stored#requests)).
 
+An opted-out route gets no `cache-control` from postrender at all, not even `private, no-store` ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). If a CDN sits in front, set it yourself on every personal page, as the example does, or a CDN that caches responses with no `cache-control` may keep it.
+
 ```ts title=src/routes/account/+page.server.ts
 import type { PageServerLoad } from './$types';
 
 export const config = { +++postrender: false+++ };
 
-export const load: PageServerLoad = ({ cookies }) => ({
-  user: cookies.get('session') ?? null // safe: this route is never stored
-});
+export const load: PageServerLoad = ({ cookies, setHeaders }) => {
+  setHeaders({ 'cache-control': +++'private, no-store'+++ });
+  return { user: cookies.get('session') ?? null };
+};
 ```
 
 `config` works in `+page.ts`, `+page.server.ts`, `+layout.ts` and `+layout.server.ts`, the files Kit reads it from. Kit merges it from the root layout down to the page, top-level keys only, and the closest one wins. So a layout opts out its whole subtree, and a page below can opt back in:

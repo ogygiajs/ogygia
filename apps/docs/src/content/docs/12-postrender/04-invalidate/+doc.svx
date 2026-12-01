@@ -30,7 +30,7 @@ export const POST: RequestHandler = async ({ request }) => {
 `postrender.invalidate(path)` clears the page stored under `path`. Pass the path exactly as the page is keyed ([One copy per path](/docs/postrender/what-gets-stored#key)):
 
 - the pathname only, with no origin and no query string;
-- decoded: `'/café'`, not `'/caf%C3%A9'`;
+- decoded: `'/café'`, not `'/caf%C3%A9'` (an encoded slash is decoded too; see [One copy per path](/docs/postrender/what-gets-stored#key));
 - with the trailing slash the page has. `invalidate('/docs/intro')` doesn't clear `/docs/intro/`.
 
 It resolves once the store and every edge have answered. A store or an edge that fails doesn't make it reject: each failure is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)), and the page may stay at that store or edge until its TTL ends.
@@ -56,10 +56,13 @@ The prefix gets a leading slash and loses any trailing one, so `'blog/'`, `'/blo
 At the CDN, each edge purges the prefix its own way, and some prefixes, `'/'` among them, don't reach every CDN today. [Purge a CDN](/docs/postrender/stores#edges) has the details.
 
 ```ts title=src/routes/api/publish-locale/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
 import { postrender } from '@ogygia/postrender';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('x-webhook-secret') !== env.WEBHOOK_SECRET) error(401, 'Bad secret');
   const { locale } = (await request.json()) as { locale: string };
   await postrender.invalidateWhere({ prefix: `/${locale}/` });
   return new Response(null, { status: 204 });
@@ -92,11 +95,14 @@ export const load: PageServerLoad = async ({ params }) => ({
 ```
 
 ```ts title=src/routes/api/publish-doc/+server.ts
+import { error } from '@sveltejs/kit';
+import { env } from '$env/dynamic/private';
 import { postrender } from '@ogygia/postrender';
 import { getDoc } from '$lib/server/cms';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request }) => {
+  if (request.headers.get('x-webhook-secret') !== env.WEBHOOK_SECRET) error(401, 'Bad secret');
   const { slug } = (await request.json()) as { slug: string };
   await postrender.invalidate(+++getDoc, [slug]+++);
   return new Response(null, { status: 204 });
@@ -161,7 +167,7 @@ export const actions: Actions = {
 
 Every stored page records the build that stored it, Kit's `version.name`, and is served only to that build. For any other build it's a miss, and the new build renders and stores its own copy. So a new release never serves the old release's HTML, whose hashed asset files may be gone, even while old instances of a rolling deploy are still storing pages.
 
-On the first page request after a server starts with a new build, postrender also clears the pages the previous build stored, at the store and at every edge, so they stop taking up room and no CDN keeps serving them. It finds the previous build in a record it keeps in the store. The memory store starts empty on every start, so this only matters for a shared store. With a CDN in front, each old page is purged by its own URL, one purge call per page per edge, which adds up on a large site ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 5).
+On the first request after a server starts with a new build that may use the store ([Which requests use the store](/docs/postrender/what-gets-stored#requests)), postrender also clears the pages the previous build stored, at the store and at every edge, so they stop taking up room and no CDN keeps serving them. It finds the previous build in a record it keeps in the store. The memory store starts empty on every start, so this only matters for a shared store. With a CDN in front, each old page is purged by its own URL, one purge call per page per edge, which adds up on a large site ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 5).
 
 You don't write anything for this. To clear everything by hand, call `postrender.invalidateWhere({ prefix: '/' })`.
 

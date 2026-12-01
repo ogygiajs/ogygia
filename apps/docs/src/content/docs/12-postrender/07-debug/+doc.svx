@@ -59,7 +59,7 @@ Work down this list:
 
 1. **Is the request looked up at all?** It has to be a `GET` with no query string, for a route that may be stored, from a browser without [devtools](/docs/devtools/overview) switched on. See [Which requests use the store](/docs/postrender/what-gets-stored#requests).
 2. **Did the request carry a cookie?** Your browser usually does. A page that isn't stored yet is never stored from such a request, so test with `curl` or a private window, or set [`'with-credentials'`](/docs/postrender/choose#with-credentials) on the route.
-3. **What did the render read?** Run it in dev and read the terminal note, which names the first personal read (`cookie:currency`, `header:accept-language`, `locals.user`, `flag:hero`) or the response that couldn't be shared (`status 404`, `a set-cookie response header`, `the app's cache-control (private)`, `streamed load promises`). [What keeps a page per-request](/docs/postrender/what-gets-stored#reads) lists every one.
+3. **What did the render read?** Run it in dev and read the terminal note, which names the first personal read (`cookie:currency`, `header:accept-language`, `locals.user`, `flag:hero`, `streamed load (promise in page data)`) or the response that couldn't be shared (`status 404`, `a set-cookie response header`, `the app's cache-control (private)`). [What keeps a page per-request](/docs/postrender/what-gets-stored#reads) lists every one.
 4. **Is the store working?** A failing store makes every page render fresh, and logs [`postrender_store_failed`](/e/postrender_store_failed).
 
 The usual fix for a read is to move the personal part into a [server island](/docs/postrender/personal-parts#server-island), so the rest of the page can be stored.
@@ -90,7 +90,7 @@ To see a page as it renders now, without clearing it for everyone, add any query
 A cookie doesn't bypass a stored page. Your signed-in browser is served the same copy as everyone else.
 
 ```bash
-curl -s http://localhost:4173/pricing?fresh -o /dev/null -D - | grep -i x-ogygia-postrender
+curl -s 'http://localhost:4173/pricing?fresh' -o /dev/null -D - | grep -i x-ogygia-postrender
 # (nothing: rendered for this request)
 ```
 

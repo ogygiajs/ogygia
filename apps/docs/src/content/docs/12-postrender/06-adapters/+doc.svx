@@ -123,7 +123,7 @@ An edge is a name and three functions. The example below purges a CDN with a JSO
 
 - **`name`** names the edge in log messages.
 - **`headers({ url, ttl })`** returns headers to add to a page as it's stored: cache tags, a `cache-control` of its own. They're added after postrender's own, so they can replace its `cache-control`. It's called once per stored page, never for a page with a `stitch: 'serve'` hole (it isn't cached at the edge), and one that throws is skipped.
-- **`purgeUrl(path)`** gets the decoded pathname, the store's key (`/café`, not `/caf%C3%A9`). Your CDN caches the encoded URL, so encode it with `encodeURI(path)` before you make it absolute.
+- **`purgeUrl(path)`** gets the decoded pathname, the store's key (`/café`, not `/caf%C3%A9`, and `%2F` decoded to `/`; see [One copy per path](/docs/postrender/what-gets-stored#key)). Your CDN caches the encoded URL, so encode it with `encodeURI(path)` before you make it absolute.
 - **`purgeWhere({ prefix })`** gets the same prefix a store's `evictWhere` does.
 
 Postrender calls every edge at once and waits for all of them. A purge that rejects is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)) and never fails the clear, so throw on a failed purge rather than ignoring it. Edges aren't called when [a post clears its own page](/docs/postrender/invalidate#posts). After a deploy, `purgeUrl` is called once for each page the old build stored.

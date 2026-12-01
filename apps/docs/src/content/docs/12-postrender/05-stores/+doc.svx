@@ -125,7 +125,7 @@ Two gaps in the built-in edges are open ([#2297](https://github.com/ogygiajs/ogy
 
 Two options are shared:
 
-- **`maxAge`** (Akamai and Cloudflare) replaces the `s-maxage`, in seconds, in the page's `cache-control`. A page has one `cache-control`, and every CDN in front reads it, so this sets the lifetime at all of them, not only at this edge. The store's `ttl` doesn't change. It defaults to the `ttl`, and isn't held to a day, so the CDNs can keep a page longer than the store does. `0` leaves the `cache-control` alone. With several edges that set it, the last one in the list wins.
+- **`maxAge`** (Akamai and Cloudflare) replaces the `s-maxage`, in seconds, in the page's `cache-control`. A page has one `cache-control`, and every CDN in front reads it, so this sets the lifetime at all of them, not only at this edge. The store's `ttl` doesn't change. It defaults to the `ttl`, and isn't held to a day, so the CDNs can keep a page longer than the store does. `0` leaves the `cache-control` alone. Every Akamai or Cloudflare edge writes a `cache-control` (its `maxAge`, or else the `ttl`), and the last such edge in the list wins, whether or not you gave it a `maxAge`.
 - **`baseUrl`** (every edge) sends the adapter's API calls to another address, such as an emulator in your tests.
 
 ```ts title=src/hooks.server.ts
@@ -166,7 +166,7 @@ Postrender tells the CDN per page what it may keep, so you don't need a blanket 
 - A `200` HTML page that's refused, rendered for a request with a cookie, or rendered while it was being cleared goes out with `cache-control: private, no-store` when your app set none. A refused `404`, JSON or other answer keeps the headers it had.
 - A stored permanent redirect goes out with no `cache-control` and no edge headers ([What the response has to be](/docs/postrender/what-gets-stored#response)).
 - A page with a `stitch: 'serve'` hole goes out with `private, no-store` and no edge headers ([Personal parts](/docs/postrender/personal-parts#stitch-serve)). One with only `stitch: 'edge'` holes adds `surrogate-control: content="ESI/1.0"`.
-- A request postrender doesn't look up (a query string, a `HEAD`, an opted-out route) gets no `cache-control` from it at all, so set your CDN not to cache what has none.
+- A request postrender doesn't look up (a query string, a method other than `GET`, an opted-out route) gets no `cache-control` from it at all, so set your CDN not to cache what has none, and set `private, no-store` yourself on opted-out personal pages ([Opt out pages that depend on the visitor](/docs/postrender/choose#opt-out)).
 
 A CDN that revalidates a stored page with `If-None-Match` or `If-Modified-Since` gets a `304` with no body from the store. [What a stored page keeps](/docs/postrender/what-gets-stored#kept) lists every header.
 
@@ -179,4 +179,4 @@ A store or edge that fails never fails a request or a clear:
 - **A clear** runs the store and every edge at once. One that fails is logged with what failed ([`postrender_fanout_failed`](/e/postrender_fanout_failed)), and the others still run. The page may stay at that store or edge until its TTL ends.
 - **A source clear** that fails for one tag is logged ([`postrender_tag_evict_failed`](/e/postrender_tag_evict_failed)), and the other tags are still cleared and purged.
 - **An edge's `headers()` that throws** is skipped: the page is stored without that edge's headers.
-- **Storing a page that throws**, most often because a stitched hole's `endpoint` isn't a valid URL, sends the page as rendered, with `private, no-store`, and logs it once per page ([`postrender_capture_failed`](/e/postrender_capture_failed)). That message's details also name an edge adapter, which can't cause it ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 11).
+- **Storing a page that throws**, because a `stitch: 'edge'` hole's `endpoint` isn't a valid URL, sends the page as rendered, with `private, no-store`, and logs it once per page ([`postrender_capture_failed`](/e/postrender_capture_failed)). That message's details also name an edge adapter, which can't cause it ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 11).
