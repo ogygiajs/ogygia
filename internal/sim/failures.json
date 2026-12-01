@@ -2895,10 +2895,10 @@
 			"name": "an entry the server no longer serves is a real missing module: no reload, the error stays"
 		},
 		{
-			"site": "packages/core/src/runtime/wire-classes.ts > load > .catch:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the .catch handler made to rethrow turns the test red",
+			"site": "packages/core/src/runtime/wire-classes.ts > load > reject:0",
+			"reason": "a test reaches its recovery path: the rejection handler made to rethrow turns the first test red, and made to drop the failure unnoted turns the second red",
 			"test": "packages/core/test/browser/wire-classes.test.ts",
-			"name": "a class module that fails to download lets the wake go on: its decode then says which is missing"
+			"name": "a class module that fails to download is noted, so its decode’s error carries the failure as its cause (#2280)"
 		},
 		{
 			"site": "packages/core/src/shims/app-navigation.ts > browser_goto > throw:0",

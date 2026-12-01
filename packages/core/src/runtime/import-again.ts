@@ -129,6 +129,17 @@ export function is_failed_import(error: unknown): boolean {
 	return FAILED_IMPORT_RE.test(message) || WEBKIT_IMPORT_FAILED_RE.test(message);
 }
 
+/** The failed download `error` comes from: itself when it is a failed import, else the nearest
+ *  `cause` in its chain that is one (a transportable class's missing-error carries its module's,
+ *  ../class-downloads.ts); `null` when none is. A wake reads this one failure, whatever wrapped it. */
+export function failed_download(error: unknown): unknown {
+	for (let at = error, depth = 0; at != null && depth < 8; depth++) {
+		if (is_failed_import(at)) return at;
+		at = (at as { cause?: unknown }).cause;
+	}
+	return null;
+}
+
 /** A loader's file as a URL: against `base` (the loader's module), else the page (an island's entry
  *  is named as the page names it, root-relative); null when it names no http(s) URL. The retry is
  *  always this file, the one the first load asked for, so it goes only where a first load went: a

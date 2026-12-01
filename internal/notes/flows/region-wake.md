@@ -69,7 +69,9 @@ stateDiagram-v2
 - **retrying** `{error}`: its code got no response while the browser is online (a network failure,
   `import_dropped`). It is armed again after the `region_fetch` backoff, the same rule a hole's
   fetch follows (`network.ts` `next_try`). A file the server answered for (a 404) or a stuck loader
-  fails at once: no retry heals it.
+  fails at once: no retry heals it. "Its code" is every chunk the wake needs: a transportable class
+  module's failure reaches the wake as its decode's `transportable_class_missing`, which carries
+  the failed download as its `cause` (`failed_download`), and follows the same rule (#2280).
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is.
 
