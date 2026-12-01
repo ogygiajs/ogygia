@@ -152,6 +152,29 @@
 	font-size: 0.7em;
 	text-transform: none;
 }
+/* each heading's permalink: a mono `#` after the words, shown on hover (always on a touch screen) */
+.og-shell .og-body .og-heading-anchor {
+	margin-left: 0.3em;
+	color: var(--g);
+	font: 500 0.55em/1 var(--font-mono);
+	letter-spacing: 0;
+	text-decoration: none;
+	vertical-align: 0.2em;
+	opacity: 0;
+	transition: opacity 120ms ease;
+}
+.og-shell .og-body .og-heading-anchor::before {
+	content: '#';
+}
+.og-shell .og-body .og-heading:hover .og-heading-anchor,
+.og-shell .og-body .og-heading-anchor:focus-visible {
+	opacity: 1;
+}
+@media (hover: none) {
+	.og-shell .og-body .og-heading-anchor {
+		opacity: 0.55;
+	}
+}
 .og-shell .og-body strong {
 	color: var(--ink);
 }
