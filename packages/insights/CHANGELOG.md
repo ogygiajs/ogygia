@@ -1,5 +1,13 @@
 # @ogygia/insights
 
+## 0.16.5
+
+### Patch Changes
+
+- Updated dependencies [[`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef)]:
+  - @ogygia/core@0.16.5
+  - @ogygia/machine@0.16.5
+
 ## 0.16.4
 
 ### Patch Changes
