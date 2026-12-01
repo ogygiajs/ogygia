@@ -28,9 +28,10 @@ const path_of = (tag: string): string => {
  *  module's give-ups ({@link give_up_class}). Kept under a `Symbol.for` key, as the class registry
  *  is: the codec that decodes can be another bundle's copy of this module. */
 export function note_class_download(path: string, failure: unknown): void {
-	if (failure !== undefined) return void downloads().failures.set(path, failure);
-	downloads().failures.delete(path);
-	downloads().given_up.delete(path);
+	if (failure === undefined) {
+		downloads().failures.delete(path);
+		downloads().given_up.delete(path);
+	} else downloads().failures.set(path, failure);
 }
 
 /** The failure of the last load of the module that holds the class `tag` (`<path>#<export>`, or

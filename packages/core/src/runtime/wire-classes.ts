@@ -136,7 +136,9 @@ async function settle(path: string, visit: PageVisit): Promise<void | Stale> {
 		const for_page = dropped || !known;
 		const next = for_page ? next_try(true, tries, region_fetch) : GIVE_UP;
 		if (next === GIVE_UP) {
-			const how = dropped ? 'dropped' : known ? 'failed' : 'unknown';
+			let how: ClassFailure = 'unknown';
+			if (dropped) how = 'dropped';
+			else if (known) how = 'failed';
 			give_up_class(path, how, for_page ? owner : null);
 			return;
 		}
