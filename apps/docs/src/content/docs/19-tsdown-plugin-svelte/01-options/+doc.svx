@@ -51,7 +51,7 @@ Whatever you pass must turn the script's TypeScript into JavaScript. The plugin 
 
 After tsdown writes the bundle, svelte2tsx generates every component's declarations, and the plugin copies the `.svelte.d.ts` files next to the components. Your `.ts` declarations are still tsdown's, built with your config as it is.
 
-The component types are generated with `tsconfig` extended with `isolatedDeclarations` turned off. svelte2tsx's component code never carries the annotations that option demands, so a library that turns it on for its `.ts` files would otherwise get no component types. When the file doesn't exist, svelte2tsx runs with its own defaults.
+The component types are generated with `tsconfig` extended with `isolatedDeclarations` turned off. svelte2tsx's component code never carries the annotations that option demands, so a library that turns it on for its `.ts` files would otherwise get no component types. When the file doesn't exist, the plugin passes no tsconfig, and svelte2tsx looks for the nearest `tsconfig.json` or `jsconfig.json` from `src` upward. It uses what it finds as it is, without the `isolatedDeclarations` override, and the build fails with `Failed to locate tsconfig or jsconfig` when it finds none. So a package needs a tsconfig unless it sets `dts: false`, and a `tsconfig` option should name a file that exists ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 15).
 
 `dts: false` skips all of it, and then neither `svelte2tsx` nor `typescript` needs to be installed.
 

@@ -103,7 +103,7 @@ test('home stays light', async ({ page, ogygia }) => {
 
 `hydration()` reads what the dock's [Hydration tab](/docs/devtools/dock/regions#hydration) shows, and `profile()` reads the profiler's report.
 
-**[@ogygia/cli](/docs/cli/overview)** runs the profiler in CI. `npx ogygia perf --url <origin> --pages /,/docs` renders each page under the profiler and fails when a page misses its budget, and `ogygia bisect` finds the commit that made a page slower ([CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit)).
+**[@ogygia/cli](/docs/cli/overview)** runs the profiler in CI. `npx ogygia perf --url <origin> --pages /,/docs` renders each page under the profiler and fails when a page misses its budget, and `ogygia bisect` finds the commit that made a page slower ([Perf budgets](/docs/cli/perf-budgets)).
 
 ## Next steps {#next}
 

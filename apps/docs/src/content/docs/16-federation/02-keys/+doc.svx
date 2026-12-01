@@ -26,18 +26,13 @@ An unsigned call, a bad signature or a key the receiver doesn't list gets a 401 
 
 ## Make a key pair
 
-[`npx ogygia keys <name>`](/docs/cli/commands#keys) makes one pair and prints it as two environment lines:
+`npx ogygia keys <name>` makes one pair and prints it as two environment lines. `<NAME>_SIGNING_KEY` is the private key: it stays with this app, as `federate({ key })`, in your secret store. `<NAME>_PUBLIC_KEY` goes to every app this one talks to, as `peers.<name>.key`. [Key pairs](/docs/cli/federation#key-pairs) covers the formats, the naming rule and where the output goes. Any Ed25519 pair in those formats works too.
 
 ```bash
 npx ogygia keys shell
 # export SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…
 # export SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…
 ```
-
-- **`<NAME>_SIGNING_KEY`** is the private key, base64 PKCS#8 DER. It stays with this app, as `federate({ key })`, in your secret store.
-- **`<NAME>_PUBLIC_KEY`** is the public key, base64 SPKI DER. Every app this one talks to lists it as `peers.<name>.key`.
-
-The name is upper-cased, each run of other characters becomes one `_`, and a `_` at either end is dropped, so `shell-2026 q4` gives `SHELL_2026_Q4_…`. Without a name it's `OGYGIA`. The keys go to standard output and the guidance to standard error, so `npx ogygia keys shell >> keys.env` captures only the keys. The command never writes a file. Any Ed25519 pair in those two formats works too, such as one from your secret manager.
 
 ## Signed fields
 

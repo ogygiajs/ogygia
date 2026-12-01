@@ -55,7 +55,9 @@ npx ogygia site init [--layout <path>] [--force] [--no-install] [-y]
 | `--no-install`    |                             | Skips the install.                                                                                            |
 | `-y`, `--yes`     |                             | Asks nothing. A layout you wrote yourself is then never overwritten: the command stops and says how to go on. |
 
-It exits with 1 for the same missing files as `init`, for a `--layout` that isn't a `+layout.svelte` under `src/routes`, and when it won't overwrite your layout. `npx ogygia site` alone prints its usage and exits with 0; `npx ogygia site <other>` exits with 1.
+It exits with 1 for the same missing files as `init`, for a `--layout` that isn't a `+layout.svelte` under `src/routes`, and when it won't overwrite your layout, by which time part of the site is written ([Existing files](/docs/cli/setup#docs-site-existing-files)). `npx ogygia site` alone prints its usage and exits with 0; `npx ogygia site <other>` exits with 1.
+
+The usage text the command prints is behind this page in three places: it says the layout always asks even with `--force` (it doesn't), and it leaves out `site init --no-install` and `init --no-markdown`, which both work ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 12).
 
 ## `keys`
 
@@ -85,7 +87,7 @@ npx ogygia fragments <origin> [--out <file>] [--check <file>]
 | `--out <file>`   | Writes the stub to `file`.                                                                              |
 | `--check <file>` | Compares the stub the live catalog makes with `file`, byte for byte, and exits with 1 when they differ. |
 
-It exits with 0 on success, and with 1 when `<origin>` is missing, the catalog doesn't answer within 10 seconds, answers an error status or something that isn't `{ names: string[] }`, the `--check` file doesn't exist, or the stub drifted.
+It exits with 0 on success, and with 1 when `<origin>` is missing or isn't a URL, the catalog doesn't answer within 10 seconds, answers an error status or something that isn't `{ names: string[] }`, the `--check` file doesn't exist, or the stub drifted.
 
 ## `ai`
 
@@ -95,7 +97,7 @@ Writes the ogygia skill to `.claude/skills/ogygia/SKILL.md`, replacing an older 
 npx ogygia ai
 ```
 
-It exits with 1 when `.mcp.json` exists but isn't valid JSON, and with 0 otherwise.
+It exits with 1 when `.mcp.json` exists but isn't valid JSON, and with 0 otherwise. The skill is written before `.mcp.json` is read, so after that failure it's already in place: fix `.mcp.json` and run the command again.
 
 ## `mcp`
 

@@ -56,9 +56,19 @@ The matcher returns `undefined` for a path that isn't its own, so the next match
 
 ## Component CSS
 
-A page rendered outside Kit's routes has no file-derived link to its components' styles. `componentCssHead(components)` from `@ogygia/core/plugin/css` returns the `<link>` and `<style>` tags for the components one render placed (a layout chain and its page), each component's whole tree, without the ones this request already linked. Put the result in the document's head.
+A page rendered outside Kit's routes has no file-derived link to its components' styles. `componentCssHead(components)` from `@ogygia/core/plugin/css` is async. It resolves to the `<link>` and `<style>` tags for the components one render placed (a layout chain and its page), each component's whole tree, without the ones this request already linked. Put the result in the document's head.
 
-It needs the components' modules named as [page modules](/docs/core/build#page-modules). On the dev server, a render with none named warns once with [`router_css_inactive`](/e/router_css_inactive). Outside the app's Vite pipeline, such as in a unit test, it returns an empty string.
+```ts title=src/render.ts
+import { componentCssHead } from '@ogygia/core/plugin/css';
+import { escapeText } from '@ogygia/core/plugin/utils';
+
+export async function documentHead(components: readonly unknown[], title: string): Promise<string> {
+  const css = +++await componentCssHead(components)+++;
+  return `<title>${escapeText(title)}</title>${css}`;
+}
+```
+
+It needs the components' modules named as [page modules](/docs/core/build#page-modules). On the dev server, a render with none named warns once with [`router_css_inactive`](/e/router_css_inactive). Outside the app's Vite pipeline, such as in a unit test, it resolves to an empty string.
 
 ## Stored documents
 

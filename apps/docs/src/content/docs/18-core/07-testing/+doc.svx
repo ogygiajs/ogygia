@@ -7,7 +7,19 @@ related:
   - testing/overview
 ---
 
-A server half is plain functions over a context, so most of it can be tested without starting an app. `startPlugin` from `@ogygia/core/plugin/testing` does what `ogygia.handle()` does at boot: it makes the plugin's `app`, registers its shared hooks and runs `setup`. Then it hands you request contexts to call the hooks with, in any test runner.
+A server half is plain functions over a context, so most of it can be tested without starting an app. `startPlugin` from `@ogygia/core/plugin/testing` does what `ogygia.handle()` does at boot: it makes the plugin's `app`, registers its shared hooks and runs `setup`. Then it hands you request contexts to call the hooks with.
+
+`@ogygia/core/plugin`, which your server half imports for `defineServer`, also loads Svelte components when it's imported, for its region values. So the runner has to compile `.svelte` files: run the tests in Vitest with `svelte()` from `@sveltejs/vite-plugin-svelte` in its config. Plain Node, or a runner without it, fails on the import with an unknown `.svelte` extension or a parse error ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 11).
+
+```ts title=vitest.config.ts
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  plugins: [svelte()],
+  test: { environment: 'node' }
+});
+```
 
 ```ts title=test/server.test.ts
 import { expect, test } from 'vitest';

@@ -64,7 +64,7 @@ The command's exit status is the CLI's. When the CLI couldn't be started at all,
 
 `npx ogygia` with no command, `npx ogygia help` or `npx ogygia --help` prints the usage and exits with 0. An unknown command prints it too and exits with 1. [Commands](/docs/cli/commands) has every flag and exit code in one place.
 
-## Package contents {#where-to-go-next}
+## Package contents {#map}
 
 | Page                                   | What it covers                                                                                                   |
 | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -74,7 +74,7 @@ The command's exit status is the CLI's. When the CLI couldn't be started at all,
 | [Perf budgets](/docs/cli/perf-budgets) | `perf` in CI: the snapshot, the budget file, the verdict and the PR comment. `bisect` and the servers it starts. |
 | [Keys and stubs](/docs/cli/federation) | `keys` and its naming rule, `fragments`, the stub it writes and drift checks.                                    |
 
-## Integrations {#with-other-packages}
+## Integrations {#with-others}
 
 - **[@ogygia/devtools](/docs/devtools/overview)**: `perf`, `bisect` and the MCP server's `ogygia_profile` read its [SSR profiler](/docs/devtools/profiler/overview), so the server they measure lists `devtools({ profiler: true })`. `ogygia_debug` reads the dock's event stream.
 - **[@ogygia/federation](/docs/federation/overview)**: `keys` makes the pairs `federate()` signs with, `fragments` types a peer's [widget catalog](/docs/federation/widgets#catalog), and `ogygia_fragment` checks a peer's origin.
@@ -92,3 +92,10 @@ The CLI's own failures print a line and exit, as each page describes. Four have 
 | [`cli_server_port_busy`](/e/cli_server_port_busy)       | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit-bisect-servers): `bisect` found the port taken |
 | [`cli_server_exited_early`](/e/cli_server_exited_early) | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit-bisect-servers): the app exited first          |
 | [`cli_server_not_ready`](/e/cli_server_not_ready)       | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit-bisect-servers): the app never answered        |
+
+## Moved sections {#moved}
+
+These sections of this page moved to new addresses:
+
+- <a id="where-to-go-next" href="#map">Next steps</a>, now Package contents
+- <a id="with-other-packages" href="#with-others">Integrations</a>, now under its new address

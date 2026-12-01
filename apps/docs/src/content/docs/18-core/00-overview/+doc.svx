@@ -34,7 +34,7 @@ A plugin package lists `@ogygia/compiler` and `@ogygia/core` as peer dependencie
 
 ## First plugin {#a-first-plugin}
 
-A plugin is the Vite plugin that `definePlugin` returns. It names its server half by location, and the server half's `response` hook adds a header to every page:
+A plugin is the Vite plugin that `definePlugin` returns. It names its server half by location, and the server half's `response` hook adds a header to every page's response in place. (Returning a new `Response` would replace the page and drop its streamed tail, [Server hooks](/docs/core/server#request-stages-response) explains.)
 
 ```ts title=src/vite.ts
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
@@ -52,9 +52,7 @@ import { defineServer } from '@ogygia/core/plugin';
 
 export default defineServer({
   response(ctx, res) {
-    const headers = new Headers(res.headers);
-    headers.set('x-powered-by', 'ogygia');
-    return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    res.headers.set('x-powered-by', 'ogygia');
   }
 });
 ```
@@ -86,7 +84,7 @@ The build finds every plugin in the app's `plugins` list, checks it, and imports
 
 Plugins work together without importing each other. A plugin calls a **shared hook** that others implement (`app.notify.invalidate(tags)` clears every store that holds those pages), and writes or reads **request facts** that any code on the request can see (a flag read lands in `facts.reads`, which postrender checks before it stores a page). [Contexts and facts](/docs/core/context) covers both.
 
-## Package contents {#where-to-go-next}
+## Package contents {#map}
 
 | Page                                     | What it covers                                                                                                                                                                                                                                                       |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +97,7 @@ Plugins work together without importing each other. A plugin calls a **shared ho
 | [Plugin tests](/docs/core/testing)       | `startPlugin`, `inRequest` and the route config helpers, for unit tests without a server.                                                                                                                                                                            |
 | [API](/docs/core/api/plugin)             | The generated reference for [`/plugin`](/docs/core/api/plugin), [`/plugin/client`](/docs/core/api/plugin-client), [`/plugin/css`](/docs/core/api/plugin-css), [`/plugin/utils`](/docs/core/api/plugin-utils) and [`/plugin/testing`](/docs/core/api/plugin-testing). |
 
-## Integrations {#with-other-packages}
+## Integrations {#with-others}
 
 - **[Regions](/docs/regions/overview)**: a server half can make the same region values an app renders with `<Region>` ([Helpers](/docs/core/helpers#region-values)). That's how [federation](/docs/federation/overview) turns another app's page into a region on yours.
 - **[@ogygia/postrender](/docs/postrender/overview)** is the fullest example of the server stages: it answers in `page`, stores in `response`, and implements `invalidate`.
@@ -109,6 +107,8 @@ Plugins work together without importing each other. A plugin calls a **shared ho
 
 ## Moved sections {#moved}
 
-These sections used to be on this page or on Plugins. Each now lives on its own page:
+These sections used to be on this page under other addresses:
 
-- <a id="with-ogygias-regions" href="/docs/core/helpers#region-values">Regions</a>, in Helpers
+- <a id="with-ogygias-regions" href="/docs/core/helpers#region-values">Regions</a>, now in Helpers
+- <a id="where-to-go-next" href="#map">Next steps</a>, now Package contents
+- <a id="with-other-packages" href="#with-others">Integrations</a>, now under its new address

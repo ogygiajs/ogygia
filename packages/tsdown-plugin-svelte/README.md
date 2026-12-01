@@ -29,13 +29,13 @@ src/                         dist/
 pnpm add -D @ogygia/tsdown-plugin-svelte
 ```
 
-It needs `tsdown` (0.15 or newer) and `svelte` 5. For the defaults, also install:
+It needs `tsdown` (0.15 or newer) and `svelte` 5.40 or newer. For the defaults, also install:
 
 ```sh
 pnpm add -D svelte2tsx typescript @sveltejs/vite-plugin-svelte
 ```
 
-- `svelte2tsx` and `typescript` generate the `.svelte.d.ts` types. Skip them with `dts: false`.
+- `svelte2tsx` and `typescript` generate the `.svelte.d.ts` types, with your package's `tsconfig.json`, which the build then needs. svelte2tsx needs the classic TypeScript compiler (`typescript` 5 or 6), not the native port. Skip all of this with `dts: false`.
 - `@sveltejs/vite-plugin-svelte` provides the default preprocessor. Skip it by passing your own `preprocess`.
 
 ## Usage
@@ -58,7 +58,7 @@ export default defineConfig({
 
 `unbundle: true` keeps one output file per source file, so `import Button from './Button.svelte'` in your `.ts` still points at the shipped component.
 
-`fixedExtension: false` makes tsdown write `.js` in a `"type": "module"` package. The plugin points a component's `./util.ts` import at `./util.js`, so without it, recent tsdown versions write `util.mjs` and the shipped component imports a file that isn't there.
+The examples use tsdown 0.23's option names. `fixedExtension: false` makes tsdown write `.js` in a `"type": "module"` package. The plugin points a component's `./util.ts` import at `./util.js`, so without it, recent tsdown versions write `util.mjs` and the shipped component imports a file that isn't there.
 
 Then expose the components to Svelte-aware tools with the `svelte` export condition:
 

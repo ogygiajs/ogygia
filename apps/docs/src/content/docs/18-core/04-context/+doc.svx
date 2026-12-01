@@ -110,7 +110,7 @@ A capability is a signed URL for an endpoint your plugin serves, such as a fragm
 ```ts title=src/server.ts
 import { defineServer, type ServerApp } from '@ogygia/core/plugin';
 
-const message =(id: string) => (exp: string) => `quote|${id}|${exp}`;
+const message = (id: string) => (exp: string) => `quote|${id}|${exp}`;
 
 export default defineServer({
   request(ctx) {

@@ -135,4 +135,4 @@ export function groupRuns(attachments: Attachment[]): CompareInput[] {
   - hydration broke: Carousel#2: clean → changed
 ```
 
-`npx ogygia perf` covers the same ground without a test suite, from a budget file ([CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit)).
+`npx ogygia perf` covers the same ground without a test suite, from a budget file ([Perf budgets](/docs/cli/perf-budgets)).

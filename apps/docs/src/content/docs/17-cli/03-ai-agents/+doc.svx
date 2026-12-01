@@ -19,7 +19,7 @@ npx ogygia ai
 
 `ogygia ai` writes the skill to `.claude/skills/ogygia/SKILL.md`, the place Claude Code reads skills from, and replaces an older copy there. The skill ships inside `@ogygia/cli`, so running the command again after an upgrade brings it up to date with the version you installed. Commit the file, so everyone's agent reads the same one.
 
-It also registers the MCP server below in `.mcp.json` under the name `ogygia`. Other servers in the file are kept, and an older `ogygia` entry is replaced. A `.mcp.json` that isn't valid JSON stops the command with exit 1, and nothing is written to it.
+It also registers the MCP server below in `.mcp.json` under the name `ogygia`. Other servers in the file are kept, and an older `ogygia` entry is replaced. A `.mcp.json` that isn't valid JSON stops the command with exit 1, and nothing is written to it. The skill is already written by then: fix `.mcp.json` and run the command again.
 
 ```json title=.mcp.json
 {

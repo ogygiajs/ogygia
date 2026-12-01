@@ -7,7 +7,7 @@ related:
   - core/server
 ---
 
-Every package beside `ogygia` is a plugin: content, flags, postrender, federation, the server router, devtools, testing. A plugin is the value `definePlugin` returns, a Vite plugin the app lists once beside `ogygia()`. When Vite loads its config, `ogygia()` finds every plugin in the list, checks it, runs its build contributions, and imports its server and browser halves into the app's bundles. For the app's side of this (installing a package and listing it), see [Packages](/docs/start/packages).
+Every feature package beside `ogygia` is a plugin: content, flags, postrender, federation, the server router, devtools, testing and the rest. (The CLI, the tsdown plugin and ogygia's own core, compiler and machine aren't.) A plugin is the value `definePlugin` returns, a Vite plugin the app lists once beside `ogygia()`. When Vite loads its config, `ogygia()` finds every plugin in the list, checks it, runs its build contributions, and imports its server and browser halves into the app's bundles. For the app's side of this (installing a package and listing it), see [Packages](/docs/start/packages).
 
 ::: warning Early adopters
 This API is internal and can change in any release. [Core](/docs/core/overview) says what that means for a plugin you write today.
@@ -108,7 +108,7 @@ A need isn't installed or listed for the app: it's a check, so the app's config 
 
 ## Options
 
-`options` is written into the server build as JSON, so it can't hold a function, a class instance or a client. One that doesn't survive `JSON.stringify` fails the build with [`plugin_options_not_json`](/e/plugin_options_not_json). Anything live, such as a store client or credentials, belongs in the app's `hooks.server.ts`. The usual shape is a function your server module exports for the app to call there, the way `postrender.handle({ store })` takes its store.
+`options` is written into the server build with `JSON.stringify`, so only plain data survives it. Today the check is narrow: only a value `JSON.stringify` throws on, such as a cycle or a `BigInt`, fails the build with [`plugin_options_not_json`](/e/plugin_options_not_json). A function is dropped and a class instance loses its methods and prototype, with nothing said, so the server half just doesn't get them ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 10). Anything live, such as a store client or credentials, belongs in the app's `hooks.server.ts`. The usual shape is a function your server module exports for the app to call there, the way `postrender.handle({ store })` takes its store.
 
 Settle defaults in the factory, as `stamp()` does above, so the server half reads complete options. The server half types them through `defineServer<Options>`.
 
@@ -143,14 +143,14 @@ The build checks every plugin when Vite loads its config, and stops with a messa
 | [`plugin_package_unresolved`](/e/plugin_package_unresolved)   | No package by the plugin's `name` resolves from the app.       |
 | [`plugin_realm_not_location`](/e/plugin_realm_not_location)   | `server` or `client` isn't a string.                           |
 | [`plugin_realm_not_file`](/e/plugin_realm_not_file)           | `server` or `client` doesn't point at a file.                  |
-| [`plugin_options_not_json`](/e/plugin_options_not_json)       | `options` doesn't survive `JSON.stringify`.                    |
+| [`plugin_options_not_json`](/e/plugin_options_not_json)       | `JSON.stringify` throws on `options`.                          |
 | [`plugin_needs_plugin`](/e/plugin_needs_plugin)               | A plugin in `needs` isn't listed.                              |
 | [`plugin_client_hooks_unread`](/e/plugin_client_hooks_unread) | The build can't read the `hooks` keys of a browser half.       |
 | [`plugin_client_hook_unknown`](/e/plugin_client_hook_unknown) | A browser half subscribes to a name that isn't a runtime hook. |
 
 [Build context](/docs/core/build#build-errors) lists the errors a `build(b)` call can raise.
 
-## Moved sections {#moved}
+## Moved sections
 
 These sections used to be on this page. Each now lives on its own page:
 

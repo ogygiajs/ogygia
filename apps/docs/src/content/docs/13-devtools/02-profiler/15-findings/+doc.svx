@@ -7,7 +7,7 @@ related:
   - devtools/profiler/scripts
 ---
 
-A report's findings each carry a stable `code`, a `severity` (`warn` or `info`), a message and usually a `fix`. The codes don't change between versions, so a script can match them, a [CI budget](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) can fail on them with `fail_on` (at warn level only), and a test can expect them.
+A report's findings each carry a stable `code`, a `severity` (`warn` or `info`), a message and usually a `fix`. The codes don't change between versions, so a script can match them, a [CI budget](/docs/cli/perf-budgets#budget-file) can fail on them with `fail_on` (at warn level only), and a test can expect them.
 
 ```ts title=scripts/check-findings.ts
 const res = await fetch('http://localhost:4173/__profiler/page?p=/products&format=json&fields=findings', {

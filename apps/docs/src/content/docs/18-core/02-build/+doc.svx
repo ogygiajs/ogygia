@@ -70,7 +70,7 @@ The second argument is the module's context: `id` (without its query), `rel` (re
 
 - Plugin macros run in plugin order. `{ last: true }` runs one after every other plugin's, the way `bake` runs code the others may still rewrite.
 - They run on the app's own source and on files a package declares in `ogygia.files`. A call anywhere else in `node_modules` fails the build with [`macro_outside_app`](/e/macro_outside_app).
-- A name must be camelCase and not one of core's ([`plugin_macro_name_invalid`](/e/plugin_macro_name_invalid)), and only one plugin may claim it ([`plugin_macro_claimed`](/e/plugin_macro_claimed)).
+- A name must be camelCase and not one of core's four ([`plugin_macro_name_invalid`](/e/plugin_macro_name_invalid)), and only one plugin may claim it ([`plugin_macro_claimed`](/e/plugin_macro_claimed)). The error's page also lists `bake` as reserved, but the code doesn't reserve it: `bake` is taken only when `@ogygia/bake` is listed ([#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 8).
 - Type the call for apps with an ambient file your package exports, which adds a method to the global `ImportMetaOg` interface. Apps reference it beside `ogygia/types`.
 
 ```ts title=ambient.d.ts
@@ -80,7 +80,7 @@ interface ImportMetaOg {
 }
 ```
 
-When your plugin isn't listed, a call to your macro reaches the bundle as written and fails where it runs. Only the first-party macros name their missing plugin ([`macro_needs_plugin`](/e/macro_needs_plugin)).
+When your plugin isn't listed, a call to your macro reaches the bundle as written and fails where it runs. Only the first-party macros name their missing plugin ([`macro_needs_plugin`](/e/macro_needs_plugin), [#2314](https://github.com/ogygiajs/ogygia/issues/2314), item 9).
 
 ## Markup formats
 
