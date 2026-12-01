@@ -5313,6 +5313,12 @@
 			"name": "the worker crashes: the next term starts a new worker, loads the index again, and is answered (#2283)"
 		},
 		{
+			"site": "packages/content/src/site/search-client.ts > SearchClient > connect > catch:0",
+			"reason": "a Worker the page refuses to start (a CSP): without the catch, `new SearchClient()` throws and the test is red at its first line",
+			"test": "packages/content/test/search-client.test.ts",
+			"name": "a Worker that cannot start (a CSP refuses it) rejects the query and is tried again after the wait"
+		},
+		{
 			"site": "packages/content/src/site/search-client.ts > (module) > policy:0",
 			"reason": "SEARCH_RECONNECT: proved by hand: its waits made all 0 let a term in the second wait start a worker, red",
 			"test": "packages/content/test/search-client.test.ts",

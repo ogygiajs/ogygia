@@ -22,7 +22,7 @@ export type SearchClientOptions = {
 };
 
 const SEARCH_RECONNECT: Policy = policy({
-	attempts: 1,
+	attempts: Number.MAX_SAFE_INTEGER,
 	backoff: [0, 1000, 5000, 30_000],
 	jitter: 0.2,
 	deadline: Infinity
@@ -33,16 +33,16 @@ type Link = { worker: Worker; life: Scope };
 const lifecycle = machine<{
 	idle: { attempt: number };
 	loading: { attempt: number; link: Link };
-	ready: { link: Link };
+	ready: { link: Link; attempt: number };
 	failed: { error: Error; attempt: number };
 	destroyed: {};
 }>()({
 	name: 'search client',
 	initial: 'idle',
 	steps: {
-		idle: ['loading', 'destroyed'],
+		idle: ['loading', 'failed', 'destroyed'],
 		loading: ['ready', 'failed', 'destroyed'],
-		ready: ['failed', 'destroyed'],
+		ready: ['ready', 'failed', 'destroyed'],
 		failed: ['idle', 'destroyed'],
 		destroyed: []
 	},
@@ -99,7 +99,9 @@ export class SearchClient {
 		if (!q.trim()) return Promise.resolve([]);
 		const s = this.#state.now;
 		if (s.kind === 'failed' || s.kind === 'destroyed') return Promise.reject(this.#error());
-		const { worker } = s.kind === 'idle' ? this.#connect(s.attempt + 1) : s.link;
+		const link = s.kind === 'idle' ? this.#connect(s.attempt + 1) : s.link;
+		if (!link) return Promise.reject(this.#error());
+		const { worker } = link;
 		const id = ++this.#seq;
 		return new Promise<SearchHit[]>((resolve, reject) => {
 			this.#pending.set(id, { resolve, reject });
@@ -115,9 +117,17 @@ export class SearchClient {
 		this.#reject_all();
 	}
 
-	/** A new worker, loading the index: try `attempt` since the last load that worked. */
-	#connect(attempt: number): Link {
-		const worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
+	/** A new worker, loading the index: try `attempt` since a query was last answered. A worker that
+	 *  cannot start fails as a crash does. */
+	#connect(attempt: number): Link | null {
+		let worker: Worker;
+		try {
+			worker = new Worker(new URL('./search-worker.js', import.meta.url), { type: 'module' });
+		} catch (cause) {
+			const error = cause instanceof Error ? cause : new Error(String(cause));
+			this.#state.go('failed', { error, attempt });
+			return null;
+		}
 		const life = scope();
 		life.defer(() => {
 			worker.onmessage = null;
@@ -126,8 +136,10 @@ export class SearchClient {
 		});
 		worker.onmessage = (e: MessageEvent) => {
 			const m = e.data as { type: string; id?: number; hits?: SearchHit[]; message?: string };
-			if (m.type === 'result' && m.id !== undefined) this.#settle(m.id)?.resolve(m.hits ?? []);
-			else if (m.type === 'ready') this.#loaded();
+			if (m.type === 'result' && m.id !== undefined) {
+				this.#settle(m.id)?.resolve(m.hits ?? []);
+				this.#answered();
+			} else if (m.type === 'ready') this.#loaded();
 			else if (m.type === 'error' && m.id !== undefined)
 				this.#settle(m.id)?.reject(new Error(m.message ?? 'search query failed'));
 			else if (m.type === 'error')
@@ -145,7 +157,14 @@ export class SearchClient {
 
 	#loaded(): void {
 		const s = this.#state.now;
-		if (s.kind === 'loading') this.#state.go('ready', { link: s.link });
+		if (s.kind === 'loading') this.#state.go('ready', { link: s.link, attempt: s.attempt });
+	}
+
+	/** A query was answered: the worker works, so a later crash starts the tries over. */
+	#answered(): void {
+		const s = this.#state.now;
+		if (s.kind === 'ready' && s.attempt !== 0)
+			this.#state.go('ready', { link: s.link, attempt: 0 });
 	}
 
 	/** Why queries are refused now. */
@@ -160,7 +179,7 @@ export class SearchClient {
 		const s = this.#state.now;
 		if (s.kind !== 'loading' && s.kind !== 'ready') return;
 		this.#drop_link();
-		this.#state.go('failed', { error, attempt: s.kind === 'loading' ? s.attempt : 1 });
+		this.#state.go('failed', { error, attempt: s.attempt });
 		this.#reject_all();
 	}
 
