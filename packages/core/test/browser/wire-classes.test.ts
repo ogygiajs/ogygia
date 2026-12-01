@@ -58,7 +58,7 @@ const answered = (path: string) =>
 		'/no-such-class-2289.js',
 		import.meta.url
 	] as const;
-for (const path of ['app/h', 'app/v', 'app/w']) wire_loaders[path] = answered(path);
+for (const path of ['app/h', 'app/v', 'app/w', 'app/bb']) wire_loaders[path] = answered(path);
 
 const { page_applied, page_classes_for, page_values_ready, wire_classes_for } =
 	await import('../../src/runtime/wire-classes.ts');
@@ -71,6 +71,12 @@ function on_screen() {
 	const visit = runtime_session.next_visit();
 	runtime_session.reset(visit);
 	return visit;
+}
+
+/** The router's swap of a navigation's page `visit`: it is on screen, and applies what it read. */
+function swap_in(visit: ReturnType<typeof runtime_session.next_visit>): void {
+	runtime_session.reset(visit);
+	page_applied(visit);
 }
 
 /** A navigation's incoming document whose page seed is `text`. */
@@ -235,16 +241,16 @@ test('regions that wake while the page settles a class it holds load it once, th
 test('a navigation’s seed settles its classes before it is read: one that fails with an answer is given up at once, said once with how it failed (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	fail = 'app/h';
-	const visit = on_screen();
+	const visit = runtime_session.next_visit();
 	const doc = next_document('[{"x":["app/h#Stamp"],"y":["app/i#Stamp"]}]');
 	await page_classes_for(doc, visit);
 	expect(loaded).toEqual(expect.arrayContaining(['app/h', 'app/i']));
 	expect(class_given_up('app/h#Stamp')).toBe(true);
 	expect(class_given_up('app/i#Stamp'), 'it loaded: nothing to give up').toBe(false);
 	expect(said, 'not before the page applies').not.toHaveBeenCalled();
-	page_applied(visit);
+	swap_in(visit);
 	await page_classes_for(doc, visit);
-	page_applied(visit);
+	page_applied(visit, doc);
 	expect(said, 'once for its page').toHaveBeenCalledTimes(1);
 	const error = said.mock.calls[0]![0] as Error & { code: string };
 	expect(error.code).toBe('transportable_class_missing');
@@ -256,9 +262,9 @@ test('a navigation’s seed settles its classes before it is read: one that fail
 test('each class a page value holds has its own tries: two that fail are each given up and said (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	failing.add('app/l').add('app/m');
-	const visit = on_screen();
+	const visit = runtime_session.next_visit();
 	await page_classes_for(next_document('[{"x":["app/l#A"],"y":["app/m#B"]}]'), visit);
-	page_applied(visit);
+	swap_in(visit);
 	expect(class_given_up('app/l#A')).toBe(true);
 	expect(class_given_up('app/m#B')).toBe(true);
 	expect(said).toHaveBeenCalledTimes(2);
@@ -324,10 +330,10 @@ test('a class the page before gave up as dropped is tried afresh by the next pag
 	failing.add('app/n');
 	const before = runtime_session.next_visit();
 	give_up_class('app/n#Stamp', 'dropped', before.scope);
-	const next = on_screen();
+	const next = runtime_session.next_visit();
 	const loads = loaded.filter((p) => p === 'app/n').length;
 	await page_classes_for(next_document('[{"x":["app/n#Stamp"]}]'), next);
-	page_applied(next);
+	swap_in(next);
 	expect(loaded.filter((p) => p === 'app/n').length, 'loaded again').toBeGreaterThan(loads);
 	expect(said, 'said for the next page').toHaveBeenCalledTimes(1);
 	before.scope.close();
@@ -483,7 +489,7 @@ test('a class module whose loader cannot tell how its download went is tried on 
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
 		failing.add('app/aa');
-		const visit = on_screen();
+		const visit = runtime_session.next_visit();
 		const started = performance.now();
 		await page_classes_for(next_document('[{"x":["app/aa#Stamp"]}]'), visit);
 		expect(performance.now() - started, 'its tries ran on the backoff').toBeGreaterThanOrEqual(
@@ -493,7 +499,7 @@ test('a class module whose loader cannot tell how its download went is tried on 
 			loaded.filter((p) => p === 'app/aa'),
 			'3 tries, 2 loads each'
 		).toHaveLength(6);
-		page_applied(visit);
+		swap_in(visit);
 		expect(said).toHaveBeenCalledTimes(1);
 		const message = (said.mock.calls[0]![0] as Error).message;
 		expect(message).toContain('it did not load on any try');
@@ -507,16 +513,37 @@ test('a class module whose loader cannot tell how its download went is tried on 
 	}
 });
 
+test('a soft refresh keeps its give-ups to itself until it applies: a region reading on the page meanwhile says none of them (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		seed('[{"x":["app/c#1"]}]');
+		const visit = on_screen();
+		const refresh = next_document('[{"x":["app/bb#Stamp"]}]');
+		await page_classes_for(refresh, visit);
+		expect(class_given_up('app/bb#Stamp'), 'the refresh gave it up').toBe(true);
+		await page_values_ready(region(''));
+		expect(said, 'a region read on the page: not the refresh’s to say').not.toHaveBeenCalled();
+		page_applied(visit, refresh);
+		expect(said, 'said once the refresh applies').toHaveBeenCalledTimes(1);
+	} finally {
+		said.mockRestore();
+	}
+});
+
 test('a soft refresh that gives a class up says it only once the refresh applies, and a refused one says nothing (#2289)', async () => {
 	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
 	try {
 		failing.add('app/x');
 		const visit = on_screen();
-		await page_classes_for(next_document('[{"x":["app/x#Stamp"]}]'), visit);
+		const refused = next_document('[{"x":["app/x#Stamp"]}]');
+		await page_classes_for(refused, visit);
+		page_applied(visit);
 		expect(said, 'refused: its commit never runs, nothing is said').not.toHaveBeenCalled();
-		page_applied(visit);
+		const applied = next_document('[{"x":["app/x#Stamp"]}]');
+		await page_classes_for(applied, visit);
+		page_applied(visit, applied);
 		expect(said, 'applied: said once').toHaveBeenCalledTimes(1);
-		page_applied(visit);
+		page_applied(visit, applied);
 		expect(said, 'and only once').toHaveBeenCalledTimes(1);
 	} finally {
 		said.mockRestore();

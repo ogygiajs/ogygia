@@ -631,14 +631,33 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		const thrown = errors(page);
 		const logged: string[] = [];
 		page.on('console', (m) => log_error(m, logged));
-		await class_downloads(page, () => true);
+		const when: { at: number; text: string }[] = [];
+		page.on('console', (m) => {
+			if (m.type() !== 'error') return;
+			const at = Date.now();
+			void console_text(m).then((text) => {
+				if (text.includes('transportable_class_missing')) when.push({ at, text });
+			});
+		});
+		const seen = await class_downloads(page, () => true);
 		await page.goto('/lazy-retry-class-both');
 		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
 		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(2);
+		const downloads = seen.at.length;
 		// (a little longer, so a late third report is heard too)
 		await page.waitForTimeout(3_000);
 		const lines = await said(logged);
 		check('said exactly twice', lines.length === 2, lines.join('\n'));
+		const [first, second] = when.sort((a, b) => a.at - b.at);
+		check(
+			'the island whose props hold it failed at once once the page gave it up: no tries of its own',
+			first !== undefined &&
+				second !== undefined &&
+				first.text.includes('failure=dropped') &&
+				second.at - first.at < 1_000,
+			JSON.stringify(when)
+		);
+		check('nothing more asked for', seen.at.length === downloads, JSON.stringify(seen));
 		check(
 			'once for the page, once for the island',
 			lines.some((t) => t.includes('failure=dropped')) &&
