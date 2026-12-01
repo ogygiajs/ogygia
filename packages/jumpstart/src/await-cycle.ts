@@ -54,7 +54,6 @@ export function rendered_init(program: ESTree.Program): RenderedInit {
 	return { name: null, awaits: [] };
 }
 
-/** The name and the async body of the init function `statement` is, or null. */
 function init_body(
 	statement: Node & Record<string, unknown>
 ): { name: string; body: unknown } | null {
@@ -78,7 +77,6 @@ function init_body(
 	return null;
 }
 
-/** The body of the async function the call `node` takes as an argument, or null. */
 function async_arg(node: unknown): unknown {
 	const call = unparen(node) as (Node & { arguments?: unknown[] }) | null;
 	if (call?.type !== 'CallExpression') return null;
@@ -145,7 +143,6 @@ export function await_cycle(
 	return { module, cycle: around(graph, top, component.get(top)!) };
 }
 
-/** Each module's strongly connected component of `graph` (Tarjan's, without recursion). */
 function components(graph: ReadonlyMap<string, readonly string[]>): Map<string, Set<string>> {
 	const index = new Map<string, number>();
 	const low = new Map<string, number>();
@@ -193,8 +190,6 @@ function components(graph: ReadonlyMap<string, readonly string[]>): Map<string, 
 	return out;
 }
 
-/** The module in a cycle nearest above `id` (`id` itself when it is in one): a breadth-first walk
- *  up its importers, each step's importers in id order. */
 function nearest(
 	graph: ReadonlyMap<string, readonly string[]>,
 	id: string,
@@ -221,8 +216,6 @@ function nearest(
 	return id;
 }
 
-/** The shortest import path from `id` back to itself inside its component `members`, each step's
- *  imports in id order. */
 function around(
 	graph: ReadonlyMap<string, readonly string[]>,
 	id: string,
