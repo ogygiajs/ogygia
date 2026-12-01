@@ -14,7 +14,7 @@
 // chunk SHARED with others (imported statically) cannot be asked for again at all.
 // Usage: pnpm exec playwright test lazy-chunk-retry
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
-import { check, replayed_once, while_open } from '@ogygia/tooling/e2e';
+import { check, moves, replayed_once, while_open } from '@ogygia/tooling/e2e';
 import { console_text } from '@ogygia/tooling/e2e/browsers.ts';
 
 /** Keeps an error message's own text in every engine (Firefox's console text of an Error is its
@@ -746,15 +746,22 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		);
 		// the same page again: the called-off navigation left no give-up, so this page tries the class
 		// itself, and, as it shows, says it
-		const before_again = class_asked.n;
+		const page_class_tries = async () =>
+			new Set(
+				[...((await moves(page)) ?? '').matchAll(/^page class#(\d+) idle -> loading$/gm)].map(
+					(m) => m[1]
+				)
+			);
+		const tried_before = await page_class_tries();
 		await nav_to('/lazy-retry-class-nav/called-off');
 		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
 		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
 		await page.waitForTimeout(1_500);
+		const tried_after = await page_class_tries();
 		check(
-			'the page that showed asked again: the called-off navigation left no give-up',
-			class_asked.n > before_again,
-			JSON.stringify({ before_again, after: class_asked.n })
+			'the page that showed tried the class again: the called-off navigation left no give-up',
+			[...tried_after].some((id) => !tried_before.has(id)),
+			JSON.stringify({ before: [...tried_before], after: [...tried_after] })
 		);
 		check(
 			'said once, by the page that showed',
