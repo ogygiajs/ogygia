@@ -2,4 +2,4 @@
 '@ogygia/datashake': minor
 ---
 
-`@ogygia/data-shake` is now `@ogygia/datashake`, and the old name is no longer published. Change your dependency and your import to `import { dataShake } from '@ogygia/datashake/vite'`; `dataShake()` itself is unchanged.
+`@ogygia/data-shake` is now `@ogygia/datashake`, and its plugin `dataShake()` is now `datashake()`; the old names are gone. Change your dependency and your import: `import { dataShake } from '@ogygia/data-shake/vite'` becomes `import { datashake } from '@ogygia/datashake/vite'`, and list `datashake()` in your plugins.
