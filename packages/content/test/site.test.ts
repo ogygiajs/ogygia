@@ -794,6 +794,95 @@ describe('search — projection', () => {
 		expect(chunks[1].text).toContain('Run the installer');
 	});
 
+	it('a `##` line inside a code fence starts no section: every later section keeps its own anchor', () => {
+		const source = dedent`
+				# Emit
+
+				Lead text.
+
+				## Raw
+
+				The raw sample:
+
+				\`\`\`md title=llms.txt
+				## Getting started
+				fenced words
+				\`\`\`
+
+				~~~
+				## Tilde fenced
+				~~~
+
+				## Rss
+
+				Feed text.
+
+				## Limits
+
+				Limit text.
+			`;
+		const headings = [
+			{ depth: 2 as const, id: 'raw', text: 'Raw' },
+			{ depth: 2 as const, id: 'rss', text: 'Rss' },
+			{ depth: 2 as const, id: 'limits', text: 'Limits' }
+		];
+		const chunks = split_sections(source, headings);
+		expect(chunks.map((c) => [c.heading?.id ?? null, c.text])).toEqual([
+			[null, 'Emit Lead text.'],
+			['raw', 'The raw sample:'],
+			['rss', 'Feed text.'],
+			['limits', 'Limit text.']
+		]);
+	});
+
+	it('a heading at a depth the collector skips stays in its section: later sections keep their anchors', () => {
+		// `markdown.headings: { maxDepth: 2 }` collects only the `##` headings
+		const source = dedent`
+				Lead text.
+
+				## Setup
+
+				Setup text.
+
+				### Detail
+
+				Detail text.
+
+				## Usage
+
+				Usage text.
+			`;
+		const headings = [
+			{ depth: 2 as const, id: 'setup', text: 'Setup' },
+			{ depth: 2 as const, id: 'usage', text: 'Usage' }
+		];
+		const chunks = split_sections(source, headings);
+		expect(chunks.map((c) => [c.heading?.id ?? null, c.text])).toEqual([
+			[null, 'Lead text.'],
+			['setup', 'Setup text. Detail Detail text.'],
+			['usage', 'Usage text.']
+		]);
+	});
+
+	it('a heading the collector found but the lines do not show is skipped, and the next one still pairs by its text', () => {
+		// a heading in a blockquote is collected, yet its line starts with `>`
+		const source = dedent`
+				Lead text.
+
+				> ## Quoted
+
+				## Usage
+
+				Usage text.
+			`;
+		const headings = [
+			{ depth: 2 as const, id: 'quoted', text: 'Quoted' },
+			{ depth: 2 as const, id: 'usage', text: 'Usage' }
+		];
+		const chunks = split_sections(source, headings);
+		expect(chunks.at(-1)).toEqual({ heading: headings[1], text: 'Usage text.' });
+	});
+
 	it('build_docs makes one document per section, with slug + anchor', async () => {
 		const site = mint_site(searchable());
 		const docs = await build_docs(site.outline);
