@@ -64,16 +64,18 @@ for (const path of ['app/h', 'app/v', 'app/w', 'app/bb', 'app/cc'])
 	wire_loaders[path] = answered(path);
 
 /** A class module that shares its chunk: its loader knows no file, and its import fails. */
-wire_loaders['app/aa'] = [
-	async () => {
-		loaded.push('app/aa');
-		throw new TypeError(
-			`Failed to fetch dynamically imported module: ${location.origin}/shared-chunk.js`
-		);
-	},
-	null,
-	import.meta.url
-] as const;
+const shares_chunk = (path: string) =>
+	[
+		async () => {
+			loaded.push(path);
+			throw new TypeError(
+				`Failed to fetch dynamically imported module: ${location.origin}/shared-chunk.js`
+			);
+		},
+		null,
+		import.meta.url
+	] as const;
+for (const path of ['app/aa', 'app/hh']) wire_loaders[path] = shares_chunk(path);
 
 const { given_up_failure, page_applied, page_classes_for, page_values_ready, wire_classes_for } =
 	await import('../../src/runtime/wire-classes.ts');
@@ -626,6 +628,29 @@ test('a soft refresh and the page do not download one class at once: the second 
 		await Promise.all([page, refresh]);
 	} finally {
 		Object.defineProperty(Navigator.prototype, 'onLine', real);
+		said.mockRestore();
+	}
+});
+
+test('a soft refresh honors its page’s give-up: it downloads nothing for the class and says nothing new (#2289)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		seed('[{"x":["app/hh#1"]}]');
+		const visit = on_screen();
+		await page_values_ready(region(''));
+		expect(class_given_up('app/hh#1', visit.scope), 'the page gave it up').toBe(true);
+		expect(said, 'and said it').toHaveBeenCalledTimes(1);
+		const tried = loaded.filter((p) => p === 'app/hh').length;
+		const refreshed = next_document('[{"x":["app/hh#1"]}]');
+		await page_classes_for(refreshed, visit, 'refresh');
+		page_applied(visit, refreshed);
+		expect(
+			loaded.filter((p) => p === 'app/hh'),
+			'the refresh downloads nothing'
+		).toHaveLength(tried);
+		expect(said, 'nothing new said').toHaveBeenCalledTimes(1);
+		expect(class_given_up('app/hh#1', visit.scope), 'still given up for the page').toBe(true);
+	} finally {
 		said.mockRestore();
 	}
 });

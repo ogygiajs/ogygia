@@ -695,7 +695,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 	});
 
 	test('a navigation called off after its page gave the class up says nothing: only a page that swaps in says it', async ({
-		page
+		page,
+		browserName
 	}) => {
 		const thrown = errors(page);
 		const logged: string[] = [];
@@ -753,6 +754,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 				)
 			);
 		const tried_before = await page_class_tries();
+		const asked_before = class_asked.n;
 		await nav_to('/lazy-retry-class-nav/called-off');
 		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
 		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
@@ -763,6 +765,20 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			[...tried_after].some((id) => !tried_before.has(id)),
 			JSON.stringify({ before: [...tried_before], after: [...tried_after] })
 		);
+		// @why WebKit's timing entry carries no status, and a 404 has a response start, so the loader reads its fresh-URL retry as "the file came and still failed" and stops asking (test: lazy-chunk-retry.spec.ts › a navigation called off after its page gave the class up says nothing: only a page that swaps in says it)
+		if (browserName === 'webkit')
+			check(
+				'WebKit: the try reaches a stuck loader, which asks for nothing',
+				/^import-again#\d+ failed -> stuck$/m.test((await moves(page)) ?? '') &&
+					class_asked.n === asked_before,
+				JSON.stringify({ asked_before, after: class_asked.n })
+			);
+		else
+			check(
+				'the page that showed asked again: the called-off navigation left no give-up',
+				class_asked.n > asked_before,
+				JSON.stringify({ asked_before, after: class_asked.n })
+			);
 		check(
 			'said once, by the page that showed',
 			(await said(logged)).length === 1,
