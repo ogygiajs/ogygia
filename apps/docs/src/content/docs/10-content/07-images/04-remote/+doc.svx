@@ -26,10 +26,10 @@ export default defineConfig({
 
 There are two kinds of remote image, and they differ in when the URL is known:
 
-| You know the URL…             | Write                                 | Fetched by                                        | Kept                                                                                                  |
-| ----------------------------- | ------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| at build                      | `import.meta.og.image('https://…')`   | the build, into its cache, asked again each build | forever, named by its bytes                                                                           |
-| only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first ask, or the build | `remote.maxAge` (default one day) on a live server; forever on a prerendered page, named by its bytes |
+| You know the URL…             | Write                                 | Fetched by                                        | Kept                                                                                                                                                                                 |
+| ----------------------------- | ------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| at build                      | `import.meta.og.image('https://…')`   | the build, into its cache, asked again each build | forever, named by its bytes                                                                                                                                                          |
+| only at request (a CMS entry) | `remoteImage(url, { width, height })` | the image endpoint on the first ask, or the build | `remote.maxAge` (default one day) at the image endpoint, or the CDN's own rules with `cloudflare()` links or `vercel()`; a prerendered page writes the file once, named by its bytes |
 
 ## List the hosts you take images from {#hosts}
 
@@ -168,7 +168,7 @@ export async function load({ params }) {
 
 ### Files that expire {#max-age}
 
-The bytes behind a URL can change, so a file made from one is never kept forever. It's kept, and sent to be kept, until the end of the current `maxAge` window: `cache-control: public, max-age=<seconds left>, stale-while-revalidate=<maxAge>`, never `immutable`. After that, the next ask fetches the URL again.
+The bytes behind a URL can change, so a file the image endpoint makes from one is never kept forever. (A prerendered page is different: the build fetches the URL once and writes the file beside the page.) It's kept, and sent to be kept, until the end of the current `maxAge` window: `cache-control: public, max-age=<seconds left>, stale-while-revalidate=<maxAge>`, never `immutable`. After that, the next ask fetches the URL again.
 
 Each URL's windows start at a point of their own, so a server's remote files don't all expire at once. A CMS whose URLs change with each revision can pass that revision as `version`: another version is another source, with files of its own.
 

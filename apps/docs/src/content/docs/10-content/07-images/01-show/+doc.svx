@@ -301,7 +301,7 @@ Sizes are whole pixels. A `width` or `height` with a fraction (`width={1000 / 3}
 - a box taller than the source can fill (`aspect="1/100000"` on a 900-pixel-tall image);
 - a file past 99999 pixels a side;
 - a `position` that isn't one of the crop positions;
-- a `quality` outside 1 to 100 passed to `getImage()` (a preset's fails the build instead);
+- a `quality` passed to `getImage()` that isn't a whole number from 1 to 100 (72.5 is refused, not rounded) (a preset's fails the build instead);
 - an `art` twin whose `media` isn't a condition in parentheses;
 - a descriptor whose `id` or placeholder the build didn't make (one stored somewhere and changed by hand).
 

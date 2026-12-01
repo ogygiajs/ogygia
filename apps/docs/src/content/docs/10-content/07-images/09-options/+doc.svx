@@ -7,7 +7,7 @@ related:
   - reference/api
 ---
 
-This page is the reference. Options live in three places: the plugin's (`image({ … })` in `vite.config.ts`, defaults for every image), a preset's (how a page shows an image), and a source's own (the macro's second argument, which belongs to the file whatever page shows it). Every key is checked at build: an unknown key fails with [`image_option_unknown`](/e/image_option_unknown) and a bad value with [`image_option_invalid`](/e/image_option_invalid), each naming the key, so a typo never goes unnoticed. The one exception is the values inside `ops`, which go to sharp unchecked ([below](#ops)).
+This page is the reference. Options live in three places: the plugin's (`image({ … })` in `vite.config.ts`, defaults for every image), a preset's (how a page shows an image), and a source's own (the macro's second argument, which belongs to the file whatever page shows it). Every key is checked at build: an unknown key fails with [`image_option_unknown`](/e/image_option_unknown) and a bad value with [`image_option_invalid`](/e/image_option_invalid), each naming the key, so a typo never goes unnoticed. The one exception is `ops`: its values go to sharp unchecked ([below](#ops)).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -113,7 +113,7 @@ sharp applies them in its own order, not the order you write them. `flip` and `f
 
 Crops aren't an op: they belong to how a page shows the image (`aspect`, `position`). The operations ride in each file's name, so a source with `ops` has files of its own. Cloudflare can make only some operations and Vercel none ([What each encoder can make](/docs/content/images/deploy#encoders)).
 
-The keys are checked at build; the values go to sharp as they are. A value sharp refuses (`blur: 0.1`, `gamma: 5`, a `tint` that isn't a color) fails the build as [`image_decode_failed`](/e/image_decode_failed), or, with `placeholder: false`, only answers `500` on request. A `rotate` that isn't a quarter turn gives the descriptor its unrotated size ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)). Stick to what sharp takes: `blur` 0.3 to 1000, `gamma` 1 to 3, quarter turns.
+The keys are checked at build; the values go to sharp as they are. A value sharp refuses (`blur: 0.1`, `gamma: 5`, a `tint` that isn't a color) fails the build as [`image_decode_failed`](/e/image_decode_failed). With `placeholder: false`, the build may not open the file, so the error moves: a prerendered page or a warmed preset fails the build ([`image_unsettled`](/e/image_unsettled)), and a file made on request at the image endpoint answers `500`. Cloudflare's links handle ops their own way: they clamp `blur` into Cloudflare's range and refuse `gamma` and `tint` ([`image_encoder_cannot`](/e/image_encoder_cannot)). Stick to what sharp takes: `blur` 0.3 to 1000, `gamma` 1 to 3. sharp turns by any angle, but use quarter turns: any other `rotate` gives the descriptor its unrotated size ([#2290](https://github.com/ogygiajs/ogygia/issues/2290)).
 
 ```ts title=src/lib/images.ts
 export const scan = import.meta.og.image('./images/scan.jpg', {
