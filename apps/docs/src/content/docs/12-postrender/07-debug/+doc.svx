@@ -1,0 +1,113 @@
+---
+title: Debug a stored page
+summary: Read the x-ogygia-postrender header to see how a response was answered, find the read that keeps a page per-request, and work out why a visitor still sees an old page. Every message postrender logs, with what to do.
+related:
+  - postrender/what-gets-stored
+  - postrender/invalidate
+  - postrender/stores
+---
+
+Two questions come up once postrender runs. Why isn't this page stored? And why does this page still show the old content? Both start from the response headers, and both are easier in a build than in dev, because dev never stores anything.
+
+```bash
+curl -s -o /dev/null -D - http://localhost:4173/pricing \
+  | grep -i -e x-ogygia-postrender -e cache-control -e last-modified -e etag
+```
+
+## Read the header {#header}
+
+Every response postrender answered carries `x-ogygia-postrender`. Its value says how:
+
+| Value         | Meaning                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `stored`      | This request rendered the page, and the render was stored. The next request is a hit.                     |
+| `hit`         | Served from the store. No load or component ran.                                                          |
+| `join`        | Rendered by another request that came in at the same moment, and served from what it stored.              |
+| `would-store` | Dev only: in a build, this render would be stored.                                                        |
+| none          | Not answered from the store: the request isn't looked up, the render was refused, or it carried a cookie. |
+
+A permanent redirect has no header on the request that stores it, and `hit` after that.
+
+Next to it, `last-modified` is when the page was stored, and `etag` changes whenever the stored HTML does. `cache-control` says what postrender told caches: `public, s-maxage=…` for a stored page, `private, no-store` for one it refused.
+
+```bash
+curl -s -o /dev/null -D - http://localhost:4173/pricing | grep -i -e x-ogygia-postrender -e cache-control
+# cache-control: private, no-store
+# (no x-ogygia-postrender: the render was refused)
+```
+
+## See what a build would do, in dev {#dev}
+
+In `vite dev`, nothing is stored and nothing is served from the store, so every edit shows at once. The verdict still runs on every eligible page:
+
+- A page that would be stored gets `x-ogygia-postrender: would-store`. Check it in the network panel.
+- A page that would be refused prints one line in the terminal, once per path, naming the read or the response that refused it ([`postrender_stays_per_request`](/e/postrender_stays_per_request)). For the pricing page, it names `/pricing` and `cookie:currency`.
+
+To see real hits, build and run the app. `vite preview` runs the built server, with postrender storing as it will in production.
+
+```bash
+pnpm build && pnpm preview
+```
+
+## Find out why a page isn't stored {#not-stored}
+
+Work down this list:
+
+1. **Is the request looked up at all?** It has to be a `GET` with no query string, for a route that may be stored, from a browser without [devtools](/docs/devtools/overview) switched on. See [Which requests use the store](/docs/postrender/what-gets-stored#requests).
+2. **Did the request carry a cookie?** Your browser usually does. A page that isn't stored yet is never stored from such a request, so test with `curl` or a private window, or set [`'with-credentials'`](/docs/postrender/what-gets-stored#credentials) on the route.
+3. **What did the render read?** Run it in dev and read the terminal note, which names the first personal read (`cookie:currency`, `header:accept-language`, `locals.user`, `flag:hero`) or the response that couldn't be shared (`status 404`, `a set-cookie response header`, `the app's cache-control (private)`, `streamed load promises`). [What keeps a page per-request](/docs/postrender/what-gets-stored#reads) lists every one.
+4. **Is the store working?** A failing store makes every page render fresh, and logs [`postrender_store_failed`](/e/postrender_store_failed).
+
+The usual fix for a read is to move the personal part into a [server island](/docs/postrender/personal-parts#server-island), so the rest of the page can be stored.
+
+## Find out why a page is stale {#stale}
+
+When a visitor still sees content you've changed, find where the old copy lives:
+
+1. **The store.** Request the page straight from your server, not through the CDN. `x-ogygia-postrender: hit` with an old `last-modified` means the store still holds it.
+2. **The CDN.** If your server sends the new page but the CDN doesn't, the purge didn't reach it. Look for [`postrender_fanout_failed`](/e/postrender_fanout_failed) in the logs, which names the edge. A prefix deeper than three segments isn't purged at Akamai, and a CDN with no edge adapter is never purged at all; it keeps the page for its `s-maxage`.
+3. **The browser.** A stored page can be in the browser's cache only if something gave it a `max-age`. Postrender sends `s-maxage`, which browsers ignore.
+
+If the store holds it, check the clear:
+
+- **Did the path match the key?** `invalidate()` takes the decoded pathname exactly, with the page's trailing slash ([Clear one page](/docs/postrender/invalidate#url)).
+- **Did it reach every instance?** With the memory store, a clear reaches only the instance that ran it. Use a shared store ([Share pages across instances](/docs/postrender/stores#shared)).
+- **Did it run in the server?** A clear from a separate script clears that script's own empty memory store ([Where to call it](/docs/postrender/invalidate#where)).
+- **Did a source clear name the right arguments?** `invalidate(getDoc, ['promo'])` matches only a render that called `getDoc('promo')` with the same arguments ([Match the arguments](/docs/postrender/invalidate#source-args)). With a custom store, check it has `evictByTag`.
+- **Is the content itself old?** A hit shows what the loads returned when the page was stored. If a data cache under them still had the old document then, the new render stored old content. Clear the data cache first, then the page.
+
+To clear everything while you look, call `postrender.invalidateWhere({ prefix: '/' })`.
+
+## Bypass the store {#bypass}
+
+To see a page as it renders now, without clearing it for everyone, add any query string: `/pricing?fresh`. A request with a query string is rendered, never answered from the store, and never stored. A browser with devtools switched on is the same: its pages are always rendered for it.
+
+A cookie doesn't bypass a stored page. Your signed-in browser is served the same copy as everyone else.
+
+```bash
+curl -s http://localhost:4173/pricing?fresh -o /dev/null -D - | grep -i x-ogygia-postrender
+# (nothing: rendered for this request)
+```
+
+## Messages {#messages}
+
+Postrender's own messages, each with a page that explains it:
+
+| Code                                                                                | When                                                                                        |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| [`postrender_stays_per_request`](/e/postrender_stays_per_request)                   | Dev: a page would be refused, and why.                                                      |
+| [`postrender_handle_unlisted`](/e/postrender_handle_unlisted)                       | `postrender.handle()` runs, but `postrender()` isn't in the Vite config. Nothing is stored. |
+| [`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store) | Edges are configured over the memory store.                                                 |
+| [`postrender_store_failed`](/e/postrender_store_failed)                             | A store call threw. Pages render fresh until it works again.                                |
+| [`postrender_capture_failed`](/e/postrender_capture_failed)                         | Storing one page threw. It was sent as rendered.                                            |
+| [`postrender_fanout_failed`](/e/postrender_fanout_failed)                           | The store or one edge failed during a clear.                                                |
+| [`postrender_tag_evict_failed`](/e/postrender_tag_evict_failed)                     | The store failed to clear one data source's pages.                                          |
+| [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag)           | A clear by source, on a custom store without `evictByTag`.                                  |
+| [`postrender_invalidate_not_source`](/e/postrender_invalidate_not_source)           | Thrown: `invalidate(fn, args)` got a function that isn't a declared source.                 |
+| [`postrender_adapter_request_failed`](/e/postrender_adapter_request_failed)         | A built-in store or edge got an error status from its service.                              |
+| [`postrender_store_client_missing`](/e/postrender_store_client_missing)             | The Valkey client has no set commands.                                                      |
+| [`plugin_needs_plugin`](/e/plugin_needs_plugin)                                     | Build: `postrender()` is listed without `dataShake()`.                                      |
+| [`kit_config_not_literal`](/e/kit_config_not_literal)                               | Build: a route's `config.postrender` isn't a literal.                                       |
+| [`macro_source_misuse`](/e/macro_source_misuse)                                     | Build: `import.meta.og.source()` used somewhere other than a top-level `export const`.      |
+
+Three setup mistakes print a plain message with the fix instead of a code: `postrender.handle()` placed after `ogygia.handle()` (an error on every page request in dev, one warning in production), no `postrender.handle()` at all (one warning; the memory store is used), and a `config.postrender` value that isn't `true`, `false` or `'with-credentials'`.

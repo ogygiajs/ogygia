@@ -23,12 +23,12 @@ export const nav = import.meta.og.bake(() => buildNav());
 
 `ogygia` compiles these in every app:
 
-| Macro                                                              | What it does                                                                                          |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| [`wire({ encode, decode })`](/docs/macros/wire)                    | Lets a class's instances cross into islands as one live object.                                       |
-| [`$(fn)`](/docs/data-state/boundary#functions)                     | Lets a function cross into an island, with what it captured. Given a value, checks that it can cross. |
-| [`store(factory)`](/docs/data-state/boundary#factory-stores)       | Registers a store factory, so a store's own methods survive the crossing.                             |
-| [`source(fn)`](/docs/postrender/guide#invalidation-three-grammars) | Declares a data source, so stored pages can be invalidated by the function and its arguments.         |
+| Macro                                                        | What it does                                                                                          |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| [`wire({ encode, decode })`](/docs/macros/wire)              | Lets a class's instances cross into islands as one live object.                                       |
+| [`$(fn)`](/docs/data-state/boundary#functions)               | Lets a function cross into an island, with what it captured. Given a value, checks that it can cross. |
+| [`store(factory)`](/docs/data-state/boundary#factory-stores) | Registers a store factory, so a store's own methods survive the crossing.                             |
+| [`source(fn)`](/docs/postrender/invalidate#sources)          | Declares a data source, so stored pages can be invalidated by the function and its arguments.         |
 
 The others come with a package, and work when its plugin is listed beside `ogygia()`:
 

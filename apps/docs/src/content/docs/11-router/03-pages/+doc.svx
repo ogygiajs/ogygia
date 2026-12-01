@@ -224,7 +224,7 @@ A page response carries `cache-control: no-store`, unless [postrender](/docs/pos
 
 ## Set page options with config {#config}
 
-`config` is Kit's `config` page option: the router's form of `export const config = { … }` in a `+page.server.ts`. Plugins read their own keys from it. [Postrender](/docs/postrender/guide) reads `postrender` to decide which pages it stores.
+`config` is Kit's `config` page option: the router's form of `export const config = { … }` in a `+page.server.ts`. Plugins read their own keys from it. [Postrender](/docs/postrender/choose) reads `postrender` to decide which pages it stores.
 
 Set it at three levels. They merge as in Kit: the table first, then each layout from the outermost in, then the page. A later level replaces a key of the same name, top-level keys only. Endpoints have no `config`.
 

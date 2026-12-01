@@ -1,0 +1,171 @@
+---
+title: Stores and CDN edges
+summary: Pages live in a store you pass to postrender.handle(), the memory store by default, or Valkey, Upstash or Workers KV when the app runs on more than one instance. Edge adapters stamp cache headers for Akamai, CloudFront or Cloudflare and purge them on every clear.
+related:
+  - postrender/adapters
+  - postrender/invalidate
+  - postrender/debug
+---
+
+`postrender.handle()` takes the live parts of postrender: a `store`, where stored pages are kept, and `edge`, a list of CDNs in front of the app. They go here, not in `vite.config.ts`, because they hold clients and credentials that only exist when the server runs.
+
+The store answers every hit and miss. The edges matter when you clear a page: postrender clears it from the store and purges it at every edge at the same time. Each edge also adds the headers its CDN needs to a stored page.
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import {
+  UPSTASH_REDIS_REST_URL,
+  UPSTASH_REDIS_REST_TOKEN,
+  CF_ZONE_ID,
+  CF_PURGE_TOKEN
+} from '$env/static/private';
+import { postrender, UpstashStore, CloudflareEdge } from '@ogygia/postrender';
+
+export const handle = sequence(
+  postrender.handle({
+    +++store+++: new UpstashStore({ url: UPSTASH_REDIS_REST_URL, token: UPSTASH_REDIS_REST_TOKEN }),
+    +++edge+++: [
+      new CloudflareEdge({ zoneId: CF_ZONE_ID, apiToken: CF_PURGE_TOKEN, site: 'https://www.example.com' })
+    ]
+  }),
+  ogygia.handle()
+);
+```
+
+## Keep pages in memory {#memory}
+
+With no `store`, pages go to a `MemoryStore` inside the server process. It keeps up to 1000 pages and 64 MiB of HTML (counted as the string's length), and drops the least recently used page first when either fills. Pass your own limits to the constructor.
+
+The memory store suits one long-running server, such as `adapter-node` on a single machine. It starts empty on every start, and each instance has its own:
+
+- On several instances, each one renders and stores every page for itself, and a clear reaches only the instance that ran it. The others keep serving their copy until the TTL ends.
+- On serverless, each instance lives briefly, so few requests are hits.
+
+Configuring edges without a store warns once ([`postrender_edges_without_shared_store`](/e/postrender_edges_without_shared_store)), because a clear would purge the CDN while the other instances still hold the page and hand it back to the CDN on its next miss.
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { postrender, MemoryStore } from '@ogygia/postrender';
+
+export const handle = sequence(
+  postrender.handle({ store: new MemoryStore(+++5000, 256 * 1024 * 1024+++) }),
+  ogygia.handle()
+);
+```
+
+## Share pages across instances {#shared}
+
+A shared store keeps one copy of each page for every instance, survives restarts, and lets a clear reach everyone. Three are built in:
+
+| Store                              | Takes                                                          | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new ValkeyStore(client)`          | A connected Valkey or Redis client: ioredis, or node-redis v4. | Pages are kept under `og:a:<path>` with the TTL as their expiry. Each data source's pages are a set under `og:t:<tag>`. A prefix clear scans keys with `SCAN`. The client needs the set commands (`sadd`, `smembers`, or node-redis's `sAdd`, `sMembers`), because every page is filed under its build: without them every write throws [`postrender_store_client_missing`](/e/postrender_store_client_missing) and nothing is stored. |
+| `new UpstashStore({ url, token })` | The REST URL and token of an Upstash Redis database.           | The same keys as `ValkeyStore`, with one HTTPS call per command and no client library, which suits serverless. A failed call throws [`postrender_adapter_request_failed`](/e/postrender_adapter_request_failed).                                                                                                                                                                                                                       |
+| `new CloudflareKvStore(binding)`   | A Workers KV namespace binding.                                | KV is eventually consistent, so a far location can serve the old page for up to about a minute after a clear. KV's shortest expiry is 60 seconds, so a shorter TTL is raised to 60.                                                                                                                                                                                                                                                    |
+
+A store failure never fails a request; see [When a store or edge fails](#failures).
+
+```ts title=src/lib/server/redis.ts
+import Redis from 'ioredis';
+import { REDIS_URL } from '$env/static/private';
+
+export const redis = new Redis(REDIS_URL);
+```
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { postrender, ValkeyStore } from '@ogygia/postrender';
+import { redis } from '$lib/server/redis';
+
+export const handle = sequence(postrender.handle({ store: new +++ValkeyStore(redis)+++ }), ogygia.handle());
+```
+
+On Cloudflare Workers, read the binding from `cloudflare:workers`:
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { env } from 'cloudflare:workers';
+import { postrender, CloudflareKvStore, CloudflareEdge } from '@ogygia/postrender';
+
+export const handle = sequence(
+  postrender.handle({
+    store: new +++CloudflareKvStore(env.PAGES)+++,
+    edge: [new CloudflareEdge({ zoneId: env.CF_ZONE_ID, apiToken: env.CF_PURGE_TOKEN, site: 'https://www.example.com' })]
+  }),
+  ogygia.handle()
+);
+```
+
+`PAGES` is a KV namespace bound in your Wrangler config, and `CF_ZONE_ID` and `CF_PURGE_TOKEN` are a variable and a secret there.
+
+## Purge a CDN {#edges}
+
+An edge adapter does two things. As a page is stored, it adds the headers its CDN caches by. When you clear pages, it calls the CDN's purge API. Three are built in:
+
+| Edge                                                                                        | What it stamps and purges                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `new AkamaiEdge({ host, clientToken, clientSecret, accessToken, site, network?, maxAge? })` | EdgeGrid credentials for Fast Purge, and `site`, the public origin a purged path is made absolute against. `network` is `'production'` (default) or `'staging'`. Each page gets an `edge-cache-tag` header with its first three path prefixes (`p:/fr`, `p:/fr/shop`, `p:/fr/shop/shoes`). A path is purged by URL; a prefix is purged by its tag, so a prefix deeper than three segments isn't purged at Akamai and stays until its `s-maxage` ends. |
+| `new CloudFrontEdge({ distributionId, accessKeyId, secretAccessKey })`                      | A distribution and AWS credentials allowed to create invalidations. It adds no headers, because CloudFront follows the page's `cache-control`. A path is invalidated as itself; a prefix as `<prefix>` and `<prefix>/*`.                                                                                                                                                                                                                              |
+| `new CloudflareEdge({ zoneId, apiToken, site, maxAge? })`                                   | A zone, an API token with the Zone Cache Purge permission, and the public origin. Each page gets the same prefix tags as Akamai's, under `cache-tag`. A path is purged by URL. A prefix is purged with Cloudflare's purge by prefix, so check that your plan includes it.                                                                                                                                                                             |
+
+A failed purge call throws [`postrender_adapter_request_failed`](/e/postrender_adapter_request_failed) inside the clear, which logs it and carries on with the other edges.
+
+Two options are shared:
+
+- **`maxAge`** (Akamai and Cloudflare) is the `s-maxage` that edge's `cache-control` grants, in seconds. It defaults to the `ttl`. It isn't held to a day, so an edge can keep a page longer than the store does. `0` leaves the `cache-control` alone.
+- **`baseUrl`** (every edge) sends the adapter's API calls to another address, such as an emulator in your tests.
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import * as secrets from '$env/static/private';
+import { postrender, ValkeyStore, AkamaiEdge, CloudFrontEdge } from '@ogygia/postrender';
+import { redis } from '$lib/server/redis';
+
+export const handle = sequence(
+  postrender.handle({
+    store: new ValkeyStore(redis),
+    edge: [
+      new AkamaiEdge({
+        host: secrets.AKAMAI_HOST,
+        clientToken: secrets.AKAMAI_CLIENT_TOKEN,
+        clientSecret: secrets.AKAMAI_CLIENT_SECRET,
+        accessToken: secrets.AKAMAI_ACCESS_TOKEN,
+        site: 'https://www.example.com',
+        +++maxAge: 600+++
+      }),
+      new CloudFrontEdge({
+        distributionId: secrets.CF_DISTRIBUTION_ID,
+        accessKeyId: secrets.AWS_ACCESS_KEY_ID,
+        secretAccessKey: secrets.AWS_SECRET_ACCESS_KEY
+      })
+    ]
+  }),
+  ogygia.handle()
+);
+```
+
+## The headers a CDN sees {#headers}
+
+Postrender tells the CDN per page what it may keep, so you don't need a blanket rule for HTML:
+
+- A stored page goes out with `cache-control: public, s-maxage=<ttl>`, an `etag` and a `last-modified`, plus each edge's headers. Edges are applied in order, so a later edge's `cache-control` replaces an earlier one's.
+- A page that's refused, rendered for a request with a cookie, or rendered while it was being cleared goes out with `cache-control: private, no-store` when your app set none.
+- A page with a `stitch: 'serve'` hole goes out with `private, no-store` and no edge headers ([Personal parts](/docs/postrender/personal-parts#stitch-serve)). One with only `stitch: 'edge'` holes adds `surrogate-control: content="ESI/1.0"`.
+- A request postrender doesn't look up (a query string, a `HEAD`, an opted-out route) gets no `cache-control` from it at all, so set your CDN not to cache what has none.
+
+A CDN that revalidates a stored page with `If-None-Match` or `If-Modified-Since` gets a `304` with no body from the store. [What a stored page keeps](/docs/postrender/what-gets-stored#kept) lists every header.
+
+## When a store or edge fails {#failures}
+
+A store or edge that fails never fails a request or a clear:
+
+- **A store call that throws** is logged once ([`postrender_store_failed`](/e/postrender_store_failed)), and again only after a call has worked in between, so an outage doesn't fill the log. Meanwhile a read is a miss and a write is skipped: every page renders fresh and nothing is kept.
+- **A clear** runs the store and every edge at once. One that fails is logged with what failed ([`postrender_fanout_failed`](/e/postrender_fanout_failed)), and the others still run. The page may stay at that store or edge until its TTL ends.
+- **A source clear** that fails for one tag is logged ([`postrender_tag_evict_failed`](/e/postrender_tag_evict_failed)), and the other tags are still cleared and purged.
+- **An edge's `headers()` that throws** is skipped: the page is stored without that edge's headers.
+- **Storing a page that throws** (an edge adapter, a stitched hole with a broken URL) sends the page as rendered, with `private, no-store`, and logs it once per page ([`postrender_capture_failed`](/e/postrender_capture_failed)).

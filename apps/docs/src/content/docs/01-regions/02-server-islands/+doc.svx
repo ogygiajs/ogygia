@@ -256,7 +256,7 @@ export default defineConfig({
 
 A server island works on a page with `export const prerender = true`. The build writes the page as a static file with each hole's fallback and signed URL in it, your CDN serves it, and each hole is rendered per visitor when the page loads. This is called partial prerendering, and the shell needs no server render.
 
-The holes still need a running server with `ogygia.handle()` to answer them, so a fully static `adapter-static` build can't fill them. Set `OGYGIA_SECRET` for this too. Without a stable secret, the next deploy signs with a new key and refuses the holes on pages built before it. [Partial prerendering](/docs/app/spa-router#ppr) has the details, and [Postrender](/docs/postrender/guide) does the same for pages rendered on their first request.
+The holes still need a running server with `ogygia.handle()` to answer them, so a fully static `adapter-static` build can't fill them. Set `OGYGIA_SECRET` for this too. Without a stable secret, the next deploy signs with a new key and refuses the holes on pages built before it. [Partial prerendering](/docs/app/spa-router#ppr) has the details, and [Postrender](/docs/postrender/personal-parts#server-island) does the same for pages rendered on their first request.
 
 ```ts title=src/routes/+page.ts
 export const prerender = true;

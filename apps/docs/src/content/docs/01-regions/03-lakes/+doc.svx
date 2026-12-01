@@ -80,7 +80,7 @@ In the example, `Article` is an island, so `Reactions` hydrates with it. `Prose`
 
 A plain lake keeps the HTML it was rendered with. When the island around it hides the lake and shows it again (an `{#if}`, a tab switch), the lake comes back with that same HTML.
 
-A **live** lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/guide)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
+A **live** lake can refresh. Mark it `render: 'live'`, and `wake` becomes its revalidation schedule (`load`, `idle`, `visible` or a media query). When the island mounts the lake again, the lake shows the HTML it had at once, then fetches fresh HTML from the signed endpoint on that schedule and swaps it in. On a page served from [postrender](/docs/postrender/personal-parts#live-lake)'s store, a live lake also revalidates when the page first loads, so a stored page's header can show the visitor's own data.
 
 In the example, `Sidebar` is an island the page places with `wake: 'load'`, and `Prices` is a live lake inside it. Each time the visitor opens the panel again, it shows the last prices at once and fetches new ones when the browser is idle.
 

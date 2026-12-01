@@ -37,7 +37,7 @@ The words the docs use, grouped by topic. Each one links to the page that explai
 - **`fetch`**: the schedule of a server island's HTML. A server island never takes `wake`.
 - **`prefetch`**: warms a server island's HTML ahead of its `fetch`, so the swap needs no request. See [Warm it before it swaps](/docs/regions/server-islands#prefetch).
 - **`keep`**: keeps a live island's DOM and state across SPA navigations instead of mounting it again. See [Keep an island alive](/docs/regions/client-islands#keep).
-- **`stitch`**: fills a server island into a stored page as it's served, at your server (`'serve'`) or at an ESI-capable CDN (`'edge'`). See [Postrender](/docs/postrender/guide#serve-time-stitching).
+- **`stitch`**: fills a server island into a stored page as it's served, at your server (`'serve'`) or at an ESI-capable CDN (`'edge'`). See [Personal parts on a stored page](/docs/postrender/personal-parts#stitch-serve).
 - **`preset`**: a named bundle of attributes and tuning options from `ogygia({ presets })`. See [presets](/docs/reference/api#ogygiavite-presets).
 - **`region: 'raw'`**: marks a component for held regions where the build can't see the `region()` call. It bakes no schedule. See [Choose how the component is imported](/docs/regions/held-regions#marks).
 - **Nesting rule**: the closest marked parent decides. An island inside an island hydrates with it; a lake between them gives the inner one its own schedule. See [Nest regions](/docs/regions/timing-nesting#nesting).

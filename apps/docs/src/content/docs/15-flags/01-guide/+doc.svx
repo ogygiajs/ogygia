@@ -28,7 +28,7 @@ plugins: [ogygia(), flags(), sveltekit()]
 
 Keep the plugin listed in every app that reads flags. Without it a flag still decides from its native rule, but the request never learns that a flag was read, and that matters in three places:
 
-- **Stored pages.** Each read marks the render as per-visitor, so [postrender](/docs/postrender/guide) never stores one variant of an A/B test and serves it to everyone. Without the plugin nothing marks the render, and a stored page can keep the variant of whoever requested it first.
+- **Stored pages.** Each read marks the render as per-visitor, so [postrender](/docs/postrender/what-gets-stored#reads) never stores one variant of an A/B test and serves it to everyone. Without the plugin nothing marks the render, and a stored page can keep the variant of whoever requested it first.
 - **Federation.** Each decision is recorded on the request, which is how a [mount carries it](#one-world-across-teams) to other teams.
 - **Sources and exposures.** The plugin primes a `decide({ source })` once at the start of each request and drains the `exposure` sink at the end. Without it, the source is ignored and exposures are only sent when a batch fills up or its timer fires.
 
