@@ -1,40 +1,47 @@
 # @ogygia/postrender
 
-Kit's prerender, at request time, for [ogygia](https://ogygiajs.dev). A page whose render read nothing personal is stored whole on its first request, and later visitors get the stored bytes until an invalidation clears them. Kit, your loads and Svelte never run on a hit. `render: 'deferred'` holes inside a stored page stay per visitor.
+Kit's prerender, at request time, for [ogygia](https://ogygiajs.dev). A page whose render read nothing personal is stored on its first request, and later visitors get the stored bytes until an invalidation clears them. Kit, your loads and Svelte never run on a hit. `render: 'deferred'` holes inside a stored page stay per visitor.
 
 ## Install
 
+`postrender()` needs `dataShake()` listed beside it; without it the build fails with `plugin_needs_plugin`.
+
 ```bash
-pnpm add @ogygia/postrender
+pnpm add @ogygia/postrender @ogygia/data-shake
 ```
 
 ```ts
 // vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
+import { dataShake } from '@ogygia/data-shake/vite';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
-	plugins: [ogygia(), postrender({ ttl: 86400 }), sveltekit()]
+	plugins: [ogygia(), postrender({ ttl: 86400 }), dataShake(), sveltekit()]
 });
 ```
 
 ```ts
-// src/hooks.server.ts — postrender's handle goes BEFORE ogygia's
+// src/hooks.server.ts: postrender's handle goes BEFORE ogygia's
 import { sequence } from '@sveltejs/kit/hooks';
 import * as ogygia from 'ogygia/server';
+import Redis from 'ioredis';
+import { REDIS_URL } from '$env/static/private';
 import { postrender, ValkeyStore } from '@ogygia/postrender';
 
 export const handle = sequence(
-	postrender.handle({ store: new ValkeyStore(client) }),
+	postrender.handle({ store: new ValkeyStore(new Redis(REDIS_URL)) }), // ioredis only, see #2298
 	ogygia.handle()
 );
 ```
 
-With no `store`, pages are kept in an in-process LRU.
+With no `store`, pages are kept in an in-process memory store.
 
 ## Use
 
-A route opts out in Kit's own `config` (layouts merge into pages, the page's key wins):
+A route opts out in Kit's own `config` (layouts merge into pages, the page's key wins). Opt out every page whose content depends on who is signed in: reading the session cookie alone doesn't keep it out of the store.
 
 ```ts
 // src/routes/account/+page.ts
@@ -49,4 +56,4 @@ await postrender.invalidate('/blog/hello/');            // one URL
 await postrender.invalidateWhere({ prefix: '/blog/' }); // a subtree
 ```
 
-Docs: [@ogygia/postrender](https://ogygiajs.dev/docs/postrender/overview), with the full [Postrender](https://ogygiajs.dev/docs/postrender/guide) guide.
+Docs: [@ogygia/postrender](https://ogygiajs.dev/docs/postrender/overview), [what gets stored](https://ogygiajs.dev/docs/postrender/what-gets-stored) and [clearing stored pages](https://ogygiajs.dev/docs/postrender/invalidate).

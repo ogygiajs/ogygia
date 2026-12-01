@@ -1,6 +1,6 @@
 ---
 title: Write a store or edge adapter
-summary: A store is an object with four async methods, plus evictByTag for clearing by data source. An edge is a name, a headers function and two purge calls. Write one for a database or a CDN postrender doesn't ship.
+summary: Write your own store for a database postrender doesn't ship, or your own edge for another CDN. A store is four async methods plus evictByTag, and an edge is a name, a headers function and two purge calls.
 related:
   - postrender/stores
   - postrender/invalidate
@@ -8,7 +8,7 @@ related:
 
 The built-in [stores and edges](/docs/postrender/stores) cover the common cases. For anything else, such as a database you already run or a CDN with its own purge API, write an adapter. Neither needs a base class: a store is any object that matches `PostrenderStore`, and an edge is any object that matches `EdgeAdapter`. Both types come from `@ogygia/postrender`.
 
-Pass yours to `postrender.handle()` like a built-in one:
+Pass yours to `postrender.handle()` like a built-in one. In the example, `kv` is your own key-value client, wrapped to match the `Kv` interface below.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
@@ -32,8 +32,7 @@ export const handle = sequence(
 
 A store keeps entries by key. The keys are page paths, and an entry is a plain object you can pass to `JSON.stringify`, so most stores keep the JSON string under the key. The interface:
 
-```ts
-// the PostrenderStore type, exported by '@ogygia/postrender'
+```ts title="PostrenderStore (from @ogygia/postrender)"
 interface PostrenderStore {
   get(key: string): Promise<PostrenderEntry | null>;
   put(key: string, entry: PostrenderEntry, options: { ttl: number; tags?: string[] }): Promise<void>;
@@ -51,7 +50,7 @@ Each method has a rule to keep:
 - **`put` gets a `ttl` of ten years for one key.** Postrender keeps a record of the last build under a key that starts with a NUL character (`\0`), so not every key is a path, and that record has to outlive any page. Don't cap `ttl` at a day.
 - **`evict`** removes one key.
 - **`evictWhere`** gets a prefix that starts with `/` and has no trailing slash, except `/` itself. Remove the key equal to the prefix and every key under `prefix + '/'`, never a sibling: `/fr` removes `/fr`, `/fr/` and `/fr/about`, not `/fresh`. `/` removes every page, and should leave the NUL-prefixed record.
-- **`evictByTag`** removes every key whose `put` carried the tag in `tags`, and returns those keys, which postrender then purges at every edge. Every page carries a tag for the build that stored it and one per data source it read. Without `evictByTag`, a clear by source logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing, and a deploy can't clear the old build's pages early (they're still never served).
+- **`evictByTag`** removes every key whose `put` carried the tag in `tags`, and returns those keys, which postrender then purges at every edge. Every page carries a tag for the build that stored it and one per data source it read. Without `evictByTag`, a clear by source logs [`postrender_store_no_evict_by_tag`](/e/postrender_store_no_evict_by_tag) and clears nothing. The same warning comes on the first request after each new build, since the deploy can't clear the old build's pages early (they're still never served), and on each federation [thaw notice](/docs/federation/guide#cross-app-thaw).
 
 A method may throw. A `get` that throws is a miss, a `put` that throws is skipped, and a failed `evict` is logged; see [When a store or edge fails](/docs/postrender/stores#failures).
 
@@ -124,7 +123,7 @@ An edge is a name and three functions. The example below purges a CDN with a JSO
 
 - **`name`** names the edge in log messages.
 - **`headers({ url, ttl })`** returns headers to add to a page as it's stored: cache tags, a `cache-control` of its own. They're added after postrender's own, so they can replace its `cache-control`. It's called once per stored page, never for a page with a `stitch: 'serve'` hole (it isn't cached at the edge), and one that throws is skipped.
-- **`purgeUrl(path)`** gets a pathname. Make it absolute for your CDN.
+- **`purgeUrl(path)`** gets the decoded pathname, the store's key (`/café`, not `/caf%C3%A9`). Your CDN caches the encoded URL, so encode it with `encodeURI(path)` before you make it absolute.
 - **`purgeWhere({ prefix })`** gets the same prefix a store's `evictWhere` does.
 
 Postrender calls every edge at once and waits for all of them. A purge that rejects is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)) and never fails the clear, so throw on a failed purge rather than ignoring it. Edges aren't called when [a post clears its own page](/docs/postrender/invalidate#posts). After a deploy, `purgeUrl` is called once for each page the old build stored.
@@ -145,8 +144,8 @@ export function myCdn(opts: { site: string; token: string }): EdgeAdapter {
   return {
     name: 'my-cdn',
     headers: ({ ttl }) => ({ 'cache-control': `public, s-maxage=${ttl}` }),
-    purgeUrl: (path) => purge({ urls: [opts.site + path] }),
-    purgeWhere: ({ prefix }) => purge({ prefix: opts.site + prefix })
+    purgeUrl: (path) => purge({ urls: [opts.site + encodeURI(path)] }),
+    purgeWhere: ({ prefix }) => purge({ prefix: opts.site + encodeURI(prefix) })
   };
 }
 ```

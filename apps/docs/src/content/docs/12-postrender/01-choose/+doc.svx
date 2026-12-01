@@ -9,15 +9,27 @@ related:
 
 Postrender reads one key, `postrender`, from Kit's `config` page option, the same `export const config` an adapter reads its own settings from. Its value says whether a route may be stored. Where no route sets it, the `default` option of `postrender()` decides, and that is `true`: every page may be stored.
 
-"May be stored" is all a route can say. A route that's on is only **eligible**, and postrender still watches each render and refuses one that read something personal. [What gets stored](/docs/postrender/what-gets-stored) has those checks. So with the default on, a signed-in account page usually opts itself out by reading the session cookie, and an explicit opt-out is for the pages you never want stored, whatever they read.
+"May be stored" is all a route can say. A route that's on is only **eligible**, and postrender still watches each render and refuses one that read something personal. [What gets stored](/docs/postrender/what-gets-stored) has those checks.
+
+That check alone doesn't protect a page that changes with who is signed in. Opt every such page out, as the next section shows.
+
+## Opt out pages that depend on the visitor {#opt-out}
+
+Set `postrender: false` in the route's `config`. The route renders on every request, and postrender doesn't watch it or stamp its headers.
+
+Do this for every page whose content depends on who is signed in: an account page, a dashboard, a cart. Reading the session cookie isn't enough to keep such a page out of the store. A request with no session cookie (a crawler, a signed-out visitor, a CDN's own fetch) reads it as empty, which counts as nothing personal, so that render of the signed-out page is stored. From then on every visitor is served that copy, signed-in ones included, because a stored copy is served before any load runs. A request with a cookie never bypasses a stored page.
+
+The only other safe shape is a page that never answers a signed-out visitor with a `200`: redirect them with `303` or `307`, or answer `401`. Those responses are never stored, and a signed-in visitor's render isn't stored either, since it carries a cookie. Opting out says the same thing plainly, so prefer it.
 
 ```ts title=src/routes/account/+page.server.ts
+import type { PageServerLoad } from './$types';
+
 export const config = { +++postrender: false+++ };
+
+export const load: PageServerLoad = ({ cookies }) => ({
+  user: cookies.get('session') ?? null // safe: this route is never stored
+});
 ```
-
-## Opt a route out {#opt-out}
-
-Set `postrender: false` in the route's `config`, as above. The route renders on every request, and postrender doesn't watch it or stamp its headers.
 
 `config` works in `+page.ts`, `+page.server.ts`, `+layout.ts` and `+layout.server.ts`, the files Kit reads it from. Kit merges it from the root layout down to the page, top-level keys only, and the closest one wins. So a layout opts out its whole subtree, and a page below can opt back in:
 
@@ -31,7 +43,7 @@ export const config = { postrender: true };
 
 ## Store only the routes you pick {#opt-in}
 
-To make storing opt-in, pass `default: false`. Then nothing is stored unless a page, or a layout above it, sets `postrender: true`. This suits an app where most pages are personal and only a marketing section or a docs tree is the same for everyone.
+To make storing opt-in, pass `default: false`. Then nothing is stored unless a page, or a layout above it, sets `postrender: true`. This suits an app where most pages are personal and only a marketing section or a docs tree is the same for everyone, and it's the safer start for an app with sign-in, since a page you forget is never stored.
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -67,7 +79,7 @@ export const config = { postrender: 'with-credentials' };
 
 A table from [`@ogygia/router`](/docs/router/overview) takes the same key in its own `config`, on `routes()`, `layout()` and `page()`, and merges it the same way: the table, then each layout, then the page. [Set page options with config](/docs/router/pages#config) shows it.
 
-A router page is normally sent with `cache-control: no-store`. On a request postrender may store, the router leaves that header off, and postrender sets it instead: `public, s-maxage` when the page is stored, `private, no-store` when it isn't.
+A router page is normally sent with `cache-control: no-store`. On the request whose render may be stored, the router leaves that header off, and postrender sets it instead: `public, s-maxage` when the page is stored, `private, no-store` when it isn't. A request with a cookie for a page not stored yet keeps the router's `no-store`. Hits never reach the router.
 
 ## Write a value the build can read {#literal}
 

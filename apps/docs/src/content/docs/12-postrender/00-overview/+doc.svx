@@ -83,7 +83,7 @@ curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i x-ogygia-po
 # x-ogygia-postrender: hit
 ```
 
-Use a `GET`, as above. `curl -I` sends a `HEAD`, which postrender never answers from the store.
+Use a `GET`, as above, with `curl -s -o /dev/null -D -`. Don't use `curl -I`: it sends a `HEAD`, which isn't answered from the store and, today, clears the stored page ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 2).
 
 ## Compare it with prerendering and a CDN cache {#compare}
 

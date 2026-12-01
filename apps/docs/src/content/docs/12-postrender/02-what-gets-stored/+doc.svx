@@ -1,6 +1,6 @@
 ---
 title: What gets stored
-summary: A page is stored when the request may use the store, its render read nothing personal, and the response can be shared. Each stored page is keyed by its path alone, so one copy serves every visitor, and a request with a cookie never stores its own render.
+summary: A page is stored when the request may use the store, its render read nothing personal, and the response can be shared. Each stored page is keyed by its path alone, so one copy serves every visitor, and a request with a cookie stores its own render only where the route allows it.
 related:
   - postrender/personal-parts
   - postrender/debug
@@ -29,11 +29,11 @@ This load reads only its params, so `/blog/hello` is stored on its first request
 
 A request is looked up in the store, and its render may be stored, only when all of these hold:
 
-- It's a `GET`. A `HEAD`, a `POST` or any other method renders as usual, and clears the stored page when it succeeds ([A post on a page clears it](/docs/postrender/invalidate#posts)).
+- It's a `GET`. A `HEAD`, a `POST` or any other method renders as usual, and clears the stored page when it succeeds ([A post on a page clears it](/docs/postrender/invalidate#posts); [#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 2).
 - Its URL has no query string. `/blog?page=2` and even `/blog?utm_source=mail` render on every request, and are never served the stored `/blog`.
 - It's a page request: not Kit's `__data.json` request, not a [remote function](/docs/data-state/remote-functions) call (Kit hands those the page's URL), and not a server island's fetch.
 - The route may be stored ([Choose which pages are stored](/docs/postrender/choose)).
-- The app is running from a build, not `vite dev` and not prerendering. In dev the verdict still runs and tells you what it would do ([Debug a stored page](/docs/postrender/debug#dev)).
+- The app is running from a build, not `vite dev` and not prerendering. In dev the verdict still runs and tells you roughly what it would do, though it ignores the request's cookies ([Debug a stored page](/docs/postrender/debug#dev)).
 - The browser hasn't switched [devtools](/docs/devtools/overview) on. Its pages carry its own events, so they're never stored or served from the store.
 
 Because `__data.json` isn't stored, a page with `csr = true` is stored as a document, but a client-side navigation to it runs its loads.
@@ -79,6 +79,8 @@ A read that comes back empty doesn't count. `cookies.get()` returning `undefined
 
 That render is the **canonical copy**: the page as a first-time, signed-out visitor sees it. In the pricing example, a visitor with no `currency` cookie renders the USD page, and it's stored. Once it's stored, every visitor is served it, those with a `currency` cookie included, because a hit is served before any load runs. Everything that has to differ per visitor belongs in one of the [personal parts](/docs/postrender/personal-parts) instead.
 
+The same rule makes a signed-in page unsafe to leave eligible. Its signed-out render reads an empty session cookie, is stored, and is then served to signed-in visitors too. Opt such pages out ([Opt out pages that depend on the visitor](/docs/postrender/choose#opt-out)).
+
 ## What the response has to be {#response}
 
 After the render, the response itself is checked. It's stored when it is:
@@ -113,7 +115,7 @@ A stored page is keyed by its URL's decoded pathname, exactly, and nothing else.
 
 - **The trailing slash counts.** `/docs/intro` and `/docs/intro/` are two pages, as they are to Kit and to a CDN.
 - **The pathname is decoded.** `/caf%C3%A9` is stored as `/café`, and that's the string you clear it with.
-- **The host doesn't count.** A server that answers for `a.example.com` and `b.example.com` stores one `/about` for both, and serves the copy the first host rendered to the second. Reading `url.host` doesn't make the render personal. Don't store pages whose content depends on the host; opt their routes out.
+- **The host doesn't count.** A server that answers for `a.example.com` and `b.example.com` stores one `/about` for both, and serves the copy the first host rendered to the second. Reading `url.host` doesn't make the render personal. Don't store pages whose content depends on the host; opt their routes out ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 1).
 - **No header varies it.** Language, device and cookies don't pick a copy. A page that would differ by `accept-language` reads that header, which keeps it per-request.
 - **The query string never reaches the store**, as above.
 
@@ -137,11 +139,7 @@ A request that carries a `cookie` or `authorization` header is treated with care
 
 So a stored page only ever comes from a request with no cookie and no `authorization`. The reason is that the render isn't the only code that can read them. A `handle` that runs before `ogygia.handle()` can read the session and change the page without the render reading anything, and postrender only watches from inside ogygia's handle. A server you call can see cookies your code passed along without reading them. Storing only renders made without credentials rules those out.
 
-The cost is on sites where every visitor has a cookie (an analytics or consent cookie set on the first visit): such a page is stored only when a request without cookies comes, a crawler or a CDN's own fetch. For a route whose pages are the same with or without those headers, set `postrender: 'with-credentials'` and its renders are stored whatever the request carried. Every read in [the list above](#reads) still refuses a render.
-
-```ts title=src/routes/docs/+layout.ts
-export const config = { postrender: +++'with-credentials'+++ };
-```
+The cost is on sites where every visitor has a cookie (an analytics or consent cookie set on the first visit): such a page is stored only when a request without cookies comes, a crawler or a CDN's own fetch. For a route whose pages are the same with or without those headers, set [`postrender: 'with-credentials'`](/docs/postrender/choose#with-credentials) and its renders are stored whatever the request carried. Every read in [the list above](#reads) still refuses a render.
 
 ## What a stored page keeps {#kept}
 
@@ -152,15 +150,39 @@ A stored page keeps the HTML exactly as rendered and its `content-type`. Postren
 - each edge's own headers, such as cache tags ([Stores and CDN edges](/docs/postrender/stores#edges)).
 - `x-ogygia-postrender` with `stored`, `hit` or `join` ([Read the header](/docs/postrender/debug#header)).
 
-Other headers your load or hook set on the response aren't kept, and the `cache-control` you set is replaced by postrender's. That applies to the first response too, the one whose render was stored. A page that needs its own headers, such as a `content-language` or a `link`, has to be opted out for now.
+Every other header on the response is dropped, whether your load, a hook or Kit itself set it, and the `cache-control` you set is replaced by postrender's. That applies to the first response too, the one whose render was stored. A page that needs its own headers, such as a `content-language` or a `link`, has to be opted out for now ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 4).
 
-A page with `csr = true` is stored like any other, and Kit hydrates the stored copy. A [server island](/docs/regions/server-islands) inside a stored page is signed for 10 years instead of its usual `ttl`, so the stored HTML never carries an expired hole. Keep `OGYGIA_SECRET` stable across deploys, or a new build refuses the holes in pages a CDN still holds ([Keep holes valid across deploys](/docs/app/spa-router#ppr-secret)).
+A page with `csr = true` is stored like any other, and Kit hydrates the stored copy. A server island inside a stored page is signed for a long time, so keep `OGYGIA_SECRET` stable ([Fetch it in the browser with a server island](/docs/postrender/personal-parts#server-island)).
 
-## What it can't see {#blind-spots}
+### A content security policy on a stored page {#csp}
+
+This matters most for Kit's own `content-security-policy`. With `kit.csp` configured, a stored page goes out with **no CSP header at all**, on the response that stored it and on every hit. In `nonce` mode it's worse: one request's nonce is baked into the HTML everyone is served. This is an open bug ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 6). Until it's fixed:
+
+- **Don't store pages that use a nonce.** Opt those routes out with `postrender: false`.
+- **Opt out any route whose CSP has to restrict scripts**, since in `hash` mode the header is dropped too.
+- **For the directives that don't depend on the page** (`frame-ancestors`, `object-src`, `base-uri`, and the like), set the header from a `handle` placed first in `sequence()`, before `postrender.handle()`. It wraps every response, stored hits included.
+
+```ts title=src/hooks.server.ts
+import { sequence } from '@sveltejs/kit/hooks';
+import type { Handle } from '@sveltejs/kit';
+import * as ogygia from 'ogygia/server';
+import { postrender } from '@ogygia/postrender';
+
+const securityHeaders: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  response.headers.set('content-security-policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
+  return response;
+};
+
+export const handle = sequence(+++securityHeaders+++, postrender.handle(), ogygia.handle());
+```
+
+## What postrender can't see {#blind-spots}
 
 Postrender knows only what the render reads through Kit's request event. It can't tell that these differ per visitor:
 
 - **The clock and randomness.** `new Date()` or `Math.random()` in a load is true for the first render and then stored. Render those in a [server island](/docs/postrender/personal-parts#server-island).
+- **A per-request value in the HTML**, such as a CSP nonce, which is frozen into the stored copy ([above](#csp)).
 - **A hook before ogygia's.** A `handle` placed before `ogygia.handle()` that reads a cookie and changes the response, or picks a different route, isn't watched. A `locals` value it sets is seen when the render reads it.
 - **The host**, as [above](#key).
 - **A module-level value** that one request sets and the next one reads, such as a cache keyed by user in a module.

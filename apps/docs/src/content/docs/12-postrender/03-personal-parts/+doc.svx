@@ -99,13 +99,13 @@ The splice fails open. A hole whose render fails, times out or is refused keeps 
 
 ```svelte title=src/routes/products/[id]/+page.svelte
 <script>
-  import Header from '$lib/Header.svelte' with { render: 'deferred', +++stitch: 'serve'+++ };
+  import AccountMenu from '$lib/AccountMenu.svelte' with { render: 'deferred', +++stitch: 'serve'+++ };
   let { data } = $props();
 </script>
 
-<Header>
-  {#snippet ogygiaFallback()}<header>Shop</header>{/snippet}
-</Header>
+<AccountMenu>
+  {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+</AccountMenu>
 <h1>{data.product.name}</h1>
 ```
 
@@ -119,19 +119,19 @@ You have to turn ESI processing on for the CDN property, and let it forward the 
 
 ```svelte title=src/routes/products/[id]/+page.svelte
 <script>
-  import Header from '$lib/Header.svelte' with { render: 'deferred', +++stitch: 'edge'+++ };
+  import AccountMenu from '$lib/AccountMenu.svelte' with { render: 'deferred', +++stitch: 'edge'+++ };
   let { data } = $props();
 </script>
 
-<Header>
-  {#snippet ogygiaFallback()}<header>Shop</header>{/snippet}
-</Header>
+<AccountMenu>
+  {#snippet ogygiaFallback()}<a href="/login">Sign in</a>{/snippet}
+</AccountMenu>
 <h1>{data.product.name}</h1>
 ```
 
 The stored HTML wraps the hole in `<esi:remove>` and follows it with the include:
 
-```html title=stored HTML
+```html title="the stored HTML"
 <esi:remove><ogygia-region endpoint="…">…fallback…</ogygia-region></esi:remove><esi:include src="/__ogygia__?…" onerror="continue"/>
 ```
 
@@ -141,7 +141,7 @@ It degrades by itself. Where ESI isn't processed (straight to your server, in de
 
 One `stitch: 'serve'` hole makes the whole page served per visitor from your server, its `edge` holes included: they're stitched at your server too, and the page isn't cached at the CDN. A page whose stitched holes are all `edge` stays cacheable.
 
-## Limits {#limits}
+## What stitching can't do {#limits}
 
 - **`stitch` needs `render: 'deferred'`.** On any other import it fails the build ([`region_import_invalid`](/e/region_import_invalid)).
 - **In a preset**, `stitch: true` means `'serve'`. The `OgygiaPreset` type doesn't list `stitch` yet, though the build accepts it ([#2278](https://github.com/ogygiajs/ogygia/issues/2278)).
