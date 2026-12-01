@@ -76,16 +76,16 @@ Errors are `{ "error": "<message>", "status": <code> }`.
 
 `GET /og/frag?peer=…&kind=…&target=…&search=…&exp=…&sig=…&k=…` is the URL a shell writes for a [deferred remote region](/docs/federation/remote-regions#deferred-regions). It's signed with the shell's own `OGYGIA_SECRET`, not with a key, and only the shell that wrote it can answer it. It returns HTML with `cache-control: no-store`:
 
-| Status   | When                                                                                                                              |
-| -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 200      | The fragment's HTML.                                                                                                              |
-| 204      | A nested server island of the peer's answered "keep the fallback".                                                                |
-| 403      | A URL it didn't sign, or an expired one, which the runtime renews.                                                                |
-| 404      | A peer it doesn't list.                                                                                                           |
-| 400–599  | A page whose own status is 400 or above, such as the peer's 404 or 500 page: that status, with no body, so the placeholder stays. |
-| 429      | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits).       |
-| 502      | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use.                                      |
-| 503, 504 | The peer's own 503 or 504, or no answer in time (504).                                                                            |
+| Status            | When                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 200               | The fragment's HTML.                                                                                                                                                                                   |
+| 204               | A nested server island of the peer's answered "keep the fallback".                                                                                                                                     |
+| 403               | A URL it didn't sign, or an expired one, which the runtime renews.                                                                                                                                     |
+| 404               | A peer it doesn't list.                                                                                                                                                                                |
+| 429               | The visitor spent their region budget, with `Retry-After`, as for any [server island](/docs/regions/server-islands#limits).                                                                            |
+| 502               | A nested server island the peer didn't answer as a region, or a peer answer it couldn't use.                                                                                                           |
+| 503, 504          | The peer's own 503 or 504, or no answer in time (504).                                                                                                                                                 |
+| Other 4xx and 5xx | The page's own status when it's 400 or above (the peer's not-found or error page, inside a good answer), with no body, so the placeholder stays. A 404 or a 503 can mean either this or its row above. |
 
 ## Signing
 
@@ -132,7 +132,7 @@ export function signHeaders(
 }
 ```
 
-It signs for `url.host`, so it assumes the producer's audience is the host you call. An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it. Those headers alone get weaker replay protection: once 100,000 other signed calls arrive inside one window, a captured call sent with only these headers can be accepted again ([Replay and clocks](/docs/federation/keys#replay-and-clocks), [#2312](https://github.com/ogygiajs/ogygia/issues/2312)).
+It signs for `url.host`, so it assumes the producer's audience includes the host you call ([Audience](/docs/federation/keys#audience)). An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it. Those headers alone get weaker replay protection: once about 50,000 other calls signed this way (100,000 in the token form) arrive inside one window, a captured call sent with only these headers can be accepted again ([Replay and clocks](/docs/federation/keys#replay-and-clocks), [#2312](https://github.com/ogygiajs/ogygia/issues/2312)).
 
 ## Form posts
 
@@ -141,7 +141,9 @@ To forward a form, `POST` the body to the same `/og/fragment/page` URL, signed o
 ```ts title=post.ts
 import { signHeaders } from './sign';
 
-const producer = 'https://cms.internal'; // the address you call
+// the address you call; signHeaders() signs for its host, so the producer lists both
+// hosts in its audience: ['cms.example.com', 'cms.internal']
+const producer = 'https://cms.internal';
 const producerOrigin = 'https://cms.example.com'; // the producer's ORIGIN
 const url = new URL('/og/fragment/page', producer);
 url.searchParams.set('path', '/posts/1');

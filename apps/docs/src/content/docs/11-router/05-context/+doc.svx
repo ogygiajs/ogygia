@@ -150,7 +150,7 @@ export const router = routes(
 
 A flag a page reads is decided on that request and carried into every federation mount the page makes. Static and deferred remote regions don't carry it ([Flag decisions](/docs/federation/identity#flag-decisions)). A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [Shell flags](/docs/flags/routing#shell-flags).
 
-```ts title=src/lib/server/router.ts
+```ts title=src/lib/router.ts
 import { routes } from '@ogygia/router';
 import { mount } from '@ogygia/federation';
 import { cms } from '$lib/server/peers';

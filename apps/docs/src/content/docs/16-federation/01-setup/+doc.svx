@@ -73,7 +73,7 @@ export const { shell } = federate({
 - **The top-level `key`** is this app's **private** key. It signs every call and notice this app sends.
 - **`peers.X.origin`** is where X is reached, and where its islands' code may load from on your pages ([Code origins](/docs/federation/islands#code-origins)).
 
-A peer you only call, and never hear from, can leave out `key`. Only an app that never calls a peer and never sends a [thaw notice](/docs/federation/thaw) can leave out its own `key`: one with no postrender clears and `deploy: 'manual'`. A producer whose fragments shells store needs a key, since every postrender clear and every deploy sends notices, and without a key they go out unsigned and every peer refuses them. The name you give a peer is also the prefix your stored pages file its fragments under, so pick one and keep it.
+A peer you only call, and never hear from, can leave out `key`. Only an app that never calls a peer and never sends a [thaw notice](/docs/federation/thaw) can leave out its own `key`: one that makes no postrender clears, and, if it's a producer with postrender, sets `deploy: 'manual'`. A producer whose fragments shells store needs a key, since every postrender clear and every deploy sends notices, and without a key they go out unsigned and every peer refuses them. The name you give a peer is also the prefix your stored pages file its fragments under, so pick one and keep it.
 
 ## Endpoints
 
