@@ -9,7 +9,6 @@ import {
 	L_WARM_ISLAND_MODULE
 } from '../../src/runtime/boot-link-index.ts';
 import { KNOWN_HEADER_CAP } from '../../src/contract/known-copies.ts';
-import { is_dangerous_head_node } from '../../src/runtime/head-deny.ts';
 import type { PageGlobals } from '../../src/page-globals.ts';
 
 const real_fetch = window.fetch;
