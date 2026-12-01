@@ -122,8 +122,8 @@ The profiler:
 - [Scripts and CI](/docs/devtools/profiler/scripts): the JSON report, every route, MCP, `ogygia perf` and `ogygia bisect`.
 - [Custom spans](/docs/devtools/profiler/spans): `span()`, `instrument()`, `tag()` and the browser's `mark()`.
 - [Reports](/docs/devtools/profiler/reading-reports): the first fixes, the page score, and a map of every part.
-- [Slow patterns](/docs/devtools/profiler/slow-patterns), [Render timeline](/docs/devtools/profiler/timeline), [CPU](/docs/devtools/profiler/cpu), [Memory](/docs/devtools/profiler/memory), [Page data](/docs/devtools/profiler/page-data) and [Browser side](/docs/devtools/profiler/browser): each part of a report.
+- [Slow patterns](/docs/devtools/profiler/slow-patterns), [Render timeline](/docs/devtools/profiler/timeline), [CPU](/docs/devtools/profiler/cpu), [Memory](/docs/devtools/profiler/memory), [Page data](/docs/devtools/profiler/page-data) and [Browser metrics](/docs/devtools/profiler/browser): each part of a report.
 - [Comparisons](/docs/devtools/profiler/compare): did the fix work, and the whole site.
 - [Findings](/docs/devtools/profiler/findings): every finding code and its threshold.
 
-API: [`@ogygia/devtools`](/docs/devtools/api/devtools), [`/report`](/docs/devtools/api/report), [`/profiler`](/docs/devtools/api/profiler), [`/profiler/client`](/docs/devtools/api/profiler-client), [`/profiler/storage`](/docs/devtools/api/profiler-storage).
+API: [`@ogygia/devtools`](/docs/devtools/api/devtools), [`/report`](/docs/devtools/api/report), [`/profiler`](/docs/devtools/api/profiler), [`/profiler/client`](/docs/devtools/api/profiler-client), [`/profiler/storage`](/docs/devtools/api/profiler-storage) with its [`/sqlite`](/docs/devtools/api/profiler-storage-sqlite), [`/redis`](/docs/devtools/api/profiler-storage-redis) and [`/postgres`](/docs/devtools/api/profiler-storage-postgres) adapters, and [`/vite`](/docs/devtools/api/vite).

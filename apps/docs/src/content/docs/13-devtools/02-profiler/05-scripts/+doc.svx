@@ -18,7 +18,7 @@ curl -s -X POST 'http://localhost:4173/__profiler/page?p=/products&runs=5&format
 
 On the dev server every route is open. In a build, send the secret in the `x-profiler-key` header on every request. There's no query parameter for it, because a secret in a URL ends up in logs and caches.
 
-A request without a valid key is redirected to the login page (in a build with a secret) or answered `404` (in a build without one). Wrong keys count against the same [limit](/docs/devtools/profiler/production#in-production) as the login form: ten per address in 15 minutes, then `429`.
+A request without a valid key is redirected to the login page with a `303` (in a build with a secret), so a script that follows redirects gets the login page's HTML with a `200`: check the status before you parse. In a build without a secret it's answered `404`. Wrong keys count against the login form's [limit](/docs/devtools/profiler/production#in-production): after ten from one address in 15 minutes, every key from that address is refused, the right one included, until the window passes. The login form then answers `429`; a header request is still just redirected to the login.
 
 ## JSON reports {#for-agents-and-scripts}
 
@@ -40,21 +40,21 @@ The payload describes itself with `schema`, `version` and `units`, so an agent c
 }
 ```
 
-| Key                                                                                         | What it holds                                                                                                                                                      |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`, `created`, `kind`, `links`                                                            | The report's id, when it was made, how (`page`, `request`, `window` or `trap`), and the URLs of its HTML, JSON and `.cpuprofile`.                                  |
-| `node`, `dev`, `sourcemapped`                                                               | The Node version, whether it ran on the dev server, and whether frames were mapped to source.                                                                      |
-| `target`                                                                                    | The page, each run's time (`runs`, and `runs_measured` before the profiler's own share came out), the warm-up, status, bytes and cache headers.                    |
-| `summary`                                                                                   | The window, CPU busy, idle and GC time, `verdict` (`waiting`, `compute-bound` or `mixed`), the event loop's delay, and `overhead`.                                 |
-| `score`                                                                                     | The [page score](/docs/devtools/profiler/reading-reports#the-page-score): `score`, `grade`, `categories`, and what's `missing`.                                    |
-| `findings`                                                                                  | Every [finding](/docs/devtools/profiler/findings): `severity` (`warn` or `info`), a stable `code`, `message`, `fix`, and `file`/`line` when it's about one place.  |
-| `forecast`, `patterns`, `ledger`                                                            | The [forecast](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast), the slow patterns with their sites, and the hot lines.                         |
-| `timeline`, `steps`, `stacks`, `drill`                                                      | One render's [phases and waits](/docs/devtools/profiler/timeline), its steps, the folded sample index, and the line-level breakdown.                               |
-| `components`, `hot_functions`, `paths`, `files`                                             | The [CPU tables](/docs/devtools/profiler/cpu), with `path`, `column` and `stacks` on each row.                                                                     |
-| `network`, `waiting`, `spans`, `span_values`, `user_timings`                                | Outbound calls, non-HTTP waits, your [spans](/docs/devtools/profiler/spans), and `performance.measure()` entries.                                                  |
-| `memory`, `retained`, `growth`, `alloc`, `deopts`, `sync_io`, `promises`, `memo_candidates` | The [memory](/docs/devtools/profiler/memory) sections.                                                                                                             |
-| `ogygia`, `kit`, `lineage`, `river`, `strip`, `assets`                                      | Islands, seed and props, Kit's own costs, [page data](/docs/devtools/profiler/page-data), the document's bytes and the weighed files.                              |
-| `browser`, `cold`, `contention`, `replay`, `requests`, `budget`                             | The [browser side](/docs/devtools/profiler/browser), the cold render, other requests in the window, the replay inputs, the requests seen, and the time budget bar. |
+| Key                                                                                         | What it holds                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`, `created`, `kind`, `links`                                                            | The report's id, when it was made, how (`page`, `request`, `window` or `trap`), and the URLs of its HTML, JSON and `.cpuprofile`.                                     |
+| `node`, `dev`, `sourcemapped`                                                               | The Node version, whether it ran on the dev server, and whether frames were mapped to source.                                                                         |
+| `target`                                                                                    | The page, each run's time (`runs`, and `runs_measured` before the profiler's own share came out), the warm-up, status, bytes and cache headers.                       |
+| `summary`                                                                                   | The window, CPU busy, idle and GC time, `verdict` (`waiting`, `compute-bound` or `mixed`), the event loop's delay, and `overhead`.                                    |
+| `score`                                                                                     | The [page score](/docs/devtools/profiler/reading-reports#the-page-score): `score`, `grade`, `categories`, and what's `missing`.                                       |
+| `findings`                                                                                  | Every [finding](/docs/devtools/profiler/findings): `severity` (`warn` or `info`), a stable `code`, `message`, `fix`, and `file`/`line` when it's about one place.     |
+| `forecast`, `patterns`, `ledger`                                                            | The [forecast](/docs/devtools/profiler/slow-patterns#after-all-of-it-the-forecast), the slow patterns with their sites, and the hot lines.                            |
+| `timeline`, `steps`, `stacks`, `drill`                                                      | One render's [phases and waits](/docs/devtools/profiler/timeline), its steps, the folded sample index, and the line-level breakdown.                                  |
+| `components`, `hot_functions`, `paths`, `files`                                             | The [CPU tables](/docs/devtools/profiler/cpu), with `path`, `column` and `stacks` on each row.                                                                        |
+| `network`, `waiting`, `spans`, `span_values`, `user_timings`                                | Outbound calls, non-HTTP waits, your [spans](/docs/devtools/profiler/spans), and `performance.measure()` entries.                                                     |
+| `memory`, `retained`, `growth`, `alloc`, `deopts`, `sync_io`, `promises`, `memo_candidates` | The [memory](/docs/devtools/profiler/memory) sections.                                                                                                                |
+| `ogygia`, `kit`, `lineage`, `river`, `strip`, `assets`                                      | Islands, seed and props, Kit's own costs, [page data](/docs/devtools/profiler/page-data), the document's bytes and the weighed files.                                 |
+| `browser`, `cold`, `contention`, `replay`, `requests`, `budget`                             | The [browser metrics](/docs/devtools/profiler/browser), the cold render, other requests in the window, the replay inputs, the requests seen, and the time budget bar. |
 
 Sections the recording had nothing for are `null` or empty. A window's stop adds `window`. To keep a CI run light, ask for a few sections with `fields`: `format=json&fields=summary,findings,score` answers those keys plus the ones that name the report (`schema`, `version`, `engine`, `kind`, `id`, `created`, `target`, `links`).
 
@@ -85,7 +85,7 @@ Every route sits under the profiler's `path` (`/__profiler` by default) and, exc
 | `/view`                          | GET, POST | [Import an `.ogp`](/docs/devtools/profiler/storage#import). The `POST` takes the file's bytes and an `x-ogp-key` header.   |
 | `/login`                         | GET, POST | The login page and form. Always reachable.                                                                                 |
 | `/logout`                        | POST      | End the session. Always reachable.                                                                                         |
-| `/amondin`                       | POST      | Where your browser posts its visits ([Browser side](/docs/devtools/profiler/browser)).                                     |
+| `/amondin`                       | POST      | Where your browser posts its visits ([Browser metrics](/docs/devtools/profiler/browser)).                                  |
 | `/source?p=&l=&to=`              | GET       | A few lines of a source file, for an opened row. Dev only, and only files inside the project.                              |
 
 A `POST` with a report in its body (`.json`, `.dump`, `.html`, `.ogp`) takes either the report's `.ogp` bytes (`content-type: application/octet-stream`, which only this server's secret opens) or its dump as gzipped JSON (`x-og-encoding: gzip`), up to 32 MB.
@@ -121,7 +121,7 @@ if (is_dump(dump)) {
 
 `npx ogygia mcp` gives an AI agent the profiler as tools, and `npx ogygia ai` registers it for Claude Code ([MCP server](/docs/cli/commands#mcp)):
 
-- **`ogygia_profile`** profiles a URL on your running app (a full URL, or a bare path on a local server it finds) and returns a digest: the verdict, the median render, the findings, time by category, the hottest functions and components, the network and the heap. It sends `key` as `x-profiler-key`, takes `runs` (1 to 50, default 5) and `base`, and clears a stuck recording before it tries again.
+- **`ogygia_profile`** profiles a full URL on your running app and returns a digest: the verdict, the median render, the findings, time by category, the hottest functions and components, the network and the heap. It sends `key` as `x-profiler-key`, takes `runs` (1 to 50, default 5) and `base`, and clears a stuck recording before it tries again. Given a bare path, it doesn't profile: it asks for the full URL and lists the local servers it found running the profiler, unless you also pass `origin`.
 - **`ogygia_profile_open`** opens a downloaded `.ogp` with its export key and returns the same digest, with no server involved.
 
 The digest leads with the same three fixes and running totals as the report's [first section](/docs/devtools/profiler/reading-reports#start-here).
@@ -157,23 +157,23 @@ The budget is a JSON file. Every key is optional, and `pages` overrides any of t
   "islands_js_kb": 30,
   "islands_js_max_kb": 250,
   "cold_extra_ms": 100,
-  "fail_on": ["seed-whole", "never-hydrated"],
+  "fail_on": ["seed-whole", "hydration-mismatch"],
   "pages": { "/": { "render_max_ms": 120 } }
 }
 ```
 
-| Key                                  | Default    | Fails when                                                                    |
-| ------------------------------------ | ---------- | ----------------------------------------------------------------------------- |
-| `render_pct`                         | `8`        | The median render grew by more than this percent…                             |
-| `render_floor_ms`                    | `5`        | …and by more than this many ms, so a 2 ms page can't fail on 1 ms of noise.   |
-| `render_max_ms`                      | none       | The median render is over this, ms.                                           |
-| `busy_pct`                           | `15`       | CPU busy grew by more than this percent.                                      |
-| `component_pct`                      | `25`       | One component's self time grew by more than this percent (and at least 2 ms). |
-| `seed_kb`, `seed_max_kb`             | `20`, none | The seed grew by more than this many KB, or is over the cap.                  |
-| `props_kb`                           | `30`       | Island props grew by more than this many KB.                                  |
-| `islands_js_kb`, `islands_js_max_kb` | `30`, none | The islands' JS grew by more than this many KB, or is over the cap.           |
-| `cold_extra_ms`                      | `100`      | The cold render's extra time grew by more than this many ms.                  |
-| `fail_on`                            | none       | One of these [finding codes](/docs/devtools/profiler/findings) appears.       |
+| Key                                  | Default    | Fails when                                                                                                                                                                                |
+| ------------------------------------ | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `render_pct`                         | `8`        | The median render grew by more than this percent…                                                                                                                                         |
+| `render_floor_ms`                    | `5`        | …and by more than this many ms, so a 2 ms page can't fail on 1 ms of noise.                                                                                                               |
+| `render_max_ms`                      | none       | The median render is over this, ms.                                                                                                                                                       |
+| `busy_pct`                           | `15`       | CPU busy grew by more than this percent.                                                                                                                                                  |
+| `component_pct`                      | `25`       | One component's self time grew by more than this percent (and at least 2 ms).                                                                                                             |
+| `seed_kb`, `seed_max_kb`             | `20`, none | The seed grew by more than this many KB, or is over the cap.                                                                                                                              |
+| `props_kb`                           | `30`       | Island props grew by more than this many KB.                                                                                                                                              |
+| `islands_js_kb`, `islands_js_max_kb` | `30`, none | The islands' JS grew by more than this many KB, or is over the cap.                                                                                                                       |
+| `cold_extra_ms`                      | `100`      | The cold render's extra time grew by more than this many ms.                                                                                                                              |
+| `fail_on`                            | none       | One of these [finding codes](/docs/devtools/profiler/findings) appears as a warning the baseline didn't have (or, with no baseline yet, is there at all). Codes at info level never fail. |
 
 The `_max_` keys are caps: a page that was always over one fails even with no growth, and a page with no baseline yet is judged by the caps alone. Run with `--runs 5` or more, because the median of five renders on a shared runner holds within a few percent and a single render doesn't.
 
@@ -191,4 +191,4 @@ It measures the two ends first and sets the bar halfway between them (`--margin 
 
 ## Tests {#tests}
 
-[`@ogygia/testing`](/docs/testing/guide) reads the same reports inside Playwright: `ogygia.profile(path)` returns a page's report for matchers like `toMeetBudget()`, and `ogygia.record()` puts a [window](/docs/devtools/profiler/recording#windows) around a test's actions.
+[`@ogygia/testing`](/docs/testing/guide) reads the same reports inside Playwright: `ogygia.profile(path)` returns a page's report for matchers like `toMeetBudget()`, and `ogygia.record(actions, { server: true })` puts a [window](/docs/devtools/profiler/recording#windows) around a test's actions.

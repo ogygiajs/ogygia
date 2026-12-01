@@ -1,6 +1,6 @@
 ---
 title: Slow patterns
-summary: The known slow habits of server code that the profiler recognizes on your costliest lines, each with its numbers, every place it happens and a before-and-after fix. Also covers the forecast of a render with every fix done, the hot lines, unused data, and the call paths to fix once.
+summary: The known slow habits of server code that the profiler recognizes on your costliest lines, each with its numbers, every place it happens and a before-and-after fix. The forecast says what a render takes once they're all fixed.
 related:
   - devtools/profiler/reading-reports
   - devtools/profiler/compare

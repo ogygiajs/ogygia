@@ -1,6 +1,6 @@
 ---
 title: '@ogygia/devtools/profiler/storage'
-summary: The storage interface that decides where the profiler keeps its reports. Adapters live at /storage/sqlite, /storage/redis and /storage/postgres.
+summary: The storage interface that decides where the profiler keeps its reports. The adapters are @ogygia/devtools/profiler/storage/sqlite, /redis and /postgres.
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.

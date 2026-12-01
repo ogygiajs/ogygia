@@ -1,6 +1,6 @@
 ---
 title: Custom spans
-summary: Name the waits the profiler can't see on its own. span() and instrument() time a database driver, a queue or a renderer you call from everywhere, tag() labels a request, and mark() times work in the visitor's browser. All of them do nothing outside a recording.
+summary: Name the waits the profiler can't see on its own. span() and instrument() time a database driver, a queue or a shared renderer, tag() labels a request, and mark() times work in the visitor's browser.
 related:
   - devtools/profiler/timeline
   - devtools/profiler/browser
@@ -14,8 +14,8 @@ import { span, tag } from '@ogygia/devtools/profiler';
 import { db } from '$lib/server/db';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ params, locals }) => {
-  tag('tenant', locals.tenant);
+export const load: PageServerLoad = async ({ params, url }) => {
+  tag('host', url.hostname);
   const user = await +++span('db.user', () => db.users.find(params.id))+++;
   const orders = await span('db.orders', () => db.orders.byUser(user.id), (rows) => ({
     rows: rows.length
@@ -131,4 +131,4 @@ The server profile can't see the visitor's browser, where a design system's comp
 
 On the server, where there's no document, every form runs your work and records nothing, so a mark in a component's script is safe during SSR.
 
-The marks travel with the visit your browser reports, so they cost visitors nothing: the profiler adds its reporting script only to documents served to its own logged-in user, and without it `mark` runs the work and queues nothing. Marks made before that script is ready wait for it (up to 400). The report shows them under **Marked in the browser** (p50, max, failures and attribute keys), next to the vitals and the server render, and the slowest gets the `client-mark` note.
+The marks travel with the visit your browser reports, so they cost visitors nothing: the profiler adds its reporting script only to documents served to its own logged-in user, and without it `mark` runs the work and keeps at most 400 small entries in memory that nothing reads. With it, marks made before the script is ready wait in that same queue and are sent once it starts. The report shows them under **Marked in the browser** (p50, max, failures and attribute keys), next to the vitals and the server render, and the slowest gets the `client-mark` note.

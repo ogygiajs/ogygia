@@ -16,12 +16,12 @@ import { devtools } from '@ogygia/devtools/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig(({ mode }) => ({
-	plugins: [ogygia(), ...(mode !== 'production' ? [devtools({ profiler: true })] : []), sveltekit()]
+	plugins: [ogygia(), devtools({ dock: mode !== 'production', profiler: true }), sveltekit()]
 }));
 ```
 
-- `dock` (default `true`): the dock. On the dev server a launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`.
-- `profiler` (default off): `true` or its options. In production, set `OGYGIA_PROFILER_SECRET`.
+- `dock` (default `true`): the dock. On the dev server a launcher shows on every page. In a build it stays hidden until a browser turns it on with `?og-devtools=on`. The example keeps it out of production builds.
+- `profiler` (default off): `true` or its options. It's built to stay in production: every profiler route stays closed until you set `OGYGIA_PROFILER_SECRET` (16 bytes or more) and log in. Don't record on a deploy the public can reach until [#2307](https://github.com/ogygiajs/ogygia/issues/2307) is fixed; see [Production](https://ogygiajs.dev/docs/devtools/profiler/production).
 
 Code for the profiler: `@ogygia/devtools/profiler` (`span`, `instrument`), `@ogygia/devtools/profiler/client` (`mark`), and stores at `@ogygia/devtools/profiler/storage/sqlite`, `/redis`, `/postgres`.
 

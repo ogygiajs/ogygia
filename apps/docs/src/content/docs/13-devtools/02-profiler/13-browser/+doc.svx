@@ -1,5 +1,5 @@
 ---
-title: Browser side
+title: Browser metrics
 summary: What your own browser measured on the profiled page, joined to the server's render on one clock. Vitals against the server, what went wrong in the browser, third-party scripts, the main thread's CPU by island, each island's server, build and browser costs on one row, and its markup before and after it woke.
 related:
   - devtools/dock/page-load
@@ -76,19 +76,7 @@ One row per island fingerprint (identical copies share a row, marked `×N`), joi
 
 A row with advice carries a mark. Opening it shows the modules the browser downloads before that island can run (its own code, marked **this island**, and the shared files it imports, each with what the build packed into it), the seed keys it references, the devalue culprit, and one line of advice. Svelte's and ogygia's runtimes, Kit and devalue load once per page and never count as an island's own code. The JSON gives each island's `js_only_bytes`, the bytes no other island on the page needs: what dropping or deferring it would really save.
 
-The findings this table feeds:
-
-| Code                  | Raised when                                                                                                                                                                                                            |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wake-inert`          | An island wakes but the build found no interactivity in it. Ship it as a lake (`wake: 'none'`). A note when a lake would save under 10 KB, else a warning.                                                             |
-| `wake-crowd`          | One island has 10 or more copies, each waking on its own at `load`, `idle` or `visible`. One island around the list, or `wake: 'interaction'`.                                                                         |
-| `islands-js-heavy`    | The page's islands load 300 KB of JS or more, counting each module once. Names the island with the most of its own, or says most of it is shared.                                                                      |
-| `island-heavy-module` | One module is 40% or more of an island's own code and 20 KB or more: "Icons.svelte is 89% of Toolbar's own code". The dock raises it on the dev server too.                                                            |
-| `island-barrel`       | An island ships a re-export barrel whole: a module with little code of its own and six or more modules behind it. With [`barrels()`](/docs/reference/api#ogygiavite-barrels) listed, it quotes why the plugin left it. |
-| `never-hydrated`      | An island that should wake never reported hydrating while others did: a `visible` island on a page that can't scroll, or a `load` island that throws.                                                                  |
-| `hydration-mismatch`  | An island threw away its server DOM and rendered again, usually because something edited the HTML between the render and the wake.                                                                                     |
-| `client-hydrate`      | The slowest island to hydrate, with its median wake split into loading its modules, waiting its turn, and the hydrate step, and, when it waited, the island it waited behind.                                          |
-| `island-browser-read` | An island reads a browser-only value while it renders, so the browser draws something other than the server's markup. Names the line.                                                                                  |
+This table feeds the island findings (`wake-inert`, `wake-crowd`, `islands-js-heavy`, `island-heavy-module`, `island-barrel`, `never-hydrated`, `hydration-mismatch`, `client-hydrate` and `island-browser-read`), and several of them link back to its rows. [Findings](/docs/devtools/profiler/findings#data) gives each one's trigger and threshold.
 
 ## Island cost heatmap {#island-cost-heatmap}
 

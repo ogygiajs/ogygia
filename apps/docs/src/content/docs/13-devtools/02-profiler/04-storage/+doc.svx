@@ -1,6 +1,6 @@
 ---
 title: Report storage
-summary: Where a finished report lives and how it moves. Memory on the instance, a copy in your browser, a shared SQLite, Redis or Postgres store, or a store of your own. Also covers the .ogp, .html and JSON exports, opening a file, password-protected share links, and the sink that collects the whole site from short-lived instances.
+summary: Where a finished report lives and how it moves. Memory, your browser, a shared SQLite, Redis or Postgres store, exported files and share links.
 related:
   - devtools/profiler/production
   - devtools/profiler/scripts
@@ -88,10 +88,15 @@ A store is any object that satisfies `ProfilerStore` from `@ogygia/devtools/prof
 | `putVisit(visit)` · `listVisits(page, limit?)` | no       | Write and read a window's requests. Without them, a window sees only its own instance's requests. |
 | `close()`                                      | no       | Releases connections.                                                                             |
 
-A record (`ProfilerRecord`) has summary fields for the list (`id`, `created` in epoch ms, `page`, `trigger`, `label` and `median`) plus `dump`: the report's portable JSON as a string, the same data the `.ogp` export carries. A visit row (`ProfilerVisitRecord`) is `{ key, page, at, visit }`, where `page` groups the rows `listVisits` returns together and `visit` is a JSON string. A window asks for up to 2,000 rows under one `page`, so keep at least that many.
+A record (`ProfilerRecord`) has summary fields for the list (`id`, `created` in epoch ms, `page`, `trigger`, `label` and `median`) plus `dump`: the report's portable JSON as a string, the same data the `.ogp` export carries. `recordColumns(record)` from the same entry point returns the summary fields alone, which is what `listReports` answers. A visit row (`ProfilerVisitRecord`) is `{ key, page, at, visit }`, where `page` groups the rows `listVisits` returns together and `visit` is a JSON string. A window asks for up to 2,000 rows under one `page`, so keep at least that many.
 
 ```ts title=src/lib/server/kv-store.ts
-import type { ProfilerRecord, ProfilerStore, ProfilerSummary } from '@ogygia/devtools/profiler/storage';
+import {
+  recordColumns,
+  type ProfilerRecord,
+  type ProfilerStore,
+  type ProfilerSummary
+} from '@ogygia/devtools/profiler/storage';
 
 /** The smallest store: a Map. Swap it for your key-value client's get, set, delete and scan. */
 export class KvStore implements ProfilerStore {
@@ -114,7 +119,7 @@ export class KvStore implements ProfilerStore {
     return [...this.#kv.values()]
       .sort((a, b) => b.created - a.created)
       .slice(0, limit)
-      .map(({ dump: _dump, ...summary }) => summary);
+      .map(+++recordColumns+++);
   }
 
   deleteReport(id: string): void {
@@ -125,16 +130,19 @@ export class KvStore implements ProfilerStore {
 
 ## Exports {#exports}
 
-Every report page has the same row of actions:
+The row of actions at the top of a report page, and the links under it:
 
-| Action                   | What you get                                                                                                                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Export .ogp**          | The report as one file, Brotli-compressed and encrypted (AES-256-GCM, its key derived from the profiler's secret with scrypt). On the dev server, with no secret, a fixed dev key, so dev exports open in any dev profiler. |
-| **Download .html**       | One self-contained file that opens from disk ([Standalone HTML](#take-the-report-with-you-the-standalone-html)).                                                                                                            |
-| **JSON**                 | The [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) an agent reads.                                                                                                                                   |
-| **.cpuprofile**          | The raw V8 CPU profile, for Chrome DevTools' Performance panel or speedscope.app.                                                                                                                                           |
-| **Share link**           | A password-protected link that carries the report itself ([Share links](#share-links)).                                                                                                                                     |
-| **Keep in this browser** | A copy in this browser's store.                                                                                                                                                                                             |
+| Action                      | What you get                                                                                                                                                                                                                |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Profile again & compare** | On a page report: the same page profiled again, opened as a [comparison](/docs/devtools/profiler/compare#compare-two-reports-line-by-line) with this one.                                                                   |
+| **Export .ogp**             | The report as one file, Brotli-compressed and encrypted (AES-256-GCM, its key derived from the profiler's secret with scrypt). On the dev server, with no secret, a fixed dev key, so dev exports open in any dev profiler. |
+| **Share link**              | A password-protected link that carries the report itself ([Share links](#share-links)).                                                                                                                                     |
+| **Download .html**          | One self-contained file that opens from disk ([Standalone HTML](#take-the-report-with-you-the-standalone-html)).                                                                                                            |
+| **Import .ogp**             | [Open a file](#import) on this profiler.                                                                                                                                                                                    |
+| **JSON** (link)             | The [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) an agent reads.                                                                                                                                   |
+| **.cpuprofile** (link)      | The raw V8 CPU profile, for Chrome DevTools' Performance panel or speedscope.app.                                                                                                                                           |
+
+**Export .ogp** and **Share link** show only when the page carries its own `.ogp` copy or your browser kept one. Beside them, a status says whether this browser has kept the report; it [keeps it on its own](#ephemeral-hosts-the-browser-keeps-the-report).
 
 From a script, `POST /__profiler/page?…&format=ogp` answers the `.ogp` at once, and `GET /__profiler/report/<id>.dump` answers the plain dump: the report's portable JSON, which [`@ogygia/devtools/report`](/docs/devtools/profiler/scripts#report-in-code) reads.
 

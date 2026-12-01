@@ -7,7 +7,7 @@ related:
   - devtools/profiler/scripts
 ---
 
-A report's findings each carry a stable `code`, a `severity` (`warn` or `info`), a message and usually a `fix`. The codes don't change between versions, so a script can match them, a [CI budget](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) can fail on them with `fail_on`, and a test can expect them.
+A report's findings each carry a stable `code`, a `severity` (`warn` or `info`), a message and usually a `fix`. The codes don't change between versions, so a script can match them, a [CI budget](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) can fail on them with `fail_on` (at warn level only), and a test can expect them.
 
 ```ts title=scripts/check-findings.ts
 const res = await fetch('http://localhost:4173/__profiler/page?p=/products&format=json&fields=findings', {
@@ -121,34 +121,34 @@ From [custom spans](/docs/devtools/profiler/spans). "Wall" counts overlapping sp
 
 ## Page data and islands {#data}
 
-| Code                  | Severity   | Raised when                                                                                                                               |
-| --------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `ogygia-cost`         | info       | What ogygia's handle added: its transform time, islands, holes and side channels.                                                         |
-| `key-unread`          | warn       | `page.data` keys no component reads, with what building them cost.                                                                        |
-| `seed-server-only`    | info       | 2 KB or more of the seed is keys only the server renders.                                                                                 |
-| `seed-whole`          | warn       | An island reads `page.data` whole, so every key ships.                                                                                    |
-| `seed-explainer`      | info       | One seed key is 20 KB or more: who reads it.                                                                                              |
-| `seed-large`          | warn       | The page seed is over 100 KB.                                                                                                             |
-| `seed-devalue`        | warn       | The seed left the JSON lane for devalue, naming the value that forced it.                                                                 |
-| `props-large`         | warn       | Island props total over 200 KB.                                                                                                           |
-| `props-devalue`       | info, warn | An island's props needed devalue. A warning from 2 KB.                                                                                    |
-| `fp-unstable`         | info       | An island's fingerprint changed between renders because a prop did.                                                                       |
-| `html-held-open`      | warn       | A streamed promise held the document open, and every island with it.                                                                      |
-| `dom-large`           | warn       | The HTML makes 1,500 elements or more.                                                                                                    |
-| `img-unsized`         | info, warn | Images in the HTML have no width and height. A warning when the visit's CLS is 0.1 or more.                                               |
-| `bfcache-no-store`    | warn       | The page answers `Cache-Control: no-store`, so the back/forward cache never keeps it.                                                     |
-| `hole-cache-cold`     | warn       | A hole with a `maxAge` was asked for twice or more and never hit its cache.                                                               |
-| `hole-cache`          | info       | A hole's cache hits.                                                                                                                      |
-| `hole-uncached`       | info       | Holes with no `maxAge` that take 20 ms or more a render.                                                                                  |
-| `wake-inert`          | info, warn | An island wakes with no interactivity in it. A note when a lake would save under 10 KB.                                                   |
-| `wake-crowd`          | info       | One island has 10 or more copies, each waking on its own.                                                                                 |
-| `islands-js-heavy`    | warn       | The page's islands load 300 KB of JS or more.                                                                                             |
-| `island-heavy-module` | info       | One module is 40% or more of an island's own code, and 20 KB or more.                                                                     |
-| `island-barrel`       | warn       | An island ships a re-export barrel with six or more modules behind it.                                                                    |
-| `never-hydrated`      | info, warn | An island that should have woken never reported hydrating, while others did. A note for a `visible` island that may simply be off screen. |
-| `hydration-mismatch`  | warn       | An island threw away its server DOM and rendered again.                                                                                   |
-| `client-hydrate`      | info       | The slowest island to hydrate, and why.                                                                                                   |
-| `island-browser-read` | info       | An island reads a browser-only value while rendering.                                                                                     |
+| Code                  | Severity   | Raised when                                                                                                                                                                                                               |
+| --------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ogygia-cost`         | info       | What ogygia's handle added: its transform time, islands, holes and side channels.                                                                                                                                         |
+| `key-unread`          | warn       | `page.data` keys no component reads, with what building them cost.                                                                                                                                                        |
+| `seed-server-only`    | info       | 2 KB or more of the seed is keys only the server renders.                                                                                                                                                                 |
+| `seed-whole`          | warn       | An island reads `page.data` whole, so every key ships.                                                                                                                                                                    |
+| `seed-explainer`      | info       | One seed key is 20 KB or more: who reads it.                                                                                                                                                                              |
+| `seed-large`          | warn       | The page seed is over 100 KB.                                                                                                                                                                                             |
+| `seed-devalue`        | warn       | The seed left the JSON lane for devalue, naming the value that forced it.                                                                                                                                                 |
+| `props-large`         | warn       | Island props total over 200 KB.                                                                                                                                                                                           |
+| `props-devalue`       | info, warn | An island's props needed devalue. A warning from 2 KB.                                                                                                                                                                    |
+| `fp-unstable`         | info       | An island's fingerprint changed between renders because a prop did.                                                                                                                                                       |
+| `html-held-open`      | warn       | A streamed promise held the document open, and every island with it.                                                                                                                                                      |
+| `dom-large`           | warn       | The HTML makes 1,500 elements or more.                                                                                                                                                                                    |
+| `img-unsized`         | info, warn | Images in the HTML have no width and height. A warning when the visit's CLS is 0.1 or more.                                                                                                                               |
+| `bfcache-no-store`    | warn       | The page answers `Cache-Control: no-store`, so the back/forward cache never keeps it.                                                                                                                                     |
+| `hole-cache-cold`     | warn       | A hole with a `maxAge` was asked for twice or more and never hit its cache.                                                                                                                                               |
+| `hole-cache`          | info       | A hole's cache hits.                                                                                                                                                                                                      |
+| `hole-uncached`       | info       | Holes with no `maxAge` that take 20 ms or more a render.                                                                                                                                                                  |
+| `wake-inert`          | info, warn | An island wakes but the build found no interactivity in it: ship it as a lake (`wake: 'none'`). A note when a lake would save under 10 KB.                                                                                |
+| `wake-crowd`          | info       | One island has 10 or more copies, each waking on its own at `load`, `idle` or `visible`: wrap the list in one island, or wake on interaction.                                                                             |
+| `islands-js-heavy`    | warn       | The page's islands load 300 KB of JS or more.                                                                                                                                                                             |
+| `island-heavy-module` | info       | One module is 40% or more of an island's own code, and 20 KB or more.                                                                                                                                                     |
+| `island-barrel`       | warn       | An island ships a re-export barrel whole: little code of its own and six or more modules behind it. With [`barrels()`](/docs/reference/api#ogygiavite-barrels) listed, it quotes why the plugin left it.                  |
+| `never-hydrated`      | info, warn | An island that should have woken never reported hydrating, while others did: a `visible` island on a page that can't scroll, or a `load` island that throws. A note for a `visible` island that may simply be off screen. |
+| `hydration-mismatch`  | warn       | An island threw away its server DOM and rendered again, usually because something edited the HTML between the render and the wake.                                                                                        |
+| `client-hydrate`      | info       | The slowest island to hydrate, its median wake split into loading its modules, waiting its turn and the hydrate step, and, when it waited, the island it waited behind.                                                   |
+| `island-browser-read` | info       | An island reads a browser-only value while rendering.                                                                                                                                                                     |
 
 ## Page weight {#weight}
 

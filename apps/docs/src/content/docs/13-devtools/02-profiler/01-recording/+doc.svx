@@ -1,6 +1,6 @@
 ---
 title: Recording
-summary: Every way to capture a profile. Profile a page by its path, one live request with a header, a window of requests you start and stop, or the slow request you can't reproduce with the trap. Also covers replays, the one-recorder rule and the limits that keep a recording from taking the server down.
+summary: Every way to capture a profile. Profile a page by its path, one live request with a header, a window of requests you start and stop, or the slow request you can't reproduce with the trap.
 related:
   - devtools/profiler/overview
   - devtools/profiler/reading-reports
@@ -9,12 +9,12 @@ related:
 
 A recording samples the process's CPU through the V8 inspector and logs every outbound call, wait and allocation while it runs. There are four ways to start one, each for a different question:
 
-| You know                              | Use                                                                | What it records                                                      |
-| ------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| which page is slow                    | a [page profile](#profile-a-page)                                  | the page rendered several times in a row                             |
-| which request is slow, right now      | the [`x-profile` header](#profile-a-single-request)                | that one request                                                     |
-| which actions are slow                | a [window](#windows)                                               | every request between a start and a stop                             |
-| only that something is sometimes slow | the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) | short coarse windows in the background, kept when a request was slow |
+| You know                              | Use                                                                | What it records                                                                                                                                  |
+| ------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| which page is slow                    | a [page profile](#profile-a-page)                                  | the page rendered several times in a row                                                                                                         |
+| which request is slow, right now      | the [`x-profile` header](#profile-a-single-request)                | that one request                                                                                                                                 |
+| which actions are slow                | a [window](#windows)                                               | every request between a start and a stop                                                                                                         |
+| only that something is sometimes slow | the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) | short coarse windows in the background, kept as a report when a request was slow (trap), or folded into a rolling hot-functions table (sampling) |
 
 The usual one is the page profile. On the dashboard, type a path and press **Profile**, or ask for it from a script:
 
@@ -63,11 +63,11 @@ Send any request with the header `x-profile: <secret>` and you get a profile of 
 curl -sD - 'https://example.com/slow/page' -H "x-profile: $OGYGIA_PROFILER_SECRET" | grep x-profile-report
 ```
 
-On the dev server any value works. In a build it must be the secret, and a wrong one counts against the [login limit](/docs/devtools/profiler/production#in-production).
+On the dev server any value works. In a build it must be the secret, and a wrong one counts against the [login limit](/docs/devtools/profiler/production#in-production). While your address is locked out, even the right secret gets the request answered without a profile.
 
 The profile starts with the request, samples every 100 µs, and adds the profiler's start-up cost to that request's latency. That makes it the right tool for catching one specific request (a logged-in user's, a tenant's) and the wrong one for steady numbers.
 
-Only one recording runs at a time. When another one holds the recorder, the request is answered unprofiled and no `x-profile-report` comes back. With the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) on, a background window holds the recorder most of the time, so a header profile usually misses. Turn them off while you use the header, or use a page profile, which waits for them.
+Only one recording runs at a time. When another one holds the recorder, the request is answered unprofiled and no `x-profile-report` comes back. With the [trap](#catch-the-slow-one) or [sampling](#always-on-sampling) on, a background window holds the recorder most of the time, so a header profile usually misses ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 15). Turn them off while you use the header, or use a page profile, which waits for them.
 
 ## Recording windows {#windows}
 
@@ -179,3 +179,22 @@ A recording renders your page many times and can't be allowed to take the server
 - **Recorded calls.** Up to 100 outbound calls per request and 2,000 per window, and up to 2,000 spans per request.
 
 A runtime that can't record answers `501` ([Requirements](/docs/devtools/profiler/overview#what-it-needs)). Any other failure answers `500` with its message.
+
+## Moved sections {#moved}
+
+These sections used to be on this page. Each now lives on its own page:
+
+- <a id="for-agents-and-scripts" href="/docs/devtools/profiler/scripts#for-agents-and-scripts">JSON reports</a>, in Scripts and CI
+- <a id="report-in-code" href="/docs/devtools/profiler/scripts#report-in-code">Reports in code</a>, in Scripts and CI
+- <a id="in-ci-budgets-and-the-first-bad-commit" href="/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit">CI budgets and the first bad commit</a>, in Scripts and CI
+- <a id="serverless-and-edge" href="/docs/devtools/profiler/production#serverless-and-edge">Serverless hosts</a>, in Production
+- <a id="in-production" href="/docs/devtools/profiler/production#in-production">Login</a>, in Production
+- <a id="sharper-names-with-source-maps" href="/docs/devtools/profiler/production#sharper-names-with-source-maps">Source maps</a>, in Production
+- <a id="on-the-dev-server" href="/docs/devtools/profiler/overview#on-the-dev-server">Dev server</a>, in SSR profiler
+- <a id="cost-and-safety" href="/docs/devtools/profiler/configuration#cost-and-safety">Overhead</a>, in Configuration
+- <a id="options" href="/docs/devtools/profiler/configuration#options">Options</a>, in Configuration
+- <a id="ephemeral-hosts-the-browser-keeps-the-report" href="/docs/devtools/profiler/storage#ephemeral-hosts-the-browser-keeps-the-report">Browser copies</a>, in Report storage
+- <a id="shared-report-storage" href="/docs/devtools/profiler/storage#shared-report-storage">Stores</a>, in Report storage
+- <a id="shared-report-storage-the-bundled-stores" href="/docs/devtools/profiler/storage#the-bundled-stores">Bundled stores</a>, in Report storage
+- <a id="shared-report-storage-writing-your-own-store" href="/docs/devtools/profiler/storage#writing-your-own-store">Custom stores</a>, in Report storage
+- <a id="the-sink-the-whole-site-from-ephemeral-instances" href="/docs/devtools/profiler/storage#the-sink-the-whole-site-from-ephemeral-instances">Site sink</a>, in Report storage

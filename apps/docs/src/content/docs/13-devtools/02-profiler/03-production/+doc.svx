@@ -1,13 +1,13 @@
 ---
 title: Production
-summary: Running the profiler on a real deploy. Set a secret, log in, reach it from scripts with a header, and keep it working on serverless hosts. Also covers the source maps the build keeps for the profiler, builds without them, and every message the profiler prints.
+summary: Running the profiler on a real deploy, behind a secret, a login and your own access control. Serverless hosts, the source maps the build keeps for the profiler, and every message it prints are here too.
 related:
   - devtools/profiler/configuration
   - devtools/profiler/storage
   - devtools/profiler/scripts
 ---
 
-A production build runs the same profiler as the dev server, behind a lock. Until you give it a secret, `/__profiler` answers 404 and nobody can record. With a secret, its pages ask for a login, and scripts send the secret in a header.
+A production build runs the same profiler as the dev server, behind a lock. Until you give it a secret of 16 bytes or more, nobody can log in or record. With one, its pages ask for a login, and scripts send the secret in a header.
 
 ```bash
 OGYGIA_PROFILER_SECRET=$(openssl rand -hex 32)
@@ -17,7 +17,11 @@ The request log runs either way, invisibly, so the dashboard has history the mom
 
 ## Secret
 
-The secret is read from `OGYGIA_PROFILER_SECRET` when the server starts, or from the `secret` option. It must be at least 16 bytes. A shorter one keeps everything closed: the server prints [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) when it starts, and nobody can log in, send `x-profiler-key` or profile with `x-profile`.
+The secret is read from `OGYGIA_PROFILER_SECRET` when the server starts, or from the `secret` option. It must be at least 16 bytes. What `/__profiler` answers depends on the secret:
+
+- **No secret**: a plain-text 404, "ogygia profiler is installed but disabled". (Its text says `ogygia({ profiler: { secret } })`; the option is `devtools({ profiler: { secret } })`, [#2304](https://github.com/ogygiajs/ogygia/issues/2304).)
+- **A secret under 16 bytes**: the server prints [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short) when it starts, nobody can log in, send `x-profiler-key` or profile with `x-profile`, and `/__profiler` is passed on to your app, which usually answers its own 404 page ([#2304](https://github.com/ogygiajs/ogygia/issues/2304)). Check the server's log when the profiler seems missing.
+- **16 bytes or more**: the login page.
 
 Prefer the environment variable. A `secret` written in `vite.config.ts` is baked into the server build, which is what you want only on a host whose running function sees no environment variables ([Serverless hosts](#serverless-and-edge)).
 
@@ -29,13 +33,29 @@ Open `/__profiler` and log in with the secret. The profiler sets a session cooki
 
 - **Sessions** are a random id the server signs (HMAC-SHA256 under a key derived from the secret). A session lasts 12 hours. The cookie, `og_profiler`, is `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS, and scoped to the profiler's path.
 - **Logout** (`POST /__profiler/logout`) ends the session on the instance that answers it. Another instance accepts it until it expires. Changing the secret ends every session everywhere.
-- **The secret never travels in a URL**, where a log, a cache or a shared link could keep it. There's no `?key=` parameter: a browser uses the cookie, and a script uses the [`x-profiler-key` header](/docs/devtools/profiler/scripts#auth).
-- **Wrong keys are limited.** After ten wrong keys from one address in 15 minutes, through the login form, `x-profiler-key` or `x-profile`, that address gets `429` (with `retry-after: 900`) until the window passes. Every check runs in constant time.
-- **A second cookie, `og_profiler_beacon`,** is site-wide and carries no secret. It tells the server to put the visit-reporting script into your documents, so the [browser side](/docs/devtools/profiler/browser) of a report fills in while you use the site. It's signed for your session and ends with it.
+- **Don't put the secret in a URL**, where a log, a cache or a shared link could keep it. There's no `?key=` parameter: a browser uses the cookie, and a script uses the [`x-profiler-key` header](/docs/devtools/profiler/scripts#auth). A `?key=` is ignored, and the redirect to the login copies it into the login page's `next=` address, so it ends up in logs anyway.
+- **Wrong keys lock the address out.** Wrong keys through the login form, `x-profiler-key` and `x-profile` share one budget per client address: after ten in 15 minutes, every key from that address is refused, the right one included, until the window passes. The login form then answers `429` with `retry-after: 900`; a request with `x-profiler-key` is redirected to the login (a `303`) as if it had no key; and an `x-profile` request is answered without a profile. Every check runs in constant time.
+- **The budget is per client address**, as Kit's `getClientAddress()` reports it. Behind a proxy or a CDN, tell your adapter where the real address is (adapter-node's `ADDRESS_HEADER` and `XFF_DEPTH`). Otherwise every request carries the proxy's address, and on a platform with no client address at all every caller shares one budget, so ten wrong keys from anyone lock you out too ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)).
+- **A second cookie, `og_profiler_beacon`,** is site-wide and carries no secret. It tells the server to put the visit-reporting script into your documents, so the [browser metrics](/docs/devtools/profiler/browser) of a report fills in while you use the site. It's signed for your session and ends with it.
 
 When a browser sends a session cookie the server doesn't accept, or loops back to the login right after logging in, the server prints [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected) with what the request carried (never a cookie's value), and the login page says why: no cookie reached the server (a proxy or CDN dropped it), several session cookies, or a secret that differs between instances.
 
 The bare report page (`/__profiler/report/<id>`) is reachable without a login, so a [share link](/docs/devtools/profiler/storage#share-links) opens for anyone who has its password. The page shows a stored report only to a logged-in visitor; every other route, including the report's `.json`, `.dump`, `.html` and raw profile, needs the login.
+
+## Public deploys {#public-deploys}
+
+Two known problems ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)) make the profiler unsafe to record with on a deploy anyone can reach:
+
+- **Nested traces leak upstream URLs.** With `serverTiming` on, any request that sends an `x-og-trace` header, with no login, gets back a summary of the request's outbound calls, full URLs and query strings included. In a build that happens for every request made while a recording runs. Checked on a production build: during a page profile, an anonymous request got `https://…/hell/api/reviews?ms=60` back.
+- **Anyone can lock you out.** Ten wrong `x-profile` headers, which need no login, use up the budget for an address for 15 minutes, and behind an unconfigured proxy that budget is everyone's.
+
+Until #2307 is fixed:
+
+- Keep the profiler behind your own access control on a public deploy: a VPN, an IP allow-list, or your host's password protection in front of the whole preview.
+- Don't record (page profiles, the trap, sampling, windows) on a deploy the public can reach, and leave `serverTiming` off there. Profile a staging or preview deploy that only your team can open.
+- Give your adapter the real client address, as above.
+
+The always-on request log and an idle profiler expose nothing: without the secret, every profiler route stays closed.
 
 ## Serverless hosts {#serverless-and-edge}
 
@@ -66,7 +86,7 @@ export default defineConfig({
 });
 ```
 
-A guard like `profiler: env.SECRET && { secret }` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (often an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404, and the build prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty), so the two cases are easy to tell apart.
+A guard like `profiler: env.SECRET && { secret }` turns the whole profiler off when the variable is missing at build time, and `/__profiler` then falls through to your own routing (often an i18n redirect to the home page), which looks like a broken profiler. A configured profiler with an empty secret instead answers `/__profiler` with a plain "installed but disabled" 404, and the build prints [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty), so the two cases are easy to tell apart. A secret that's set but under 16 bytes falls through to your routing too ([Secret](#secret)); the server's log then has `devtools_profiler_secret_short`.
 
 ## Source maps {#sharper-names-with-source-maps}
 
@@ -90,20 +110,20 @@ The [slow patterns](/docs/devtools/profiler/slow-patterns) work on such a build 
 
 Everything the profiler prints is a message code, with a page under `/e/<code>`:
 
-| Code                                                                                              | When                                                                                                                        |
-| ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short)                             | The server started with a secret under 16 bytes. Its pages stay closed.                                                     |
-| [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty)                             | The build has a `secret` option that is empty, because the variable it reads wasn't set where the build ran.                |
-| [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected)                     | A browser's session cookie wasn't accepted, or it looped back right after logging in.                                       |
-| [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed)                             | The profiler couldn't load on the first request. Requests are answered without it, and the next one tries again.            |
-| [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported)               | The runtime lacks `node:inspector`, `perf_hooks` or `process.cpuUsage`. Recordings are refused.                             |
-| [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped)                 | A trap or sampling window failed, so that loop stopped.                                                                     |
-| [`devtools_profiler_store_init_failed`](/e/devtools_profiler_store_init_failed)                   | The store's `init()` threw. Reports stay in memory, and the next use tries the store again.                                 |
-| [`devtools_profiler_put_report_failed`](/e/devtools_profiler_put_report_failed)                   | The store failed to save a report. Printed only with `OGYGIA_PROFILER_DEBUG`.                                               |
-| [`devtools_profiler_get_report_failed`](/e/devtools_profiler_get_report_failed)                   | The store failed to read a report back, which is then answered as not found. Printed only with `OGYGIA_PROFILER_DEBUG`.     |
-| [`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large)                     | An uploaded or posted report unpacked past 256 MB. Answered `413`.                                                          |
-| [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered)                     | The sink refused a post after every try. Its rows are dropped.                                                              |
-| [`devtools_profiler_alloc_sampling_unavailable`](/e/devtools_profiler_alloc_sampling_unavailable) | The runtime refused allocation sampling, so the recording has no GC attribution. Printed only with `OGYGIA_PROFILER_DEBUG`. |
-| [`devtools_profiler_gc_attribution_failed`](/e/devtools_profiler_gc_attribution_failed)           | Working out who caused the GC threw. Printed only with `OGYGIA_PROFILER_DEBUG`.                                             |
+| Code                                                                                              | When                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`devtools_profiler_secret_short`](/e/devtools_profiler_secret_short)                             | The server started with a secret under 16 bytes. Its pages stay closed.                                                                                                                                                                                                                                                                          |
+| [`devtools_profiler_secret_empty`](/e/devtools_profiler_secret_empty)                             | The build has a `secret` option that is empty, because the variable it reads wasn't set where the build ran.                                                                                                                                                                                                                                     |
+| [`devtools_profiler_session_rejected`](/e/devtools_profiler_session_rejected)                     | A browser's session cookie wasn't accepted, or it looped back right after logging in.                                                                                                                                                                                                                                                            |
+| [`devtools_profiler_mount_failed`](/e/devtools_profiler_mount_failed)                             | The profiler couldn't load on the first request (a dev server mid-edit, a broken install). Requests are answered without it, and the next one tries again. A runtime without `node:inspector` gets `devtools_profiler_runtime_unsupported` instead, whatever this message's text says ([#2307](https://github.com/ogygiajs/ogygia/issues/2307)). |
+| [`devtools_profiler_runtime_unsupported`](/e/devtools_profiler_runtime_unsupported)               | The runtime lacks `node:inspector`, `perf_hooks` or `process.cpuUsage`. Recordings are refused.                                                                                                                                                                                                                                                  |
+| [`devtools_profiler_background_stopped`](/e/devtools_profiler_background_stopped)                 | A trap or sampling window failed, so that loop stopped.                                                                                                                                                                                                                                                                                          |
+| [`devtools_profiler_store_init_failed`](/e/devtools_profiler_store_init_failed)                   | The store's `init()` threw. Reports stay in memory, and the next use tries the store again (the message's own text says it falls back until a restart, [#2307](https://github.com/ogygiajs/ogygia/issues/2307)).                                                                                                                                 |
+| [`devtools_profiler_put_report_failed`](/e/devtools_profiler_put_report_failed)                   | The store failed to save a report. Printed only with `OGYGIA_PROFILER_DEBUG` ([#2304](https://github.com/ogygiajs/ogygia/issues/2304), item 19).                                                                                                                                                                                                 |
+| [`devtools_profiler_get_report_failed`](/e/devtools_profiler_get_report_failed)                   | The store failed to read a report back, which is then answered as not found. Printed only with `OGYGIA_PROFILER_DEBUG`.                                                                                                                                                                                                                          |
+| [`devtools_profiler_upload_too_large`](/e/devtools_profiler_upload_too_large)                     | An uploaded or posted report unpacked past 256 MB. Answered `413`.                                                                                                                                                                                                                                                                               |
+| [`devtools_profiler_sink_undelivered`](/e/devtools_profiler_sink_undelivered)                     | The sink refused a post after every try. Its rows are dropped.                                                                                                                                                                                                                                                                                   |
+| [`devtools_profiler_alloc_sampling_unavailable`](/e/devtools_profiler_alloc_sampling_unavailable) | The runtime refused allocation sampling, so the recording has no GC attribution. Printed only with `OGYGIA_PROFILER_DEBUG`.                                                                                                                                                                                                                      |
+| [`devtools_profiler_gc_attribution_failed`](/e/devtools_profiler_gc_attribution_failed)           | Working out who caused the GC threw. Printed only with `OGYGIA_PROFILER_DEBUG`.                                                                                                                                                                                                                                                                  |
 
 A store that fails to save a report never breaks the recording: the report stays in this instance's memory. Without `OGYGIA_PROFILER_DEBUG` nothing is printed then, so set it while you set up a store.

@@ -1,6 +1,6 @@
 ---
 title: '@ogygia/devtools'
-summary: The devtools event stream the dock reads, and the helpers for adding your own sink to it.
+summary: The devtools event stream the dock reads, the helpers for adding your own sink to it, and install_devtools_ui().
 ---
 
 This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
