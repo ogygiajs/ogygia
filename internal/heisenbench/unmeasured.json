@@ -3245,6 +3245,10 @@
 			"reason": "browser only: walks a parsed head node's earlier siblings against the live <head> (not cloneable), linear in the head; proven in packages/core/test/browser/nav-head-order.test.ts (#794)"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > document_head_node",
+			"reason": "browser only: reads a head element's tag and three attributes (a DOM node, not replayable), constant work; proven in packages/core/test/browser/router-nav-claims.test.ts (#2236)"
+		},
+		{
 			"id": "packages/core/src/runtime/router-nav.ts > adopt_title",
 			"reason": "browser only: reads the parsed document's title and writes the live document's (not cloneable), constant work; proven in packages/core/test/browser/nav-no-title.test.ts"
 		},
