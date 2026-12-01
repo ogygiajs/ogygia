@@ -8,6 +8,7 @@ import { content_hmr as contentPlugin, invalidateModuleTree } from '../src/vite/
 import type { ModuleNode, ViteDevServer } from 'vite';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { defineRun } from '@ogygia/machine';
+import { heading_lines } from '../src/heading-lines.ts';
 
 const REGION_BRAND = Symbol.for('ogygia.region');
 
@@ -241,6 +242,30 @@ describe('content() catalog', () => {
 		expect(out.data.title).toBe('Hi');
 		expect(out.meta.headings).toEqual([{ depth: 2, id: 'intro', text: 'Intro' }]);
 		expect(out.body).toMatchObject({ kind: 'inline', component: Comp, props: {} });
+	});
+
+	it("a compiled page's heading lines reach its entry's headings, and a list that does not match them is left out (#2281)", async () => {
+		const headings = [
+			{ depth: 2, id: 'intro', text: 'Intro' },
+			{ depth: 2, id: 'more', text: 'More' }
+		];
+		const page = (lines: unknown) => ({
+			...svx({ title: 'Hi', date: '2026-01-01', headings: headings.map((h) => ({ ...h })) }),
+			__ogygia_heading_lines: lines
+		});
+		const blog = content({
+			loader: markdown({
+				'./blog/hello.svx': page([4, 9]),
+				'./blog/short.svx': page([4]),
+				'./blog/odd.svx': page([4, 'nine'])
+			}),
+			schema: blogSchema
+		});
+		const lines_of = async (id: string) =>
+			heading_lines.get((await blog.get(id))!.meta.headings) ?? null;
+		expect(await lines_of('hello')).toEqual([4, 9]);
+		expect(await lines_of('short')).toBeNull();
+		expect(await lines_of('odd')).toBeNull();
 	});
 
 	it('get() returns null on a filtered-out / unknown id', async () => {

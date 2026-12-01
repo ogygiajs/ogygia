@@ -146,6 +146,34 @@ describe('search sections follow the parsed headings (#2281)', () => {
 		]);
 	});
 
+	it('a `:::` tab group and a container above a heading leave its section where the file has it', async () => {
+		expect(
+			await sections(dedent`
+				Lead
+
+				::: code-group
+				\`\`\`sh [npm]
+				npm i x
+				\`\`\`
+				\`\`\`sh [pnpm]
+				pnpm add x
+				\`\`\`
+				:::
+
+				::: tip
+				Tip text.
+				:::
+
+				## Use
+
+				Use text.
+			`)
+		).toEqual([
+			[null, expect.stringContaining('Lead')],
+			['use', 'Use text.']
+		]);
+	});
+
 	it('frontmatter and `:::` containers above a heading leave its section where the file has it', async () => {
 		expect(
 			await sections(dedent`
