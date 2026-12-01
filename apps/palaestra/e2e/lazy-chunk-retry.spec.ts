@@ -623,7 +623,9 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await class_downloads(page, () => true);
 		await page.goto('/lazy-retry-class-both');
 		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
-		await page.waitForTimeout(4_000);
+		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(2);
+		// (a little longer, so a late third report is heard too)
+		await page.waitForTimeout(3_000);
 		const lines = await said(logged);
 		check('said exactly twice', lines.length === 2, lines.join('\n'));
 		check(
