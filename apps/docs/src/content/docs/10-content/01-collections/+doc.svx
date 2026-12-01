@@ -104,7 +104,7 @@ export const blog = content({
 
 `filter(entry, ctx)` decides which entries exist. It runs on every read: `refs()`, `get()`, the wire remotes, the relations, and the prerender entries a [site](/docs/content/sites/site) lists. A draft it hides is gone everywhere, including at its own URL, where `get()` answers `null`.
 
-The second argument is a read context, a plain object you pass to a read: `refs(ctx)` or `get(id, ctx)`. With none, it's `{}`, the public view. Use it for previews and roles. A site derives it from each request with its [`context` option](/docs/content/sites/site#request-context-previews-and-roles).
+The second argument is a read context, a plain object you pass to a read: `refs(ctx)` or `get(id, ctx)`. With none, it's `{}`, the public view. Use it for previews and roles. A site derives it from each request with its [`context` option](/docs/content/sites/site#context).
 
 A remote can add a `filter` of its own (see [Send a list to the browser](#list)). It only narrows what the collection's filter allows; it can never show an entry the collection hides. The `withRemotes` remotes always read the public view, with `{}` as the context, so a draft that only `{ preview: true }` shows never appears in `list`, `live.list` or `live.get`. For previews, read with `get(id, ctx)` in a load or a remote of your own.
 

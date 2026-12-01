@@ -1,103 +1,131 @@
 ---
-title: Emissions
-summary: Machine-facing outputs of the site, namely sitemap.xml for crawlers, llms.txt for models, RSS for readers and raw markdown per page. Each is a one-line GET handler built from the same outline.
+title: Sitemap, llms.txt, RSS and raw markdown
+summary: The site writes the files crawlers, language models and feed readers ask for, each except the RSS feed from the same outline as the sidebar, so none of them can drift from the site. Each one is a GET handler you mount in a +server.ts with one line.
 related:
   - content/sites/site
   - content/sites/search
   - content/sites/outline
 ---
 
-Docs now have a second audience made up of crawlers, language models and feed readers, and each of them expects its own format. The site layer produces those formats straight from the outline, with no parallel content and no separate build step, and each one is a GET handler that you mount in a `+server.ts`.
+Some readers of a docs site aren't people. Search engines want `sitemap.xml`, language models read `llms.txt`, feed readers poll an RSS feed, and a "copy as markdown" button wants each page's source. `docs.emit` makes each of these, except the RSS feed, from the [outline](/docs/content/sites/outline), the same tree the sidebar shows, so a new page appears in all of them as soon as it appears in the sidebar.
 
-Add the ones your audience needs. A public docs site usually wants `sitemap.xml` and `llms.txt`, a blog wants RSS, and an "open in your editor" or "copy as markdown" feature wants the raw source. Each takes one line.
+Each emission is a function that returns a Kit GET handler. You mount it at the path you want in a `+server.ts` and usually prerender it:
 
-## The catalog
+```ts title=src/routes/sitemap.xml/+server.ts
+import { docs } from '$lib/docs.server';
 
-::: code-group
-
-```ts [sitemap.xml]
-// src/routes/sitemap.xml/+server.ts — every leaf of the outline
-import { docs } from '$lib/site.server';
 export const prerender = true;
-export const GET = docs.emit.sitemap({ base: '/docs', origin: 'https://example.dev' });
-```
-
-```ts [llms.txt]
-// src/routes/llms.txt/+server.ts — the llmstxt.org model-readable map
-import { docs } from '$lib/site.server';
-export const prerender = true;
-export const GET = docs.emit.llms({ title: 'Example', description: 'Docs for Example.' });
-```
-
-```ts [raw markdown]
-// src/routes/docs/[...slug].md/+server.ts — the pre-compile source, per page
-import { docs } from '$lib/site.server';
-export const { GET, entries } = docs.emit.raw();   // strips frontmatter by default
-```
-
-```ts [rss.xml]
-// src/routes/blog/rss.xml/+server.ts — the blog genre's feed
-import { docs, blog } from '$lib/site.server';
-export const prerender = true;
-export const GET = docs.emit.rss({
-	title: 'Example blog',
-	base: '/blog',
-	items: async () =>
-		(await blog.refs()).map((r) => ({
-			href: `/blog/${r.id}`,
-			title: r.data.title,
-			description: r.data.description,
-			date: r.data.date
-		}))
-});
-```
-
-```ts [search.json]
-// src/routes/docs/search.json/+server.ts — the index the client worker queries
-import { docs } from '$lib/site.server';
-export const prerender = true;
-export const GET = docs.emit.search();
-```
-
-:::
-
-## Sitemap and llms.txt
-
-Both are **views of the nav tree**, listing every leaf in reading order. That is what makes them reliable: a new page joins the sitemap and the model index as soon as the outline sees it, and neither can drift away from the site, because neither is a second copy of anything.
-
-`origin` matters when you prerender, because at build time there is no request to read an origin from. Absolute URLs therefore come from the option or from `site({ data: { origin } })`, which every emission uses as its default:
-
-```ts
-export const docs = site({
-	outline: docs,
-	data: { title: 'Example', description: 'Docs for Example.', origin: 'https://example.dev' }
-});
-
-// now emissions need nothing:
 export const GET = docs.emit.sitemap({ base: '/docs' });
 ```
 
-## Raw markdown
+| Emission                 | Answers with                                 | Typical path                                                         |
+| ------------------------ | -------------------------------------------- | -------------------------------------------------------------------- |
+| `emit.sitemap(options?)` | `sitemap.xml`, every page as an absolute URL | `/sitemap.xml`                                                       |
+| `emit.llms(options?)`    | `llms.txt`, the site as a markdown index     | `/llms.txt`                                                          |
+| `emit.raw(options?)`     | each page's markdown source                  | `/docs/[...slug].md`                                                 |
+| `emit.rss(options)`      | an RSS 2.0 feed                              | `/blog/rss.xml`                                                      |
+| `emit.search()`          | the search index                             | `/docs/search.json`; see [Search](/docs/content/sites/search#static) |
 
-This serves each page's source before compilation, for a "copy as markdown" button or for an LLM that wants the original text. Mount it at a catch-all `.md` route. It prerenders one file for each entry that has source, and provides `entries` for you:
+All of them read the public view: drafts and pages that only a [read context](/docs/content/sites/site#context) shows are left out.
 
-```ts
-export const { GET, entries } = docs.emit.raw();
-// docs.emit.raw({ frontmatter: 'keep' })   // …keep the frontmatter block instead
+## Set the origin once {#origin}
+
+A sitemap and a feed need absolute URLs, and a prerendered file has no real request to read the origin from. Each emission takes its origin from, in order: its own `origin` option, the site's `data.origin`, and finally the request's origin. While prerendering, that last one is Kit's [`kit.prerender.origin`](https://svelte.dev/docs/kit/configuration#prerender), which defaults to `http://sveltekit-prerender`. Set the origin once on the site, and every emission is right:
+
+```ts title=src/lib/docs.server.ts
+import { content, site } from '@ogygia/content';
+
+const guides = content({ loader: import.meta.og.loader.folder('../content/docs') });
+
+export const docs = site({
+  outline: guides,
+  base: '/docs',
+  data: { title: 'Example', description: 'Docs for Example.', origin: 'https://example.com' }
+});
 ```
 
-With that in place, `/docs/routing.md` serves the source of `/docs/routing`. This site does the same, so you can append `.md` to any docs URL, including this page's.
+`base` works the same way: each emission's `base` option, else the site's `base`, else `''`. With both set on the site, as above, `docs.emit.sitemap()` needs no options.
 
-::: details Why the source and not the rendered HTML?
-The rendered page already exists at its `.html` address, so a second HTML serialization would add nothing. The `.md` emission is the _authored artifact_: it stays stable when the site is restyled, it is cheap to diff, and it is the form that models quote most faithfully. The only transformation applied is stripping the frontmatter (by default), because YAML metadata is site plumbing rather than prose.
-:::
+## Serve a sitemap {#sitemap}
 
-## RSS
+`emit.sitemap({ base?, origin? })` lists every page in the sidebar tree, in reading order, as `<url><loc>…</loc></url>` with the origin and base in front. Plain links in the outline aren't pages and aren't listed. It answers with `content-type: application/xml`.
 
-RSS is a feed over dated items and is the blog genre's emission. `items` maps a collection's refs (an `RssItem` is `{ href, title, description?, date }`). Hrefs are root-relative and are made absolute against the origin when the feed is emitted. The emitter sorts the items by date again, newest first, so the feed order is always correct.
+## Write llms.txt {#llms}
 
-## Do / don't
+`emit.llms({ base?, origin?, title?, description? })` writes an [llms.txt](https://llmstxt.org) index: a `#` heading with the title, the description as a quote, then the pages as a list of links with their summaries. Pages and links at the top of the tree go under `## Pages`; each top-level group gets its own `##` heading, with the pages of groups inside it listed under it. `title` defaults to the site's `data.title`, then to `Documentation`; `description` to `data.description`. It answers as `text/plain`.
 
-- **Do** emit from the outline rather than from a second copy of the content. The sitemap and llms.txt then stay in sync, because they are views of the same tree.
-- **Do** set `origin` once in `docs.data` instead of repeating it for every emission.
-- **Don't** write these files by hand. A new page joins the sitemap, the llms index and the raw route as soon as it exists, which is the reason to generate them.
+```ts title=src/routes/llms.txt/+server.ts
+import { docs } from '$lib/docs.server';
+
+export const prerender = true;
+export const GET = docs.emit.llms({
+  base: '/docs',
+  title: 'Example',
+  description: 'Docs for Example.'
+});
+```
+
+```md title=llms.txt
+# Example
+
+> Docs for Example.
+
+## Getting started
+
+- [Overview](https://example.com/docs/start/overview): What Example is and when to use it.
+- [Install](https://example.com/docs/start/install): Add Example to an app.
+```
+
+## Serve each page as markdown {#raw}
+
+`emit.raw({ frontmatter? })` serves each page's source file, for a "copy as markdown" button or a model that wants the original text. Unlike the others it returns two things, `GET` and `entries`, and it mounts on a rest route ending in `.md` whose parameter is named `slug`:
+
+```ts title=src/routes/docs/[...slug].md/+server.ts
+import { docs } from '$lib/docs.server';
+
+export const prerender = true;
+export const { GET, entries } = docs.emit.raw();
+```
+
+`/docs/routing.md` then serves the source of `/docs/routing`. This site does the same: add `.md` to the address of this page.
+
+- The frontmatter block is taken off by default, since it's site settings rather than prose. `frontmatter: 'keep'` keeps it.
+- Only pages with a source are served. A page from JSON or a CMS has none: `entries` leaves it out, so the prerenderer never asks for it, and `GET` answers `404` for it and for an unknown address.
+- On a [site with dimensions](/docs/content/sites/dimensions#matrix), every version and language is served, at its own prefixed address.
+- It answers as `text/markdown; charset=utf-8`.
+
+## Publish an RSS feed {#rss}
+
+`emit.rss({ title, items, description?, base?, origin? })` writes an RSS 2.0 feed. Unlike the others it doesn't read the outline: `items` is a function that returns the posts (or a promise of them), each `{ href, title, date, description? }`. `href` is a path from the root, which the origin is put in front of. `date` is `YYYY-MM-DD`, written as the item's `pubDate` at midnight UTC. Items are sorted newest first whatever order you give them. The channel's link is the origin plus `base`.
+
+A blog keeps its dates in frontmatter (`fields.post` requires `date`), so map the collection's entries:
+
+```ts title=src/routes/blog/rss.xml/+server.ts
+import { blog, posts } from '$lib/blog.server';
+
+export const prerender = true;
+
+export const GET = blog.emit.rss({
+  title: 'Example blog',
+  base: '/blog',
+  items: async () =>
+    (await posts.refs()).map((p) => ({
+      href: `/blog/${p.id}`,
+      title: p.data.title,
+      description: p.data.summary,
+      date: p.data.date
+    }))
+});
+```
+
+## What they leave out {#limits}
+
+- On a site with dimensions, the sitemap and `llms.txt` list only the default version and language.
+- Each emission is built when it's requested, from the public view. Prerender them, or they rebuild on every request.
+- `emit.search()` takes no options; the search box applies `base` when it shows hits.
+
+## Do and don't
+
+- **Do** set `origin` once in the site's `data` rather than on each emission.
+- **Do** prerender every emission on a static site.
+- **Don't** write these files by hand. Generated from the outline, the sitemap, `llms.txt` and the raw pages can't list a page the site doesn't have or miss one it does.
