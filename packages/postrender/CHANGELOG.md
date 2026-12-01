@@ -1,5 +1,14 @@
 # @ogygia/postrender
 
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [[`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4)]:
+  - @ogygia/core@0.16.4
+  - @ogygia/compiler@0.16.4
+  - @ogygia/machine@0.16.4
+
 ## 0.16.3
 
 ### Patch Changes

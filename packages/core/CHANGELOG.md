@@ -1,5 +1,13 @@
 # @ogygia/core
 
+## 0.16.4
+
+### Patch Changes
+
+- [#2276](https://github.com/ogygiajs/ogygia/pull/2276) [`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose island code fails to download while the browser is online (for example just after Wi-Fi comes back and `online` fires) now tries again after 0.5 s and 1 s, as a hole's fetch does, instead of staying asleep until a reload; once its tries run out it says `island_load_failed` as before.
+- Updated dependencies []:
+  - @ogygia/machine@0.16.4
+
 ## 0.16.3
 
 ### Patch Changes
