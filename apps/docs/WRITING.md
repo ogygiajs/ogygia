@@ -46,9 +46,9 @@ Keep: plain facts, numbers, and every real API name exactly as it is.
    would look for in a table of contents ("Props", "Caching", "Fallbacks", "Error handling",
    "Prerendering"). Short noun phrases, not sentences. The words under the heading do the
    explaining. `###` for parts of a section.
-   Headings get their anchor from their text, so write `{#id}` only when it must differ: to keep
-   an old anchor working after a rename, or to give a `###` a short id (an `###`'s own id is
-   scoped under its parent, `parent-child`).
+   Headings get their anchor from their text (an `###`'s is scoped under its parent,
+   `parent-child`, on purpose), so write `{#id}` only to keep an old anchor working after a
+   rename.
 5. **Edge cases and limits**: what doesn't work, what errors you'll see and what to do about them.
    Link the error page (`/e/<code>`) when a message code exists.
 6. **Related**: the frontmatter `related:` list for "keep reading".
