@@ -1453,6 +1453,45 @@ describe('leaks', () => {
 		expect(watched([io], [io, io], [io, io, io])?.oracle).toBe('leak');
 	});
 
+	it('visits made from answers that came whole are still judged beside one whose answer was changed on the way', () => {
+		// (visit 2's answer had a byte changed: its markup is set aside, and the visits around it are
+		// the same page, whose head and elements grow; #2236)
+		const leaks = new Leaks();
+		const exchanges: Array<Record<string, unknown>> = [];
+		const world = { network: { exchanges }, fired_in: new Map() } as unknown as World;
+		let head = 0;
+		const tab = {
+			realm: 'tab-1#1',
+			name: 'tab-1',
+			platform: null,
+			page: { mainFrame: { url: 'https://app.test/', document: doc } },
+			held: () => ({ listeners: 0, intervals: 0, observers: 0, head, elements: head + 10 }),
+			listening: () => [],
+			watching: () => []
+		} as unknown as Parameters<Leaks['check']>[0];
+		const found: Array<ReturnType<Leaks['check']>> = [];
+		for (const [visit, changed] of [false, true, false, false].entries()) {
+			head = visit === 1 ? 9 : visit;
+			exchanges.push({
+				from: 'tab-1#1',
+				method: 'GET',
+				url: 'https://app.test/',
+				status: 200,
+				cut: false,
+				tampered: changed,
+				redirected: false
+			});
+			found.push(leaks.check(tab, false, world));
+			(tab.page.mainFrame as { url: string }).url = 'https://app.test/other';
+			leaks.check(tab, false, world);
+			(tab.page.mainFrame as { url: string }).url = 'https://app.test/';
+		}
+		expect(found.slice(0, 3)).toEqual([null, null, null]);
+		expect(found[3]?.detail).toBe(
+			'https://app.test/: head grew visit after visit in one document: 0 → 2 → 3'
+		);
+	});
+
 	it("a page store's mark a stored visit brings is not growth (gen 61, seed 36)", async () => {
 		const { Window } = await import('happy-dom');
 		const w = new Window();
