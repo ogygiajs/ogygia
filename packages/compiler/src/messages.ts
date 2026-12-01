@@ -626,7 +626,7 @@ export const BUILD_ERRORS = {
 		details: (): string => prose`
 			This plugin works only beside another one, which the app does not list. Import the
 			plugin it names from its package and list it beside \`ogygia()\`, before
-			\`sveltekit()\`. \`postrender()\` needs \`dataShake()\`: without it every deferred region
+			\`sveltekit()\`. \`postrender()\` needs \`datashake()\`: without it every deferred region
 			looks the page up, and that renders the stored page again on each fetch.
 		`
 	},
@@ -749,7 +749,7 @@ export const BUILD_ERRORS = {
 			`seed shaping (\`pageReads\`) is claimed by both \`${a.owner}\` and \`${a.plugin}\`.`,
 		details: (): string => prose`
 			Two plugins answer which \`page.data\` keys a module reads. Only one can: list one of them
-			(\`dataShake()\` from \`@ogygia/datashake/vite\` is the one ogygia ships).
+			(\`datashake()\` from \`@ogygia/datashake/vite\` is the one ogygia ships).
 		`
 	},
 	page_modules_not_absolute: {

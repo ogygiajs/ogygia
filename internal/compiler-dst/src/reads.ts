@@ -1,5 +1,5 @@
 /**
- * WHAT A COMPONENT READS OF `page.data`, AND WHAT IT REALLY READ. Seed shaping (`dataShake()`,
+ * WHAT A COMPONENT READS OF `page.data`, AND WHAT IT REALLY READ. Seed shaping (`datashake()`,
  * packages/datashake/src/analysis.ts) predicts the top-level `page.data` keys a module can reach, and the server ships
  * only those to an island: a key read but not predicted is a value the island never sees. Here a
  * component is drawn from read shapes (a member, a computed literal, destructuring, an alias, a local

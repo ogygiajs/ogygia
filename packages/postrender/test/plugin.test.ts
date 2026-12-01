@@ -14,7 +14,7 @@ import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import type { PostrenderEntry } from '../src/types.ts';
 import { find_plugins, resolve_plugins } from '../../compiler/src/vite/plugin-api.ts';
-import { dataShake } from '@ogygia/datashake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 import { fileURLToPath } from 'node:url';
 
 const POSTRENDER_APP = fileURLToPath(new URL('../e2e/app', import.meta.url));
@@ -67,14 +67,14 @@ describe('postrender() — the vite value', () => {
 		expect(keys).toEqual(['postrender']);
 	});
 
-	it('listed without dataShake() it fails the build, naming the line to add; beside it, seeds are shaped', async () => {
+	it('listed without datashake() it fails the build, naming the line to add; beside it, seeds are shaped', async () => {
 		await expect(find_plugins([postrenderPlugin()])).rejects.toMatchObject({
 			code: 'plugin_needs_plugin'
 		});
 		await expect(find_plugins([postrenderPlugin()])).rejects.toThrow(
-			/`@ogygia\/postrender` needs `dataShake\(\)`.*`@ogygia\/datashake\/vite`/
+			/`@ogygia\/postrender` needs `datashake\(\)`.*`@ogygia\/datashake\/vite`/
 		);
-		const found = await find_plugins([postrenderPlugin(), dataShake()]);
+		const found = await find_plugins([postrenderPlugin(), datashake()]);
 		expect(resolve_plugins(found, POSTRENDER_APP, true).page_reads).not.toBeNull();
 	});
 });

@@ -27,7 +27,7 @@ export const ANALYSES: readonly Analysis[] = [
 		name: 'seed_keys',
 		predicts: "the page.data keys an island's client code reads",
 		direction: 'over',
-		fallback: "'unknown' (the whole page.data ships; all of it without dataShake())",
+		fallback: "'unknown' (the whole page.data ships; all of it without datashake())",
 		where: { file: 'datashake/src/analysis.ts', symbol: 'page_data_keys_answer' },
 		gap: null
 	},

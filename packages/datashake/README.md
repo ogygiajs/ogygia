@@ -5,10 +5,10 @@ Data shaking for [ogygia](https://ogygiajs.dev) apps: a page ships only the data
 ```ts
 // vite.config.ts
 import { ogygia } from 'ogygia/vite';
-import { dataShake } from '@ogygia/datashake/vite';
+import { datashake } from '@ogygia/datashake/vite';
 
 export default defineConfig({
-	plugins: [ogygia(), dataShake(), sveltekit()]
+	plugins: [ogygia(), datashake(), sveltekit()]
 });
 ```
 
