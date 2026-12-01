@@ -17,11 +17,11 @@ export type { JumpstartOptions } from './options.ts';
  * `external`, the framework and every dependency go in one chunk, and each region registry (a
  * script module that marks region imports) in a chunk of its own, which only a page that imports it
  * loads. The client build and dev are not touched, and pages are served byte for byte as without
- * it. On Rolldown 1.3.3 or later (Vite 8.4) each module runs when, and in the order, it would
- * without it (the README says the one difference); on an older one every bundled dependency runs
- * at server start, and the build says so. The build prints one line naming each package left
- * outside the bundle, and why, and one naming each bundled package that may read a file beside its
- * own module.
+ * it. On Rolldown 1.3.3 or later (Vite 8.4) each module runs when it would without it, in source
+ * order (the README says what differs); on an older one, or under a top-level await in an import
+ * cycle, every bundled dependency runs at server start, and the build says why. The build prints
+ * one line naming each package left outside the bundle, and why, and one naming each bundled
+ * package that may read a file beside its own module.
  */
 export function jumpstart(options: JumpstartOptions = {}): [OgygiaPlugin, Plugin] {
 	const chunks = new ServerChunks(new Options(options));
