@@ -125,7 +125,7 @@ Two gaps in the built-in edges are open ([#2297](https://github.com/ogygiajs/ogy
 
 Two options are shared:
 
-- **`maxAge`** (Akamai and Cloudflare) replaces the `s-maxage`, in seconds, in the page's `cache-control`. A page has one `cache-control`, and every CDN in front reads it, so this sets the lifetime at all of them, not only at this edge. The store's `ttl` doesn't change. It defaults to the `ttl`, and isn't held to a day, so the CDNs can keep a page longer than the store does. `0` leaves the `cache-control` alone. Every Akamai or Cloudflare edge writes a `cache-control` (its `maxAge`, or else the `ttl`), and the last such edge in the list wins, whether or not you gave it a `maxAge`.
+- **`maxAge`** (Akamai and Cloudflare) replaces the `s-maxage`, in seconds, in the page's `cache-control`. A page has one `cache-control`, and every CDN in front reads it, so this sets the lifetime at all of them, not only at this edge. The store's `ttl` doesn't change. It defaults to the `ttl`, and isn't held to a day, so the CDNs can keep a page longer than the store does. `0` leaves the `cache-control` alone. Every Akamai or Cloudflare edge without `maxAge: 0` writes a `cache-control` (its `maxAge`, or else the `ttl`), and the last such edge in the list wins, even one you gave no `maxAge`.
 - **`baseUrl`** (every edge) sends the adapter's API calls to another address, such as an emulator in your tests.
 
 ```ts title=src/hooks.server.ts

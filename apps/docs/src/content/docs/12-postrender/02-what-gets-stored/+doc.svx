@@ -38,7 +38,7 @@ A request is looked up in the store, and its render may be stored, only when all
 
 **Don't store a page with `csr = true` today.** Kit rewrites a data request's URL (`/page/__data.json`) to the page's own URL before any hook runs, so postrender looks it up as the page and answers it with the stored HTML. Kit expects data there, so a client-side navigation to that page fails, and a CDN keeps the HTML under the `__data.json` URL, where clearing the page doesn't reach it. Opt every `csr = true` route out with `postrender: false` until this is fixed ([#2299](https://github.com/ogygiajs/ogygia/issues/2299)). Pages with `csr = false`, ogygia's default, have no data requests and aren't affected.
 
-**Don't turn on [`serverDelta`](/docs/app/spa-router#server-delta) with postrender yet.** With it, an SPA navigation asks the server to skip the regions the browser already holds, and nothing stops that partial render from being stored as the page, which every full page load would then get. This hasn't been confirmed with a run, but until [#2300](https://github.com/ogygiajs/ogygia/issues/2300) is settled, leave `serverDelta` off in an app that uses postrender.
+**Don't turn on [`serverDelta`](/docs/app/spa-router#server-delta) with postrender yet.** With it, an SPA navigation asks the server to skip the regions the browser already holds. Postrender stores that partial render as the page, and every full page load then gets the skipped regions empty ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Leave `serverDelta` off in an app that uses postrender.
 
 ```bash
 curl -s -o /dev/null -D - 'http://localhost:4173/blog' | grep -i x-ogygia-postrender
@@ -59,7 +59,7 @@ During the render, postrender notes any read of something that belongs to the vi
 - **A `fetch`** to your own origin or a subdomain from a request that carries a cookie or `authorization`, since Kit forwards them (`fetch:credentials`).
 - **A [feature flag](/docs/flags/overview)** (`flag:<name>`), so a page under an A/B test never stores one variant. The `flags()` plugin has to be listed.
 - **Writing a cookie** with `cookies.set()` or `cookies.delete()` (`a cookie write`).
-- **Load promises streamed** after the document. The dev note almost always names it `streamed load (promise in page data)`, and otherwise `streamed load promises`.
+- **Load promises streamed** after the document. The refusal is `streamed load (promise in page data)` when the promise is in the page's data or form, and `streamed load promises` otherwise.
 
 In dev, the refusal is printed once per path ([`postrender_stays_per_request`](/e/postrender_stays_per_request)), so a page that's almost shareable tells you which read keeps it per-request.
 
@@ -117,7 +117,7 @@ A stored page is keyed by its URL's decoded pathname, exactly, and nothing else.
 
 - **The trailing slash counts.** `/docs/intro` and `/docs/intro/` are two pages, as they are to Kit and to a CDN.
 - **The pathname is decoded.** `/caf%C3%A9` is stored as `/café`, and that's the string you clear it with.
-- **An encoded slash is decoded too, so `/a%2Fb` and `/a/b` share one key.** Kit doesn't decode `%2F` when it picks a route, so `/docs/a%2Fb` renders `docs/[slug]` with the slug `a/b`, and that render is stored under `/docs/a/b`, the key of a different page. From then on, `/docs/a/b` is served the wrong page, for up to a day. Any anonymous request can cause it ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Until it's fixed, reject `%2F` in a `handle` placed first in `sequence()`, as below, or opt out every route with a dynamic segment that could hold one.
+- **An encoded slash is decoded too, so `/a%2Fb` and `/a/b` share one key.** Kit doesn't decode `%2F` when it picks a route, so `/docs/a%2Fb` renders `docs/[slug]` with the slug `a/b`, and that render is stored under `/docs/a/b`, the key of a different page. From then on, `/docs/a/b` is served the wrong page, for up to a day. Any anonymous request can cause it ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Until it's fixed, reject `%2F` in a `handle` that runs before `postrender.handle()`, as below, or opt out every route with a dynamic segment that could hold one. [The CSP section](#csp) shows it in `sequence()` together with the other stopgap handle.
 - **The host doesn't count.** A server that answers for `a.example.com` and `b.example.com` stores one `/about` for both, and serves the copy the first host rendered to the second. Reading `url.host` doesn't make the render personal. Don't store pages whose content depends on the host; opt their routes out ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 1).
 - **No header varies it.** Language, device and cookies don't pick a copy. A page that would differ by `accept-language` reads that header, which keeps it per-request.
 - **The query string never reaches the store**, as above.
@@ -133,16 +133,11 @@ export const load: PageServerLoad = ({ url }) => {
 };
 ```
 
-```ts title=src/hooks.server.ts
-import { sequence } from '@sveltejs/kit/hooks';
+```ts title=src/lib/server/no-encoded-slash.ts
 import type { Handle } from '@sveltejs/kit';
-import * as ogygia from 'ogygia/server';
-import { postrender } from '@ogygia/postrender';
 
-const noEncodedSlash: Handle = ({ event, resolve }) =>
-  /%2f/i.test(event.url.pathname) ? new Response('Not found', { status: 404 }) : resolve(event);
-
-export const handle = sequence(+++noEncodedSlash+++, postrender.handle(), ogygia.handle());
+export const noEncodedSlash: Handle = ({ event, resolve }) =>
+  +++/%2f/i.test(event.url.pathname)+++ ? new Response('Not found', { status: 404 }) : resolve(event);
 ```
 
 ## Requests with cookies {#credentials}
@@ -161,7 +156,7 @@ The cost is on sites where every visitor has a cookie (an analytics or consent c
 A stored page keeps the HTML exactly as rendered and its `content-type`. Postrender adds its own headers, and these are what every hit is sent with:
 
 - `cache-control: public, s-maxage=<ttl>`, the TTL from `postrender({ ttl })`, or an edge's own `maxAge` (see [Stores and CDN edges](/docs/postrender/stores#edges)).
-- `etag`, a hash of the stored HTML, and `last-modified`, when it was stored. A request with a matching `If-None-Match` (a weak `W/"…"` tag or `*` included) or an `If-Modified-Since` at or after `last-modified` gets a `304` with no body, so a CDN's revalidation or a browser's reload costs no body bytes.
+- `etag`, a hash of the stored HTML, and `last-modified`, when it was stored. A request with a matching `If-None-Match` (a weak `W/"…"` tag or `*` included), or, when it sends no `If-None-Match`, an `If-Modified-Since` at or after `last-modified`, gets a `304` with no body, so a CDN's revalidation or a browser's reload costs no body bytes.
 - each edge's own headers, such as cache tags ([Stores and CDN edges](/docs/postrender/stores#edges)).
 - `x-ogygia-postrender` with `stored`, `hit` or `join` ([Read the header](/docs/postrender/debug#header)).
 
@@ -174,23 +169,32 @@ A server island inside a stored page is signed for a long time, so keep `OGYGIA_
 This matters most for Kit's own `content-security-policy`. With `kit.csp` configured, a stored page goes out with **no CSP header at all**, on the response that stored it and on every hit. A nonce makes it worse: one request's nonce is baked into the HTML everyone is served. You don't have to have picked nonces for this. Kit's default `mode: 'auto'` uses a nonce on every server-rendered page that carries Kit's inline scripts, which is every `csr = true` page. This is an open bug ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 6). Until it's fixed:
 
 - **If `kit.csp` restricts scripts** (`script-src`, or a `default-src` that covers scripts), it does so on every page, so every stored page loses that policy. Set `postrender({ default: false })` and opt in only the pages you accept serving with no script policy, whatever the `mode`. A nonce is frozen, and hashes are dropped with the rest of the header. A CSP you set on one page with `setHeaders`, and `content-security-policy-report-only`, are dropped the same way.
-- **For the directives that don't depend on the page** (`frame-ancestors`, `object-src`, `base-uri`, and the like), set the header from a `handle` placed first in `sequence()`, before `postrender.handle()`. It wraps every response, stored hits included. Set it only when the response has none, as below: that fills the gap on stored pages and leaves Kit's own policy alone on the pages that aren't stored.
+- **For the directives that don't depend on the page** (`frame-ancestors`, `object-src`, `base-uri`, and the like), set the header from a `handle` that runs before `postrender.handle()`. It wraps every response, stored hits and `304`s included. Set it only when the response has none: that fills the gap on stored pages and leaves Kit's own policy alone on the pages that aren't stored. Set it on a copy of the response, as below. Some responses can't be changed, such as a `Response.redirect()` from an endpoint, and setting a header on one throws, which turns the request into a `500`.
+
+```ts title=src/lib/server/security-headers.ts
+import type { Handle } from '@sveltejs/kit';
+
+const POLICY = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'";
+
+export const securityHeaders: Handle = async ({ event, resolve }) => {
+  const response = await resolve(event);
+  if (response.headers.has('content-security-policy')) return response;
+  const headers = +++new Headers(response.headers)+++;
+  headers.set('content-security-policy', POLICY);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+};
+```
+
+With the `%2F` guard from [One copy per path](#key), both stopgaps go before `postrender.handle()`:
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';
-import type { Handle } from '@sveltejs/kit';
 import * as ogygia from 'ogygia/server';
 import { postrender } from '@ogygia/postrender';
+import { noEncodedSlash } from '$lib/server/no-encoded-slash';
+import { securityHeaders } from '$lib/server/security-headers';
 
-const securityHeaders: Handle = async ({ event, resolve }) => {
-  const response = await resolve(event);
-  if (+++!response.headers.has('content-security-policy')+++) {
-    response.headers.set('content-security-policy', "frame-ancestors 'none'; object-src 'none'; base-uri 'self'");
-  }
-  return response;
-};
-
-export const handle = sequence(+++securityHeaders+++, postrender.handle(), ogygia.handle());
+export const handle = sequence(+++noEncodedSlash, securityHeaders+++, postrender.handle(), ogygia.handle());
 ```
 
 ## What postrender can't see {#blind-spots}

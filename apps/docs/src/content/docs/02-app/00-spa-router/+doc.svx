@@ -202,6 +202,8 @@ On a navigation, the browser sends the fingerprint of each hydrated island in an
 
 It's off by default. When it's off, the header is never sent and the server always renders the whole page.
 
+Don't turn it on in an app that uses [postrender](/docs/postrender/what-gets-stored#requests) yet: the partial render is stored as the page, and full page loads then get the skipped islands empty ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)).
+
 ## Tell a prefetch from a visit {#nav-purpose}
 
 Not every page fetch is a visit. A **prefetch** happens before the visitor decided to go anywhere, and **Back** or **Forward** fetches a page they've already seen. A server that does something when it renders a page, like counting a view, writing "last seen" or showing a one-time banner, shouldn't do it for those.

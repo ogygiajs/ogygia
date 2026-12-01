@@ -25,14 +25,16 @@ Opt out every `csr = true` route too, for now: a stored `csr = true` page breaks
 
 An opted-out route gets no `cache-control` from postrender at all, not even `private, no-store` ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). If a CDN sits in front, set it yourself on every personal page, as the example does, or a CDN that caches responses with no `cache-control` may keep it.
 
+The example reads the visitor from `locals.user`, which your auth `handle` sets from the session (declare it on `App.Locals`), and passes on only what the page shows. Never put the session cookie itself into page data: it ends up in the HTML.
+
 ```ts title=src/routes/account/+page.server.ts
 import type { PageServerLoad } from './$types';
 
 export const config = { +++postrender: false+++ };
 
-export const load: PageServerLoad = ({ cookies, setHeaders }) => {
+export const load: PageServerLoad = ({ locals, setHeaders }) => {
   setHeaders({ 'cache-control': +++'private, no-store'+++ });
-  return { user: cookies.get('session') ?? null };
+  return { name: locals.user?.name ?? null };
 };
 ```
 
