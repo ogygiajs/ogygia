@@ -21,9 +21,6 @@ export type SearchClientOptions = {
 	limit?: number;
 };
 
-/** How a search whose worker crashed, or whose index did not load, starts again: at once on the
- *  next term after the first failure, then after 1 s, 5 s and 30 s (the last repeats) while it keeps
- *  failing, each wait cut by up to a fifth. It never stops trying while the page is open. */
 const SEARCH_RECONNECT: Policy = policy({
 	attempts: 1,
 	backoff: [0, 1000, 5000, 30_000],
@@ -31,15 +28,12 @@ const SEARCH_RECONNECT: Policy = policy({
 	deadline: Infinity
 });
 
-/** A worker and what holds it: closing `life` lets go of its handlers and ends it. */
 type Link = { worker: Worker; life: Scope };
 
 const lifecycle = machine<{
-	/** No worker: the next term starts one. `attempt` is the loads that failed in a row. */
 	idle: { attempt: number };
 	loading: { attempt: number; link: Link };
 	ready: { link: Link };
-	/** Its worker crashed or its index did not load: a term is refused until the wait is up. */
 	failed: { error: Error; attempt: number };
 	destroyed: {};
 }>()({

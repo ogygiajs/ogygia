@@ -88,12 +88,6 @@ export function strip_prose(src: string): string {
 		.trim();
 }
 
-/**
- * The collected heading a source line starts, if any: the line is an ATX heading outside a code
- * fence, of the depth the next collected heading has. Its text (or explicit `{#id}`) picks the first
- * collected heading from `from` that it names, so a heading the collector found and the lines do not
- * show (one in a blockquote) is passed over; failing a name, it pairs by position.
- */
 function pair_heading(line: string, headings: Heading[], from: number): number {
 	const m = HEADING_LINE_RE.exec(line);
 	if (!m) return -1;

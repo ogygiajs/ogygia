@@ -114,9 +114,6 @@ const DEFAULT_THEMES: MarkdownThemePair = {
 	dark: 'github-dark'
 };
 
-/** The default themes' token colors that fall under 4.5:1 on the built-in code surfaces, each
- *  moved to the nearest shade of its hue that reaches it on every built-in theme. Keyed by theme
- *  name, so another theme is left as it is. */
 const STOCK_SURFACE_COLORS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 	'github-light': {
 		'#6a737d': '#636c75',
