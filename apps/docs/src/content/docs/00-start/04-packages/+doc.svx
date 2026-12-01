@@ -31,7 +31,7 @@ Each of these adds something your pages can do. Each has its own section in thes
 | Package                                           | Plugin, from `<package>/vite`    | What it is for                                                                                      |
 | ------------------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------- |
 | [`@ogygia/content`](/docs/content/overview)       | `content({ markdown, presets })` | Typed collections from markdown, JSON or a CMS; blocks; docs sites with nav and search.             |
-| [`@ogygia/image`](/docs/content/images)           | `image({ presets, … })`          | Responsive images made on request: AVIF and WebP, a `srcset`, a blur placeholder, share cards.      |
+| [`@ogygia/image`](/docs/content/images/overview)  | `image({ presets, … })`          | Responsive images made on request: AVIF and WebP, a `srcset`, a blur placeholder, share cards.      |
 | [`@ogygia/router`](/docs/router/overview)         | `router()`                       | The server router: pages, layouts, loads, actions and endpoints as one typed table.                 |
 | [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })`   | Pages stored whole on their first request and served as bytes. Needs `dataShake()` listed too.      |
 | [`@ogygia/flags`](/docs/flags/overview)           | `flags()`                        | Kill switches, rollouts and A/B tests, decided on the server.                                       |

@@ -129,7 +129,7 @@ The docs have one section per package. The switcher at the top of the sidebar mo
 **Other packages**, each installed on its own (see [Packages](/docs/start/packages)):
 
 - [Content](/docs/content/overview): typed collections from markdown, JSON or a CMS, [blocks](/docs/content/blocks) for page-builder trees, and [docs sites](/docs/content/sites/site) with nav and search. These docs are built with it.
-- [Images](/docs/content/images): responsive images, blur placeholders and share cards, with `@ogygia/image`.
+- [Images](/docs/content/images/overview): responsive images, blur placeholders and share cards, with `@ogygia/image`.
 - [Server router](/docs/router/overview): routes, layouts and endpoints as one typed table of values.
 - [Postrender](/docs/postrender/overview): pages stored whole on their first request and served as bytes.
 - [Flags](/docs/flags/overview): kill switches, rollouts and A/B tests, decided on the server.

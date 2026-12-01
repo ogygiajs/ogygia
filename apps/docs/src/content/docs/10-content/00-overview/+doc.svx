@@ -130,12 +130,21 @@ Everything here is static HTML, except this button: <Like />
 | [Search](/docs/content/sites/search)                                | Full-text search on the server or in a worker, with a no-JavaScript fallback.                                                                             |
 | [Emissions](/docs/content/sites/emit)                               | `sitemap.xml`, `llms.txt`, RSS and raw markdown per page.                                                                                                 |
 | [Checks](/docs/content/sites/checks)                                | A broken link in the prose fails the build, not the reader.                                                                                               |
-| [Images](/docs/content/images)                                      | `@ogygia/image`, a separate package: responsive images for components, markdown images and frontmatter covers, and share cards.                           |
+| [Images](/docs/content/images/overview)                             | `@ogygia/image`, a separate package: responsive images made on request, with presets, crops and a blur placeholder.                                       |
+| [Show an image](/docs/content/images/img)                           | `import.meta.og.image()`, `<Img>` and its props, layouts, `priority`, `morph`, `getImage()`.                                                              |
+| [Image twins](/docs/content/images/twins)                           | A dark file, art-directed crops for small screens, and a still frame for visitors who ask for less motion.                                                |
+| [Images in markdown](/docs/content/images/markdown)                 | `![alt](./photo.jpg)` in a post, frontmatter covers checked by `isImage`, and images a JSON collection names.                                             |
+| [Remote images](/docs/content/images/remote)                        | Images on another host fetched at build, and `remoteImage()` for a URL a CMS gives you at request time.                                                   |
+| [Share cards](/docs/content/images/cards)                           | A Svelte component drawn as a PNG for `og:image`, and absolute image URLs for feeds.                                                                      |
+| [Image files](/docs/content/images/files)                           | The image endpoint, signed URLs, the build's static files, `warm` and cache headers.                                                                      |
+| [Deploy images](/docs/content/images/hosting)                       | `sharp()`, `cloudflare()` and `vercel()`, and what each can make.                                                                                         |
+| [Image options](/docs/content/images/options)                       | Every plugin, preset and source option, formats, limits and message codes.                                                                                |
+| [Move from Astro's images](/docs/content/images/astro)              | `astro:assets` mapped to `@ogygia/image`.                                                                                                                 |
 | [Entry points and options](/docs/content/api/config)                | Every import path, every plugin and markdown option with its default, presets and the build caches.                                                       |
 
 ## Use it with other packages {#with-others}
 
 - **[@ogygia/postrender](/docs/postrender/overview).** A page built from a collection is usually the same for every visitor, so postrender can store it on its first request. A CMS webhook calls `postrender.invalidate(path)` when an entry changes.
 - **[@ogygia/router](/docs/router/overview).** When paths come from a collection rather than from files, a route table can map them, and a page's `entries` lists the ids to prerender: `'/blog/[slug]': page(Post, { load, entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })) })`.
-- **[@ogygia/image](/docs/content/images).** With its plugin listed, a local image in markdown becomes a responsive `<Img>`, and a frontmatter path to an image becomes an image you can render.
+- **[@ogygia/image](/docs/content/images/markdown).** With its plugin listed, a local image in markdown becomes a responsive `<Img>`, and a frontmatter path to an image becomes an image you can render.
 - **[@ogygia/devtools](/docs/devtools/overview).** The profiler shows how long the markdown and the shell take in a server render.

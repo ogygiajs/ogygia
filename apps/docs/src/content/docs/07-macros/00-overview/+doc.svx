@@ -39,9 +39,9 @@ The others come with a package, and work when its plugin is listed beside `ogygi
 | [`code(source, lang, meta?)`](/docs/content/macros/code)          | `@ogygia/content` | A highlighted snippet, baked to a static region. |
 | [`md(text)`](/docs/content/macros/md)                             | `@ogygia/content` | A markdown string, rendered to a static region.  |
 | [`regions(glob)`](/docs/content/macros/regions)                   | `@ogygia/content` | A block registry built from a folder.            |
-| [`image(path, options?)`](/docs/content/images)                   | `@ogygia/image`   | An image descriptor for `<Img>`, made at build.  |
-| [`image.glob(pattern, options?)`](/docs/content/images)           | `@ogygia/image`   | Descriptors for every image a glob matches.      |
-| [`image.card(component, options)`](/docs/content/images)          | `@ogygia/image`   | A social card rendered from a component.         |
+| [`image(path, options?)`](/docs/content/images/img#macro)         | `@ogygia/image`   | An image descriptor for `<Img>`, made at build.  |
+| [`image.glob(pattern, options?)`](/docs/content/images/img#glob)  | `@ogygia/image`   | Descriptors for every image a glob matches.      |
+| [`image.card(component, options)`](/docs/content/images/cards)    | `@ogygia/image`   | A social card rendered from a component.         |
 
 A region isn't a macro: you mark it on its import (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
 

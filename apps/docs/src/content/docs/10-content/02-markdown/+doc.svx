@@ -316,7 +316,7 @@ Every option is listed under [`markdown` options](/docs/content/api/config#markd
 
 A `.md` file with nothing dynamic in it (no script, no component, no tabs, no Svelte expression) can compile to plain HTML data instead of a component: set `markdown.region: true`. Its body then arrives already rendered, so awaiting it costs nothing. A file that isn't static, every `.svx` file, and every file while `markdown.overrides` is on keep the component path.
 
-Images in markdown are handled by `@ogygia/image` when its plugin is listed: see [Markdown images](/docs/content/images#markdown-images).
+Images in markdown are handled by `@ogygia/image` when its plugin is listed: see [Images in markdown and collections](/docs/content/images/markdown).
 
 ```ts title=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
