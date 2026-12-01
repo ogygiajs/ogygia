@@ -1336,7 +1336,9 @@ class OgygiaRegion extends HTMLElement {
 			// now (the region put back) is a new visit, which loads, fails or wakes on its own.
 			const download = failed_download(err);
 			const next =
-				download !== null && (browser_offline() || (await import_dropped(download)))
+				download !== null &&
+				!(HAS & F_WIRE_CLASSES && wire_classes.given_up_failure(download)) &&
+				(browser_offline() || (await import_dropped(download)))
 					? next_try(true, tries + 1, region_fetch)
 					: GIVE_UP;
 			if (this.#wake.epoch !== mine) return;

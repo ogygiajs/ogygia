@@ -75,12 +75,15 @@ stateDiagram-v2
   A class in a page value (the page seed, a provided context) is the page's, not the region's
   (#2289): every region reads the page values, so none fails for one. After its load slot, the
   wake (and a live region's first tick) waits for the page to settle those classes
-  (`wire-classes.ts` `page_values_ready`). The page tries each on `region_fetch`'s rule (its own
-  tries, on the page visit's scope, so a region that leaves does not stop them; offline, it waits
-  for `online`), then gives it up (`give_up_class`, said once) and the values read as missing. A
-  dropped class is given up for that page only; one whose download got an answer, for the tab. A
-  navigation or `invalidateAll` settles the next seed's classes the same way before reading it
-  (`page_classes_for`), and page facts do before they seed the page.
+  (`wire-classes.ts` `page_values_ready`). The page tries each class on `region_fetch`'s rule,
+  once per page for all its regions (each class has its tries, on the page visit's scope, so a
+  region that leaves does not stop them; offline, it waits for `online`), then gives it up
+  (`give_up_class`) and the values read as missing; each page that reads it says it once. A dropped
+  class (or one whose loader cannot tell) is given up for that page only; one whose download got an
+  answer, for the tab. A region whose own props hold a page class loads it only through the page,
+  so once the page gave it up, the region fails at once (`given_up_failure`), with no tries of its
+  own. A navigation or `invalidateAll` settles the next seed's classes the same way before reading
+  it (`page_classes_for`), and page facts settle the page's own seed classes before they seed it.
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is.
 

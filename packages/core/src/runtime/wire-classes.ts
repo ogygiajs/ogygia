@@ -72,15 +72,15 @@ function seed_classes_of(visit: PageVisit, doc: Document): Set<string> {
 	if (!want) page_seeds.set(visit, (want = scan_seeds(doc)));
 	return want;
 }
-const owed = new WeakMap<PageVisit, Map<string, ClassFailure>>();
+const owed = new WeakMap<PageVisit | Document, Map<string, ClassFailure>>();
 const said = new WeakMap<PageVisit, Set<string>>();
 
-function owe(visit: PageVisit, want: Set<string>): void {
+function owe(visit: PageVisit, want: Iterable<string>, to: PageVisit | Document = visit): void {
 	for (const path of want) {
 		const how = class_give_up(path, visit.scope);
 		if (how === null || said.get(visit)?.has(path)) continue;
-		let page = owed.get(visit);
-		if (!page) owed.set(visit, (page = new Map()));
+		let page = owed.get(to);
+		if (!page) owed.set(to, (page = new Map()));
 		page.set(path, how);
 	}
 }
@@ -92,7 +92,12 @@ function owe(visit: PageVisit, want: Set<string>): void {
  * give-up is said by every page that reads the class, as a dropped one is by its own.
  */
 export function page_applied(visit: PageVisit, doc?: Document): void {
-	if (doc) page_seeds.set(visit, classes_in_seeds(doc));
+	if (doc) {
+		page_seeds.set(visit, classes_in_seeds(doc));
+		const refreshed = owed.get(doc);
+		owed.delete(doc);
+		if (refreshed) owe(visit, refreshed.keys());
+	}
 	const page = owed.get(visit);
 	owed.delete(visit);
 	if (!page || visit.scope.closed) return;
@@ -208,18 +213,35 @@ export function page_values_ready(region: Element): Promise<unknown> | null {
  * settled as {@link page_values_ready} settles them, for `visit` (the page `doc` brings, or the
  * page a soft refresh refreshes), before the router reads them. A navigation's page takes them as
  * its seeds' classes; a soft refresh's, once it applies. A class given up is owed to `visit`, said
- * by {@link page_applied} once the page or the refresh applies. `null` when they hold none.
+ * by {@link page_applied} once the page or the refresh applies: a soft refresh keeps its own until
+ * it applies, so one that is refused says nothing. Given the live document (page facts), the
+ * page's own seed classes. `null` when they hold none.
  */
 export function page_classes_for(doc: Document, visit: PageVisit): Promise<unknown> | null {
 	if (!paths.length) return null;
-	const want = classes_in_seeds(doc);
-	if (runtime_session.visit !== visit) page_seeds.set(visit, want);
+	const live = typeof document !== 'undefined' && doc === document;
+	const want = live ? seed_classes_of(visit, doc) : classes_in_seeds(doc);
+	const refresh = !live && runtime_session.visit === visit;
+	if (!live && !refresh) page_seeds.set(visit, want);
 	return (
 		settled(visit, want)?.then((all) => {
-			owe(visit, want);
+			owe(visit, want, refresh ? doc : visit);
 			return all;
 		}) ?? null
 	);
+}
+
+/** Whether `failure` is the failed load of a class module the page on screen gave up (or the tab
+ *  did): a region whose own props hold that class fails at once, with no tries of its own, as the
+ *  page's tries were its. */
+export function given_up_failure(failure: unknown): boolean {
+	for (const path of paths)
+		if (
+			class_download_failure(path) === failure &&
+			class_given_up(path, runtime_session.visit.scope)
+		)
+			return true;
+	return false;
 }
 
 /** The loads this island's own props need, or `null` when none (the common case: an app without
