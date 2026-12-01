@@ -33,7 +33,7 @@ It knows every address of the site, so it understands old addresses and, on a [s
 
 A collection whose entries have no `meta.links` (JSON, a CMS, [blocks](/docs/content/blocks)) can't be link-checked. In dev the check says so once per collection, with [`content_links_no_data`](/e/content_links_no_data), and lets those pages pass. Any source can opt in by filling `meta.links` with `{ href, text, line? }` items.
 
-### Options {#link-options}
+### Tune the link check {#link-options}
 
 | Option       | Default  | What it does                                                                                 |
 | ------------ | -------- | -------------------------------------------------------------------------------------------- |
@@ -84,7 +84,7 @@ A check is an object with a `name` and one or both of two functions, each return
 - **`page(slug, cx)`** checks one page. It runs in `load` for each page, and `docs.check()` runs it over every page when the check has no `site`.
 - **`site(cx)`** checks the whole site at once, for `docs.check()` only. Use it for rules about the whole (no two pages with one title, say).
 
-`cx` holds `outline` (to [look up addresses](/docs/content/sites/outline#outline-api)), `base` and `ctx`, the read context to pass on. Here a house rule requires every page to have a summary:
+`cx` holds `outline` (to [look up addresses](/docs/content/sites/outline#outline-api)), `base` and `ctx`, the read context to pass on. On a site with dimensions, `outline.tree` takes the coordinate before the context, so read the tree the way [Read the outline yourself](/docs/content/sites/outline#outline-api) shows ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)). Here a house rule requires every page to have a summary:
 
 ```ts title=src/lib/checks.ts
 import type { Check, Finding } from '@ogygia/content';
@@ -120,7 +120,7 @@ const guides = content({ loader: import.meta.og.loader.folder('../content/docs')
 export const docs = site({ outline: guides, checks: [links(), requireSummary()] });
 ```
 
-## Checks and outline errors {#structural}
+## Tell a check from an outline error {#structural}
 
 Checks are rules you choose: you turn them on, set their severity, and can allow a dead link for a while during a migration. Some problems aren't a matter of choice, because a site that has them isn't well formed: a page placed nowhere, two pages at one address, a `pick()` that matches nothing. Those are [outline errors](/docs/content/sites/outline#errors). They're always on, and they fail every read of the site, not one page.
 

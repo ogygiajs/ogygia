@@ -26,9 +26,9 @@ export const docs = site({ outline: guides, checks: [links()] });
 
 ## Start from the scaffold {#from-zero}
 
-`npx ogygia site init` writes a working docs site into your app as ordinary files: a collection and its `site()`, two starter pages, the page route, a layout with the shell, and the search, sitemap, `llms.txt` and raw markdown routes. [CLI commands](/docs/cli/commands#site-init) lists every file and flag.
+`npx ogygia site init` writes a working docs site into your app as ordinary files: a collection and its `site()`, two starter pages, the page route, a layout with the shell, a `+layout.ts` (`csr = false`, `prerender = true`), a home page, an error page, the search, sitemap, `llms.txt` and raw markdown routes, and a search page that works without JavaScript. [CLI commands](/docs/cli/commands#site-init) lists every file and flag.
 
-The scaffold takes the short path. It keeps the site in `src/lib/docs.ts`, an ordinary module, and its page and layout import it directly, so every body renders in the page's own server pass with no remote functions. That works on `csr = false` routes, but the build warns with [`content_collection_not_server_only`](/e/content_collection_not_server_only), because nothing stops a client module from importing the corpus. The rest of this page builds the other shape, where the site lives in a server module and pages read it through [remotes](/docs/content/sites/remotes). Move the scaffold to it when the warning matters to you.
+The scaffold takes the short path. Its collection is a `markdown` loader placed in one `Docs` group, rather than the bare `folder` collection below. It keeps the site in `src/lib/docs.ts`, an ordinary module, and its page and layout import it directly, so every body renders in the page's own server pass with no remote functions. That works on `csr = false` routes, but the build warns with [`content_collection_not_server_only`](/e/content_collection_not_server_only), because nothing stops a client module from importing the corpus. The rest of this page builds the other shape, where the site lives in a server module and pages read it through [remotes](/docs/content/sites/remotes). Move the scaffold to it when the warning matters to you.
 
 ```bash
 npx ogygia site init --layout src/routes/docs/+layout.svelte
@@ -159,7 +159,7 @@ The site you get back (name it after what it is, `docs` or `blog`) is a set of f
 | `docs.meta({ base?, slug? })`    | `{ nav, switcher, data }` in one call: everything `DocsShell` needs.                                                                      |
 | `docs.switcher(slug, { base? })` | The version and language picker for a [site with dimensions](/docs/content/sites/dimensions); `null` otherwise.                           |
 | `docs.search(q, options?)`       | Ranked hits; see [Search](/docs/content/sites/search).                                                                                    |
-| `docs.entries()`                 | `[{ slug }]` for every page and every old address, in reading order.                                                                      |
+| `docs.entries()`                 | `[{ slug }]` for every page in reading order, then every old address.                                                                     |
 | `docs.load`                      | The route guard from [Mount it on a route](#mount).                                                                                       |
 | `docs.check({ base? })`          | Every check's findings as data; see [Checks](/docs/content/sites/checks).                                                                 |
 | `docs.emit.*`                    | GET handlers for the sitemap, `llms.txt`, RSS, raw markdown and the search index; see [Emissions](/docs/content/sites/emit).              |
@@ -168,23 +168,23 @@ The site you get back (name it after what it is, `docs` or `blog`) is a set of f
 
 `nav`, `page`, `meta`, `switcher` and `check` also take `context`; see [Show drafts to some visitors](#context).
 
-### The page view {#page-view}
+### Read one page's view {#page-view}
 
 `docs.page(slug)` returns a `PageView`. `<Doc>` renders all of it, and you can read any part to build your own layout:
 
-| Field        | What it holds                                                                                                                             |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `slug`       | The page's address within the site, such as `regions/held`.                                                                               |
-| `href`       | The address with `base` in front.                                                                                                         |
-| `entry`      | The collection's entry: `data`, `meta`, `body`, `rel`, `backlinks`. Render the body with `<Region of={view.entry.body} />`.               |
-| `section`    | The label of the top-level group the page sits in; empty for a page at the top level.                                                     |
-| `crumbs`     | The group labels from the top of the tree down to the page.                                                                               |
-| `headings`   | The page's `h2` to `h4` headings, `{ depth, id, text }`, for an on-this-page list.                                                        |
-| `trail`      | `prev` and `next` (reading order), `related` (from the page's `related` field) and `suggested` (the "keep reading" set `prevNext` picks). |
-| `coordinate` | On a site with dimensions: the version and language this address names.                                                                   |
-| `fallback`   | On a site with dimensions: `{ axis, from, to }` when the page is shown from the default language, else `null`.                            |
+| Field        | What it holds                                                                                                                                                                                                                                |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`       | The page's address within the site, such as `regions/held`.                                                                                                                                                                                  |
+| `href`       | The address with `base` in front.                                                                                                                                                                                                            |
+| `entry`      | The collection's entry: `id`, `data`, `meta`, `body`, `rel`, `backlinks` (and `source` when you call `docs.page()` yourself; the remote drops it). Render the body with `<Region of={view.entry.body} />`, importing `Region` from `ogygia`. |
+| `section`    | The label of the top-level group the page sits in; empty for a page at the top level.                                                                                                                                                        |
+| `crumbs`     | The groups from the top of the tree down to the page, as `{ label }` objects.                                                                                                                                                                |
+| `headings`   | The page's headings, `{ depth, id, text }`, for an on-this-page list: `h2` to `h4` by default.                                                                                                                                               |
+| `trail`      | `prev` and `next` (reading order), `related` (from the page's `related` field) and `suggested` (the "keep reading" set `prevNext` picks).                                                                                                    |
+| `coordinate` | On a site with dimensions: the version and language this address names.                                                                                                                                                                      |
+| `fallback`   | On a site with dimensions: `{ axis, from, to }` when the page is shown from the default language, else `null`.                                                                                                                               |
 
-### The sidebar tree {#nav-tree}
+### Draw your own sidebar from the tree {#nav-tree}
 
 `docs.nav()` returns a `NavTree`: a list of items, each one of three kinds told apart by `kind`. Groups hold more items, so the tree nests as deep as your folders. A custom [`sidebar` snippet](/docs/content/sites/shell#regions) gets this same tree.
 
@@ -196,7 +196,7 @@ The site you get back (name it after what it is, `docs` or `blog`) is a set of f
 
 ## Show drafts to some visitors {#context}
 
-The `context` option reads each request and returns a plain object, the **read context**. It's passed to every collection's `filter` as the second argument, so one site can show drafts in a preview and hide them from everyone else. The empty context `{}` is the public view, which is also what prerendering reads.
+The `context` option reads each request and returns a plain object, the **read context**. It's passed to every collection's `filter` as the second argument, so one site can show drafts in a preview and hide them from everyone else. The empty context `{}` is the public view. The remotes read it, and so does a prerender when your `context` returns `{}` for a plain request. Return `{}`, not `{ preview: false }`, for the public case, or the site keeps a second copy of the public tree.
 
 Keep the context small and made of a few known values, like `{ preview: true }` or `{ plan: 'pro' }`. The site builds its tree once per distinct context and keeps it, so a context that holds a user id would build and keep one tree per visitor.
 
@@ -213,7 +213,7 @@ export const guides = content({
 
 export const docs = site({
   outline: guides,
-  context: ({ url }) => ({ preview: url.searchParams.has('preview') })
+  context: ({ url }) => (url.searchParams.has('preview') ? { preview: true } : {})
 });
 ```
 
@@ -230,7 +230,7 @@ export const { meta } = remotes(docs, { base: '/docs' });
 
 export const page = query(v.string(), async (slug) => {
   const { url } = getRequestEvent();
-  const context = { preview: url.searchParams.has('preview') };
+  const context = url.searchParams.has('preview') ? { preview: true } : {};
   const view = await docs.page(slug, { base: '/docs', context });
   if (!view) return null;
   const { source: _source, body, ...entry } = view.entry;
@@ -257,7 +257,7 @@ export const page = query(v.string(), async (slug) => {
 | `search`     | Orama                      | `{ engine }` replaces the search engine for `docs.search`. See [Use another engine](/docs/content/sites/search#engine).                                                                                                                 |
 | `redirects`  | reads `data.redirect_from` | `(entry) => …` returns a page's old addresses (a string, a list or nothing) from somewhere else. Only used when `outline` is a collection or a list; see [redirects](/docs/content/sites/outline#redirects).                            |
 
-## The rest of the site layer {#map}
+## See where to go next {#map}
 
 - **[Outline](/docs/content/sites/outline)**: the sidebar's order and groups, by convention or by hand, redirects and prev/next.
 - **[Versions and languages](/docs/content/sites/dimensions)**: one site across several versions or languages, with a switcher.

@@ -9,11 +9,7 @@ related:
 
 A docs site's search has to find the paragraph you half remember and take you to it. The site layer indexes each page's prose split at its headings, so every section is its own document and a hit links straight to the heading it matched.
 
-Where the query runs is up to you. The usual choice for a prerendered site is to ship the index as a static `search.json` and search it on the visitor's device, in a web worker: it costs nothing to serve, no server sees what anyone types, and a query needs no network. Query on the server instead when the corpus is private, too big to ship, or changes per request. Both use the same documents and the same ranking. This site works the first way: press ⌘K.
-
-## Ship the index to the browser {#static}
-
-`docs.emit.search()` is a GET handler that answers with the index. Mount it at `search.json` under the site's mount prefix, and prerender it:
+Where the query runs is up to you. The usual choice for a prerendered site is to ship the index as a static `search.json` and search it on the visitor's device, in a web worker: it costs nothing to serve, no server sees what anyone types, and a query needs no network. Query on the server instead when the corpus is private, too big to ship, or changes per request. Both use the same documents and the same ranking. This site works the first way: press ⌘K. With `DocsShell`, one route is all it takes:
 
 ```ts title=src/routes/docs/search.json/+server.ts
 import { docs } from '$lib/docs.server';
@@ -21,6 +17,10 @@ import { docs } from '$lib/docs.server';
 export const prerender = true;
 export const GET = docs.emit.search();
 ```
+
+## Ship the index to the browser {#static}
+
+`docs.emit.search()` is a GET handler that answers with the index. Mount it at `search.json` under the site's mount prefix and prerender it, as in the route above.
 
 That's all `DocsShell` needs: its search box loads `{base}/search.json` the first time someone shows intent to search. The engine is [Orama](https://orama.com), which comes with `@ogygia/content`, so there's nothing else to install.
 
@@ -31,15 +31,15 @@ That's all `DocsShell` needs: its search box loads `{base}/search.json` the firs
 - **The trigger** is rendered on the server: a real link to the search page, labeled with `placeholder`, with a ⌘K hint. ⌘K or Ctrl+K opens the palette (and closes it again), and so does `/` unless you're typing in a field or an editor.
 - **The palette** loads on the first sign of intent: the pointer over the trigger, focus on it, a click or a key. It's a dialog with a search field and a result list, and it starts a worker that fetches the index and builds it off the main thread. Typing searches once you pause. When the palette's code can't load, a click follows the link to the search page instead.
 
-| Prop          | Default              | What it does                                                                                                     |
-| ------------- | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `base`        | the shell's `base`   | The mount prefix: hits link under it, and the index is fetched from `{base}/search.json`.                        |
-| `endpoint`    | `{base}/search.json` | Where the index is, if you mounted `emit.search()` somewhere else.                                               |
-| `action`      | `{base}/search`      | The trigger's link, the [page that works without JavaScript](#no-js).                                            |
-| `placeholder` | `'Search'`           | The trigger's label and the field's placeholder.                                                                 |
-| `limit`       | `10`                 | The most hits shown.                                                                                             |
-| `query`       | none                 | A function `(q) => Promise<SearchHit[]>` that answers instead of the worker. See [Query on the server](#server). |
-| `mode`        | `'dialog'`           | `'inline'` drops the trigger and the keys and shows the field and list in place, as the phone sheet does.        |
+| Prop          | Default              | What it does                                                                                                                                                   |
+| ------------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `base`        | the shell's `base`   | The mount prefix: hits link under it, and the index is fetched from `{base}/search.json`.                                                                      |
+| `endpoint`    | `{base}/search.json` | Where the index is, if you mounted `emit.search()` somewhere else.                                                                                             |
+| `action`      | `{base}/search`      | The trigger's link, the [page that works without JavaScript](#no-js).                                                                                          |
+| `placeholder` | `'Search'`           | The trigger's label and the field's placeholder.                                                                                                               |
+| `limit`       | `10`                 | The most hits shown. Ignored with `query`: the server decides how many (10 for the `search` remote) ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). |
+| `query`       | none                 | A function `(q) => Promise<SearchHit[]>` that answers instead of the worker. See [Query on the server](#server).                                               |
+| `mode`        | `'dialog'`           | `'inline'` drops the trigger and the keys and shows the field and list in place, as the phone sheet does.                                                      |
 
 ```svelte title=src/lib/Header.svelte
 <script lang="ts">
@@ -95,7 +95,7 @@ export const { meta, page, search } = remotes(docs, { base: '/docs' });
 </DocsShell>
 ```
 
-The phone bottom bar's search still uses the worker; pass your own [`bar`](/docs/content/sites/shell#regions) to change it.
+The phone bottom bar's search still uses the worker, so it needs `search.json` too: keep the index mounted, or pass your own [`bar`](/docs/content/sites/shell#regions).
 
 ## Search without JavaScript {#no-js}
 
@@ -142,7 +142,7 @@ The server builds its index on the first query and keeps it. When the content ch
 
 ## How hits are ranked {#ranking}
 
-The default engine matches with a typo tolerance of one letter and weighs a match in the page title three times and in a heading twice as much as one in the text. It then reorders the hits: a page whose title holds the whole query moves up, and when the title holds the query, the page itself comes before its sections. So searching for a page's name finds that page before the sections that mention it.
+The default engine matches with a typo tolerance of one letter and weighs a match in the page title three times and in a heading twice as much as one in the text. It then reorders the hits. A hit moves up when its page title holds the whole query (more) or every word of it (less), and when its heading holds every word. The page's opening text gets one more lift when the title holds the query, so it usually comes before its own sections, and searching for a page's name usually finds that page first.
 
 Each hit is plain data:
 
@@ -158,7 +158,7 @@ Each hit is plain data:
 
 ## Build your own search UI {#client}
 
-`SearchClient` is the worker the palette uses, for a search UI of your own. It's browser-only, so create it in an island. `new SearchClient({ base?, endpoint?, limit? })` starts the worker and fetches the index. `client.query(q)` answers with hits (an empty term answers `[]`), `client.ready` resolves once the index is built, and `client.destroy()` stops the worker.
+`SearchClient` is the worker the palette uses, for a search UI of your own. It's browser-only, so create it in an island. `new SearchClient({ base?, endpoint?, limit? })` starts the worker and fetches the index. `client.query(q)` answers with hits (an empty term answers `[]`), `client.ready` resolves once the index is built and rejects with the reason when it can't be, and `client.destroy()` stops the worker.
 
 Every query settles. A failed download, a crashed worker or `destroy()` rejects every query that waits and every later one, with the reason; create a new client to try again. Queries answer in the order the worker finishes them, so keep the latest term and drop an answer for an older one, as below.
 
@@ -179,7 +179,12 @@ Every query settles. A failed download, a crashed worker or `destroy()` rejects 
 
   async function run(q: string) {
     latest = q;
-    const found = (await client?.query(q)) ?? [];
+    let found: SearchHit[] = [];
+    try {
+      found = (await client?.query(q)) ?? [];
+    } catch {
+      // the index didn't load or the worker stopped: show no hits
+    }
     if (q === latest) hits = found;
   }
 </script>
@@ -192,7 +197,7 @@ Every query settles. A failed download, a crashed worker or `destroy()` rejects 
 
 ## Use another engine {#engine}
 
-`site({ search: { engine } })` replaces Orama for `docs.search`, the search remote and the search page: a hosted service, another library, a test double. An engine is two functions. `init()`, optional, loads what it needs once. `build(sections)` takes the section documents (`id`, `slug`, `anchor`, `title`, `section`, `heading`, `text`) and returns an index whose `query(q, { limit, base })` answers with hits.
+`site({ search: { engine } })` replaces Orama for `docs.search`, the search remote and the search page: a hosted service, another library, a test double. An engine is two functions. `init()`, optional, runs before each index build (once per `in` scope, and again after content changes), so make it cheap to call twice: load once and keep it. `build(sections)` takes the section documents (`id`, `slug`, `anchor`, `title`, `section`, `heading`, `text`) and returns an index whose `query(q, { limit, base })` answers with hits.
 
 The worker behind the search box always uses Orama over `search.json`. With another engine, search on the server.
 
@@ -231,7 +236,7 @@ export const docs = site({ outline: guides, search: { engine: naive } });
 ## When search fails {#errors}
 
 - **The index can't be fetched**: the worker reports [`content_search_index_fetch_failed`](/e/content_search_index_fetch_failed) with the URL and status. Mount `emit.search()` at `{base}/search.json`, or point `endpoint` at it.
-- **The palette can't load its index**: it logs [`content_search_unavailable`](/e/content_search_unavailable) and shows the reason in place of results.
+- **The palette can't load its index**: it logs [`content_search_unavailable`](/e/content_search_unavailable) and shows the reason in place of results. It doesn't try again until the page is reloaded, even after a brief network failure ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)).
 - **One query fails**: the palette logs [`content_search_query_failed`](/e/content_search_query_failed) and shows the error for that term. With a server `query` that failed once (a server that was down), the next term asks again.
 - **The worker crashes**: every later term fails the same way until the page is reloaded. The palette keeps one worker per page and doesn't start another ([#2283](https://github.com/ogygiajs/ogygia/issues/2283)).
 

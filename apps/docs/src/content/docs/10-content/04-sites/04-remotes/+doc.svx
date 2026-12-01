@@ -11,12 +11,6 @@ The [site](/docs/content/sites/site) lives in a server module, because it holds 
 
 Every site that keeps its corpus on the server needs them. The other shape, a site in an ordinary module that pages import directly, skips remotes and pays for it with a [warning](/docs/content/sites/site#from-zero) that the corpus could leak.
 
-## Create the remotes {#create}
-
-Call `remotes(site, options?)` from `@ogygia/content/server` in a `.remote.ts` file. It imports `$app/server`, which only works there, and Kit requires every export of the file to be a remote function, so export only what it returns. They need Kit's `kit.experimental.remoteFunctions`, Svelte's `compilerOptions.experimental.async` and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook).
-
-`base` is the mount prefix built into every `href` the remotes return. It defaults to `''` and doesn't read the site's own `base` ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)), so pass it here. The shell's `base` prop and `docs.search` need it too; [Mount it on a route](/docs/content/sites/site#mount) lists the three places.
-
 ```ts title=src/lib/docs.remote.ts
 import { remotes } from '@ogygia/content/server';
 import { docs } from './docs.server';
@@ -24,7 +18,13 @@ import { docs } from './docs.server';
 export const { nav, meta, page, search } = remotes(docs, { base: '/docs' });
 ```
 
-## What each remote returns {#returns}
+## Create the remotes {#create}
+
+Call `remotes(site, options?)` from `@ogygia/content/server` in a `.remote.ts` file. It imports `$app/server`, which only works there, and Kit requires every export of the file to be a remote function, so export only what it returns. They need Kit's `kit.experimental.remoteFunctions`, Svelte's `compilerOptions.experimental.async` and ogygia's [`transport` hook](/docs/start/install#add-the-transport-hook).
+
+`base` is the mount prefix built into every `href` the remotes return. It defaults to `''` and doesn't read the site's own `base` ([#2282](https://github.com/ogygiajs/ogygia/issues/2282)), so pass it here. The shell's `base` prop and `docs.search` need it too; [Mount it on a route](/docs/content/sites/site#mount) lists the three places.
+
+## Choose which remote to call {#returns}
 
 | Remote        | Calls                       | Returns                                                                                                       |
 | ------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -41,21 +41,7 @@ Use `meta` for a shell: it's one await and one stored answer that carries the tr
 
 A page's body is a [held region](/docs/regions/held-regions): a component waiting to render, which can't be sent as it is. The `page` remote awaits it on the server, which renders it to HTML and turns it into a small ticket that carries the HTML. It also drops the entry's `source`, the server-only reader of the raw file. What crosses is the page view's data and the ticket, never the corpus.
 
-`<Doc>` renders the ticket with `<Region>`. Islands the `.svx` file imported wake from it as they would anywhere, so each page ships only its own HTML and the code of its own islands, however big the corpus.
-
-```svelte title=src/routes/docs/[...slug]/+page.svelte
-<script lang="ts">
-  import { page } from '$app/state';
-  import { Doc } from '@ogygia/content';
-  import * as docs from '$lib/docs.remote';
-
-  const view = (await docs.page(page.params.slug ?? ''))!;
-</script>
-
-<Doc {view} />
-```
-
-The `!` is safe when the route exports [`docs.load`](/docs/content/sites/site#mount), which answers a 404 for an unknown address before the page renders. Import the remotes as a namespace (`* as docs`) when the file also uses `page` from `$app/state`.
+`<Doc>` renders the ticket with `<Region>`. Islands the `.svx` file imported wake from it as they would anywhere, so each page ships only its own HTML and the code of its own islands, however big the corpus. [Render a page and its shell](/docs/content/sites/site#render) shows the page component. Its `!` after the await is safe when the route exports [`docs.load`](/docs/content/sites/site#mount), which answers a 404 for an unknown address before the page renders. Import the remotes as a namespace (`* as docs`) when the file also uses `page` from `$app/state`.
 
 ## Prerender or answer per request {#modes}
 

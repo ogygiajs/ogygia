@@ -118,7 +118,7 @@ export const GET = blog.emit.rss({
 });
 ```
 
-## What they leave out {#limits}
+## Know what the emissions skip {#limits}
 
 - On a site with dimensions, the sitemap and `llms.txt` list only the default version and language.
 - Each emission is built when it's requested, from the public view. Prerender them, or they rebuild on every request.

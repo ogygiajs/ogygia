@@ -48,7 +48,7 @@ content/docs/
 - **A collection**: every entry of it not placed yet, arranged as in [Let a folder arrange itself](#convention).
 - **`pick(collection, ...patterns)`**: chosen entries of one collection, flat, in the order you list them.
 - **`{ label, items }`**: a sidebar group. `items` is a collection, a `pick()`, a function, or a list of more items.
-- **`{ label, href }`**: a plain link. Its `href` is used as written, under any mount prefix.
+- **`{ label, href }`**: a plain link. Its `href` is used as written; the mount prefix isn't added.
 - **`() => items`**: a function that returns items (or a promise of them), called each time the outline is built.
 
 You can pass the list straight to `site({ outline: [...] })`, or wrap it in `outline(list, options?)` when you want to pass [redirect options](#redirects).
@@ -103,18 +103,18 @@ Every entry lands in the tree exactly once. The outline reads your list from top
 
 ## What fails the build {#errors}
 
-When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem. The error carries no message code yet ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)); its text starts `outline could not be built`:
+When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem. The error carries no message code yet ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)); its text contains `outline could not be built`:
 
 - **`pick id '…' not found`**: a `pick()` names an id the collection doesn't have, or hides with its `filter`.
 - **`pick pattern '…' matched nothing`**: a glob matches no entry.
 - **`slug collision '…'`**: two entries end up at one address. Give one of their groups a `base`.
-- **`unplaced entries`**: a collection appears only through `pick()`, and some of its entries are in no pick. List the collection itself somewhere, or pick them.
+- **`unplaced entries`**: a collection appears only through `pick()`, and some of its entries are in no pick. List the collection itself somewhere, or pick them. The line reads `collection #0 has 2 unplaced entries: …`; collections are numbered in the order the outline first meets them, as in the other lines that name one.
 - **`redirect_from '…' shadows a live page`** or **`claimed by both`**: see [Move a page without breaking links](#redirects).
 - **`unrecognized outline node`**: an item that is none of the five kinds.
 
 During a prerender this fails the build, and in dev it fails the page you open. Moving a file is safe because of it: the tree follows the file, or the build names the `pick()` that no longer matches. The [link check](/docs/content/sites/checks) covers the links that pointed at the old address.
 
-When a [live source](/docs/content/collections#live) changes and the new content can't be arranged, the site keeps the last tree that worked and logs [`content_outline_weave_failed`](/e/content_outline_weave_failed) with the same list. It tries again at the next change.
+When a [live source](/docs/content/collections#live) or an edit in dev changes the content and the new content can't be arranged, the site keeps the last tree that worked and logs [`content_outline_weave_failed`](/e/content_outline_weave_failed) with the same list. It tries again at the next change.
 
 ## Order a blog by date {#dated}
 
@@ -200,6 +200,26 @@ export const docs = site({ outline: guides, prevNext: 'graph', trail: 'group' })
 | `slug_for(collection, id)` | The address of one collection's entry, or `undefined`. It's how `related` ids become links.                       |
 | `alias(slug)`              | The current address for an old one, or `undefined`.                                                               |
 | `aliases()`                | Every old address mapped to its current one.                                                                      |
+
+On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a `Dimensioned` outline, and its `tree` is different: `tree(base?, coordinate?, context?)` takes the coordinate second. Code written for a plain outline that calls `tree(base, ctx)` there passes the read context as the coordinate and gets the default coordinate's public tree, with no error ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)). It also has five more members:
+
+| Member                        | What it is                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `axes`                        | The axes you declared.                                                                          |
+| `coordinateOf(slug)`          | The coordinate an address names, with every axis filled in (`{ version: 'v2', locale: 'de' }`). |
+| `switcher(slug, base?, ctx?)` | The [switcher](/docs/content/sites/dimensions#switcher) data for that address.                  |
+| `fallbackOf(slug, ctx?)`      | `{ axis, from, to }` when the address is shown through fallback, else `null`.                   |
+| `canonicalAddresses(ctx?)`    | The default coordinate's addresses, the set search indexes.                                     |
+
+`isDimensioned(outline)` tells the two apart, so code that can run on either kind checks first:
+
+```ts title=src/lib/tree.ts
+import { isDimensioned, type NavTree, type Outline, type ReadContext } from '@ogygia/content';
+
+export function treeOf(outline: Outline, base: string, ctx: ReadContext): Promise<NavTree> {
+  return isDimensioned(outline) ? outline.tree(base, undefined, ctx) : outline.tree(base, ctx);
+}
+```
 
 The outline is built on its first read, once per read context, and kept. Readers at the same moment share one build. It's built again only when a collection it read has changed, which happens with a [live source](/docs/content/collections#live) or an edit in dev.
 

@@ -50,17 +50,17 @@ The search box needs the index at `{base}/search.json` and the no-JavaScript pag
 
 Every region of `DocsShell` is a snippet prop. Leave it out and the built-in one renders. Pass a snippet and yours renders in its place. Pass `null` (or a value that turns out `undefined`) and the region is gone.
 
-| Snippet   | Arguments      | The built-in                                                                                                           |
-| --------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `skip`    | none           | A "Skip to content" link to `#og-main`, the first thing a keyboard reaches.                                            |
-| `header`  | none           | The whole top header. Replacing or removing it switches the shell to the panel form below.                             |
-| `brand`   | none           | The site name, linking to `home`.                                                                                      |
-| `nav`     | none           | The row of `links`.                                                                                                    |
-| `tools`   | none           | Search, the language switcher, the theme toggle and `actions`.                                                         |
-| `side`    | none           | Nothing. Content placed at the top of the sidebar, and at the top of the phone menu sheet.                             |
-| `sidebar` | `(tree, base)` | The `Sidebar` island with the nav tree. Your snippet gets the same [tree](/docs/content/sites/site#nav-tree) and base. |
-| `bar`     | `(tree, base)` | The phone bottom bar and its sheet.                                                                                    |
-| `actions` | none           | Nothing. Extra buttons (a GitHub link, say) at the end of `tools`, and in the phone menu sheet.                        |
+| Snippet   | Arguments      | The built-in                                                                                                                                                       |
+| --------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `skip`    | none           | A "Skip to content" link to `#og-main`, the first thing a keyboard reaches.                                                                                        |
+| `header`  | none           | The whole top header. Replacing or removing it switches the shell to the panel form below.                                                                         |
+| `brand`   | none           | The site name, linking to `home`.                                                                                                                                  |
+| `nav`     | none           | The row of `links`.                                                                                                                                                |
+| `tools`   | none           | Search, the language switcher, the theme toggle and `actions`.                                                                                                     |
+| `side`    | none           | Nothing. Content placed at the top of the sidebar, and at the top of the phone menu sheet.                                                                         |
+| `sidebar` | `(tree, base)` | The `Sidebar` island with the nav tree. Your snippet gets the same [tree](/docs/content/sites/site#nav-tree) and base.                                             |
+| `bar`     | `(tree, base)` | The phone bottom bar and its sheet.                                                                                                                                |
+| `actions` | none           | Nothing. Extra buttons (a GitHub link, say) at the end of the built-in `tools`, and in the phone menu sheet. Pass your own `tools` and render them there yourself. |
 
 The regions nest: replace the whole `header`, or keep it and replace only its `brand`, `nav` or `tools`. The version switcher sits beside the brand and the language switcher in `tools`; [Let readers switch](/docs/content/sites/dimensions#switcher) explains which axes they show.
 
@@ -93,7 +93,7 @@ Snippets render on the server. `actions` and `side` also render in the phone she
 
 ## Add the blog shell {#blog-shell}
 
-`BlogShell` is a header (the blog's name, your links, the theme toggle, optional search, `actions`) over one centered column, with no sidebar. It needs no site data at all. Its props are `title` (default `'Blog'`, also the end of each `<title>`), `base`, `links`, `search` (default `false`; `true` adds the search box, which needs `{base}/search.json`), and the `brand` and `actions` snippets. Unlike `DocsShell`, the blog components carry their own layout in component styles, painted from the same `--og-*` tokens, so `theme.css` alone gives the stock look and `shell.css` isn't needed. Those styles are scoped to the component, so a rule of yours needs a selector at least as specific (`.og-blog-card.og-blog-card`, say) to win.
+`BlogShell` is a header (the blog's name, your links, the theme toggle, optional search, `actions`) over one centered column, with no sidebar. It needs no site data at all. Its props are `title` (default `'Blog'`, also the end of each `<title>`), `base`, `links`, `search` (default `false`; `true` adds the search box, which needs `{base}/search.json`), and the `brand` and `actions` snippets. Unlike `DocsShell`, the blog components carry their own layout in component styles, painted from the same `--og-*` tokens, so `theme.css` alone gives the stock look and `shell.css` isn't needed. Those styles are scoped to the component and sit outside `@layer ogygia` ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)), so a rule of yours needs a more specific selector to win (`.og-bmain .og-blog-card`, say), and the hover rules are heavier still.
 
 Inside it go two components:
 
@@ -215,35 +215,26 @@ Every component is exported from `@ogygia/content` (`DocsShell` from `@ogygia/co
 | `Link`                   |         | A link whose bare `href` resolves against the site's addresses. See [Swap how markdown elements render](#overrides).                                                                                                                                                                   |
 | `SiteSlot`               |         | What markdown elements render through when `overrides` is on. You don't use it directly.                                                                                                                                                                                               |
 
-Two helpers go with them. `getShellContext()` returns what a shell or `Frame` shares with the components inside it: `base`, `title`, and on the same-pass path `site` and `components`. `roving({ selector, orientation?, loop? })` is the arrow-key behavior of the sidebar as an attachment (`{@attach roving({ selector: 'a' })}`), for a nav of your own.
+Two helpers go with them. `getShellContext()` returns what a shell or `Frame` shares with the components inside it: `base` always; `title` under `DocsShell` and `BlogShell`; `site` and `components` under `Frame` and `DocsShell site={…}`. `Frame` sets no `title`, so `<Doc>` inside it writes the page's title with no site name after it ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). `roving({ selector, orientation?, loop? })` is the arrow-key behavior of the sidebar as an attachment (`{@attach roving({ selector: 'a' })}`), for a nav of your own.
 
 ## Style it {#styling}
 
-The components import no CSS, and `DocsShell`, `Frame` and the rest of the docs components carry no look of their own (`Doc` keeps one rule that shows its phone heading list at 900 pixels wide or less; the blog components are the exception above). Each element carries an `.og-*` class, and two stylesheets paint them:
+The components import no CSS, and `DocsShell`, `Frame` and the rest of the docs components carry no look of their own. The exceptions keep scoped rules outside any layer: `Doc` has one that shows its phone heading list at 900 pixels wide or less, `ThemeToggle` styles its own button (size, border, radius, background, the icon swap), and the blog components are described above ([#2287](https://github.com/ogygiajs/ogygia/issues/2287)). Each element carries an `.og-*` class, and two stylesheets paint them:
 
 - **`@ogygia/content/theme.css`** is the look: the `--og-*` tokens (colors, fonts, sizes, motion) and the styles of every component, `Doc`'s prose and code blocks included.
 - **`@ogygia/content/shell.css`** is `DocsShell`'s layout: the header, the sidebar column, the grid and the phone chrome. It holds no colors; it reads them from the tokens.
 
-Import them once, in the layout that mounts the shell. Every rule in both sits in `@layer ogygia`, so any rule of yours outside a layer beats it, whatever its specificity, with no `!important`. Three levels follow, from a ready theme to your own CSS, and then light and dark.
+Import them once, in the layout that mounts the shell. Every rule in both, and in the themes, sits in `@layer ogygia`, so any rule of yours outside a layer beats it, whatever its specificity, with no `!important`. The components' own scoped rules above aren't in the layer; to change those, use a more specific selector. Three levels follow, from a ready theme to your own CSS, and then light and dark.
 
 ### Pick a theme {#themes}
 
-Besides the stock `theme.css`, eight themes ship under `@ogygia/content/themes/`, each a full replacement for `theme.css` over the same markup: `alexandria` (warm paper with serif headings), `daidalos` (a compact reference manual with numbered sections), `kalliope` (a two-ink print zine), `nephele` (a floating glass header and sidebar), `pyros` (stark monochrome with one signal color), `selas` (a monospace terminal), `thalassa` (deep ocean blues) and `zephyros` (soft shadows and round shapes). Import `shell.css` first and the theme after it. The [Playground ↗](/playground) has a picker that switches between all nine.
+Besides the stock `theme.css`, eight themes ship under `@ogygia/content/themes/`, each a full replacement for `theme.css` over the same markup: `alexandria` (warm paper with serif headings), `daidalos` (a compact reference manual with numbered sections), `kalliope` (a two-ink print zine), `nephele` (a floating glass header and sidebar), `pyros` (stark monochrome with one signal color), `selas` (a monospace terminal), `thalassa` (deep ocean blues) and `zephyros` (soft shadows and round shapes). The [Playground ↗](/playground) has a picker that switches between all nine. In the [layout above](#docs-shell), import `shell.css` first and the theme after it, in place of `theme.css`:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
-  import DocsShell from '@ogygia/content/docs-shell';
   import '@ogygia/content/shell.css';
   import '@ogygia/content/themes/thalassa.css';
-  import { meta } from '$lib/docs.remote';
-
-  let { children } = $props();
-  const shell = await meta();
 </script>
-
-<DocsShell meta={shell} base="/docs" title="Example">
-  {@render children()}
-</DocsShell>
 ```
 
 ### Change the tokens {#tokens}
@@ -351,7 +342,7 @@ Both shells add a script to the `<head>` that applies the stored choice before t
 <ThemeToggle />
 ```
 
-To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`:
+To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`. The markup mirrors `Frame`'s, so `theme.css` lays it out through the `.og-header`, `.og-frame`, `.og-side` and `.og-main` classes:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -364,12 +355,10 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
   const shell = await meta();
 </script>
 
-<div class="og-shell">
-  <header class="og-header"><a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle /></header>
-  <div class="og-frame">
-    <aside class="og-side"><Sidebar nav={shell.nav} base="/docs" /></aside>
-    <main class="og-main" id="og-main">{@render children()}</main>
-  </div>
+<header class="og-header"><a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle /></header>
+<div class="og-frame">
+  <aside class="og-side"><Sidebar nav={shell.nav} base="/docs" /></aside>
+  <main class="og-main" id="og-main">{@render children()}</main>
 </div>
 ```
 
@@ -438,7 +427,7 @@ The route's `+page.server.ts` mounts `docs.load` and `docs.entries` from `$lib/d
 <Doc {view} />
 ```
 
-Without a map entry, `a` renders through `Link`. A bare `href` in prose, with no scheme and not starting with `/`, `#` or `.` (`[routing](guides/routing)`), resolves against the site's addresses and old addresses and gets the shell's `base` in front, so prose never hardcodes the mount. An address the site doesn't know is left as written.
+Without a map entry, `a` renders through `Link`. A bare `href` in prose, with no scheme and not starting with `/`, `#` or `.` (`[routing](guides/routing)`), resolves against the site's addresses and old addresses and gets the shell's `base` in front, so prose never hardcodes the mount. An address the site doesn't know is left as written. On a [site with dimensions](/docs/content/sites/dimensions#matrix), a bare address resolves in the default version and language, not the page's own ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)).
 
 On the remotes path, a page's body is rendered by the `page` remote, outside any shell, so neither the map nor `Link`'s resolving reaches it: elements render as plain HTML and a bare `href` stays as written, where the browser reads it as a relative link ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).
 
@@ -447,5 +436,5 @@ On the remotes path, a page's body is rendered by the `page` remote, outside any
 - **Do** start from `DocsShell` and replace regions with snippets before you reach for `Frame`.
 - **Do** import the stylesheets once, in the layout that mounts the shell. The components import none themselves.
 - **Do** import a component with a `wake` mark when you place an interactive one yourself.
-- **Don't** fight specificity. A plain unlayered rule already beats every ogygia rule.
+- **Don't** fight specificity over the stylesheets. A plain unlayered rule already beats every rule in `theme.css`, `shell.css` and the themes.
 - **Don't** rebuild the on-this-page list or the pager by hand. `view.headings` and `view.trail` carry the data, and `<Doc>` draws both.
