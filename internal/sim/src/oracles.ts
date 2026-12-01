@@ -1276,31 +1276,34 @@ export function document_faulted(world: World, tab: Tab): boolean {
 		// is in the page, as one in the page's own HTML would be; gen 32, seed 32008, `pe�r-page` in
 		// a mounted peer page)
 		if ((e.for === tab.realm && e.tampered) || kept_changed(e, tab)) return true;
-		const path = new URL(e.url).pathname;
-		if (e.from === tab.realm) return is_page_path(path);
-		return e.from.startsWith(`${tab.name}#`) && path === here;
+		if (e.from === tab.realm) return is_page_path(new URL(e.url).pathname);
+		return page_answer(e, tab, here);
 	});
 }
 
+/** Whether exchange `e` carried page `path` to `tab`: a fetch of it by one of the tab's documents
+ *  (the router's, on a click or warmed before it, or an earlier document's load, whose HTML history
+ *  shows again on a back). */
+function page_answer(e: World['network']['exchanges'][number], tab: Tab, path: string): boolean {
+	return e.from.startsWith(`${tab.name}#`) && new URL(e.url).pathname === path;
+}
+
 /**
- * Whether the visit `tab` shows was made from an answer changed or cut on the way, among the
- * network's exchanges from index `from` on: the document's own load (its realm's first request), the
- * router's fetch of the page it shows, or a server's hop for it. Unlike {@link document_faulted},
- * one visit's: the next visit's answer may come whole.
+ * Whether the visit `tab` shows was made from an answer changed or cut on the way: the answer it was
+ * built from (the newest of its page that came, {@link page_answer}, wherever it was fetched; else
+ * its document's own load), or, among the network's exchanges from index `from` on, a server's hop
+ * for it. Unlike {@link document_faulted}, one visit's: the next visit's answer may come whole.
  */
 function visit_changed(world: World, tab: Tab, from: number): boolean {
 	const here = new URL(tab.page.mainFrame.url).pathname;
-	const first = world.network.exchanges.find((e) => e.from === tab.realm);
-	return world.network.exchanges
+	const exchanges = world.network.exchanges;
+	const built_from =
+		exchanges.findLast((e) => typeof e.status === 'number' && page_answer(e, tab, here)) ??
+		exchanges.find((e) => e.from === tab.realm);
+	if (built_from !== undefined && (built_from.tampered || built_from.cut)) return true;
+	return exchanges
 		.slice(from)
-		.some(
-			(e) =>
-				(e.from === tab.realm &&
-					(e.tampered || e.cut) &&
-					(e === first || new URL(e.url).pathname === here)) ||
-				(e.for === tab.realm && e.tampered) ||
-				kept_changed(e, tab)
-		);
+		.some((e) => (e.for === tab.realm && e.tampered) || kept_changed(e, tab));
 }
 
 /** What a page may say when the network failed it: ogygia's coded reports, the network's own
@@ -1804,6 +1807,12 @@ export class Leaks {
 	readonly #changed = new Map<string, boolean[]>();
 	/** Each tab's network exchanges read so far. */
 	readonly #read = new Map<string, number>();
+	/** Whether the visit `tab` was last sampled on is set aside: made from an answer changed or cut
+	 *  on the way, so its head and elements are not judged. */
+	aside(tab: Tab): boolean {
+		const key = this.#at.get(tab.name);
+		return key === undefined ? false : (this.#changed.get(key)?.at(-1) ?? false);
+	}
 	/** Notes `tab`'s sample now; what grew, if it has grown visit after visit. `pressed`: the
 	 *  visitor pressed in this document, so an island may hold more of their own (a list they
 	 *  added to): its elements are theirs, and only what is held (listeners, timers) is judged. */
