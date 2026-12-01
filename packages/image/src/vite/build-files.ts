@@ -76,6 +76,7 @@ import { source_id } from '../source-id.ts';
 import {
 	built_channel,
 	FileStore,
+	image_store,
 	make_own_temp_root,
 	open_build_store,
 	origin_of,
@@ -409,7 +410,7 @@ class BuildMakes {
 
 	private constructor(handoff: OpenRun, output: string) {
 		this.#minted = handoff.minted;
-		this.#store = FileStore.shared(handoff.store);
+		this.#store = image_store(handoff.store);
 		this.#avif_effort = handoff.avif_effort;
 		const channel = new BroadcastChannel(built_channel(handoff.minted));
 		channel.unref();

@@ -24,6 +24,7 @@ export { is_script_request } from './script-request.ts';
 export { OGYGIA_SCHEME } from './virtual/table.ts';
 export { OWN_FILE_RE } from '@ogygia/core/contract';
 export { BUILD_ERRORS, BUILD_WARNINGS } from './messages.ts';
+export { MEMO_ERRORS, MEMO_WARNINGS } from './memo-messages.ts';
 export {
 	find_og_calls,
 	split_first_string,

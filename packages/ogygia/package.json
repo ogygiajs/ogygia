@@ -84,6 +84,10 @@
 			"types": "./dist/server.d.ts",
 			"default": "./src/server.ts"
 		},
+		"./memo": {
+			"types": "./dist/memo.d.ts",
+			"default": "./src/memo.ts"
+		},
 		"./plugin": {
 			"types": "./dist/plugin.d.ts",
 			"default": "./src/plugin.ts"
@@ -171,6 +175,10 @@
 			"./server": {
 				"types": "./dist/server.d.ts",
 				"default": "./dist/server.js"
+			},
+			"./memo": {
+				"types": "./dist/memo.d.ts",
+				"default": "./dist/memo.js"
 			},
 			"./plugin": {
 				"types": "./dist/plugin.d.ts",

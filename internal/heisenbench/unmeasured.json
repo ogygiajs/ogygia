@@ -7337,10 +7337,6 @@
 			"reason": "only on a refused remote fetch: builds one error"
 		},
 		{
-			"id": "packages/image/src/store.ts > FileStore > open",
-			"reason": "the image endpoint's store read: one stat and one open per kept file asked for; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/settle.ts > failed",
 			"reason": "the image endpoint's encode path: Kit's read() and sharp, once per file, then a disk read; test/server.test.ts runs it"
 		},
@@ -8361,56 +8357,8 @@
 			"reason": "config time, once per Vite config: three JSON reads of Kit's defines; test/plugin.test.ts runs it"
 		},
 		{
-			"id": "packages/image/src/store.ts > FileStore > constructor",
-			"reason": "the file store: a hash and a stat or a write per file the endpoint makes or finds, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > file",
-			"reason": "the file store: a hash and a stat or a write per file the endpoint makes or finds, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > find",
-			"reason": "the file store: a hash and a stat or a write per file the endpoint makes or finds, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > keep",
-			"reason": "the file store: a hash and a stat or a write per file the endpoint makes or finds, off the render path; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/handoff.ts > build_handoff",
 			"reason": "one environment read and a small JSON parse, when the realm, the maker or the plugin starts, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > load",
-			"reason": "once per store opened: one readdir and one stat per kept file, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > load > sort:0~9985c6",
-			"reason": "once per store opened: one readdir and one stat per kept file, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > constructor > cache:0~6c3f12 > weigh",
-			"reason": "constant work: a kept file's size, once per file counted; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > constructor > cache:0~6c3f12 > onEvict",
-			"reason": "one file removed per file let go past the store's size, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > constructor > cache:0~6c3f12 > onEvict > catch:0~a1b2d0",
-			"reason": "one file removed per file let go past the store's size, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > keep > catch:0~a1b2d0",
-			"reason": "the file store: a hash and a stat or a write per file the endpoint makes or finds, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > keep > catch:0~a1b2d0#2",
-			"reason": "the file store: a hash and a stat or a write per file the endpoint makes or finds, off the render path; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > touch",
-			"reason": "one utimes (or one empty write) per file kept and per store opened, off the render path; test/server.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/store.ts > tidy_versions",
@@ -9505,14 +9453,6 @@
 			"reason": "once per build: one regex test"
 		},
 		{
-			"id": "packages/image/src/store.ts > FileStore > static shared",
-			"reason": "once per store folder per process: a map lookup, and the load started the first time; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > FileStore > static shared > catch:0~a1b2d0",
-			"reason": "once per store folder per process: a map lookup, and the load started the first time; test/server.test.ts runs it"
-		},
-		{
 			"id": "packages/image/src/store.ts > note_origin",
 			"reason": "once per prerender: one file written with the origin Kit prerenders at; test/server-prerender.test.ts runs it"
 		},
@@ -9523,10 +9463,6 @@
 		{
 			"id": "packages/image/src/source-id.ts > source_id",
 			"reason": "one sha256 over the original's bytes, once per file made (beside the encode it guards, which costs far more) and once per source planned; test/source-identity.test.ts runs it"
-		},
-		{
-			"id": "packages/image/src/store.ts > touch_file",
-			"reason": "one utimes, at most once a day per file found; test/server.test.ts runs it"
 		},
 		{
 			"id": "packages/compiler/src/kit.ts > route_reader > routes > derived:2~eff2ef",

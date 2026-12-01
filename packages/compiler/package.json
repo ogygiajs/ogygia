@@ -37,6 +37,14 @@
 			"svelte": "./src/ids.ts",
 			"types": "./dist/ids.d.ts",
 			"default": "./src/ids.ts"
+		},
+		"./memo": {
+			"types": "./dist/memo.d.ts",
+			"default": "./src/memo.ts"
+		},
+		"./internal/store": {
+			"types": "./dist/store.d.ts",
+			"default": "./src/store.ts"
 		}
 	},
 	"publishConfig": {
@@ -53,6 +61,14 @@
 				"types": "./dist/ids.d.ts",
 				"svelte": "./dist/ids.js",
 				"default": "./dist/ids.js"
+			},
+			"./memo": {
+				"types": "./dist/memo.d.ts",
+				"default": "./dist/memo.js"
+			},
+			"./internal/store": {
+				"types": "./dist/store.d.ts",
+				"default": "./dist/store.js"
 			}
 		},
 		"access": "public"

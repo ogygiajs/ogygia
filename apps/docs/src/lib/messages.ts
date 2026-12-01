@@ -10,7 +10,7 @@ import {
 	SERVER_WARNINGS,
 	type MessageEntry
 } from '@ogygia/core/internal/messages';
-import { BUILD_ERRORS, BUILD_WARNINGS } from '@ogygia/compiler';
+import { BUILD_ERRORS, BUILD_WARNINGS, MEMO_ERRORS, MEMO_WARNINGS } from '@ogygia/compiler';
 import * as bake from '@ogygia/bake/internal/messages';
 import * as barrels from '@ogygia/barrels/internal/messages';
 import * as content from '@ogygia/content/internal/messages';
@@ -37,6 +37,8 @@ const TABLES: Array<[Kind, Table]> = [
 	['warning', SERVER_WARNINGS],
 	['error', BUILD_ERRORS],
 	['warning', BUILD_WARNINGS],
+	['error', MEMO_ERRORS],
+	['warning', MEMO_WARNINGS],
 	// the first-party plugins', each its package's own
 	['error', bake.BAKE_ERRORS],
 	['warning', bake.BAKE_WARNINGS],

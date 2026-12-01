@@ -1,0 +1,47 @@
+---
+title: ogygia/memo
+summary: Bytes a build makes once and reads back on every build after, such as prerendered share cards.
+---
+
+## Make it once, read it back
+
+`memo(key, make)` keeps the bytes `make` returns on disk, by `key`. The next call with the same key, in this build or a later one, reads them back and never runs `make`. Use it for slow work a prerendered route does whose answer rarely changes between builds: a share card drawn from a post, a chart rendered to an image, a file fetched and converted.
+
+```ts
+// src/routes/blog/[slug]/card.png/+server.ts
+import { memo } from 'ogygia/memo';
+import { draw_card } from '$lib/cards';
+
+export const prerender = true;
+
+const CARD_VERSION = '3';
+
+export async function GET({ params }) {
+	const post = await load_post(params.slug);
+	const png = await memo(['blog card', CARD_VERSION, post.slug, post.title, post.date], () =>
+		draw_card(post)
+	);
+	return new Response(png, { headers: { 'content-type': 'image/png' } });
+}
+```
+
+- **The key names the bytes.** Put in it everything they are made from: the inputs, and a version you raise when the way they are made changes (a new template, a new font). A key is a string, or a list of strings and `Uint8Array`s, so a file's bytes can be part of it. The same key always reads the kept bytes, so a key that leaves out an input serves old bytes when that input changes.
+- **One run per key.** Callers of one key at the same time share one run of `make`.
+- **A failure is never kept.** When `make` throws, every caller that shared its run gets the error, and the next call runs `make` again. `make` must return a `Uint8Array` (a `Buffer` is one); anything else fails with `memo_not_bytes`.
+- **A damaged entry is made again.** Each entry carries its key and a hash of its bytes. An entry that does not match (a torn write, a changed file) is a miss, and is written over.
+- **Bounded.** The store keeps at most 1 GB; past it, the least recently used entries go first. Entries no build used for a month go when the next build starts. A write that fails (a full disk, a read-only install) still answers the bytes, and says `build_store_write_failed`.
+
+Entries live in `node_modules/.ogygia/memo/`, beside the rest of the build cache (and `@ogygia/image`'s files, which use the same store). It runs in Node: in the build, its prerender and the dev server.
+
+### Keeping it between builds
+
+The memo only saves work when the folder survives to the next build:
+
+- **Vercel** keeps every `node_modules` folder between builds, so `node_modules/.ogygia` is kept.
+- **Netlify** keeps the root `node_modules` folder between builds, so it is kept.
+- **Cloudflare Workers Builds** keeps only a fixed list of folders (the package manager's store, and one folder per detected framework; for SvelteKit, `node_modules/.cache/imagetools`) once its build cache is turned on. `node_modules/.ogygia` is not on the list, so each build there starts empty.
+- **Your own CI** keeps it when you cache `node_modules/.ogygia` (with `actions/cache`, say).
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+
+> MODULE: ogygia/memo

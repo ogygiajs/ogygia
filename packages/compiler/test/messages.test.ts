@@ -9,6 +9,7 @@ import { ERRORS, WARNINGS, OgygiaError, warn } from '../../core/src/messages/cor
 import { prose } from '../../core/src/contract/prose.ts';
 import { SERVER_ERRORS, SERVER_WARNINGS } from '../../core/src/messages/server.ts';
 import { BUILD_ERRORS, BUILD_REPORTS, BUILD_WARNINGS } from '../src/messages.ts';
+import { MEMO_ERRORS, MEMO_WARNINGS } from '../src/memo-messages.ts';
 import type { MessageEntry } from '../../core/src/contract/messages.ts';
 
 const TABLES: Record<string, MessageEntry<never>> = {
@@ -17,7 +18,9 @@ const TABLES: Record<string, MessageEntry<never>> = {
 	...SERVER_ERRORS,
 	...SERVER_WARNINGS,
 	...BUILD_ERRORS,
-	...BUILD_WARNINGS
+	...BUILD_WARNINGS,
+	...MEMO_ERRORS,
+	...MEMO_WARNINGS
 };
 
 const SRC = path.join(import.meta.dirname, '../src');
@@ -146,7 +149,9 @@ describe('the tables', () => {
 			SERVER_ERRORS,
 			SERVER_WARNINGS,
 			BUILD_ERRORS,
-			BUILD_WARNINGS
+			BUILD_WARNINGS,
+			MEMO_ERRORS,
+			MEMO_WARNINGS
 		])
 			for (const code of Object.keys(t)) seen.set(code, (seen.get(code) ?? 0) + 1);
 		expect([...seen].filter(([, n]) => n > 1).map(([c]) => c)).toEqual([]);
