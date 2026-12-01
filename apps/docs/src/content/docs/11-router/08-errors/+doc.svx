@@ -60,7 +60,7 @@ export const router = routes(
 Which page renders mostly follows Kit's rules; the [data it gets](#error-data) doesn't. A layout's error page renders inside that layout and the layouts above it, so the visitor keeps your header and navigation:
 
 - An error from the **page's load or an action** renders the nearest error page: that of the innermost layout that has one, else the root one. It renders inside every layout up to the one that owns it.
-- An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, the root one if no layout above has one, inside the layouts above it.
+- An error from a **layout's load** skips that layout's own error page, since the layout couldn't load. The nearest error page above it renders, inside the layouts above that error page. If no layout above has one, the root error page renders, with no layout.
 - An error from the **table-wide load** renders the root error page, with no layout.
 - With **no error page** on the way, the request answers JSON: `{ "error": message, "status": status }`.
 

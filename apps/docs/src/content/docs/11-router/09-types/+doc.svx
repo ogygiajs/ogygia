@@ -148,7 +148,7 @@ The other exported types:
 - `CompiledPattern` is what [`compile()`](/docs/router/routes#match) returns.
 - `ApiClient<App>` and `ApiClientOptions` type the [typed client](/docs/router/endpoints#client), and `AnonymousVisitorOptions` the options of [`anonymousVisitor()`](/docs/router/context#anonymous).
 
-`Params` suits a server function that several routes' code calls with one route's params. Here a page's load and an endpoint share one lookup, and passing it the wrong route's params is a type error.
+`Params` suits a server function that several routes' code calls with one route's params. Here a page's load and an endpoint share one lookup, and passing it params of the wrong shape is a type error. The check is by shape, not by route: another route's params with the same names pass.
 
 ```ts title=src/lib/server/find-post.ts
 import { error, type Params } from '@ogygia/router';

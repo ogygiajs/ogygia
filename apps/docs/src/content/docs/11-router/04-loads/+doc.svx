@@ -111,7 +111,7 @@ const admin = layout('admin', AdminShell, {
 export const router = routes(app({ ...admin({ '/admin/users': page(Users) }) }));
 ```
 
-A layout's guard like `admin`'s runs beside the page's load, not before it: all the loads on a branch start together. A page load with side effects, or one that must not run for a refused visitor, should await the shared load itself and check, or the check belongs in the [table-wide load](#table-load), which does run first.
+A layout's guard like `admin`'s runs beside the page's load, not before it: all the loads on a branch start together. A page load with side effects, or one that must not run for a refused visitor, should await the shared load itself and check, or the check belongs in the [table-wide load](#table-load), which does run first. A layout's guard never protects an action: on a form post, the action runs after the table-wide load and before any layout or page load. Check the visitor in the action itself, or in the table-wide load.
 
 A failure is shared too: if `session` throws, every `await session(c)` in that request gets the same error, and the load doesn't run again. A shared load called after its request has ended rejects with the reason the request ended.
 
