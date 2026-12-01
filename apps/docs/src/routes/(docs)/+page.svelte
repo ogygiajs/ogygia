@@ -75,7 +75,7 @@
 
 	<div class="sheet">
 		<section class="intro" aria-labelledby="story">
-			<p class="label"><span>0 m · the waterline</span><span>every demo is live</span></p>
+			<p class="label"><span>every demo is live</span></p>
 			<h2 id="story">Start with one button</h2>
 			<p>
 				Every demo below is live, right here on this page. It starts with a single button, then adds
@@ -85,7 +85,7 @@
 
 		<section class="row r1" id="mark-one-import">
 			<div class="box">
-				<p class="tab">client island<span class="dep">2 m</span></p>
+				<p class="tab">client island</p>
 				<h3>Mark one import</h3>
 				<p>
 					Add <code>wake: 'load'</code> to an import, and that component wakes up in the browser. The
@@ -105,7 +105,7 @@
 		<section class="row r2" id="pick-when">
 			<img class="life life--kelp life--left" src={kelp} alt="" loading="lazy" decoding="async" />
 			<div class="box">
-				<p class="tab">schedules<span class="dep">5 m</span></p>
+				<p class="tab">schedules</p>
 				<h3>Then pick when it wakes</h3>
 				<p>
 					<code>load</code> is only one choice. There's also <code>idle</code>, <code>visible</code>
@@ -134,7 +134,7 @@
 		<section class="row r3" id="never-wake">
 			<img class="life life--fan life--right" src={fan} alt="" loading="lazy" decoding="async" />
 			<div class="box">
-				<p class="tab">lake<span class="dep">9 m</span></p>
+				<p class="tab">lake</p>
 				<h3>Some parts never need to wake</h3>
 				<p>
 					If a component renders once and never changes, mark it <code>wake: 'none'</code>. The
@@ -159,7 +159,7 @@
 		<section class="row r4" id="fill-a-gap">
 			<img class="life life--coral life--left" src={coral} alt="" loading="lazy" decoding="async" />
 			<div class="box">
-				<p class="tab">server island<span class="dep">20 m</span></p>
+				<p class="tab">server island</p>
 				<h3>Let the server fill a gap</h3>
 				<p>
 					<code>render: 'deferred'</code> makes a server island. The page shows up first, then the island
@@ -185,7 +185,7 @@
 		<section class="row r1" id="pick-the-component">
 			<img class="life life--kelp life--right" src={kelp} alt="" loading="lazy" decoding="async" />
 			<div class="box">
-				<p class="tab">held region<span class="dep">34 m</span></p>
+				<p class="tab">held region</p>
 				<h3>Let the server pick the component</h3>
 				<p>
 					A <strong>held region</strong> goes one step further. The server decides <em>which</em>
@@ -208,7 +208,7 @@
 
 		<section class="row r2" id="up-to-date">
 			<div class="box">
-				<p class="tab">live region<span class="dep">48 m</span></p>
+				<p class="tab">live region</p>
 				<h3>Keep it up to date</h3>
 				<p>
 					With <code>query.live</code>, the server sends fresh HTML every time it renders again, and
@@ -237,7 +237,7 @@
 
 		<section class="row r3">
 			<div class="box">
-				<p class="tab">shared object<span class="dep">60 m</span></p>
+				<p class="tab">shared object</p>
 				<h3>Share one object between islands</h3>
 				<p>
 					These are two separate islands, each with its own bundle, and both get the same live
@@ -282,7 +282,7 @@
 
 		<section class="row r4" aria-labelledby="content-story">
 			<div class="box">
-				<p class="tab">content<span class="dep">80 m</span></p>
+				<p class="tab">content</p>
 				<h2 id="content-story">Your writing works the same way</h2>
 				<p>
 					Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You
@@ -306,7 +306,7 @@
 
 		<section class="row r1">
 			<div class="box">
-				<p class="tab">one definition<span class="dep">85 m</span></p>
+				<p class="tab">one definition</p>
 				<h3>Any source, the same API</h3>
 				<p>
 					You write one <code>content()</code> definition, and the source decides where the data comes
@@ -337,7 +337,7 @@
 		<section class="row r2" aria-labelledby="live-shell-h">
 			<img class="life life--coral life--left" src={coral} alt="" loading="lazy" decoding="async" />
 			<div class="box">
-				<p class="tab">site kit<span class="dep">110 m</span></p>
+				<p class="tab">site kit</p>
 				<h2 id="live-shell-h">Put it together and you have a site</h2>
 				<p>
 					Give <code>site()</code> a collection and <code>DocsShell</code> builds the rest: the nav
@@ -366,7 +366,7 @@
 		<section class="row r3" aria-labelledby="blocks-story">
 			<img class="life life--fan life--right" src={fan} alt="" loading="lazy" decoding="async" />
 			<div class="box">
-				<p class="tab">your own shell<span class="dep">140 m</span></p>
+				<p class="tab">your own shell</p>
 				<h2 id="blocks-story">Or build your own from the parts</h2>
 				<p>
 					<code>DocsShell</code> is just one way to put the public parts together. You can keep it
@@ -415,7 +415,7 @@
 
 		<section class="row r4" aria-labelledby="applayer">
 			<div class="box">
-				<p class="tab">the app layer<span class="dep">170 m</span></p>
+				<p class="tab">the app layer</p>
 				<h2 id="applayer">And it still feels like an app</h2>
 				<p>
 					All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders the
