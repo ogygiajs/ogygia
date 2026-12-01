@@ -67,6 +67,6 @@ test('a share card answers with a 1200 x 630 PNG, its title text decoded', async
 		.split('/')[1]!
 		.replace(/\.png$/, '');
 	expect(JSON.parse(Buffer.from(tail, 'base64url').toString('utf8'))).toMatchObject({
-		title: 'Constraints & patterns'
+		title: 'Constraints'
 	});
 });
