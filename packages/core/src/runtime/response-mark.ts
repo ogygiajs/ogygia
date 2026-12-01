@@ -21,7 +21,7 @@ export function server_channel(doc: Document, selector: string): Element | null 
 const RESPONSE_FACTS = [RESPONSE_MARK, CODE_ORIGINS_ATTR] as const;
 
 /**
- * A navigation keeps the live head's runtime script (router-nav.ts `keep_head_node_across_spa`), so
+ * A navigation keeps the live head's runtime script (router-nav.ts `document_head_node`), so
  * the live document takes on the next response's facts here, from the next document's first head
  * runtime script as a first load reads them: its mark (its body, and the channels in it, are the next
  * response's from now on) and its code origins (#1045), which the next ask reads again.

@@ -154,6 +154,23 @@ test('a first-document head node kept across pages at two depths stays one node 
 	expect(node.getAttribute('href')).toBe('../i.png');
 });
 
+test('a later page of the same build whose runtime script has another address adds none: the head keeps its own, with the newest answer’s mark', async () => {
+	// (a changed byte on the way gives the next answer's runtime script another folder, and the
+	// same file: the same build to the router; palaestra sim, #2236)
+	const runtime = (src: string, mark: string) =>
+		`<script type="module" data-ogygia-runtime src="${src}" data-og-mark="${mark}"></script>`;
+	const own = first_document('/rn-rt-a', runtime('/rn-rt/og-runtime.js', 'aaaa'));
+	pages['/rn-rt-b'] = { head: runtime('/rn-rs/og-runtime.js', 'bbbb'), body: '<p>b</p>' };
+	pages['/rn-rt-c'] = { head: runtime('/rn-r%07/og-runtime.js', 'cccc'), body: '<p>c</p>' };
+	await go('/rn-rt-b');
+	await go('/rn-rt-c');
+	const scripts = document.head.querySelectorAll('script[data-ogygia-runtime]');
+	expect(scripts).toHaveLength(1);
+	expect(scripts[0]).toBe(own);
+	expect(own.getAttribute('src')).toBe('/rn-rt/og-runtime.js');
+	expect(own.getAttribute('data-og-mark')).toBe('cccc');
+});
+
 test('a parked sheet the page does not own keeps its URL as written', async () => {
 	const theirs = document.createElement('link');
 	theirs.rel = 'stylesheet';
