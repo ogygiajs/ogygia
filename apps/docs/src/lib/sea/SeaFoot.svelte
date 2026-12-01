@@ -27,7 +27,6 @@
 
 <style>
 	.sea-foot {
-		margin-top: 4rem;
 		border-top: 1px solid var(--rule);
 	}
 	.band {
