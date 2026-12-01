@@ -69,3 +69,4 @@ export const L_SRCSET_CANDIDATES = 57;
 export const L_PAGE_CLASSES_FOR = 58;
 export const L_PAGE_VALUES_READY = 59;
 export const L_PAGE_VALUE_REVIVER = 60;
+export const L_SAY_PAGE_VALUES = 61;

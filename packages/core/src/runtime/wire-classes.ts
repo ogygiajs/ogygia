@@ -4,9 +4,11 @@ import { import_again, import_dropped } from './import-again.ts';
 import { browser_offline, GIVE_UP, next_try, WAIT_ONLINE } from './network.ts';
 import {
 	class_download_failure,
+	class_give_up,
 	class_given_up,
 	give_up_class,
-	note_class_download
+	note_class_download,
+	type ClassFailure
 } from '../class-downloads.ts';
 export { page_value_reviver } from '../class-downloads.ts';
 import { props_sidecar_of } from './sidecar.ts';
@@ -58,23 +60,45 @@ function classes_in_seeds(doc: Document): Set<string> {
 	seed_classes = { doc, want };
 	return want;
 }
-const unsaid = new WeakMap<PageVisit, Array<() => void>>();
+const owed = new WeakMap<PageVisit, Map<string, ClassFailure>>();
+const said = new WeakMap<PageVisit, Set<string>>();
 
-function say_given_up(visit: PageVisit, say: () => void): void {
-	if (runtime_session.visit === visit) return say();
-	const waiting = unsaid.get(visit);
-	if (waiting) waiting.push(say);
-	else unsaid.set(visit, [say]);
+function owe(visit: PageVisit, want: Set<string>): void {
+	for (const path of want) {
+		const how = class_give_up(path, visit.scope);
+		if (how === null || said.get(visit)?.has(path)) continue;
+		let page = owed.get(visit);
+		if (!page) owed.set(visit, (page = new Map()));
+		page.set(path, how);
+	}
+}
+
+/**
+ * Says `transportable_class_missing` for each class `visit` (a page) read given up, once per page:
+ * a navigation's page once it swaps in, a soft refresh's once it applies, a region's at its read.
+ * A tab-wide give-up is said by every page that reads the class, as a dropped one is by its own.
+ */
+export function say_page_values(visit: PageVisit): void {
+	const page = owed.get(visit);
+	owed.delete(visit);
+	if (!page || visit.scope.closed) return;
+	let done = said.get(visit);
+	if (!done) said.set(visit, (done = new Set()));
+	for (const [path, how] of page) {
+		if (done.has(path)) continue;
+		done.add(path);
+		console.error(
+			new OgygiaError('transportable_class_missing', { tag: path, failure: how }),
+			class_download_failure(path)
+		);
+	}
 }
 
 if (typeof document !== 'undefined')
 	// oxlint-disable-next-line ogygia/owned-effects -- the module's own cache reset on each page swap, once per module: it lives as long as the document
 	document.addEventListener('og:after-swap', () => {
 		seed_classes = null;
-		const visit = runtime_session.visit;
-		const waiting = unsaid.get(visit);
-		unsaid.delete(visit);
-		if (waiting) for (const say of waiting) say();
+		say_page_values(runtime_session.visit);
 	});
 
 function page_paths(region: Element, want: Set<string>): Set<string> {
@@ -98,14 +122,7 @@ async function settle(path: string, visit: PageVisit): Promise<void | Stale> {
 		if (owner.closed) return STALE;
 		const next = dropped ? next_try(true, tries, region_fetch) : GIVE_UP;
 		if (next === GIVE_UP) {
-			const how = dropped ? 'dropped' : 'failed';
-			if (give_up_class(path, how, dropped ? owner : null))
-				say_given_up(visit, () =>
-					console.error(
-						new OgygiaError('transportable_class_missing', { tag: path, failure: how }),
-						failure
-					)
-				);
+			give_up_class(path, dropped ? 'dropped' : 'failed', dropped ? owner : null);
 			return;
 		}
 		if (next === WAIT_ONLINE) tries = 0;
@@ -156,22 +173,35 @@ function settled(visit: PageVisit, want: Set<string>): Promise<unknown> | null {
 export function page_values_ready(region: Element): Promise<unknown> | null {
 	if (!paths.length) return null;
 	const visit = runtime_session.visit;
-	const ready = settled(visit, page_paths(region, new Set()));
+	const want = page_paths(region, new Set());
+	const ready = settled(visit, want);
 	if (ready === null) return null;
-	return ready.then((all) =>
-		(all as unknown[]).includes(STALE) && runtime_session.visit !== visit && region.isConnected
-			? page_values_ready(region)
-			: all
-	);
+	return ready.then((all) => {
+		if (!(all as unknown[]).includes(STALE)) {
+			owe(visit, want);
+			if (runtime_session.visit === visit) say_page_values(visit);
+			return all;
+		}
+		return runtime_session.visit !== visit && region.isConnected ? page_values_ready(region) : all;
+	});
 }
 
 /**
  * The classes the seeds of `doc` (a navigation's or a soft refresh's incoming document) hold,
  * settled as {@link page_values_ready} settles them, for `visit` (the page `doc` brings, or the
- * page a soft refresh refreshes), before the router reads them. `null` when they hold none.
+ * page a soft refresh refreshes), before the router reads them. A class given up is owed to
+ * `visit`, said by {@link say_page_values} once the page or the refresh applies. `null` when they
+ * hold none.
  */
 export function page_classes_for(doc: Document, visit: PageVisit): Promise<unknown> | null {
-	return paths.length ? settled(visit, classes_in_seeds(doc)) : null;
+	if (!paths.length) return null;
+	const want = classes_in_seeds(doc);
+	return (
+		settled(visit, want)?.then((all) => {
+			owe(visit, want);
+			return all;
+		}) ?? null
+	);
 }
 
 /** The loads this island's own props need, or `null` when none (the common case: an app without

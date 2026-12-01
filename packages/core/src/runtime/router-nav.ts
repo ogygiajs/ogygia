@@ -58,6 +58,7 @@ import {
 	L_NEEDS_DEVALUE,
 	L_NOTE_ENTRY_LOCATION,
 	L_PAGE_CLASSES_FOR,
+	L_SAY_PAGE_VALUES,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -942,6 +943,7 @@ export async function invalidate_all(on_screen?: URL | null): Promise<void> {
 			if (doc === null) return;
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
+			boot_link()[L_SAY_PAGE_VALUES]?.(session().visit);
 		}
 	});
 	try {

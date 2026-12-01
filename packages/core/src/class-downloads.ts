@@ -41,22 +41,28 @@ export function class_download_failure(tag: string): unknown {
  * (`failure`), and a page value (the page seed, a provided context) reads an instance of its
  * classes as missing from then on ({@link page_value_reviver}), so no region fails for a value
  * only some of them read (#2289). A give-up is its page's: it lasts while `until` (that page's
- * visit) is open, or for the tab when `null`. `true` the first time for its module and that page:
- * the caller then says `transportable_class_missing`, once per page.
+ * visit) is open, or for the tab when `null`. `true` the first time for its module and that page.
+ * Each page that reads the class says `transportable_class_missing` itself, once
+ * (../runtime/wire-classes.ts), a tab-wide give-up included.
  */
 export function give_up_class(tag: string, failure: ClassFailure, until: Life | null): boolean {
-	if (class_given_up(tag, until)) return false;
+	if (class_give_up(tag, until) !== null) return false;
 	open_give_ups(path_of(tag)).push({ failure, until });
 	return true;
 }
 
-/** Whether the module of the class `tag` is given up ({@link give_up_class}) for `owner` (a
- *  page's visit): by that page, or for the tab. With no `owner`, by any page still open (a decode
- *  of a page value, which runs once its own page settled the class). */
-export function class_given_up(tag: string, owner?: Life | null): boolean {
+/** How the module of the class `tag` was given up ({@link give_up_class}) for `owner` (a page's
+ *  visit): by that page, or for the tab; `null` when it was not. With no `owner`, by any page
+ *  still open (a decode of a page value, which runs once its own page settled the class). */
+export function class_give_up(tag: string, owner?: Life | null): ClassFailure | null {
 	for (const given of open_give_ups(path_of(tag)))
-		if (owner === undefined || given.until === null || given.until === owner) return true;
-	return false;
+		if (owner === undefined || given.until === null || given.until === owner) return given.failure;
+	return null;
+}
+
+/** Whether the module of the class `tag` is given up for `owner` ({@link class_give_up}). */
+export function class_given_up(tag: string, owner?: Life | null): boolean {
+	return class_give_up(tag, owner) !== null;
 }
 
 function open_give_ups(path: string): GivenUp[] {
