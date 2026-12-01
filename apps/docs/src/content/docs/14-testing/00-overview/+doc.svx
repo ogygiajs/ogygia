@@ -23,7 +23,7 @@ test('checkout stays fast', async ({ page, ogygia }) => {
 
 ## Installation {#install}
 
-Install the package next to Playwright, and list `testing()` from `@ogygia/testing/vite` beside `ogygia()`, before `sveltekit()`. Most apps list it only for the server their tests run against, behind an environment switch. Add `devtools({ profiler: true })` from [`@ogygia/devtools`](/docs/devtools/overview) when your tests call `profile()` or record the server; nothing else needs the devtools.
+Install the package next to Playwright, and list `testing()` from `@ogygia/testing/vite` beside `ogygia()`, before `sveltekit()`. Most apps list it only for the server their tests run against, behind an environment switch. List `devtools({ profiler: true })` from [`@ogygia/devtools`](/docs/devtools/overview) beside it for `profile()` and the server side of a recording; its dock also lets the page sample its main thread. Hydration and session checks need only `testing()` ([what each setup measures](/docs/testing/setup#vite-plugin)).
 
 ```bash
 pnpm add -D @ogygia/testing @playwright/test
@@ -41,7 +41,7 @@ const e2e = !!process.env.E2E;
 export default defineConfig({
   plugins: [
     ogygia(),
-    ...(e2e ? [+++testing()+++, devtools({ dock: false, profiler: true })] : []),
+    ...(e2e ? [+++testing()+++, devtools({ profiler: true })] : []),
     sveltekit()
   ]
 });

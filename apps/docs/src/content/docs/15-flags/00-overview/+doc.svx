@@ -38,7 +38,7 @@ export default defineConfig({
 
 A flag decides from its own rule even without the plugin, but keep it listed in every app that reads flags. It does four things:
 
-- **Marks each read.** A flag read tells the request that its render belongs to one visitor, so [postrender](/docs/flags/caching) never stores one variant of an A/B test for everyone, and a cached server island is never shared across variants.
+- **Marks each read.** Calling a flag (or its `pick` or `stamp`) tells the request that its render belongs to one visitor, so [postrender](/docs/flags/caching) never stores one variant of an A/B test for everyone, and a cached server island is never shared across variants. `.value(c)` doesn't mark the render yet ([Vendor values](/docs/flags/reading#vendor-values)).
 - **Records each decision.** The request's decisions are what a [federation mount](/docs/flags/routing#federation) carries to other teams.
 - **Runs the source and the sink.** It asks a [decision source](/docs/flags/sources) once at the start of each request and sends queued [exposures](/docs/flags/experiments#exposures) at its end.
 - **Writes the manifest.** A build writes every flag in the app to the [flag manifest](/docs/flags/manifest).
@@ -78,7 +78,7 @@ Stickiness needs to know who the visitor is. Until you give flags an identity, e
 
 Each read resolves in this order, and the first answer wins:
 
-1. **Override**: `?og-exp=name:variant` in the URL, on the dev server or where you allow it ([QA overrides](/docs/flags/overrides)).
+1. **Override**: `?og-exp=name:variant` in the URL, on the dev server unless you set your own gate, or where that gate allows it ([QA overrides](/docs/flags/overrides)).
 2. **Carried claims**: a decision an upstream shell already made and [signed into a federation hop](/docs/flags/routing#federation).
 3. **Source**: a vendor or your own function, set with `decide({ source })` ([Decision sources](/docs/flags/sources)).
 4. **Layer**: for a flag in a [layer](/docs/flags/experiments#layers), the control unless this flag owns the visitor's lane.

@@ -25,21 +25,25 @@ An override is an ordinary decision for everything downstream. The page renders 
 
 ## Production
 
-On the dev server, every request may override. In a build, `?og-exp` is ignored unless you allow it: an open URL override would let any visitor switch on unfinished features and skew your data. Allow it with `decide({ overrides })`, a function of the request context that returns `true` for requests that may override. Gate it on something a visitor can't forge, such as a role in a signed session or a signed QA cookie:
+By default, every request on the dev server may override, and none in a build: an open URL override would let any visitor switch on unfinished features and skew your data. Allow it with `decide({ overrides })`, a function of the request context that returns `true` for requests that may override. Gate it on something a visitor can't forge, such as a role in a signed session or a signed QA cookie.
+
+Your function replaces the dev-only default, on the dev server too. To keep overrides open in dev, say so in the function, as here with Kit's `dev`:
 
 ```ts title=src/hooks.server.ts
+import { dev } from '$app/environment';
 import { decide } from '@ogygia/flags';
 import * as ogygia from 'ogygia/server';
 import { sessions } from '$lib/server/sessions';
 import '$lib/flags';
 
 decide({
-  overrides: (c) => sessions.read(c.cookies?.get('session'))?.roles.includes('qa') ?? false
+  overrides: (c) =>
+    +++dev+++ || (sessions.read(c.cookies?.get('session'))?.roles.includes('qa') ?? false)
 });
 
 export const handle = ogygia.handle();
 ```
 
-The gate runs for each flag read, with the context the flag was read with, so keep it cheap. On the server router, `c.visitor` is there too: `overrides: (c) => Array.isArray(c.visitor?.roles) && c.visitor.roles.includes('qa')`. Once set, `overrides` stays until another `decide({ overrides })` replaces it; `overrides: () => false` closes it again.
+The gate runs once per flag per request, on that flag's first read, with the context the flag was read with, so keep it cheap. On the server router, `c.visitor` is there too: `overrides: (c) => dev || (Array.isArray(c.visitor?.roles) && c.visitor.roles.includes('qa'))`. Once set, `overrides` stays until another `decide({ overrides })` replaces it; there's no way back to the built-in default ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)), so pass `overrides: () => dev` for that, or `() => false` to close it.
 
 A prerendered page is rendered at build time, where no visitor's URL exists, so overrides don't reach it. Use the dev server or a server-rendered page to check its variants.

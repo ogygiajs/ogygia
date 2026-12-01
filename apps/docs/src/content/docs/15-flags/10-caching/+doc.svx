@@ -7,7 +7,7 @@ related:
   - flags/reading
 ---
 
-A flag decides per visitor, so any page that reads one is that visitor's page. Caching it once and serving it to everyone would give every visitor the first visitor's variant. ogygia's own caches know this: every flag read marks the render as per-visitor, and they skip or key what they keep. Caches outside ogygia, such as a CDN or a prerendered file, don't, and need you to choose.
+A flag decides per visitor, so any page that reads one is that visitor's page. Caching it once and serving it to everyone would give every visitor the first visitor's variant. ogygia's own caches know this: calling a flag (or its `pick` or `stamp`) marks the render as per-visitor, and they skip or key what they keep. Caches outside ogygia, such as a CDN or a prerendered file, don't, and need you to choose.
 
 ```ts title=src/routes/pricing/+page.server.ts
 import { hero } from '$lib/flags';
@@ -23,7 +23,9 @@ export const load: PageServerLoad = (event) => ({ variant: hero(event) });
 
 This needs the [`flags()` plugin](/docs/flags/overview#install): without it, nothing reports the read, and a stored page could keep the variant of whoever asked first. The server says [`flags_plugin_not_running`](/e/flags_plugin_not_running) when that happens.
 
-Running a [source](/docs/flags/sources) doesn't count as a read. The source runs on every request and may read the `og-vid` cookie, but only a flag read marks the page, so a page that reads no flag still stores.
+`.value(c)` doesn't count as a read today ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A page whose only flag read is a vendor payload can be stored with the first visitor's payload, so [opt it out](/docs/postrender/choose#opt-out) with `config = { postrender: false }`, or call the flag in the same load ([Vendor values](/docs/flags/reading#vendor-values)). The same holds for a cached server island.
+
+Running a [source](/docs/flags/sources) doesn't count as a read either. The source runs on every request and may read the `og-vid` cookie, but only a flag read marks the page, so a page that reads no flag still stores.
 
 To keep a page stored and still run an experiment on part of it, move the part that reads the flag into a [server island](/docs/regions/server-islands). The stored shell is the same for everyone, and the island renders per visitor in its own request, reading the flag through [`requestEvent()`](/docs/flags/reading#where-to-read) ([Personal parts](/docs/postrender/personal-parts)). `Offer.svelte` is the component shown there.
 
@@ -52,6 +54,8 @@ Flags don't set `Cache-Control` or `Vary` on the response. If your app or your h
 
 - send `Cache-Control: private` or `no-store`, as below;
 - or cache the shell publicly and read the flag in a server island, as above.
+
+Mind the [`og-vid` cookie](/docs/flags/visitor#plain-sveltekit) too. A response that sets it carries `Set-Cookie: og-vid=…`, and a CDN that caches it hands that one id, and so one bucket, to everyone who gets the copy. Postrender won't store such a response either, so a first visitor's request never makes the stored copy. Send any response that sets `og-vid` with `Cache-Control: private`.
 
 ```ts title=src/routes/pricing/+page.server.ts
 import { hero } from '$lib/flags';

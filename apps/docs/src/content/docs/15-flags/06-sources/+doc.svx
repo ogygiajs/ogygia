@@ -32,7 +32,7 @@ export const handle = ogygia.handle();
 | Option      | Default                 | What it does                                                                                                                                 |
 | ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | `source`    | none                    | Where decisions come from: a function, [`openfeature()`](/docs/flags/openfeature#openfeature) or [`ofrep()`](/docs/flags/openfeature#ofrep). |
-| `overrides` | dev only                | Whether `?og-exp` is honored for a request ([QA overrides](/docs/flags/overrides)).                                                          |
+| `overrides` | dev only                | Whether `?og-exp` is honored for a request. Yours replaces the default, in dev too ([QA overrides](/docs/flags/overrides)).                  |
 | `exposure`  | none                    | The sink that gets batches of exposure events ([Exposures](/docs/flags/experiments#exposures)).                                              |
 | `batch`     | `{ max: 25, ms: 2000 }` | When a batch is sent ([Batching](/docs/flags/experiments#exposures-batching)).                                                               |
 

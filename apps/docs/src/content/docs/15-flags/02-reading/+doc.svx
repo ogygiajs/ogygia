@@ -27,7 +27,7 @@ A flag takes a request context: an object with `request` (a `Request`), `url` (a
 - a SvelteKit `RequestEvent`, in a server load, a form action, an endpoint or a hook;
 - the server router's [`c`](/docs/router/context), in a load, a handler or a `when()` gate, which also carries [`c.visitor`](/docs/router/context#visitor).
 
-A flag decides once per request. The first read works out the answer and remembers it on that `Request`, so reading it again in a layout, a page and a component costs nothing and can't disagree. That first read also does three things you don't see: it marks the render as belonging to one visitor ([Caching](/docs/flags/caching)), records the decision for [federation](/docs/flags/routing#federation), and queues one [exposure](/docs/flags/experiments#exposures) event. Later reads in the same request repeat the first two and send no second exposure.
+A flag decides once per request. The first read works out the answer and remembers it on that `Request`, so reading it again in a layout, a page and a component costs nothing and can't disagree. That first read also does three things you don't see: it marks the render as belonging to one visitor ([Caching](/docs/flags/caching)), records the decision for [federation](/docs/flags/routing#federation), and queues one [exposure](/docs/flags/experiments#exposures) event. Later reads in the same request repeat the mark, and record and send nothing more. Calling the flag, `pick` and `stamp` are reads; [`.value(c)`](#vendor-values) isn't one yet.
 
 ```ts title=src/routes/api/search/+server.ts
 import { json } from '@sveltejs/kit';
@@ -63,7 +63,7 @@ export const load: PageServerLoad = (event) => ({
 
 **Without the context**, `flag.pick(map)` returns a page slot for the [server router](/docs/router/pages): the router supplies the request when it renders, so each visitor gets their variant's component. [Routing and federation](/docs/flags/routing#page-variants) shows it.
 
-`pick` earns its keep at three or more variants. For a boolean flag you call it, and for two variants a ternary reads as well. If a map somehow lacks the visitor's variant (a JavaScript caller, a cast), `pick` falls back to the control's entry.
+`pick` earns its keep at three or more variants. For a boolean flag you call it, and for two variants a ternary reads as well. If a map lacks the visitor's variant (a JavaScript caller, a cast), `pick` falls back to the control's entry. An entry that is `null` or `undefined` counts as missing too, so `{ control: 'Banner', hidden: null }` gives the `hidden` visitors `'Banner'` ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). Give a non-control variant a value other than `null`, such as `false` or `''`, or make "nothing" the control.
 
 ## Vendor values
 
@@ -71,11 +71,16 @@ A flag can carry a payload written in the vendor's dashboard rather than in code
 
 The payload comes from the source, so `.value(c)` returns something other than the fallback only when a source sends values: `ofrep()` does whenever the service answers with a non-boolean value, while `openfeature()` needs `values: true` ([OpenFeature](/docs/flags/openfeature)). Without a `value` schema, `.value(c)` hands back whatever the source sent, unchecked and typed `unknown`, or the `fallback` (else `undefined`) when it sent nothing. Declare a schema for anything you render.
 
+A vendor can send each visitor a different payload, but `.value(c)` doesn't mark the render as belonging to one visitor today: only calling the flag, `pick` and `stamp` do ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A page whose only read is `.value(c)` can be stored by postrender, or cached, with the first visitor's payload. Until that's fixed, [opt such routes out of postrender](/docs/postrender/choose#opt-out) with `config = { postrender: false }` and don't cache them publicly, or also call the flag in the same load, as here:
+
 ```ts title=src/routes/+layout.server.ts
 import { banner } from '$lib/flags';
 import type { LayoutServerLoad } from './$types';
 
+export const config = { postrender: false };
+
 export const load: LayoutServerLoad = (event) => ({
+  show: +++banner(event)+++, // a read that marks the render per visitor
   banner: banner.value(event) // { text: string; tone: 'info' | 'warn' }
 });
 ```

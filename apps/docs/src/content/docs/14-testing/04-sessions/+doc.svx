@@ -55,6 +55,8 @@ The session report is plain JSON, `kind: 'session'`:
 | `engine`       | The engine that answered.                                                                                                                                                                                |
 | `server`       | With `server: true`, the server's side, or `{ error }`.                                                                                                                                                  |
 
+The server's split of each request (`server_ms`, `cpu_ms`, `net_ms`, `up`) and the `server-time` finding are read in the browser, from each response's `Server-Timing` header. The profiler adds that header when its [`serverTiming`](/docs/devtools/profiler/configuration#server-timing) option is on, which it is on the dev server and isn't in a build. So on a build they're `null` and missing unless you list `devtools({ profiler: { serverTiming: true } })`, and they don't need `server: true`. Turn it on only where every client is yours, such as a test build or a staging host behind your own access control ([Public deploys](/docs/devtools/profiler/production#public-deploys)).
+
 ```ts title=tests/requests.spec.ts
 import { test, expect } from './fixtures';
 
@@ -123,7 +125,7 @@ test('the login button never reloads the page', async ({ page, ogygia }) => {
 
 `record(actions, { server: true })` also records the server while your actions run: the profiler's CPU across every request they made, their outbound calls, and the requests themselves. It needs `devtools({ profiler: true })` in the app, and on a build the `profilerKey`. The result lands on the session as `server`: the profiler's [JSON report](/docs/devtools/profiler/scripts#for-agents-and-scripts) with a `window`, `{ ms, requests, instances }`, where each request has `method`, `path`, `route`, `ms`, `status` and, from a shared store, `cpu_ms`, `net_ms` and `instance`.
 
-The session's `server-time` finding then splits each slow request into CPU, the wait on outbound calls (naming the slowest) and the network, and `serverBusyMs` holds the server's busy CPU to a budget.
+`serverBusyMs` holds the server's busy CPU over the session to a budget. The per-request `server-time` finding comes from `Server-Timing` instead, not from the window ([Report](#report)).
 
 ```ts title=tests/checkout-server.spec.ts
 import { test, expect } from './fixtures';

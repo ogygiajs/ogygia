@@ -69,7 +69,7 @@ export const heroVideo = flag('hero-video', { control: 50, video: 50 }, { layer:
 
 Mind the arithmetic. A member only experiments inside its own lane, so its real reach is its split divided by the number of members: a 50% variant in a two-member layer reaches 25% of all traffic, and adding a third member shrinks each lane to a third. Adding or removing a member reassigns lanes, so do it between experiments, not during one.
 
-The lanes are worked out over the members registered when the flag is read. Members are sorted by name, so the order modules load in never changes a lane, but a member whose module hasn't loaded at all isn't counted. On plain SvelteKit, import all your flags in `hooks.server.ts` ([Registration](/docs/flags/declaring#registration)).
+The lanes are worked out over the members registered when the flag is read. Members are sorted by name, so the order modules load in never changes a lane, but a member whose module hasn't loaded at all isn't counted. On plain SvelteKit, import all your flags in `hooks.server.ts` ([Registration](/docs/flags/declaring#registration)). Visitors with no id all hash into the same lane, so for them one member runs its own rule (its targeting, say) and every other member answers its control ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)).
 
 Some things outrank the layer. An [override](/docs/flags/overrides), carried claims and a [source](/docs/flags/sources) all come before the lane check, so `?og-exp=hero-redesign:bold` shows QA the variant even for a visitor the other member owns, and a source that answers for a member bypasses the lane, which makes the vendor responsible for exclusion. Don't run the same surface in both systems.
 
