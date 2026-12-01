@@ -1,9 +1,10 @@
-import type { EnvironmentOptions, Logger, Plugin } from 'vite';
+import type { EnvironmentOptions, ESTree, Logger, Plugin, ViteBuilder } from 'vite';
 import type { RegionsSeam } from '@ogygia/compiler/vite';
+import { await_cycle, rendered_init, type AwaitCycle, type RenderedInit } from './await-cycle.ts';
 import { reads_beside } from './beside.ts';
 import { Dependencies } from './dependencies.ts';
 import { Externals } from './externals.ts';
-import { line } from './messages.ts';
+import { OgygiaError, line } from './messages.ts';
 import type { Options } from './options.ts';
 import { RegionGroups, SHARED_CHUNK, clean_id } from './regions.ts';
 
@@ -20,12 +21,32 @@ const NO_REGIONS: Pick<RegionsSeam, 'hosts'> = { hosts: () => new Map() };
 const STRICT_ORDER_SINCE: readonly number[] = [1, 3, 3];
 const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(-)?/;
 
-/** A server output chunk, as far as the external report reads it. */
+const NODE_MODULES = '/node_modules/';
+
+/** A server output chunk, as far as the build's checks and report read it. */
 export interface OutputChunk {
 	type: 'chunk' | 'asset';
 	imports?: readonly string[];
 	dynamicImports?: readonly string[];
+	modules?: Record<string, { code: string | null }>;
 }
+
+/** A module of the built server graph, as Rolldown's `getModuleInfo` gives it. */
+export interface ModuleInfo {
+	isEntry: boolean;
+	importedIds: readonly string[];
+	code?: string | null;
+	inputFormat?: 'es' | 'cjs' | 'unknown';
+}
+
+/** Rolldown's parser, as a plugin's `this.parse`. */
+export type Parse = (code: string, options: { sourceType: 'module' }) => ESTree.Program;
+
+type Order =
+	| { kind: 'strict' }
+	| { kind: 'configured' }
+	| { kind: 'older'; version: string }
+	| { kind: 'cycle'; found: AwaitCycle };
 
 /** Does Rolldown `version` keep each module's run time under strictExecutionOrder in a SvelteKit
  *  server build? A prerelease of the first such version does not count. */
@@ -49,6 +70,11 @@ export class ServerChunks {
 	#dependencies: Dependencies | null = null;
 	#beside: ReadonlySet<string> = new Set();
 	#rolldown: string | null = null;
+	#order: Order | null = null;
+	#imports: ReadonlyMap<string, readonly string[]> = new Map();
+	#found: AwaitCycle | null = null;
+	#fallback: AwaitCycle | null = null;
+	#root = '';
 	#logged: Pick<Logger, 'info' | 'warn'> | null = null;
 
 	constructor(options: Options) {
@@ -63,6 +89,7 @@ export class ServerChunks {
 	/** The app's root: where its dependencies are read from. */
 	root(root: string): void {
 		this.#dependencies = new Dependencies(root);
+		this.#root = root.replaceAll('\\', '/');
 	}
 
 	/** The registries' groups. */
@@ -88,20 +115,15 @@ export class ServerChunks {
 	}
 
 	/** Reads the built server graph (`ids`, `info` as Rolldown's `getModuleIds`, `getModuleInfo`). */
-	graph(
-		ids: Iterable<string>,
-		info: (id: string) => {
-			isEntry: boolean;
-			importedIds: readonly string[];
-			code?: string | null;
-		} | null
-	): void {
+	graph(ids: Iterable<string>, info: (id: string) => ModuleInfo | null): void {
 		const graph = new Map<string, { entry: boolean; imports: readonly string[] }>();
+		const imports = new Map<string, readonly string[]>();
 		const beside = new Set<string>();
 		for (const id of ids) {
 			const m = info(id);
 			if (!m) continue;
 			graph.set(id, { entry: m.isEntry, imports: m.importedIds });
+			if (m.inputFormat !== 'cjs') imports.set(id, m.importedIds);
 			const code = m.code;
 			if (typeof code === 'string' && reads_beside(code)) {
 				const clean = clean_id(id);
@@ -110,12 +132,29 @@ export class ServerChunks {
 			}
 		}
 		this.#beside = beside;
+		this.#imports = imports;
 		this.#regions.shape(graph, (id) => this.framework(id));
 	}
 
-	/** What the SSR environment of a build on Rolldown `rolldown` (its version) gets: on one that
-	 *  keeps each module's run time ({@link keeps_run_order}), strictExecutionOrder, so a module
-	 *  runs when, and in the order, it would without jumpstart, whatever chunk it is in. */
+	/** Under strictExecutionOrder, the module of the server output `bundle` (parsed with `parse`)
+	 *  that still awaits at its top level at or below an import cycle of the built graph, which
+	 *  Rolldown would never finish running, or null. */
+	stuck(bundle: Record<string, OutputChunk>, parse: Parse): AwaitCycle | null {
+		if (this.#order?.kind !== 'strict') return null;
+		const rendered = new Map<string, RenderedInit>();
+		for (const chunk of Object.values(bundle))
+			for (const [id, m] of Object.entries(chunk.modules ?? {}))
+				if (typeof m.code === 'string' && m.code.includes('await'))
+					rendered.set(id, rendered_init(parse(m.code, { sourceType: 'module' })));
+		const inits = new Set<string | null>();
+		for (const r of rendered.values()) if (r.name !== null) inits.add(r.name);
+		const awaits = (id: string) => rendered.get(id)?.awaits.some((a) => !inits.has(a)) === true;
+		this.#found = await_cycle(this.#imports, awaits);
+		return this.#found;
+	}
+
+	/** What the SSR environment of a build on Rolldown `rolldown` (its version) gets: every
+	 *  dependency bundled, and the chunk groups. */
 	environment(rolldown: string): EnvironmentOptions {
 		this.#rolldown = rolldown;
 		return {
@@ -123,7 +162,6 @@ export class ServerChunks {
 			build: {
 				rolldownOptions: {
 					output: {
-						...(keeps_run_order(rolldown) ? { strictExecutionOrder: true } : {}),
 						codeSplitting: {
 							groups: [
 								{ name: SERVER_CHUNK, test: (id) => this.framework(id), priority: 3 },
@@ -137,11 +175,70 @@ export class ServerChunks {
 		};
 	}
 
-	/** The build's line saying its Rolldown cannot keep each module's run time
-	 *  (`jumpstart_run_order`), or null when it can or no server build was shaped. */
+	/**
+	 * The server build's strictExecutionOrder, from the one the Vite config set (`configured`), kept
+	 * when set: on a Rolldown that keeps each module's run time ({@link keeps_run_order}) it is on,
+	 * so a module runs when, and in the order, it would without jumpstart, whatever chunk it is in;
+	 * off on an older one, and off in the build `vite build` makes again when the first found a
+	 * top-level await under an import cycle ({@link ServerChunks.retry}).
+	 */
+	strict(configured: boolean | undefined): boolean | undefined {
+		const version = this.#rolldown ?? '';
+		if (configured !== undefined) this.#order = { kind: 'configured' };
+		else if (!keeps_run_order(version)) this.#order = { kind: 'older', version };
+		else if (this.#fallback !== null) this.#order = { kind: 'cycle', found: this.#fallback };
+		else this.#order = { kind: 'strict' };
+		if (this.#order.kind === 'configured') return configured;
+		return this.#order.kind === 'strict';
+	}
+
+	/** The error that stops a server build whose graph has a top-level await under an import
+	 *  cycle (`jumpstart_await_cycle`). */
+	stopped(found: AwaitCycle): Error {
+		return new OgygiaError('jumpstart_await_cycle', {
+			module: this.#shown(found.module),
+			cycle: found.cycle.map((id) => this.#shown(id)).join(' → ')
+		});
+	}
+
+	/** Has `builder` build the server again, without strictExecutionOrder, when its first build
+	 *  stopped on a top-level await under an import cycle. */
+	retry(builder: Pick<ViteBuilder, 'build'>): void {
+		const build = builder.build.bind(builder);
+		builder.build = async (environment) => {
+			try {
+				return await build(environment);
+			} catch (e) {
+				const found = this.#found;
+				if (environment.name !== SERVER_ENVIRONMENT || found === null || this.#fallback !== null)
+					throw e;
+				this.#fallback = found;
+				return build(environment);
+			}
+		};
+	}
+
+	/** The build's line saying it could not keep each module's run time (`jumpstart_run_order`),
+	 *  and why, or null when it could, the Vite config chose, or no server build was shaped. */
 	order(): string | null {
-		if (this.#rolldown === null || keeps_run_order(this.#rolldown)) return null;
-		return line('jumpstart_run_order', { version: this.#rolldown });
+		const order = this.#order;
+		if (order === null || order.kind === 'strict' || order.kind === 'configured') return null;
+		if (order.kind === 'older')
+			return line('jumpstart_run_order', {
+				reason: `Rolldown ${order.version} cannot keep when each one runs (update Rolldown to 1.3.3 or later: Vite 8.4 or later installs it with a fresh lockfile)`
+			});
+		const { module, cycle } = order.found;
+		return line('jumpstart_run_order', {
+			reason: `${this.#shown(module)} awaits at its top level under the import cycle ${cycle.map((id) => this.#shown(id)).join(' → ')}, which Rolldown's strictExecutionOrder never finishes running, so the server was built again without it`
+		});
+	}
+
+	#shown(id: string): string {
+		const clean = clean_id(id);
+		const at = clean.lastIndexOf(NODE_MODULES);
+		if (at !== -1) return clean.slice(at + NODE_MODULES.length);
+		const root = `${this.#root}/`;
+		return this.#root !== '' && clean.startsWith(root) ? clean.slice(root.length) : clean;
 	}
 
 	/** The build's line naming the bundled packages whose code reads a path beside its own module
@@ -173,10 +270,21 @@ export class ServerChunks {
 			this.root(root);
 			this.#logged = logger;
 		};
-		const reset = () => this.#regions.reset();
-		const graph = (ids: Iterable<string>, info: Parameters<ServerChunks['graph']>[1]) =>
+		const reset = () => {
+			this.#regions.reset();
+			this.#found = null;
+		};
+		const retry = (builder: ViteBuilder) => this.retry(builder);
+		const strict = (configured: boolean | undefined) => this.strict(configured);
+		const graph = (ids: Iterable<string>, info: (id: string) => ModuleInfo | null) =>
 			this.graph(ids, info);
-		const report = (bundle: Record<string, OutputChunk>, config: true | readonly string[]) => {
+		const report = (
+			bundle: Record<string, OutputChunk>,
+			config: true | readonly string[],
+			parse: Parse
+		) => {
+			const found = this.stuck(bundle, parse);
+			if (found !== null) throw this.stopped(found);
 			this.#logged?.info(this.externals(bundle, config).report());
 			for (const warning of [this.order(), this.beside()])
 				if (warning !== null) this.#logged?.warn(warning);
@@ -188,6 +296,13 @@ export class ServerChunks {
 				return environment(name, env.command, this.meta.rolldownVersion);
 			},
 			configResolved: (config) => resolved(config.root, config.logger),
+			buildApp: { order: 'pre', handler: async (builder) => retry(builder) },
+			outputOptions(options) {
+				if (this.environment.name !== SERVER_ENVIRONMENT) return null;
+				const configured = options.strictExecutionOrder;
+				const chosen = strict(configured);
+				return chosen === configured ? null : { ...options, strictExecutionOrder: chosen };
+			},
 			buildStart() {
 				if (this.environment.name === SERVER_ENVIRONMENT) reset();
 			},
@@ -197,7 +312,9 @@ export class ServerChunks {
 			},
 			generateBundle(_output, bundle) {
 				if (this.environment.name === SERVER_ENVIRONMENT)
-					report(bundle, this.environment.config.resolve.external);
+					report(bundle, this.environment.config.resolve.external, (code, options) =>
+						this.parse(code, options)
+					);
 			}
 		};
 	}

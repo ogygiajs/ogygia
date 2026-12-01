@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { rolldown } from 'rolldown';
 import { parseAst } from 'rolldown/parseAst';
-import { await_cycle, awaits_at_top } from '../src/await-cycle.ts';
+import { await_cycle, rendered_init } from '../src/await-cycle.ts';
 
 /** `edges` as a graph: each module and the modules it imports statically. */
 const graph = (edges: Record<string, string[]>) => new Map(Object.entries(edges));
@@ -86,23 +87,63 @@ describe('a top-level await under an import cycle', () => {
 	});
 });
 
-describe('an await at the top level of a module', () => {
-	const top = (code: string) => awaits_at_top(parseAst(code));
+describe('a top-level await a module keeps, as strictExecutionOrder renders it', () => {
+	/** Does the module `code`, imported by an entry beside `DEV = false` in `dev.js` and a module
+	 *  that awaits at its top level in `t.js`, still await at its top level once Rolldown renders it
+	 *  under strictExecutionOrder: something other than another module's init function? */
+	async function kept(code: string): Promise<boolean> {
+		const files: Record<string, string> = {
+			entry: `import './m.js';`,
+			'./m.js': code,
+			'./dev.js': 'export const DEV = false;',
+			'./t.js': 'await 0;'
+		};
+		const b = await rolldown({
+			input: 'entry',
+			logLevel: 'silent',
+			plugins: [
+				{
+					name: 'files',
+					resolveId: (id) => (id in files ? `\0${id}` : null),
+					load: (id) => files[id.slice(1)] ?? null
+				}
+			]
+		});
+		const out = await b.generate({ format: 'esm', strictExecutionOrder: true });
+		await b.close();
+		const rendered = new Map(
+			Object.entries(out.output[0].modules).map(([id, m]) => [
+				id,
+				rendered_init(parseAst(m.code ?? '', { sourceType: 'module' }))
+			])
+		);
+		const inits = new Set([...rendered.values()].map((r) => r.name));
+		return rendered.get('\0./m.js')?.awaits.some((a) => a === null || !inits.has(a)) === true;
+	}
 
-	it('is an await, a for await or an await using outside every function', () => {
-		expect(top('await x;')).toBe(true);
-		expect(top('const a = await import("./a.js");')).toBe(true);
-		expect(top('if (a) { const b = [await c]; }')).toBe(true);
-		expect(top('for await (const a of b) {}')).toBe(true);
-		expect(top('await using a = b;')).toBe(true);
-		expect(top('export default await a;')).toBe(true);
+	it('is an await, a for await or an await using outside every function of the module', async () => {
+		expect(await kept('await x;')).toBe(true);
+		expect(await kept(`import './t.js';\nawait x;`)).toBe(true);
+		expect(await kept(`async function main() {}\nawait main();`)).toBe(true);
+		expect(await kept('export const a = await import("./dev.js");')).toBe(true);
+		expect(await kept('if (globalThis.a) { globalThis.b = [await c]; }')).toBe(true);
+		expect(await kept('for await (const a of b) globalThis.a = a;')).toBe(true);
+		expect(await kept('export default await a;')).toBe(true);
 	});
 
-	it('is not an await inside a function, a method or a class', () => {
-		expect(top('async function f() { await x; }')).toBe(false);
-		expect(top('const f = async () => await x;')).toBe(false);
-		expect(top('const o = { async m() { await x; } };')).toBe(false);
-		expect(top('class A { async m() { for await (const a of b) {} } }')).toBe(false);
-		expect(top('const await_me = 1; // await x')).toBe(false);
+	it('is not the await of a module it imports, which awaits at its own top level', async () => {
+		expect(await kept(`import './t.js';\nglobalThis.m = 1;`)).toBe(false);
+	});
+
+	it('is not an await in a branch the build drops, inside a function or a method', async () => {
+		expect(await kept(`import { DEV } from './dev.js';\nif (DEV) { await x; }`)).toBe(false);
+		expect(await kept('export async function f() { await x; }')).toBe(false);
+		expect(await kept('export const f = async () => await x;')).toBe(false);
+		expect(await kept('setTimeout(async () => { await x; });')).toBe(false);
+		expect(
+			await kept('export async function render() { return run(async () => { await x; }); }')
+		).toBe(false);
+		expect(await kept('export class A { async m() { for await (const a of b) {} } }')).toBe(false);
+		expect(await kept('export const await_me = 1; // await x')).toBe(false);
 	});
 });

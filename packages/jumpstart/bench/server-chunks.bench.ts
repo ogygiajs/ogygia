@@ -1,15 +1,17 @@
 // The work jumpstart adds to a server build: Rolldown asks each group about every module (the
 // framework test, the shared test, the registry name), the built graph is walked once for the shared
-// chunk and each module's code read for a path beside itself, and the build's report reads every
-// chunk's imports and says what it found. Sized like the research fixture: 225 blocks, about 1,000
-// modules.
+// chunk and each module's code read for a path beside itself, and, under strictExecutionOrder, for a
+// top-level await under its import cycles (one dependency in ten imports the next, which imports it
+// back and awaits in a function), and the build's report reads every chunk's imports and says what
+// it found. Sized like the research fixture: 225 blocks, about 1,000 modules.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseAst } from 'rolldown/parseAst';
 import { bench } from '@bench/heisenbench/bench';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { Options } from '../src/options.ts';
-import { ServerChunks } from '../src/server-chunks.ts';
+import { ServerChunks, type OutputChunk } from '../src/server-chunks.ts';
 
 fs.mkdirSync(path.join(os.tmpdir(), 'jumpstart-bench-app'), { recursive: true });
 const ROOT = fs.realpathSync(path.join(os.tmpdir(), 'jumpstart-bench-app'));
@@ -72,23 +74,39 @@ function app(blocks: number) {
 	for (let i = 0; i < 300; i++)
 		info.set(dep(i), {
 			isEntry: false,
-			importedIds: [],
+			importedIds: i % 10 === 0 ? [dep(i + 1)] : i % 10 === 1 ? [dep(i - 1)] : [],
 			code:
 				i % 50 === 0
 					? dedent`
 							const here = dirname(fileURLToPath(import.meta.url));
 							export const f${i} = readFileSync(join(here, 'f${i}.wasm'));
 						`
-					: `export const f${i} = ${i};\n`
+					: i % 10 === 1
+						? `export async function f${i}() { return await Promise.resolve(${i}); }\n`
+						: `export const f${i} = ${i};\n`
 		});
-	const bundle: Record<string, { type: 'chunk'; imports: string[]; dynamicImports: string[] }> = {};
+	const bundle: Record<string, OutputChunk> = {};
 	for (let i = 0; i < 250; i++)
 		bundle[`chunks/c${i}.js`] = {
 			type: 'chunk',
 			imports: ['chunks/server.js', i % 50 === 0 ? 'sharp' : 'node:fs'],
 			dynamicImports: i % 25 === 0 ? [`pg/p${i}`] : []
 		};
-	return { hosts, info, ids: [...info.keys()], bundle };
+	const modules: Record<string, { code: string }> = {};
+	let n = 0;
+	for (const [id, m] of info) {
+		const init = `init_${n++}`;
+		const hoisted = m.code.startsWith('export async function')
+			? m.code.slice('export '.length)
+			: '';
+		modules[id] = {
+			code: `${hoisted}function ${init}() { return (${init} = __esmMin((() => { globalThis.n = ${n}; })))(); }\n`
+		};
+	}
+	const output: Record<string, OutputChunk> = {
+		'chunks/server.js': { type: 'chunk', imports: [], dynamicImports: [], modules }
+	};
+	return { hosts, info, ids: [...info.keys()], bundle, output };
 }
 
 function shaped(blocks: number) {
@@ -96,6 +114,8 @@ function shaped(blocks: number) {
 	const chunks = new ServerChunks(new Options({ external: ['sharp'] }));
 	chunks.root(ROOT);
 	chunks.attach({ hosts: () => a.hosts });
+	chunks.environment('1.3.4');
+	chunks.strict(undefined);
 	return { a, chunks };
 }
 
@@ -104,7 +124,7 @@ bench(
 	({ a, chunks }) => {
 		chunks.regions.reset();
 		chunks.graph(a.ids, (id) => a.info.get(id) ?? null);
-		let n = 0;
+		let n = chunks.stuck(a.output, parseAst) === null ? 0 : 1;
 		for (const id of a.ids) {
 			if (chunks.framework(id)) n++;
 			else if (chunks.shared(id)) n++;
@@ -161,8 +181,13 @@ bench(
 		let n = 0;
 		for (const version of ['1.2.16', '1.3.3-canary.1', '1.3.4', '2.0.0', 'unknown']) {
 			chunks.environment(version);
+			chunks.strict(undefined);
 			n += chunks.order()?.length ?? 0;
 		}
+		n += chunks.stopped({
+			module: `${ROOT}/src/db.js`,
+			cycle: [`${ROOT}/src/a.js`, `${ROOT}/src/a.js`]
+		}).message.length;
 		return n + (chunks.beside()?.length ?? 0);
 	},
 	{

@@ -39,6 +39,15 @@ type Shaped = {
 	};
 };
 
+type OutputHook = (
+	this: { environment: { name: string } },
+	options: { strictExecutionOrder?: boolean }
+) => { strictExecutionOrder?: boolean } | null;
+/** The output options the environment `name` of a build of `p` writes with, from `configured`. */
+const output = (p: Plugin, name: string, configured: { strictExecutionOrder?: boolean } = {}) =>
+	(p.outputOptions as unknown as OutputHook).call({ environment: { name } }, configured) ??
+	configured;
+
 /** The lines a build of `p` on Rolldown `rolldown` warns, from its hooks as Vite calls them. */
 function warned(p: Plugin, rolldown: string): string[] {
 	const lines: string[] = [];
@@ -46,6 +55,7 @@ function warned(p: Plugin, rolldown: string): string[] {
 	const hook = <T>(h: unknown) => h as (this: T, ...args: unknown[]) => unknown;
 	hook(p.configResolved).call(null, { root: app_root(), logger });
 	configure(p, 'ssr', BUILD, rolldown);
+	output(p, 'ssr');
 	const environment = { name: 'ssr', config: { resolve: { external: [] } } };
 	hook(p.generateBundle).call({ environment }, {}, {});
 	return lines;
@@ -70,10 +80,10 @@ describe('the server chunks', () => {
 		expect(configure(p, 'ssr', SERVE)).toBeUndefined();
 		const ssr = configure(p, 'ssr', BUILD) as Shaped;
 		expect(ssr.resolve).toEqual({ noExternal: true, external: ['sharp'] });
-		const output = ssr.build.rolldownOptions.output;
-		expect(output.strictExecutionOrder).toBe(true);
+		expect(output(p, 'ssr').strictExecutionOrder).toBe(true);
+		expect(output(p, 'client')).toEqual({});
 		expect(
-			output.codeSplitting.groups.map((g) => [
+			ssr.build.rolldownOptions.output.codeSplitting.groups.map((g) => [
 				typeof g.name === 'string' ? g.name : 'by module',
 				g.priority
 			])
@@ -87,8 +97,8 @@ describe('the server chunks', () => {
 	it('keeps when each module runs on Rolldown 1.3.3 or later, and on an older one says, in one coded line, that every bundled dependency runs at server start', () => {
 		const strict = (rolldown: string) => {
 			const p = new ServerChunks(new Options()).plugin();
-			const output = (configure(p, 'ssr', BUILD, rolldown) as Shaped).build.rolldownOptions.output;
-			return output.strictExecutionOrder === true;
+			configure(p, 'ssr', BUILD, rolldown);
+			return output(p, 'ssr').strictExecutionOrder === true;
 		};
 		for (const newer of ['1.3.3', '1.3.4', '1.10.0', '2.0.0', '2.0.0-beta.1'])
 			expect(strict(newer), newer).toBe(true);
@@ -100,6 +110,16 @@ describe('the server chunks', () => {
 		]);
 		const now = warned(new ServerChunks(new Options()).plugin(), '1.3.4');
 		expect(now.filter((l) => l.includes('jumpstart_run_order'))).toEqual([]);
+	});
+
+	it('keeps the strictExecutionOrder the Vite config sets, on or off', () => {
+		for (const configured of [true, false]) {
+			const p = new ServerChunks(new Options()).plugin();
+			configure(p, 'ssr', BUILD, configured ? '1.2.16' : '1.3.4');
+			expect(output(p, 'ssr', { strictExecutionOrder: configured })).toEqual({
+				strictExecutionOrder: configured
+			});
+		}
 	});
 
 	it('a group named by module carries a debugName, so Rolldown prints no line asking for one', () => {

@@ -125,13 +125,14 @@ async function build(root: string, toy: Toy, jumpstart: boolean, app = true): Pr
 			const context = {
 				environment: ssr,
 				getModuleIds: () => this.getModuleIds(),
-				getModuleInfo: (id: string) => this.getModuleInfo(id),
-				parse: (code: string) => this.parse(code)
+				getModuleInfo: (id: string) => this.getModuleInfo(id)
 			};
 			hook(p.buildEnd).call(context);
 		},
 		generateBundle(o, bundle) {
-			hook(p.generateBundle).call({ environment: ssr }, o, bundle);
+			const parse = (code: string, options: { sourceType: 'module' }) => this.parse(code, options);
+			const context = { environment: ssr, parse };
+			hook(p.generateBundle).call(context, o, bundle);
 		}
 	};
 	const builder = {
@@ -186,10 +187,25 @@ const log = (name: string, extra = '') =>
 const AWAIT_CYCLE: Toy = {
 	files: {
 		'src/index.js': `import 'kit';\n${log('index')}`,
-		'src/load.js': `import { user } from './lib/index.js';\n${log('load')}export const who = user;\n`,
-		'src/lib/index.js': `export * from './db.js';\nexport * from './auth.js';\n`,
-		'src/lib/db.js': `await new Promise((r) => setTimeout(r, 5));\n${log('db')}export const db = 'db';\n`,
-		'src/lib/auth.js': `import { db } from './index.js';\n${log('auth')}export const user = () => db;\n`,
+		'src/load.js': dedent`
+			import { user } from './lib/index.js';
+			${log('load')}
+			export const who = user;
+		`,
+		'src/lib/index.js': dedent`
+			export * from './db.js';
+			export * from './auth.js';
+		`,
+		'src/lib/db.js': dedent`
+			await new Promise((r) => setTimeout(r, 5));
+			${log('db')}
+			export const db = 'db';
+		`,
+		'src/lib/auth.js': dedent`
+			import { db } from './index.js';
+			${log('auth')}
+			export const user = () => db;
+		`,
 		'node_modules/kit/index.js': log('kit')
 	},
 	inputs: { index: 'src/index.js', load: 'src/load.js' }
@@ -400,6 +416,34 @@ describe('a top-level await under an import cycle', () => {
 				'src/lib/db.js awaits at its top level under the import cycle src/lib/index.js → src/lib/auth.js → src/lib/index.js'
 			)
 		]);
+	});
+
+	it("keeps strictExecutionOrder when the await sits in a branch the build drops, as SvelteKit's own server runtime has one under its cycles", async () => {
+		const toy: Toy = {
+			files: {
+				...AWAIT_CYCLE.files,
+				'src/lib/db.js': dedent`
+					import { DEV } from 'esm-env';
+					if (DEV) await new Promise((r) => setTimeout(r, 5));
+					${log('db')}
+					export const db = 'db';
+				`,
+				'node_modules/esm-env/index.js': 'export const DEV = false;\n',
+				'node_modules/lazy/index.js': log('lazy'),
+				'src/lazy.js': `import 'lazy';\n${log('lazy page')}`
+			},
+			inputs: { ...AWAIT_CYCLE.inputs, lazy: 'src/lazy.js' }
+		};
+		const root = write(toy);
+		const off = ran((await build(root, toy, false)).out, ['index.js', 'load.js', 'lazy.js']);
+		const on = await build(root, toy, true);
+		expect(off).toEqual([
+			'index.js: kit, index',
+			'load.js: db, auth, load',
+			'lazy.js: lazy, lazy page'
+		]);
+		expect(ran(on.out, ['index.js', 'load.js', 'lazy.js'])).toEqual(off);
+		expect(on.warned.filter((l) => l.includes('jumpstart_run_order'))).toEqual([]);
 	});
 
 	it("a build Vite's build() starts, which cannot build again, stops with a coded error naming the module and the cycle", async () => {
