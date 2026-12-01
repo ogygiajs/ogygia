@@ -11,9 +11,9 @@
  * @example
  * ```ts
  * // src/hooks.server.ts
- * import { ogygiaHandle } from 'ogygia/hooks';
+ * import * as ogygia from 'ogygia/server';
  * import { sequence } from '@sveltejs/kit/hooks';
- * export const handle = sequence(ogygiaHandle(), myOtherHandle);
+ * export const handle = sequence(ogygia.handle(), myOtherHandle);
  * ```
  *
  * @packageDocumentation

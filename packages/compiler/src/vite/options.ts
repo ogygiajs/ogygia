@@ -187,7 +187,6 @@ const OPTION_KEYS: Readonly<Record<keyof OgygiaOptions, true>> = {
 export function assert_known_options(options: OgygiaOptions): void {
 	for (const key of Object.keys(options)) {
 		if (key in OPTION_KEYS) continue;
-		if (key === 'barrels') throw new OgygiaError('barrels_option_removed');
 		throw new OgygiaError('option_unknown', {
 			option: key,
 			known: Object.keys(OPTION_KEYS)

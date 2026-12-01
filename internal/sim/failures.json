@@ -508,12 +508,6 @@
 		},
 		{
 			"site": "packages/compiler/src/vite/options.ts > assert_known_options > throw:0",
-			"reason": "the barrels option points at its plugin until 0.15",
-			"test": "packages/compiler/test/config-surface.test.ts",
-			"name": "rejects barrels (now the @ogygia/barrels plugin), any value"
-		},
-		{
-			"site": "packages/compiler/src/vite/options.ts > assert_known_options > throw:1",
 			"reason": "a key ogygia() does not have fails the build instead of doing nothing",
 			"test": "packages/compiler/test/config-surface.test.ts",
 			"name": "`%s` is an unknown option, named with the keys there are"
@@ -883,6 +877,18 @@
 			"reason": "a shadow root that refuses a sheet (an engine's own refusal): happy-dom adopts every sheet",
 			"test": "packages/rewrite/test/browser/restore.test.ts",
 			"name": "a root that cannot adopt its sheet leaves the others in the answer theirs"
+		},
+		{
+			"site": "packages/rewrite/src/restore.ts > restore_roots > declarative > catch:0",
+			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30): browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
+			"test": "packages/rewrite/test/check-jsdom.test.ts",
+			"name": "check() of a region restores its host under jsdom"
+		},
+		{
+			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > take > catch:0",
+			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30), seen by a replace-handoff root's observer: browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
+			"test": "packages/rewrite/test/check-jsdom.test.ts",
+			"name": "a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer"
 		},
 		{
 			"site": "packages/core/src/runtime/entry-locations.ts > run > fetch:0",
@@ -4623,12 +4629,6 @@
 			"name": "every generated case"
 		},
 		{
-			"site": "packages/compiler/src/region/marked-imports.ts > refuse_as_region > throw:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
-			"test": "packages/compiler/test/named-region-imports.test.ts",
-			"name": "in a .svelte host: a named import with the same options, aliased to the const"
-		},
-		{
 			"site": "packages/compiler/src/region/marked-imports.ts > check_marked_uses > fail > throw:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/named-region-imports.test.ts",
@@ -6039,6 +6039,12 @@
 			"why": "the import of vite runs only inside the ogygia Vite plugin (vite/index.ts hands each component to preprocess_component_for_css), and vite is a required peer of @ogygia/compiler: a process running the plugin has vite to import.",
 			"by": "packages/compiler/package.json",
 			"name": "\"vite\": \"catalog:peers\""
+		},
+		{
+			"site": "packages/compiler/src/vite/core-halves.ts > CoreHalves > read > parse:0",
+			"why": "it parses core's own package.json, the file core's contract module already parsed while it loaded (OGYGIA_VERSION), and the compiler imports that module before any plugin is made: a package.json that does not parse fails that import first, so this parse never sees one.",
+			"by": "packages/core/src/contract/core-files.ts",
+			"name": "OGYGIA_VERSION"
 		},
 		{
 			"site": "packages/compiler/src/vite/index.ts > ogygia > generateBundle > import:0",

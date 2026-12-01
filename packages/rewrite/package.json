@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/rewrite",
-	"version": "0.16.5",
+	"version": "0.17.0",
 	"description": "An app's own pass over the HTML ogygia sends (a web-component server render): ogygia puts back what it moved before anything hydrates",
 	"keywords": [
 		"ogygia",
@@ -75,6 +75,7 @@
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
 		"happy-dom": "catalog:sim",
+		"jsdom": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
 		"svelte": "catalog:",

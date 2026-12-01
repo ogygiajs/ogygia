@@ -67,14 +67,14 @@ The page component pulls the document from `data` and renders its component. Eve
 
 ```svelte
 <script lang="ts">
-	import { Doc, SideNav, OnThisPage } from '@ogygia/content';
+	import { Doc, Sidebar, OnThisPage } from '@ogygia/content';
 
 	let { data } = $props();
 	const { doc, nav } = data;
 </script>
 
 <div class="layout">
-	<SideNav tree={nav} />
+	<Sidebar {nav} />
 
 	<article>
 		<h1>{doc.title}</h1>

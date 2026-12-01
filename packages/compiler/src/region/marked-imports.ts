@@ -65,20 +65,6 @@ export function marked_import_bindings(
 	return specifiers.map((s) => ({ local: s.local.name as string, exportName: export_name_of(s) }));
 }
 
-function is_import_meta_og(node: SvelteNode, prop: string): boolean {
-	return (
-		node?.type === 'MemberExpression' &&
-		node.property?.type === 'Identifier' &&
-		node.property.name === prop &&
-		node.object?.type === 'MemberExpression' &&
-		node.object.property?.type === 'Identifier' &&
-		node.object.property.name === 'og' &&
-		node.object.object?.type === 'MetaProperty' &&
-		node.object.object.meta?.name === 'import' &&
-		node.object.object.property?.name === 'meta'
-	);
-}
-
 const SKIP_KEYS: ReadonlySet<string> = new Set([
 	'start',
 	'end',
@@ -108,47 +94,6 @@ function walk(
 		if (v && typeof v === 'object') walk(v, visit, ancestors);
 	}
 	ancestors.pop();
-}
-
-/**
- * `import.meta.og.asRegion(…)` is gone. Any call anywhere in `roots` throws `as_region_removed`,
- * listing for each call the marked import that replaces it (same options, aliased to the `const`).
- */
-export function refuse_as_region(roots: unknown[], source: string, host: string): void {
-	if (!source.includes('asRegion')) return;
-	const imports = new Map<string, SvelteNode>();
-	for (const root of roots)
-		walk(root, (n) => {
-			if (n.type !== 'ImportDeclaration') return;
-			for (const s of n.specifiers ?? []) imports.set(s.local?.name, n);
-			return false;
-		});
-	const fixes: string[] = [];
-	for (const root of roots)
-		walk(root, (n, ancestors) => {
-			if (n.type !== 'CallExpression' || !is_import_meta_og(n.callee, 'asRegion')) return;
-			const comp = n.arguments?.[0];
-			const opts = n.arguments?.[1];
-			const comp_name = comp?.type === 'Identifier' ? String(comp.name) : 'Component';
-			const parent = ancestors[ancestors.length - 1];
-			const local =
-				parent?.type === 'VariableDeclarator' && parent.id?.type === 'Identifier'
-					? String(parent.id.name)
-					: comp_name;
-			const decl = imports.get(comp_name);
-			const spec_node = decl?.specifiers?.find((s: SvelteNode) => s.local?.name === comp_name);
-			const export_name =
-				spec_node && spec_node.type !== 'ImportNamespaceSpecifier'
-					? export_name_of(spec_node)
-					: comp_name;
-			const spec = decl ? source.slice(decl.source.start, decl.source.end) : `'…'`;
-			const with_text = opts ? source.slice(opts.start, opts.end) : `{ wake: 'load' }`;
-			fixes.push(
-				`  line ${line_of(source, n.start)}: import ${binding_text(export_name, local)} from ${spec} with ${with_text};`
-			);
-			return false;
-		});
-	if (fixes.length) throw new OgygiaError('as_region_removed', { host, fixes: fixes.join('\n') });
 }
 
 function pattern_names(p: SvelteNode | null | undefined, out: Set<string>): void {

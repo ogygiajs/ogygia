@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { VirtualTable, import_chain } from '../src/virtual/resolver.ts';
+import { importers_in } from '../src/vite/importers.ts';
 import { Queries } from '../src/queries.ts';
 import { route_reader } from '../src/kit.ts';
 import { node_fs } from '../src/fs.ts';
@@ -144,6 +145,35 @@ describe('the virtual-module table', () => {
 		expect(() => table.resolve('ogygia:server', { ssr: false, dev: false })).toThrow(
 			'and the browser build imported it.'
 		);
+	});
+
+	it('reads a chain’s importers from module info, else the dev module graph, else names just the module', () => {
+		const refused = new Error('[vite] The "importers" property of ModuleInfo is not supported.');
+		const no_importers = (id: string) =>
+			new Proxy(
+				{ id },
+				{
+					get(info, key) {
+						if (key in info) return info[key as keyof typeof info];
+						throw refused;
+					}
+				}
+			);
+		const graph = {
+			getModuleById: (id: string) =>
+				id === '/app/src/lib/a.ts'
+					? { importers: new Set([{ id: null }, { id: '/app/src/routes/+page.svelte' }]) }
+					: undefined
+		};
+		const built = importers_in({ getModuleInfo: () => ({ importers: ['/app/b.ts'] }) });
+		expect(built('/app/a.ts')).toEqual(['/app/b.ts']);
+		const dev = importers_in({ getModuleInfo: no_importers, environment: { moduleGraph: graph } });
+		expect(import_chain('/app/src/lib/a.ts', dev, '/app')).toBe(
+			'`src/lib/a.ts` ← `src/routes/+page.svelte`'
+		);
+		const unknown = importers_in({ getModuleInfo: no_importers, environment: {} });
+		expect(import_chain('/app/src/lib/a.ts', unknown, '/app')).toBe('`src/lib/a.ts`');
+		expect(importers_in({ getModuleInfo: () => null })('/app/a.ts')).toBeUndefined();
 	});
 
 	it('finds a module a leg’s output may not hold, however it got in', () => {

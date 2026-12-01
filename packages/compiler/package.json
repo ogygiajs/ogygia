@@ -1,6 +1,6 @@
 {
 	"name": "@ogygia/compiler",
-	"version": "0.16.5",
+	"version": "0.17.0",
 	"description": "The compiler of ogygia (SSR islands for SvelteKit): the region transform, the build's link step and the Vite plugin",
 	"keywords": [
 		"compiler",
@@ -82,6 +82,7 @@
 		"@types/node": "catalog:",
 		"@typescript/native": "catalog:tsgo",
 		"fast-check": "catalog:",
+		"jsdom": "catalog:",
 		"mdsvex": "catalog:",
 		"rolldown": "catalog:",
 		"sass-embedded": "^1.104.1",
