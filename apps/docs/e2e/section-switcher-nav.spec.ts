@@ -111,6 +111,6 @@ test('loaded on a section page, the switcher still opens after a navigation insi
 	await expect(page.locator(TRIGGER)).toHaveCount(1, { timeout: 60_000 });
 	await sidebar_nav(page, 'Plugins', '/docs/core/plugins');
 	await opens(page);
-	await sidebar_nav(page, 'Overview', '/docs/core/overview');
+	await sidebar_nav(page, 'Core', '/docs/core/overview');
 	await opens(page);
 });

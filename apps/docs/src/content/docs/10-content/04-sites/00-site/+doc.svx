@@ -26,7 +26,7 @@ export const docs = site({ outline: guides, checks: [links()] });
 
 ## Scaffold {#from-zero}
 
-`npx ogygia site init` writes a working docs site into your app as ordinary files: a collection and its `site()`, two starter pages, the page route, a layout with the shell, a `+layout.ts` (`csr = false`, `prerender = true`), a home page, an error page, the search, sitemap, `llms.txt` and raw markdown routes, and a search page that works without JavaScript. [CLI commands](/docs/cli/commands#site-init) lists every file and flag.
+`npx ogygia site init` writes a working docs site into your app as ordinary files: a collection and its `site()`, two starter pages, the page route, a layout with the shell, a `+layout.ts` (`csr = false`, `prerender = true`), a home page, an error page, the search, sitemap, `llms.txt` and raw markdown routes, and a search page that works without JavaScript. [Docs site](/docs/cli/setup#docs-site) lists every file, and [`site init`](/docs/cli/commands#site-init) every flag.
 
 The scaffold takes the short path. Its collection is a `markdown` loader placed in one `Docs` group, rather than the bare `folder` collection below. It keeps the site in `src/lib/docs.ts`, an ordinary module, and its page and layout import it directly, so every body renders in the page's own server pass with no remote functions. That works on `csr = false` routes, but the build warns with [`content_collection_not_server_only`](/e/content_collection_not_server_only), because nothing stops a client module from importing the corpus. The rest of this page builds the other shape, where the site lives in a server module and pages read it through [remotes](/docs/content/sites/remotes). Move the scaffold to it when the warning matters to you.
 

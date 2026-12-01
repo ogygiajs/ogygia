@@ -119,7 +119,7 @@ if (is_dump(dump)) {
 
 ## MCP
 
-`npx ogygia mcp` gives an AI agent the profiler as tools, and `npx ogygia ai` registers it for Claude Code ([MCP server](/docs/cli/commands#mcp)):
+`npx ogygia mcp` gives an AI agent the profiler as tools, and `npx ogygia ai` registers it for Claude Code ([MCP server](/docs/cli/ai-agents#mcp-server)):
 
 - **`ogygia_profile`** profiles a full URL on your running app and returns a digest: the verdict, the median render, the findings, time by category, the hottest functions and components, the network and the heap. It sends `key` as `x-profiler-key`, takes `runs` (1 to 50, default 5) and `base`, and clears a stuck recording before it tries again. Given a bare path, it doesn't profile: it asks for the full URL and lists the local servers it found running the profiler, unless you also pass `origin`.
 - **`ogygia_profile_open`** opens a downloaded `.ogp` with its export key and returns the same digest, with no server involved.
@@ -128,7 +128,7 @@ The digest leads with the same three fixes and running totals as the report's [f
 
 ## CI budgets {#in-ci-budgets-and-the-first-bad-commit}
 
-`ogygia perf` renders a list of pages under the profiler on a running server (a preview in the workflow, or a deployed preview), built in a non-production mode such as `vite build --mode staging` so the profiler is listed ([Recommended setup](/docs/devtools/profiler/production#recommended)). It writes a snapshot and judges it against a baseline under a budget. It exits with 1 when the budget fails, and writes the PR comment as markdown. [`perf`](/docs/cli/commands#perf) lists its flags.
+`ogygia perf` renders a list of pages under the profiler on a running server (a preview in the workflow, or a deployed preview), built in a non-production mode such as `vite build --mode staging` so the profiler is listed ([Recommended setup](/docs/devtools/profiler/production#recommended)). It writes a snapshot and judges it against a baseline under a budget. It exits with 1 when the budget fails, and writes the PR comment as markdown. [`perf`](/docs/cli/commands#perf) lists its flags, and [Perf budgets](/docs/cli/perf-budgets) covers the snapshot and the verdict in full.
 
 ```bash
 # the baseline: the same command on main, its snapshot kept as an artifact
@@ -179,7 +179,7 @@ The `_max_` keys are caps: a page that was always over one fails even with no gr
 
 ### First bad commit
 
-When a page got slower somewhere in the last N commits, `ogygia bisect` builds and profiles commits between a good one and a bad one in a binary search, each in its own git worktree, and names the culprit. [`bisect`](/docs/cli/commands#bisect) lists its flags.
+When a page got slower somewhere in the last N commits, `ogygia bisect` builds and profiles commits between a good one and a bad one in a binary search, each in its own git worktree, and names the culprit. [`bisect`](/docs/cli/commands#bisect) lists its flags, and [First bad commit](/docs/cli/perf-budgets#first-bad-commit) describes the servers it starts.
 
 ```bash
 npx ogygia bisect --good v1.4.0 --bad HEAD --page /products \

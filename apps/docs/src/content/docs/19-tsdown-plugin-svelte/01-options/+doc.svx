@@ -1,47 +1,75 @@
 ---
 title: Options
-summary: Every option of svelte(), with its default, and how to set root in a monorepo.
+summary: Every option of svelte(), with its default. Where the components are and where they go, the preprocessors that turn their script into JavaScript, the types and the tsconfig they're made with, and setting root in a monorepo.
 related:
   - tsdown-plugin-svelte/overview
   - tsdown-plugin-svelte/how-it-works
 ---
 
-`svelte()` takes one options object, and every key is optional:
+`svelte()` takes one options object, and every key is optional. With none, it reads components from `src` in the folder tsdown runs in, writes them to `dist`, preprocesses them with `vitePreprocess`, and generates their types with your `tsconfig.json`.
 
-```ts
-svelte({
-  root: process.cwd(),
-  src: 'src',
-  out: 'dist',
-  preprocess: vitePreprocess({ script: true }),
+```ts title=tsdown.config.ts
+import { defineConfig } from 'tsdown';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { svelte } from '@ogygia/tsdown-plugin-svelte';
+
+export default defineConfig({
+  entry: ['src/**/*.ts'],
+  unbundle: true,
+  fixedExtension: false,
   dts: true,
-  tsconfig: 'tsconfig.json'
+  plugins: [
+    svelte({
+      root: process.cwd(),
+      src: 'src',
+      out: 'dist',
+      preprocess: vitePreprocess({ script: true }),
+      dts: true,
+      tsconfig: 'tsconfig.json'
+    })
+  ],
+  deps: { neverBundle: ['svelte', /\.svelte$/] }
 });
 ```
 
-| Option       | Default                            | What it does                                                                       |
-| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `root`       | `process.cwd()`                    | The package root that `src`, `out` and `tsconfig` are relative to.                 |
-| `src`        | `'src'`                            | Where your components and `.css` files live.                                       |
-| `out`        | `'dist'`                           | Where they are written. Match tsdown's `outDir`.                                   |
-| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors for the script and styles (one or a list).                    |
-| `dts`        | `true`                             | Write a `.svelte.d.ts` beside each component. Needs `svelte2tsx` and `typescript`. |
-| `tsconfig`   | `'tsconfig.json'`                  | The tsconfig the component types are generated with.                               |
+| Option       | Default                            | What it does                                                                                 |
+| ------------ | ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| `root`       | `process.cwd()`                    | The package root that `src`, `out` and `tsconfig` are relative to.                           |
+| `src`        | `'src'`                            | Where your components and `.css` files live. Every `.svelte` and `.css` file under it ships. |
+| `out`        | `'dist'`                           | Where they're written. Match tsdown's `outDir`.                                              |
+| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors, one or a list, run on each component before its template is stripped.  |
+| `dts`        | `true`                             | Write a `.svelte.d.ts` beside each component. Needs `svelte2tsx` and `typescript`.           |
+| `tsconfig`   | `'tsconfig.json'`                  | The tsconfig the component types are generated with.                                         |
 
-## preprocess
+## Preprocessors {#preprocess}
 
-The default is `vitePreprocess({ script: true })` from `@sveltejs/vite-plugin-svelte`, which turns `<script lang="ts">` into JS. Pass your own preprocessors to add others (for example a CSS preprocessor), or to avoid the `@sveltejs/vite-plugin-svelte` dependency. Without it installed and without `preprocess`, the build stops with a message that says so.
+The default is `vitePreprocess({ script: true })` from `@sveltejs/vite-plugin-svelte`, which turns `<script lang="ts">` into JavaScript and handles `<style lang="…">` for the preprocessors you have installed. Pass your own to add others, such as a CSS preprocessor, or to drop the `@sveltejs/vite-plugin-svelte` dependency. Without it installed and without `preprocess`, the build stops with an error that says to pass `preprocess` or install `@sveltejs/vite-plugin-svelte`.
 
-## dts and tsconfig
+Whatever you pass must turn the script's TypeScript into JavaScript. The plugin removes TypeScript only from the template, and removes `lang="ts"` from each script, so a script left as TypeScript would ship as broken JavaScript. `preprocess: []` is only right for components whose scripts are JavaScript already.
 
-The component types are generated with your `tsconfig.json`, extended with `isolatedDeclarations` turned off: svelte2tsx's generated component code never carries the annotations that option demands, so a library that turns it on for its `.ts` files would otherwise get no component types. Your `.ts` declarations are still tsdown's, built with your config as it is.
+## Types {#dts-and-tsconfig}
+
+After tsdown writes the bundle, svelte2tsx generates every component's declarations, and the plugin copies the `.svelte.d.ts` files next to the components. Your `.ts` declarations are still tsdown's, built with your config as it is.
+
+The component types are generated with `tsconfig` extended with `isolatedDeclarations` turned off. svelte2tsx's component code never carries the annotations that option demands, so a library that turns it on for its `.ts` files would otherwise get no component types. When the file doesn't exist, svelte2tsx runs with its own defaults.
+
+`dts: false` skips all of it, and then neither `svelte2tsx` nor `typescript` needs to be installed.
 
 ## Monorepos {#in-a-monorepo}
 
-When tsdown runs from another folder (a workspace root, a shared build script), set `root` to the package's own folder:
+`root`, and the paths under it, default to the folder tsdown runs in. When tsdown runs from another folder, such as a workspace root or a shared build script, set `root` to the package's own folder:
 
 ```ts title=tsdown.config.ts
 import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'tsdown';
+import { svelte } from '@ogygia/tsdown-plugin-svelte';
 
-svelte({ root: fileURLToPath(new URL('.', import.meta.url)) });
+export default defineConfig({
+  entry: ['src/**/*.ts'],
+  unbundle: true,
+  fixedExtension: false,
+  dts: true,
+  plugins: [svelte({ +++root: fileURLToPath(new URL('.', import.meta.url))+++ })],
+  deps: { neverBundle: ['svelte', /\.svelte$/] }
+});
 ```

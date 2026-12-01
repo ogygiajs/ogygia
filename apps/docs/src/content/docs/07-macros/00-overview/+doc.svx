@@ -45,7 +45,7 @@ The others come with a package, and work when its plugin is listed beside `ogygi
 
 A region isn't a macro: you mark it on its import (`import { Header } from '$lib/ui' with { wake: 'load' }`). See [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
 
-A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Plugins](/docs/core/plugins#the-build-context-b) describes it.
+A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Macros](/docs/core/build#macros) in Build context describes it.
 
 ## Types
 

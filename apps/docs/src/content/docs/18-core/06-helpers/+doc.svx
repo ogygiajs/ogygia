@@ -1,0 +1,85 @@
+---
+title: Helpers
+summary: 'What a plugin''s server code uses besides the hooks: region values it can hand to <Region>, late regions that arrive after the document, route config for a programmatic router, the CSS of components it renders, and the pure helpers in plugin/utils.'
+related:
+  - core/context
+  - regions/held-regions
+  - router/overview
+---
+
+The hooks are when a plugin runs. This page is what it works with: values, wires and small helpers from `@ogygia/core/plugin`, `/plugin/css` and `/plugin/utils`. Each also comes from `ogygia/plugin…` under the same subpath.
+
+```ts title=src/server.ts
+import { defineServer, htmlRegion } from '@ogygia/core/plugin';
+import { html } from '@ogygia/core/plugin/utils';
+
+export const banner = (text: string) => htmlRegion(String(html`<p class="banner">${text}</p>`));
+
+export default defineServer({});
+```
+
+## Region values
+
+A plugin's server code can make the same values an app places with `<Region>`, so a load can return them like any [held region](/docs/regions/held-regions):
+
+| Function                   | What it makes                                                                                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `region(Component, props)` | A region of a component, the same as `region` from `ogygia`, without loading the whole front door.                                                                                                                  |
+| `htmlRegion(html)`         | A region holding finished HTML, placed as it is, with no island. Escape what goes in it: `html` from `plugin/utils` does.                                                                                           |
+| `deferredRegion(id, url)`  | A region whose HTML the browser fetches from `url`, a [capability](/docs/core/context#capabilities) your plugin minted (`''` for one that never fetches). It's HTML only: islands in the answer wake by themselves. |
+
+[Federation](/docs/federation/remote-regions) makes another app's page into a region this way.
+
+## Late regions
+
+A late region is one whose HTML arrives after the document has flushed, down the same response, the way a [streamed page](/docs/router/streaming) fills its slots. A plugin that renders a page itself, outside Kit's routes, drives it in three steps:
+
+1. `openLateScope()`, before the render, arms the request's capture: a `<Region of={promise}>` in that render then registers its promise, and its placeholder is wrapped in a slot.
+2. `takeLateRegions()`, after the render, returns `{ id, promise }` for each slot, or `null` when none registered, and clears the list.
+3. For each one, as it settles, write `lateChunk(id, html)` down the response. `lateSlot(id, html)` makes a slot by hand, and `LATE_BOOT_SCRIPT` is the inline script for the `<head>` that moves each chunk into its slot as the document parses.
+
+The [server router](/docs/router/overview) is built on these.
+
+## Route config for routers
+
+`ctx.routeConfig(key)` reads a key from the page's `config`. For Kit routes the build reads it ([Route config](/docs/core/build#route-config)). A programmatic router, whose pages are values rather than files, answers for its own paths with `registerRouteConfig(key, matcher)`:
+
+```ts title=src/router.ts
+import { registerRouteConfig, type RouteConfig } from '@ogygia/core/plugin';
+
+const tables = new Map<string, RouteConfig>([['/pricing', { stamp: false }]]);
+
+registerRouteConfig('my-router', (pathname) => tables.get(pathname));
+```
+
+The matcher returns `undefined` for a path that isn't its own, so the next matcher, then the Kit page, answers. For a path it claims, it returns the route's merged config, and a key that config lacks answers `undefined` without asking Kit. Registering the same `key` again replaces the old matcher, which matters in dev, where `hooks.server.ts` runs again on an edit.
+
+## Component CSS
+
+A page rendered outside Kit's routes has no file-derived link to its components' styles. `componentCssHead(components)` from `@ogygia/core/plugin/css` returns the `<link>` and `<style>` tags for the components one render placed (a layout chain and its page), each component's whole tree, without the ones this request already linked. Put the result in the document's head.
+
+It needs the components' modules named as [page modules](/docs/core/build#page-modules). On the dev server, a render with none named warns once with [`router_css_inactive`](/e/router_css_inactive). Outside the app's Vite pipeline, such as in a unit test, it returns an empty string.
+
+## Stored documents
+
+`STORED_DOCUMENT_META` is the `<meta name="ogygia-stored" content="hit">` tag a plugin puts in a document it serves from a store rather than from the render that just happened. With it, the runtime treats `render: 'live'` lakes as stale on their first mount and fetches them fresh. [Postrender](/docs/postrender/overview) stamps it on every hit.
+
+## Utils
+
+`@ogygia/core/plugin/utils` holds pure helpers with no context and no state, safe in any bundle, a browser's included:
+
+| Helper                                                | What it does                                                                                                                                                                                                                                                                     |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `html`, `attr`, `trustedHtml`, `Html`                 | Build HTML with each value escaped for where it sits: text, a quoted attribute, or a URL attribute, where a `javascript:` URL becomes harmless. `attr(name, value)` is an optional attribute. `html.svelte` also escapes `{` and `}`, for markup written into a Svelte template. |
+| `escapeText`, `escapeAttr`                            | Escape `&`, `<` and `>` for text, or `&` and `"` for an attribute value.                                                                                                                                                                                                         |
+| `decodeText`                                          | Turn HTML text back into plain text, decoding its character references.                                                                                                                                                                                                          |
+| `closeSafe`                                           | Make code safe to write inline in a `<script>`: no `</script` and no `<!--` inside.                                                                                                                                                                                              |
+| `isScriptUrl`                                         | Whether a browser would run a URL as script (`javascript:`, `vbscript:`, `data:`), its scheme read as a URL parser reads it.                                                                                                                                                     |
+| `srcsetCandidates`                                    | Split a `srcset` value as the HTML spec does.                                                                                                                                                                                                                                    |
+| `isSpace`                                             | Whether a character code is whitespace, as `\s` matches it.                                                                                                                                                                                                                      |
+| `fnv1a32`                                             | A fast 32-bit hash, stable across runs. Not for anything secret.                                                                                                                                                                                                                 |
+| `SizedLru`                                            | A cache map bounded by bytes and entries: `new SizedLru(maxBytes, maxEntries)`, then `set(key, value, bytes, expires)` and `get(key, now)`.                                                                                                                                      |
+| `sourceTag`                                           | The receipt tag one call to an `import.meta.og.source` function files, or `null` for any other function.                                                                                                                                                                         |
+| `dedent`                                              | Strip the common indent of a block of text, as a function or a template tag.                                                                                                                                                                                                     |
+| `contentCssKey`                                       | The stable key of a markup module's own scoped CSS.                                                                                                                                                                                                                              |
+| `StandardSchemaV1`, `StandardResult`, `StandardIssue` | The [Standard Schema](https://standardschema.dev) types, to validate a value with any schema library.                                                                                                                                                                            |

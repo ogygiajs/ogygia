@@ -1,189 +1,163 @@
 ---
 title: Commands
-summary: Every command of `npx ogygia` with its flags (init, site init, keys, fragments, ai, mcp, perf and bisect) and the tools of its MCP server.
+summary: Every command of `npx ogygia` with its flags, defaults and exit codes, as a reference. The task pages explain what each command does in depth.
 related:
-  - start/install
-  - devtools/profiler/scripts
-  - federation/keys
+  - cli/overview
+  - cli/setup
+  - cli/perf-budgets
 ---
 
-The `ogygia` command wires ogygia into a SvelteKit app, scaffolds a docs site, mints federation keys, turns a widget catalog into types, measures pages under the profiler in CI, and gives an AI agent ogygia's compiler over MCP. This page lists every command and flag.
+This page lists every command, flag, default and exit code of the `ogygia` command in one place. Each command's section links the page that explains it.
+
+```bash
+npx ogygia <command> [arguments] [flags]
+```
 
 ## Usage {#running-it}
 
-You run every command through `npx`, or your package manager's equivalent:
+Run every command from your app's root folder, through `npx` or your package manager's runner. [How it runs](/docs/cli/overview#how) explains how the `ogygia` command finds `@ogygia/cli`.
 
 ```bash
 npx ogygia init
 pnpm dlx ogygia init
 ```
 
-The commands live in the `@ogygia/cli` package, and the `ogygia` package's own `ogygia` bin only passes them on. It runs the `@ogygia/cli` installed in your app (looked up from the current directory), or one installed beside `ogygia`. When it finds neither, it runs `@ogygia/cli` at the same version as `ogygia` through the package manager that started it (`pnpm dlx`, `yarn dlx`, `bunx` or `npx -y`). `ogygia init` adds `@ogygia/cli` to your `devDependencies`, so later commands use that local copy. Installed directly, `@ogygia/cli` names its bin `ogygia-cli`.
-
-`npx ogygia` with no command, or `npx ogygia help`, prints the usage. An unknown command prints it too and exits with status 1.
+A flag that takes a value reads the next argument. For `perf` and `bisect`, a value that starts with `--` counts as missing. `npx ogygia`, `npx ogygia help` and `npx ogygia --help` print the usage and exit with 0; an unknown command prints it and exits with 1.
 
 ## `init`
+
+Wires ogygia into the SvelteKit app in the current folder: the dependencies, the Vite plugin, the hooks, the types and a `.gitignore` line, merged into what's already there. Then it installs. [Project setup](/docs/cli/setup#init) shows each file it writes.
 
 ```bash
 npx ogygia init [--markdown | --no-markdown] [--no-install] [-y]
 ```
 
-Wires ogygia into the SvelteKit app in the current directory. It needs a `package.json` that lists `@sveltejs/kit` and a `vite.config.ts` or `vite.config.js`, and it stops with a message when either is missing. Each step merges into what is already there rather than overwriting it:
+| Flag                           | Default                    | What it does                                                                        |
+| ------------------------------ | -------------------------- | ----------------------------------------------------------------------------------- |
+| `--markdown` / `--no-markdown` | asks, and the answer is no | Turns markdown content collections on or off. With no terminal to ask in, it's off. |
+| `--no-install`                 |                            | Edits `package.json` but skips the install.                                         |
+| `-y`, `--yes`                  |                            | Asks nothing. Markdown stays off unless you also pass `--markdown`.                 |
 
-- **`package.json`:** adds `ogygia` (and `@ogygia/content` with markdown) to `dependencies` at the CLI's own version, and `@ogygia/cli` to `devDependencies`.
-- **The Vite config:** puts `ogygia()` first in `plugins`, followed by `content({ markdown: {} })` with markdown.
-- **The svelte config** (markdown only): adds `extensions()` and `preprocess()` from `@ogygia/content/vite` to the existing `extensions` and `preprocess`.
-- **`src/hooks.ts`:** exports `transport = ogygia.transport`, or spreads it into the `transport` you already export.
-- **`src/hooks.server.ts`:** adds `ogygia.handle()`, in a `sequence()` with the `handle` you already export.
-- **`.gitignore`:** ignores `**/.ogygia-keep-client/`, a folder the build creates and removes, which only survives a build that was killed.
-- **`src/ogygia.d.ts`** (TypeScript projects): adds `/// <reference types="ogygia/types" />`, and the `@ogygia/content/types` reference with markdown.
-
-It then installs with the package manager whose lockfile it finds (pnpm, yarn or bun, and npm otherwise). [Install](/docs/start/install#setup) shows the files it produces.
-
-| Flag                           | What it does                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `--markdown` / `--no-markdown` | Turns markdown content collections on or off. Without either, `init` asks, and the default is no. |
-| `--no-install`                 | Edits `package.json` but skips the install.                                                       |
-| `-y`, `--yes`                  | Asks nothing. Markdown stays off unless you also pass `--markdown`.                               |
+It exits with 0 when the app is wired, and with 1 when there's no `package.json`, the `package.json` isn't valid JSON, `@sveltejs/kit` isn't a dependency, or there's no `vite.config.ts` or `vite.config.js`. A failed install is reported but still exits with 0.
 
 ## `site init`
+
+Scaffolds a docs site as files you own. It runs the same wiring as `init` with markdown on, turns on Svelte's async compiler, and writes the site, the routes and a layout. [Docs site](/docs/cli/setup#docs-site) lists the files.
 
 ```bash
 npx ogygia site init [--layout <path>] [--force] [--no-install] [-y]
 ```
 
-Scaffolds a docs site on the [content site layer](/docs/content/sites/site#from-zero) as ordinary files you own. It first runs the same wiring as `init` with markdown on, and it also turns on Svelte's async compiler (`compilerOptions.experimental.async`), because the site's components use top-level `await`. Then it writes these files, with the routes placed in the layout's folder:
+| Flag              | Default                     | What it does                                                                                                  |
+| ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `--layout <path>` | `src/routes/+layout.svelte` | The layout to write: a `+layout.svelte` under `src/routes`. Its folder is where the site mounts.              |
+| `--force`         |                             | Overwrites every file it writes, your layout and existing starter pages included.                             |
+| `--no-install`    |                             | Skips the install.                                                                                            |
+| `-y`, `--yes`     |                             | Asks nothing. A layout you wrote yourself is then never overwritten: the command stops and says how to go on. |
 
-- `src/lib/docs.ts`, the collection and its `site()`.
-- Two starter pages in `src/content/docs/`, only when that folder has no `.svx` page yet.
-- The doc route, `[...slug]/+page.ts` and `[...slug]/+page.svelte`.
-- `+layout.ts` (`csr = false`, `prerender = true`), a home `+page.svelte`, and the layout itself, which mounts `DocsShell` and imports `theme.css` and `shell.css`.
-- The `search.json`, `sitemap.xml`, `llms.txt` and `[...slug].md` endpoints, a search page that works without JavaScript, and `+error.svelte`.
-
-A file that already exists is kept unless you pass `--force`. The layout gets more care, since it is the file you are most likely to have written yourself: a layout that already mounts the ogygia shell is kept, and any other layout is replaced only with `--force` or a "yes" at the prompt.
-
-| Flag              | What it does                                                                                                                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--layout <path>` | The layout to write, a `+layout.svelte` under `src/routes` (default `src/routes/+layout.svelte`). Its folder is where the site mounts, so `src/routes/docs/+layout.svelte` serves it under `/docs`. |
-| `--force`         | Overwrites existing files, the layout included.                                                                                                                                                     |
-| `--no-install`    | Skips the install.                                                                                                                                                                                  |
-| `-y`, `--yes`     | Asks nothing. A layout you wrote is then never overwritten, and the command stops and tells you how to proceed.                                                                                     |
+It exits with 1 for the same missing files as `init`, for a `--layout` that isn't a `+layout.svelte` under `src/routes`, and when it won't overwrite your layout. `npx ogygia site` alone prints its usage and exits with 0; `npx ogygia site <other>` exits with 1.
 
 ## `keys`
+
+Makes an Ed25519 key pair for signing federation calls and prints it as two `export` lines on standard output, named from `name`. [Key pairs](/docs/cli/federation#key-pairs) has the naming rule and the formats.
 
 ```bash
 npx ogygia keys [name]
 ```
 
-Mints an Ed25519 key pair for signing [federation](/docs/federation/keys) hops, in the format `federate()` reads. It prints two lines to standard output:
+| Argument | Default  | What it does                                                                                                                                                  |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`   | `ogygia` | The prefix of the two variable names, upper-cased. Each run of characters other than `A`–`Z` and `0`–`9` becomes one `_`, and a `_` at either end is dropped. |
 
-```bash
-export SHELL_SIGNING_KEY=MC4CAQAwBQYDK2Vw…   # private: stays with this app, as federate({ key })
-export SHELL_PUBLIC_KEY=MCowBQYDK2VwAyEA…    # public: goes to every app that hears from it, as peers.<name>.key
-```
-
-The variable names come from `name`, upper-cased with every other character turned into `_` (default `OGYGIA`). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER. The guidance goes to standard error, so a redirect such as `npx ogygia keys shell >> keys.env` captures only the keys. The command never writes a file; keep the private key in your secret store.
+It always exits with 0, and never writes a file.
 
 ## `fragments`
+
+Reads a federated app's widget catalog at `<origin>/og/fragment/__catalog` and writes a TypeScript stub, or checks a committed one. [Widget stubs](/docs/cli/federation#widget-stubs) shows the stub.
 
 ```bash
 npx ogygia fragments <origin> [--out <file>] [--check <file>]
 ```
 
-Reads a federated app's [widget catalog](/docs/federation/widgets#catalog) from `<origin>/og/fragment/__catalog` and turns it into a TypeScript stub: a `WidgetName` union, a `WIDGET_NAMES` array, and a `WidgetProps` interface with each widget's declared props. It gives up after 10 seconds without an answer.
+| Flag             | What it does                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| (neither)        | Prints the stub to standard output.                                                                     |
+| `--out <file>`   | Writes the stub to `file`.                                                                              |
+| `--check <file>` | Compares the stub the live catalog makes with `file`, byte for byte, and exits with 1 when they differ. |
 
-| Flag             | What it does                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| (neither)        | Prints the stub to standard output.                                                                                                                          |
-| `--out <file>`   | Writes the stub to `file`.                                                                                                                                   |
-| `--check <file>` | Compares the live catalog with a stub you committed, and exits with status 1 when they differ. Use it in CI, so a renamed or removed widget fails the build. |
+It exits with 0 on success, and with 1 when `<origin>` is missing, the catalog doesn't answer within 10 seconds, answers an error status or something that isn't `{ names: string[] }`, the `--check` file doesn't exist, or the stub drifted.
 
 ## `ai`
+
+Writes the ogygia skill to `.claude/skills/ogygia/SKILL.md`, replacing an older copy, and registers the MCP server in `.mcp.json` as `ogygia`, keeping the other servers there. [Skill](/docs/cli/ai-agents#skill) explains both. It takes no flags.
 
 ```bash
 npx ogygia ai
 ```
 
-Sets up the current repository for AI agents. It writes the ogygia skill to `.claude/skills/ogygia/SKILL.md`, replacing an older copy, and registers the MCP server below in `.mcp.json` as `{ "command": "npx", "args": ["ogygia", "mcp"] }`. Other servers in `.mcp.json` are kept. Claude Code picks the server up the next time it starts and asks you to approve it.
+It exits with 1 when `.mcp.json` exists but isn't valid JSON, and with 0 otherwise.
 
 ## `mcp`
+
+Runs the [MCP server](/docs/cli/ai-agents#mcp-server) on standard input and output until the client disconnects. It logs to standard error. [Tools](/docs/cli/ai-agents#tools) lists what it offers. It takes no flags.
 
 ```bash
 npx ogygia mcp
 ```
 
-Runs a [Model Context Protocol](https://modelcontextprotocol.io) server on standard input and output, which gives an AI agent ogygia's real compiler and profiler as tools. It logs to standard error, and it runs until the client disconnects.
-
-To add it to an editor or agent, register this command with the client. `npx ogygia ai` does it for Claude Code. Most other clients take the same shape in their own MCP configuration file:
-
-```json
-{
-  "mcpServers": {
-    "ogygia": { "command": "npx", "args": ["ogygia", "mcp"] }
-  }
-}
-```
-
-Start it from your app's root folder. The tools that take a path resolve it against the server's working directory, and the profiler tools load `@ogygia/devtools/report` from the app's own install.
-
-| Tool                  | What it does                                                                                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ogygia_compile`      | Compiles a component's source through the real transform and returns its island map and the rewritten host module.                                                                         |
-| `ogygia_islands`      | Returns only the island map: each marked import, what it became, its `render` and `wake` settings, and its build id.                                                                       |
-| `ogygia_check`        | Runs the transform on a component and reports any build error it would raise.                                                                                                              |
-| `ogygia_explain`      | Explains in prose where each marked component's HTML comes from, when its JavaScript runs, and how its props cross the boundary.                                                           |
-| `ogygia_debug`        | Loads a page of your running app in a headless browser and returns each island's story from the event stream, with anomalies. Needs Playwright and a page served with the devtools plugin. |
-| `ogygia_profile`      | Profiles the server render of a URL on your running app through the [profiler](/docs/devtools/profiler/scripts#mcp) and returns a digest of the report.                                    |
-| `ogygia_profile_open` | Opens a downloaded `.ogp` report with its export key and returns the same digest, with no server involved.                                                                                 |
-| `ogygia_scan`         | Runs the transform on every `.svelte` file under a folder (default `src`) and returns the app's whole island layout, with a lint pass.                                                     |
-| `ogygia_flags`        | Lists every `flag()` call site in the project and compares them with the last build's flag manifest.                                                                                       |
-| `ogygia_fragment`     | Checks a federated app's origin: whether its fragment endpoint refuses unsigned requests, and what its widget catalog lists.                                                               |
-
 ## `perf`
 
+Renders each page under the SSR profiler on a running server, writes a snapshot, and judges it against a baseline under a budget. [Perf budgets](/docs/cli/perf-budgets) covers the snapshot, the budget file and the comment.
+
 ```bash
-npx ogygia perf --url <origin> --pages /a,/b [options]
+npx ogygia perf --url <origin> --pages /a,/b [flags]
 ```
 
-Renders each page under the profiler on a running server, writes a snapshot, and judges it against a baseline under a budget. The server must list the profiler: with the recommended `mode !== 'production'` check around `devtools()`, build it with `vite build --mode staging`. [CI budgets](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit) describes the snapshot, the budget file and the PR comment.
+| Flag                  | Default                     | What it does                                                                                        |
+| --------------------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
+| `--url <origin>`      | required                    | The running server.                                                                                 |
+| `--pages <list>`      | required, or `--pages-file` | The pages to measure, comma-separated paths that start with `/`.                                    |
+| `--pages-file <file>` |                             | A JSON array of paths, or `{ "pages": […] }`, added to `--pages`.                                   |
+| `--runs <n>`          | `5`                         | Renders per page, from 1 to 50.                                                                     |
+| `--key <secret>`      | `$OGYGIA_PROFILER_SECRET`   | The profiler's secret, sent as `x-profiler-key`. A dev server needs none.                           |
+| `--base <path>`       | `/__profiler`               | Where the profiler is mounted.                                                                      |
+| `--baseline <file>`   |                             | The snapshot to compare with. Without it, or when the file doesn't exist, only the caps are judged. |
+| `--budget <file>`     | the default budget          | The budget JSON.                                                                                    |
+| `--out <file>`        |                             | Writes the snapshot.                                                                                |
+| `--md <file>`         |                             | Writes the PR comment as markdown.                                                                  |
+| `--label <text>`      |                             | A label kept in the snapshot and shown in the comment's title, such as the commit.                  |
+| `--no-fail`           |                             | Exits with 0 even when the budget fails.                                                            |
 
-| Flag                  | Default                     | What it does                                                                                                  |
-| --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `--url <origin>`      | required                    | The running server.                                                                                           |
-| `--pages <list>`      | required, or `--pages-file` | The pages to measure, comma-separated.                                                                        |
-| `--pages-file <file>` |                             | A JSON array of pages, or `{ "pages": […] }`, added to `--pages`.                                             |
-| `--runs <n>`          | `5`                         | Renders per page.                                                                                             |
-| `--key <secret>`      | `$OGYGIA_PROFILER_SECRET`   | The profiler's secret, sent as `x-profiler-key`. A dev server needs none.                                     |
-| `--base <path>`       | `/__profiler`               | Where the profiler is mounted.                                                                                |
-| `--baseline <file>`   |                             | The snapshot to compare with. Without it, or when the file does not exist, only the absolute caps are judged. |
-| `--budget <file>`     |                             | The budget JSON.                                                                                              |
-| `--out <file>`        |                             | Writes the snapshot.                                                                                          |
-| `--md <file>`         |                             | Writes the PR comment as markdown.                                                                            |
-| `--label <text>`      |                             | A label stored in the snapshot and shown in the comment's title, such as the commit.                          |
-| `--no-fail`           |                             | Exits with 0 even when the budget fails.                                                                      |
-
-It exits with 0 when the budget passes, 1 when it fails, and 2 when the arguments are incomplete or a page could not be measured.
+| Exit | When                                                                                         |
+| ---- | -------------------------------------------------------------------------------------------- |
+| `0`  | The budget passed, or it failed under `--no-fail`.                                           |
+| `1`  | The budget failed. Also: a `--budget`, `--baseline` or `--pages-file` that isn't valid JSON. |
+| `2`  | `--url` or every page is missing, a page isn't a path, or a page couldn't be measured.       |
 
 ## `bisect`
 
+Builds and profiles commits between `--good` and `--bad` in a binary search, each in its own git worktree, and names the first one that made a page slower. [First bad commit](/docs/cli/perf-budgets#first-bad-commit) shows a run.
+
 ```bash
-npx ogygia bisect --good <ref> --page /x --build "<cmd>" --start "<cmd>" --url <origin> [options]
+npx ogygia bisect --good <ref> --page /x --build "<cmd>" --start "<cmd>" --url <origin> [flags]
 ```
 
-Finds the first commit that made a page slower. Run it in your repository: it checks out commits between `--good` and `--bad` in temporary git worktrees, builds each one, starts it, profiles the page, and binary-searches for the culprit. It measures both ends first and counts a commit as bad when its median render is past the bar between them. A commit that fails to build or measure is skipped. [First bad commit](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit-first-bad-commit) has a worked example.
+| Flag                   | Default                   | What it does                                                                   |
+| ---------------------- | ------------------------- | ------------------------------------------------------------------------------ |
+| `--good <ref>`         | required                  | A commit, tag or branch where the page was fast.                               |
+| `--bad <ref>`          | `HEAD`                    | Where it's slow.                                                               |
+| `--page <path>`        | required                  | The page to profile.                                                           |
+| `--build "<cmd>"`      | required                  | Builds a checkout. Runs in each worktree with `CI=1` set.                      |
+| `--start "<cmd>"`      | required                  | Starts the built app in each worktree.                                         |
+| `--url <origin>`       | required                  | Where the started app answers.                                                 |
+| `--key <secret>`       | `$OGYGIA_PROFILER_SECRET` | The profiler's secret.                                                         |
+| `--runs <n>`           | `3`                       | Renders per commit, from 1 to 50.                                              |
+| `--margin <share>`     | `0.5`                     | Where the bar sits between the good and the bad median, as a share of the gap. |
+| `--ready <ms>`         | `60000`                   | How long to wait for a free port and for the started app to answer.            |
+| `--build-timeout <ms>` | `900000`                  | How long one build may take (15 minutes).                                      |
 
-| Flag                   | Default                   | What it does                                                                                                                                |
-| ---------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--good <ref>`         | required                  | A commit, tag or branch where the page was fast.                                                                                            |
-| `--bad <ref>`          | `HEAD`                    | Where it is slow.                                                                                                                           |
-| `--page <path>`        | required                  | The page to profile.                                                                                                                        |
-| `--build "<cmd>"`      | required                  | Builds a checkout. It runs in each worktree, with `CI=1` set. Build in a mode that lists the profiler, such as `vite build --mode staging`. |
-| `--start "<cmd>"`      | required                  | Starts the built app in each worktree.                                                                                                      |
-| `--url <origin>`       | required                  | Where the started app answers.                                                                                                              |
-| `--key <secret>`       | `$OGYGIA_PROFILER_SECRET` | The profiler's secret.                                                                                                                      |
-| `--runs <n>`           | `3`                       | Renders per commit.                                                                                                                         |
-| `--margin <share>`     | `0.5`                     | Where the bar sits between the good and the bad median, as a share of the gap.                                                              |
-| `--ready <ms>`         | `60000`                   | How long to wait for the started app to answer.                                                                                             |
-| `--build-timeout <ms>` | `900000`                  | How long one build may take (15 minutes).                                                                                                   |
-
-It exits with 0 when it names a commit, 1 when no commit in the range crossed the bar, and 2 when the arguments are incomplete or one of the two ends could not be measured.
+| Exit | When                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| `0`  | It named a commit.                                                                                                       |
+| `1`  | No commit in the range crossed the bar, or the bad end wasn't slower than the good one. Also: a git command that failed. |
+| `2`  | A required flag is missing, there are no commits between the two refs, or one of the two ends couldn't be measured.      |

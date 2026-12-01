@@ -1,17 +1,25 @@
 ---
-title: Overview
-summary: The ogygia command line. It wires ogygia into a SvelteKit app, scaffolds a docs site, installs the AI skill and MCP server, judges pages against perf budgets in CI, and makes federation keys and typed widget stubs.
+title: CLI
+summary: The ogygia command line. It wires ogygia into a SvelteKit app, scaffolds a docs site, sets a repository up for AI agents with a skill and an MCP server, judges pages against perf budgets in CI, finds the commit that made a page slower, and makes federation keys and typed widget stubs.
 related:
   - cli/commands
+  - cli/setup
   - start/install
-  - devtools/profiler/scripts
 ---
 
-`@ogygia/cli` is the `ogygia` command. You rarely install it by hand: the `ogygia` package's own `ogygia` bin passes every command on to it, running the copy installed in your app or the matching version through your package manager. It is not a plugin, so nothing goes in `vite.config.ts` for it.
+Most of what ogygia does happens inside your build and your server, but a few jobs happen outside them: wiring ogygia into an app the first time, giving an AI agent the real compiler to check its work, failing a pull request that made a page slower, and making the key pair two federated apps sign with. `@ogygia/cli` is the `ogygia` command that does those jobs.
 
-## Install
+You run it with `npx`, from your app's folder. The first command most people run wires ogygia into a SvelteKit app:
 
-The first command adds it for you:
+```bash
+npx ogygia init
+```
+
+It isn't a Vite plugin, so nothing goes in `vite.config.ts` for it.
+
+## Installation {#install}
+
+You don't install it by hand to start. `npx ogygia init` runs it, and `init` adds `@ogygia/cli` to your `devDependencies`, so every later `npx ogygia` command runs that local copy at a version you control.
 
 ::: code-group
 
@@ -25,35 +33,62 @@ pnpm dlx ogygia init
 
 :::
 
-`init` wires ogygia into the SvelteKit app in the current directory (the package, the Vite plugin, the server handle, the transport and the types) and adds `@ogygia/cli` to your devDependencies, so later `npx ogygia` commands run that local copy. To pin it yourself:
+To add it yourself, for example in a repository that already has ogygia:
 
 ```bash
 pnpm add -D @ogygia/cli
 ```
 
+## How it runs {#how}
+
+The command you type is the `ogygia` package's own `ogygia` bin. It holds no commands. It finds `@ogygia/cli` and hands it every argument, in this order:
+
+1. The `@ogygia/cli` installed in your app, looked up from the `package.json` in the current folder.
+2. One installed beside the `ogygia` package itself.
+3. Neither: `@ogygia/cli` at the same version as `ogygia`, through the package manager that started the command (`pnpm dlx`, `yarn dlx`, `bunx`, or `npx -y` otherwise).
+
+The command's exit status is the CLI's. When the CLI couldn't be started at all, it's 1. Installed on its own, `@ogygia/cli` names its bin `ogygia-cli`, so `pnpm exec ogygia-cli keys shell` works without the `ogygia` package.
+
 ## Commands {#the-commands}
 
-| Command                     | What it does                                                                                 | Goes with                                         |
-| --------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `ogygia init [--markdown]`  | Wires ogygia into an app; `--markdown` adds content collections.                             | [`ogygia`](/docs/start/install)                   |
-| `ogygia site init`          | Scaffolds a docs site: a collection, its `site()`, routes and a `DocsShell` layout.          | [`@ogygia/content`](/docs/content/overview)       |
-| `ogygia ai` · `ogygia mcp`  | Installs the ogygia skill for AI agents and registers the MCP server; `mcp` runs the server. | `ogygia`, `@ogygia/devtools`                      |
-| `ogygia perf`               | Renders pages under the profiler on a running server and judges them against a budget.       | [`@ogygia/devtools`](/docs/devtools/overview)     |
-| `ogygia bisect`             | Finds the first commit that made a page slower.                                              | [`@ogygia/devtools`](/docs/devtools/overview)     |
-| `ogygia keys <name>`        | Makes an Ed25519 key pair for an app.                                                        | [`@ogygia/federation`](/docs/federation/overview) |
-| `ogygia fragments <origin>` | Writes typed stubs for a peer's widgets, from its catalog.                                   | [`@ogygia/federation`](/docs/federation/overview) |
+| Command                     | What it does                                                                                     | Page                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| `ogygia init`               | Wires ogygia into the SvelteKit app in the current folder, with markdown content if you ask.     | [Project setup](/docs/cli/setup#init)                   |
+| `ogygia site init`          | Scaffolds a docs site: a collection, its `site()`, the routes and a `DocsShell` layout.          | [Project setup](/docs/cli/setup#docs-site)              |
+| `ogygia ai`                 | Installs the ogygia skill for AI agents and registers the MCP server in `.mcp.json`.             | [AI agents](/docs/cli/ai-agents#skill)                  |
+| `ogygia mcp`                | Runs the MCP server, which gives an agent the compiler, the profiler and the devtools as tools.  | [AI agents](/docs/cli/ai-agents#mcp-server)             |
+| `ogygia perf`               | Renders pages under the SSR profiler on a running server and judges them against a budget.       | [Perf budgets](/docs/cli/perf-budgets)                  |
+| `ogygia bisect`             | Builds and profiles commits in a binary search, and names the first one that made a page slower. | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit) |
+| `ogygia keys [name]`        | Makes an Ed25519 key pair for signing federation calls.                                          | [Keys and stubs](/docs/cli/federation#key-pairs)        |
+| `ogygia fragments <origin>` | Writes typed stubs for a peer's widgets from its catalog, or checks a committed stub in CI.      | [Keys and stubs](/docs/cli/federation#widget-stubs)     |
+
+`npx ogygia` with no command, `npx ogygia help` or `npx ogygia --help` prints the usage and exits with 0. An unknown command prints it too and exits with 1. [Commands](/docs/cli/commands) has every flag and exit code in one place.
+
+## Package contents {#where-to-go-next}
+
+| Page                                   | What it covers                                                                                                   |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [Commands](/docs/cli/commands)         | Every command with its flags, defaults and exit codes, as a reference.                                           |
+| [Project setup](/docs/cli/setup)       | What `init` and `site init` write, file by file, running them again, and what they leave to you.                 |
+| [AI agents](/docs/cli/ai-agents)       | The skill, the MCP server, registering it with a client, and every tool with its arguments.                      |
+| [Perf budgets](/docs/cli/perf-budgets) | `perf` in CI: the snapshot, the budget file, the verdict and the PR comment. `bisect` and the servers it starts. |
+| [Keys and stubs](/docs/cli/federation) | `keys` and its naming rule, `fragments`, the stub it writes and drift checks.                                    |
 
 ## Integrations {#with-other-packages}
 
-The perf commands read the SSR profiler from [`@ogygia/devtools`](/docs/devtools/overview), so the server they measure lists `devtools({ profiler: true })`. With the recommended `mode !== 'production'` check around the plugin, a plain `vite build` leaves the profiler out, so a CI job builds in another mode (`vite build --mode staging`), starts the server and runs:
+- **[@ogygia/devtools](/docs/devtools/overview)**: `perf`, `bisect` and the MCP server's `ogygia_profile` read its [SSR profiler](/docs/devtools/profiler/overview), so the server they measure lists `devtools({ profiler: true })`. `ogygia_debug` reads the dock's event stream.
+- **[@ogygia/federation](/docs/federation/overview)**: `keys` makes the pairs `federate()` signs with, `fragments` types a peer's [widget catalog](/docs/federation/widgets#catalog), and `ogygia_fragment` checks a peer's origin.
+- **[@ogygia/content](/docs/content/overview)**: `init --markdown` adds content collections, and `site init` scaffolds a [docs site](/docs/content/sites/site#from-zero) on its site layer.
+- **[@ogygia/flags](/docs/flags/overview)**: `ogygia_flags` lists every `flag()` call site with the build's own [inventory](/docs/flags/manifest).
+- **[@ogygia/testing](/docs/testing/overview)** checks the same budgets from inside Playwright tests, while `perf` checks a list of pages with no test suite.
 
-```bash
-npx ogygia perf --url http://127.0.0.1:4173 --pages /,/pricing \
-  --baseline perf/baseline.json --budget perf/budget.json --md perf/comment.md
-```
+## Messages
 
-It exits with 1 when the budget fails, and the markdown file is ready to post as a PR comment ([In CI](/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit)). For the same checks inside a test suite, see [`@ogygia/testing`](/docs/testing/overview).
+The CLI's own failures print a line and exit, as each page describes. Four have a message code and a page of their own:
 
-## Next steps {#where-to-go-next}
-
-- [Commands](/docs/cli/commands): every command and flag, and the tools of the MCP server.
+| Code                                                    | Where                                                                                                 |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [`cli_transform_failed`](/e/cli_transform_failed)       | [AI agents](/docs/cli/ai-agents#tools): a tool's component failed to compile                          |
+| [`cli_server_port_busy`](/e/cli_server_port_busy)       | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit-bisect-servers): `bisect` found the port taken |
+| [`cli_server_exited_early`](/e/cli_server_exited_early) | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit-bisect-servers): the app exited first          |
+| [`cli_server_not_ready`](/e/cli_server_not_ready)       | [Perf budgets](/docs/cli/perf-budgets#first-bad-commit-bisect-servers): the app never answered        |
