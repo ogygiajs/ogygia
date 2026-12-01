@@ -1,5 +1,52 @@
 # @ogygia/core
 
+## 0.17.1
+
+### Patch Changes
+
+- [#2295](https://github.com/ogygiajs/ogygia/pull/2295) [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A transportable class in the page seed or a provided context whose module fails to load is now tried again by the page (on its backoff, waiting for the network while offline) and, once given up, said once by each page that reads it while every region wakes with that value missing, instead of the value being quietly lost for the whole page.
+
+- [#2295](https://github.com/ogygiajs/ogygia/pull/2295) [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `transportable_class_missing` now says, for any decode that meets a class whose module did not load, that the module did not load and its value was not read (and for a page's give-up, whether the download got no response, got an answer, or failed in a way its loader cannot tell), instead of asking to import the class as a value.
+- Updated dependencies []:
+  - @ogygia/machine@0.17.1
+
+## 0.17.0
+
+### Patch Changes
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The editor hovers on the region handle and the region transport show the imports an app writes (`ogygia.handle()` from `ogygia/server`, `ogygia.transport` from `ogygia`) in place of `ogygiaHandle` and `ogygiaTransport`, which ogygia no longer exports.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of the data ogygia keeps on the window, such as `<div id="__og_sheets">` or `<div id="__og_rendered">`, no longer stops the restorer, an answer's restore, the morph or the devtools' read of the restore log with a `TypeError`, in browsers and in DOMs that make such an element the window's own property (happy-dom): that data is read only as the window's own property, and only when it has its expected shape.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of ogygia's page hooks, such as `<div id="__og_carry">`, no longer breaks the morph, a navigation, an answer's parse or the restorer with `TypeError: … is not a function`: a hook is called only when it is a function.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with a form named `__ogygia` that has a control named `v` (or any page element named `__ogygia`) no longer stops the runtime's boot, or a Kit page's app, with `TypeError: … add is not a function`: the version goes on `window.__ogygia.v` only when that is the window's own object holding a Set, and is written there fresh otherwise.
+- Updated dependencies []:
+  - @ogygia/machine@0.17.0
+
+## 0.16.5
+
+### Patch Changes
+
+- [#2288](https://github.com/ogygiajs/ogygia/pull/2288) [`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose transportable class module fails to download while the browser is online now tries again after 0.5 s and 1 s, as its island code does, instead of staying asleep until a reload; a class module the server answered for (a 404) still gives up at once, and once its tries run out the region says `transportable_class_missing` once, as before, with the failed download as its cause.
+- Updated dependencies []:
+  - @ogygia/machine@0.16.5
+
+## 0.16.4
+
+### Patch Changes
+
+- [#2276](https://github.com/ogygiajs/ogygia/pull/2276) [`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A region whose island code fails to download while the browser is online (for example just after Wi-Fi comes back and `online` fires) now tries again after 0.5 s and 1 s, as a hole's fetch does, instead of staying asleep until a reload; once its tries run out it says `island_load_failed` as before.
+- Updated dependencies []:
+  - @ogygia/machine@0.16.4
+
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/machine@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

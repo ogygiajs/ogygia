@@ -14,7 +14,7 @@
 // chunk SHARED with others (imported statically) cannot be asked for again at all.
 // Usage: pnpm exec playwright test lazy-chunk-retry
 import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
-import { check, replayed_once, while_open } from '@ogygia/tooling/e2e';
+import { check, moves, replayed_once, while_open } from '@ogygia/tooling/e2e';
 import { console_text } from '@ogygia/tooling/e2e/browsers.ts';
 
 /** Keeps an error message's own text in every engine (Firefox's console text of an Error is its
@@ -128,7 +128,7 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('the hydrate core dropped until a wake fails: the next wake loads it afresh', async ({
+	test('the hydrate core dropped twice (a wake’s load and its fresh-URL retry): the island still wakes on its backoff (#2271)', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -136,7 +136,29 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		page.on('console', (m) => log_error(m, logged));
 		const seen = await drop(page, 'hydrate core', 2);
 		await page.goto('/lazy-retry');
-		// the near island's wake gives up after its retry: its HTML stays, dead but real
+		check('the near island hydrated', await hydrated(page, 'near', 5000));
+		check('it counts', await counts(page, 'near'));
+		check(
+			'nothing said: a dropped download is tried again',
+			!logged.some((t) => t.includes('island_load_failed')),
+			logged.join('\n')
+		);
+		check(
+			'dropped twice, then served',
+			seen.dropped === 2 && seen.served >= 1,
+			JSON.stringify(seen)
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('the hydrate core dropped until the wake’s three tries run out (six downloads, 0.5 s and 1 s apart): the next wake loads it afresh', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await drop(page, 'hydrate core', 6);
+		await page.goto('/lazy-retry');
 		await expect.poll(() => logged.some((t) => t.includes('island_load_failed'))).toBe(true);
 		check('the near island did not hydrate', !(await hydrated(page, 'near', 500)));
 		// a later wake, in the same tab
@@ -144,8 +166,8 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		check('the far island hydrated', await hydrated(page, 'far'));
 		check('it counts', await counts(page, 'far'));
 		check(
-			'dropped twice, then served',
-			seen.dropped === 2 && seen.served >= 1,
+			'dropped six times, then served',
+			seen.dropped === 6 && seen.served >= 1,
 			JSON.stringify(seen)
 		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
@@ -175,23 +197,23 @@ test.describe('lazy chunks that fail once are loaded again (#201)', () => {
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('the hydrate core dropped until a wake fails: a click wake after it lands its click', async ({
+	test('the hydrate core dropped until a wake’s three tries run out (six downloads): a click wake after it lands its click', async ({
 		page
 	}) => {
 		const thrown = errors(page);
 		const logged: string[] = [];
 		page.on('console', (m) => log_error(m, logged));
-		const seen = await drop(page, 'hydrate core', 2);
+		const seen = await drop(page, 'hydrate core', 6);
 		await page.goto('/lazy-retry');
-		await expect.poll(() => seen.dropped).toBe(2);
+		await expect.poll(() => seen.dropped).toBe(6);
 		// (the wake fails once its retry is known to have got no response: in WebKit, which gives a
 		// dropped download no timing entry, only after the runtime's wait for one runs out)
 		await expect.poll(() => logged.some((t) => t.includes('island_load_failed'))).toBe(true);
 		await page.locator('[data-i-btn]').click();
 		check('the click replayed once the island woke', await replayed_once(page));
 		check(
-			'dropped twice, then served',
-			seen.dropped === 2 && seen.served >= 1,
+			'dropped six times, then served',
+			seen.dropped === 6 && seen.served >= 1,
 			JSON.stringify(seen)
 		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
@@ -249,7 +271,7 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('dropped until a wake fails: that wake names the class, the next wake loads it afresh', async ({
+	test('dropped twice while online (#2280): the wake tries again on its backoff, and the near island still hydrates', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -257,20 +279,570 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 		page.on('console', (m) => log_error(m, logged));
 		const seen = await drop(page, 'class module', 2);
 		await page.goto('/lazy-retry-class');
-		// the near island's decode had no class: it says which, and its HTML stays
-		await expect
-			.poll(() => logged.some((t) => t.includes('transportable_class_missing')))
-			.toBe(true);
-		check('the near island did not hydrate', !(await stamp_hydrated(page, 'near', 500)));
+		check('the near island hydrated', await stamp_hydrated(page, 'near', 10_000));
+		check('it counts', await stamp_counts(page, 'near'));
+		check(
+			'nothing said: the class came on a later try',
+			!(await all_logged(logged)).some((t) => t.includes('transportable_class_missing')),
+			logged.join('\n')
+		);
 		// a later wake, in the same tab
 		await page.locator('[data-stamp-counter="far"]').scrollIntoViewIfNeeded();
 		check('the far island hydrated', await stamp_hydrated(page, 'far'));
-		check('it counts', await stamp_counts(page, 'far'));
 		check(
 			'dropped twice, then served',
 			seen.dropped === 2 && seen.served >= 1,
 			JSON.stringify(seen)
 		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('dropped every time: once its tries run out the wake names the class, exactly once, and its HTML stays', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await drop(page, 'class module', 1_000);
+		await page.goto('/lazy-retry-class');
+		await expect
+			.poll(() => logged.some((t) => t.includes('transportable_class_missing')), {
+				timeout: 15_000
+			})
+			.toBe(true);
+		// (a little longer, so a late second report is heard too)
+		await page.waitForTimeout(1_500);
+		const said = (await all_logged(logged)).filter((t) =>
+			t.includes('transportable_class_missing')
+		);
+		check('said exactly once', said.length === 1, said.join('\n'));
+		check('the near island did not hydrate', !(await stamp_hydrated(page, 'near', 500)));
+		check(
+			'three wakes, each a load and its fresh-URL retry',
+			seen.dropped === 6 && seen.served === 0,
+			JSON.stringify(seen)
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('answered with a 404: the wake names the class at once, with no try after its backoff', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = { missing: 0 };
+		await page.route(
+			(url) => url.pathname.endsWith('.js'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				if (CHUNKS['class module'].test(await response.text())) {
+					seen.missing++;
+					// (the server's own 404, not a fulfilled one: WebKit gives a fulfilled response a
+					// timing entry with no response start)
+					return route.continue({
+						url: new URL('/no-such-class-2280.js', route.request().url()).href
+					});
+				}
+				return route.continue();
+			})
+		);
+		await page.goto('/lazy-retry-class');
+		await expect
+			.poll(() => logged.some((t) => t.includes('transportable_class_missing')))
+			.toBe(true);
+		// well past its first backoff (0.5 s)
+		await page.waitForTimeout(1_500);
+		check('the near island did not hydrate', !(await stamp_hydrated(page, 'near', 500)));
+		check('one wake: a load and its fresh-URL retry', seen.missing === 2, JSON.stringify(seen));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+});
+
+// A TRANSPORTABLE CLASS ABOVE THE ISLAND (#2289): one the page sets as context, or one its load
+// returns in the page seed. Every island's wake reads both, whether it reads the class or not. The
+// page owns the class's tries: a module that drops while online is tried again on `region_fetch`'s
+// backoff, and waits for the network while offline; one that never comes, or that got an answer and
+// still failed, is said once for the page, and every region (a live one too) wakes with the value
+// missing: none fails for a value only one of them reads. A navigation or a refresh that brings a
+// seed holding one settles it the same way before it reads the seed, and the next page tries a
+// dropped class afresh.
+test.describe('a class in the page context or seed whose module drops is tried again (#2289)', () => {
+	/** The errors said for the class, each a line. */
+	const said = async (logged: string[]) =>
+		(await all_logged(logged)).filter((t) => t.includes('transportable_class_missing'));
+	/** Every download of the class module: when each was asked for (ms after the first), and those
+	 *  `drop` fails at the network (it is asked with that time). */
+	const class_downloads = async (page: Page, drop: (ms: number) => boolean) => {
+		const seen = { at: [] as number[], served: [] as number[], dropped: 0 };
+		let first: number | null = null;
+		await page.route(
+			(url) => url.pathname.endsWith('.js'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				if (CHUNKS['class module'].test(await response.text())) {
+					first ??= Date.now();
+					const ms = Date.now() - first;
+					seen.at.push(ms);
+					if (drop(ms)) {
+						seen.dropped++;
+						return route.abort('failed');
+					}
+					seen.served.push(ms);
+				}
+				return route.continue();
+			})
+		);
+		return seen;
+	};
+	/** Answers every load of the class's module with the server's own 404; counts the loads. */
+	const answer_404 = async (page: Page) => {
+		const asked = { n: 0 };
+		await page.route(
+			(url) => url.pathname.endsWith('.js'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				if (CHUNKS['class module'].test(await response.text())) {
+					asked.n++;
+					return route.continue({
+						url: new URL('/no-such-class-2289.js', route.request().url()).href
+					});
+				}
+				return route.continue();
+			})
+		);
+		return asked;
+	};
+	const stamp_region = (page: Page, label: string) =>
+		page.locator(`ogygia-region:has([data-stamp-counter="${label}"])`);
+	const stamp_hydrated = (page: Page, label: string, timeout = 4000) =>
+		stamp_region(page, label)
+			.and(page.locator('[data-hydrated]'))
+			.waitFor({ timeout })
+			.then(
+				() => true,
+				() => false
+			);
+	/** The button's text after one click: the count, and the class's own text when it decoded. */
+	const after_click = async (page: Page, label: string) => {
+		const button = page.locator(`[data-stamp-counter="${label}"] button`);
+		await button.click();
+		await expect(button).toContainText('count is 1');
+		return button.innerText();
+	};
+
+	for (const from of ['context', 'seed'] as const) {
+		test(`in the ${from}, every download dropped for 300 ms: no load alone heals it, the page tries again after its backoff, and the island holds the class`, async ({
+			page
+		}) => {
+			const thrown = errors(page);
+			const logged: string[] = [];
+			page.on('console', (m) => log_error(m, logged));
+			const seen = await class_downloads(page, (ms) => ms < 300);
+			await page.goto(`/lazy-retry-class-${from}`);
+			check('the island hydrated', await stamp_hydrated(page, from, 10_000));
+			const text = await after_click(page, from);
+			check('it decoded the class', text.includes(`retry-stamp:${from}`), text);
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
+			check(
+				'nothing said: the class came on a later try',
+				(await said(logged)).length === 0,
+				logged.join('\n')
+			);
+			check(
+				'the loads at once all dropped, and one after the backoff (500 ms) was served',
+				seen.dropped >= 2 && seen.served.length >= 1 && seen.served[0]! >= 450,
+				JSON.stringify(seen)
+			);
+			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		});
+
+		test(`in the ${from}, dropped every time: once its tries run out the class is said once, and both islands wake with the value missing`, async ({
+			page
+		}) => {
+			const thrown = errors(page);
+			const logged: string[] = [];
+			page.on('console', (m) => log_error(m, logged));
+			const seen = await class_downloads(page, () => true);
+			await page.goto(`/lazy-retry-class-${from}`);
+			check('the island that reads it hydrated', await stamp_hydrated(page, from, 15_000));
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
+			const text = await after_click(page, from);
+			check('the value is missing', text.includes('no stamp'), text);
+			// (a little longer, so a late second report is heard too)
+			await page.waitForTimeout(1_500);
+			const lines = await said(logged);
+			check('said exactly once', lines.length === 1, lines.join('\n'));
+			check('as a network failure', lines.join('\n').includes('failure=dropped'), lines.join('\n'));
+			check(
+				'its tries ran on the backoff: the last download came 1.5 s (500 + 1000 ms) after the first',
+				seen.at.at(-1)! >= 1_400 && seen.served.length === 0,
+				JSON.stringify(seen)
+			);
+			check(
+				'the page’s tries alone, not one set per island: 3 loads of 2 downloads each',
+				seen.at.length === 6,
+				JSON.stringify(seen)
+			);
+			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		});
+
+		test(`in the ${from}, answered with a 404: said once as a failure with an answer, at once, and both islands wake with the value missing`, async ({
+			page
+		}) => {
+			const thrown = errors(page);
+			const logged: string[] = [];
+			page.on('console', (m) => log_error(m, logged));
+			await answer_404(page);
+			await page.goto(`/lazy-retry-class-${from}`);
+			check('the island that reads it hydrated', await stamp_hydrated(page, from));
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
+			const text = await after_click(page, from);
+			check('the value is missing', text.includes('no stamp'), text);
+			await page.waitForTimeout(1_500);
+			const lines = await said(logged);
+			check('said exactly once', lines.length === 1, lines.join('\n'));
+			check(
+				'as a failure with an answer',
+				lines.join('\n').includes('failure=failed'),
+				lines.join('\n')
+			);
+			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		});
+	}
+
+	test('a navigation to a seed that holds it, dropped every time: the kept island reads the next page’s data with the value missing, said once', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await drop(page, 'class module', 1_000);
+		await page.goto('/lazy-retry-class-nav', { waitUntil: 'networkidle' });
+		check('the island hydrated', await stamp_hydrated(page, 'kept'));
+		await after_click(page, 'kept');
+		await page.evaluate(() => ((window as unknown as { __same_doc: boolean }).__same_doc = true));
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#nav-b-heading', { timeout: 10_000 });
+		const same_doc = await page.evaluate(
+			() => (window as unknown as { __same_doc?: boolean }).__same_doc === true
+		);
+		check('a router navigation (no full load)', same_doc);
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await expect(button).toContainText('round b', { timeout: 10_000 });
+		const text = await button.innerText();
+		check('the island was kept (its count stayed)', text.includes('count is 1'), text);
+		check('the value is missing', text.includes('no stamp'), text);
+		await page.waitForTimeout(1_500);
+		const lines = await said(logged);
+		check('said exactly once', lines.length === 1, lines.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('invalidateAll brings a seed that holds it, dropped every time: the page takes the new data with the value missing, said once', async ({
+		page,
+		context
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await drop(page, 'class module', 1_000);
+		await page.goto('/lazy-retry-class-refresh', { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => Symbol.for('ogygia.nav') in globalThis);
+		check('the island hydrated', await stamp_hydrated(page, 'refresh'));
+		await context.addCookies([
+			{ name: 'retry-stamp-round', value: '1', url: new URL('/', page.url()).href }
+		]);
+		const refreshed = await page.evaluate(() =>
+			(globalThis as unknown as Record<symbol, { invalidateAll(): Promise<void> }>)[
+				Symbol.for('ogygia.nav')
+			]
+				.invalidateAll()
+				.then(
+					() => 'ok',
+					(e: unknown) => `failed: ${String(e)}`
+				)
+		);
+		check('the refresh ran', refreshed === 'ok', refreshed);
+		const button = page.locator('[data-stamp-counter="refresh"] button');
+		await expect(button).toContainText('round 1', { timeout: 10_000 });
+		const text = await button.innerText();
+		check('the value is missing', text.includes('no stamp'), text);
+		await page.waitForTimeout(1_500);
+		const lines = await said(logged);
+		check('said exactly once', lines.length === 1, lines.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a dropped class is given up for its page only: the next page that holds it tries it afresh, and says it again', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await page.locator('[data-to-a]').click();
+		await page.waitForSelector('[data-to-b]', { timeout: 10_000 });
+		const before = seen.at.length;
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		check(
+			'the next page tried the class again',
+			seen.at.length > before,
+			JSON.stringify({ before, seen })
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a dropped class, page to page that both hold it (b → b2 → b): each page tries it afresh, says it once, and reads its own data', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const seen = await class_downloads(page, () => true);
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		const on_b = seen.at.length;
+		await page.locator('[data-to-b2]').click();
+		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
+		await expect(button).toContainText('round b2', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		check('b2 tried the class again', seen.at.length > on_b, JSON.stringify(seen));
+		const on_b2 = seen.at.length;
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
+		await expect(button).toContainText('round b,', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(3);
+		check('back on b, it tried the class again', seen.at.length > on_b2, JSON.stringify(seen));
+		await page.waitForTimeout(1_500);
+		check('said once per page', (await said(logged)).length === 3, logged.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('the class in the page seed and in an island’s own props, dropped every time: said exactly twice, once for each', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const when: { at: number; text: string }[] = [];
+		page.on('console', (m) => {
+			if (m.type() !== 'error') return;
+			const at = Date.now();
+			void console_text(m).then((text) => {
+				if (text.includes('transportable_class_missing')) when.push({ at, text });
+			});
+		});
+		const seen = await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-both');
+		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
+		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(2);
+		const downloads = seen.at.length;
+		// (a little longer, so a late third report is heard too)
+		await page.waitForTimeout(3_000);
+		const lines = await said(logged);
+		check('said exactly twice', lines.length === 2, lines.join('\n'));
+		const [first, second] = when.sort((a, b) => a.at - b.at);
+		check(
+			'the island whose props hold it failed at once once the page gave it up: no tries of its own',
+			first !== undefined &&
+				second !== undefined &&
+				first.text.includes('failure=dropped') &&
+				second.at - first.at < 1_000,
+			JSON.stringify(when)
+		);
+		check('nothing more asked for', seen.at.length === downloads, JSON.stringify(seen));
+		check(
+			'once for the page, once for the island',
+			lines.some((t) => t.includes('failure=dropped')) &&
+				lines.some((t) => t.includes('failure=load')),
+			lines.join('\n')
+		);
+		check(
+			'the island whose props hold it did not hydrate',
+			!(await stamp_hydrated(page, 'props', 500))
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('the class in the page seed and in two islands’ own props, dropped every time: said exactly three times, once for the page and once per island', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-three');
+		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
+		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(3);
+		// (a little longer, so a late fourth report is heard too)
+		await page.waitForTimeout(3_000);
+		const lines = await said(logged);
+		check('said exactly three times', lines.length === 3, lines.join('\n'));
+		check(
+			'once for the page, once per island whose props hold it',
+			lines.filter((t) => t.includes('failure=dropped')).length === 1 &&
+				lines.filter((t) => t.includes('failure=load')).length === 2,
+			lines.join('\n')
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a navigation called off after its page gave the class up says nothing: only a page that swaps in says it', async ({
+		page,
+		browserName
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const sheet = { held: false, release: () => {} };
+		const class_asked = { n: 0 };
+		await page.route(
+			(url) => url.pathname.endsWith('.js') || url.pathname.endsWith('.css'),
+			while_open(async (route) => {
+				const response = await route.fetch();
+				const body = await response.text();
+				if (CHUNKS['class module'].test(body)) {
+					class_asked.n++;
+					return route.continue({
+						url: new URL('/no-such-class-2289.js', route.request().url()).href
+					});
+				}
+				if (body.includes('called-off-mark') && !sheet.held) {
+					sheet.held = true;
+					await new Promise<void>((resolve) => (sheet.release = resolve));
+				}
+				return route.continue();
+			})
+		);
+		await page.goto('/lazy-retry-class-refresh', { waitUntil: 'networkidle' });
+		await page.waitForFunction(() => Symbol.for('ogygia.nav') in globalThis);
+		type Nav = { goto(url: string): Promise<void> };
+		const nav_to = (url: string) =>
+			page.evaluate(
+				(to) =>
+					void (globalThis as unknown as Record<symbol, Nav>)
+						[Symbol.for('ogygia.nav')]!.goto(to)
+						.catch(() => {}),
+				url
+			);
+		await nav_to('/lazy-retry-class-nav/called-off');
+		await expect.poll(() => sheet.held, { timeout: 10_000 }).toBe(true);
+		check('its page asked for the class', class_asked.n > 0, JSON.stringify(class_asked));
+		await page.waitForTimeout(1_000);
+		await nav_to('/lazy-retry-class-refresh?again');
+		sheet.release();
+		await page.waitForURL(/lazy-retry-class-refresh\?again/, { timeout: 10_000 });
+		await page.waitForTimeout(1_500);
+		check(
+			'nothing said for the page that never showed',
+			(await said(logged)).length === 0,
+			logged.join('\n')
+		);
+		// the same page again: the called-off navigation left no give-up, so this page tries the class
+		// itself, and, as it shows, says it
+		const page_class_tries = async () =>
+			new Set(
+				[...((await moves(page)) ?? '').matchAll(/^page class#(\d+) idle -> loading$/gm)].map(
+					(m) => m[1]
+				)
+			);
+		const tried_before = await page_class_tries();
+		const asked_before = class_asked.n;
+		await nav_to('/lazy-retry-class-nav/called-off');
+		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
+		await page.waitForTimeout(1_500);
+		const tried_after = await page_class_tries();
+		check(
+			'the page that showed tried the class again: the called-off navigation left no give-up',
+			[...tried_after].some((id) => !tried_before.has(id)),
+			JSON.stringify({ before: [...tried_before], after: [...tried_after] })
+		);
+		// @why WebKit's timing entry carries no status, and a 404 has a response start, so the loader reads its fresh-URL retry as "the file came and still failed" and stops asking (test: lazy-chunk-retry.spec.ts › a navigation called off after its page gave the class up says nothing: only a page that swaps in says it)
+		if (browserName === 'webkit')
+			check(
+				'WebKit: the try reaches a stuck loader, which asks for nothing',
+				/^import-again#\d+ failed -> stuck$/m.test((await moves(page)) ?? '') &&
+					class_asked.n === asked_before,
+				JSON.stringify({ asked_before, after: class_asked.n })
+			);
+		else
+			check(
+				'the page that showed asked again: the called-off navigation left no give-up',
+				class_asked.n > asked_before,
+				JSON.stringify({ asked_before, after: class_asked.n })
+			);
+		check(
+			'said once, by the page that showed',
+			(await said(logged)).length === 1,
+			logged.join('\n')
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a class whose download got an answer, page to page that both hold it (b → b2): given up once for the tab, said once on each page', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const asked = await answer_404(page);
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		const on_b = asked.n;
+		await page.locator('[data-to-b2]').click();
+		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
+		await expect(button).toContainText('round b2', { timeout: 15_000 });
+		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		await page.waitForTimeout(1_500);
+		const lines = await said(logged);
+		check('said once on each page', lines.length === 2, lines.join('\n'));
+		check('b asked for the class', on_b > 0, JSON.stringify({ on_b }));
+		check(
+			'b2 asked for nothing more: the tab gave it up',
+			asked.n === on_b,
+			JSON.stringify({ on_b, after_b2: asked.n })
+		);
+		check(
+			'each as a failure with an answer',
+			lines.every((t) => t.includes('failure=failed')),
+			lines.join('\n')
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
+	test('a navigation while offline waits for the network to load the class, never giving it up, then reads it', async ({
+		page,
+		context
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		const hold = { on: true };
+		await class_downloads(page, () => hold.on);
+		await page.goto('/lazy-retry-class-nav', { waitUntil: 'networkidle' });
+		check('the island hydrated', await stamp_hydrated(page, 'kept'));
+		const prefetched = page.waitForResponse((r) => r.url().endsWith('/lazy-retry-class-nav/b'));
+		await page.locator('[data-to-b]').hover();
+		await prefetched;
+		await context.setOffline(true);
+		await page.locator('[data-to-b]').click();
+		await page.waitForTimeout(2_500);
+		check('nothing said while offline', (await said(logged)).length === 0, logged.join('\n'));
+		hold.on = false;
+		await context.setOffline(false);
+		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
+		const button = page.locator('[data-stamp-counter="kept"] button');
+		await button.click();
+		await expect(button).toContainText('retry-stamp:nav', { timeout: 10_000 });
+		check('nothing said', (await said(logged)).length === 0, logged.join('\n'));
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 });

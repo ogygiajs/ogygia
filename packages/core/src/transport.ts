@@ -11,8 +11,8 @@
  *
  * ```ts
  * // src/hooks.ts
- * import { ogygiaTransport } from 'ogygia';
- * export const transport = { ...ogygiaTransport };
+ * import * as ogygia from 'ogygia';
+ * export const transport = { ...ogygia.transport };
  * ```
  */
 import { BROWSER } from 'esm-env';

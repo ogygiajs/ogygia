@@ -1,8 +1,8 @@
 // The restorer in a browser's document (happy-dom stands in: its own DOM work counts too), on the
 // streamed page of bench/page.ts rewritten by a scoped render: the first chunk's full restore over
 // the whole document, and the page as it streams, each chunk restoring only its own hosts with
-// the short call (`lite`). The second should cost about what the first does in total: no chunk
-// reads the whole document again.
+// the short call (`lite`). The second costs about twice the first in total over the page's 40
+// chunks (each call pays its own setup), never 40 times: no chunk reads the whole document again.
 import type { RequestEvent } from '@sveltejs/kit';
 import { Window } from 'happy-dom';
 import { bench } from '@bench/heisenbench/bench';

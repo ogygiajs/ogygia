@@ -10,6 +10,8 @@ import {
 	wire
 } from '../src/live-transport.ts';
 import { script } from '../src/script.ts';
+import { give_up_class, note_class_download } from '../src/class-downloads.ts';
+import { OgygiaError as CoreError } from '../src/messages/core.ts';
 import { mint_server_region } from '../src/server/region-endpoint.ts';
 import { MAX_REGION_PROPS_LEN } from '../src/server/endpoint.ts';
 import { register_derived_kind } from '../src/store-transport.ts';
@@ -52,6 +54,50 @@ describe('refused by code', () => {
 		expect(
 			code_of(() => revive_transportable({ t: 'test/refusals#Gone', i: 'w-1', d: 0 }, false))
 		).toBe('transportable_class_missing');
+	});
+
+	it('a wire value whose class’s module did not load says its value was not read, whoever decodes it, not a missing import (#2289)', () => {
+		note_class_download(
+			'test/refusals-dropped',
+			new TypeError('Failed to fetch dynamically imported module: https://example.com/a.js')
+		);
+		let thrown: unknown;
+		try {
+			revive_transportable({ t: 'test/refusals-dropped#Gone', i: 'w-2', d: 0 }, false);
+		} catch (error) {
+			thrown = error;
+		}
+		const message = (thrown as Error).message;
+		expect((thrown as { code?: string }).code).toBe('transportable_class_missing');
+		expect(message).toContain('did not load');
+		expect(message).toContain('the value that holds it was not read');
+		expect(message).not.toContain('region');
+		expect(message).not.toContain('import the class as a VALUE');
+		expect(message).not.toContain('read their values as missing');
+		note_class_download('test/refusals-dropped', undefined);
+	});
+
+	it('a class module is given up once, and said worded by how its loads failed: no response, or an answer of any kind (#2289)', () => {
+		expect(give_up_class('test/refusals-gone-dropped#A', 'dropped', null)).toBe(true);
+		expect(give_up_class('test/refusals-gone-dropped#B', 'dropped', null), 'its module, once').toBe(
+			false
+		);
+		const dropped = new CoreError('transportable_class_missing', {
+			tag: 'src/lib/stamp.ts',
+			failure: 'dropped'
+		}).message;
+		const failed = new CoreError('transportable_class_missing', {
+			tag: 'src/lib/stamp.ts',
+			failure: 'failed'
+		}).message;
+		expect(dropped).toContain('the transportable classes of module "src/lib/stamp.ts"');
+		expect(dropped).toContain('no response');
+		expect(dropped).toContain('read their values as missing');
+		expect(dropped, 'the next page tries it again too').toContain('the next page that holds them');
+		expect(failed).toContain('the transportable classes of module "src/lib/stamp.ts"');
+		expect(failed).toContain('got an answer');
+		expect(failed).toContain('a module it imports that failed');
+		expect(failed).not.toContain('the server answered');
 	});
 
 	it('a script whose run is not a function', () => {

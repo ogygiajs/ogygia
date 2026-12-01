@@ -408,7 +408,7 @@ These change how your app is built, not what a page can do. Each is a package of
 
 ### barrels() {#ogygiavite-barrels}
 
-`barrels()` from `@ogygia/barrels` rewrites barrel imports to the files they name. Options: `packages`, `force`, `keep`, `importers`, `followPackages`, `report`, `debug`. The old `ogygia({ barrels })` option fails the build ([`barrels_option_removed`](/e/barrels_option_removed)). See [Barrels](/docs/barrels/overview).
+`barrels()` from `@ogygia/barrels` rewrites barrel imports to the files they name. Options: `packages`, `force`, `keep`, `importers`, `followPackages`, `report`, `debug`. The old `ogygia({ barrels })` option fails the build as an unknown option ([`option_unknown`](/e/option_unknown)), whose page names `barrels()`. See [Barrels](/docs/barrels/overview).
 
 ### bake() {#ogygiavite-bake}
 

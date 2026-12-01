@@ -20,7 +20,7 @@ import {
 	make_wake_island
 } from './emit.ts';
 import type { SvelteNode, HostImport, RegionMark } from './ir.ts';
-import { check_marked_uses, marked_import_bindings, refuse_as_region } from './marked-imports.ts';
+import { check_marked_uses, marked_import_bindings } from './marked-imports.ts';
 import path from 'node:path';
 import { blank_styles } from '../blank-styles.ts';
 import { OgygiaError, warn } from '../messages.ts';
@@ -1125,7 +1125,6 @@ class FileCompilation {
 		if (
 			!has_island_hint &&
 			!source.includes('{#snippet') &&
-			!source.includes('asRegion') &&
 			!has_unknown_component_attribute(source, import_keys)
 		) {
 			return { done: null };
@@ -1153,7 +1152,6 @@ class FileCompilation {
 		const imports_to_strip = new Set<{ start: number; end: number }>();
 
 		const roots = [ast.instance?.content, ast.module?.content, ast.fragment];
-		refuse_as_region(roots, source, rel_host);
 
 		const marked_imports = new Map<string, { node: SvelteNode; exportName: string }>();
 		const export_names = new Map<string, string>();
@@ -1996,7 +1994,6 @@ class TsRegionCompilation {
 		const renderKey = import_keys.render;
 		const fetchKey = import_keys.fetch;
 		if (
-			!source.includes('asRegion') &&
 			!has_unknown_component_attribute(source, import_keys) &&
 			(!import_keys_hint(import_keys).test(source) ||
 				(!source.includes('with') && !source.includes('assert')))
@@ -2012,7 +2009,6 @@ class TsRegionCompilation {
 		if (!ok || !program) return null;
 		const body = (program.body ?? []) as SvelteNode[];
 		reject_dynamic_region_imports(body, import_keys, rel_host);
-		refuse_as_region(body, source, rel_host);
 		const marked = new Map<string, { node: SvelteNode; exportName: string }>();
 		for (const node of body) {
 			if (

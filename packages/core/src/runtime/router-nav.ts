@@ -1,7 +1,7 @@
 import { boot_link } from './lazy-link.ts';
 import { buggify, clock, flights, net, stage, world } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
-import type { PageGlobals } from '../page-globals.ts';
+import { page_hook, restore_ready } from '../page-globals.ts';
 import {
 	morph_sync_attributes,
 	reconcile_body,
@@ -57,6 +57,8 @@ import {
 	L_MORPH,
 	L_NEEDS_DEVALUE,
 	L_NOTE_ENTRY_LOCATION,
+	L_PAGE_CLASSES_FOR,
+	L_PAGE_APPLIED,
 	L_PARSE_PAGE_DOCUMENT,
 	L_PRIORITY,
 	L_REGIONS_IN_SHADOW,
@@ -75,8 +77,6 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { navigated as HOOK_NAVIGATED, navStarted as HOOK_NAV_STARTED } from 'ogygia:boot/hook-bits';
 
-(globalThis as PageGlobals).__og_head_deny?.(is_dangerous_head_node);
-
 const KitBoot = { document_has: (doc: ParentNode) => boot_link()[L_KIT_BOOT].document_has(doc) };
 const regions_in_shadow = () => boot_link()[L_REGIONS_IN_SHADOW]();
 const sheets_in_use = () => boot_link()[L_SHEETS_IN_USE]();
@@ -87,6 +87,11 @@ type Stale = import('@ogygia/machine').Stale;
 type Staging = import('@ogygia/machine').Staging;
 const devalue_for = (doc: Document) =>
 	boot_link()[L_NEEDS_DEVALUE](doc) ? boot_link()[L_LOAD_DEVALUE]() : undefined;
+const seeds_ready = (
+	doc: Document,
+	visit: import('./session.ts').PageVisit,
+	kind: 'navigation' | 'refresh'
+) => Promise.all([devalue_for(doc), boot_link()[L_PAGE_CLASSES_FOR]?.(doc, visit, kind)]);
 const is_warmed_module = (entry: string, base?: string) =>
 	boot_link()[L_IS_WARMED_MODULE](entry, base);
 const warm_island_module = (entry: string, base?: string) =>
@@ -106,6 +111,10 @@ export { init } from './lazy-link.ts';
 const DEVTOOLS = typeof __OGYGIA_DEVTOOLS__ !== 'undefined' ? __OGYGIA_DEVTOOLS__ : false;
 const RULES =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+const arm_head_deny: () => void = $rules(function arm_head_deny(): void {
+	page_hook('__og_head_deny')?.(is_dangerous_head_node);
+});
+arm_head_deny();
 const hooks = () => boot_link()[L_HOOKS] as LazyHooks;
 const dt_now = clock.mono;
 
@@ -666,9 +675,9 @@ export async function navigate(
 		const this_build = next_build === null ? null : build_of(document);
 		if (this_build !== null && next_build !== this_build) return null;
 		if (doc.querySelector('meta[name="ogygia-first-load"]')) return null;
-		const globals = globalThis as PageGlobals;
-		if (!globals.__og_restore && globals.__og_restore_ready) await globals.__og_restore_ready;
-		globals.__og_restore?.(doc);
+		const ready = restore_ready();
+		if (!page_hook('__og_restore') && ready) await ready;
+		page_hook('__og_restore')?.(doc);
 
 		const prefer_reduced_motion =
 			typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -677,7 +686,7 @@ export async function navigate(
 		for (const el of doc.querySelectorAll('ogygia-region')) pin_region_urls(el, dest.href);
 
 		batch_regions(doc, next.scope, dest);
-		await devalue_for(doc);
+		await seeds_ready(doc, next, 'navigation');
 		if (signal.aborted) return null;
 		preflight(doc, dest);
 
@@ -721,7 +730,7 @@ export async function navigate(
 			link[L_LAKE_SETTLE_IN]?.(document.body);
 		}
 		link[L_INIT_SHADOW_REGISTRIES](document.body);
-		(globalThis as PageGlobals).__og_restore_adopt?.();
+		page_hook('__og_restore_adopt')?.();
 		retire_page_head_copies(session());
 		release_head_nodes(unlisted, sheets_in_use);
 		apply_late_templates(document.body);
@@ -932,13 +941,14 @@ export async function invalidate_all(on_screen?: URL | null): Promise<void> {
 			resolve_head_urls(doc.head, landed);
 			if (KitBoot.document_has(doc) || !doc.querySelector('meta[name="ogygia-router"]'))
 				return null;
-			await devalue_for(doc);
+			await seeds_ready(doc, session().visit, 'refresh');
 			return doc;
 		},
 		commit: (doc) => {
 			if (doc === null) return;
 			release_head_nodes(merge_head(doc.head), sheets_in_use);
 			apply_soft_invalidate_doc(doc);
+			boot_link()[L_PAGE_APPLIED]?.(session().visit, doc);
 		}
 	});
 	try {

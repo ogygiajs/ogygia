@@ -1,5 +1,62 @@
 # @ogygia/devtools
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [[`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030), [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030)]:
+  - @ogygia/core@0.17.1
+  - @ogygia/compiler@0.17.1
+  - @ogygia/insights@0.17.1
+  - @ogygia/router@0.17.1
+  - @ogygia/machine@0.17.1
+
+## 0.17.0
+
+### Patch Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of the data ogygia keeps on the window, such as `<div id="__og_sheets">` or `<div id="__og_rendered">`, no longer stops the restorer, an answer's restore, the morph or the devtools' read of the restore log with a `TypeError`, in browsers and in DOMs that make such an element the window's own property (happy-dom): that data is read only as the window's own property, and only when it has its expected shape.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/compiler@0.17.0
+  - @ogygia/core@0.17.0
+  - @ogygia/insights@0.17.0
+  - @ogygia/router@0.17.0
+  - @ogygia/machine@0.17.0
+
+## 0.16.5
+
+### Patch Changes
+
+- Updated dependencies [[`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef)]:
+  - @ogygia/core@0.16.5
+  - @ogygia/compiler@0.16.5
+  - @ogygia/insights@0.16.5
+  - @ogygia/router@0.16.5
+  - @ogygia/machine@0.16.5
+
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [[`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4)]:
+  - @ogygia/core@0.16.4
+  - @ogygia/compiler@0.16.4
+  - @ogygia/insights@0.16.4
+  - @ogygia/router@0.16.4
+  - @ogygia/machine@0.16.4
+
+## 0.16.3
+
+### Patch Changes
+
+- [#2261](https://github.com/ogygiajs/ogygia/pull/2261) [`2cdadc8`](https://github.com/ogygiajs/ogygia/commit/2cdadc8cab77badee14832b3672ddba0f361a27c) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Dev pages keep working with an ad blocker on: the profiler's page-visit files and the address they send to are no longer named "beacon", a word blockers stop, which stopped the whole runtime from starting.
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.3
+  - @ogygia/core@0.16.3
+  - @ogygia/insights@0.16.3
+  - @ogygia/machine@0.16.3
+  - @ogygia/router@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

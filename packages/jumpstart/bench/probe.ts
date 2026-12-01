@@ -1,6 +1,7 @@
 /**
  * One cold measurement in a fresh Node process, of a build of e2e/bench-app (ported from the
- * research lab's probe, internal/notes/design/server-chunks.md). Prints one JSON line. Times are ms
+ * research lab's probe, internal/notes/design/server-chunks.md on the research/server-chunks
+ * branch). Prints one JSON line. Times are ms
  * since the process started, so "ready" includes Node's own boot.
  *
  *   node probe.ts <build dir> cms     start the server, first request to a CMS page (/p/3), then 200

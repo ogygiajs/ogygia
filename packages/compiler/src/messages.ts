@@ -257,17 +257,18 @@ export const BUILD_ERRORS = {
 			(\`with { type: 'json' }\`) are not ogygia's and are left alone.
 		`
 	},
-	as_region_removed: {
-		until: '0.17',
-		text: (a: { host: string; fixes: string }): string =>
-			`${a.host}: import.meta.og.asRegion is gone. Mark the import itself; a named import takes the same options:\n${a.fixes}`,
+	config_helper_moved: {
+		until: '0.18',
+		text: (a: { name: string }): string =>
+			`ogygia.${a.name}() is gone from ogygia/vite: drop it from svelte.config.js, or for markdown use ${a.name}() from @ogygia/content/vite.`,
 		details: (): string => prose`
-			\`import.meta.og.asRegion(Component, options)\` was replaced by the import it stood for. A
-			named import carries the mark the same way a default import does:
-			\`import { Search } from 'x' with { wake: 'idle' }\`, aliased with \`as\` when the region
-			had its own name. The message prints the line to write for each call in the file. Put it
-			beside the file's other imports and delete the \`const\`. If the old import is used for
-			nothing else, delete it too.
+			\`ogygia.extensions()\` and \`ogygia.preprocess()\` from \`ogygia/vite\` did nothing once
+			content moved into its own package, and were removed. A svelte.config.js that still calls
+			one stops here instead of with a bare \`is not a function\`.
+
+			Drop the call. When the app uses markdown through \`@ogygia/content\`, import
+			\`extensions\` and \`preprocess\` from \`@ogygia/content/vite\`:
+			\`extensions: extensions()\` and \`preprocess: [vitePreprocess(), ...preprocess()]\`.
 		`
 	},
 	region_import_namespace: {
@@ -425,7 +426,6 @@ export const BUILD_ERRORS = {
 		`
 	},
 	hole_wake_removed: {
-		until: '0.17',
 		text: (a: {
 			host: string;
 			said?: string;
@@ -486,24 +486,9 @@ export const BUILD_ERRORS = {
 
 			Features beyond regions are Vite plugins listed beside \`ogygia()\` in vite.config:
 			\`content()\` from \`@ogygia/content/vite\`, \`devtools()\` from \`@ogygia/devtools/vite\`,
-			\`postrender()\` from \`@ogygia/postrender/vite\`. Form continuity is
+			\`postrender()\` from \`@ogygia/postrender/vite\`, \`barrels()\` from \`@ogygia/barrels\`
+			(once the \`barrels\` option). Form continuity is
 			\`router: { forms: false }\`. Check the key against the options the message lists.
-		`
-	},
-	barrels_option_removed: {
-		until: '0.17',
-		text: (): string => prose`
-			\`ogygia({ barrels })\` is gone: the barrel rewrite is a plugin now. Install
-			\`@ogygia/barrels\` and list \`barrels({ … })\` (from \`@ogygia/barrels\`) beside
-			\`ogygia()\` in vite.config \`plugins\`, \`plugins: [ogygia(), barrels(), sveltekit()]\`.
-		`,
-		details: (): string => prose`
-			The \`barrels\` option of \`ogygia()\` was passed. The pass that turns barrel imports into
-			leaf imports moved to its own plugin, \`barrels()\` from \`@ogygia/barrels\`, which takes
-			the same options. The standalone \`debarrel()\` from \`ogygia/vite\` is gone with it.
-
-			Remove the option and list \`barrels()\` beside \`ogygia()\` in vite.config
-			\`plugins\`.
 		`
 	},
 	preset_empty: {

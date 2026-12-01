@@ -20,6 +20,7 @@ import {
 	retry_url
 } from '../src/runtime/import-again.ts';
 import { ERRORS } from '../src/messages/core.ts';
+import { class_given_up, give_up_class, page_value_reviver } from '../src/class-downloads.ts';
 import { create_navigation } from '../src/runtime/navigation.ts';
 import { create_soft_refresh } from '../src/runtime/soft-refresh.ts';
 import { ConcurrencyGate, is_run_timeout } from '../src/runtime/concurrency.ts';
@@ -175,6 +176,33 @@ bench(
 );
 
 bench(
+	'page values: wired values through the page-value reviver, a quarter of a class given up and read as missing (#2289)',
+	({ refs, reviver }) => {
+		let n = 0;
+		for (const ref of refs) if (reviver(ref as never) !== undefined) n++;
+		if (give_up_class('bench/page-values-gone#Stamp', 'failed', null)) n++;
+		return n + (class_given_up('bench/page-values-kept#Stamp') ? 1 : 0);
+	},
+	{
+		setup: () => {
+			give_up_class('bench/page-values-gone#Stamp', 'failed', null);
+			const reviver = page_value_reviver((ref: never) => {
+				const { t, d } = ref as { t: string; d: unknown };
+				if (t.startsWith('bench/page-values-gone')) throw new Error('transportable_class_missing');
+				return d;
+			});
+			const refs = Array.from({ length: 200 }, (_, i) => ({
+				k: 'wire',
+				i: `w-${i}`,
+				t: i % 4 === 0 ? 'bench/page-values-gone#Stamp' : 'bench/page-values-kept#Stamp',
+				d: i
+			}));
+			return { refs, reviver };
+		}
+	}
+);
+
+bench(
 	'parse_wire_text: the header config’s JSON-lane sidecar',
 	({ text }) => parse_wire_text(text, true),
 	{ setup: () => ({ text: JSON.stringify(header()) }) }
@@ -318,9 +346,9 @@ bench(
 			hole.go('idle');
 			answer.go(i % 5 === 0 ? 'kept' : 'answered');
 			if (answer.kind === 'kept') continue;
-			wake.go('armed');
+			wake.go('armed', { tries: 0 });
 			wake.visit().defer(leave); // (the capture, handed on to `waking`)
-			wake.go('waking');
+			wake.go('waking', { tries: 0 });
 			if (i % 11 === 0) wake.go('failed', { error: i });
 			else wake.go('awake');
 			wake.go('cold');

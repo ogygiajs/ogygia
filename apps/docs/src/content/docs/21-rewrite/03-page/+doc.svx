@@ -76,3 +76,29 @@ export const handle = sequence(
   ogygia.handle()
 );
 ```
+
+## Conditional rewrites
+
+A rewrite is recorded per request, so a rewrite for some requests only needs no option. Wrap it in a handle that calls it on those requests and passes the rest straight to `resolve`.
+
+```ts title=src/hooks.server.ts
+import type { Handle } from '@sveltejs/kit';
+import { sequence } from '@sveltejs/kit/hooks';
+import * as ogygia from 'ogygia/server';
+import { rewrite } from '@ogygia/rewrite';
+import { components } from '$lib/server/components';
+import { renderFaq } from '$lib/server/faq';
+
+const faq = rewrite({ match: 'my-faq', render: renderFaq });
+
+const faqWhen: Handle = (input) =>
+  input.event.url.pathname.startsWith('/help')
+    ? +++faq(input)+++
+    : input.resolve(input.event);
+
+export const handle = sequence(
+  components,
+  faqWhen,
+  ogygia.handle()
+);
+```

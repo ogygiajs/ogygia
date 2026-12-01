@@ -24,7 +24,7 @@ import { Icon } from '/…/src/lib/components/icon.ts';
 
 Install the package and list its plugin beside `ogygia()`, before `sveltekit()`. Note the import path: the factory comes from the package root, not `/vite`.
 
-Your own barrels need no listing. Every module in your workspace outside `node_modules` is a candidate, and `barrels()` decides from each barrel's code whether it's safe to go around ([Rules](/docs/barrels/rules)). `barrels(true)` is the same as `barrels()`. The old `ogygia({ barrels })` option is gone: it fails the build with [`barrels_option_removed`](/e/barrels_option_removed).
+Your own barrels need no listing. Every module in your workspace outside `node_modules` is a candidate, and `barrels()` decides from each barrel's code whether it's safe to go around ([Rules](/docs/barrels/rules)). `barrels(true)` is the same as `barrels()`. The old `ogygia({ barrels })` option is gone: it fails the build as an unknown option ([`option_unknown`](/e/option_unknown)), whose page names `barrels()`.
 
 ```bash
 pnpm add @ogygia/barrels

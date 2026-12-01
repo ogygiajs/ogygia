@@ -1,5 +1,52 @@
 # @ogygia/image
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [[`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030), [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030)]:
+  - @ogygia/core@0.17.1
+  - @ogygia/compiler@0.17.1
+  - @ogygia/machine@0.17.1
+
+## 0.17.0
+
+### Patch Changes
+
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/compiler@0.17.0
+  - @ogygia/core@0.17.0
+  - @ogygia/machine@0.17.0
+
+## 0.16.5
+
+### Patch Changes
+
+- Updated dependencies [[`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef)]:
+  - @ogygia/core@0.16.5
+  - @ogygia/compiler@0.16.5
+  - @ogygia/machine@0.16.5
+
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [[`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4)]:
+  - @ogygia/core@0.16.4
+  - @ogygia/compiler@0.16.4
+  - @ogygia/machine@0.16.4
+
+## 0.16.3
+
+### Patch Changes
+
+- [#2256](https://github.com/ogygiajs/ogygia/pull/2256) [`d768fba`](https://github.com/ogygiajs/ogygia/commit/d768fba13db0c39a2dfd9780355e1efe4b0574fc) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A build, a dev server or Kit's prerender notes prerendered images in a file named by an inherited `__OGYGIA_IMAGE_BUILD` only when it is in a run folder right under a runs folder the image code owns; any other is refused with a warning (`image_run_refused`), nothing is written or made there, and the build notes in a run of its own (a prerender handed it names its images by the endpoint's URLs).
+  A separate process a build or dev server starts in the app (a test runner's fork, a script) now uses the app's own image cache store it inherits, found where the working folder keeps its cache, instead of warning `image_folder_refused` and making its images again in a temporary store.
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.3
+  - @ogygia/core@0.16.3
+  - @ogygia/machine@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

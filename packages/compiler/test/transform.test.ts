@@ -775,15 +775,6 @@ describe('errors', () => {
 			/stitch: 'true'.*stitch: 'serve'.*stitch: 'edge'/
 		);
 	});
-	test('a file that names asRegion is read even with no region key in it, and refused', () => {
-		expectThrows(
-			() =>
-				run(
-					wrap(`import H from './H.svelte';\nconst X = import.meta.og.asRegion(H, {});`, '<X />')
-				),
-			/asRegion/
-		);
-	});
 	test("a wake that looks like a call ('visible(200px)') is no media query: refused", () => {
 		expectThrows(
 			() => run(wrap(`import C from './C.svelte' with { wake: 'visible(200px)' };`, '<C />')),

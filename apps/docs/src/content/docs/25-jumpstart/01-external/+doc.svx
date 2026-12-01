@@ -34,7 +34,7 @@ List a package that:
 - **reads files next to its own module**, through `new URL('./data.wasm', import.meta.url)`, `__dirname` or a path it builds from them. Bundled, its code moves into `chunks/server.js` and the file isn't there any more;
 - **must be one instance across the process**, because two copies would each keep their own state.
 
-A package that reads a file beside itself usually fails as soon as the build runs Kit's analysis of the server output, with an `ENOENT` naming the file. Listing it in `external` fixes that.
+A package that reads a file beside itself fails with an `ENOENT` naming the file when its code first runs. Since each module runs when it would without `jumpstart()` ([Run order](/docs/jumpstart/overview#run-order)), that may be the first request to a page that imports it, not the build. The build names each such package for you ([Files beside a module](#files-beside-a-module)). Listing it in `external` fixes it.
 
 A package in `external` is imported from `node_modules` at run time, so the deploy needs it installed. Keep it in your app's `dependencies`.
 
@@ -53,6 +53,18 @@ jumpstart: 2 outside the server bundle: @acme/db (jumpstart({ external })), shar
 ```
 
 Each package on that line is one the deploy needs installed. A package you didn't expect there, marked as kept out by Vite or another plugin, is worth a look: it's read from `node_modules` file by file, as without `jumpstart()`.
+
+## Files beside a module
+
+A second line names each bundled package whose code reads a path beside its own module ([`jumpstart_file_beside`](/e/jumpstart_file_beside)). It looks for:
+
+- `new URL('./x', import.meta.url)`;
+- `join(__dirname, name)`;
+- the module's folder, from `import.meta.url`, joined where it's found or held in a variable and joined later;
+- `import.meta.resolve('./x')`;
+- a `createRequire` require of a relative path.
+
+Bundled, that read looks in the wrong folder, and fails only when the code runs, which may be the first request to a page, not the build. The build can't tell whether the read really happens, so after the build, load a page that imports each named package once, and list in `external` the ones that fail.
 
 ## Errors
 

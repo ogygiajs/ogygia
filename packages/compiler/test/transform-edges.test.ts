@@ -101,28 +101,6 @@ describe('a marked named import in a .ts module: the option reader', () => {
 			expect(transformTsRegions(src, '/app/src/lib/r.ts', ctx(keys))).toBeNull();
 		}
 	);
-
-	it('asRegion is gone: a call is refused with the line to write', () => {
-		expect(
-			compile(`{ wake: 'load' }`).length > 0 &&
-				(() => {
-					try {
-						transformTsRegions(
-							dedent`
-								import { H } from '$lib/H.svelte';
-								const X = import.meta.og.asRegion(H, { wake: 'load' });
-								export { X };
-							`,
-							'/app/src/lib/r.ts',
-							ctx()
-						);
-						return 'compiled';
-					} catch (e) {
-						return (e as Error).message;
-					}
-				})()
-		).toMatch(/import \{ H as X \} from '\$lib\/H\.svelte' with \{ wake: 'load' \}/);
-	});
 });
 
 describe("render: 'live' carries only what the revalidate endpoint can serialize", () => {

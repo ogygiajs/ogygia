@@ -138,19 +138,21 @@ export function create_answer(): Answer {
 
 type WakeStates = {
 	cold: {};
-	armed: {};
-	waking: {};
+	armed: { tries: number };
+	waking: { tries: number };
 	awake: {};
 	offline: { error: unknown };
+	retrying: { error: unknown };
 	failed: { error: unknown };
 };
 
 const wake_steps = {
 	cold: ['armed'],
 	armed: ['cold', 'waking'],
-	waking: ['cold', 'awake', 'offline', 'failed'],
+	waking: ['cold', 'awake', 'offline', 'retrying', 'failed'],
 	awake: ['cold'],
 	offline: ['cold', 'armed'],
+	retrying: ['cold', 'armed'],
 	failed: ['cold']
 } as const;
 
@@ -161,10 +163,14 @@ const wake_definition = $machine<WakeStates>()({
 });
 
 /** An island's hydration. `cold`: asleep, nothing armed. `armed`: its schedule (and the capture of
- *  early input) waits. `waking`: its module and the hydrate core load, then its hydrate step runs.
+ *  early input) waits (`tries`: the wakes whose code failed to download, since the network last
+ *  came back). `waking`: its module and the hydrate core load, then its hydrate step runs.
  *  `awake`: hydrated. `offline`: its code failed to download while the browser is offline; it wakes
  *  again once the browser is back online, its server markup staying meanwhile (`error`: the failed
- *  download, #891). `failed`: hydrating threw; its server markup stays as it is. */
+ *  download, #891). `retrying`: its code got no response online; it wakes again after the
+ *  `region_fetch` backoff, as a hole's fetch does (#2271). `failed`: hydrating threw, its code
+ *  could not load (a 404, a stuck loader), or its code's tries ran out; its server markup stays as
+ *  it is. */
 export type Wake = Run<WakeStates, typeof wake_steps>;
 
 /** The wake machine's states and steps, as data (internal/notes/flows/region-wake.md draws it). */

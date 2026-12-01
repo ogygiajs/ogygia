@@ -150,6 +150,8 @@ import { Compiler } from '../driver.ts';
 import { compiler_of, configured, new_session, resolve } from './session.ts';
 import { core_defines } from '../virtual/core.ts';
 import { import_chain } from '../virtual/resolver.ts';
+import { importers_in } from './importers.ts';
+import { CoreHalves } from './core-halves.ts';
 import { CompileCtx, type PackageScan } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
@@ -295,6 +297,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	let libDir: string;
 	let is_dev = false;
 	let svelte_async = false;
+	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: { find: string | RegExp; replacement: string }[] = [];
 	let is_build = false;
 	let is_ssr = false;
@@ -919,6 +922,13 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 				const ssr = leg_of(this).server;
 
+				if (core_halves.asks(source, importer)) {
+					const found = await this.resolve(source, importer, { skipSelf: true });
+					if (found) {
+						const id = core_halves.for_leg(found.id, ssr);
+						return id === found.id ? found : { ...found, id };
+					}
+				}
 				if (!ssr && (source === '__sveltekit/remote' || names_kit_remote(source, importer))) {
 					if (!kit_remote_index) throw new OgygiaError('kit_remote_src_missing');
 					return importer !== undefined && real_posix(importer) === real_posix(QUERY_MAKERS)
@@ -936,7 +946,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				return compiler_of(session, 'resolveId').resolve_id(source, importer, {
 					ssr,
 					resolve: (s, i, o) => this.resolve(s, i, o),
-					importers_of: (id) => this.getModuleInfo(id)?.importers
+					importers_of: importers_in(this)
 				});
 			},
 
@@ -978,7 +988,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					resolve: bundler_resolve(this),
 					exports: css_walk_index(this.environment.name),
 					kitCodec: kit_transport_init,
-					via: () => import_chain(id, (m) => this.getModuleInfo(m)?.importers, root),
+					via: () => import_chain(id, importers_in(this), root),
 					...(is_build && ssr ? { compiled: (skip) => graph_compiled(this, skip) } : {})
 				});
 			},
@@ -1105,7 +1115,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 								id: wrong[0].replace('\0', ''),
 								realm: wrong[1],
 								leg: server_leg ? 'server' : 'browser',
-								via: import_chain(wrong[0], (m) => this.getModuleInfo(m)?.importers, root)
+								via: import_chain(wrong[0], importers_in(this), root)
 							})
 						);
 				}
@@ -1237,3 +1247,21 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 		lazy_files()
 	];
 }
+
+/** The svelte-config helpers the plugin no longer has: each throws `config_helper_moved`. */
+export declare namespace ogygia {
+	/** @deprecated Removed: throws `config_helper_moved`. Drop it, or for markdown use `extensions()`
+	 *  from `@ogygia/content/vite`. */
+	export const extensions: () => never;
+	/** @deprecated Removed: throws `config_helper_moved`. Drop it, or for markdown use `preprocess()`
+	 *  from `@ogygia/content/vite`. */
+	export const preprocess: () => never;
+}
+Object.assign(ogygia, {
+	extensions: (): never => {
+		throw new OgygiaError('config_helper_moved', { name: 'extensions' });
+	},
+	preprocess: (): never => {
+		throw new OgygiaError('config_helper_moved', { name: 'preprocess' });
+	}
+});

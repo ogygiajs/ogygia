@@ -1,5 +1,50 @@
 # @ogygia/insights
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [[`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030), [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030)]:
+  - @ogygia/core@0.17.1
+  - @ogygia/machine@0.17.1
+
+## 0.17.0
+
+### Minor Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `RestoreEvent` lists every kind the restorer logs (`late`, `mismatch`, `sheet`, `invalid`, `handoff`) and its `key`, not only `late` and `mismatch`.
+
+### Patch Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A missing restore sheet or an unknown `og-handoff` no longer hides a `recovered` finding: only a restore that changed markup (`late`, `mismatch`, `invalid`) counts as the page touched.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/core@0.17.0
+  - @ogygia/machine@0.17.0
+
+## 0.16.5
+
+### Patch Changes
+
+- Updated dependencies [[`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef)]:
+  - @ogygia/core@0.16.5
+  - @ogygia/machine@0.16.5
+
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [[`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4)]:
+  - @ogygia/core@0.16.4
+  - @ogygia/machine@0.16.4
+
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/core@0.16.3
+  - @ogygia/machine@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

@@ -1,5 +1,75 @@
 # @ogygia/rewrite
 
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [[`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030), [`1b353bf`](https://github.com/ogygiajs/ogygia/commit/1b353bfacf5c46e73cbde52cf50d0dfdbdf75030)]:
+  - @ogygia/core@0.17.1
+  - @ogygia/compiler@0.17.1
+  - @ogygia/machine@0.17.1
+
+## 0.17.0
+
+### Minor Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A restored element's plan can say `og-handoff="replace"`: the server's tree in its shadow root goes the first time the upgraded component writes into the root (for a library that renders into the root it finds, next to what is there, which showed it twice), in a region answer or an incoming page too. What is added to the root while its own `ogygia:restored` event is dispatched is the listener's, never the component's write, even when the listener defines the element or makes it render: a listener renders after the event (`queueMicrotask`) to hand off. `og-handoff="adopt"`, the default, keeps today's behavior; another value, an empty one too, is adopt, said once per element name and value as `restore_handoff_unknown`.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - Each restored element hears `ogygia:restored` (bubbles, composed, `detail: { host, root }`) once the whole restore is done: its root holds the server's tree and sheets, its light DOM and attributes are Svelte's again. A region answer's or an incoming page's elements hear it once they are in the page.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `og-shadow` can name a `'page'` sheet as well as a `'shadow'` one, so one sheet serves the document and shadow roots alike.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A result's sheet can carry attributes on its tag (`attrs: { media, … }`, values escaped; a handler, an ogygia mark, `is`, a name that starts with `xmlns` or `shadowroot` fails the element), and a shadow root that adopts the sheet keeps its `media`.
+
+### Patch Changes
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of the data ogygia keeps on the window, such as `<div id="__og_sheets">` or `<div id="__og_rendered">`, no longer stops the restorer, an answer's restore, the morph or the devtools' read of the restore log with a `TypeError`, in browsers and in DOMs that make such an element the window's own property (happy-dom): that data is read only as the window's own property, and only when it has its expected shape.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A page with an element whose `id` (or a form's, img's, embed's or object's `name`) is one of ogygia's page hooks, such as `<div id="__og_carry">`, no longer breaks the morph, a navigation, an answer's parse or the restorer with `TypeError: … is not a function`: a hook is called only when it is a function.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `.check()` restores into a document of its own and leaves nothing in the page running the test: no sheets moved into its head, no restore warnings logged for it to print later.
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - `.check()` no longer rejects under jsdom 27 to 30 when the markup has a restored host (`Cannot read properties of null (reading 'customElements')`), for a region and for a document; the restorer on a page restores in those test environments too.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - A restored element in a region answer or an incoming page gets a declarative shadow root on the copy the runtime inserts, so a component that always calls `attachShadow()` gets the root back emptied instead of throwing `NotSupportedError`.
+
+- [#2269](https://github.com/ogygiajs/ogygia/pull/2269) [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The README's samples use `rewrite()` from `@ogygia/rewrite/vite` and `rewrite({ match, render })` / `rewrite({ page })` from `@ogygia/rewrite`, the names the package exports, in place of `reshape` and `ReshapeTransform`, which it never did.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - The README shows the real API (`rewrite()` from `@ogygia/rewrite` and `@ogygia/rewrite/vite`, `.check()`, a rewrite for some requests only) instead of the removed `reshape()` and helpers.
+
+- [#2264](https://github.com/ogygiajs/ogygia/pull/2264) [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787) Thanks [@PuruVJ](https://github.com/PuruVJ)! - An incoming page's restored elements get their sheets, in restore order, even when a region answer goes into the page while the navigation is still in flight.
+- Updated dependencies [[`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`dd05640`](https://github.com/ogygiajs/ogygia/commit/dd05640f971dbc2ce010f9b588369ac8df109d2e), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`c511a79`](https://github.com/ogygiajs/ogygia/commit/c511a7935fde0bc9e5fe9661ac4bcb96fd2eec0a), [`081c5d8`](https://github.com/ogygiajs/ogygia/commit/081c5d80705728fe847bf1da0ae3be20dffa6787)]:
+  - @ogygia/compiler@0.17.0
+  - @ogygia/core@0.17.0
+  - @ogygia/machine@0.17.0
+
+## 0.16.5
+
+### Patch Changes
+
+- Updated dependencies [[`92391b8`](https://github.com/ogygiajs/ogygia/commit/92391b885308154a898bc49172278ea1a2fe60ef)]:
+  - @ogygia/core@0.16.5
+  - @ogygia/compiler@0.16.5
+  - @ogygia/machine@0.16.5
+
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [[`3e0a3af`](https://github.com/ogygiajs/ogygia/commit/3e0a3af5b6082a36f02dfb449a1d90a65bc6baf4)]:
+  - @ogygia/core@0.16.4
+  - @ogygia/compiler@0.16.4
+  - @ogygia/machine@0.16.4
+
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ogygia/compiler@0.16.3
+  - @ogygia/core@0.16.3
+  - @ogygia/machine@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

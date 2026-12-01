@@ -94,14 +94,14 @@ export const components = rewrite({
 
 ## Stylesheets
 
-A result's `sheets` is a list of `{ key, css, scope }`:
+A result's `sheets` is a list of `{ key, css, scope, attrs? }`:
 
-- `scope: 'page'` becomes a `<style>` for the document.
-- `scope: 'shadow'` is a sheet a restored element names in `og-shadow`. It's built once and adopted by every shadow root that names its key.
+- `scope: 'page'` becomes a `<style>` the document applies.
+- `scope: 'shadow'` becomes a `<template>` the document doesn't apply.
 
-Each key goes out once per response. While the `<head>` is still open, a sheet goes there. After that, it goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
+A restored element names the sheets for its root by key in `og-shadow`, whatever their scope. Each one is built once and adopted by every shadow root that names its key, so one sheet can serve the page and the shadow roots alike. A restored element that names a key the page carries no sheet for paints without it, and the browser warns [`restore_sheet_missing`](/e/restore_sheet_missing).
 
-A restored element that names a key no sheet carries paints without it, and the browser warns [`restore_sheet_missing`](/e/restore_sheet_missing). A `'page'` sheet doesn't count: return the key with `scope: 'shadow'`.
+Each key goes out once per response, and the first sheet with that key wins. While the `<head>` is still open, a sheet goes there. After that, it goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
 
 ```ts title=src/lib/server/components.ts
 import { rewrite } from '@ogygia/rewrite';
@@ -127,6 +127,35 @@ export const components = rewrite({
     }))
 });
 ```
+
+### Sheet attributes
+
+`attrs` (optional) are written on the sheet's tag after its key, with values escaped: a `media`, or a library's own marker. A shadow root that names the sheet adopts its CSS and its `media` with it, so a print sheet doesn't paint on screen there either. The other attributes are on the tag only.
+
+```ts title=src/lib/server/components.ts
+import { rewrite } from '@ogygia/rewrite';
+import { renderElement, printCss } from '$lib/server/renderer';
+
+export const components = rewrite({
+  match: 'my-',
+  render: (elements) =>
+    elements.map((el) => ({
+      html: renderElement(el.html),
+      sheets: [
+        {
+          key: 'print',
+          css: printCss,
+          scope: 'page',
+          +++attrs: { media: 'print' }+++
+        }
+      ]
+    }))
+});
+```
+
+A name must be a plain attribute name. It can't be an `on…` handler, one of ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, a name that starts with `xmlns`, or `shadowroot…`. A render that asks for one fails like any invalid result ([`rewrite_element_failed`](/e/rewrite_element_failed)).
+
+A `nonce` in `attrs` is the nonce of the request that rendered the sheet, so it only matches the page's policy for a document response's own sheets. A region answer or an incoming page is another request: its sheets go into the page's head, where the page's policy checks them against the page's nonce, so a nonce-based `style-src` blocks them. Don't rely on a sheet nonce outside the document response.
 
 ## Streaming
 

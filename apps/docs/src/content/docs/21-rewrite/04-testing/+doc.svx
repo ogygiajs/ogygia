@@ -11,7 +11,7 @@ A render that drops a mark or reorders a child breaks hydration only in the brow
 
 ## check()
 
-`.check(html, { kind, csr, event })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'`, `csr` to `false`, and `event` (the request your render sees) to a GET for `/`.
+`.check(html, { kind, csr, event })` runs the whole round trip on one piece of markup: mark, your render, settle, then (with a DOM, as in Vitest browser mode or jsdom) parse, restore, and compare each restored element with Svelte's original. `kind` defaults to `'region'`, `csr` to `false`, and `event` (the request your render sees) to a GET for `/`. It restores into a document of its own and leaves nothing in the page running the test: no sheets in its head, no logged restore warnings.
 
 It returns:
 
@@ -67,4 +67,5 @@ The messages you can meet with a rewrite, and where each is explained. `handle_t
 | [`restore_late`](/e/restore_late)                           | warning    | A component runtime upgraded the element first ([Browser warnings](/docs/rewrite/restored#browser-warnings)).          |
 | [`restore_host_invalid`](/e/restore_host_invalid)           | warning    | A marked element can't have a shadow root ([Browser warnings](/docs/rewrite/restored#browser-warnings)).               |
 | [`restore_sheet_missing`](/e/restore_sheet_missing)         | warning    | `og-shadow` names a key no sheet carries ([Stylesheets](/docs/rewrite/elements#stylesheets)).                          |
+| [`restore_handoff_unknown`](/e/restore_handoff_unknown)     | warning    | `og-handoff` is neither `adopt` nor `replace` ([Handoff](/docs/rewrite/restored#handoff)).                             |
 | [`rule_rewrite_after_cancel`](/e/rule_rewrite_after_cancel) | rule (dev) | A cancelled request's rewrite kept going. A bug in ogygia: please report it.                                           |

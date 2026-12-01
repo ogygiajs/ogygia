@@ -701,6 +701,16 @@ test('the app’s restorer reshapes the next page before it goes in', async () =
 	expect(document.querySelector('[data-shaped]')?.getAttribute('data-shaped')).toBe('restored');
 });
 
+test('a navigation between pages with elements whose ids are __og_restore and __og_restore_adopt (no restorer) lands in place', async () => {
+	const names = '<p id="__og_restore"></p><p id="__og_restore_adopt"></p>';
+	document.body.insertAdjacentHTML('beforeend', names);
+	expect((globalThis as Record<string, unknown>).__og_restore).toBeInstanceOf(Element);
+	pages['/rn-named-hooks'] = { body: `<p data-next>next</p>${names}` };
+	await go('/rn-named-hooks');
+	expect(handed).toEqual([]);
+	expect(document.querySelector('[data-next]')).not.toBeNull();
+});
+
 test('a region of the next page names its files against that page’s address', async () => {
 	pages['/rn-pin/a/b'] = {
 		body: '<ogygia-region wake="none" entry="../r.js" src="../r-1.js"></ogygia-region>'
@@ -887,6 +897,32 @@ test('a navigation called off while it waits for the page’s restorer swaps not
 	} finally {
 		watch.disconnect();
 		delete page.__og_restore_ready;
+	}
+});
+
+test('a page built while the page loads its restorer waits for it and comes out restored, though another script swapped window.Promise after the restorer’s promise was written', async () => {
+	const page = globalThis as PageGlobals;
+	const native = globalThis.Promise;
+	let release!: () => void;
+	page.__og_restore_ready = new Promise<void>((r) => (release = r));
+	globalThis.Promise = class Swapped<T> extends native<T> {} as PromiseConstructor;
+	pages['/rn-restorer-swapped'] = { body: '<p id="rn-swapped">swapped</p>' };
+	const restored: (Element | null)[] = [];
+	try {
+		const nav = r.navigate(new URL('/rn-restorer-swapped', location.href));
+		await expect.poll(() => fetched.includes('/rn-restorer-swapped')).toBe(true);
+		page.__og_restore = (root) => {
+			restored.push((root as Document).getElementById?.('rn-swapped') ?? null);
+			return 0;
+		};
+		release();
+		await nav;
+		expect(restored.length).toBe(1);
+		expect(restored[0]).not.toBe(null);
+	} finally {
+		globalThis.Promise = native;
+		delete page.__og_restore_ready;
+		delete page.__og_restore;
 	}
 });
 
