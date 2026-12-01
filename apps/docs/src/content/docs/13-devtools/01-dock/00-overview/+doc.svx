@@ -24,6 +24,12 @@ export default defineConfig(({ mode }) => ({
 
 [Install the package](/docs/devtools/overview#install) covers the setup, and [Choose what to turn on](/docs/devtools/overview#options) lists the plugin's options.
 
+<script>
+  import DockSketch from '$lib/demos/DockSketch.svelte';
+</script>
+
+<DockSketch />
+
 ## Use it on the dev server {#dev}
 
 On the dev server, the dock is always on. Every `csr = false` page gets a small **og devtools** button at the bottom right. The dock's own code loads once the page has finished loading and the browser is idle, so its work never lands inside the page load it measures. A click before then loads it at once.
