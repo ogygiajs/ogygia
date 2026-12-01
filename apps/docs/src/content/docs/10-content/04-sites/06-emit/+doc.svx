@@ -26,7 +26,7 @@ export const GET = docs.emit.sitemap({ base: '/docs' });
 | `emit.rss(options)`      | an RSS 2.0 feed                              | `/blog/rss.xml`                                                      |
 | `emit.search()`          | the search index                             | `/docs/search.json`; see [Search](/docs/content/sites/search#static) |
 
-All of them read the public view: drafts and pages that only a [read context](/docs/content/sites/site#context) shows are left out.
+All of them except RSS read the public view: drafts and pages that only a [read context](/docs/content/sites/site#context) shows are left out. The RSS feed lists exactly what its `items` function returns.
 
 ## Set the origin once {#origin}
 
@@ -65,12 +65,12 @@ export const GET = docs.emit.llms({
 });
 ```
 
+The file starts like this. After the quote, each group's links follow under that group's `##` heading (`## Getting started`), which the sample leaves out:
+
 ```md title=llms.txt
 # Example
 
 > Docs for Example.
-
-## Getting started
 
 - [Overview](https://example.com/docs/start/overview): What Example is and when to use it.
 - [Install](https://example.com/docs/start/install): Add Example to an app.

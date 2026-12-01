@@ -29,17 +29,19 @@ export const docs = site({ outline: guides, checks: [+++links()+++] });
 
 It leaves alone what it can't judge: links with a scheme (`https:`, `mailto:`), `//host` links, paths outside the mount prefix (`/blog/…` on a site mounted at `/docs`), and relative links such as `./diagram.png` or `routing`, which include the bare addresses [`Link`](/docs/content/sites/shell#overrides) resolves. Those bare addresses go unchecked today ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).
 
+On a site mounted at the root, every path starting with `/` is a site address to the check, so a link to another route of your app (`/blog`, `/about`) is a missing page. Skip those with `ignore: (href) => href.startsWith('/blog')`.
+
 It knows every address of the site, so it understands old addresses and, on a [site with dimensions](/docs/content/sites/dimensions), every version and language.
 
 A collection whose entries have no `meta.links` (JSON, a CMS, [blocks](/docs/content/blocks)) can't be link-checked. In dev the check says so once per collection, with [`content_links_no_data`](/e/content_links_no_data), and lets those pages pass. Any source can opt in by filling `meta.links` with `{ href, text, line? }` items.
 
 ### Tune the link check {#link-options}
 
-| Option       | Default  | What it does                                                                                 |
-| ------------ | -------- | -------------------------------------------------------------------------------------------- |
-| `anchors`    | `true`   | `false` stops checking `#fragments` against headings.                                        |
-| `redirected` | `'warn'` | A link through an old address: `'error'` fails, `'warn'` reports, `'ok'` says nothing.       |
-| `ignore`     | none     | `(href) => boolean`; `true` skips the link, for generated paths the site doesn't know about. |
+| Option       | Default  | What it does                                                                                                                                     |
+| ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `anchors`    | `true`   | `false` stops checking `#fragments` against headings.                                                                                            |
+| `redirected` | `'warn'` | A link through an old address: `'error'` fails, `'warn'` reports, `'ok'` says nothing.                                                           |
+| `ignore`     | none     | `(href) => boolean`; `true` skips the link, for paths the site doesn't own: generated files, or other routes of your app on a root-mounted site. |
 
 ```ts title=src/lib/docs.server.ts
 import { content, links, site } from '@ogygia/content';

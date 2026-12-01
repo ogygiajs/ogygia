@@ -11,6 +11,8 @@ The [site](/docs/content/sites/site) hands your pages plain data: a sidebar tree
 
 The shells ship markup and `.og-*` class names, and no CSS. You choose the look with one or two stylesheet imports: the stock theme, one of eight other themes, or your own CSS. This site uses `DocsShell` with its own header and its own skin; the **[Playground ↗](/playground)** uses it with the stock parts and a theme picker in the corner.
 
+The plain layout is on [the site page](/docs/content/sites/site#render). Here it is with links in the header, the site name pointing at a separate home page, and a GitHub link added to the tools:
+
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
   import DocsShell from '@ogygia/content/docs-shell';
@@ -22,7 +24,16 @@ The shells ship markup and `.og-*` class names, and no CSS. You choose the look 
   const shell = await meta();
 </script>
 
-<DocsShell meta={shell} base="/docs" title="Example">
+<DocsShell
+  meta={shell}
+  base="/docs"
+  home="/"
+  title="Example"
+  links={[{ text: 'Blog', href: '/blog' }]}
+>
+  {#snippet actions()}
+    <a href="https://github.com/example/example">GitHub</a>
+  {/snippet}
   {@render children()}
 </DocsShell>
 ```
@@ -342,7 +353,7 @@ Both shells add a script to the `<head>` that applies the stored choice before t
 <ThemeToggle />
 ```
 
-To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`. The markup mirrors `Frame`'s, so `theme.css` lays it out through the `.og-header`, `.og-frame`, `.og-side` and `.og-main` classes:
+To keep the corpus on the server and still lay the page out yourself, skip `Frame` and place the islands over the `meta` remote's data. `Sidebar` takes the tree as `nav`. The markup mirrors `Frame`'s: `.og-shell` paints the page (its background, text color and font, and border-box sizing inside it), and `.og-header`, `.og-frame`, `.og-side` and `.og-main` lay it out, all from `theme.css`. `tabindex="-1"` keeps `<main>` focusable for a skip link, as in `Frame`:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -355,10 +366,12 @@ To keep the corpus on the server and still lay the page out yourself, skip `Fram
   const shell = await meta();
 </script>
 
-<header class="og-header"><a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle /></header>
-<div class="og-frame">
-  <aside class="og-side"><Sidebar nav={shell.nav} base="/docs" /></aside>
-  <main class="og-main" id="og-main">{@render children()}</main>
+<div class="og-shell">
+  <header class="og-header"><a href="/docs">Docs</a><Search base="/docs" /><ThemeToggle /></header>
+  <div class="og-frame">
+    <aside class="og-side"><Sidebar nav={shell.nav} base="/docs" /></aside>
+    <main class="og-main" id="og-main" tabindex="-1">{@render children()}</main>
+  </div>
 </div>
 ```
 

@@ -157,14 +157,17 @@ Each read decides which coordinate it serves:
 
 `resolve` returns a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value, or a promise of any of them. It's called once per coordinate, the first time that coordinate is read, and the answer is kept. A `resolve` that throws isn't kept, so the next read of that coordinate tries again.
 
-Where a version's content comes from is up to you. A folder per version works, and so does another branch or tag of your repository: the [`git` loader](/docs/content/macros/loaders#git) reads a tag at build time, with no copy in your repo.
+Where a version's content comes from is up to you. A folder per version works, and so does a tag of a repository whose docs are `.md` files: the [`git` loader](/docs/content/macros/loaders#git) reads the tag at build time, with no copy in your repo. `git()` reads only `.md` files for now, so it can't read a `+doc.svx` corpus, such as this site's own older tags ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)). Here v1 is the `docs` folder of such a repository at its `v1.4.0` tag, with `page` and `meta` set for plain `.md` files as the loaders page shows:
 
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';
 
 const v2 = content({ loader: import.meta.og.loader.folder('../content/docs') });
 const v1 = content({
-  loader: import.meta.og.loader.git('example/docs@v1.4.0:content/docs')
+  loader: import.meta.og.loader.git('example/docs@v1.4.0:docs', {
+    page: /\.md$/,
+    meta: /(^|\/)index\.md$/
+  })
 });
 
 export const docs = site({
