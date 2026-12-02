@@ -50,14 +50,16 @@ it("ogygia keys prints the app's own mintKeys env lines, and only them, on stdou
 	expect(out.stderr).toContain('minted an Ed25519 pair for caller');
 });
 
-it('ogygia keys in an app without @ogygia/federation says to install it', () => {
+it('ogygia keys in an app without @ogygia/federation says to install it on stderr, never stdout', () => {
 	const out = keys(app_with(null));
 	expect(out.status).toBe(1);
-	expect(out.stdout).toContain('`ogygia keys` needs @ogygia/federation in this app');
+	expect(out.stderr).toContain('`ogygia keys` needs @ogygia/federation in this app');
+	expect(out.stdout).toBe('');
 });
 
-it('ogygia keys whose federation tools fail to load says why and exits 1', () => {
+it('ogygia keys whose federation tools fail to load says why on stderr and exits 1', () => {
 	const out = keys(app_with("throw new Error('tools broke');"));
 	expect(out.status).toBe(1);
-	expect(out.stdout).toContain('tools broke');
+	expect(out.stderr).toContain('tools broke');
+	expect(out.stdout).toBe('');
 });

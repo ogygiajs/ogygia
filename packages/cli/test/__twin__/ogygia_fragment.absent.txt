@@ -3,4 +3,4 @@
 - routes endpoint (`/og/fragment/page`): not exposed here (no /og/fragment/page — page mounting unavailable)
 
 ## Widgets (`__catalog`)
-No widget catalog (federate({ widgets }) not declared, or not an ogygia fragment origin).
+__catalog returned non-JSON — not an ogygia widget catalog.

@@ -94,6 +94,21 @@ describe('flagInventory', () => {
 
 	it('an app with no src/ has no flags', async () => {
 		const inv = await flagInventory(app({ 'README.md': '' }));
-		expect(inv).toEqual({ names: [], sites: [], files: 0, manifest: null, stale: [] });
+		expect(inv).toEqual({
+			names: [],
+			sites: [],
+			files: 0,
+			manifest: null,
+			stale: [],
+			truncated: false
+		});
 	});
+
+	it('more than 3000 source files stops the read at 3000 and says so', async () => {
+		const files: Record<string, string> = {};
+		for (let i = 0; i < 3001; i++) files[`src/m${i}.ts`] = 'export {};';
+		const inv = await flagInventory(app(files));
+		expect(inv.files).toBe(3000);
+		expect(inv.truncated).toBe(true);
+	}, 60_000);
 });

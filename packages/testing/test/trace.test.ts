@@ -91,6 +91,19 @@ describe('Ogygia#trace', () => {
 		expect(went).toEqual([0, 400, 800, 0]);
 	});
 
+	it('a page that grows as it scrolls (an endless feed) still ends the walk, and trace returns', async () => {
+		const driver = page(true);
+		let steps = 0;
+		(window as unknown as { scrollTo: () => void }).scrollTo = () => steps++;
+		let height = 0;
+		Object.defineProperty(document.body, 'scrollHeight', { get: () => (height += 400) });
+		const pause = globalThis.setTimeout;
+		vi.stubGlobal('setTimeout', (fn: () => void) => pause(fn, 0));
+		const o = new Ogygia(driver, { timeout: 50 });
+		await o.trace();
+		expect(steps).toBeLessThanOrEqual(101);
+	}, 10_000);
+
 	it('a page without devtools is refused with testing_devtools_absent', async () => {
 		const o = new Ogygia(page(false), { timeout: 20 });
 		await expect(o.trace()).rejects.toMatchObject({ code: 'testing_devtools_absent' });
