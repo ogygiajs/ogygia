@@ -26,10 +26,11 @@ import {
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FileLock } from './file-lock.ts';
 
 export const REPO_ROOT: string = fileURLToPath(new URL('../../../', import.meta.url));
 
-interface HeisenbenchPin {
+export interface HeisenbenchPin {
 	repo: string;
 	ref: string;
 }
@@ -63,26 +64,38 @@ export function heisenbench_dir(): string {
 			throw new Error(`HEISENBENCH_DIR=${from_env} is not a Heisenbench package (no src/cli.ts)`);
 		return dir;
 	}
-	const pin = read_pin();
-	const cache = join(REPO_ROOT, '.heisenbench');
+	return heisenbench_checkout(join(REPO_ROOT, '.heisenbench'), read_pin());
+}
+
+/**
+ * The Heisenbench package directory of a bench checkout at `pin`, kept in `cache` and fetched when
+ * needed. Safe to call from several processes at once: they share one checkout, prepared once.
+ */
+export function heisenbench_checkout(cache: string, pin: HeisenbenchPin): string {
 	const clone = join(cache, 'bench');
 	const stamp = join(cache, 'ready');
-	const ready = existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === pin.ref;
-	if (!ready) {
+	const ready = (): boolean => existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === pin.ref;
+	if (!ready()) {
 		mkdirSync(cache, { recursive: true });
-		if (!existsSync(join(clone, '.git'))) {
-			run(
-				'git',
-				['clone', '--quiet', '--filter=blob:none', '--no-checkout', pin.repo, clone],
-				cache
-			);
-		}
-		if (!has_commit(clone, pin.ref)) run('git', ['fetch', '--quiet', 'origin', pin.ref], clone);
-		run('git', ['checkout', '--quiet', '--force', pin.ref], clone);
-		run('pnpm', ['install', '--frozen-lockfile', '--filter', 'heisenbench'], clone);
-		writeFileSync(stamp, `${pin.ref}\n`);
+		new FileLock(join(cache, 'lock')).hold(() => {
+			if (!ready()) prepare(clone, stamp, pin);
+		});
 	}
 	return join(clone, 'packages', 'heisenbench');
+}
+
+function prepare(clone: string, stamp: string, pin: HeisenbenchPin): void {
+	if (!existsSync(join(clone, '.git'))) {
+		run(
+			'git',
+			['clone', '--quiet', '--filter=blob:none', '--no-checkout', pin.repo, clone],
+			dirname(clone)
+		);
+	}
+	if (!has_commit(clone, pin.ref)) run('git', ['fetch', '--quiet', 'origin', pin.ref], clone);
+	run('git', ['checkout', '--quiet', '--force', pin.ref], clone);
+	run('pnpm', ['install', '--frozen-lockfile', '--filter', 'heisenbench'], clone);
+	writeFileSync(stamp, `${pin.ref}\n`);
 }
 
 /** Point `node_modules/@bench/heisenbench` (at the repository root) at `dir`. */
