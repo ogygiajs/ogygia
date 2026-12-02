@@ -96,7 +96,8 @@ Full report: <origin>/__profiler/r/abc · JSON: <origin>/__profiler/r/abc.json �
 ---
 # ok
 isError
-profiler did not return JSON (HTTP 404). (check the profiler key / route path)
+[ogygia] The profiler did not answer JSON (HTTP 404). (check the profiler key and the page path)
+https://ogygiajs.dev/e/devtools_profiler_not_json?status=404
 ---
 # absent
 isError
@@ -109,19 +110,23 @@ ogygia.handle() mounts it for you — no hooks wiring needed. Restart the server
 ---
 # locked
 isError
-The profiler on <origin> is locked. Ask the user for its secret and pass it as `key`.
+[ogygia] The profiler on <origin> is locked. Pass its secret as `key` (or set OGYGIA_PROFILER_SECRET).
+https://ogygiajs.dev/e/devtools_profiler_locked?origin=<origin>
 ---
 # locked
 isError
-The profiler on <origin> rejected that `key` (still locked). Confirm its secret with the user.
+[ogygia] The profiler on <origin> rejected that key: it is still locked. Check the profiler's secret.
+https://ogygiajs.dev/e/devtools_profiler_locked?origin=<origin>&key=given
 ---
 # busy
 isError
-The profiler on <origin> is busy: a recording window started 12s ago holds it, and it may be someone else's, so ogygia_profile leaves it alone. Wait for it to end and retry (the dashboard's Reset takes it over, if it is yours and stuck).
+[ogygia] The profiler on <origin> is busy: a recording window started 12s ago holds it, and it may be someone else's, so profilePage() leaves it alone. Wait for it to end and retry (the dashboard's Reset takes it over, if it is yours and stuck).
+https://ogygiajs.dev/e/devtools_profiler_busy?origin=<origin>&holder=a+recording+window+started+12s+ago
 ---
 # busy-unknown
 isError
-The profiler on <origin> is busy: another recording holds it, and it may be someone else's, so ogygia_profile leaves it alone. Wait for it to end and retry (the dashboard's Reset takes it over, if it is yours and stuck).
+[ogygia] The profiler on <origin> is busy: another recording holds it, and it may be someone else's, so profilePage() leaves it alone. Wait for it to end and retry (the dashboard's Reset takes it over, if it is yours and stuck).
+https://ogygiajs.dev/e/devtools_profiler_busy?origin=<origin>&holder=another+recording
 ---
 # stale
 # SSR profile — /
@@ -132,16 +137,20 @@ The profiler on <origin> is busy: another recording holds it, and it may be some
 ---
 # stale-stuck
 isError
-The profiler on <origin> is busy: a background capture started 40s ago holds it, and it may be someone else's, so ogygia_profile leaves it alone. Wait for it to end and retry (the dashboard's Reset takes it over, if it is yours and stuck).
+[ogygia] The profiler on <origin> is busy: a background capture started 40s ago holds it, and it may be someone else's, so profilePage() leaves it alone. Wait for it to end and retry (the dashboard's Reset takes it over, if it is yours and stuck).
+https://ogygiajs.dev/e/devtools_profiler_busy?origin=<origin>&holder=a+background+capture+started+40s+ago
 ---
 # html
 isError
-profiler did not return JSON (HTTP 500). Boom it broke
+[ogygia] The profiler did not answer JSON (HTTP 500). Boom it broke
+https://ogygiajs.dev/e/devtools_profiler_not_json?status=500&body=Boom+it+broke
 ---
 # unauthorized
 isError
-The profiler on <origin> is locked. Pass its secret as `key` (ask the user for it).
+[ogygia] The profiler on <origin> is locked. Pass its secret as `key` (or set OGYGIA_PROFILER_SECRET).
+https://ogygiajs.dev/e/devtools_profiler_locked?origin=<origin>
 ---
 # ok
 isError
-profiler did not return JSON (HTTP 404). (check the profiler key / route path)
+[ogygia] The profiler did not answer JSON (HTTP 404). (check the profiler key and the page path)
+https://ogygiajs.dev/e/devtools_profiler_not_json?status=404
