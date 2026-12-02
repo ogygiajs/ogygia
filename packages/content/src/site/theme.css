@@ -315,32 +315,9 @@
 
 	/* VT paint order: the chip is a named element, so mid-slide it paints ABOVE the page snapshot and
 	 * would cover any label it passes. The whole sidebar is ONE VT layer above it (the Sidebar names
-	 * its nav `og-sidebar` inline; z-index 10, the chip at 0; the sidebar has no background, so the
-	 * chip shows through beneath the labels). One layer, not one per row, so the page cross-fade is
-	 * never drowned by dozens of row animations. The sidebar shows its new state at once: the old
-	 * snapshot is hidden, so no label is ever painted twice. On a shell change the router folds the
-	 * name into the page cross-fade first, so this only touches a sidebar both pages have. The eased,
-	 * slower chip duration matches the page's motion voice. */
-	::view-transition-group(og-sidebar) {
-		z-index: 10;
-		animation: none;
-	}
-	::view-transition-old(og-sidebar) {
-		display: none;
-	}
-	::view-transition-new(og-sidebar) {
-		animation: none;
-	}
-	/* A named element is captured without its ancestors' clips, so a sidebar in a scrolled panel
-	 * would paint its scrolled-out rows over the page. The panel (the sidebar's parent) is a layer
-	 * that holds the sidebar and chip layers and clips them to its box, where nested VT groups exist. */
-	:has(> .og-sidebar) {
-		view-transition-name: og-sidebar-panel;
-		view-transition-group: contain;
-	}
-	::view-transition-group-children(og-sidebar-panel) {
-		overflow: clip;
-	}
+	 * its nav `og-sidebar` inline; its layers live in shell.css; the chip sits at 0; the sidebar has
+	 * no background, so the chip shows through beneath the labels). The eased, slower chip duration
+	 * matches the page's motion voice. */
 	::view-transition-group(og-nav-active) {
 		z-index: 0;
 		animation-duration: var(--og-dur-slow);

@@ -145,6 +145,33 @@
 		background: var(--og-bg-subtle);
 		scrollbar-width: thin;
 	}
+
+	/* @why a named layer is drawn without its scrolling panel's clip, and not every browser can nest one layer in another to clip it, so the header and the sidebar's top row go on layers above the sidebar's and cover its scrolled-out rows as they do live (test: apps/docs/e2e/sidebar-nav-vt.spec.ts › mid page change, no sidebar row scrolled out of view shows over the header or the sidebar top row) */
+	.og-shell > header:first-of-type {
+		view-transition-name: og-shell-header;
+	}
+	.og-cside-brand {
+		view-transition-name: og-side-top;
+	}
+	::view-transition-group(og-sidebar) {
+		z-index: 10;
+		animation: none;
+	}
+	::view-transition-group(og-shell-header),
+	::view-transition-group(og-side-top) {
+		z-index: 20;
+		animation: none;
+	}
+	::view-transition-old(og-sidebar),
+	::view-transition-old(og-shell-header):not(:only-child),
+	::view-transition-old(og-side-top):not(:only-child) {
+		display: none;
+	}
+	::view-transition-new(og-sidebar),
+	::view-transition-new(og-shell-header),
+	::view-transition-new(og-side-top) {
+		animation: none;
+	}
 	.og-cmain {
 		padding: 2.75rem 3.5rem;
 		min-width: 0;
