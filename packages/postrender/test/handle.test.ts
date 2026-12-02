@@ -33,7 +33,8 @@ const page_entry = (html = '<html><head></head><body>stored</body></html>'): Pos
 	headers: { 'content-type': 'text/html' },
 	created: Date.now(),
 	// (stored by this build: the mocked `version`)
-	build: 'test'
+	build: 'test',
+	host: 'x'
 });
 
 /** A store already holding `/a` and `/p`. */

@@ -139,7 +139,8 @@ describe('the ttl backstop', () => {
 			html: HTML,
 			headers: { 'content-type': 'text/html' },
 			created: t0 - 60_000 + 1,
-			build: 'v1'
+			build: 'v1',
+			host: 'x.test'
 		};
 		await store.put('/young/', entry, { ttl: 600 });
 		await store.put('/old/', { ...entry, created: t0 - 60_000 }, { ttl: 600 });

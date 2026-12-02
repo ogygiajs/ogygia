@@ -1,5 +1,6 @@
 import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
 import type { PostrenderServerOptions } from './server.ts';
+import { OgygiaError } from './messages.ts';
 
 export interface PostrenderOptions {
 	/** TTL backstop in seconds (default 86400, clamped to [1, 86400]): nothing is stale forever. */
@@ -25,11 +26,14 @@ export interface PostrenderOptions {
  * no `page.data` then skips the page look-up, which would render the stored page again.
  */
 export function postrender(options: PostrenderOptions = {}): OgygiaPlugin<PostrenderServerOptions> {
+	const ttl = options.ttl ?? 86400;
+	if (typeof ttl !== 'number' || Number.isNaN(ttl))
+		throw new OgygiaError('postrender_ttl_invalid', { ttl: String(ttl) });
 	return definePlugin<PostrenderServerOptions>({
 		name: '@ogygia/postrender',
 		server: import.meta.resolve('./server.ts'),
 		options: {
-			ttl: Math.min(86400, Math.max(1, Math.floor(options.ttl ?? 86400))),
+			ttl: Math.min(86400, Math.max(1, Math.floor(ttl))),
 			default: options.default ?? true
 		},
 		needs: [{ name: '@ogygia/datashake', call: 'datashake()', from: '@ogygia/datashake/vite' }],

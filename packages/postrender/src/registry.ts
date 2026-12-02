@@ -35,7 +35,7 @@ import type {
 	EdgeAdapter
 } from './types.ts';
 import { MemoryStore } from './memory-store.ts';
-import { in_subtree, normalize_prefix } from './key.ts';
+import { in_subtree, normalize_prefix, store_key } from './key.ts';
 import type { DevtoolsEventInput } from '@ogygia/core/plugin';
 import { sourceTag } from '@ogygia/core/plugin/utils';
 import { postrender_app } from './app.ts';
@@ -183,7 +183,7 @@ export async function evict_tags(
 // call starts in is its mark. A call that answers ends the streak only when the visit is still that
 // one, nothing failed since it started; a slow call that was out when the store went down, and
 // answers after, leaves the streak be.
-const health_def = machine<{ ok: {}; failing: {} }>()({
+const health_def = machine<{ ok: {}; failing: { reads: boolean; writes: boolean } }>()({
 	name: 'postrender store',
 	initial: 'ok',
 	steps: { ok: ['failing'], failing: ['failing', 'ok'] }
@@ -191,15 +191,27 @@ const health_def = machine<{ ok: {}; failing: {} }>()({
 let store_health = health_def.create();
 type Health = typeof store_health.now;
 
+/** The kind of a store call: a streak of failed writes is not ended by a read that worked. */
+type CallKind = 'reads' | 'writes';
+const kind_of = (op: string): CallKind => (op === 'get' ? 'reads' : 'writes');
+
+/** A store call failed: a new `failing` visit, which keeps the kinds of call that failed in the
+ *  streak (said when it starts). */
 function store_failed(op: string, key: string, error: unknown): void {
-	const was = store_health.now.kind;
-	store_health.go('failing');
-	if (was === 'ok') warn('postrender_store_failed', { op, key }, error);
+	const was = store_health.now;
+	const kind = kind_of(op);
+	store_health.go('failing', {
+		reads: kind === 'reads' || (was.kind === 'failing' && was.reads),
+		writes: kind === 'writes' || (was.kind === 'failing' && was.writes)
+	});
+	if (was.kind === 'ok') warn('postrender_store_failed', { op, key }, error);
 }
 
-/** A store call that started in `mark` answered: the streak ends, unless a call failed since. */
-function store_answered(mark: Health): void {
-	if (store_health.now === mark && mark.kind === 'failing') store_health.go('ok');
+/** A store call of `kind` that started in `mark` answered: the streak ends, unless a call failed
+ *  since, or no call of its kind failed in it (a store whose reads work while its writes fail
+ *  stays failing, and is said once). */
+function store_answered(mark: Health, kind: CallKind): void {
+	if (store_health.now === mark && mark.kind === 'failing' && mark[kind]) store_health.go('ok');
 }
 
 /** `work` against the store: its failure is said, then thrown (for a caller that tries again). */
@@ -210,7 +222,7 @@ export async function store_call<T>(op: string, key: string, work: () => Promise
 		// and is not kept, and the streak is said once)
 		if (RULES && buggify.fires('postrender.store-down')) throw new Error('store down (buggify)');
 		const out = await work();
-		store_answered(mark);
+		store_answered(mark, kind_of(op));
 		return out;
 	} catch (error) {
 		store_failed(op, key, error);
@@ -237,13 +249,14 @@ export function store_get(runtime: Runtime, key: string): Promise<PostrenderEntr
 	return guarded('get', key, () => runtime.store.get(key), null);
 }
 
+/** Write `entry` under `key`: true when the store took it (its failure is said, never thrown). */
 export function store_put(
 	runtime: Runtime,
 	key: string,
 	entry: PostrenderEntry,
 	options: PostrenderPutOptions
-): Promise<void> {
-	return guarded('put', key, () => runtime.store.put(key, entry, options), undefined);
+): Promise<boolean> {
+	return guarded('put', key, () => runtime.store.put(key, entry, options).then(() => true), false);
 }
 
 /** A render's write to the store, while it is out: its page, and the render's flight. */
@@ -257,7 +270,7 @@ let writes_life: Scope = scope();
  * Store a render's page. An invalidation that starts while the write is out ends the render's
  * flight (it may have read what the invalidation changes), and its evict may run before the write
  * lands: the page is then taken back out, through the same tried-again evict a post waits for.
- * True when it stays stored.
+ * True when it stays stored; false too when the store refused the write.
  *
  * From the moment its flight goes stale until that evict ends, the page is RETRACTING: what the
  * store holds for it may be the page from before the invalidation, so no hit is served from it
@@ -273,10 +286,10 @@ export async function store_render(
 	const write: Write = { key, flight };
 	const settled = writes.add(write, writes_life);
 	try {
-		await store_put(runtime, key, entry, options);
+		if (!(await store_put(runtime, key, entry, options))) return false;
 		if (!flight.stale) return true;
 		const mark = store_health.now;
-		if (await self_evicts.put({ runtime, key })) store_answered(mark);
+		if (await self_evicts.put({ runtime, key })) store_answered(mark, 'writes');
 		return false;
 	} finally {
 		settled();
@@ -305,15 +318,19 @@ export type FlightOutcome = { stored: PostrenderEntry | null };
  * let go at once to ask again (#194).
  */
 export class Flight {
+	/** the page's store key */
 	readonly key: string;
+	/** the host it renders for: one host's render is never another's to join */
+	readonly host: string;
 	readonly outcome: Promise<FlightOutcome>;
 	#settle!: (outcome: FlightOutcome) => void;
 	#settled = false;
 	/** the flight's own signal: it aborts when an invalidation ends the flight */
 	#signal: AbortSignal | null = null;
 
-	constructor(key: string) {
+	constructor(key: string, host: string) {
 		this.key = key;
+		this.host = host;
 		this.outcome = new Promise((settle) => (this.#settle = settle));
 	}
 
@@ -340,20 +357,21 @@ export class Flight {
  *  request that opens one holds it until it settles it. */
 const renders = flights.keyed<Flight>()({
 	name: 'postrender flight',
-	key: ['key'],
+	key: ['key', 'host'],
 	ignore: { _fly: 'the request that opens a page render runs it: the others join it' },
 	keep: 0,
 	run: (flight, signal): Promise<FlightOutcome> => flight._fly(signal)
 });
 
-/** The render of `key` in progress: join it (its outcome, `STALE` when an invalidation ended it),
- *  or, with none out, open it (`opened`: this request renders the page, and settles it however it
- *  ends). */
+/** The render of `key` for `host` in progress: join it (its outcome, `STALE` when an invalidation
+ *  ended it), or, with none out, open it (`opened`: this request renders the page, and settles it
+ *  however it ends). */
 export function enter_flight(
-	key: string
+	key: string,
+	host = ''
 ): { opened: Flight } | { joined: Promise<FlightOutcome | Stale> } {
-	const flight = new Flight(key);
-	const opens = renders.peek({ key }) === undefined;
+	const flight = new Flight(key, host);
+	const opens = renders.peek({ key, host }) === undefined;
 	const outcome = renders.get(flight);
 	return opens ? { opened: flight } : { joined: outcome };
 }
@@ -417,11 +435,12 @@ type SourceFn = (...args: never[]) => unknown;
  */
 export async function invalidate(target: string | SourceFn, args?: unknown[]): Promise<void> {
 	if (typeof target === 'string') {
-		stale_flights({ url: target });
-		record({ domain: 'server', name: 'server.postrender', op: 'invalidate', url: target });
+		const key = store_key(target);
+		stale_flights({ url: key });
+		record({ domain: 'server', name: 'server.postrender', op: 'invalidate', url: key });
 		const { store, edges } = current_runtime();
-		const jobs = [store_job(`evict ${target}`, () => store.evict(target))];
-		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(target)));
+		const jobs = [store_job(`evict ${key}`, () => store.evict(key))];
+		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
 		await settle_all('invalidate', jobs);
 		// peers file the pages that baked THIS route under `p:<me>:<path>` — tell them
 		notify_thaw([`p:${target}`]);
@@ -440,7 +459,7 @@ export async function invalidate(target: string | SourceFn, args?: unknown[]): P
  *  a section nuke. One origin scan + one purge per edge (Akamai: prefix tag; CloudFront: wildcard;
  *  Cloudflare: prefix purge). */
 export async function invalidateWhere(filter: { prefix: string }): Promise<void> {
-	const prefix = normalize_prefix(filter.prefix);
+	const prefix = normalize_prefix(store_key(filter.prefix));
 	stale_flights({ prefix });
 	record({ domain: 'server', name: 'server.postrender', op: 'invalidate-where', url: prefix });
 	const { store, edges } = current_runtime();
@@ -477,5 +496,5 @@ export async function self_evict(runtime: Runtime, pathname: string): Promise<vo
 	stale_flights({ url: pathname });
 	record({ domain: 'server', name: 'server.postrender', op: 'self-evict', url: pathname });
 	const mark = store_health.now;
-	if (await self_evicts.put({ runtime, key: pathname })) store_answered(mark);
+	if (await self_evicts.put({ runtime, key: pathname })) store_answered(mark, 'writes');
 }

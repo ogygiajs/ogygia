@@ -2757,8 +2757,8 @@
 			"reason": "one store read through the store adapter (not cloneable), constant work; proven in packages/postrender/test/store-failed.test.ts"
 		},
 		{
-			"id": "packages/postrender/src/registry.ts > store_put > guarded:2~0652df",
-			"reason": "one store write through the store adapter (not cloneable), constant work; proven in packages/postrender/test/store-failed.test.ts"
+			"id": "packages/postrender/src/registry.ts > store_put > guarded:2~53e32e > then:0~8b94d4",
+			"reason": "answers true once the store's write settled, constant work; proven in packages/postrender/test/requests.test.ts"
 		},
 		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > personal_response_unmarked > details",
@@ -3637,8 +3637,140 @@
 			"reason": "wraps a derived key (a Buffer, not cloneable) in a sign/verify pair, once per profiler; the mint and check it serves are benched in packages/devtools/bench/window-id.bench.ts"
 		},
 		{
-			"id": "packages/postrender/src/server.ts > credentialed",
-			"reason": "two header lookups on the request (a Request, not cloneable), once per request, constant work; proven in packages/postrender/test/plugin.test.ts"
+			"id": "packages/postrender/src/server.ts > plan_of",
+			"reason": "reads the request context (a Request and Kit's event, not cloneable) into the request table's input, once per request, constant work; the table itself is measured; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > method_of",
+			"reason": "one method name lookup on a Request (not cloneable), once per request, constant work; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > kind_of",
+			"reason": "three flag reads on the request context (Kit's event, not cloneable), once per request, constant work; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > route_storing",
+			"reason": "one route config lookup on the request context (not cloneable), once per request, constant work; proven in packages/postrender/test/handle.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > wrote",
+			"reason": "a status check and, for an enhanced action, a parse of Kit's small action JSON from a Response (not cloneable), once per write; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > replayed_headers",
+			"reason": "copies a response's headers (a Headers, not cloneable), once per stored page, linear in the header count; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > replayed_headers > forEach:0~21c228",
+			"reason": "one set lookup and one copy per header, constant work; proven in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > check_deploy",
+			"reason": "one marker read and at most one write against the store (not cloneable), once per boot; proven in packages/postrender/test/deploy.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > check_deploy > store_call:2~4a3dd5",
+			"reason": "one store read through the store adapter (not cloneable), once per boot; proven in packages/postrender/test/deploy.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/server.ts > check_deploy > store_call:2~a1c41a",
+			"reason": "one store write through the store adapter (not cloneable), once per new build; proven in packages/postrender/test/deploy.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/key.ts > store_key > replace:1~ab2dea",
+			"reason": "percent-encodes one run of characters a URL would encode, constant work per run; store_key itself is measured; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/key.ts > store_key > replace:1~a37f86",
+			"reason": "writes one percent escape in its one spelling, constant work; store_key itself is measured; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_ttl_invalid > text",
+			"reason": "a config error's one line, said once when the config fails; proven in packages/postrender/test/plugin.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/messages.ts > POSTRENDER_ERRORS > postrender_ttl_invalid > details",
+			"reason": "a config error's details page text, read by the docs site only"
+		},
+		{
+			"id": "packages/postrender/src/adapters/cloudfront.ts > xml_escape > replace:1~9cba04",
+			"reason": "one entity lookup per special character of a purged path, constant work; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/cloudfront.ts > CloudFrontEdge > PurgeBatch:0~417aa8",
+			"reason": "hands one batch of URLs to the signed CloudFront call (network, not cloneable), once per batch; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/akamai.ts > AkamaiEdge > PurgeBatch:0~0e28b7",
+			"reason": "hands one batch of URLs to the signed Fast Purge call (network, not cloneable), once per batch; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/akamai.ts > AkamaiEdge > PurgeBatch:0~0e28b7 > signed_post:1~be29f4 > map:0~10479b",
+			"reason": "joins the site origin to one purged path, constant work; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > PurgeBatch:0~ea1586",
+			"reason": "hands one batch of URLs to the Cloudflare zone purge (network, not cloneable), once per batch; proven in packages/postrender/test/postrender-sources-and-adapters.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/cloudflare.ts > CloudflareEdge > PurgeBatch:0~ea1586 > purge:0~3c9e29 > map:0~5edfcb",
+			"reason": "joins the site origin to one purged path, constant work; proven in packages/postrender/test/postrender-sources-and-adapters.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > is_node_redis",
+			"reason": "two method probes on the app's Redis client (not cloneable), once per store; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered",
+			"reason": "binds the app's ioredis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered > set",
+			"reason": "one SET through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered > del",
+			"reason": "one DEL through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered > scan",
+			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered > sadd",
+			"reason": "one SADD through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered > smembers",
+			"reason": "one SMEMBERS through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > ordered > missing",
+			"reason": "makes the coded error for a client with no set commands, once, on a misconfigured store"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > node_redis",
+			"reason": "binds the app's node-redis client (not cloneable) into the store's commands, once per store; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > set",
+			"reason": "one SET through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > del",
+			"reason": "one DEL through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > scan",
+			"reason": "one SCAN page through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > sadd",
+			"reason": "one SADD through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/valkey.ts > node_redis > smembers",
+			"reason": "one SMEMBERS through the app's client (network, not cloneable); proven in packages/postrender/test/postrender.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/rules.ts > note_region_answer",

@@ -303,7 +303,7 @@ The name and options of the session cookie that ogygia uses to scope signed capa
 
 How long a signed region capability URL stays valid, in seconds (default `3600`, clamped to 60–86400). Keep it short, so that a harvested URL expires.
 
-Holes outlive it where they need to. Prerendered and postrendered pages sign their holes for the life of the deploy. On a page whose load marks it as shared-cacheable, for example with `setHeaders({ 'cache-control': 'public, s-maxage=604800' })`, an anonymous hole is signed for the page's cache lifetime. A hole on an older cached copy renews itself when it wakes, because the endpoint re-signs a URL it issued (for anonymous holes only) for up to [`maxPageAge`](#ogygiavite-maxpageage) after it expired. A `cache-control` header that a handle sets after the render is invisible when the URL is signed, so set it from a load.
+Holes outlive it where they need to. Prerendered and postrendered pages sign their holes for ten years. On a page whose load marks it as shared-cacheable, for example with `setHeaders({ 'cache-control': 'public, s-maxage=604800' })`, an anonymous hole is signed for the page's cache lifetime. A hole on an older cached copy renews itself when it wakes, because the endpoint re-signs a URL it issued (for anonymous holes only) for up to [`maxPageAge`](#ogygiavite-maxpageage) after it expired. A `cache-control` header that a handle sets after the render is invisible when the URL is signed, so set it from a load.
 
 ### `maxPageAge`
 

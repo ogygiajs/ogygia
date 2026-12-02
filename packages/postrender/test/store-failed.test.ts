@@ -42,7 +42,7 @@ describe('a store that is down', () => {
 	it('never fails a render, and is said once per failing streak, with the error', async () => {
 		const runtime = install({ store });
 		expect(await store_get(runtime, '/a/')).toBeNull();
-		await expect(store_put(runtime, '/a/', entry, { ttl: 60, tags: [] })).resolves.toBeUndefined();
+		await expect(store_put(runtime, '/a/', entry, { ttl: 60, tags: [] })).resolves.toBe(false);
 		// (an evict, a post's or a stale render's, is tried again; its tries spent: the same streak)
 		await self_evict(runtime, '/a/');
 		expect(said()).toHaveLength(1);

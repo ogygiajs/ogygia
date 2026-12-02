@@ -146,6 +146,26 @@ describe('the build marker on a store that bills each write (Workers KV)', () =>
 		expect(put.mock.calls.filter(([key]) => key === '\0og:build')).toHaveLength(0);
 	});
 
+	it('federation asking for the last build hears a check that failed as a failure', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		vi.spyOn(store, 'get').mockRejectedValue(new Error('KV down'));
+		boot('v1', store);
+		await expect(ask.lastBuild('v1')).rejects.toThrow('KV down');
+	});
+
+	it('the old build’s pages failing to evict leave the marker on the old build', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const v1 = boot('v1', store);
+		await v1('/a/');
+		vi.spyOn(store, 'evictByTag').mockRejectedValue(new Error('evict down'));
+		boot('v2', store);
+		await expect(ask.lastBuild('v2')).rejects.toThrow('evict down');
+		const marker = await store.get('\0og:build');
+		expect(marker?.kind === 'page' && marker.html).toBe('v1');
+	});
+
 	it('a check that failed is not tried again on every request', async () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const store = new MemoryStore();

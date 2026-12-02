@@ -283,8 +283,7 @@ describe('the server realm, started', () => {
 			now.mockReturnValue(t0 + 60 * 86_400_000);
 			boot();
 			expect(await ask.lastBuild('v2')).toBe('v1');
-			// written on every boot's check, never under the pages' one-day cap
-			expect(puts).toHaveLength(3);
+			expect(puts).toHaveLength(2);
 			for (const p of puts) expect(p.ttl).toBeGreaterThan(365 * 86_400);
 		} finally {
 			now.mockRestore();

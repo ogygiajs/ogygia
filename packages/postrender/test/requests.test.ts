@@ -11,6 +11,8 @@ import server, { type PostrenderServerOptions } from '../src/server.ts';
 import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import type { PostrenderEntry } from '../src/types.ts';
+import { REQUESTS } from '../src/requests.ts';
+import { check, dead_fields } from '@ogygia/machine/testing';
 
 vi.mock('$app/env', () => ({ building: false, dev: false, version: 'test' }));
 
@@ -84,6 +86,22 @@ describe('what clears a stored page', () => {
 		expect(await store.get('/form/')).toBeNull();
 	});
 
+	it('a form action whose answer does not read as Kit’s clears the page: stale is the worse side', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/odd/', stored_page(), { ttl: 60 });
+		await through(
+			runtime,
+			new Request('http://x.test/odd/', {
+				method: 'POST',
+				headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
+			}),
+			{},
+			() => new Response('not json', { headers: { 'content-type': 'application/json' } })
+		);
+		expect(await store.get('/odd/')).toBeNull();
+	});
+
 	it('a HEAD or OPTIONS request never clears the page', async () => {
 		const store = new MemoryStore();
 		const runtime = install({ store });
@@ -118,6 +136,7 @@ describe('a render that proved the page per-visitor', () => {
 		const joiner = ctx(new Request('http://x.test/v/'), { cookies: jar as never } as never);
 		mark_handled(joiner.event, runtime);
 		const joined = server.page?.(joiner);
+		await new Promise((r) => setTimeout(r, 0));
 		const refused = new Response('<html><head></head><body>x</body></html>', {
 			headers: { 'content-type': 'text/html', 'set-cookie': 'a=1' }
 		});
@@ -128,6 +147,81 @@ describe('a render that proved the page per-visitor', () => {
 		const out = (await server.response?.(joiner, own)) ?? own;
 		await server.done?.(joiner);
 		expect(out.headers.get('cache-control')).toBe('private, no-store');
+	});
+});
+
+describe('the request table', () => {
+	it('holds its rules on every row, and every input it lists changes a plan', () => {
+		const rows = check(REQUESTS, {
+			'only a GET for the page’s document reads or stores': (r) =>
+				!('plan' in r) ||
+				(!r.plan.serve && !r.plan.store && !r.plan.teach) ||
+				(r.input.method === 'get' && r.input.kind === 'page' && !r.input.query),
+			'nothing is served or stored in dev or a prerender': (r) =>
+				!('plan' in r) || !(r.input.dev || r.input.building) || (!r.plan.serve && !r.plan.store),
+			'only a write to the page clears it': (r) =>
+				!('plan' in r) ||
+				!r.plan.clears ||
+				(r.input.method === 'write' && (r.input.kind === 'page' || r.input.kind === 'answer')),
+			'a render with the visitor’s credentials is stored only where the route says so': (r) =>
+				!('plan' in r) ||
+				!r.plan.store ||
+				!r.input.credentials ||
+				r.input.route === 'with-credentials',
+			'a page served from the store whose render is not stored is the visitor’s own': (r) =>
+				!('plan' in r) || r.plan.personal === (r.plan.serve && !r.plan.store)
+		});
+		expect(rows).toBeGreaterThan(0);
+		expect(dead_fields(REQUESTS)).toEqual([]);
+	});
+});
+
+describe('an edge whose headers throw', () => {
+	it('never fails the render: the page is stored without that edge’s headers', async () => {
+		const store = new MemoryStore();
+		const runtime = install({
+			store,
+			edge: [
+				{
+					name: 'broken',
+					headers: () => {
+						throw new Error('no headers');
+					},
+					purgeUrl: async () => {},
+					purgeWhere: async () => {}
+				}
+			]
+		});
+		const { out } = await through(runtime, new Request('http://x.test/e/'), {}, () => html());
+		expect(out.headers.get('x-ogygia-postrender')).toBe('stored');
+		expect(out.headers.get('cache-control')).toBe('public, s-maxage=60');
+	});
+});
+
+describe('a page with a nonce in its content-security-policy', () => {
+	it('is not stored: one visitor’s nonce would be every visitor’s', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		const { out } = await through(runtime, new Request('http://x.test/csp/'), {}, () => {
+			const res = html();
+			res.headers.set('content-security-policy', "script-src 'self' 'nonce-abc123'");
+			return res;
+		});
+		expect(out.headers.get('x-ogygia-postrender')).toBeNull();
+		expect(await store.get('/csp/')).toBeNull();
+	});
+
+	it('a hash-based policy is stored, and kept on the stored copy', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const csp = "script-src 'self' 'sha256-abc='";
+		const answer = () => {
+			const res = html();
+			res.headers.set('content-security-policy', csp);
+			return res;
+		};
+		await through(runtime, new Request('http://x.test/hash/'), {}, answer);
+		const { page } = await through(runtime, new Request('http://x.test/hash/'), {}, answer);
+		expect(page?.headers.get('content-security-policy')).toBe(csp);
 	});
 });
 

@@ -44,17 +44,31 @@ describe('postrender/key', () => {
 		expect(store_key('/fr/fr')).toBe('/fr/fr');
 	});
 
+	it('key keeps an encoded slash encoded, in one spelling: /x/a%2Fb is never /x/a/b', () => {
+		expect(store_key('/x/a%2Fb')).toBe('/x/a%2Fb');
+		expect(store_key('/x/a%2fb')).toBe('/x/a%2Fb');
+		expect(store_key('/x/a%2Fb')).not.toBe(store_key('/x/a/b'));
+		expect(store_key('/%7Ex')).toBe('/~x');
+	});
+
+	it('key of a path given decoded is the key of the same path as a URL carries it', () => {
+		expect(store_key('/fr/é')).toBe(new URL('http://k/fr/é').pathname);
+		expect(store_key('/a b')).toBe('/a%20b');
+		expect(store_key('/100%')).toBe('/100%25');
+		expect(store_key('/a?b#c')).toBe('/a%3Fb%23c');
+	});
+
 	it('normalize_prefix enforces the leading slash and strips trailing ones (root survives)', () => {
 		expect(normalize_prefix('fr/fr')).toBe('/fr/fr');
 		expect(normalize_prefix('/fr/fr/')).toBe('/fr/fr');
 		expect(normalize_prefix('/')).toBe('/');
 	});
 
-	it('prefix_tags is depth-capped', () => {
-		expect(prefix_tags('/fr/fr/solar/panels/x')).toEqual(['/fr', '/fr/fr', '/fr/fr/solar']);
-		expect(prefix_tags('/docs')).toEqual(['/docs']);
-		expect(prefix_tags('/')).toEqual([]);
-		expect(prefix_tags('/a/b/c').length).toBeLessThanOrEqual(PREFIX_TAG_DEPTH);
+	it('prefix_tags is depth-capped, under the root every page carries', () => {
+		expect(prefix_tags('/fr/fr/solar/panels/x')).toEqual(['/', '/fr', '/fr/fr', '/fr/fr/solar']);
+		expect(prefix_tags('/docs')).toEqual(['/', '/docs']);
+		expect(prefix_tags('/')).toEqual(['/']);
+		expect(prefix_tags('/a/b/c/d').length).toBe(PREFIX_TAG_DEPTH + 1);
 	});
 });
 
@@ -458,7 +472,7 @@ describe('postrender/registry', () => {
 			}
 		});
 		expect(await store_get(runtime, '/x/')).toBeNull();
-		await expect(store_put(runtime, '/x/', page_entry(), { ttl: 10 })).resolves.toBeUndefined();
+		await expect(store_put(runtime, '/x/', page_entry(), { ttl: 10 })).resolves.toBe(false);
 	});
 
 	it('the latest handle made is the server’s runtime; none made is the memory default', () => {
@@ -836,7 +850,7 @@ describe('edge adapters', () => {
 			site: 'https://www.example.com'
 		});
 		const headers = edge.headers({ url: '/fr/fr/solar/', ttl: 3600 });
-		expect(headers['edge-cache-tag']).toBe('p:/fr, p:/fr/fr, p:/fr/fr/solar');
+		expect(headers['edge-cache-tag']).toBe('p:/, p:/fr, p:/fr/fr, p:/fr/fr/solar');
 		expect(headers['cache-control']).toContain('s-maxage=3600');
 
 		await edge.purgeUrl('/fr/fr/solar/');
@@ -895,5 +909,39 @@ describe('edge adapters', () => {
 			/^AWS4-HMAC-SHA256 Credential=AKIA\/\d{8}\/us-east-1\/cloudfront\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/
 		);
 		expect(h['x-amz-content-sha256']).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('cloudfront: the root prefix is one wildcard, never //*', async () => {
+		const edge = new CloudFrontEdge({
+			distributionId: 'E1',
+			accessKeyId: 'A',
+			secretAccessKey: 's'
+		});
+		await edge.purgeWhere({ prefix: '/' });
+		const body = String(captured[0].init.body);
+		expect(body).toContain('<Quantity>1</Quantity><Items><Path>/*</Path></Items>');
+	});
+
+	it('cloudfront: a path is escaped for the XML it is sent in', async () => {
+		const edge = new CloudFrontEdge({
+			distributionId: 'E1',
+			accessKeyId: 'A',
+			secretAccessKey: 's'
+		});
+		await edge.purgeUrl('/a&b');
+		expect(String(captured[0].init.body)).toContain('<Path>/a&amp;b</Path>');
+	});
+
+	it('the URL purges of one invalidation reach each edge as one call', async () => {
+		const edge = new CloudFrontEdge({
+			distributionId: 'E1',
+			accessKeyId: 'A',
+			secretAccessKey: 's'
+		});
+		await Promise.all(
+			['/a', '/b', '/c'].map((u) => Promise.resolve().then(() => edge.purgeUrl(u)))
+		);
+		expect(captured).toHaveLength(1);
+		expect(String(captured[0].init.body)).toContain('<Quantity>3</Quantity>');
 	});
 });
