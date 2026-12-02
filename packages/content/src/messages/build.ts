@@ -261,6 +261,18 @@ export const CONTENT_BUILD_WARNINGS = {
 			its remote functions.
 		`
 	},
+	content_regions_in_component: {
+		text: (a: { file: string }): string => prose`
+			${a.file} calls import.meta.og.regions() inside a component or page. A block registry
+			is built in a script module: move the call to a \`.ts\` module and import the registry.
+		`,
+		details: (): string => prose`
+			An \`import.meta.og.regions\` macro is in a component or a markdown page. The macro is
+			rewritten only in script modules, so there the call stays as it is and fails when it
+			runs. Call it in a \`.ts\` module (beside the collection it serves) and import the
+			registry it returns.
+		`
+	},
 	content_collection_not_server_only: {
 		text: (a: { file: string }): string => prose`
 			${a.file} defines a collection outside a server-only module. Move it to a \`.server.ts\`

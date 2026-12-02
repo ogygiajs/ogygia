@@ -6,12 +6,20 @@
 import type { MarkdownOptions } from '../markdown/index.ts';
 import { render_snippet } from '../markdown/snippet.ts';
 import { render_markdown } from '../markdown/render-md.ts';
+import type { JsRegion } from '@ogygia/compiler';
 import { rewrite_code } from './code.ts';
 
 /** A macro the way ogygia's build (`b.macro`) takes it. */
 export interface SnippetMacro {
 	name: 'code' | 'md';
-	handler: (code: string, m: { id: string; markupExts: readonly string[] }) => Promise<string>;
+	handler: (
+		code: string,
+		m: {
+			id: string;
+			markupExts: readonly string[];
+			regions: (code: string) => readonly JsRegion[] | null;
+		}
+	) => Promise<string>;
 }
 
 /**
@@ -21,10 +29,19 @@ export interface SnippetMacro {
 export function snippet_macros(config: () => MarkdownOptions | null | undefined): SnippetMacro[] {
 	const handler: SnippetMacro['handler'] = (code, m) => {
 		const cfg = config();
-		return rewrite_code(code, m.id, m.markupExts, async (call) => {
-			if (call.kind === 'md') return render_markdown(cfg, call.source);
-			return (await render_snippet(cfg, call.source, call.lang, call.meta)).html;
-		});
+		return rewrite_code(
+			code,
+			m.id,
+			m.markupExts,
+			async (call) => {
+				if (call.kind === 'md') return render_markdown(cfg, call.source);
+				return (await render_snippet(cfg, call.source, call.lang, call.meta)).html;
+			},
+			(src) => {
+				const r = m.regions(src);
+				return r ? [...r] : null;
+			}
+		);
 	};
 	return [
 		{ name: 'code', handler },

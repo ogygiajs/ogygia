@@ -74,7 +74,7 @@ export function folder<Meta = Record<string, never>>(
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 
 	const prefix = common_prefix(Object.keys(map));
-	const rel = (key: string) => norm(key).slice(prefix.length);
+	const rel = (key: string) => `/${norm(key).slice(prefix.length)}`;
 
 	const page_map: GlobMap = {};
 	const meta_entries: Array<{ dir: string; value: unknown }> = [];

@@ -62,7 +62,7 @@ The macro emits a **lazy** glob, so each matched file becomes its own chunk that
 ## The rules
 
 - **The glob (or spec) is a literal string.** A template literal with `${…}` interpolation is a runtime value the build cannot resolve, so it is a build error that names the expression. A truly dynamic source, such as a CMS or a database, is a hand-written [source](/docs/content/collections) rather than a loader.
-- **Loaders are server-only.** They build a content corpus, so they belong in a `.server.ts` file (or under `src/lib/server/`, or in a `.remote.ts`) for the reasons given in [Content collections](/docs/content/collections). A loader called inside a `.svelte` component produces a warning rather than silently working.
+- **Loaders are server-only.** They build a content corpus, so they belong in a `.server.ts` file (or under `src/lib/server/`, or in a `.remote.ts`) for the reasons given in [Content collections](/docs/content/collections). A loader called inside a `.svelte` component or a markdown page produces a warning (`content_loader_in_component`) rather than silently failing; so does [`regions()`](/docs/content/macros/regions) (`content_regions_in_component`).
 - **The runtime builders still exist.** `markdown()`, `folder()` and `json()` are what the macros rewrite to, and they remain the escape hatch when you need to feed a source builder something other than a literal glob. For static files, use the macro.
 
 [Content collections](/docs/content/collections) covers the full read surface (`refs`, `get`), schemas, relations, and how a source works with `withRemotes()` to cross the wire.

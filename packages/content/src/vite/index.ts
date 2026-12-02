@@ -94,7 +94,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 				b.macro(name, handler);
 			b.macro('loader', (code, m) => {
 				if (!JS_MODULE_RE.test(m.id)) {
-					if (m.id.endsWith('.svelte') && !m.id.includes('/node_modules/'))
+					if (!m.id.includes('/node_modules/'))
 						warn('content_loader_in_component', { file: m.rel });
 					return code;
 				}
@@ -104,9 +104,11 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 				for (const spec of specs) materialize(spec, { root: m.root });
 				return rewritten;
 			});
-			b.macro('regions', (code, m) =>
-				JS_MODULE_RE.test(m.id) ? rewrite_regions(code, m.id) : code
-			);
+			b.macro('regions', (code, m) => {
+				if (JS_MODULE_RE.test(m.id)) return rewrite_regions(code, m.id);
+				if (!m.id.includes('/node_modules/')) warn('content_regions_in_component', { file: m.rel });
+				return code;
+			});
 			if (markdown) {
 				const islands = b.markup({
 					extensions: exts,
