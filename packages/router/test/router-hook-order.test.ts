@@ -53,6 +53,7 @@ function kit_event(url: string, cookie?: string, subs: Record<string, string> = 
 	};
 	const kit_fetch = async (input: string) => {
 		const to = new URL(input, u);
+		if (to.pathname === '/down') throw new TypeError('fetch failed');
 		const line = subs[to.pathname];
 		if (to.origin !== u.origin || !line) return new Response('{}');
 		const [pair, ...attrs] = line.split(';').map((s) => s.trim());
@@ -116,6 +117,12 @@ const app = routes({
 	'/sub': {
 		GET: async (c) => {
 			await c.fetch('/api/login');
+			return c.json({ ok: true });
+		}
+	},
+	'/fire': {
+		GET: (c) => {
+			void c.fetch('/down');
 			return c.json({ ok: true });
 		}
 	}
@@ -201,6 +208,19 @@ describe('a table behind ogygia’s handle, served from the hook', () => {
 			kit_event('http://x/sub', undefined, { '/api/login': 'sub=v; Path=/' })
 		);
 		expect(res.headers.getSetCookie()).toEqual(['sub=v; Path=/']);
+	});
+
+	it('a sub-request a handler starts and never awaits fails without an unhandled rejection, as with Kit’s own fetch', async () => {
+		const seen: unknown[] = [];
+		const note = (e: unknown) => seen.push(e);
+		process.on('unhandledRejection', note);
+		try {
+			await run(sequence(ogygia(), app.handle), kit_event('http://x/fire'));
+			await new Promise((r) => setTimeout(r, 20));
+			expect(seen).toEqual([]);
+		} finally {
+			process.off('unhandledRejection', note);
+		}
 	});
 
 	it('sends a cookie on a path ending in .html for its data file too, as Kit does', async () => {

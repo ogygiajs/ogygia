@@ -10703,6 +10703,78 @@
 		{
 			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~e4d0c7 > Promise:0~4028da",
 			"reason": "browser only, run in the page under test: one frame's wait per scroll step (wall time); proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > cookie_after_answer > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > cookie_after_answer > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cookie_set_before_handle > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > cookie_set_before_handle > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > late_region_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > late_region_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_not_saved > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_not_saved > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/server/cookie-carry.ts > header_cookies",
+			"reason": "dev only (DEV_CHECKS, folds out of production): the request's cookie header read as Kit reads it, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/cookie-carry.ts > read_value",
+			"reason": "dev only (DEV_CHECKS, folds out of production): one request cookie's value decoded, as Kit decodes it; proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/cookie-carry.ts > set_before",
+			"reason": "dev only (DEV_CHECKS, folds out of production): the names set before ogygia's handle ran, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/cookie-carry.ts > set_before > map:0~5a1b15",
+			"reason": "dev only (DEV_CHECKS, folds out of production): one cookie as a name and value pair; proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/cookie-carry.ts > visitor_not_saved",
+			"reason": "dev only (DEV_CHECKS, folds out of production), and cold: at most once per new visitor first read after the answer left; proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/late-wire.ts > late_failed",
+			"reason": "cold: once per streamed part that failed after the page went out (a warning line); proven in packages/router/test/router-allow-visitor-late.test.ts"
+		},
+		{
+			"id": "packages/router/src/router.ts > Stopped > constructor",
+			"reason": "an error path: once per request a guard or a load stopped; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/router/src/router.ts > outcome",
+			"reason": "one promise wrapped per load of a page render; render_page needs Kit's app around it (unmeasured on the base, not cloneable; packages/router/bench/dispatch.bench.ts covers endpoints only); proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/router/src/router.ts > outcome > then:0~09b4bc",
+			"reason": "one settled load's value as an outcome, inside render_page, which needs Kit's app around it; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/router/src/router.ts > outcome > then:1~31d96a",
+			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
 		}
 	]
 }

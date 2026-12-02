@@ -6266,16 +6266,28 @@
 			"name": "a second answer for the same request carries no cookie again"
 		},
 		{
-			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > throw:0",
-			"reason": "a cookie set after the answer left is refused with cookie_after_answer, as Kit refuses one after its response; proved by hand: the throw removed turns the test red, twice (the router's tests load core's build, which the autopilot's probes do not reach)",
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > set > throw:0",
+			"reason": "a cookie set after the answer left is refused with cookie_after_answer, as Kit refuses one after its response, and stays refused after the stream ended; proved by hand: the throw removed turns both tests red, twice (the router's tests load core's build, which the autopilot's probes do not reach)",
 			"test": "packages/router/test/router-hook-order.test.ts",
-			"name": "refuses a cookie set after the answer left, with a code"
+			"name": "refuses a cookie set after the streamed answer ended, with a code"
 		},
 		{
-			"site": "packages/core/src/server/cookie-carry.ts > header_cookies > catch:0",
+			"site": "packages/core/src/server/cookie-carry.ts > read_value > catch:0",
 			"reason": "a request cookie that is not URI-encoded is read as it came, as Kit reads it, so the dev check never fails the answer; proved by hand: the catch made to rethrow turns the test red, twice",
 			"test": "packages/router/test/router-hook-order.test.ts",
 			"name": "reads a request cookie that is not URI-encoded as it came, and still answers"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > start > fetch > .catch:0",
+			"reason": "a sub-request a handler starts and never awaits rejects to its caller, never as an unhandled rejection, as with Kit's own fetch; proved by hand: the catch removed turns the test red, twice",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "a sub-request a handler starts and never awaits fails without an unhandled rejection, as with Kit’s own fetch"
+		},
+		{
+			"site": "packages/router/src/visitor.ts > anonymousVisitor > catch:0",
+			"reason": "a new visitor id that can no longer be stored (the answer left) still serves the render, and dev says visitor_not_saved; proved by hand: the catch made to rethrow turns both tests (hook and catch-all) red, twice",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "served from the hook, renders with its id and says in dev the id was not saved"
 		}
 	],
 	"impossible": [

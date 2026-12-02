@@ -143,7 +143,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-126 entries.
+127 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -175,7 +175,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/runtime/seeds.ts` | `watch_unshipped` | `JSON.parse` | 1 |
 | `packages/core/src/runtime/wire-format.ts` | `(module)` | `devalue parse` | 1 |
 | `packages/core/src/runtime/wire-format.ts` | `(module)` | `JSON.parse` | 1 |
-| `packages/core/src/server/cookie-carry.ts` | `header_cookies` | `decodeURIComponent` | 1 |
+| `packages/core/src/server/cookie-carry.ts` | `read_value` | `decodeURIComponent` | 1 |
+| `packages/core/src/server/cookie-carry.ts` | `served_in_process` | `decodeURIComponent` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#verify_region_mac` | `devalue parse` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `JSON.parse` | 1 |
 | `packages/core/src/server/page-facts.ts` | `(module)` | `decodeURIComponent` | 1 |
