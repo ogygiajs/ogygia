@@ -305,6 +305,102 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
+			"id": "packages/content/src/folder.ts > folder > filter:0~b8eb81",
+			"reason": "only for a git() checkout's own glob: one regex test per file, once per collection at build; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/dimensions.ts > Dimensions > #neighbors_at > reslug",
+			"reason": "one spread per prev/next ref (at most two per page); measured with its caller in packages/content/bench/site-reader.bench.ts, proven in packages/content/test/dimensions.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/dimensions.ts > Dimensions > [computed]~16b6fd",
+			"reason": "the outline's slug_for read from the default coordinate, one delegation to #slug_for_at (measured in packages/content/bench/site-reader.bench.ts)"
+		},
+		{
+			"id": "packages/content/src/site/dimensions.ts > Dimensions > tree > filter:0~d08558",
+			"reason": "dev only: one includes() per read-context key, folded out of production; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/dimensions.ts > graft > prune",
+			"reason": "runs only for a default-coordinate group with no page in the fallback coordinate, once per such group per tree; measured with graft in packages/content/bench/site-reader.bench.ts, proven in packages/content/test/dimensions-reader.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/dimensions.ts > graft > prune > flatMap:0~88c400",
+			"reason": "the per-item step of prune above; proven in packages/content/test/dimensions-reader.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/outline.ts > reader_of > alias",
+			"reason": "a plain outline's reader: one delegation to Outline.alias; proven in packages/content/test/link.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/outline.ts > reader_of > resolve",
+			"reason": "a plain outline's reader: one delegation to Outline.resolve; proven in packages/content/test/link.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_outline_invalid > text",
+			"reason": "an error's wording, built once when the outline fails; proven in packages/content/test/site-surface.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_outline_invalid > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_remote_context_url > text",
+			"reason": "a dev warning's wording, said once per site; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_remote_context_url > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_site_redirects_ignored > text",
+			"reason": "a warning's wording, said once when the site is made; proven in packages/content/test/site-surface.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_site_redirects_ignored > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_tree_coordinate_in_context > text",
+			"reason": "a dev warning's wording; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_tree_coordinate_in_context > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/site/context.ts > get_reader_context",
+			"reason": "one Svelte getContext per Link render, constant work; proven in packages/content/test/dimensions-reader.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/context.ts > set_reader_context",
+			"reason": "one Svelte setContext per shell or body render, constant work; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/server.ts > bake_in_site",
+			"reason": "a page remote's body render: two lazy module loads and one Svelte server render (module loads and rendering are no step count to measure); proven in packages/content/test/site-remotes-reads.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/server.ts > remotes > read",
+			"reason": "builds one read's options (base, and the request context in query mode), constant work per remote call; proven in packages/content/test/site-remotes-reads.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/site.ts > OgygiaSite > [computed]",
+			"reason": "the site's request-context hook: one call of the app's own context function; proven in packages/content/test/site-remotes-reads.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/site.ts > OgygiaSite > constructor > search",
+			"reason": "fills the site's base into a search call, then the search brain (measured in packages/content/bench/lifecycle.bench.ts); proven in packages/content/test/site-remotes-reads.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/site.ts > request_context",
+			"reason": "one call of the app's context function, wrapped in a dev-only Proxy for query remotes; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
+			"id": "packages/content/src/site/site.ts > request_context > Proxy:1~24a4c3 > get",
+			"reason": "dev only: the property read on a query remote's event, one Reflect.get; proven in packages/content/test/reader-context.test.ts"
+		},
+		{
 			"id": "packages/content/src/markdown/shiki.ts > normalize_shiki > named",
 			"reason": "names an unnamed theme object for Shiki: a spread of a theme object, constant work; proven in packages/content/test/shiki-highlighters.test.ts"
 		},
