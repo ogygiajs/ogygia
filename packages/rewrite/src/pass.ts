@@ -27,6 +27,7 @@ import {
 	scan_state,
 	union,
 	type Matcher,
+	type Scanned,
 	type ScanState,
 	type Span
 } from './scan.ts';
@@ -227,6 +228,7 @@ class Response {
 	first_load = false;
 	buffer: string[] | null = null;
 	waiting = '';
+	outside = '';
 
 	constructor(steps: readonly Step[], event: RequestEvent, opts: PassOptions) {
 		this.steps = steps;
@@ -658,7 +660,13 @@ async function rewrite_chunk(
 	page: { csr: boolean; answer: boolean; body: boolean }
 ): Promise<Out | null> {
 	if (cancelled(res)) return null;
-	const scanned = scan(html, res.any!, res.scan, page.csr, res.waiting !== '');
+	const scanned = scan(
+		html,
+		res.any!,
+		res.scan,
+		page.csr,
+		res.waiting !== '' || res.outside !== ''
+	);
 	if (scanned.split)
 		res.failed({
 			ok: false,
@@ -667,8 +675,10 @@ async function rewrite_chunk(
 			error: 'it did not close before its chunk ended'
 		});
 	if (!scanned.spans.length) {
-		if (res.waiting === '') return null;
-		const tail: string[] = [html];
+		if (res.waiting === '' && res.outside === '') return null;
+		const outside = new Outside(res, scanned);
+		const tail: string[] = [];
+		outside.write(html, 0, html.length, tail);
 		const body = place(res, '', scanned.safe, page.body, tail);
 		return { html: tail.join(''), head: '', body };
 	}
@@ -687,62 +697,139 @@ async function rewrite_chunk(
 		await run_steps(units, res, res.ctx('document', page.csr, page.answer), null),
 		res
 	);
-	const head: string[] = [];
-	let lead = sheet_tags(chosen, res.head_open ? head : null);
-	const out: string[] = [];
-	let pos = 0;
+	const settled = units.map((unit, i) => settle_unit(unit, res, all, scanned.spans[i]));
 	let restored = 0;
 	let stand_ins = 0;
 	let full = false;
 	let check: Record<string, string> | null = null;
 	let first_load = false;
-	let meta_at = -1;
-	let style_at = -1;
-	for (let i = 0; i < units.length; i++) {
-		const span = scanned.spans[i];
-		const s = settle_unit(units[i], res, all, span);
-		out.push(html.slice(pos, span.start));
-		const slot = out.push('', '') - 2;
-		if (style_at === -1 && s.stand_ins) style_at = slot;
-		if (meta_at === -1 && s.first_load) meta_at = slot + 1;
-		if (lead && units[i].changed && !span.context.includes('template')) {
-			out.push(lead);
-			lead = '';
-		}
-		out.push(s.html);
-		pos = span.end;
+	for (const s of settled) {
 		restored += s.restored;
 		stand_ins += s.stand_ins;
 		full ||= s.full;
 		first_load ||= s.first_load;
 		if (s.check) Object.assign((check ??= {}), s.check);
 	}
-	out.push(html.slice(pos));
-	if (lead) res.waiting = `${lead}${res.waiting}`;
-	if (stand_ins && !res.stand_ins) {
-		res.stand_ins = true;
-		const style = `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>`;
-		if (res.head_open) head.push(style);
-		else out[style_at] = style;
+	const head: string[] = [];
+	const sheets = sheet_tags(chosen, res.head_open ? head : null);
+	const outside = new Outside(res, scanned, units);
+	const style = stand_ins && !res.stand_ins ? `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>` : '';
+	const meta = first_load && !res.first_load ? FIRST_LOAD : '';
+	res.stand_ins ||= style !== '';
+	res.first_load ||= meta !== '';
+	if (res.head_open) head.push(style, meta);
+	else {
+		outside.add(
+			style,
+			settled.findIndex((s) => s.stand_ins > 0)
+		);
+		outside.add(
+			meta,
+			settled.findIndex((s) => s.first_load)
+		);
+		outside.add(
+			sheets,
+			units.findIndex((u) => u.changed)
+		);
 	}
-	if (first_load && !res.first_load) {
-		res.first_load = true;
-		if (res.head_open) head.push(FIRST_LOAD);
-		else out[meta_at] = FIRST_LOAD;
+	const out: string[] = [];
+	let pos = 0;
+	for (let i = 0; i < units.length; i++) {
+		const span = scanned.spans[i];
+		outside.write(html, pos, span.start, out);
+		out.push(settled[i].html);
+		pos = span.end;
 	}
+	outside.write(html, pos, html.length, out);
 	const script =
 		restored || stand_ins ? (check ? check_script(check) : '') + restore_script(res, full) : '';
 	const body = place(res, script, scanned.safe, page.body, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
 
+/** What ogygia writes into a chunk outside every template (sheets, the stand-in style, the
+ *  first-load meta), each where the document applies it: before the element that needs it when
+ *  that element is outside every template, else right after the template around it closes. What
+ *  no point in the chunk can take waits in `res.outside` for the next chunk's first such point,
+ *  ahead of that chunk's own. */
+class Outside {
+	readonly #res: Response;
+	readonly #spans: readonly Span[];
+	readonly #units: readonly Unit[];
+	readonly #frees: readonly number[];
+	readonly #puts: { at: number; text: string }[] = [];
+
+	constructor(res: Response, scanned: Scanned, units: readonly Unit[] = []) {
+		this.#res = res;
+		this.#spans = scanned.spans;
+		this.#units = units;
+		this.#frees = scanned.frees;
+		if (res.outside === '') return;
+		let at = this.#frees.length ? this.#frees[0] : -1;
+		for (let i = 0; i < units.length; i++)
+			if (units[i].changed && !in_template(this.#spans[i])) {
+				if (at === -1 || this.#spans[i].start < at) at = this.#spans[i].start;
+				break;
+			}
+		const waiting = res.outside;
+		res.outside = '';
+		this.#put(at, waiting);
+	}
+
+	/** `text`, for the element at `index` of the chunk */
+	add(text: string, index: number): void {
+		if (text === '' || index === -1) return;
+		const span = this.#spans[index];
+		if (!in_template(span)) return this.#put(span.start, text);
+		let at = -1;
+		for (const f of this.#frees)
+			if (f >= span.end) {
+				at = f;
+				break;
+			}
+		this.#put(at, text);
+	}
+
+	#put(at: number, text: string): void {
+		if (at === -1) this.#res.outside += text;
+		else this.#puts.push({ at, text });
+	}
+
+	/** `html` from `from` to `to`, with what goes in between */
+	write(html: string, from: number, to: number, out: string[]): void {
+		let pos = from;
+		const here = this.#puts.filter((p) => p.at >= from && p.at <= to);
+		for (const p of here.sort((a, b) => a.at - b.at)) {
+			out.push(html.slice(pos, p.at), p.text);
+			pos = p.at;
+		}
+		out.push(html.slice(pos, to));
+	}
+}
+
+function in_template(span: Span): boolean {
+	return span.context.includes('template');
+}
+
+function left_at_end(res: Response): string {
+	const left = `${res.outside}${res.waiting}`;
+	res.outside = '';
+	res.waiting = '';
+	return left;
+}
+
 function place(res: Response, script: string, safe: boolean, body: boolean, out: string[]): string {
 	const all = `${res.waiting}${script}`;
 	res.waiting = '';
 	if (!all) return '';
-	if (body) return all;
-	if (safe) out.push(all);
-	else res.waiting = all;
+	if (!body && !safe) {
+		res.waiting = all;
+		return '';
+	}
+	const now = `${res.outside}${all}`;
+	res.outside = '';
+	if (body) return now;
+	out.push(now);
 	return '';
 }
 
@@ -832,8 +919,7 @@ export function rewrite_pass(
 				const b = html.slice(mid);
 				const second = (await rewrite_chunk(b, res, page)) ?? { html: b, head: '', body: '' };
 				if (page.head) res.head_open = false;
-				const waiting = page.done ? res.waiting : '';
-				if (waiting) res.waiting = '';
+				const waiting = page.done ? left_at_end(res) : '';
 				return {
 					html: `${first.html}${second.html}${waiting}`,
 					head: `${first.head}${second.head}`,
@@ -846,9 +932,8 @@ export function rewrite_pass(
 				body: ''
 			};
 			if (page.head) res.head_open = false;
-			const waiting = page.done ? res.waiting : '';
+			const waiting = page.done ? left_at_end(res) : '';
 			if (!waiting) return out;
-			res.waiting = '';
 			return { ...out, html: `${out.html}${waiting}` };
 		},
 		async region(html) {
