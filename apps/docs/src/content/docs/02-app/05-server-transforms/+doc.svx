@@ -131,9 +131,9 @@ A shadow root that names the sheet adopts its CSS, and its `media` with it: a pr
 
 A `nonce` in `attrs` is the nonce of the request that rendered the sheet. That only matches the page's policy for a document response's own sheets. A region answer or an incoming page is another request: its sheets go into the page's head, where the page's policy checks them against the page's nonce, so a nonce-based `style-src` blocks them. Don't rely on a sheet nonce outside the document response.
 
-Each key goes out once per response, the first sheet with that key (see the order rule below), and the tags go out in that order. While the head is still open, a chunk's sheets go into `<head>`. Once it has gone out, they all go inline right before the chunk's first rewritten element, so no element comes before a sheet it names. In a region answer they go inline, and the runtime moves them into the head.
+Each key goes out once per response, the first sheet with that key (see the order rule below), and the tags go out in that order. While the head is still open, a chunk's sheets go into `<head>`. Once it has gone out, they all go inline right before the chunk's first rewritten element that is outside every template, so no element comes before a sheet it names. A sheet inside a `<template>` or a declarative shadow root would never reach the document, so when every rewritten element of the chunk is inside one, the sheets go at the next point outside it, ahead of the restore script. In a region answer they go inline, and the runtime moves them into the head.
 
-A key has no whitespace, since `og-shadow` lists keys split by spaces. A sheet with a key like `'a b'` fails the element (`rewrite_element_failed`).
+A key has no HTML whitespace (space, tab, line feed, form feed, carriage return), since `og-shadow` lists keys split by it. A sheet with a key like `'a b'` fails the element (`rewrite_element_failed`), a page sheet too.
 
 ### Sheets for nested components
 
