@@ -44,17 +44,31 @@ describe('postrender/key', () => {
 		expect(store_key('/fr/fr')).toBe('/fr/fr');
 	});
 
+	it('key keeps an encoded slash encoded, in one spelling: /x/a%2Fb is never /x/a/b', () => {
+		expect(store_key('/x/a%2Fb')).toBe('/x/a%2Fb');
+		expect(store_key('/x/a%2fb')).toBe('/x/a%2Fb');
+		expect(store_key('/x/a%2Fb')).not.toBe(store_key('/x/a/b'));
+		expect(store_key('/%7Ex')).toBe('/~x');
+	});
+
+	it('key of a path given decoded is the key of the same path as a URL carries it', () => {
+		expect(store_key('/fr/é')).toBe(new URL('http://k/fr/é').pathname);
+		expect(store_key('/a b')).toBe('/a%20b');
+		expect(store_key('/100%')).toBe('/100%25');
+		expect(store_key('/a?b#c')).toBe('/a%3Fb%23c');
+	});
+
 	it('normalize_prefix enforces the leading slash and strips trailing ones (root survives)', () => {
 		expect(normalize_prefix('fr/fr')).toBe('/fr/fr');
 		expect(normalize_prefix('/fr/fr/')).toBe('/fr/fr');
 		expect(normalize_prefix('/')).toBe('/');
 	});
 
-	it('prefix_tags is depth-capped', () => {
-		expect(prefix_tags('/fr/fr/solar/panels/x')).toEqual(['/fr', '/fr/fr', '/fr/fr/solar']);
-		expect(prefix_tags('/docs')).toEqual(['/docs']);
-		expect(prefix_tags('/')).toEqual([]);
-		expect(prefix_tags('/a/b/c').length).toBeLessThanOrEqual(PREFIX_TAG_DEPTH);
+	it('prefix_tags is depth-capped, under the root every page carries', () => {
+		expect(prefix_tags('/fr/fr/solar/panels/x')).toEqual(['/', '/fr', '/fr/fr', '/fr/fr/solar']);
+		expect(prefix_tags('/docs')).toEqual(['/', '/docs']);
+		expect(prefix_tags('/')).toEqual(['/']);
+		expect(prefix_tags('/a/b/c/d').length).toBe(PREFIX_TAG_DEPTH + 1);
 	});
 });
 
@@ -161,11 +175,10 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 			return alive(key) ? (data.get(key) ?? null) : null;
 		},
 		async set(key, value, ...args) {
+			if (args.some((a) => typeof a === 'object' && a !== null))
+				throw new Error('ERR syntax error');
 			data.set(key, value);
-			// honor BOTH client families' EX spellings, like the real servers do
-			const positional = args[0] === 'EX' ? Number(args[1]) : null;
-			const bag = (args[0] as { EX?: number } | undefined)?.EX;
-			const ttl = positional ?? bag ?? null;
+			const ttl = args[0] === 'EX' ? Number(args[1]) : null;
 			if (ttl !== null) expiry.set(key, Date.now() + ttl * 1000);
 			else expiry.delete(key);
 		},
@@ -204,12 +217,104 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 				else source.push(regex_escape(c));
 			}
 			const re = new RegExp(`^${source.join('')}$`);
-			return ['0', [...data.keys()].filter((k) => re.test(k))] as unknown;
+			return ['0', [...data.keys(), ...sets.keys()].filter((k) => re.test(k))] as unknown;
 		}
 	};
 }
 
-store_contract('valkey (fake client)', () => new ValkeyStore(fake_valkey()));
+/**
+ * node-redis v4 (`@redis/client` 1.x) over the same server: each command takes ONE options object,
+ * and a positional extra is dropped without a word. `set(k, v, 'EX', ttl)` stores with no expiry,
+ * `scan(c, 'MATCH', p)` walks every key, `del(a, b)` deletes `a` alone. Its set commands are
+ * camelCase only.
+ */
+function fake_node_redis(server = fake_valkey()) {
+	const bag = (o: unknown): Record<string, unknown> =>
+		typeof o === 'object' && o !== null ? (o as Record<string, unknown>) : {};
+	return {
+		data: server.data,
+		expiry: server.expiry,
+		get: (key: string) => server.get(key),
+		async set(key: string, value: string, options?: unknown) {
+			const ex = bag(options).EX;
+			return ex === undefined ? server.set(key, value) : server.set(key, value, 'EX', ex);
+		},
+		async del(keys: string | string[]) {
+			return server.del(...(Array.isArray(keys) ? keys : [keys]));
+		},
+		async scan(cursor: string | number, options?: unknown) {
+			const match = bag(options).MATCH;
+			const [next, keys] = (await server.scan(cursor, 'MATCH', match ?? '*')) as [string, string[]];
+			return { cursor: Number(next), keys };
+		},
+		async sAdd(key: string, members: string | string[]) {
+			return server.sadd!(key, ...(Array.isArray(members) ? members : [members]));
+		},
+		sMembers: (key: string) => server.smembers!(key),
+		expire: (key: string, seconds: number) => server.expire!(key, seconds),
+		ttl: (key: string) => server.ttl!(key)
+	};
+}
+
+/**
+ * node-redis v5 (`redis` 5.x, what `npm i redis` installs): the v4 shapes, but its encoder takes
+ * strings and buffers only, so a number cursor throws, and the reply's cursor is a string.
+ */
+function fake_node_redis_v5(server = fake_valkey()) {
+	const v4 = fake_node_redis(server);
+	return {
+		...v4,
+		async scan(cursor: unknown, options?: unknown) {
+			if (typeof cursor !== 'string')
+				throw new TypeError(`Invalid argument type: ${typeof cursor}`);
+			const { cursor: next, keys } = await v4.scan(cursor, options);
+			return { cursor: String(next), keys };
+		}
+	};
+}
+
+store_contract('valkey (ioredis fake)', () => new ValkeyStore(fake_valkey()));
+store_contract('valkey (node-redis v4 fake)', () => new ValkeyStore(fake_node_redis()));
+store_contract('valkey (node-redis v5 fake)', () => new ValkeyStore(fake_node_redis_v5()));
+
+describe('valkey over node-redis v5', () => {
+	it('a prefix eviction sends the scan cursor as a string, which v5 requires', async () => {
+		const client = fake_node_redis_v5();
+		await client.set('sess:alice', 'signed in');
+		const store = new ValkeyStore(client);
+		await store.put('/fr/a/', page_entry(), { ttl: 60 });
+		await store.evictWhere({ prefix: '/fr/' });
+		expect(await store.get('/fr/a/')).toBeNull();
+		expect(await client.get('sess:alice')).toBe('signed in');
+	});
+});
+
+describe('valkey over node-redis v4', () => {
+	it('stores with the TTL as the key’s expiry', async () => {
+		const client = fake_node_redis();
+		await new ValkeyStore(client).put('/x/', page_entry(), { ttl: 60 });
+		expect(client.expiry.has('og:a:/x/')).toBe(true);
+	});
+
+	it('a prefix eviction never deletes a key that is not ogygia’s', async () => {
+		const client = fake_node_redis();
+		await client.set('sess:alice', 'signed in');
+		const store = new ValkeyStore(client);
+		await store.put('/fr/a/', page_entry(), { ttl: 60 });
+		await store.evictWhere({ prefix: '/fr/' });
+		expect(await store.get('/fr/a/')).toBeNull();
+		expect(await client.get('sess:alice')).toBe('signed in');
+	});
+
+	it('evicting a tag drops every page that carries it, not the first alone', async () => {
+		const store = new ValkeyStore(fake_node_redis());
+		await store.put('/a/', page_entry(), { ttl: 60, tags: ['t'] });
+		await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
+		expect((await store.evictByTag!('t')).sort()).toEqual(['/a/', '/b/']);
+		expect(await store.get('/a/')).toBeNull();
+		expect(await store.get('/b/')).toBeNull();
+	});
+});
 
 describe('valkey tag index lifetime', () => {
 	it('a short-lived entry never shortens the tag set of a long-lived one', async () => {
@@ -243,29 +348,6 @@ describe('valkey client families and glob paths', () => {
 		expect(await store.get('/ab/x/')).not.toBeNull();
 	});
 
-	it('speaks node-redis v4: SET with an options bag after the positional form throws, and an object SCAN reply', async () => {
-		const base = fake_valkey();
-		const sets: unknown[][] = [];
-		const client: ValkeyLike = {
-			...base,
-			async set(key, value, ...args) {
-				sets.push(args);
-				if (args[0] === 'EX') throw new Error('ERR syntax error');
-				return base.set(key, value, ...args);
-			},
-			async scan(cursor, ...args) {
-				const [next, keys] = (await base.scan(cursor, ...args)) as [string, string[]];
-				return { cursor: Number(next), keys } as unknown;
-			}
-		};
-		const store = new ValkeyStore(client);
-		await store.put('/fr/a/', page_entry(), { ttl: 60 });
-		expect(sets).toEqual([['EX', 60], [{ EX: 60 }]]);
-		expect(base.expiry.has('og:a:/fr/a/')).toBe(true);
-		await store.evictWhere({ prefix: '/fr/' });
-		expect(await store.get('/fr/a/')).toBeNull();
-	});
-
 	it('speaks ioredis: SET … EX positionally, never the options bag', async () => {
 		const base = fake_valkey();
 		const sets: unknown[][] = [];
@@ -291,17 +373,28 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			createClient: (options: { url?: string }) => {
 				connect(): Promise<unknown>;
 				quit(): Promise<unknown>;
+				set(key: string, value: string): Promise<unknown>;
+				get(key: string): Promise<string | null>;
+				del(keys: string[]): Promise<unknown>;
+				ttl(key: string): Promise<number>;
 			};
 		};
 		const client = createClient({ url: REDIS_URL });
 		await client.connect();
 		try {
+			await client.set('contract-foreign', 'kept');
 			const store = new ValkeyStore(client as unknown as ValkeyLike);
-			await store.put('/contract/x/', page_entry(), { ttl: 30 });
+			await store.put('/contract/x/', page_entry(), { ttl: 30, tags: ['contract-t'] });
+			await store.put('/contract/y/', page_entry(), { ttl: 30, tags: ['contract-t'] });
 			expect((await store.get('/contract/x/'))?.kind).toBe('page');
-			await store.evictWhere({ prefix: '/contract/' });
+			expect(await client.ttl('og:a:/contract/x/')).toBeGreaterThan(0);
+			await store.evictWhere({ prefix: '/contract/x' });
 			expect(await store.get('/contract/x/')).toBeNull();
+			expect(await client.get('contract-foreign')).toBe('kept');
+			expect(await store.evictByTag!('contract-t')).toContain('/contract/y/');
+			expect(await store.get('/contract/y/')).toBeNull();
 		} finally {
+			await client.del(['contract-foreign']);
 			await client.quit();
 		}
 	});
@@ -409,7 +502,7 @@ describe('postrender/registry', () => {
 			}
 		});
 		expect(await store_get(runtime, '/x/')).toBeNull();
-		await expect(store_put(runtime, '/x/', page_entry(), { ttl: 10 })).resolves.toBeUndefined();
+		await expect(store_put(runtime, '/x/', page_entry(), { ttl: 10 })).resolves.toBe(false);
 	});
 
 	it('the latest handle made is the server’s runtime; none made is the memory default', () => {
@@ -787,7 +880,7 @@ describe('edge adapters', () => {
 			site: 'https://www.example.com'
 		});
 		const headers = edge.headers({ url: '/fr/fr/solar/', ttl: 3600 });
-		expect(headers['edge-cache-tag']).toBe('p:/fr, p:/fr/fr, p:/fr/fr/solar');
+		expect(headers['edge-cache-tag']).toBe('p:/, p:/fr, p:/fr/fr, p:/fr/fr/solar');
 		expect(headers['cache-control']).toContain('s-maxage=3600');
 
 		await edge.purgeUrl('/fr/fr/solar/');
@@ -846,5 +939,39 @@ describe('edge adapters', () => {
 			/^AWS4-HMAC-SHA256 Credential=AKIA\/\d{8}\/us-east-1\/cloudfront\/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature=[0-9a-f]{64}$/
 		);
 		expect(h['x-amz-content-sha256']).toMatch(/^[0-9a-f]{64}$/);
+	});
+
+	it('cloudfront: the root prefix is one wildcard, never //*', async () => {
+		const edge = new CloudFrontEdge({
+			distributionId: 'E1',
+			accessKeyId: 'A',
+			secretAccessKey: 's'
+		});
+		await edge.purgeWhere({ prefix: '/' });
+		const body = String(captured[0].init.body);
+		expect(body).toContain('<Quantity>1</Quantity><Items><Path>/*</Path></Items>');
+	});
+
+	it('cloudfront: a path is escaped for the XML it is sent in', async () => {
+		const edge = new CloudFrontEdge({
+			distributionId: 'E1',
+			accessKeyId: 'A',
+			secretAccessKey: 's'
+		});
+		await edge.purgeUrl('/a&b');
+		expect(String(captured[0].init.body)).toContain('<Path>/a&amp;b</Path>');
+	});
+
+	it('the URL purges of one invalidation reach each edge as one call', async () => {
+		const edge = new CloudFrontEdge({
+			distributionId: 'E1',
+			accessKeyId: 'A',
+			secretAccessKey: 's'
+		});
+		await Promise.all(
+			['/a', '/b', '/c'].map((u) => Promise.resolve().then(() => edge.purgeUrl(u)))
+		);
+		expect(captured).toHaveLength(1);
+		expect(String(captured[0].init.body)).toContain('<Quantity>3</Quantity>');
 	});
 });

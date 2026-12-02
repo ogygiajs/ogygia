@@ -57,6 +57,16 @@ test.describe('POSTRENDER dev leg: vite dev never serves/fills the store (edits 
 		check('dev: refused page re-rendered too', ((await renders())['/fr/fr/flagged'] ?? 0) === 2);
 	});
 
+	test('a router page a build stores is taught would-store, never refused for no-store', async () => {
+		const r = await fetch(`${base}/r/stored`);
+		check('dev: router page would store', via(r) === 'would-store', via(r) ?? '(none)');
+	});
+
+	test('a request with a cookie is not taught would-store: a build never stores its render', async () => {
+		const r = await fetch(`${base}/fr/fr/c/home`, { headers: { cookie: 'session=alice' } });
+		check('dev: cookie request carries no would-store', via(r) === null, via(r) ?? '(none)');
+	});
+
 	test('the right handle order says nothing', () => {
 		const log = srv?.logs.join('') ?? '';
 		check(
