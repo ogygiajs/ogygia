@@ -36,9 +36,17 @@
 			"types": "./dist/shared-state.d.ts",
 			"default": "./src/shared-state.ts"
 		},
+		"./tools": {
+			"types": "./dist/tools.d.ts",
+			"default": "./src/tools.ts"
+		},
 		"./internal/messages": {
 			"types": "./dist/messages.d.ts",
 			"default": "./src/messages.ts"
+		},
+		"./internal/tools": {
+			"types": "./dist/peer-probe.d.ts",
+			"default": "./src/peer-probe.ts"
 		}
 	},
 	"publishConfig": {
@@ -55,9 +63,17 @@
 				"types": "./dist/shared-state.d.ts",
 				"default": "./dist/shared-state.js"
 			},
+			"./tools": {
+				"types": "./dist/tools.d.ts",
+				"default": "./dist/tools.js"
+			},
 			"./internal/messages": {
 				"types": "./dist/messages.d.ts",
 				"default": "./dist/messages.js"
+			},
+			"./internal/tools": {
+				"types": "./dist/peer-probe.d.ts",
+				"default": "./dist/peer-probe.js"
 			}
 		},
 		"access": "public"

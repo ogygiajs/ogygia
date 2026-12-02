@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { render_profile as render } from '../src/mcp.ts';
-// the profiler's report reading, as `ogygia mcp` loads it from an app with the devtools plugin
-import * as reading from '../../devtools/src/report.ts';
+import { profileDigest, type ProfileReport } from '../src/report.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-const render_profile = (origin: string, report: Parameters<typeof render>[1]) =>
-	render(origin, report, reading);
-
 // ─────────────────────────────────────────────────────────────────────────────
-// The MCP digest of a profile is what an agent reads to fix the code: the slow patterns (with the
+// The digest of a profile is what an agent reads to fix the code: the slow patterns (with the
 // code, the caller lines and the fix) and the exact lines come first, before the broad findings.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('ogygia_profile digest', () => {
+describe('profileDigest', () => {
 	it('leads with the patterns and the exact lines, code included', () => {
-		const out = render_profile('http://x', {
+		const out = profileDigest({
 			target: { page: '/hell', runs: [700, 720] },
 			findings: [{ severity: 'warn', message: 'something broad' }],
 			patterns: [
@@ -59,7 +54,7 @@ describe('ogygia_profile digest', () => {
 					gc_ms: 53
 				}
 			]
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const order = ['## Slow patterns', '## The exact lines', '## Findings'].map((h) =>
 			out.indexOf(h)
 		);
@@ -82,14 +77,14 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('every section is one render’s worth, like the render time next to it', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [100, 100, 100] },
 			summary: { busy_ms: 150, window_ms: 600, busy_pct: 25 },
 			budget: [{ label: 'your code', category: 'app', ms: 90 }],
 			hot_functions: [{ name: 'crunch', category: 'app', self_ms: 60, file: 'a.ts', line: 1 }],
 			components: [{ name: 'Row', instances: 10, self_ms: 30 }],
 			findings: []
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		expect(out).toContain('CPU busy 50ms per render');
 		expect(out).toContain('- your code: 30ms');
 		expect(out).toContain('1. crunch — 20ms self');
@@ -97,7 +92,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it("the plan opens with the report's forecast: code fixes, what keeping answers adds, overlaps named", () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [300] },
 			findings: [],
 			patterns: [
@@ -128,7 +123,7 @@ describe('ogygia_profile digest', () => {
 				answers: { after_ms: 120, wait_ms: 130, parts: [] },
 				cache: true
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const plan = out.slice(out.indexOf('## Do this, in order'));
 		expect(plan.split('\n')[1]).toBe(
 			'Doing all of it: ~300ms → ~200ms per render (−33%: 20ms CPU, 50ms waiting, 30ms of work for unread data). Counted once: "Waits in a row" covers "Repeat request". Keeping the services\' answers between renders too (a freshness decision: only where a slightly stale answer is fine): ~120ms. A cached copy of the whole document is a separate lever, not counted.'
@@ -138,7 +133,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('with a forecast: the plan follows its order, folds covered fixes in, and says the render after each step', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [300] },
 			findings: [],
 			patterns: [
@@ -227,7 +222,7 @@ describe('ogygia_profile digest', () => {
 					}
 				]
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const plan = out
 			.slice(
 				out.indexOf('## Do this, in order'),
@@ -253,7 +248,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it("names the page's fixes that other profiled pages share, with what each gives back there", () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/deals', runs: [100] },
 			findings: [],
 			shared: [
@@ -269,14 +264,14 @@ describe('ogygia_profile digest', () => {
 					total_ms: 64.3
 				}
 			]
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		expect(out).toContain(
 			'## These fixes make other pages faster too\n- `src/lib/catalog.ts:34` (A key is found by walking every entry): /deals ~46.4ms, /search ~17.9ms; ~64.3ms per render in all'
 		);
 	});
 
 	it('opens with one ordered plan: patterns and work for nothing, by ms per render, each with the line to edit', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [300, 300] },
 			findings: [],
 			patterns: [
@@ -329,7 +324,7 @@ describe('ogygia_profile digest', () => {
 					}
 				]
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const plan = out.slice(
 			out.indexOf('## Do this, in order'),
 			out.indexOf('\n## ', out.indexOf('## Do this') + 5)
@@ -373,12 +368,12 @@ describe('ogygia_profile digest', () => {
 			]
 		});
 		const plan = (via: number[]) => {
-			const out = render_profile('', {
+			const out = profileDigest({
 				target: { page: '/x', runs: [100] },
 				findings: [],
 				patterns: [pat(via)],
 				drill
-			} as Parameters<typeof render_profile>[1]);
+			} as unknown as ProfileReport);
 			const at = out.indexOf('## Do this');
 			return out.slice(at, out.indexOf('\n## ', at + 5));
 		};
@@ -387,7 +382,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('says what changed since the last profile of the page, first', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/x', runs: [94] },
 			findings: [],
 			since: {
@@ -405,7 +400,7 @@ describe('ogygia_profile digest', () => {
 				],
 				fix_check: { predicted_ms: 68.1, measured_ms: 68.6, verdict: 'as-expected' }
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		expect(out).toContain(
 			dedent`
 				## Since your last profile of this page
@@ -417,9 +412,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('an older report with no patterns or ledger renders as before', () => {
-		const out = render_profile('', { target: { page: '/' }, findings: [] } as Parameters<
-			typeof render_profile
-		>[1]);
+		const out = profileDigest({ target: { page: '/' }, findings: [] } as unknown as ProfileReport);
 		expect(out).not.toContain('Slow patterns');
 		expect(out).not.toContain('The exact lines');
 	});

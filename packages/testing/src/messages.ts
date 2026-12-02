@@ -25,6 +25,24 @@ export const TESTING_ERRORS = {
 			serve the app with the dev server or a preview build, and point the test at a csr=false
 			page.
 		`
+	},
+	testing_devtools_absent: {
+		text: (): string => prose`
+			the page's devtools never appeared, so trace() has nothing to read. List devtools()
+			beside ogygia() in vite.config (\`plugins: [ogygia(), devtools(), sveltekit()]\`, its dock
+			left on); on a build, load the page with \`?og-devtools=on\` (or \`turnOnDevtools\`
+			before it loads).
+		`,
+		details: (): string => prose`
+			\`trace()\` reads the runtime's events from the page's devtools
+			(\`window.__ogygia_devtools\`), and waited for them up to the \`timeout\` option. They
+			never appeared: the app runs without the devtools plugin, or a build has them off for
+			this browser.
+
+			List \`devtools()\` (from \`@ogygia/devtools/vite\`) beside \`ogygia()\` in vite.config
+			and restart the dev server or rebuild. A build turns them on per browser: load the page
+			with \`?og-devtools=on\`, or call \`turnOnDevtools(page)\` before it loads.
+		`
 	}
 };
 

@@ -1,7 +1,7 @@
 /**
- * `ogygia_profile` and a locked profiler (#869). A built app's profiler with a secret answers a
- * visitor without the key with a redirect to its login page. The tool must say "locked, ask for the
- * secret" (or "that key was rejected") before it records, not record into the login page.
+ * `profilePage` and a locked profiler (#869). A built app's profiler with a secret answers a
+ * visitor without the key with a redirect to its login page. It must say "locked, pass its secret"
+ * (or "that key was rejected") before it records, not record into the login page.
  *
  * A real profiler (the devtools handle, as a built app runs it) behind a real HTTP server.
  */
@@ -9,10 +9,10 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { profiler } from '../../devtools/src/profiler/index.ts';
-import { dispatch_tool } from '../src/mcp.ts';
+import { profiler } from '../src/profiler/index.ts';
+import { profilePage } from '../src/report.ts';
 
-vi.mock('../../devtools/src/profiler/env.ts', () => ({ detect_dev: () => false }));
+vi.mock('../src/profiler/env.ts', () => ({ detect_dev: () => false }));
 
 const SECRET = 'a-profiler-secret-long-enough';
 let server: Server;
@@ -53,22 +53,22 @@ afterEach(async () => {
 	await new Promise((r) => server.close(r));
 });
 
-const said = (out: { content: { text: string }[] }) => out.content.map((c) => c.text).join('\n');
+const refusal = (p: Promise<unknown>) =>
+	p.then(
+		() => null,
+		(e: unknown) => e as { code?: string; message: string }
+	);
 
-describe('ogygia_profile on a locked profiler', () => {
+describe('profilePage on a locked profiler', () => {
 	it('says the profiler is locked and asks for its secret when no key is given', async () => {
-		const out = await dispatch_tool('ogygia_profile', { url: `${origin}/p`, runs: 1 });
-		expect.soft(out.isError).toBe(true);
-		expect(said(out)).toMatch(/is locked\. Ask the user for its secret/);
+		const e = await refusal(profilePage(`${origin}/p`, { runs: 1, key: '' }));
+		expect.soft(e?.code).toBe('devtools_profiler_locked');
+		expect(e?.message).toMatch(/is locked\. Pass its secret as `key`/);
 	});
 
 	it('says the key was rejected when a wrong key is given', async () => {
-		const out = await dispatch_tool('ogygia_profile', {
-			url: `${origin}/p`,
-			runs: 1,
-			key: 'not-the-secret'
-		});
-		expect.soft(out.isError).toBe(true);
-		expect(said(out)).toMatch(/rejected that `key`/);
+		const e = await refusal(profilePage(`${origin}/p`, { runs: 1, key: 'not-the-secret' }));
+		expect.soft(e?.code).toBe('devtools_profiler_locked');
+		expect(e?.message).toMatch(/rejected that key/);
 	});
 });

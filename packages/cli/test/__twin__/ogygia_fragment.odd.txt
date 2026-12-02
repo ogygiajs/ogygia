@@ -1,0 +1,6 @@
+# ogygia fragment probe — <origin>
+
+- routes endpoint (`/og/fragment/page`): HTTP 418
+
+## Widgets (`__catalog`)
+No widget catalog (federate({ widgets }) not declared, or not an ogygia fragment origin).

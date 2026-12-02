@@ -1,0 +1,25 @@
+# ogygia transform — App.svelte
+
+## Island map (1)
+- ./Menu.svelte (as Menu) — on-demand server island (HTML fetched on the first hover/focus/touch inside, morphed in; ships no JS) · id 0d4d88ef
+
+## Structured
+```json
+{
+  "csr": false,
+  "islands": [
+    {
+      "component": "./Menu.svelte",
+      "kind": "defer",
+      "render": "deferred",
+      "fetch": "interaction",
+      "id": "0d4d88eff2ba"
+    }
+  ]
+}
+```
+
+## Rewritten host module
+```js
+<script>import Menu from "ogygia:region/wrapper/0d4d88eff2ba.svelte";</script><Menu />
+```

@@ -1353,6 +1353,15 @@ importers:
       '@ogygia/devtools':
         specifier: workspace:*
         version: link:../devtools
+      '@ogygia/federation':
+        specifier: workspace:*
+        version: link:../federation
+      '@ogygia/flags':
+        specifier: workspace:*
+        version: link:../flags
+      '@ogygia/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@sveltejs/sv-utils':
         specifier: ^0.3.3
         version: 0.3.3

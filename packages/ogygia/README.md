@@ -167,6 +167,21 @@ RF-native content collections ship inside ogygia — `content()` mints Kit `prer
 from `ogygia/content`; configure markdown via `ogygia({ content: { markdown } })`. `mdsvex` / `shiki`
 are optional peers.
 
+## Inspect regions from a script
+
+`ogygia/inspect` runs the real region transform from Node, for scripts, CI checks and agents.
+`inspectRegions(source)` says what the build makes of one component (each region's kind, build id
+and a plain sentence, or the build's own error). `scanRegions(dir)` does it for every `.svelte`
+file under a folder and lints the whole.
+
+```ts
+import { scanRegions } from 'ogygia/inspect';
+
+const scan = await scanRegions('src');
+for (const e of scan.errors) console.error(`${e.file}: ${e.message}`);
+if (scan.errors.length) process.exitCode = 1;
+```
+
 ## License
 
 MIT

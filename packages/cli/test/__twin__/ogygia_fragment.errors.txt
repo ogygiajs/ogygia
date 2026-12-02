@@ -1,0 +1,12 @@
+isError
+Pass `origin` — the MFE origin to probe (e.g. https://cms.internal).
+---
+isError
+Not a valid origin: not a url
+---
+# ogygia fragment probe — <origin>
+
+- routes endpoint (`/og/fragment/page`): ❌ unreachable (network error / timeout)
+
+## Widgets (`__catalog`)
+No widget catalog (federate({ widgets }) not declared, or not an ogygia fragment origin).

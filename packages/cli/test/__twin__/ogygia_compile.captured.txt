@@ -1,0 +1,24 @@
+# ogygia transform — App.svelte
+
+## Island map (1)
+- ./C.svelte (as C) — island (interactive, wakes on load) · id 6386693d
+
+## Structured
+```json
+{
+  "csr": false,
+  "islands": [
+    {
+      "component": "./C.svelte",
+      "kind": "hydrate",
+      "wake": "load",
+      "id": "6386693daf94"
+    }
+  ]
+}
+```
+
+## Rewritten host module
+```js
+<script>import C from "ogygia:region/binding/6386693daf94.js"; let n = $state(0);</script><C onclick={() => n++} />
+```

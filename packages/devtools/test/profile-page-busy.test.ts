@@ -1,8 +1,8 @@
 /**
- * `ogygia_profile` and a recording someone else holds (#290). The profiler answers a page profile
- * with 409 while another recording holds its recorder. The tool took every 409 for a stuck
- * recording: it called `/reset`, which takes the recorder from whoever holds it, and recorded again.
- * A user's live window (or an e2e `record({ server: true })`) lost its recording.
+ * `profilePage` and a recording someone else holds (#290). The profiler answers a page profile
+ * with 409 while another recording holds its recorder. Taking every 409 for a stuck recording
+ * called `/reset`, which takes the recorder from whoever holds it, and recorded again: a user's
+ * live window (or an e2e `record({ server: true })`) lost its recording.
  *
  * A real profiler (the devtools handle) behind a real HTTP server; the holder is a window started
  * over HTTP, as a person or a test starts one.
@@ -11,10 +11,10 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { profiler } from '../../devtools/src/profiler/index.ts';
-import { dispatch_tool } from '../src/mcp.ts';
+import { profiler } from '../src/profiler/index.ts';
+import { profilePage } from '../src/report.ts';
 
-vi.mock('../../devtools/src/profiler/env.ts', () => ({ detect_dev: () => true }));
+vi.mock('../src/profiler/env.ts', () => ({ detect_dev: () => true }));
 
 let server: Server;
 let origin: string;
@@ -67,13 +67,15 @@ const start_window = async () => {
 const stop_window = (id: string) =>
 	fetch(`${origin}/__profiler/window/stop`, { method: 'POST', headers: { 'x-og-window': id } });
 
-describe('ogygia_profile while another recording holds the profiler', () => {
+describe('profilePage while another recording holds the profiler', () => {
 	it('leaves a live window alone and says the profiler is busy', async () => {
 		const id = await start_window();
-		const out = await dispatch_tool('ogygia_profile', { url: `${origin}/p`, runs: 1 });
-		const said = out.content.map((c) => c.text).join('\n');
-		expect.soft(out.isError).toBe(true);
-		expect.soft(said).toMatch(/busy/i);
+		const e = await profilePage(`${origin}/p`, { runs: 1, key: '' }).then(
+			() => null,
+			(err: unknown) => err as { code?: string; message: string }
+		);
+		expect.soft(e?.code).toBe('devtools_profiler_busy');
+		expect.soft(e?.message).toMatch(/busy: a recording window started \d+s ago holds it/);
 		// the holder still has its window: its stop makes its own report, sampled here
 		const stopped = await stop_window(id);
 		const report = (await stopped.json()) as { id?: string | null; kind?: string };
@@ -111,7 +113,7 @@ describe('ogygia_profile while another recording holds the profiler', () => {
 		await new Promise<void>((r) => stale.listen(0, '127.0.0.1', r));
 		try {
 			const at = `http://127.0.0.1:${(stale.address() as AddressInfo).port}`;
-			await dispatch_tool('ogygia_profile', { url: `${at}/p`, runs: 1 });
+			await profilePage(`${at}/p`, { runs: 1, key: '' }).catch(() => null);
 			expect(asked.filter((p) => p !== '/__profiler')).toEqual([
 				'/__profiler/page',
 				'/__profiler/reset',

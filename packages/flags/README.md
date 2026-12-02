@@ -31,4 +31,13 @@ hero(c); // 'control' | 'bold', sticky per visitor
 
 A native `flag()` works without the plugin. The plugin primes a `decide({ source })` (OpenFeature, OFREP, or your own function) one time per request, and drains the `exposure` sink at the end of each request. OpenFeature lives at `@ogygia/flags/openfeature`.
 
+`@ogygia/flags/inventory` lists every flag of an app from a Node script, for cleanup and CI. `flagInventory(root)` gives each flag's call sites, and the flags the last build had that the source no longer has (`stale`):
+
+```ts
+import { flagInventory } from '@ogygia/flags/inventory';
+
+const { names, stale } = await flagInventory('.');
+if (stale.length) console.warn(`gone since the last build: ${stale.join(', ')}`);
+```
+
 Docs: [@ogygia/flags](https://ogygiajs.dev/docs/flags/overview), with the full [Flags & experiments](https://ogygiajs.dev/docs/flags/guide) guide.

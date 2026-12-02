@@ -1,0 +1,25 @@
+# SSR profile — GET /chain · 3 run(s)
+
+**profiled** · render p50 ~110.00ms (runs: 120, 100, 110)
+
+## Do this, in order (each: where to edit, and what it is worth)
+1. **Leak** — `src/lib/c.ts:1` · keeps 10.0 MB alive per render. Bound it.
+2. **Waits in a row** — `routes/+page.server.ts:12` · ~50ms per render. Promise.all.
+3. **Move `await parent()` down** — The page awaited its layout's data it never needed the layout for (35.5 ms later).
+
+## Slow patterns (fix these first)
+Fixing all of these takes ~50ms off the 110ms render (45%).
+1. **Waits in a row** — saves ~50ms of waiting per render
+   
+   - src/lib/svc.ts:3: ``
+      ← called from routes/+page.server.ts:12: ``
+   Fix: Promise.all.
+2. **Leak**
+   
+   - src/lib/c.ts:1: ``
+   Fix: Bound it.
+
+## Findings
+- ℹ️ The page awaited its layout's data it never needed the layout for (35.5 ms later).
+
+## Network: n/a  ·  Memory: n/a

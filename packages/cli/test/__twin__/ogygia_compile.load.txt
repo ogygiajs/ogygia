@@ -1,0 +1,25 @@
+# ogygia transform — App.svelte
+
+## Island map (1)
+- ./Cart.svelte (as Cart) — island (interactive, wakes on load), kept across nav as "cart" · id afe3545a
+
+## Structured
+```json
+{
+  "csr": false,
+  "islands": [
+    {
+      "component": "./Cart.svelte",
+      "kind": "hydrate",
+      "wake": "load",
+      "keep": "cart",
+      "id": "afe3545a7910"
+    }
+  ]
+}
+```
+
+## Rewritten host module
+```js
+<script>import Cart from "ogygia:region/binding/afe3545a7910.js";</script><Cart />
+```

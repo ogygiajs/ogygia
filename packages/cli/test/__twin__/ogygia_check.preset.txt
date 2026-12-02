@@ -1,0 +1,4 @@
+❌ FAILS ogygia rules
+
+[ogygia] src/routes/App.svelte: import { P } — unknown preset 'nope'. Available: (none).
+https://ogygiajs.dev/e/region_import_invalid?host=src%2Froutes%2FApp.svelte&names=P&problem=unknown+preset+%27nope%27.+Available%3A+%28none%29.

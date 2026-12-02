@@ -1,0 +1,13 @@
+1 marked region(s)
+
+```json
+[
+  {
+    "component": "./Price.svelte",
+    "local": "Price",
+    "kind": "lake",
+    "render": "live",
+    "id": "b079f2eb8577"
+  }
+]
+```
