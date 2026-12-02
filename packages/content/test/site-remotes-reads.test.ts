@@ -1,0 +1,88 @@
+// A site's remotes and search read as the site does: under the site's base, and (per request, in
+// query mode) in the read context the site derives from the request (#2282).
+import { afterEach, describe, expect, it } from 'vitest';
+import * as v from 'valibot';
+import { content } from '../src/index.ts';
+import type { Heading, Source, SourceEntry } from '../src/index.ts';
+import { site } from '../src/site/site.ts';
+import { remotes } from '../src/site/server.ts';
+import type { NavLeaf, NavTree } from '../src/site/types.ts';
+import { __set_request_event } from '../../core/test/_stubs/app-server.ts';
+
+type Meta = { headings: Heading[] };
+
+function fromArray(entries: SourceEntry<Meta>[]): Source<Meta> {
+	const map = new Map(entries.map((e) => [e.id, e]));
+	return { get: async (id) => map.get(id) ?? null, refs: async () => entries.slice() };
+}
+
+const page = (id: string, n: number, data: Record<string, unknown>) =>
+	({
+		id,
+		filePath: `content/docs/0${n}-${id}/+doc.svx`,
+		order: [n],
+		data,
+		meta: { headings: [] },
+		source: async () => `# ${String(data.title)}\n\nThe ${id} page.`
+	}) as unknown as SourceEntry<Meta>;
+
+const docs = () =>
+	content({
+		loader: fromArray([
+			page('install', 0, { title: 'Install' }),
+			page('secret', 1, { title: 'Secret', draft: true })
+		]),
+		schema: v.object({ title: v.string(), draft: v.optional(v.boolean(), false) }),
+		filter: (e, ctx) => !e.data.draft || ctx.preview === true
+	});
+
+const mounted = () =>
+	site({
+		outline: docs(),
+		base: '/docs',
+		context: (event) => (event.url.searchParams.has('preview') ? { preview: true } : {})
+	});
+
+const hrefs = (tree: NavTree) =>
+	tree.filter((n): n is NavLeaf => n.kind === 'leaf').map((l) => l.href);
+
+afterEach(() => {
+	__set_request_event(null);
+});
+
+describe("a site's remotes read under the site's base", () => {
+	it('nav, meta and page hrefs carry the base given to site()', async () => {
+		const r = remotes(mounted());
+		expect(hrefs(await r.nav())).toEqual(['/docs/install']);
+		expect(hrefs((await r.meta()).nav)).toEqual(['/docs/install']);
+		expect((await r.page('install'))?.href).toBe('/docs/install');
+	});
+
+	it('search hits carry the base given to site(), from the remote and from site.search', async () => {
+		const s = mounted();
+		expect((await s.search('install')).map((h) => h.href)).toEqual(['/docs/install']);
+		expect((await remotes(s).search('install')).map((h) => h.href)).toEqual(['/docs/install']);
+	});
+
+	it('a base given to remotes() still wins', async () => {
+		expect(hrefs(await remotes(mounted(), { base: '/guide' }).nav())).toEqual(['/guide/install']);
+	});
+});
+
+describe("a site's query remotes read in the request's context", () => {
+	it('a query-mode page remote returns a draft when the site derives a preview context', async () => {
+		const r = remotes(mounted(), { modes: { page: 'query', nav: 'query' } });
+		__set_request_event({ url: new URL('https://x.dev/docs/secret?preview') });
+		expect((await r.page('secret'))?.entry.data.title).toBe('Secret');
+		expect(hrefs(await r.nav())).toEqual(['/docs/install', '/docs/secret']);
+		__set_request_event({ url: new URL('https://x.dev/docs/secret') });
+		expect(await r.page('secret')).toBeNull();
+	});
+
+	it('a prerendered remote reads the public projection, whatever the request', async () => {
+		const r = remotes(mounted());
+		__set_request_event({ url: new URL('https://x.dev/docs/secret?preview') });
+		expect(await r.page('secret')).toBeNull();
+		expect(hrefs(await r.nav())).toEqual(['/docs/install']);
+	});
+});
