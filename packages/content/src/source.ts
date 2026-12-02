@@ -69,6 +69,12 @@ export type Source<Meta = Record<string, never>> = {
 	live?: () => SourceChanges;
 	/** Optional directory/section decoration, keyed by clean group path. */
 	groups?: () => Promise<Map<string, GroupMeta>>;
+	/**
+	 * `true` when the source reads its content at request time (a CMS or a database read on each
+	 * call) rather than from files fixed at build. `withRemotes(collection).list()` then defaults to
+	 * `mode: 'query'` instead of `'prerender'`, as it does for a `live` source. Default `false`.
+	 */
+	dynamic?: boolean;
 };
 
 /** One raw record before parsing: a compiled `.svx` module, a JSON blob, an API result. */

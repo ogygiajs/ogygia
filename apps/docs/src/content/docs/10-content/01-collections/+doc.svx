@@ -271,6 +271,8 @@ export const snippets = content({
 
 The second argument is a **format**, `(rawValue, id) => { data, meta?, body? }`, and that is the whole contract a source builder wraps.
 
+A source that reads its content at request time (a CMS or a database read on each call) sets `dynamic: true`. Then `withRemotes(collection).list()` defaults to `mode: 'query'`, so its remote reads per request instead of being baked at build, as it does for a `live` source.
+
 ## Live (push / SSE)
 
 Add `live()`, a change **signal**: yield whenever your feed changes, and the collection reads the source again. Pair it with `live.list` / `live.get`, which emit fresh mapped snapshots on each change:
