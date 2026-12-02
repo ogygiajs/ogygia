@@ -232,7 +232,7 @@ describe('usedBy', () => {
 		expect(shadow_of(a, 'x-card')).toBe('x-card.shadow');
 	});
 
-	for (const used of [1, '', ' ', 'x y', 'x-a.b', '.', '.a.b', '.a b', ['x-a', 2], {}, null])
+	for (const used of [1, '', ' ', 'x y', '-x', '.', '.a.b', '.a b', ['x-a', 2], {}, null])
 		it(`a usedBy that is not tag names, classes or '*' fails the element: ${JSON.stringify(used)}`, async () => {
 			const { pass, failed } = response([
 				card('x-card', '<i>own</i>', [{ ...sheet('k'), usedBy: used } as RewriteSheet])
@@ -272,5 +272,145 @@ describe('usedBy', () => {
 		expect(r.failed).toEqual([]);
 		expect(r.restored).toBe(1);
 		expect(shadow_of(r.html, 'x-card')).toBe('x-card.shadow btn');
+	});
+});
+
+describe('sheet order', () => {
+	const page_sheet = (key: string): RewriteSheet => ({ key, css: `.${key}{}`, scope: 'page' });
+	const with_sheets = (tag: string, sheets: readonly RewriteSheet[]): ElementRewrite => ({
+		match: [tag],
+		render: (els) => els.map((el) => ({ html: el.html, sheets }))
+	});
+	const tag_at = (html: string, key: string) => html.indexOf(`data-og-head="${key}"`);
+	const head_part = '<!doctype html><html><head><title>t</title></head><body>';
+
+	describe('page sheets go out in rewrite order, though the page has the later rewrite’s element first', () => {
+		const defs = () => [
+			with_sheets('x-a', [page_sheet('A')]),
+			with_sheets('x-b', [page_sheet('B')])
+		];
+		const inner = '<x-b>b</x-b><x-a>a</x-a>';
+
+		it('a region answer', async () => {
+			const out = await response(defs()).pass.region(inner);
+			expect(tag_at(out, 'A')).toBeGreaterThan(-1);
+			expect(tag_at(out, 'A')).toBeLessThan(tag_at(out, 'B'));
+		});
+
+		it('a document chunk while the head is open: into the head, A then B', async () => {
+			const out = await response(defs()).chunk(doc(island(inner)));
+			expect(out.head).toBe(
+				'<style data-og-head="A">.A{}</style><style data-og-head="B">.B{}</style>'
+			);
+			expect(out.html).not.toContain('data-og-head');
+		});
+
+		it('a document chunk after the head closed: all before the chunk’s first changed element, A then B', async () => {
+			const { chunk } = response(defs());
+			await chunk(head_part, { done: false });
+			const out = await chunk(`${island(inner)}</body></html>`);
+			expect(out.head).toBe('');
+			expect(tag_at(out.html, 'A')).toBeGreaterThan(-1);
+			expect(tag_at(out.html, 'A')).toBeLessThan(tag_at(out.html, 'B'));
+			expect(tag_at(out.html, 'B')).toBeLessThan(out.html.indexOf('<x-b'));
+		});
+	});
+
+	it('a winning sheet is written before an earlier element that names its key, once the head has closed', async () => {
+		const later = card('x-card', '<x-button>b</x-button>', [], 'own');
+		const defs: ElementRewrite[] = [
+			{
+				match: ['x-card'],
+				render: async (els, ctx) => {
+					const out = await later.render(els, ctx);
+					return out.map((r) => ({ html: (r as { html: string }).html }));
+				}
+			},
+			with_sheets('x-late', [{ key: 'btn', css: '.btn{}', scope: 'page', usedBy: 'x-button' }])
+		];
+		const { chunk } = response(defs);
+		await chunk(head_part, { done: false });
+		const out = await chunk(`${island('<x-card>c</x-card><x-late>l</x-late>')}</body></html>`);
+		expect(shadow_of(out.html, 'x-card')).toBe('own btn');
+		expect(tag_at(out.html, 'btn')).toBeGreaterThan(-1);
+		expect(tag_at(out.html, 'btn')).toBeLessThan(out.html.indexOf('<x-card'));
+	});
+
+	describe('one rewrite over several elements: page order', () => {
+		const by_text = (sheets: (text: string) => RewriteSheet[]) => {
+			const own = card('x-card', '<x-a>a</x-a>', [], 'own');
+			return {
+				match: ['x-card'],
+				render: async (els, ctx) => {
+					const out = await own.render(els, ctx);
+					return out.map((r, i) => ({
+						html: (r as { html: string }).html,
+						sheets: sheets(els[i].html)
+					}));
+				}
+			} satisfies ElementRewrite;
+		};
+		const shadow = (key: string, css: string, usedBy: string): RewriteSheet => ({
+			key,
+			css,
+			scope: 'shadow',
+			usedBy
+		});
+		const same_key = by_text((t) =>
+			t.includes('first') ? [shadow('k', '.FIRST{}', 'x-a')] : [shadow('k', '.SECOND{}', 'x-zzz')]
+		);
+		const two_keys = by_text((t) =>
+			t.includes('first') ? [shadow('one', '.one{}', 'x-a')] : [shadow('two', '.two{}', 'x-a')]
+		);
+		const inner = '<x-card>first</x-card><x-card>second</x-card>';
+		const outs = async (rw: ElementRewrite) => {
+			const answer = await response([rw]).pass.region(inner);
+			const page = await response([rw]).chunk(doc(island(inner)));
+			return { answer, page: `${page.head}${page.html}${page.body}` };
+		};
+		const shadows = (html: string) =>
+			[...html.matchAll(/<x-card [^>]*og-shadow="([^"]*)"/g)].map((m) => m[1]);
+
+		for (const where of ['answer', 'page'] as const) {
+			const named = where === 'answer' ? 'a region answer' : 'a document chunk';
+
+			it(`two elements declaring one key: the earlier element’s sheet wins and its usedBy counts (${named})`, async () => {
+				const out = (await outs(same_key))[where];
+				expect(shadows(out)).toEqual(['own k', 'own k']);
+				expect(out).toContain('.FIRST{}');
+				expect(out).not.toContain('.SECOND{}');
+			});
+
+			it(`keys from several elements follow page order (${named})`, async () => {
+				const out = (await outs(two_keys))[where];
+				expect(shadows(out)).toEqual(['own one two', 'own one two']);
+				expect(tag_at(out, 'one')).toBeGreaterThan(-1);
+				expect(tag_at(out, 'one')).toBeLessThan(tag_at(out, 'two'));
+			});
+		}
+	});
+});
+
+describe('sheet keys', () => {
+	for (const key of ['a b', 'a\tb', ' a', 'a\n'])
+		it(`a sheet key with whitespace fails the element, since og-shadow splits keys on it: ${JSON.stringify(key)}`, async () => {
+			const { pass, failed } = response([
+				card('x-card', '<i>own</i>', [{ key, css: '.a{}', scope: 'shadow' }])
+			]);
+			const out = await pass.region('<x-card>hi</x-card>');
+			expect(failed.map((f) => [f.code, f.error])).toEqual([
+				[
+					'rewrite_element_failed',
+					"a sheet's key has no whitespace: og-shadow lists keys split by spaces"
+				]
+			]);
+			expect(out).not.toContain('og-shadow');
+		});
+
+	it('a usedBy tag name may hold a dot, like the custom element x-a.b', async () => {
+		const out = await response([
+			card('x-card', '<x-a.b>b</x-a.b>', [sheet('dot', 'x-a.b')])
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(out, 'x-card')).toBe('x-card.shadow dot');
 	});
 });
