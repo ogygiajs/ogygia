@@ -32,6 +32,9 @@ import {
 const JSON_INDENT_RE = /\n(\t| +)/;
 const TRAILING_LFS_RE = /\n*$/;
 const BACKSLASH_G = /\\/g;
+const SINGLE_QUOTE_G = /'/g;
+const PLACEHOLDER_ORIGIN = 'https://example.com';
+const SITE_INIT_DOCS = 'https://ogygiajs.dev/docs/cli/commands#site-init';
 // (the unscoped spelling is a layout an older CLI wrote — still ours)
 const VITE_CONFIGS: readonly string[] = ['vite.config.ts', 'vite.config.js'];
 const LOCKFILE_PM: readonly (readonly [string, string])[] = [
@@ -236,6 +239,37 @@ const svFileApi = {
 	}
 };
 
+function single_quoted(s: string): string {
+	return `'${JSON.stringify(s).slice(1, -1).replace(SINGLE_QUOTE_G, "\\'")}'`;
+}
+
+function prerender_origin(): string | null {
+	const prerender = svelteConfig
+		.read(cwd)
+		?.kit.properties.find(
+			(p): p is AstTypes.Property =>
+				p.type === 'Property' &&
+				p.key.type === 'Identifier' &&
+				p.key.name === 'prerender' &&
+				p.value.type === 'ObjectExpression'
+		)?.value as AstTypes.ObjectExpression | undefined;
+	const origin = prerender?.properties.find(
+		(p): p is AstTypes.Property =>
+			p.type === 'Property' && p.key.type === 'Identifier' && p.key.name === 'origin'
+	)?.value;
+	return origin?.type === 'Literal' && typeof origin.value === 'string' ? origin.value : null;
+}
+
+function spreads_call(arr: AstTypes.ArrayExpression, name: string): boolean {
+	return arr.elements.some(
+		(e) =>
+			e?.type === 'SpreadElement' &&
+			e.argument.type === 'CallExpression' &&
+			e.argument.callee.type === 'Identifier' &&
+			e.argument.callee.name === name
+	);
+}
+
 /**
  * Wire `.svx` support + (optionally) the async compiler into wherever the svelte/kit config lives —
  * a `svelte.config.{js,ts}` OR the `sveltekit({ … })` call in `vite.config`. `svelteConfig.edit`
@@ -252,7 +286,7 @@ function wireSvelteConfig(siteLayer: boolean): void {
 		// extensions — create `extensions()` if absent; if an array is already there, spread ours in.
 		const extFallback = js.common.parseExpression('extensions()');
 		const ext = property('extensions', { fallback: extFallback });
-		if (ext !== extFallback && ext.type === 'ArrayExpression') {
+		if (ext !== extFallback && ext.type === 'ArrayExpression' && !spreads_call(ext, 'extensions')) {
 			ext.elements.push(js.common.createSpread(js.common.parseExpression('extensions()')));
 		}
 
@@ -262,7 +296,7 @@ function wireSvelteConfig(siteLayer: boolean): void {
 		if (pp !== ppFallback) {
 			const spread = js.common.createSpread(js.common.parseExpression('preprocess()'));
 			if (pp.type === 'ArrayExpression') {
-				pp.elements.push(spread);
+				if (!spreads_call(pp, 'preprocess')) pp.elements.push(spread);
 			} else {
 				// `[ <existing>, ...preprocess() ]` — parse a well-formed array, drop in the existing.
 				const arr = js.common.parseExpression('[0, ...preprocess()]') as AstTypes.ArrayExpression;
@@ -546,13 +580,28 @@ Scaffolds a docs site (site + content + routes + a Shell layout).
 	const sub = routeDir.slice('src/routes'.length); // '' | '/docs'
 	const urlBase = sub; // mount prefix in URLs ('' = root)
 	const rd = (rel: string) => path.posix.join(routeDir, rel);
-	const siteBase = urlBase ? `, base: ${JSON.stringify(urlBase)}` : '';
+	const siteBase = urlBase ? `\n\tbase: ${single_quoted(urlBase)},` : '';
+	const configOrigin = prerender_origin();
+	const origin = configOrigin ?? PLACEHOLDER_ORIGIN;
+	const originLine =
+		configOrigin === null
+			? `\t\t// Your site's public address: the sitemap and llms.txt link to it. Change it before you deploy.\n\t\torigin: ${single_quoted(origin)}`
+			: `\t\torigin: ${single_quoted(origin)}`;
 
 	stdout.write(`\n${strong('ogygia site')} — scaffolding your docs site…\n`);
 
 	// Wire the ogygia runtime (plugin + markdown + hooks). Idempotent; the site layer needs .svx, the async
 	// compiler (its components use top-level await), and the server handle.
 	wireOgygia(pf, true, true);
+
+	const olderSite = ['src/lib/docs.ts', rd('[...slug]/+page.ts')].filter((f) => fileExists(cwd, f));
+	if (olderSite.length > 0) {
+		stdout.write(`  ${dim('•')} ${olderSite.join(', ')} ${dim('(an older site, kept)')}
+${accent('!')} Wrote no site files beside it. To move it, put the collection in ${strong('src/lib/docs.server.ts')} and its remote functions in ${strong('src/lib/docs.remote.ts')}: ${accent(SITE_INIT_DOCS)}
+`);
+		if (!noInstallP) installDeps();
+		return;
+	}
 
 	// The site — nav, doc resolver, search, sitemap/llms/raw, prev/next. Never clobbered without --force.
 	place(
@@ -569,7 +618,12 @@ const guides = content({
 // \`site()\` mints the site the server routes and the remote functions read.
 export const docs = site({
 	outline: outline([{ label: 'Docs', items: guides }]),
-	prevNext: 'graph'${siteBase}
+	prevNext: 'graph',${siteBase}
+	data: {
+		title: 'Docs',
+		description: 'Your docs, built with ogygia.',
+${originLine}
+	}
 });
 `,
 		force
@@ -580,7 +634,7 @@ export const docs = site({
 import { docs } from './docs.server';
 
 // The remote functions pages and the layout read the site through. Only these cross to the page.
-export const { nav, meta, page, search } = remotes(docs);
+export const { nav, meta, page } = remotes(docs);
 `,
 		force
 	);
@@ -704,7 +758,6 @@ export const prerender = true;
 	//  · a DIFFERENT layout you wrote  → never clobber without opt-in: `--force`, or a "yes" at the
 	//    interactive prompt. `-y` (accept safe defaults) does NOT clobber — it aborts with guidance.
 	const layoutBody = `<script lang="ts">
-	import { page } from '$app/state';
 	import DocsShell from '@ogygia/content/docs-shell';
 	// Styling is opt-in — import the stock look here, or delete these two lines and bring your own
 	// CSS against the \`.og-*\` hooks.
@@ -713,7 +766,7 @@ export const prerender = true;
 	import { meta } from '$lib/docs.remote';
 
 	let { children } = $props();
-	const shell = await meta(page.params.slug ?? '');
+	const shell = await meta();
 </script>
 
 <DocsShell meta={shell} base=${JSON.stringify(urlBase)} title="Docs">
@@ -838,13 +891,19 @@ export const load: PageServerLoad = async ({ url }) => {
 
 	if (!noInstallP) installDeps();
 
+	const placeholderLeft = loadFile(cwd, 'src/lib/docs.server.ts').includes(
+		single_quoted(PLACEHOLDER_ORIGIN)
+	);
+	const originStep = placeholderLeft
+		? `  • Change the placeholder origin (${PLACEHOLDER_ORIGIN}) in ${dim('src/lib/docs.server.ts')} to your site's address: the sitemap and llms.txt link to it.\n`
+		: '';
 	stdout.write(`
 ${ok('✔')} your docs site is scaffolded.
 
 Next:
   • Start it: ${accent('npm run dev')} ${dim(`(then open ${urlBase || '/'})`)}
   • Write pages in ${dim('src/content/docs')} — the file path is the URL.
-  • Tune the site (nav, versions, i18n) in ${dim('src/lib/docs.server.ts')}.
+${originStep}  • Tune the site (nav, versions, i18n) in ${dim('src/lib/docs.server.ts')}.
   Docs: ${accent('https://ogygiajs.dev')}
 `);
 }

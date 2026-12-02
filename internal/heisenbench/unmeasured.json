@@ -217,6 +217,34 @@
 			"reason": "the CLI's one-shot vite config probe: a file check per name, run once per command"
 		},
 		{
+			"id": "packages/cli/src/cli.ts > prerender_origin",
+			"reason": "the CLI's one-shot config read for kit.prerender.origin, run once per `site init` in its own process; proven in packages/cli/test/site-cli.test.ts › takes the origin from kit.prerender.origin when the config sets one"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > prerender_origin > find:0~350025",
+			"reason": "the CLI's one-shot config read: finds `origin` among the few keys of kit.prerender, once per `site init`; proven in packages/cli/test/site-cli.test.ts › takes the origin from kit.prerender.origin when the config sets one"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > prerender_origin > find:0~d73d4b",
+			"reason": "the CLI's one-shot config read: finds `prerender` among the few kit keys, once per `site init`; proven in packages/cli/test/site-cli.test.ts › takes the origin from kit.prerender.origin when the config sets one"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > single_quoted",
+			"reason": "the CLI writing a scaffold: quotes two short strings (base, origin) once per `site init`; proven in packages/cli/test/site-cli.test.ts › mounts under a nested layout dir with the right base"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > site_init > filter:0~f76163",
+			"reason": "the CLI's one-shot probe for an older site: two file checks, once per `site init`; proven in packages/cli/test/site-cli.test.ts › over a site scaffolded before docs.server.ts, writes no second site and says how to move"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > spreads_call",
+			"reason": "the CLI's one-shot config edit: looks for a spread call in a short preprocess or extensions array, once per `site init`; proven in packages/cli/test/site-cli.test.ts › a second run wires the markdown preprocessor and extensions once, in either config shape"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > spreads_call > some:0~838660",
+			"reason": "the CLI's one-shot config edit: one check per element of a short preprocess or extensions array, once per `site init`; proven in packages/cli/test/site-cli.test.ts › a second run wires the markdown preprocessor and extensions once, in either config shape"
+		},
+		{
 			"id": "packages/core/src/server/html-scan.ts > kit_boot_script > is_kit_boot_script:1~dc8962",
 			"reason": "one attribute lookup on a tag the walk already read, constant work; kit-gate.test.ts runs it"
 		},

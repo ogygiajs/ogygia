@@ -170,7 +170,7 @@ describe('site init — svelte.config project', () => {
 		const dir = svelteConfigProject();
 		expect(run(dir, ['init', '-y', '--no-install']).status).toBe(0);
 		expect(read(dir, 'src/lib/docs.remote.ts')).toMatch(
-			/import \{ docs \} from '\.\/docs\.server';[\s\S]*export const \{ nav, meta, page, search \} = remotes\(docs\);/
+			/import \{ docs \} from '\.\/docs\.server';[\s\S]*export const \{ nav, meta, page \} = remotes\(docs\);/
 		);
 		for (const f of [
 			'src/routes/+layout.svelte',
@@ -270,7 +270,7 @@ describe('site init — --layout', () => {
 		expect(has(dir, 'src/routes/docs/search.json/+server.ts')).toBe(true);
 		expect(read(dir, 'src/routes/docs/+layout.svelte')).toContain('base="/docs"');
 		expect(read(dir, 'src/lib/docs.server.ts')).toMatch(
-			/site\(\{[\s\S]*prevNext: 'graph',\s*base: "\/docs"\s*\}\)/
+			/site\(\{[\s\S]*prevNext: 'graph',\n\tbase: '\/docs',\n\tdata: \{/
 		);
 		expect(read(dir, 'src/routes/docs/sitemap.xml/+server.ts')).toContain('docs.emit.sitemap();');
 		expect(read(dir, 'src/routes/docs/search.json/+server.ts')).toContain('docs.emit.search();');
@@ -383,10 +383,11 @@ describe('site init — re-runs', () => {
 			import { docs } from '$lib/docs';
 			export const load = docs.load;
 		`}\n`;
-		for (const files of [
+		const older: Record<string, string>[] = [
 			{ 'src/lib/docs.ts': old_site, 'src/routes/[...slug]/+page.ts': old_load },
 			{ 'src/routes/[...slug]/+page.ts': old_load }
-		]) {
+		];
+		for (const files of older) {
 			const dir = svelteConfigProject(files);
 			const { status, out } = run(dir, ['init', '-y', '--no-install']);
 			expect(status).toBe(0);
