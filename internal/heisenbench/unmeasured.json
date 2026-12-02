@@ -6385,6 +6385,10 @@
 			"reason": "browser only: keeps the dock's shadow root, constant work"
 		},
 		{
+			"id": "packages/devtools/src/profiler/net.ts > upstream_name",
+			"reason": "profiler only: runs on a request that exposes Server-Timing or asks for a trace, one URL parse per named upstream (at most eight); proven in packages/devtools/test/profiler.test.ts (#2307)"
+		},
+		{
 			"id": "packages/devtools/src/profiler/net.ts > AnswerKeep > diff",
 			"reason": "profiler only: reads the kept answers (hidden state), linear in the two bodies it compares"
 		},
