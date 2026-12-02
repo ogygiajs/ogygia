@@ -33,6 +33,28 @@ function close_restore(): void {
 
 const is_checkable = (f: HTMLInputElement) => f.type === 'checkbox' || f.type === 'radio';
 
+const SECRET_TYPES: ReadonlySet<string> = new Set(['password', 'hidden']);
+const SECRET_AUTOFILL: ReadonlySet<string> = new Set([
+	'off',
+	'current-password',
+	'new-password',
+	'one-time-code'
+]);
+
+/**
+ * Whether form continuity may save a field's value or put one back into it: never a field marked
+ * `data-ogygia-no-keep` (or inside one), a password or hidden input, or a field whose autofill names
+ * a credential, a one-time code or card details, or is `off` (its own, else its form's).
+ */
+function keepable(f: HTMLInputElement): boolean {
+	if (f.closest(`[${OGYGIA_NO_KEEP}]`) || SECRET_TYPES.has(f.type)) return false;
+	const own = f.getAttribute('autocomplete')?.trim();
+	const autofill = own || f.form?.getAttribute('autocomplete') || '';
+	for (const token of autofill.toLowerCase().split(/\s+/))
+		if (SECRET_AUTOFILL.has(token) || token.startsWith('cc-')) return false;
+	return true;
+}
+
 function url_of(value: string | null): URL | null {
 	if (!value) return null;
 	try {
@@ -68,7 +90,7 @@ export function snapshot_forms(root: ParentNode, pathKey: string): void {
 	for (const [region, name] of region_names(root.querySelectorAll('ogygia-region'))) {
 		for (const el of region.querySelectorAll(VALUE_SELECTOR)) {
 			const f = el as HTMLInputElement;
-			if (f.closest(`[${OGYGIA_NO_KEEP}]`)) continue;
+			if (!keepable(f)) continue;
 			const changed = is_checkable(f) ? f.checked !== f.defaultChecked : f.value !== f.defaultValue;
 			if (!changed) continue;
 			const addr = element_address(region, el);
@@ -94,6 +116,7 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 		const el = resolve_address(region, r.addr);
 		if (!el || el.tagName !== r.tag) continue;
 		const f = el as HTMLInputElement;
+		if (!keepable(f)) continue;
 		let changed = false;
 		if (r.checked !== undefined) {
 			if (f.checked !== r.checked) {
