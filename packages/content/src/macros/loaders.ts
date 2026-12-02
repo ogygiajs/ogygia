@@ -395,10 +395,8 @@ export function stamp_folder_roots(src: string, id: string): string | null {
 		if (callee.type !== 'Identifier' || !locals.has(callee.name as string)) return;
 		const [glob, opts] = (n.arguments as Node[] | undefined) ?? [];
 		if (!glob || !is_import_meta_glob(glob)) return;
-		const first = first_glob_literal(glob);
-		if (first === null) return;
-		const root = static_base(first);
-		if (root === '/' || GLOB_MAGIC.test(first.split('/')[0]!)) return;
+		const root = shared_root(glob_literals(glob));
+		if (root === null) return;
 		const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify({ root })} }`;
 		if (!opts) {
 			edits.push({ at: glob.end, end: glob.end, text: `, Object.assign(${mark})` });
@@ -425,14 +423,23 @@ function is_import_meta_glob(n: Node): boolean {
 	);
 }
 
-function first_glob_literal(call: Node): string | null {
+function glob_literals(call: Node): string[] | null {
 	const arg = ((call.arguments as Node[] | undefined) ?? [])[0] as
 		| (Node & { value?: unknown; elements?: Array<Node & { value?: unknown }> })
 		| undefined;
 	if (!arg) return null;
-	if (typeof arg.value === 'string') return arg.value;
-	const el = arg.elements?.[0];
-	return el && typeof el.value === 'string' ? el.value : null;
+	if (typeof arg.value === 'string') return [arg.value];
+	const all = (arg.elements ?? []).map((el) => el.value);
+	return all.length && all.every((v) => typeof v === 'string') ? (all as string[]) : null;
+}
+
+function shared_root(patterns: string[] | null): string | null {
+	const positive = (patterns ?? []).filter((p) => !p.startsWith('!'));
+	if (!positive.length || !positive.every((p) => p.startsWith('.') || p.startsWith('/')))
+		return null;
+	const roots = new Set(positive.map(static_base));
+	const [root] = roots;
+	return roots.size === 1 && root !== '/' ? root! : null;
 }
 
 function folder_opts(glob: FolderGlob, clean: string | null | undefined): string {

@@ -156,7 +156,7 @@ describe('git loaders on one repo', () => {
 			}
 			return '';
 		})();
-		expect(err).toMatch(/Command failed: git fetch/);
+		expect(err).toMatch(/Command failed: git (fetch|ls-remote)/);
 		expect(err).not.toMatch(/content_git_short_sha/);
 	});
 
@@ -191,9 +191,9 @@ describe('git loaders on one repo', () => {
 		expect(fs.existsSync(dir)).toBe(false);
 	});
 
-	it('a ref the repository does not have fails the build with git’s own error', () => {
+	it('a ref the repository does not have is named as no branch or tag of it', () => {
 		expect(() => materialize(parse_git_spec('a/b@no-such-branch:api'), { root, base_url })).toThrow(
-			/Command failed: git fetch/
+			/content_git_ref_not_found/
 		);
 	});
 

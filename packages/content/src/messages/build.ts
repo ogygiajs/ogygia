@@ -236,6 +236,16 @@ export const CONTENT_BUILD_ERRORS = {
 			is removed.
 		`
 	},
+	content_git_ref_not_found: {
+		text: (a: { repo: string; ref: string }): string =>
+			`git(${a.repo}): '${a.ref}' is not a branch or tag of ${a.repo}`,
+		details: (): string => prose`
+			\`import.meta.og.loader.git()\` reads a repository's own branches and tags (or a full
+			commit sha one of them reaches). A name the repository holds as neither, such as a pull
+			request's \`pull/1/head\`, is refused, so a build reads only what the repository took.
+			Name a branch or tag, or pin a merged commit by its full sha.
+		`
+	},
 	content_git_short_sha: {
 		text: (a: { repo: string; ref: string }): string =>
 			`git(${a.repo}): '${a.ref}' could not be fetched; pin a commit with its full 40-character sha`,

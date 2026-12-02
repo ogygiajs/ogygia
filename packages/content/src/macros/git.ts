@@ -37,7 +37,9 @@ export function parse_git_spec(spec: string): GitSpec {
 		sub.startsWith('-') ||
 		GLOB_CHARS_RE.test(sub) ||
 		sub.split('/').some((seg) => seg === '..' || seg === '.') ||
-		(ref.startsWith('refs/') && !OWN_REFS_RE.test(ref))
+		(ref.startsWith('refs/') && !OWN_REFS_RE.test(ref)) ||
+		ref.startsWith('+') ||
+		ref.startsWith('^')
 	)
 		throw new OgygiaError('content_git_spec_invalid', { spec });
 	return { owner: m[1]!, repo: m[2]!, ref, sub };
@@ -47,7 +49,6 @@ const SHORT_SHA_RE = /^[0-9a-f]{7,39}$/i;
 const FULL_SHA_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
 const OWN_REFS_RE = /^refs\/(?:heads|tags)\//;
 const GLOB_CHARS_RE = /[*?[\]{}!()\\]/;
-const NO_REMOTE_REF_RE = /couldn't find remote ref/i;
 
 /** A slug part: plain letters, digits, `.` and `-` stay, every other character is `_<hex>_`, so a
  *  part never holds the `~` that joins them and two different parts never spell one slug. */
@@ -145,25 +146,40 @@ export function materialize(
 			sha: spec.ref
 		});
 	}
-	try {
-		git(
-			['fetch', '--depth', '1', '--filter=blob:none', '--end-of-options', 'origin', spec.ref],
-			dir
-		);
-	} catch (error) {
-		const said = `${String((error as { stderr?: unknown }).stderr ?? '')}${(error as Error).message}`;
-		if (SHORT_SHA_RE.test(spec.ref) && NO_REMOTE_REF_RE.test(said))
-			throw new OgygiaError('content_git_short_sha', {
-				repo: `${spec.owner}/${spec.repo}`,
-				ref: spec.ref
-			});
-		throw error;
-	}
+	git(
+		[
+			'fetch',
+			'--depth',
+			'1',
+			'--filter=blob:none',
+			'--end-of-options',
+			'origin',
+			fetch_ref(dir, spec)
+		],
+		dir
+	);
 	if (spec.sub) git(['sparse-checkout', 'set', '--end-of-options', spec.sub], dir);
 	git(['checkout', '-q', '--detach', 'FETCH_HEAD'], dir);
 	const sha = git(['rev-parse', 'HEAD'], dir);
 	write_sha(slug, sha);
 	return { dir, sha };
+}
+
+/** The full name git() fetches: `HEAD`, a full sha, a `refs/heads/…` or `refs/tags/…` ref, or a bare
+ *  name the remote holds as a branch (else a tag). Anything else (a pull request's ref) is refused. */
+function fetch_ref(dir: string, spec: GitSpec): string {
+	const ref = spec.ref;
+	if (ref === 'HEAD' || FULL_SHA_RE.test(ref) || OWN_REFS_RE.test(ref)) return ref;
+	const heads = `refs/heads/${ref}`;
+	const tags = `refs/tags/${ref}`;
+	const listed = git(['ls-remote', '--end-of-options', 'origin', heads, tags], dir)
+		.split('\n')
+		.map((line) => line.split('\t')[1]);
+	if (listed.includes(heads)) return heads;
+	if (listed.includes(tags)) return tags;
+	const repo = `${spec.owner}/${spec.repo}`;
+	if (SHORT_SHA_RE.test(ref)) throw new OgygiaError('content_git_short_sha', { repo, ref });
+	throw new OgygiaError('content_git_ref_not_found', { repo, ref });
 }
 
 // @why a forge serves any commit of a repository's fork network by sha (a pull request's, a fork's), so a pinned sha must be one the repository's own branches or tags reach (test: test/git-checkout.test.ts › a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed)
@@ -174,6 +190,7 @@ function on_a_branch_or_tag(dir: string, sha: string): boolean {
 			'-q',
 			'--filter=tree:0',
 			'--no-tags',
+			'--prune',
 			'--end-of-options',
 			'origin',
 			'+refs/heads/*:refs/og-check/heads/*',

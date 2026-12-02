@@ -67,9 +67,12 @@ export type CodeOptions = {
 	 *  package-manager tabs, …). App-authored values; core ships the contract, not the features. */
 	variants?: VariantGenerator[];
 	/**
-	 * Folded into the cache address. The cache already follows each plugin's and transformer's code
-	 * and options, the app's lockfile and its Vite and Svelte config files. Bump this when a stage's
-	 * output depends on something none of those hold (a file a plugin reads, an environment value).
+	 * Folded into the cache address. The cache follows: each remark/rehype plugin's, transformer's,
+	 * meta parser's and variant generator's OWN source text and its options; the app's lockfile;
+	 * and the Vite and Svelte config files at the app's root. It stops there. It does not see a
+	 * helper a local plugin imports from another file, options built in a file other than those
+	 * configs, a file a plugin reads, or an environment value. Bump this when you change any of
+	 * those, or the cache serves the output of the old code.
 	 */
 	cacheSalt?: string;
 };

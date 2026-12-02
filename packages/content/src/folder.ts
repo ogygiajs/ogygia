@@ -5,7 +5,7 @@ import {
 	type Convention,
 	type MetaDecoration
 } from './convention.ts';
-import { flights, STALE } from '@ogygia/machine';
+import { cache, flights, STALE } from '@ogygia/machine';
 import { markdown, type MarkdownMeta } from './formats.ts';
 import { OgygiaError, warn } from './messages/runtime.ts';
 import { FOLDER_GLOB_KEY, type FolderGlob } from './folder-own-glob.ts';
@@ -30,6 +30,7 @@ const DEFAULT_PAGE = /\/(\+doc|index)\.[^./]+$/;
 const DEFAULT_META = /\/\+meta\.json$/;
 
 const TRAILING_SLASH_RE = /\/?$/;
+const ROOTS_TOLD = cache<string, true>({ name: 'folder roots told', max: 256 });
 
 function common_prefix(keys: string[]): string {
 	const parts = keys.map(norm);
@@ -85,11 +86,17 @@ export function folder<Meta = MarkdownMeta>(
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 
 	let prefix: string;
-	if (glob?.root !== undefined) prefix = norm(glob.root).replace(TRAILING_SLASH_RE, '/');
-	else {
+	if (glob?.root !== undefined) {
+		prefix = norm(glob.root).replace(TRAILING_SLASH_RE, '/');
+		const outside = Object.keys(map).find((k) => !norm(k).startsWith(prefix));
+		if (outside !== undefined)
+			throw new OgygiaError('content_folder_key_outside_root', { key: outside, root: prefix });
+	} else {
 		prefix = common_prefix(Object.keys(map));
-		if (import.meta.env?.DEV && Object.keys(map).length)
+		if (import.meta.env?.DEV && Object.keys(map).length && !ROOTS_TOLD.get(prefix)) {
+			ROOTS_TOLD.set(prefix, true);
 			warn('content_folder_root_unknown', { root: prefix });
+		}
 	}
 	const rel = (key: string) => `/${norm(key).slice(prefix.length)}`;
 

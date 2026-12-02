@@ -93,6 +93,15 @@ export const CONTENT_ERRORS = {
 			Rename the folders, or opt one out with \`"ordered": false\` in its \`+meta.json\`.
 		`
 	},
+	content_folder_key_outside_root: {
+		text: (a: { key: string; root: string }): string =>
+			`folder(): '${a.key}' is not under the collection's root '${a.root}'`,
+		details: (): string => prose`
+			A \`folder()\` collection takes each id below its root, the folder its glob names. This
+			file is not under it, so it would get a wrong id. The globs of one collection must share
+			their folder: give each folder its own collection, or one glob over their parent.
+		`
+	},
 	content_folder_empty_id: {
 		text: (a: { key: string }): string => `folder(): empty id for '${a.key}'`,
 		details: (): string => prose`
