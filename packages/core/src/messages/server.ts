@@ -205,6 +205,16 @@ export const SERVER_WARNINGS = {
 			visitor's answer says nothing of it.
 		`
 	},
+	late_region_failed: {
+		text: (): string => 'a part of a streamed page failed after the page went out:',
+		details: (): string => prose`
+			A late region's promise rejected, or a streamed page threw after its first part was sent.
+			The status and headers had gone out already, so the slot shows an error card in place of
+			that part. The card shows the visitor no detail: only an \`error(status, message)\` the
+			code threw on purpose shows its message. The error follows this message, in the server's
+			log only.
+		`
+	},
 	rate_limit_shared_address: {
 		text: (a: { address: string }): string =>
 			`the region render budget is spent for ${a.address}, a proxy's address: every visitor behind it shares one budget`,

@@ -1,6 +1,13 @@
 import { lateChunk as late_chunk, LATE_BOOT_SCRIPT } from '@ogygia/core/plugin';
 import { escapeText as escape_text } from '@ogygia/core/plugin/utils';
-import { body_end, cleanup_failed, head_end, OG_LATE_ERROR } from '@ogygia/core/internal/server';
+import {
+	body_end,
+	cleanup_failed,
+	head_end,
+	late_failed,
+	OG_LATE_ERROR
+} from '@ogygia/core/internal/server';
+import { is_http_error } from './respond.ts';
 import { scope, STALE, type Scope } from '@ogygia/machine';
 
 /** The slot id for the page position (one streamed slot per page in v1). */
@@ -111,11 +118,16 @@ export function stream_document(
 	return new Response(body, { status: res.status, headers });
 }
 
-/** The in-slot failure card (message escaped) — a stream must never end broken or empty. */
+/** The in-slot failure card — a stream must never end broken or empty. It shows the message of an
+ *  `error(status, message)` thrown on purpose, as Kit shows an expected error; anything else is
+ *  said on the server and shows the visitor no detail. */
 export function error_card_html(e: unknown): string {
-	const msg = e instanceof Error ? e.message : String(e);
-	return `<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load. ${escape_text(msg)}</div>`;
+	if (is_http_error(e)) return error_card(` ${escape_text(e.message)}`);
+	late_failed(e);
+	return error_card('');
 }
+const error_card = (said: string): string =>
+	`<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load.${said}</div>`;
 
 /** Drain registered LATE REGIONS (`<Region of={promise}>` holes) in COMPLETION order — the slot
  *  that resolves first streams first. A rejection becomes that slot's error card; the others are
