@@ -156,6 +156,19 @@ describe('hold', () => {
 		}
 	});
 
+	it('an </og-held> that closes no mark fails the element, so nothing after a self-closed mark ends up inside it', async () => {
+		const { pass, failed } = response([
+			card(undefined, (h) =>
+				h.replace('<og-held og-i="0"></og-held>', '<og-held og-i="0"/>junk</og-held>')
+			)
+		]);
+		const html = '<x-card><x-panel>p</x-panel></x-card>';
+		expect(await pass.region(html)).toBe(html);
+		expect(failed.map((f) => [f.code, f.error])).toEqual([
+			['rewrite_element_failed', 'the render wrote an </og-held> that closes no mark']
+		]);
+	});
+
 	it('a mark written as one self-closed tag is put back like an empty one', async () => {
 		const out = await response([
 			card(undefined, (h) => h.replace('<og-held og-i="0"></og-held>', '<og-held og-i="0"/>'))
@@ -298,11 +311,11 @@ describe('holdContent', () => {
 		);
 	});
 
-	it('the content goes back in place of its mark, and the holder’s og-hc goes', async () => {
-		const out = await response([box()]).pass.region(
-			'<x-card><x-panel class="p"><b>held</b> text</x-panel></x-card>'
-		);
-		expect(out).toContain('<x-panel og-c="0.0" class="p"><b>held</b> text</x-panel>');
+	it('the content goes back in place of its mark, after what the render put before it, and the holder’s og-hc goes', async () => {
+		const out = await response([
+			box((h) => h.replace('<og-held og-i="0">', '<i>new</i><og-held og-i="0">'))
+		]).pass.region('<x-card><x-panel class="p"><b>held</b> text</x-panel></x-card>');
+		expect(out).toContain('<x-panel og-c="0.0" class="p"><i>new</i><b>held</b> text</x-panel>');
 		expect(out).not.toContain('og-hc');
 		expect(out).not.toContain('og-held');
 	});
