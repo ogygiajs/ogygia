@@ -160,16 +160,11 @@
 	::view-transition-group(og-shell-header),
 	::view-transition-group(og-side-top) {
 		z-index: 20;
-		animation: none;
 	}
-	::view-transition-old(og-sidebar),
-	::view-transition-old(og-shell-header):not(:only-child),
-	::view-transition-old(og-side-top):not(:only-child) {
+	::view-transition-old(og-sidebar) {
 		display: none;
 	}
-	::view-transition-new(og-sidebar),
-	::view-transition-new(og-shell-header),
-	::view-transition-new(og-side-top) {
+	::view-transition-new(og-sidebar) {
 		animation: none;
 	}
 	.og-cmain {

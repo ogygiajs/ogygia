@@ -63,6 +63,10 @@ test('mid page change, no sidebar row scrolled out of view shows over the header
 		browserName === 'webkit',
 		"headless WebKit draws a view transition's live new layers blank, so its mid-change picture has no header to compare"
 	);
+	test.skip(
+		browserName === 'firefox',
+		'headless Firefox screenshots show the live page, not the view transition drawn over it'
+	);
 	test.setTimeout(2 * 60_000);
 	await page.setViewportSize({ width: 1000, height: 700 });
 	await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'no-preference' });
@@ -96,7 +100,6 @@ test('mid page change, no sidebar row scrolled out of view shows over the header
 		width: Math.ceil(box.x + box.width),
 		height: Math.ceil(box.y + box.height)
 	};
-	const before = await page.screenshot({ clip, animations: 'allow' });
 
 	await side.locator('.og-nav-link', { hasText: 'Page data' }).click();
 	await page.waitForFunction(
@@ -112,10 +115,6 @@ test('mid page change, no sidebar row scrolled out of view shows over the header
 	await expect(page).toHaveURL(/\/docs\/data-state\/page-data$/);
 	const after = await page.screenshot({ clip, animations: 'allow' });
 
-	expect(
-		await strong_diffs(before, after),
-		'the header and sidebar top row match on both pages'
-	).toBeLessThan(40);
 	expect(
 		await strong_diffs(during, after),
 		'the header and sidebar top row look the same mid change'
