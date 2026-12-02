@@ -10753,6 +10753,14 @@
 			"reason": "dev only (DEV_CHECKS, folds out of production): one cookie as a name and value pair; proven in packages/router/test/router-hook-order.test.ts"
 		},
 		{
+			"id": "packages/core/src/server/cookie-carry.ts > CookieCarry > #send > map:0~1c6dfa",
+			"reason": "dev only (DEV_CHECKS, folds out of production): the recorded names the dev check leaves out, once per table answer; proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/cookie-carry.ts > CookieCarry > static start > fetch > catch:0~a1b2d0",
+			"reason": "an error path: runs only when a sub-request rejects, and does nothing (the caller sees the rejection); proven in packages/router/test/router-hook-order.test.ts"
+		},
+		{
 			"id": "packages/core/src/server/cookie-carry.ts > visitor_not_saved",
 			"reason": "dev only (DEV_CHECKS, folds out of production), and cold: at most once per new visitor first read after the answer left; proven in packages/router/test/router-hook-order.test.ts"
 		},
