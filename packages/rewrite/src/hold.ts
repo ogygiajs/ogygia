@@ -61,6 +61,7 @@ export interface Held {
 const HOLDER = 'og-hc';
 const HOLDER_IN = /og-hc/i;
 const MARK_END = /^<\/og-held\s*>/i;
+const SPACE = /\s/;
 
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
@@ -253,15 +254,16 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 			);
 		if (placed[n]) return lost(`the render wrote held mark ${n} more than once`);
 		placed[n] = 1;
-		if (html.charCodeAt(at.end - 2) !== 47) {
-			if (!MARK_END.test(html.slice(at.end, at.end + 16)))
-				return {
-					ok: false,
-					lost: false,
-					error: `held mark ${n} must stay empty: the render wrote into it`
-				};
-			mark_end = at.end;
-		}
+		let body = at.end;
+		while (body < html.length && SPACE.test(html[body])) body++;
+		if (MARK_END.test(html.slice(body, body + 16))) mark_end = body;
+		else if (html.charCodeAt(at.end - 2) === 47) body = at.end;
+		else
+			return {
+				ok: false,
+				lost: false,
+				error: `held mark ${n} must stay empty: the render wrote into it`
+			};
 		if (holder !== null)
 			return {
 				ok: false,
@@ -276,7 +278,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 		if (!part.content) {
 			edits.push({
 				from: at.start,
-				to: at.end,
+				to: body,
 				text: attrs.length ? with_attrs(part.html, attrs) : part.html
 			});
 			continue;
@@ -288,7 +290,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 				error: `held mark ${n} stands for content, which goes back into its own element: it carries no attributes`
 			};
 		const home = stack[stack.length - 1]?.holds === n;
-		edits.push({ from: at.start, to: at.end, text: home ? part.html : '' });
+		edits.push({ from: at.start, to: body, text: home ? part.html : '' });
 		if (!home) moved.push(n);
 	}
 	for (let n = 0; n < parts.length; n++) {
