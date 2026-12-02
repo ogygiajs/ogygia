@@ -1,5 +1,5 @@
 import { markup_text } from '@ogygia/core/internal/instruments';
-import { scope } from '@ogygia/machine';
+import { net, scope } from '@ogygia/machine';
 import { OgygiaError } from '../messages/report.ts';
 import type { ProfileReport } from './digest.ts';
 
@@ -54,7 +54,9 @@ export function holder_words(holder: BusyHolder | null): string {
  * `key` (default `OGYGIA_PROFILER_SECRET` from the environment) where it has one. Profile a build
  * (`vite build && vite preview`) for real numbers; a dev server's are indicative. A recording
  * someone else holds is left alone (`devtools_profiler_busy`); a stale one, whose request died, is
- * cleared once and the page recorded again. The report's `links` are full URLs.
+ * cleared once and the page recorded again. The report's `links` are full URLs. Every request
+ * carries the key, so none follows a redirect: one to the profiler's login page is
+ * `devtools_profiler_locked`, any other `devtools_profiler_redirected`.
  */
 export async function profilePage(
 	url: string,
@@ -86,36 +88,42 @@ export async function profilePage(
 	}, ms);
 	if (signal) call.on(signal, 'abort', () => ac.abort());
 	const ask = (path: string, init: RequestInit) =>
-		fetch(`${origin}${path}`, { ...init, signal: ac.signal });
-	const record_once = () => {
+		net.fetch(`${origin}${path}`, { ...init, redirect: 'manual', signal: ac.signal });
+	const not_moved = (res: Response) => {
+		if (res.status < 300 || res.status >= 400) return;
+		if (sends_to_login(res, origin + base))
+			throw new OgygiaError('devtools_profiler_locked', { origin, key: key ? 'given' : '' });
+		throw new OgygiaError('devtools_profiler_redirected', {
+			origin,
+			to: res.headers.get('location') ?? '(no Location)'
+		});
+	};
+	const record_once = async () => {
 		const rec = new URL(`${origin}${base}/page`);
 		rec.searchParams.set('p', route);
 		rec.searchParams.set('format', 'json');
 		rec.searchParams.set('runs', String(runs));
-		return ask(rec.pathname + rec.search, {
+		const res = await ask(rec.pathname + rec.search, {
 			method: 'POST',
 			headers: { accept: 'application/json', ...key_h }
 		});
+		not_moved(res);
+		return res;
 	};
 	try {
-		const pre = await ask(base, { redirect: 'manual', headers: key_h });
+		const pre = await ask(base, { headers: key_h });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- only the status and Location are read
 		await pre.body?.cancel().catch(() => {});
 		if (pre.status === 404)
 			throw new OgygiaError('devtools_profiler_not_mounted', { base, origin });
-		if (sends_to_login(pre, origin + base))
-			throw new OgygiaError('devtools_profiler_locked', { origin, key: key ? 'given' : '' });
+		not_moved(pre);
 
 		let res = await record_once();
 		if (res.status === 409) {
 			const holder = await busy_holder(res);
 			if (holder?.stale !== true)
 				throw new OgygiaError('devtools_profiler_busy', { origin, holder: holder_words(holder) });
-			const reset = await ask(`${base}/reset`, {
-				method: 'POST',
-				redirect: 'manual',
-				headers: key_h
-			});
+			const reset = await ask(`${base}/reset`, { method: 'POST', headers: key_h });
 			// oxlint-disable-next-line ogygia/no-silent-failures -- only that the reset was answered matters
 			await reset.body?.cancel().catch(() => {});
 			res = await record_once();

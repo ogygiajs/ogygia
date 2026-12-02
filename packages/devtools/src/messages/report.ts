@@ -26,6 +26,21 @@ export const DEVTOOLS_REPORT_ERRORS = {
 			\`base\`.
 		`
 	},
+	devtools_profiler_redirected: {
+		text: (a: { origin: string; to: string }): string => prose`
+			The profiler on ${a.origin} redirected to ${a.to}. profilePage() does not follow it, so
+			the profiler's key stays on ${a.origin}. Point it at the profiler itself.
+		`,
+		details: (): string => prose`
+			Every request \`profilePage()\` sends carries the profiler's key (the
+			\`x-profiler-key\` header), so it follows no redirect: a redirect could hand the key to
+			another server. Its one expected redirect, to the profiler's own login page, means the
+			profiler is locked.
+
+			Pass the URL of the app that serves the profiler, as it answers without a redirect (the
+			final origin, with \`https\` if it redirects \`http\`), or its mount path as \`base\`.
+		`
+	},
 	devtools_profiler_locked: {
 		text: (a: { origin: string; key: string }): string =>
 			a.key
