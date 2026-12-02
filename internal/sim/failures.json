@@ -2204,6 +2204,18 @@
 			"name": "it refuses what only passes take, and a missing max"
 		},
 		{
+			"site": "packages/machine/src/nonces.ts > nonces > throw:0",
+			"reason": "`throw machine_error('machine_bad_option', { option: 'max', value: Str…`: proved: the throw removed turns the test red, twice",
+			"test": "packages/machine/test/nonces.test.ts",
+			"name": "a max that is not a whole number of 1 or more is refused with a code"
+		},
+		{
+			"site": "packages/federation/src/wire.ts > verify_signed_request > not-ok:0",
+			"reason": "a token that does not check for an audience is not taken: proved by hand: the check made never true turns the test red, twice",
+			"test": "packages/federation/test/federation.test.ts",
+			"name": "a call with its method, path, body, claims or audience changed is refused"
+		},
+		{
 			"site": "packages/machine/src/say.ts > check_say > throw:0",
 			"reason": "`throw machine_error('machine_bad_option', { option: 'max', value: Str…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/machine/test/say.test.ts",
