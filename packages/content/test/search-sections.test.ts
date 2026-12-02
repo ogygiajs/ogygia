@@ -28,6 +28,112 @@ async function sections(source: string, options?: MarkdownOptions) {
 	return split_sections(source, headings).map((c) => [c.heading?.id ?? null, c.text]);
 }
 
+describe('search sections in `:::` blocks (#2281)', () => {
+	it('headings inside a `::: tabs` group each start their own section', async () => {
+		expect(
+			await sections(dedent`
+				Lead
+
+				::: tabs
+				== One
+				## Alpha
+				Alpha text a
+				== Two
+				## Beta
+				Beta text b
+				:::
+
+				## After
+
+				After text.
+			`)
+		).toEqual([
+			[null, 'Lead ::: tabs == One'],
+			['alpha', 'Alpha text a == Two'],
+			['beta', 'Beta text b :::'],
+			['after', 'After text.']
+		]);
+	});
+
+	it('a heading inside a `:::` container, and inside nested containers, starts its own section', async () => {
+		expect(
+			await sections(dedent`
+				Lead
+
+				::: tip
+				## In tip
+				Tip text.
+				:::
+
+				::: details
+				::: warning
+				## Deep
+				Deep text.
+				:::
+				:::
+
+				## After
+
+				After text.
+			`)
+		).toEqual([
+			[null, 'Lead ::: tip'],
+			['in-tip', 'Tip text. ::: ::: details ::: warning'],
+			['deep', 'Deep text. ::: :::'],
+			['after', 'After text.']
+		]);
+	});
+});
+
+describe('split_sections on any source (#2281)', () => {
+	const headings = (): Heading[] => [
+		{ depth: 2, id: 'setup', text: 'Setup' },
+		{ depth: 2, id: 'usage', text: 'Usage' }
+	];
+	const split = (source: string, hs = headings()) =>
+		split_sections(source, hs).map((c) => [c.heading?.id ?? null, c.text]);
+
+	it('a source with CRLF line ends splits at its headings', () => {
+		expect(
+			split('Lead.\r\n\r\n## Setup\r\n\r\nRun it.\r\n\r\n## Usage\r\n\r\nUse it.\r\n')
+		).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.'],
+			['usage', 'Use it.']
+		]);
+	});
+
+	it('a source with lone CR line ends splits at its headings', () => {
+		expect(split('Lead.\r\r## Setup\r\rRun it.\r\r## Usage\r\rUse it.\r')).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.'],
+			['usage', 'Use it.']
+		]);
+	});
+
+	it('a heading the source does not have keeps its section, and the others keep theirs', () => {
+		const hs: Heading[] = [
+			{ depth: 2, id: 'setup', text: 'Setup' },
+			{ depth: 2, id: 'gone', text: 'Gone' },
+			{ depth: 2, id: 'usage', text: 'Usage' }
+		];
+		expect(split('Lead.\n\n## Setup\n\nRun it.\n\n## Usage\n\nUse it.\n', hs)).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.'],
+			['gone', ''],
+			['usage', 'Use it.']
+		]);
+	});
+
+	it('an explicit `{#id}` pairs a heading whose text the id does not spell', () => {
+		const hs: Heading[] = [{ depth: 2, id: 'start', text: 'Getting started' }];
+		expect(split('Lead.\n\n## Getting started {#start}\n\nGo.\n', hs)).toEqual([
+			[null, 'Lead.'],
+			['start', 'Go.']
+		]);
+	});
+});
+
 describe('search sections follow the parsed headings (#2281)', () => {
 	it('a commented-out heading line starts no section', async () => {
 		expect(

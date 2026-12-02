@@ -855,6 +855,44 @@ describe('search — projection', () => {
 		expect(docs[0].text).toContain('Lead text');
 		expect(docs[0].text).toContain('More text');
 	});
+
+	it('a custom source with its own source text and headings gets one document per section (#2281)', async () => {
+		const site = mint_site(
+			content({
+				loader: fromArray([
+					{
+						id: 'start/cms',
+						filePath: 'content/docs/00-start/00-cms/+doc.svx',
+						data: { title: 'From a CMS' },
+						meta: {
+							headings: [
+								{ depth: 2, id: 'setup', text: 'Setup' },
+								{ depth: 2, id: 'usage', text: 'Usage' }
+							]
+						},
+						source: async () => dedent`
+							Lead text.
+
+							## Setup
+
+							Setup text.
+
+							## Usage
+
+							Usage text.
+						`
+					}
+				]),
+				schema: docSchema
+			})
+		);
+		const docs = await build_docs(site.outline);
+		expect(docs.map((d) => [d.id, d.text])).toEqual([
+			['start/cms', 'Lead text.'],
+			['start/cms#setup', 'Setup text.'],
+			['start/cms#usage', 'Usage text.']
+		]);
+	});
 });
 
 describe('search — engine + brain (Orama)', () => {
