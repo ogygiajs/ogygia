@@ -58,18 +58,11 @@ export interface PostrenderServerOptions {
 }
 
 interface State {
-	/** the store + edges this request reads and writes (its `postrender.handle()`'s) */
 	runtime: Runtime | null;
-	/** what this request may do with the stored pages (requests.ts) */
 	plan: RequestPlan | null;
-	/** the page's store key: its path, still encoded (key.ts) */
 	key: string;
-	/** the stampede flight this request opened, until it settled it (registry.ts: `stale` once a
-	 *  publish landed while it rendered, so it is not stored) */
 	flight: Flight | null;
-	/** the personalization observation (eligible requests only) */
 	obs: Observation | null;
-	/** it joined a render that proved the page per-visitor, and renders its own: per-visitor too */
 	refused: boolean;
 }
 
@@ -97,11 +90,8 @@ const build_tag = (build: string): string => `b:${build}`;
  *  failed check is not kept: the next request tries again. */
 const deploys = new WeakMap<Runtime, Flights<string, DeployChecked>>();
 
-/** A deploy check's answer: the build seen before, or why the check failed. */
 type DeployChecked = { seen: string | undefined } | { failed: unknown };
 
-/** How long a failed deploy check stands before a request tries it again: a store that is down is
- *  not asked on every request (its failure was said once). */
 const DEPLOY_RETRY_MS = 30_000;
 
 /**
@@ -137,10 +127,6 @@ async function deploy_check(
 	return checked.seen;
 }
 
-/** One deploy check: the build the store saw before this one, whose pages are dropped, then the
- *  marker moves to this build. A store that already holds this build is not written to (a store
- *  that bills each write, or a Worker that boots per isolate); one that dropped the marker sees
- *  no build, and gets it again. */
 async function check_deploy(runtime: Runtime, build: string): Promise<string | undefined> {
 	const { store } = runtime;
 	const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
@@ -161,11 +147,6 @@ async function check_deploy(runtime: Runtime, build: string): Promise<string | u
 	return seen;
 }
 
-/** A stored entry this build may serve on `host`: one it stored itself for that host (another
- *  build's or another host's, or one with no build or host, is a miss: the label is the deploy's
- *  truth, and a page is one host's), within the TTL backstop (an older one is a miss: a
- *  store with native expiry has dropped it already, one without still lets its pages expire; one
- *  with no usable creation time cannot be aged, and is a miss too). */
 function servable(entry: PostrenderEntry, ttl: number, host: string): boolean {
 	if (entry.build !== version || entry.host !== host) return false;
 	// wall: `created` is an epoch time another process may have written
@@ -339,14 +320,12 @@ function refusal(response: Response, facts: Ctx['facts'], obs: Observation): str
 	return null;
 }
 
-/** The policies whose nonce is one response's own. */
 const CSP_HEADERS: readonly string[] = [
 	'content-security-policy',
 	'content-security-policy-report-only'
 ];
 const CSP_NONCE = "'nonce-";
 
-/** What a request whose credentials keep it per-request is taught in dev. */
 const CREDENTIALS_REFUSAL =
 	"the visitor's cookie or authorization header (a route whose pages are the same with them sets `config.postrender = 'with-credentials'`)";
 
@@ -448,8 +427,6 @@ async function capture(
 	}
 }
 
-/** The headers that belong to one response, never to its stored copy: the transfer's own, the
- *  validators the store mints over the stored bytes, and how postrender answered. */
 const PER_RESPONSE: ReadonlySet<string> = new Set([
 	'age',
 	'connection',
@@ -463,7 +440,6 @@ const PER_RESPONSE: ReadonlySet<string> = new Set([
 	VIA_HEADER
 ]);
 
-/** The headers the app set on a page, as its stored copy replays them. */
 function replayed_headers(headers: Headers): Record<string, string> {
 	const out: Record<string, string> = {};
 	headers.forEach((value, name) => {
@@ -472,11 +448,6 @@ function replayed_headers(headers: Headers): Record<string, string> {
 	return out;
 }
 
-/**
- * A stored page's headers for shared caches: the app's own, then the verdict's storage
- * instructions (`public, s-maxage=<ttl>`, then each edge's: an edge may grant its own, later wins),
- * then the validators. A `cache-control` the app set itself wins over the verdict's and the edges'.
- */
 function shared_headers(
 	app: Record<string, string>,
 	runtime: Runtime,
@@ -545,9 +516,6 @@ async function capture_page(
 	return { stored: true, entry, response: postrender_response(entry, 'stored') };
 }
 
-/** What a route lets postrender store (the `postrender` key of Kit's `config`, the route's, merged
- *  from its layouts, or the app-wide default when no level sets one): nothing, pages from requests
- *  without the visitor's credentials (`on`), or also from requests with them. */
 function route_storing(ctx: Ctx): RequestInput['route'] {
 	const declared = ctx.routeConfig('postrender');
 	if (declared === 'with-credentials') return declared;
@@ -558,7 +526,6 @@ function route_storing(ctx: Ctx): RequestInput['route'] {
 	return (typeof declared === 'boolean' ? declared : ctx.options.default) ? 'on' : 'off';
 }
 
-/** The methods that change nothing: never a write to the page, never answered from its copy. */
 const SAFE_METHODS: ReadonlySet<string> = new Set(['HEAD', 'OPTIONS', 'TRACE']);
 
 function method_of(request: Request): RequestInput['method'] {
@@ -573,8 +540,6 @@ function kind_of(ctx: Ctx): RequestInput['kind'] {
 	return ctx.facts.answerForm ? 'answer' : 'page';
 }
 
-/** What this request may do with the stored pages ({@link REQUESTS}). The credentials are read
- *  before the render's reads are watched (they are not the render's). */
 function plan_of(ctx: Ctx): RequestPlan {
 	const { event, facts } = ctx;
 	const headers = event.request.headers;
@@ -590,8 +555,6 @@ function plan_of(ctx: Ctx): RequestPlan {
 	});
 }
 
-/** Did this write to the page succeed? A status under 400, and for an enhanced form action (which
- *  Kit always answers 200), an answer of `success` or `redirect`: a `failure` changed nothing. */
 async function wrote(request: Request, response: Response): Promise<boolean> {
 	if (response.status >= 400) return false;
 	if (request.headers.get('x-sveltekit-action') !== 'true') return true;

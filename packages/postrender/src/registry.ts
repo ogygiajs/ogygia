@@ -191,12 +191,9 @@ const health_def = machine<{ ok: {}; failing: { reads: boolean; writes: boolean 
 let store_health = health_def.create();
 type Health = typeof store_health.now;
 
-/** The kind of a store call: a streak of failed writes is not ended by a read that worked. */
 type CallKind = 'reads' | 'writes';
 const kind_of = (op: string): CallKind => (op === 'get' ? 'reads' : 'writes');
 
-/** A store call failed: a new `failing` visit, which keeps the kinds of call that failed in the
- *  streak (said when it starts). */
 function store_failed(op: string, key: string, error: unknown): void {
 	const was = store_health.now;
 	const kind = kind_of(op);
@@ -207,9 +204,6 @@ function store_failed(op: string, key: string, error: unknown): void {
 	if (was.kind === 'ok') warn('postrender_store_failed', { op, key }, error);
 }
 
-/** A store call of `kind` that started in `mark` answered: the streak ends, unless a call failed
- *  since, or no call of its kind failed in it (a store whose reads work while its writes fail
- *  stays failing, and is said once). */
 function store_answered(mark: Health, kind: CallKind): void {
 	if (store_health.now === mark && mark.kind === 'failing' && mark[kind]) store_health.go('ok');
 }

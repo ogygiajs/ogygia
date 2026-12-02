@@ -81,7 +81,7 @@ describe('a store that is down', () => {
 });
 
 describe('a store whose reads work but whose writes fail', () => {
-	it('is said once, not on every write', async () => {
+	it('a store whose reads work while its writes fail stays failing, and is said once, not on every write', async () => {
 		const runtime = install({
 			store: { ...store, get: async () => null }
 		});

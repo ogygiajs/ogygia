@@ -40,7 +40,6 @@ function glob_escape(value: string): string {
 	return value.replace(GLOB_ACTIVE_G, (c) => `\\${c}`);
 }
 
-/** How one client family spells the commands whose arguments the families read differently. */
 interface Dialect {
 	set(key: string, value: string, ttl: number): Promise<unknown>;
 	del(keys: string[]): Promise<unknown>;
@@ -49,7 +48,6 @@ interface Dialect {
 	smembers(key: string): Promise<string[]>;
 }
 
-/** ioredis (and any client that reads its arguments in order, as the server does). */
 function ordered(client: ValkeyLike): Dialect {
 	const missing = (commands: string) =>
 		new OgygiaError('postrender_store_client_missing', { client: 'valkey', commands });
@@ -69,7 +67,6 @@ type NodeRedis = ValkeyLike & {
 	sMembers(key: string): Promise<string[]>;
 };
 
-/** node-redis v4: each command takes one options object and drops any other extra argument. */
 function node_redis(client: NodeRedis): Dialect {
 	const c = client as unknown as {
 		set(key: string, value: string, options: { EX: number }): Promise<unknown>;
