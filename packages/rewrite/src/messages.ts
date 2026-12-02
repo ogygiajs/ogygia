@@ -100,6 +100,20 @@ export const REWRITE_WARNINGS = {
 			Carry every \`og-*\` attribute and comment along wherever the render moves a node.
 		`
 	},
+	rewrite_held_lost: {
+		text: (a: { name: string; error: string }): string =>
+			`the rewrite's render of <${a.name}> lost an element it holds: ${a.error}. It went out as ogygia rendered it.`,
+		details: (): string => prose`
+			A rewrite with \`hold\` swaps each held element inside a matched one for a mark,
+			\`<og-held og-i="N"></og-held>\`, before \`render\`, and puts the element back where the
+			render left the mark. This render dropped a mark, wrote one twice, or wrote one ogygia did not
+			make, so a held element would be lost or doubled. The element went out as ogygia rendered
+			it, and renders in the browser. Said once per response and element name, in every build.
+
+			Keep each mark exactly once in the render's output (move it where the element belongs, a
+			slot for one), and leave its \`og-i\` as it is.
+		`
+	},
 	rewrite_element_split: {
 		text: (a: { name: string }): string =>
 			`<${a.name}> did not close before its chunk of the page ended; it went out unrendered.`,

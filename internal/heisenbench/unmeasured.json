@@ -3025,8 +3025,40 @@
 			"reason": "the handle per request (a RequestEvent and resolve: not recorded): files its step under the request, constant work; test/plugin.test.ts proves it"
 		},
 		{
-			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~55d167 > html",
+			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~3803ef > html",
 			"reason": ".html(str): the app's page function on a plain string, ogygia's own work constant; test/rewrite.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~3803ef > html > page:1~5cefae > id",
+			"reason": "ctx.id() of .html(str): one counter step per call the app makes (stateful: not replayable); test/context-id.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > Ids > next",
+			"reason": "ctx.id(): one counter step per call the app makes, and its answer's prefix made once (stateful: not replayable); test/context-id.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > Response > ctx > id",
+			"reason": "ctx.id(): hands the call to the response's Ids, constant work (stateful: not replayable); test/context-id.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > answer_prefix",
+			"reason": "random by design (not replayable): seven random bytes, once per region answer whose render asks for an id; test/context-id.test.ts proves its shape"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > answer_prefix > from:1~d694ea",
+			"reason": "random by design (not replayable): one character per random byte, seven per region answer; test/context-id.test.ts proves its shape"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > tell",
+			"reason": "runs in the browser only, inline in a page: one event per restored host (ogygia:restored) and per replace handoff (ogygia:handoff); test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > text",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~f8c3a6 > check",

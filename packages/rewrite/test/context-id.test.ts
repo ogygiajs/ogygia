@@ -1,0 +1,76 @@
+// `ctx.id()`: an id unique within the page, parts it loads later included.
+import { describe, expect, it } from 'vitest';
+import { rewrite } from '../src/index.ts';
+import type { ElementRewrite, PageRewrite, RewriteContext } from '../src/types.ts';
+import { doc, island, response } from './fixtures/response.ts';
+
+const ANSWER_ID = /^([a-z][0-9a-z]{6})-(\d+)$/;
+
+/** A rewrite that writes one id into each element it renders. */
+function labelled(match: string): ElementRewrite {
+	return {
+		match,
+		render: (els, ctx) => els.map((el) => el.html.replace('>', ` data-id="${ctx.id()}">`))
+	};
+}
+
+const ids_in = (html: string) => [...html.matchAll(/data-id="([^"]*)"/g)].map((m) => m[1]);
+
+describe('ctx.id()', () => {
+	it('a document response counts 1, 2, … across its chunks and its rewrites', async () => {
+		const { chunk } = response([labelled('x-a'), labelled('x-b')]);
+		const first = await chunk(doc('<x-a>1</x-a><x-b>2</x-b>').replace('</body></html>', ''), {
+			done: false
+		});
+		const second = await chunk('<x-a>3</x-a><x-b>4</x-b></body></html>');
+		expect(ids_in(first.html)).toEqual(['1', '2']);
+		expect(ids_in(second.html)).toEqual(['3', '4']);
+	});
+
+	it('a region answer’s ids carry a short prefix of its own, the same within the answer and another in the next one', async () => {
+		const a = await response([labelled('x-a')]).pass.region('<x-a>1</x-a><x-a>2</x-a>');
+		const b = await response([labelled('x-a')]).pass.region('<x-a>1</x-a>');
+		const [one, two] = ids_in(a).map((id) => ANSWER_ID.exec(id)!);
+		const [other] = ids_in(b).map((id) => ANSWER_ID.exec(id)!);
+		expect(one[1]).toBe(two[1]);
+		expect([one[2], two[2]]).toEqual(['1', '2']);
+		expect(other[1]).not.toBe(one[1]);
+		expect(other[2]).toBe('1');
+	});
+
+	it('equal elements of one batch, rendered once, share the id their render wrote', async () => {
+		const { chunk } = response([labelled('x-a')]);
+		const out = await chunk(doc('<x-a>same</x-a><x-a>same</x-a>'));
+		expect(ids_in(out.html)).toEqual(['1', '1']);
+	});
+
+	it('a page rewrite gets one too, in a document and in a region answer', async () => {
+		const page: PageRewrite = { page: (html, ctx) => `${html}${ctx.id()},${ctx.id()}` };
+		const { chunk } = response([page]);
+		expect((await chunk(doc(island('<p>a</p>')))).html.endsWith('1,2')).toBe(true);
+		const answer = await response([page]).pass.region('<p>a</p>');
+		expect(answer.split('</p>')[1]).toMatch(/^[a-z][0-9a-z]{6}-1,[a-z][0-9a-z]{6}-2$/);
+	});
+
+	it('.html() counts from 1 on each call, takes a region prefix for a region, and keeps an id function it is given', async () => {
+		const rw = rewrite({ page: (html, ctx) => `${html}${ctx.id()}${ctx.id()}` });
+		expect(await rw.html('a')).toBe('a12');
+		expect(await rw.html('a')).toBe('a12');
+		expect(await rw.html('a', { kind: 'region' })).toMatch(
+			/^a[a-z][0-9a-z]{6}-1[a-z][0-9a-z]{6}-2$/
+		);
+		expect(await rw.html('a', { id: () => 'mine' })).toBe('aminemine');
+	});
+
+	it('.check() hands render a context with an id', async () => {
+		let ctx: RewriteContext | null = null;
+		await rewrite({
+			match: 'x-',
+			render: (els, c) => {
+				ctx = c;
+				return els.map((e) => e.html);
+			}
+		}).check('<x-a>1</x-a>');
+		expect(ctx!.id()).toMatch(ANSWER_ID);
+	});
+});

@@ -125,7 +125,7 @@ describe('element rewrites: what goes to render', () => {
 		expect(out.head).toContain('ogygia-first-load');
 	});
 
-	it('the context carries kind, csr, url, event and a signal that fires when the request is cancelled', async () => {
+	it('the context carries kind, csr, url, event, id and a signal that fires when the request is cancelled', async () => {
 		let got: RewriteContext | null = null;
 		const ac = new AbortController();
 		const event = event_of(ac.signal);
@@ -147,7 +147,8 @@ describe('element rewrites: what goes to render', () => {
 			csr: true,
 			url: event.url,
 			event,
-			signal: expect.any(AbortSignal)
+			signal: expect.any(AbortSignal),
+			id: expect.any(Function)
 		});
 		expect(got!.signal.aborted).toBe(false);
 		ac.abort();

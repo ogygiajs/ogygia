@@ -3,7 +3,7 @@ import type { HtmlPass } from '@ogygia/core/plugin';
 import { closeSafe, escapeAttr, isScriptUrl } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, OG_HEAD, OG_RESTORE, OG_STAND_INS } from '@ogygia/core/internal/instruments';
 import { DEV } from 'esm-env';
-import { buggify } from '@ogygia/machine';
+import { buggify, random } from '@ogygia/machine';
 import {
 	check_script,
 	closes_all,
@@ -15,9 +15,12 @@ import {
 	root_attr,
 	settle,
 	STAND_IN_CSS,
-	type MarkRecord
+	with_used_sheets,
+	type MarkRecord,
+	type UsedSheet
 } from './reversible.ts';
 import { restore_roots, restore_with } from './restore.ts';
+import { hold_in, hold_out, refused_attr } from './hold.ts';
 import {
 	matcher,
 	scan,
@@ -39,20 +42,29 @@ import type {
 
 /** A rewrite as the pass runs it. */
 export type Step =
-	| { page: null; match: Matcher; render: ElementRewrite['render'] }
-	| { page: PageRewrite['page']; match: null; render: null };
+	| { page: null; match: Matcher; hold: Matcher | null; render: ElementRewrite['render'] }
+	| { page: PageRewrite['page']; match: null; hold: null; render: null };
 
 export function step_of(def: ElementRewrite | PageRewrite): Step {
 	if ('page' in def && typeof def.page === 'function')
-		return { page: def.page.bind(def), match: null, render: null };
+		return { page: def.page.bind(def), match: null, hold: null, render: null };
 	const el = def as ElementRewrite;
-	return { page: null, match: matcher(el.match), render: el.render.bind(el) };
+	return {
+		page: null,
+		match: matcher(el.match),
+		hold: el.hold === undefined ? null : matcher(el.hold),
+		render: el.render.bind(el)
+	};
 }
 
 /** A failure the pass recovered from: the code it is said with, the element, the reason. */
 export interface Failure {
 	ok: false;
-	code: 'rewrite_element_failed' | 'rewrite_marks_lost' | 'rewrite_element_split';
+	code:
+		| 'rewrite_element_failed'
+		| 'rewrite_marks_lost'
+		| 'rewrite_element_split'
+		| 'rewrite_held_lost';
 	name: string;
 	error: string;
 }
@@ -93,7 +105,9 @@ interface Target {
 	start: number;
 	end: number;
 	element: RewriteElement;
-	back: (html: string) => string;
+	local: LocalMarks;
+	held: readonly string[] | null;
+	outer: string | null;
 }
 
 interface Rendered {
@@ -122,19 +136,26 @@ function sheet_tag(s: RewriteSheet): string {
 		: `<style ${attrs}>${css_text(s.css)}</style>`;
 }
 
-const SHEET_ATTR_NAME = /^[a-zA-Z_][\w.:-]*$/;
-const SHEET_ATTR_DENY = /^(on|og-|ogygia-|data-og-|data-ogygia-|shadowroot|xmlns)|^is$/;
 const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shadow';
+const USED_BY_INVALID = "a sheet's usedBy is a tag name, a .class or '*', or a list of them";
+const USED_BY_ENTRY = /^(\*|[a-zA-Z][\w-]*|\.[^\s.]+)$/;
+
+function used_by_error(used: unknown): string | null {
+	if (used === undefined) return null;
+	const list = typeof used === 'string' ? [used] : used;
+	if (!Array.isArray(list)) return USED_BY_INVALID;
+	for (const e of list as unknown[])
+		if (typeof e !== 'string' || !USED_BY_ENTRY.test(e)) return USED_BY_INVALID;
+	return null;
+}
 
 function sheet_attrs_error(attrs: unknown): string | null {
 	if (attrs === undefined) return null;
 	if (typeof attrs !== 'object' || attrs === null || Array.isArray(attrs))
 		return "a sheet's attrs is an object of attribute names to string values";
 	for (const name of Object.keys(attrs)) {
-		if (!SHEET_ATTR_NAME.test(name))
-			return `a sheet's attribute name ${JSON.stringify(name)} is not a plain attribute name`;
-		if (SHEET_ATTR_DENY.test(name.toLowerCase()))
-			return `a sheet cannot carry the attribute ${JSON.stringify(name)}: ogygia's marks, handlers and what changes the tag are refused`;
+		const refused = refused_attr(name, 'a sheet');
+		if (refused) return refused;
 		if (typeof (attrs as Record<string, unknown>)[name] !== 'string')
 			return `a sheet's attribute ${JSON.stringify(name)} needs a string value`;
 	}
@@ -155,7 +176,7 @@ function valid_sheets(v: unknown): readonly RewriteSheet[] | null | string {
 			(o.scope !== 'page' && o.scope !== 'shadow')
 		)
 			return SHEET_INVALID;
-		const bad = sheet_attrs_error(o.attrs);
+		const bad = sheet_attrs_error(o.attrs) ?? used_by_error(o.usedBy);
 		if (bad) return bad;
 	}
 	return v as RewriteSheet[];
@@ -187,6 +208,8 @@ class Response {
 	readonly scan: ScanState = scan_state(false);
 	readonly cancel: AbortController | null;
 	readonly signal: AbortSignal;
+	readonly names = new Ids();
+	readonly used: UsedSheet[] = [];
 	ids = 0;
 	restorer = false;
 	head_open = true;
@@ -223,13 +246,35 @@ class Response {
 		if (f.code === 'rewrite_element_failed')
 			warn('rewrite_element_failed', { name: f.name, error: f.error });
 		else if (f.code === 'rewrite_marks_lost') warn('rewrite_marks_lost', { name: f.name });
+		else if (f.code === 'rewrite_held_lost')
+			warn('rewrite_held_lost', { name: f.name, error: f.error });
 		else if (this.dev) warn('rewrite_element_split', { name: f.name });
 	}
 
 	ctx(kind: RewriteKind, csr: boolean): RewriteContext {
 		const event = this.event;
-		return { kind, csr, url: event.url, event, signal: this.signal };
+		const names = this.names;
+		return { kind, csr, url: event.url, event, signal: this.signal, id: () => names.next(kind) };
 	}
+}
+
+/** `RewriteContext.id()` for one response: `"1"`, `"2"`, … in a document, and in a region answer
+ *  the same behind a random prefix of the answer's own, so ids from several answers (from several
+ *  servers) never meet in one page. */
+export class Ids {
+	#n = 0;
+	#prefix: string | null = null;
+
+	next(kind: RewriteKind): string {
+		const n = ++this.#n;
+		return kind === 'region' ? `${(this.#prefix ??= answer_prefix())}-${n}` : String(n);
+	}
+}
+
+const PREFIX_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+
+function answer_prefix(): string {
+	return Array.from(random.bytes(7), (b, i) => PREFIX_CHARS[b % (i === 0 ? 26 : 36)]).join('');
 }
 
 function after_cancel(signal: AbortSignal, what: string): void {
@@ -395,12 +440,16 @@ async function run_steps(
 			for (const span of scan(unit.cur, step.match, state, whole?.csr ?? false).spans) {
 				const raw = unit.cur.slice(span.start, span.end);
 				const outer = outer_mark(raw);
-				const local = new LocalMarks(outer ? outer.html : raw);
+				const bare = outer ? outer.html : raw;
+				const held = step.hold ? hold_out(bare, step.hold) : null;
+				const local = new LocalMarks(held ? held.html : bare);
 				targets.push({
 					unit,
 					start: span.start,
 					end: span.end,
-					back: outer ? (h) => with_outer_mark(local.back(h), outer.attr) : (h) => local.back(h),
+					local,
+					held: held ? held.parts : null,
+					outer: outer ? outer.attr : null,
 					element: { name: span.name, html: local.html, restored: starts_restored(local.html) }
 				});
 			}
@@ -410,9 +459,24 @@ async function run_steps(
 		for (let t = targets.length - 1; t >= 0; t--) {
 			const r = out[t];
 			if (!r || (r.html === targets[t].element.html && !r.sheets?.length)) continue;
-			const { unit, start, end, back } = targets[t];
-			if (RULES) after_cancel(ctx.signal, `<${targets[t].element.name}>'s render was written`);
-			unit.cur = unit.cur.slice(0, start) + back(r.html) + unit.cur.slice(end);
+			const { unit, start, end, local, held, outer, element } = targets[t];
+			let html = local.back(r.html);
+			if (held) {
+				const put = hold_in(html, held);
+				if (!put.ok) {
+					res.failed({
+						ok: false,
+						code: put.lost ? 'rewrite_held_lost' : 'rewrite_element_failed',
+						name: element.name,
+						error: put.error
+					});
+					continue;
+				}
+				html = put.html;
+			}
+			if (outer !== null) html = with_outer_mark(html, outer);
+			if (RULES) after_cancel(ctx.signal, `<${element.name}>'s render was written`);
+			unit.cur = unit.cur.slice(0, start) + html + unit.cur.slice(end);
 			unit.changed = true;
 			if (r.sheets?.length) (unit.sheets ??= []).unshift(...r.sheets);
 		}
@@ -448,6 +512,43 @@ function page_failed(res: Response, ctx: RewriteContext, error: string, thrown: 
 	console.error(e, thrown ?? '');
 }
 
+function declare_used(units: readonly Unit[], res: Response): void {
+	for (let i = 0; i < units.length; i++) {
+		const sheets = units[i].sheets;
+		if (sheets)
+			for (let j = 0; j < sheets.length; j++)
+				if (sheets[j].usedBy !== undefined && first_of_key(units, i, j, res))
+					res.used.push(used_sheet(sheets[j]));
+	}
+}
+
+function first_of_key(units: readonly Unit[], i: number, j: number, res: Response): boolean {
+	const key = units[i].sheets![j].key;
+	if (res.sent.has(key) || res.used.some((u) => u.key === key)) return false;
+	for (let a = 0; a <= i; a++) {
+		const sheets = units[a].sheets;
+		if (sheets)
+			for (let b = 0; b < (a === i ? j : sheets.length); b++)
+				if (sheets[b].key === key) return false;
+	}
+	return true;
+}
+
+function used_sheet(s: RewriteSheet): UsedSheet {
+	const tags = new Set<string>();
+	const classes = new Set<string>();
+	let all = false;
+	for (const e of typeof s.usedBy === 'string' ? [s.usedBy] : s.usedBy!)
+		if (e === '*') all = true;
+		else if (e.startsWith('.')) classes.add(e.slice(1));
+		else tags.add(e.toLowerCase());
+	return { key: s.key, all, tags, classes };
+}
+
+function named_sheets(html: string, res: Response): string {
+	return res.used.length ? with_used_sheets(html, res.used) : html;
+}
+
 function sheets_for(unit: Unit, res: Response, head: string[] | null): string {
 	if (!unit.sheets) return '';
 	let inline = '';
@@ -480,7 +581,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 			check: null,
 			first_load: false
 		};
-	const s = settle(unit.cur, record, { dev: res.dev, context: span.context });
+	const s = settle(named_sheets(unit.cur, res), record, { dev: res.dev, context: span.context });
 	const offset = res.ids;
 	res.ids += record.hosts.size;
 	const html = offset === 0 ? s.html : remap(s.html, (id) => id + offset);
@@ -534,6 +635,7 @@ async function rewrite_chunk(
 		};
 	});
 	await run_steps(units, res, res.ctx('document', page.csr), null);
+	declare_used(units, res);
 	const head: string[] = [];
 	const out: string[] = [];
 	let pos = 0;
@@ -613,11 +715,12 @@ async function rewrite_whole(
 	};
 	await run_steps([unit], res, res.ctx(kind, csr), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
+	declare_used([unit], res);
 	const region = kind === 'region';
 	const head: string[] = [];
 	const lead = sheets_for(unit, res, region ? null : head);
 	if (!marked) return { html: lead + unit.cur, head: head.join(''), body: '' };
-	const s = settle(unit.cur, marked.record, { dev: res.dev });
+	const s = settle(named_sheets(unit.cur, res), marked.record, { dev: res.dev });
 	if (region)
 		return { html: lead + s.html + (s.check ? check_script(s.check) : ''), head: '', body: '' };
 	head.push(...s.head);

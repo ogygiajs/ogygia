@@ -16,6 +16,11 @@ export interface RewriteContext {
 	event: RequestEvent;
 	/** Fires when the request is cancelled (the visitor left): stop the render, nothing reads it. */
 	signal: AbortSignal;
+	/** A new id on each call, unique within the page, parts it loads later included: `"1"`, `"2"`, …
+	 *  in a document response, and with a short random prefix of the answer's own in a region answer
+	 *  (`"k3x9ab2-1"`), so it never clashes with the page it lands in. For an `id` and the `for` or
+	 *  `aria-*` that names it. Equal elements in one batch are rendered once, and share its ids. */
+	id(): string;
 }
 
 /** One outermost element `match` picked, as `render` gets it. */
@@ -47,6 +52,12 @@ export interface RewriteSheet {
 	 *  the rendering request's: it fits a document response's own sheets, never a region answer's or
 	 *  an incoming page's, which go into the page's head under the page's nonce. */
 	attrs?: Readonly<Record<string, string>>;
+	/** The elements that need this sheet in their shadow root too: a tag name (`x-button`), a class
+	 *  (`.sc-x-button`), or `'*'` (every element ogygia restores). Each restored host of the response
+	 *  whose own tree (what its shadow root will hold) has a matching element gets the key added to
+	 *  its `og-shadow`, after the keys its render named. Only sheets the response declared before the
+	 *  host is sent count: from any render, in any chunk before it or its own. */
+	usedBy?: string | readonly string[];
 }
 
 /** One element's render: its HTML and the sheets it needs. A string is shorthand for `{ html }`. */
@@ -58,6 +69,12 @@ export interface ElementRewrite {
 	 *  exactly these names, or the names this test accepts. Only the outermost match is sent; a match
 	 *  inside it goes with it. */
 	match: MatchSpec;
+	/** Elements inside a matched element that `render` never sees (same forms as `match`, on any tag
+	 *  name). Each outermost one is swapped for `<og-held og-i="N"></og-held>` (N from 0 in each
+	 *  element) before `render`, and put back wherever the render left its mark, with the attributes
+	 *  the render wrote on the mark (the render's value wins; `class` tokens are joined). A mark the
+	 *  render dropped, repeated or made up fails the element (`rewrite_held_lost`). */
+	hold?: MatchSpec;
 	/** Renders a batch: one result per element, in order. Called once per chunk of the page with
 	 *  that chunk's elements, and once per region answer. */
 	render(

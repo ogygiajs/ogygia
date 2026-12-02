@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { check, check_event } from './check.ts';
 import { OgygiaError } from './messages.ts';
-import { step_of } from './pass.ts';
+import { Ids, step_of } from './pass.ts';
 import { slot } from './requests.ts';
 import type {
 	CheckOptions,
@@ -93,12 +93,15 @@ export function rewrite(definition: ElementRewrite | PageRewrite): Rewrite | Who
 	return Object.assign(handle, {
 		html: async (html: string, ctx: Partial<RewriteContext> = {}) => {
 			const event: RequestEvent = ctx.event ?? check_event();
+			const kind = ctx.kind ?? 'document';
+			const names = new Ids();
 			return page(html, {
-				kind: ctx.kind ?? 'document',
+				kind,
 				csr: ctx.csr ?? false,
 				url: ctx.url ?? event.url,
 				event,
-				signal: ctx.signal ?? event.request.signal
+				signal: ctx.signal ?? event.request.signal,
+				id: ctx.id ?? (() => names.next(kind))
 			});
 		}
 	});

@@ -57,10 +57,11 @@ async function through(
 	chunks: readonly string[],
 	csr: boolean,
 	answer: boolean,
-	render: typeof identity = identity
+	render: typeof identity = identity,
+	hold?: readonly string[]
 ) {
 	const pass = rewrite_pass(
-		[step_of({ match: 'x-', render }), step_of({ match: ['x-b'], render })],
+		[step_of({ match: 'x-', hold, render }), step_of({ match: ['x-b'], render })],
 		EVENT,
 		{ dev: false, failed: () => {} }
 	);
@@ -117,6 +118,28 @@ describe('a render that only adds beside each element', () => {
 			);
 			for (const [html, chunks] of cases) {
 				const out = await through(chunks, csr, answer, beside);
+				const page = out.html.replaceAll(TOKEN, '').replace(FIRST_LOAD, '');
+				expect(page, JSON.stringify(chunks)).toBe(html);
+				expect(out.region.replaceAll(TOKEN, ''), html).toBe(html);
+			}
+		});
+});
+
+describe('a render that holds elements back and only adds beside each element', () => {
+	for (const [csr, answer] of [
+		[false, false],
+		[true, false],
+		[false, true]
+	] as const)
+		it(`gets every held element back where it was, byte for byte (csr ${csr}, answer ${answer})`, async () => {
+			const cases: [string, string[]][] = [];
+			fuzz(
+				markup.chain((html) => cuts(html).map((chunks) => [html, chunks] as [string, string[]])),
+				(c) => void cases.push(c),
+				{ runs: 300 }
+			);
+			for (const [html, chunks] of cases) {
+				const out = await through(chunks, csr, answer, beside, ['x-b', 'div', 'svg', 'li']);
 				const page = out.html.replaceAll(TOKEN, '').replace(FIRST_LOAD, '');
 				expect(page, JSON.stringify(chunks)).toBe(html);
 				expect(out.region.replaceAll(TOKEN, ''), html).toBe(html);
