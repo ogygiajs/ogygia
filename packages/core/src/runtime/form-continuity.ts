@@ -33,23 +33,15 @@ function close_restore(): void {
 
 const is_checkable = (f: HTMLInputElement) => f.type === 'checkbox' || f.type === 'radio';
 
-const SECRET_TYPES: ReadonlySet<string> = new Set(['password', 'hidden']);
-const SECRET_AUTOFILL: ReadonlySet<string> = new Set([
-	'off',
-	'current-password',
-	'new-password',
-	'one-time-code'
-]);
+const SECRET_AUTOFILL = /(^|\s)((off|current-password|new-password|one-time-code)(\s|$)|cc-)/;
 
 function keepable(f: HTMLInputElement): boolean {
-	if (f.closest(`[${OGYGIA_NO_KEEP}]`) || SECRET_TYPES.has(f.type)) return false;
-	const tokens = (f.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
-	for (const token of tokens)
-		if (SECRET_AUTOFILL.has(token) || token.startsWith('cc-')) return false;
-	if (tokens.length === 1 && tokens[0] === 'on') return true;
+	if (f.closest(`[${OGYGIA_NO_KEEP}]`) || f.type === 'password' || f.type === 'hidden')
+		return false;
+	const own = (f.getAttribute('autocomplete') ?? '').trim().toLowerCase();
+	if (SECRET_AUTOFILL.test(own)) return false;
 	const form = f.form;
-	const inherited = form && Element.prototype.getAttribute.call(form, 'autocomplete');
-	return inherited?.trim().toLowerCase() !== 'off';
+	return own === 'on' || !form || !Element.prototype.matches.call(form, '[autocomplete=off i]');
 }
 
 function url_of(value: string | null): URL | null {
