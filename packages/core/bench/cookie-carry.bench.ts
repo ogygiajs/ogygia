@@ -6,7 +6,16 @@
 import { bench } from '@bench/heisenbench/bench';
 import type { RequestEvent } from '@sveltejs/kit';
 import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts';
-import { CookieCarry } from '../src/server/cookie-carry.ts';
+import { CookieCarry, split_set_cookie } from '../src/server/cookie-carry.ts';
+
+/** `n` headers of three cookies each, joined with commas as a Headers without `getSetCookie`
+ *  hands them over, one with an `Expires` date whose comma stays. */
+const joined = (n: number): string[] =>
+	Array.from(
+		{ length: n },
+		(_, i) =>
+			`s${i}=v${i}; Path=/; HttpOnly, p${i}=dark; Path=/; Expires=Wed, 21 Oct 2026 07:28:00 GMT, t${i}=1; Max-Age=60`
+	);
 
 type Opts = { path: string; domain?: string; maxAge?: number; encode?: (v: string) => string };
 
@@ -85,5 +94,18 @@ bench(
 		scale: (_, k) => ({
 			events: Array.from({ length: 20 * k }, () => () => kit_event('/doc.html'))
 		})
+	}
+);
+
+bench(
+	'cookie carry: forty joined set-cookie headers split as Kit splits them (no getSetCookie)',
+	({ headers }) => {
+		let n = 0;
+		for (const h of headers) n += split_set_cookie(h).length;
+		return n;
+	},
+	{
+		setup: () => ({ headers: joined(40) }),
+		scale: (_, k) => ({ headers: joined(40 * k) })
 	}
 );
