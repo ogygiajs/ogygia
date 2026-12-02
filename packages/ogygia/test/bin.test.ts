@@ -43,6 +43,13 @@ for (const [name, bin] of Object.entries(BINS)) {
 			assert.ok(res.err.includes('https://ogygiajs.dev/e/command_removed?command=init'), res.err);
 		});
 
+		it('tells an app without ogygia to install it before copying the skill out of it', () => {
+			const res = run(bin, ['init']);
+			const install = res.err.search(/install `ogygia` in the app first/i);
+			assert.ok(install !== -1, res.err);
+			assert.ok(install < res.err.indexOf('cp node_modules/ogygia/skill/SKILL.md'), res.err);
+		});
+
 		it('says the same with no command at all', () => {
 			const res = run(bin, []);
 			assert.equal(res.status, 1);

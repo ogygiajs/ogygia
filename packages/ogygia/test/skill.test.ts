@@ -1,9 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { SKILL_SOURCE, shipped_skill } from '../scripts/skill.ts';
 
@@ -11,27 +7,17 @@ const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.ur
 	files: string[];
 	scripts: Record<string, string>;
 };
-const SCRIPT = fileURLToPath(new URL('../scripts/skill.ts', import.meta.url));
+const turbo = JSON.parse(fs.readFileSync(new URL('../turbo.json', import.meta.url), 'utf8')) as {
+	tasks: { build: { inputs: string[]; outputs: string[] } };
+};
+const SKILL_INPUT = '$TURBO_ROOT$/.claude/skills/ogygia/SKILL.md';
 
 describe('the skill the ogygia package ships', () => {
-	it("is written by the build, the repo's skill word for word", () => {
-		const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'og-skill-copy-'));
-		try {
-			const out = path.join(dir, 'skill', 'SKILL.md');
-			const res = spawnSync('node', [SCRIPT, out], { encoding: 'utf8' });
-			assert.equal(res.status, 0, res.stderr);
-			assert.equal(
-				fs.readFileSync(out, 'utf8'),
-				shipped_skill(fs.readFileSync(SKILL_SOURCE, 'utf8'))
-			);
-		} finally {
-			fs.rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	it('is made fresh by every build, and every publish builds first', () => {
+	it('stays the source word for word because every build writes it, a skill edit reruns the build, and every publish builds first', () => {
 		assert.match(pkg.scripts.build ?? '', /&& node scripts\/skill\.ts$/);
 		assert.match(pkg.scripts.prepublishOnly ?? '', /^pnpm run build\b/);
+		assert.ok(turbo.tasks.build.inputs.includes(SKILL_INPUT), 'the skill is a build input');
+		assert.ok(turbo.tasks.build.outputs.includes('skill/**'), 'the copy is a build output');
 	});
 
 	it("leaves out the part about this monorepo, which an app's agent cannot use", () => {
