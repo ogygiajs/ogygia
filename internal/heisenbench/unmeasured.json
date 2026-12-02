@@ -5237,6 +5237,26 @@
 			"reason": "the store verdict before the body is read: a few field and header reads on a Response (not cloneable), constant work; proven in packages/postrender/test/dev-note.test.ts"
 		},
 		{
+			"id": "packages/postrender/src/adapters/batch.ts > PurgeBatch > constructor",
+			"reason": "keeps a send function and a cap, once per edge adapter"
+		},
+		{
+			"id": "packages/postrender/src/adapters/batch.ts > PurgeBatch > add",
+			"reason": "pushes one URL and opens a batch once per turn (holds a promise, not cloneable), constant work; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/adapters/batch.ts > PurgeBatch > add > then:0~51241d",
+			"reason": "sends a turn's URLs in chunks of the edge's cap; the cost is the edge's network call; proven in packages/postrender/test/postrender.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/requests.ts > decisions:0~7eade1 > decide",
+			"reason": "a few boolean ands over a small input, constant work; every row is checked in packages/postrender/test/requests.test.ts"
+		},
+		{
+			"id": "packages/postrender/src/requests.ts > decisions:0~7eade1 > refuse",
+			"reason": "one boolean and, constant work; every row is checked in packages/postrender/test/requests.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/rules.ts > watch_turns",
 			"reason": "browser only, dev and e2e builds: hands the rule the scheduler's check, once as it loads; proven in packages/core/test/browser/turns-counted.test.ts"
 		},
