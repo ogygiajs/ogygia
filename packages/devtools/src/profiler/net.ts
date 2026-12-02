@@ -490,6 +490,18 @@ export interface UpstreamTrace {
 	profiler?: string;
 }
 
+/** An upstream call as a response header may name it to any client: host and path, relative or
+ *  absolute, with no query or fragment (test: profiler › never its query or fragment). */
+export function upstream_name(url: string): string {
+	try {
+		const u = new URL(url, 'http://relative.invalid');
+		return (u.host === 'relative.invalid' ? '' : u.host) + u.pathname;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- not a URL: the text before any query or fragment is its name
+	} catch {
+		return url.split('?')[0]!.split('#')[0]!;
+	}
+}
+
 export function encode_trace(t: UpstreamTrace): string {
 	let top = t.top ?? [];
 	let s = '';

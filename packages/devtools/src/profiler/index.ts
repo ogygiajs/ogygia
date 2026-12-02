@@ -51,7 +51,7 @@ import {
 } from './analyze.ts';
 import { route_dirs as route_folders } from './route-files.ts';
 import type { AnswerKeep, CallerSite, NetCall, NetContext } from './net.ts';
-import { TRACE_HEADER, encode_trace } from './net.ts';
+import { TRACE_HEADER, encode_trace, upstream_name } from './net.ts';
 import type { IoOp } from './async-io.ts';
 import {
 	report_json,
@@ -2983,6 +2983,7 @@ class Profiler {
 				});
 			const target = new URL(ctx.url);
 			target.searchParams.delete(AFTER_LOGIN_PARAM);
+			target.searchParams.delete('key');
 			// (the browser goes to `next` with a GET: a state change is a POST only, so its `next` is
 			// the dashboard; test: profiler-login-guard › where it goes after)
 			const next = encodeURIComponent(
@@ -7101,19 +7102,12 @@ class Profiler {
 							`net;desc="outbound (${ctx.net.length})";dur=${net_ms.toFixed(1)}`
 						);
 						// the slowest outbound calls by name (`up1`…`up3`): the browser shows which upstream a
-						// slow request waited on (no query strings: they can carry tokens)
+						// slow request waited on
 						const top = [...ctx.net]
 							.sort((x, y) => y.ms + (y.body_ms ?? 0) - (x.ms + (x.body_ms ?? 0)))
 							.slice(0, 3);
 						top.forEach((x, i) => {
-							// host + path only, relative or absolute (a query can carry a token)
-							let where = x.url.split('?')[0].split('#')[0];
-							try {
-								const u = new URL(x.url, 'http://relative.invalid');
-								where = (u.host === 'relative.invalid' ? '' : u.host) + u.pathname;
-								// oxlint-disable-next-line ogygia/no-silent-failures -- not a URL: the stripped string is kept
-							} catch {}
-							const desc = `${x.method ?? 'GET'} ${where}`
+							const desc = `${x.method ?? 'GET'} ${upstream_name(x.url)}`
 								.slice(0, 120)
 								.split('"')
 								.join("'")
@@ -7140,7 +7134,10 @@ class Profiler {
 								top: [...net]
 									.sort((x, y) => y.ms - x.ms)
 									.slice(0, 5)
-									.map((x) => ({ url: x.url.slice(0, 200), ms: round2(x.ms + (x.body_ms ?? 0)) })),
+									.map((x) => ({
+										url: upstream_name(x.url).slice(0, 200),
+										ms: round2(x.ms + (x.body_ms ?? 0))
+									})),
 								profiler: this.base
 							})
 						);

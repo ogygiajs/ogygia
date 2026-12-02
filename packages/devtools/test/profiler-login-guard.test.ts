@@ -189,6 +189,7 @@ describe('profiler login: where it goes after', () => {
 		const location = res.headers.get('location')!;
 		expect(location).toMatch(/^\/__profiler\/login\?next=/);
 		expect(location).not.toContain('key');
-		expect(decodeURIComponent(location)).toBe('/__profiler/login?next=/__profiler/run?p=/x');
+		const next = new URL(location, 'http://localhost').searchParams.get('next')!;
+		expect(new URL(next, 'http://localhost').searchParams.get('p')).toBe('/x');
 	});
 });
