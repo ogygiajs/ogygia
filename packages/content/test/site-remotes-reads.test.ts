@@ -49,8 +49,17 @@ const mounted = () =>
 	site({
 		outline: docs(),
 		base: '/docs',
-		context: (event) => (event.url.searchParams.has('preview') ? { preview: true } : {})
+		context: (event) =>
+			(event.cookies as { get(n: string): string | undefined } | undefined)?.get('preview')
+				? { preview: true }
+				: {}
 	});
+
+/** A query remote's request: its URL is the remote endpoint; the preview rides a cookie. */
+const request = (preview: boolean) => ({
+	url: new URL('https://x.dev/_app/remote/x'),
+	cookies: { get: (n: string) => (preview && n === 'preview' ? '1' : undefined) }
+});
 
 const hrefs = (tree: NavTree) =>
 	tree.filter((n): n is NavLeaf => n.kind === 'leaf').map((l) => l.href);
@@ -138,16 +147,16 @@ describe('a body the page remote cannot scope', () => {
 describe("a site's query remotes read in the request's context", () => {
 	it('a query-mode page remote returns a draft when the site derives a preview context', async () => {
 		const r = remotes(mounted(), { modes: { page: 'query', nav: 'query' } });
-		__set_request_event({ url: new URL('https://x.dev/docs/secret?preview') });
+		__set_request_event(request(true));
 		expect((await r.page('secret'))?.entry.data.title).toBe('Secret');
 		expect(hrefs(await r.nav())).toEqual(['/docs/install', '/docs/secret']);
-		__set_request_event({ url: new URL('https://x.dev/docs/secret') });
+		__set_request_event(request(false));
 		expect(await r.page('secret')).toBeNull();
 	});
 
 	it('a prerendered remote reads the public projection, whatever the request', async () => {
 		const r = remotes(mounted());
-		__set_request_event({ url: new URL('https://x.dev/docs/secret?preview') });
+		__set_request_event(request(true));
 		expect(await r.page('secret')).toBeNull();
 		expect(hrefs(await r.nav())).toEqual(['/docs/install']);
 	});
