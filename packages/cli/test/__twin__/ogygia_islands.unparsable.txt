@@ -1,5 +1,0 @@
-0 marked region(s)
-
-```json
-[]
-```
