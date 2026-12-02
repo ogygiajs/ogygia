@@ -89,11 +89,21 @@ jobs:
       - name: Record the baseline verdict
         run: echo "BASELINE=${{ steps.baseline.outcome }}" >> "$GITHUB_ENV"
 
-      - name: Bump svelte to latest and @sveltejs/kit to the latest ${{ matrix.kit }}.x across the workspace
+      # The bump script from this workflow's own commit: the branch under test (the parked kit3) may
+      # not have it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+          path: .watch
+          sparse-checkout: .github/scripts
+
+      - name: Bump svelte to latest and @sveltejs/kit to the latest ${{ matrix.kit }}.x in the default catalog
         run: |
-          # Runs in every workspace package that depends on them (docs, the test apps, fixture apps,
-          # lib devDeps); the specs ignore each package's own range.
-          pnpm -r update svelte@latest "@sveltejs/kit@${{ matrix.kit_spec }}"
+          # Every package on `catalog:` follows; a named catalog (kit3, peers, a frozen repro) keeps
+          # its own pins (.github/scripts/upstream-bump.ts, #2262).
+          node .watch/.github/scripts/upstream-bump.ts "${{ matrix.kit_spec }}"
+          pnpm install --no-frozen-lockfile
           # Record the resolved versions the apps actually build against, for the failure report.
           {
             echo "SVELTE_VERSION=$(node -p "require('./apps/docs/node_modules/svelte/package.json').version")"
@@ -194,7 +204,7 @@ jobs:
             fi
             printf 'Reproduce locally, on `%s`:\n\n' "${REF}"
             printf '%s\n' '```sh'
-            printf 'pnpm -r update svelte@latest "@sveltejs/kit@%s"\n' "${KIT_SPEC}"
+            printf 'node .github/scripts/upstream-bump.ts "%s" && pnpm install --no-frozen-lockfile\n' "${KIT_SPEC}"
             printf '%s\n' 'pnpm -C packages/core exec vitest run test/canary && pnpm -C packages/compiler exec vitest run test/canary'
             printf '%s\n' 'pnpm run check && pnpm turbo run e2e --concurrency=1 --force'
             printf '%s\n\n' '```'
