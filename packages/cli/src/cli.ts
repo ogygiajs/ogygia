@@ -241,7 +241,7 @@ const svFileApi = {
  * a `svelte.config.{js,ts}` OR the `sveltekit({ … })` call in `vite.config`. `svelteConfig.edit`
  * routes each option to the right place. We MERGE (never clobber) an existing `preprocess`/`extensions`.
  */
-function wireSvelteConfig(asyncCompiler: boolean): void {
+function wireSvelteConfig(siteLayer: boolean): void {
 	svelteConfig.edit({ sv: svFileApi, cwd }, ({ ast, js, property, override }) => {
 		js.imports.addNamed(ast, { from: '@sveltejs/vite-plugin-svelte', imports: ['vitePreprocess'] });
 		js.imports.addNamed(ast, {
@@ -272,7 +272,7 @@ function wireSvelteConfig(asyncCompiler: boolean): void {
 		}
 
 		// experimental.async — site-layer components use top-level `await`; the compiler needs this on.
-		if (asyncCompiler) {
+		if (siteLayer) {
 			const co = property('compilerOptions', { fallback: js.object.create({}) });
 			const experimental = js.object.property(co, {
 				name: 'experimental',
@@ -282,12 +282,17 @@ function wireSvelteConfig(asyncCompiler: boolean): void {
 				name: 'async',
 				fallback: js.common.parseExpression('true')
 			});
+			const kitExperimental = property('experimental', { fallback: js.object.create({}) });
+			js.object.property(kitExperimental, {
+				name: 'remoteFunctions',
+				fallback: js.common.parseExpression('true')
+			});
 		}
 	});
 }
 
 /** Steps that wire the ogygia RUNTIME into the app (plugin, hooks, types). Shared by both commands. */
-function wireOgygia(pf: Preflight, markdown: boolean, asyncCompiler = false): void {
+function wireOgygia(pf: Preflight, markdown: boolean, siteLayer = false): void {
 	const { viteConfig, ext } = pf;
 
 	// 1. Dependency — pinned to this CLI's own (matching) version.
@@ -313,9 +318,9 @@ function wireOgygia(pf: Preflight, markdown: boolean, asyncCompiler = false): vo
 
 	// 2b. svelte config — `.svx` extensions + preprocessor (and the async compiler for the site layer).
 	if (markdown) {
-		wireSvelteConfig(asyncCompiler);
+		wireSvelteConfig(siteLayer);
 		stdout.write(
-			`  ${ok('✓')} svelte config ${dim(asyncCompiler ? '(.svx + async)' : '(.svx)')}\n`
+			`  ${ok('✓')} svelte config ${dim(siteLayer ? '(.svx + async + remote functions)' : '(.svx)')}\n`
 		);
 	}
 
@@ -541,8 +546,7 @@ Scaffolds a docs site (site + content + routes + a Shell layout).
 	const sub = routeDir.slice('src/routes'.length); // '' | '/docs'
 	const urlBase = sub; // mount prefix in URLs ('' = root)
 	const rd = (rel: string) => path.posix.join(routeDir, rel);
-	const emitArg = urlBase ? `{ base: ${JSON.stringify(urlBase)} }` : '';
-	const searchBase = urlBase ? `, { base: ${JSON.stringify(urlBase)} }` : '';
+	const siteBase = urlBase ? `, base: ${JSON.stringify(urlBase)}` : '';
 
 	stdout.write(`\n${strong('ogygia site')} — scaffolding your docs site…\n`);
 
@@ -552,17 +556,31 @@ Scaffolds a docs site (site + content + routes + a Shell layout).
 
 	// The site — nav, doc resolver, search, sitemap/llms/raw, prev/next. Never clobbered without --force.
 	place(
-		'src/lib/docs.ts',
+		'src/lib/docs.server.ts',
 		`import { content, outline, site } from '@ogygia/content';
 
 // A docs collection: every file under \`src/content/docs\` becomes a page. Its id is the path below
 // \`content/docs\` without the extension, so \`guides/deploy.svx\` is served at \`/guides/deploy\`.
+// This file ends in \`.server.ts\`, so Kit never lets client code import the collection.
 const guides = content({
 	loader: import.meta.og.loader.markdown('../content/docs')
 });
 
-// \`site()\` mints the site the shell + routes consume — name it what it is.
-export const docs = site({ outline: outline([{ label: 'Docs', items: guides }]), prevNext: 'graph' });
+// \`site()\` mints the site the server routes and the remote functions read.
+export const docs = site({
+	outline: outline([{ label: 'Docs', items: guides }]),
+	prevNext: 'graph'${siteBase}
+});
+`,
+		force
+	);
+	place(
+		'src/lib/docs.remote.ts',
+		`import { remotes } from '@ogygia/content/server';
+import { docs } from './docs.server';
+
+// The remote functions pages and the layout read the site through. Only these cross to the page.
+export const { nav, meta, page, search } = remotes(docs);
 `,
 		force
 	);
@@ -611,8 +629,8 @@ your prose and it hydrates on its own — no client bundle for the rest of the p
 
 	// Doc route — the three-file mount + the render page.
 	place(
-		rd('[...slug]/+page.ts'),
-		`import { docs } from '$lib/docs';
+		rd('[...slug]/+page.server.ts'),
+		`import { docs } from '$lib/docs.server';
 
 // The three-file mount: page options are yours; load + entries come off the site.
 export const prerender = true;
@@ -626,7 +644,7 @@ export const entries = docs.entries;
 		`<script lang="ts">
 	import { page } from '$app/state';
 	import { Doc } from '@ogygia/content';
-	import { docs } from '$lib/docs';
+	import * as docs from '$lib/docs.remote';
 
 	// csr=false: the body renders in this route's SSR pass, so islands inside the .svx hydrate.
 	const view = (await docs.page(page.params.slug ?? ''))!;
@@ -651,10 +669,10 @@ export const prerender = true;
 	place(
 		rd('+page.svelte'),
 		`<script lang="ts">
-	import { docs } from '$lib/docs';
+	import { nav } from '$lib/docs.remote';
 
-	// \`docs.nav()\` is plain data — queryable outside the sidebar. Find the first real page to link to.
-	const tree = await docs.nav(${emitArg || ''});
+	// \`nav()\` is plain data — queryable outside the sidebar. Find the first real page to link to.
+	const tree = await nav();
 	const first = tree
 		.flatMap((n) => (n.kind === 'group' ? n.items : [n]))
 		.find((n) => n.kind === 'leaf');
@@ -686,17 +704,19 @@ export const prerender = true;
 	//  · a DIFFERENT layout you wrote  → never clobber without opt-in: `--force`, or a "yes" at the
 	//    interactive prompt. `-y` (accept safe defaults) does NOT clobber — it aborts with guidance.
 	const layoutBody = `<script lang="ts">
+	import { page } from '$app/state';
 	import DocsShell from '@ogygia/content/docs-shell';
 	// Styling is opt-in — import the stock look here, or delete these two lines and bring your own
 	// CSS against the \`.og-*\` hooks.
 	import '@ogygia/content/theme.css';
 	import '@ogygia/content/shell.css';
-	import { docs } from '$lib/docs';
+	import { meta } from '$lib/docs.remote';
 
 	let { children } = $props();
+	const shell = await meta(page.params.slug ?? '');
 </script>
 
-<DocsShell site={docs} base=${JSON.stringify(urlBase)} title="Docs">
+<DocsShell meta={shell} base=${JSON.stringify(urlBase)} title="Docs">
 	{@render children()}
 </DocsShell>
 `;
@@ -726,7 +746,7 @@ export const prerender = true;
 	// Emit routes — search index, sitemap, llms.txt, raw markdown, and the no-JS /search page.
 	place(
 		rd('search.json/+server.ts'),
-		`import { docs } from '$lib/docs';
+		`import { docs } from '$lib/docs.server';
 
 export const prerender = true;
 export const GET = docs.emit.search();
@@ -735,25 +755,25 @@ export const GET = docs.emit.search();
 	);
 	place(
 		rd('sitemap.xml/+server.ts'),
-		`import { docs } from '$lib/docs';
+		`import { docs } from '$lib/docs.server';
 
 export const prerender = true;
-export const GET = docs.emit.sitemap(${emitArg});
+export const GET = docs.emit.sitemap();
 `,
 		force
 	);
 	place(
 		rd('llms.txt/+server.ts'),
-		`import { docs } from '$lib/docs';
+		`import { docs } from '$lib/docs.server';
 
 export const prerender = true;
-export const GET = docs.emit.llms(${emitArg});
+export const GET = docs.emit.llms();
 `,
 		force
 	);
 	place(
 		rd('[...slug].md/+server.ts'),
-		`import { docs } from '$lib/docs';
+		`import { docs } from '$lib/docs.server';
 
 // Every doc, served as raw markdown at \`<slug>.md\` (great for LLMs and \`view source\`).
 export const prerender = true;
@@ -765,14 +785,14 @@ export const entries = raw.entries;
 	);
 	place(
 		rd('search/+page.server.ts'),
-		`import { docs } from '$lib/docs';
+		`import { docs } from '$lib/docs.server';
 import type { PageServerLoad } from './$types';
 
 // No-JS search: the /search page renders results server-side. With JS, the ⌘K palette takes over.
 export const prerender = false;
 export const load: PageServerLoad = async ({ url }) => {
 	const q = (url.searchParams.get('q') ?? '').trim();
-	return { q, hits: q ? await docs.search(q${searchBase}) : [] };
+	return { q, hits: q ? await docs.search(q) : [] };
 };
 `,
 		force
@@ -824,7 +844,7 @@ ${ok('✔')} your docs site is scaffolded.
 Next:
   • Start it: ${accent('npm run dev')} ${dim(`(then open ${urlBase || '/'})`)}
   • Write pages in ${dim('src/content/docs')} — the file path is the URL.
-  • Tune the site (nav, versions, i18n) in ${dim('src/lib/docs.ts')}.
+  • Tune the site (nav, versions, i18n) in ${dim('src/lib/docs.server.ts')}.
   Docs: ${accent('https://ogygiajs.dev')}
 `);
 }

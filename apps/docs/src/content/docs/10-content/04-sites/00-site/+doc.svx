@@ -27,7 +27,7 @@ pnpm dlx ogygia site init
 
 :::
 
-The scaffold is ordinary app code that you own: a `folder()` collection, a `site()` next to it, a catch-all route and a layout that mounts the shell. The rest of this page explains what those few files do.
+The scaffold is ordinary app code that you own: a collection and its `site()` in a server-only `docs.server.ts`, the site's remote functions in `docs.remote.ts`, a catch-all route and a layout that mounts the shell. The rest of this page explains what those few files do.
 
 ## The whole thing in one file
 

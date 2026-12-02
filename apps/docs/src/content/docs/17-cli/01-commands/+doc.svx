@@ -52,12 +52,13 @@ It then installs with the package manager whose lockfile it finds (pnpm, yarn or
 npx ogygia site init [--layout <path>] [--force] [--no-install] [-y]
 ```
 
-Scaffolds a docs site on the [content site layer](/docs/content/sites/site#from-zero) as ordinary files you own. It first runs the same wiring as `init` with markdown on, and it also turns on Svelte's async compiler (`compilerOptions.experimental.async`), because the site's components use top-level `await`. Then it writes these files, with the routes placed in the layout's folder:
+Scaffolds a docs site on the [content site layer](/docs/content/sites/site#from-zero) as ordinary files you own. It first runs the same wiring as `init` with markdown on. It also turns on Svelte's async compiler (`compilerOptions.experimental.async`), because the site's components use top-level `await`, and Kit's remote functions (`kit.experimental.remoteFunctions`), because pages read the site through them. Then it writes these files, with the routes placed in the layout's folder:
 
-- `src/lib/docs.ts`, the collection and its `site()`.
+- `src/lib/docs.server.ts`, the collection and its `site()`. It is a server-only file, so the corpus never reaches a client bundle. A site under a prefix gets its `base` here.
+- `src/lib/docs.remote.ts`, the site's remote functions (`nav`, `meta`, `page`, `search`), made by `remotes(docs)`. Components import these, never the server file.
 - Two starter pages in `src/content/docs/`, only when that folder has no `.svx` page yet.
-- The doc route, `[...slug]/+page.ts` and `[...slug]/+page.svelte`.
-- `+layout.ts` (`csr = false`, `prerender = true`), a home `+page.svelte`, and the layout itself, which mounts `DocsShell` and imports `theme.css` and `shell.css`.
+- The doc route, `[...slug]/+page.server.ts` and `[...slug]/+page.svelte`.
+- `+layout.ts` (`csr = false`, `prerender = true`), a home `+page.svelte`, and the layout itself, which mounts `DocsShell` with the `meta` remote and imports `theme.css` and `shell.css`.
 - The `search.json`, `sitemap.xml`, `llms.txt` and `[...slug].md` endpoints, a search page that works without JavaScript, and `+error.svelte`.
 
 A file that already exists is kept unless you pass `--force`. The layout gets more care, since it is the file you are most likely to have written yourself: a layout that already mounts the ogygia shell is kept, and any other layout is replaced only with `--force` or a "yes" at the prompt.

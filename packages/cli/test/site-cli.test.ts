@@ -100,14 +100,15 @@ describe('site init — svelte.config project', () => {
 
 		// every route + the site + starter content exists
 		for (const f of [
-			'src/lib/docs.ts',
+			'src/lib/docs.server.ts',
+			'src/lib/docs.remote.ts',
 			'src/content/docs/introduction.svx',
 			'src/content/docs/getting-started.svx',
 			'src/routes/+layout.svelte',
 			'src/routes/+layout.ts',
 			'src/routes/+page.svelte',
 			'src/routes/+error.svelte',
-			'src/routes/[...slug]/+page.ts',
+			'src/routes/[...slug]/+page.server.ts',
 			'src/routes/[...slug]/+page.svelte',
 			'src/routes/[...slug].md/+server.ts',
 			'src/routes/search.json/+server.ts',
@@ -138,7 +139,7 @@ describe('site init — svelte.config project', () => {
 
 		// the layout mounts the docs shell at the root base
 		expect(read(dir, 'src/routes/+layout.svelte')).toMatch(
-			/<DocsShell site=\{docs\} base="" title="Docs">/
+			/<DocsShell meta=\{shell\} base="" title="Docs">/
 		);
 		// hooks wired
 		expect(read(dir, 'src/hooks.server.ts')).toContain('ogygia.handle()');
@@ -149,13 +150,10 @@ describe('site init — svelte.config project', () => {
 		expect(run(dir, ['init', '-y', '--no-install']).status).toBe(0);
 		// the no-JS search page queries the site it imports (`docs`), never an unbound `site`
 		expect(read(dir, 'src/routes/search/+page.server.ts')).toMatch(
-			/import \{ docs \} from '\$lib\/docs';[\s\S]*await docs\.search\(q\)/
+			/import \{ docs \} from '\$lib\/docs\.server';[\s\S]*await docs\.search\(q\)/
 		);
 		for (const f of [
-			'src/routes/+layout.svelte',
-			'src/routes/+page.svelte',
-			'src/routes/[...slug]/+page.ts',
-			'src/routes/[...slug]/+page.svelte',
+			'src/routes/[...slug]/+page.server.ts',
 			'src/routes/[...slug].md/+server.ts',
 			'src/routes/search.json/+server.ts',
 			'src/routes/sitemap.xml/+server.ts',
@@ -163,9 +161,37 @@ describe('site init — svelte.config project', () => {
 			'src/routes/search/+page.server.ts'
 		]) {
 			const src = read(dir, f);
-			expect(src, f).toContain("import { docs } from '$lib/docs';");
+			expect(src, f).toContain("import { docs } from '$lib/docs.server';");
 			expect(src, f).not.toMatch(/\bsite\.\w/);
 		}
+	});
+
+	it('components read the site only through its remote functions, never the server-only file', () => {
+		const dir = svelteConfigProject();
+		expect(run(dir, ['init', '-y', '--no-install']).status).toBe(0);
+		expect(read(dir, 'src/lib/docs.remote.ts')).toMatch(
+			/import \{ docs \} from '\.\/docs\.server';[\s\S]*export const \{ nav, meta, page, search \} = remotes\(docs\);/
+		);
+		for (const f of [
+			'src/routes/+layout.svelte',
+			'src/routes/+page.svelte',
+			'src/routes/[...slug]/+page.svelte'
+		]) {
+			const src = read(dir, f);
+			expect(src, f).toMatch(/from '\$lib\/docs\.remote';/);
+			expect(src, f).not.toContain('docs.server');
+		}
+		expect(read(dir, 'src/routes/+layout.svelte')).toContain(
+			'<DocsShell meta={shell} base="" title="Docs">'
+		);
+	});
+
+	it('turns on remote functions under kit in svelte.config', () => {
+		const dir = svelteConfigProject();
+		expect(run(dir, ['init', '-y', '--no-install']).status).toBe(0);
+		expect(read(dir, 'svelte.config.js')).toMatch(
+			/kit:\s*\{[\s\S]*experimental:\s*\{\s*remoteFunctions:\s*true\s*\}/
+		);
 	});
 });
 
@@ -180,6 +206,7 @@ describe('site init — vite.config project', () => {
 		expect(vc).toMatch(/extensions:\s*extensions\(\)/);
 		expect(vc).toMatch(/\.\.\.preprocess\(\)/);
 		expect(vc).toMatch(/async:\s*true/);
+		expect(vc).toMatch(/experimental:\s*\{\s*remoteFunctions:\s*true\s*\}/);
 	});
 });
 
@@ -204,7 +231,7 @@ describe('site init — existing layout', () => {
 		const dir = svelteConfigProject({ 'src/routes/+layout.svelte': CUSTOM });
 		const { status } = run(dir, ['init', '--force', '--no-install']);
 		expect(status).toBe(0);
-		expect(read(dir, 'src/routes/+layout.svelte')).toContain('<DocsShell site={docs}');
+		expect(read(dir, 'src/routes/+layout.svelte')).toContain('<DocsShell meta={shell}');
 	});
 
 	it('recognises an existing ogygia shell as redeemable and keeps it (no --force needed)', () => {
@@ -242,14 +269,13 @@ describe('site init — --layout', () => {
 		expect(has(dir, 'src/routes/docs/[...slug]/+page.svelte')).toBe(true);
 		expect(has(dir, 'src/routes/docs/search.json/+server.ts')).toBe(true);
 		expect(read(dir, 'src/routes/docs/+layout.svelte')).toContain('base="/docs"');
-		// the mount-bound emit endpoints carry the base; search.json holds slugs, the same anywhere
-		expect(read(dir, 'src/routes/docs/sitemap.xml/+server.ts')).toMatch(
-			/docs\.emit\.sitemap\(\{ base: "\/docs" \}\)/
+		expect(read(dir, 'src/lib/docs.server.ts')).toMatch(
+			/site\(\{[\s\S]*prevNext: 'graph',\s*base: "\/docs"\s*\}\)/
 		);
+		expect(read(dir, 'src/routes/docs/sitemap.xml/+server.ts')).toContain('docs.emit.sitemap();');
 		expect(read(dir, 'src/routes/docs/search.json/+server.ts')).toContain('docs.emit.search();');
-		expect(read(dir, 'src/routes/docs/search/+page.server.ts')).toMatch(
-			/docs\.search\(q, \{ base: "\/docs" \}\)/
-		);
+		expect(read(dir, 'src/routes/docs/search/+page.server.ts')).toContain('docs.search(q)');
+		expect(read(dir, 'src/routes/docs/+page.svelte')).toContain('await nav();');
 	});
 
 	it('rejects a --layout outside src/routes', () => {
