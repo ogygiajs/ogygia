@@ -9,6 +9,7 @@ import { __set_build_cache_root } from '@ogygia/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { cache_identity, install_identity } from '../src/markdown/cache-identity.ts';
+import { bridge } from '../src/bridge.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'og-md-cache-identity-'));
 __set_build_cache_root(tmp);
@@ -63,12 +64,43 @@ describe("the markdown cache follows the app's installs and config", () => {
 		expect(new Set([first, upgraded, configured]).size).toBe(3);
 	});
 
-	it('is read once per folder in a build, not on every compile', () => {
+	it('a dev restart after a vite.config edit (one process, a new preprocessor) re-keys the page', async () => {
 		const dir = fs.mkdtempSync(path.join(tmp, 'app-'));
 		fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
-		const first = install_identity(dir);
-		fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'shiki: 9.9.9\n');
-		expect(install_identity(dir)).toBe(first);
+		fs.writeFileSync(path.join(dir, 'vite.config.ts'), 'export default { a: 1 };\n');
+		const saved = bridge.root;
+		bridge.root = dir;
+		try {
+			const entries = () => fs.readdirSync(path.join(tmp, 'markup')).length;
+			const file = '/app/src/content/restart.md';
+			await ogygiaPreprocess().markup!({ content, filename: file });
+			const before = entries();
+			fs.writeFileSync(path.join(dir, 'vite.config.ts'), 'export default { a: 2 };\n');
+			await ogygiaPreprocess().markup!({ content, filename: file });
+			expect(entries()).toBe(before + 1);
+		} finally {
+			bridge.root = saved;
+		}
+	});
+
+	it('reads the app at the Vite root, not the process’s folder', async () => {
+		const one = fs.mkdtempSync(path.join(tmp, 'app-'));
+		const two = fs.mkdtempSync(path.join(tmp, 'app-'));
+		fs.writeFileSync(path.join(one, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
+		fs.writeFileSync(path.join(two, 'pnpm-lock.yaml'), 'shiki: 3.1.0\n');
+		const saved = bridge.root;
+		try {
+			const entries = () => fs.readdirSync(path.join(tmp, 'markup')).length;
+			const file = '/app/src/content/root.md';
+			bridge.root = one;
+			await ogygiaPreprocess().markup!({ content, filename: file });
+			const before = entries();
+			bridge.root = two;
+			await ogygiaPreprocess().markup!({ content, filename: file });
+			expect(entries()).toBe(before + 1);
+		} finally {
+			bridge.root = saved;
+		}
 	});
 });
 

@@ -1,9 +1,10 @@
 // A folder's ids start below its root: the directory the loader names, not the deepest directory its
 // pages happen to share. One page, or pages all in one subfolder, keep the folders between the root
 // and the page.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { folder } from '../src/folder.ts';
 import { rewrite_loaders } from '../src/macros/loaders.ts';
+import { stamp_folder_roots } from '../src/vite/folder-roots.ts';
 import type { GlobMap, Source } from '../src/source.ts';
 
 const page = { metadata: { title: 'x' } };
@@ -28,10 +29,45 @@ describe('a folder with one page', () => {
 			'a'
 		]);
 	});
+});
 
-	it('names it the same as a plain folder() over the same glob', async () => {
-		const src = folder({ '/x/01-a/+doc.svx': page });
-		expect((await src.refs()).map((r) => r.id)).toEqual(['a']);
+/** Runs a hand-written `folder(import.meta.glob(…))` module as the content plugin builds it. */
+async function hand_written(glob: string, keys: string[]): Promise<string[]> {
+	const src = `import { folder } from '@ogygia/content';\nexport const src = folder(import.meta.glob(${JSON.stringify(glob)}));\n`;
+	const code = stamp_folder_roots(src, '/app/src/lib/docs.server.ts') ?? src;
+	const expr = code
+		.slice(code.indexOf('export const src = ') + 19)
+		.replace(/;\s*$/, '')
+		.replace(/\bfolder\(/, '__og_folder(');
+	const glob_fn = (): GlobMap => Object.fromEntries(keys.map((k) => [k, page]));
+	// oxlint-disable-next-line typescript/no-implied-eval -- runs the module's expression as the app would, with the glob it names
+	const made = new Function(
+		'__og_folder',
+		'__glob',
+		`return ${expr.replace(/import\.meta\.glob\(/g, '__glob(')}`
+	)(folder, glob_fn) as Source<unknown>;
+	return (await made.refs()).map((r) => r.id).sort();
+}
+
+describe('a hand-written folder(import.meta.glob(…))', () => {
+	it('takes its ids below the glob’s static base, as loader.folder does', async () => {
+		const keys = ['./x/00-sub/01-a/+doc.svx', './x/00-sub/02-b/+doc.svx'];
+		expect(await hand_written('./x/**/+doc.svx', keys)).toEqual(['sub/a', 'sub/b']);
+		expect(await hand_written('./x/**/+doc.svx', ['./x/01-a/+doc.svx'])).toEqual(['a']);
+	});
+
+	it('keeps every id when a page is added elsewhere', async () => {
+		const keys = ['./x/00-sub/01-a/+doc.svx', './x/01-other/+doc.svx'];
+		expect(await hand_written('./x/**/+doc.svx', keys)).toEqual(['other', 'sub/a']);
+	});
+
+	it('a folder() over a map with no glob root says it guesses its root', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		folder({ '/x/00-sub/01-a/+doc.svx': page, '/x/00-sub/02-b/+doc.svx': page });
+		expect(
+			warn.mock.calls.filter((c) => String(c[0]).includes('content_folder_root_unknown'))
+		).toHaveLength(1);
+		warn.mockRestore();
 	});
 });
 

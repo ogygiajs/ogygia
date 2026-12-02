@@ -123,6 +123,35 @@ describe('git loaders on one repo', () => {
 		);
 	});
 
+	it('a path with glob characters is not a spec: the glob and the checkout would read it apart', () => {
+		for (const sub of [
+			'docs/**',
+			'docs/*.md',
+			'{a,b}',
+			'{..,x}/y',
+			'd[0]',
+			'a?b',
+			'!x',
+			'a(b)',
+			'a\\b'
+		])
+			expect(() => parse_git_spec(`a/b:${sub}`), sub).toThrow(/content_git_spec_invalid|spec/);
+	});
+
+	it('a hex-named ref that fails for another reason keeps git’s own error', () => {
+		const offline = `file://${path.join(tmp, 'no-such-mirror')}`;
+		const err = (() => {
+			try {
+				materialize(parse_git_spec('a/b@deadbeef:api'), { root, base_url: offline });
+			} catch (e) {
+				return String((e as Error).message);
+			}
+			return '';
+		})();
+		expect(err).toMatch(/Command failed: git fetch/);
+		expect(err).not.toMatch(/content_git_short_sha/);
+	});
+
 	it('a ref the repository does not have fails the build with git’s own error', () => {
 		expect(() => materialize(parse_git_spec('a/b@no-such-branch:api'), { root, base_url })).toThrow(
 			/Command failed: git fetch/
