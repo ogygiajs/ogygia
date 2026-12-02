@@ -1,0 +1,3 @@
+How this page behaves at runtime:
+
+• ./Menu.svelte: a server island. Its HTML is fetched later from a signed endpoint (on interaction); show `ogygiaFallback` while it loads. Not interactive unless it nests its own wake island.

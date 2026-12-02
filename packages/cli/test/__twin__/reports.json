@@ -1,0 +1,413 @@
+{
+	"full": {
+		"target": { "page": "/hell", "runs": [700, 720] },
+		"dev": true,
+		"summary": {
+			"verdict": "compute-bound",
+			"window_ms": 1600,
+			"busy_ms": 1300,
+			"busy_pct": 81,
+			"cpu_percent": 90,
+			"rss_mb": 212
+		},
+		"findings": [
+			{ "severity": "warn", "message": "something broad" },
+			{ "severity": "critical", "code": "heap-growth" },
+			{ "severity": "odd", "message": "an unknown severity" }
+		],
+		"budget": [
+			{ "label": "your code", "category": "app", "ms": 600, "pct": 37.5 },
+			{ "label": "vite", "category": "framework", "ms": 300, "pct": 18.7 },
+			{ "label": "profiler", "category": "profiler", "ms": 200, "pct": 12.5 },
+			{ "label": "svelte", "category": "framework", "ms": 150, "pct": 9.3 }
+		],
+		"hot_functions": [
+			{
+				"name": "crunch",
+				"label": "crunch",
+				"file": "/app/src/lib/crunch.ts",
+				"line": 12,
+				"category": "app",
+				"self_ms": 400,
+				"stacks": [
+					{
+						"ms": 400,
+						"frames": [
+							"a (a.ts:1)",
+							"b (b.ts:2)",
+							"c (c.ts:3)",
+							"d (d.ts:4)",
+							"e (e.ts:5)",
+							"f (f.ts:6)"
+						]
+					}
+				]
+			},
+			{ "name": "probe", "category": "profiler", "self_ms": 900 },
+			{ "name": "anonymous", "self_ms": 20 }
+		],
+		"components": [
+			{ "name": "Row", "instances": 10, "self_ms": 30, "alloc_bytes": 40960 },
+			{ "name": "Page", "self_ms": 90 }
+		],
+		"network": { "count": 4, "total_ms": 180, "errors": 1 },
+		"memory": { "rss_start_mb": 200, "rss_end_mb": 212, "growth_mb": 12 },
+		"links": {
+			"html": "/__profiler/r/abc",
+			"json": "/__profiler/r/abc.json",
+			"cpuprofile": "/__profiler/r/abc.cpuprofile"
+		},
+		"patterns": [
+			{
+				"title": "renderToString (@acme/ui) is called once per item",
+				"save_ms": 191,
+				"evidence": "382 ms inside @acme/ui; render ran 242 times",
+				"fix": "Cache the result by input.",
+				"example": { "before": "a", "after": "b\nc" },
+				"sites": [
+					{
+						"file": "src/lib/ds-ssr.ts",
+						"line": 16,
+						"code": "const render = (html) => ui(html);",
+						"upstream_cache": { "max_age": 60, "private": true },
+						"via": [
+							{
+								"file": "src/lib/ds-ssr.ts",
+								"line": 46,
+								"code": "el = await renderToString(tag);",
+								"in_loop": true
+							}
+						],
+						"rewrite": {
+							"file": "src/lib/ds-ssr.ts",
+							"line": 16,
+							"before": "const render = (html) => ui(html);",
+							"after": "const render = memo((html) => ui(html));"
+						}
+					},
+					{
+						"file": "chunks/x.js",
+						"line": 3,
+						"module": "src/lib/x.ts",
+						"code": "y()",
+						"upstream_cache": { "no_cache": true }
+					}
+				]
+			},
+			{
+				"title": "Calls wait one after another instead of together",
+				"save_ms": 142,
+				"wait": true,
+				"evidence": "16 calls",
+				"fix": "Promise.all",
+				"sites": [{ "file": "a.ts", "line": 1, "upstream_cache": { "no_store": true } }]
+			},
+			{
+				"kind": "same-document",
+				"title": "Same document",
+				"save_ms": 300,
+				"fix": "Cache the page.",
+				"sites": [{ "file": "b.ts", "line": 2, "upstream_cache": { "private": true } }]
+			},
+			{
+				"kind": "seed",
+				"title": "Seed shipped",
+				"seed_bytes": 3145728,
+				"save_ms": 0,
+				"fix": "Trim the seed. More.",
+				"sites": [{ "file": "c.ts", "line": 3 }]
+			}
+		],
+		"ledger": [
+			{
+				"file": "src/lib/ds-ssr.ts",
+				"line": 62,
+				"code": "html = html.replace(tag, el);",
+				"cpu_ms": 185,
+				"lib_ms": 40,
+				"libs": [{ "name": "@acme/ui" }, { "name": "devalue" }, { "name": "third" }],
+				"alloc_bytes": 1800000000,
+				"gc_ms": 53,
+				"retained_bytes": 2048
+			},
+			{
+				"file": "src/lib/y.ts",
+				"line": 4,
+				"cpu_ms": 10,
+				"lib_ms": 5,
+				"merged": { "from": 9, "callee": "helper" }
+			}
+		],
+		"drill": {
+			"label": "render",
+			"ms": 700,
+			"kind": "render",
+			"children": [
+				{
+					"label": "load functions",
+					"ms": 400,
+					"kind": "phase",
+					"children": [
+						{
+							"label": "+page.server.ts",
+							"ms": 300,
+							"kind": "lane",
+							"at": "src/routes/+page.server.ts",
+							"children": [
+								{
+									"label": "GET api/items",
+									"ms": 200,
+									"kind": "wait",
+									"calls": 3,
+									"alone": 120,
+									"runs": [180, 220],
+									"cold": 40,
+									"split": {
+										"calls": 3,
+										"theirs_ms": 90,
+										"told": 2,
+										"network_ms": 60,
+										"body_ms": 30,
+										"top": [{ "name": "db", "ms": 60 }]
+									},
+									"fills": [
+										{ "key": "items", "read": true },
+										{ "key": "extra", "read": false }
+									],
+									"why": ["sequential"],
+									"children": [
+										{
+											"label": "l",
+											"ms": 200,
+											"kind": "line",
+											"at": "src/routes/+page.server.ts:9"
+										}
+									]
+								},
+								{
+									"label": "unused",
+									"ms": 50,
+									"kind": "cpu",
+									"calls": 2,
+									"alone": 0,
+									"at": "src/routes/+page.server.ts:20",
+									"fills": [{ "key": "ghost", "read": false }]
+								},
+								{
+									"label": "GET api/other",
+									"ms": 30,
+									"kind": "wait",
+									"alone": 30,
+									"split": { "calls": 1, "network_ms": 20, "body_ms": 10 }
+								}
+							]
+						},
+						{ "label": "3 more", "ms": 100, "kind": "more", "children": [] }
+					]
+				},
+				{ "label": "gap", "ms": 20, "kind": "gap" },
+				{
+					"label": "helper.ts:4",
+					"ms": 80,
+					"kind": "line",
+					"at": "src/lib/helper.ts:4",
+					"children": [
+						{ "label": "c", "ms": 80, "at": "src/routes/+page.svelte:3", "kind": "line" }
+					]
+				}
+			]
+		},
+		"shared": [
+			{
+				"kind": "scan-for-key",
+				"title": "A key is found by walking every entry",
+				"where": "src/lib/catalog.ts",
+				"line": 34,
+				"pages": [
+					{ "page": "/deals", "ms": 46.4 },
+					{ "page": "/search", "ms": 17.9 }
+				],
+				"total_ms": 64.3
+			}
+		],
+		"since": {
+			"prev": "a1",
+			"a_ms": 163,
+			"b_ms": 94.4,
+			"moved": [
+				{
+					"path": ["load functions", "load (x.ts:24)"],
+					"kind": "line",
+					"at": "x.ts:24",
+					"d_ms": -67.1,
+					"status": "better"
+				},
+				{
+					"path": ["render", "Row"],
+					"kind": "owner",
+					"at": "Row.svelte",
+					"d_ms": 3,
+					"status": "worse"
+				}
+			],
+			"fix_check": { "predicted_ms": 68.1, "measured_ms": 68.6, "verdict": "as-expected" },
+			"score": {
+				"a": 60,
+				"b": 72,
+				"a_grade": "D",
+				"b_grade": "C",
+				"moved": [{ "label": "render", "a": 50, "b": 70 }]
+			}
+		}
+	},
+	"parent_chain": {
+		"target": { "request": "GET /chain", "runs": [120, 100, 110] },
+		"findings": [
+			{
+				"severity": "info",
+				"code": "parent-chain",
+				"message": "The page awaited its layout's data it never needed the layout for (35.5 ms later)."
+			}
+		],
+		"timeline": { "wait_ms": 60 },
+		"patterns": [
+			{
+				"kind": "waits-in-a-row",
+				"title": "Waits in a row",
+				"save_ms": 50,
+				"wait": true,
+				"fix": "Promise.all.",
+				"sites": [
+					{
+						"file": "src/lib/svc.ts",
+						"line": 3,
+						"via": [{ "file": "routes/+page.server.ts", "line": 12 }]
+					}
+				]
+			},
+			{
+				"kind": "kept-per-render",
+				"title": "Leak",
+				"kept_bytes": 10485760,
+				"save_ms": 0,
+				"fix": "Bound it.",
+				"sites": [{ "file": "src/lib/c.ts", "line": 1 }]
+			}
+		]
+	},
+	"forecast_order": {
+		"target": { "page": "/p", "runs": [300] },
+		"findings": [],
+		"patterns": [
+			{
+				"kind": "formatter-per-call",
+				"title": "A formatter per call",
+				"save_ms": 40,
+				"fix": "Build it once.",
+				"sites": [{ "file": "src/lib/f.ts", "line": 9 }]
+			},
+			{
+				"kind": "waits-in-a-row",
+				"title": "Waits in a row",
+				"save_ms": 60,
+				"wait": true,
+				"fix": "Promise.all.",
+				"sites": [{ "file": "r.ts", "line": 3 }]
+			},
+			{
+				"kind": "repeat-request",
+				"title": "Repeat request",
+				"save_ms": 30,
+				"wait": true,
+				"fix": "Share it.",
+				"sites": [{ "file": "r.ts", "line": 3 }]
+			},
+			{
+				"kind": "kept-per-render",
+				"title": "Kept",
+				"kept_bytes": 20971520,
+				"save_ms": 0,
+				"fix": "Bound it.",
+				"sites": [{ "file": "src/lib/c.ts", "line": 1 }]
+			},
+			{
+				"kind": "same-answer",
+				"title": "Same answer",
+				"save_ms": 90,
+				"wait": true,
+				"fix": "Cache it.",
+				"sites": [{ "file": "r.ts", "line": 3 }]
+			}
+		],
+		"drill": {
+			"label": "render",
+			"ms": 300,
+			"kind": "render",
+			"children": [
+				{
+					"label": "newest",
+					"ms": 50,
+					"kind": "cpu",
+					"at": "src/lib/fmt.ts:23",
+					"fills": [{ "key": "freshest", "read": false }]
+				}
+			]
+		},
+		"forecast": {
+			"now_ms": 300,
+			"after_ms": 150,
+			"cpu_ms": 40,
+			"wait_ms": 60,
+			"delete_ms": 50,
+			"cpu_now_ms": 120,
+			"cpu_after_ms": 60,
+			"parts": [
+				{
+					"title": "Waits in a row",
+					"kind": "waits-in-a-row",
+					"ms": 60,
+					"wait": true,
+					"after_ms": 240,
+					"with": ["Repeat request"]
+				},
+				{
+					"title": "Delete work for data nothing reads (freshest)",
+					"kind": "unread-work",
+					"ms": 50,
+					"wait": false,
+					"after_ms": 190
+				},
+				{
+					"title": "A formatter per call",
+					"kind": "formatter-per-call",
+					"ms": 40,
+					"wait": false,
+					"after_ms": 150
+				}
+			],
+			"answers": {
+				"after_ms": 120,
+				"wait_ms": 130,
+				"measured": { "ms": 125, "renders": 3, "model_ms": 120 }
+			},
+			"cache": true,
+			"clamped": true,
+			"partial": true
+		}
+	},
+	"since_same": {
+		"target": { "page": "/x", "runs": [94] },
+		"findings": [],
+		"since": { "prev": "a1", "a_ms": 94, "b_ms": 95, "same": true, "moved": [] }
+	},
+	"since_order": {
+		"target": { "page": "/x", "runs": [94] },
+		"findings": [],
+		"since": {
+			"prev": "a1",
+			"moved": [],
+			"order": { "earlier": "/y", "kept_mb": 12, "requests_between": 4 }
+		}
+	},
+	"older": { "target": { "page": "/" }, "findings": [] }
+}

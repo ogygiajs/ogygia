@@ -1,0 +1,14 @@
+1 marked region(s)
+
+```json
+[
+  {
+    "component": "./Menu.svelte",
+    "local": "Menu",
+    "kind": "defer",
+    "render": "deferred",
+    "fetch": "interaction",
+    "id": "0d4d88eff2ba"
+  }
+]
+```

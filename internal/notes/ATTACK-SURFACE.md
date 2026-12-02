@@ -6,13 +6,11 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-129 entries.
+130 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/cli/src/cli.ts` | `site_init` | `searchParams('q')` | 1 |
-| `packages/cli/src/mcp.ts` | `sends_to_login` | `headers.get('location')` | 1 |
-| `packages/cli/src/mcp.ts` | `tool_profile` | `headers.get('content-type')` | 1 |
 | `packages/core/src/contract/switch.ts` | `switch_in_url` | `searchParams(DEVTOOLS_PARAM)` | 1 |
 | `packages/core/src/contract/switch.ts` | `testing_lean` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
@@ -94,6 +92,9 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/net.ts` | `wrap_fetch` | `headers.get('content-type')` | 1 |
 | `packages/devtools/src/profiler/net.ts` | `wrap_fetch` | `headers.get('server-timing')` | 1 |
 | `packages/devtools/src/profiler/net.ts` | `wrap_fetch` | `headers.get(TRACE_HEADER)` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('content-type')` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('location')` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `sends_to_login` | `headers.get('location')` | 1 |
 | `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `cookies.get(SESSION_COOKIE)` | 1 |
 | `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `headers.get('cookie')` | 1 |
 | `packages/devtools/src/server.ts` | `dock_measures` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
@@ -142,14 +143,13 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-128 entries.
+129 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/cli/src/cli.ts` | `ai_install` | `JSON.parse` | 1 |
 | `packages/cli/src/cli.ts` | `preflight` | `JSON.parse` | 1 |
 | `packages/cli/src/mcp.ts` | `runMcp` | `JSON.parse` | 1 |
-| `packages/cli/src/mcp.ts` | `tool_flags` | `JSON.parse` | 1 |
 | `packages/cli/src/perf/cli.ts` | `read_json` | `JSON.parse` | 1 |
 | `packages/compiler/src/build-cache.ts` | `get` | `JSON.parse` | 1 |
 | `packages/compiler/src/fouc-css.ts` | `foucRelFromId` | `decodeURIComponent` | 1 |
@@ -226,6 +226,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/ui/permalink.ts` | `decode_permalink` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/ui/report-request.ts` | `(module)` | `atob` | 1 |
 | `packages/devtools/src/profiler/ui/row-anchor.svelte.ts` | `(module)` | `decodeURIComponent` | 1 |
+| `packages/federation/src/peer-probe.ts` | `(module)` | `JSON.parse` | 1 |
 | `packages/federation/src/peer.ts` | `constructor` | `JSON.parse` | 1 |
 | `packages/federation/src/serve.ts` | `serve_thaw` | `JSON.parse` | 1 |
 | `packages/federation/src/shared-state.ts` | `read_seed` | `JSON.parse` | 1 |
@@ -237,6 +238,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/federation/src/wire.ts` | `private_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `Buffer.from base64` | 1 |
 | `packages/federation/src/wire.ts` | `signature_bytes` | `Buffer.from base64` | 1 |
+| `packages/flags/src/inventory-files.ts` | `read_flags_manifest` | `JSON.parse` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `Buffer.from base64` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `decodeURIComponent` | 1 |
 | `packages/image/src/cards/read.ts` | `(module)` | `JSON.parse` | 1 |
@@ -311,11 +313,10 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
 
-25 entries.
+26 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
-| `packages/cli/src/cli.ts` | `keys_mint` | `generateKeyPairSync` | 1 |
 | `packages/cli/src/perf/cli.ts` | `runBisect` | `env OGYGIA_PROFILER_SECRET` | 1 |
 | `packages/cli/src/perf/cli.ts` | `runPerf` | `env OGYGIA_PROFILER_SECRET` | 1 |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
@@ -332,9 +333,11 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/key-check.ts` | `mac_hex` | `subtle.sign` | 1 |
 | `packages/devtools/src/profiler/key-check.ts` | `mac_key` | `subtle.deriveKey` | 1 |
 | `packages/devtools/src/profiler/key-check.ts` | `mac_key` | `subtle.importKey` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `env OGYGIA_PROFILER_SECRET` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `createHmac` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `timingSafeEqual` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `window_ids` | `hkdfSync` | 1 |
+| `packages/federation/src/tools.ts` | `mintKeys` | `generateKeyPairSync` | 1 |
 | `packages/federation/src/wire.ts` | `private_key` | `createPrivateKey` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `createPublicKey` | 1 |
 | `packages/postrender/src/adapters/akamai.ts` | `(module)` | `createHmac` | 1 |

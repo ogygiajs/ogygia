@@ -1,0 +1,25 @@
+# ogygia scan — <root>/app/src
+
+7 marked region(s) across 4 file(s) (6 .svelte scanned) · 2 (mark only) · 2 hydrate · 2 lake · 1 defer
+
+## Island map
+### lib/Bad.svelte
+- ./X.svelte (as X) — server island (deferred, fetched on load)
+
+### lib/Counter.svelte
+- ./Inner.svelte (as Inner) — island (interactive, wakes on visible)
+- ./Still.svelte (as Still) — lake (frozen server HTML, ships no JS)
+
+### lib/Preset.svelte
+- ./P.svelte (as P) — island (interactive, wakes on load)
+
+### routes/+page.svelte
+- ../lib/Counter.svelte (as Counter) — island (interactive, wakes on load)
+- ../lib/Box.svelte (as Box) — lake (frozen server HTML, ships no JS)
+- ../lib/Feed.svelte (as Feed) — server island (deferred, fetched on visible)
+
+## ⚠️ Findings (2)
+- ❌ lib/Bad.svelte: [ogygia] ../lib/Bad.svelte: this import sets `wake: 'load'` on a `render: 'deferred'` region. A deferred region ships no JS, so `wake` never applies: remove it. Its timing is `fetch`, when its HTML arrives: `render: 'deferred', fetch: 'load'`. https://ogygiajs.dev/e/hole_wake_removed?host=..%2Flib%2FBad.svelte&said=this+import&render_key=render&wake_key=wake&fetch_key=fetch&wake=load&fetch=load
+- ⚠️ lib/Counter.svelte: ./Inner.svelte is marked inside Counter — but Counter is itself an island elsewhere, so this is island-in-island: the child shares the parent's JS and its own wake is ignored (dev warns). Only the closest marked parent's schedule wins.
+
+> 1 import(s) use a `preset` — resolved from your `ogygia({ presets })` config at build, not checked here.

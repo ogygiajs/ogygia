@@ -1,0 +1,13 @@
+1 marked region(s)
+
+```json
+[
+  {
+    "component": "./C.svelte",
+    "local": "C",
+    "kind": "hydrate",
+    "wake": "load",
+    "id": "6386693daf94"
+  }
+]
+```

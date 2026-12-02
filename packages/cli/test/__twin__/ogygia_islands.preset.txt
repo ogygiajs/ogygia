@@ -1,0 +1,5 @@
+isError
+[ogygia] transform error:
+[ogygia] src/routes/App.svelte: import { P } — unknown preset 'nope'. Available: (none).
+https://ogygiajs.dev/e/region_import_invalid?host=src%2Froutes%2FApp.svelte&names=P&problem=unknown+preset+%27nope%27.+Available%3A+%28none%29.
+https://ogygiajs.dev/e/cli_transform_failed?error=%5Bogygia%5D+src%2Froutes%2FApp.svelte%3A+import+%7B+P+%7D+%E2%80%94+unknown+preset+%27nope%27.+Available%3A+%28none%29.%0Ahttps%3A%2F%2Fogygiajs.dev%2Fe%2Fregion_import_invalid%3Fhost%3Dsrc%252Froutes%252FApp.svelte%26names%3DP%26problem%3Dunknown%2Bpreset%2B%2527nope%2527.%2BAvailable%253A%2B%2528none%2529.
