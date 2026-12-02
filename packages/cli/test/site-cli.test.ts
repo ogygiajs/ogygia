@@ -347,6 +347,85 @@ describe('site init — re-runs', () => {
 		expect(read(dir, 'src/routes/+layout.svelte')).toBe(layoutBefore);
 	});
 
+	it('a second run wires the markdown preprocessor and extensions once, in either config shape', () => {
+		const arrays = svelteConfigProject({
+			'svelte.config.js': dedent`
+				import adapter from '@sveltejs/adapter-node';
+				import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+
+				export default {
+					extensions: ['.svelte'],
+					preprocess: [vitePreprocess()],
+					kit: { adapter: adapter() }
+				};
+			`
+		});
+		for (const [dir, file] of [
+			[svelteConfigProject(), 'svelte.config.js'],
+			[arrays, 'svelte.config.js'],
+			[viteConfigProject(), 'vite.config.ts']
+		] as const) {
+			expect(run(dir, ['init', '-y', '--no-install']).status).toBe(0);
+			expect(run(dir, ['init', '-y', '--no-install']).status).toBe(0);
+			const config = read(dir, file);
+			expect(config.match(/\.\.\.preprocess\(\)/g), file).toHaveLength(1);
+			expect(config.match(/extensions\(\)/g), file).toHaveLength(1);
+		}
+	});
+
+	it('over a site scaffolded before docs.server.ts, writes no second site and says how to move', () => {
+		const old_site = `${dedent`
+			import { content, outline, site } from '@ogygia/content';
+			const guides = content({ loader: import.meta.og.loader.markdown('../content/docs') });
+			export const docs = site({ outline: outline([{ label: 'Docs', items: guides }]) });
+		`}\n`;
+		const old_load = `${dedent`
+			import { docs } from '$lib/docs';
+			export const load = docs.load;
+		`}\n`;
+		for (const files of [
+			{ 'src/lib/docs.ts': old_site, 'src/routes/[...slug]/+page.ts': old_load },
+			{ 'src/routes/[...slug]/+page.ts': old_load }
+		]) {
+			const dir = svelteConfigProject(files);
+			const { status, out } = run(dir, ['init', '-y', '--no-install']);
+			expect(status).toBe(0);
+			for (const f of [
+				'src/lib/docs.server.ts',
+				'src/lib/docs.remote.ts',
+				'src/routes/[...slug]/+page.server.ts'
+			])
+				expect(has(dir, f), f).toBe(false);
+			for (const [f, text] of Object.entries(files)) expect(read(dir, f)).toBe(text);
+			expect(out).toMatch(/docs\.server\.ts[\s\S]*docs\.remote\.ts/);
+			expect(out).toContain('https://ogygiajs.dev/docs/cli/commands#site-init');
+		}
+	});
+
+	it('writes a placeholder origin for the sitemap and llms.txt, and says to change it', () => {
+		const dir = svelteConfigProject();
+		const { status, out } = run(dir, ['init', '-y', '--no-install']);
+		expect(status).toBe(0);
+		expect(read(dir, 'src/lib/docs.server.ts')).toMatch(/origin: 'https:\/\/example\.com'/);
+		expect(out).toMatch(/origin[\s\S]*src\/lib\/docs\.server\.ts/);
+	});
+
+	it('takes the origin from kit.prerender.origin when the config sets one', () => {
+		const dir = svelteConfigProject({
+			'svelte.config.js': dedent`
+				import adapter from '@sveltejs/adapter-node';
+
+				export default {
+					kit: { adapter: adapter(), prerender: { origin: 'https://docs.example.org' } }
+				};
+			`
+		});
+		const { status, out } = run(dir, ['init', '-y', '--no-install']);
+		expect(status).toBe(0);
+		expect(read(dir, 'src/lib/docs.server.ts')).toMatch(/origin: 'https:\/\/docs\.example\.org'/);
+		expect(out).not.toMatch(/change[^\n]*origin/i);
+	});
+
 	it('keeps the user’s own content instead of writing starter pages', () => {
 		const mine = `${dedent`
 			---
