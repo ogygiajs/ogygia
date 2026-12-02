@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { materialize, parse_git_spec, git_glob_pattern } from '../src/macros/git.ts';
+import { materialize, parse_git_spec, git_glob_patterns } from '../src/macros/git.ts';
 import { rewrite_loaders } from '../src/macros/loaders.ts';
 import { folder } from '../src/folder.ts';
 import { __set_build_cache_root } from '@ogygia/compiler';
@@ -28,7 +28,7 @@ let root: string;
 
 /** The files a spec's glob finds in its checkout (as the rewritten `import.meta.glob` would). */
 function found(spec: string): string[] {
-	const pattern = git_glob_pattern(parse_git_spec(spec));
+	const pattern = git_glob_patterns(parse_git_spec(spec))[0]!;
 	const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
 	if (!fs.existsSync(dir)) return [];
 	return (fs.readdirSync(dir, { recursive: true }) as string[])
@@ -85,7 +85,7 @@ describe('git loaders on one repo', () => {
 		expect(v2.sha).not.toBe(main.sha);
 		expect(found('a/b@v2:docs')).toEqual(['intro.md', 'new.md']);
 		expect(found('a/b@main:docs')).toEqual(['intro.md']);
-		const pattern = git_glob_pattern(parse_git_spec('a/b@v2:docs'));
+		const pattern = git_glob_patterns(parse_git_spec('a/b@v2:docs'))[0]!;
 		const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
 		expect(fs.readFileSync(path.join(dir, 'intro.md'), 'utf8')).toBe('# docs on v2');
 	});
@@ -93,7 +93,8 @@ describe('git loaders on one repo', () => {
 	it('a checkout that holds 00-a/+doc.svx yields the entry a, as folder() reads it', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);
-		const patterns = [...code.matchAll(/'(\/node_modules\/[^']+)'/g)].map((m) => m[1]!);
+		const patterns = [...code.matchAll(/"(\/node_modules\/[^"]+)"/g)].map((m) => m[1]!);
+		expect(patterns.length).toBeGreaterThan(0);
 		const map: Record<string, unknown> = {};
 		for (const p of patterns)
 			for (const f of fs.globSync(p.slice(1), { cwd: root }))
