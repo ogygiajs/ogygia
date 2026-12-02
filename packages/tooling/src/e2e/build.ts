@@ -71,12 +71,14 @@ export function build_app(dir: string): void {
 	assert_e2e_output(dir);
 }
 
-/** Playwright `globalSetup`: build the app the config names in `metadata.build`. */
+/** Playwright `globalSetup`: build the app the config names in `metadata.build`, or ready the app
+ *  its specs serve in dev (`metadata.dev`): a dev server under {@link E2E_BUILD_ENV} syncs into
+ *  {@link E2E_OUT_DIR}, never the `.svelte-kit` the app's tsconfig extends. */
 export default function global_build(config: FullConfig): void {
-	const dir = config.metadata.build;
-	if (typeof dir !== 'string')
-		throw new Error('e2e build: the config names no app (metadata.build)');
-	build_app(dir);
+	const { build, dev } = config.metadata;
+	if (typeof build === 'string') return build_app(build);
+	if (typeof dev === 'string') return sync_app(dev);
+	throw new Error('e2e build: the config names no app (metadata.build or metadata.dev)');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
