@@ -2687,6 +2687,9 @@ importers:
       '@ogygia/datashake':
         specifier: workspace:*
         version: link:../../../datashake
+      '@ogygia/devtools':
+        specifier: workspace:*
+        version: link:../../../devtools
       '@ogygia/router':
         specifier: workspace:*
         version: link:../..

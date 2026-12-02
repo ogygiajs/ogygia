@@ -17,6 +17,20 @@ test.describe('a router served from the hook', () => {
 		expect(cookies_of(res).join('\n')).toMatch(/^hk-session=from-load;.*Path=\//m);
 	});
 
+	test('a cookie a hook between ogygia’s handle and the table set reaches the browser', async ({
+		request
+	}) => {
+		const res = await request.get('/hk/early', { maxRedirects: 0 });
+		expect(res.status()).toBe(200);
+		expect(cookies_of(res).join('\n')).toMatch(/^hk-early=from-hook;/m);
+	});
+
+	test('the cookie ogygia’s devtools switch sets reaches the browser', async ({ request }) => {
+		const res = await request.get('/hk/set?og-devtools=on', { maxRedirects: 0 });
+		expect(cookies_of(res).join('\n')).toMatch(/^og_devtools=on;/m);
+		expect(cookies_of(res).join('\n')).toMatch(/^hk-session=from-load;/m);
+	});
+
 	test('a cookie a load deletes is expired in the browser', async ({ request }) => {
 		const res = await request.get('/hk/drop', {
 			maxRedirects: 0,

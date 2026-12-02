@@ -31,6 +31,7 @@ export const hook = routes(
 			}
 		}),
 		'/who': page(Plain, { load: (c) => ({ said: c.visitor?.vid ?? 'nobody' }) }),
+		'/early': page(Plain),
 		'/ran': { GET: (c) => c.json(ran) }
 	},
 	{ base: '/hk', visitor: anonymousVisitor() }

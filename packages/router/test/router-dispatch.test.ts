@@ -446,6 +446,33 @@ describe('pages — a thrown error finds its boundary', () => {
 		expect(html).toContain('500 down {"s":1}');
 	});
 
+	it('an action’s error page starts the loads of the layouts it renders inside together, not one after another', async () => {
+		const seen: string[] = [];
+		const slow = (name: string, data: object) => async () => {
+			seen.push(`${name} starts`);
+			await new Promise((r) => setTimeout(r, 10));
+			seen.push(`${name} ends`);
+			return data;
+		};
+		const { page, layout } = await import('../src/index.ts');
+		const { default: Shell } = await import('./fixtures/Shell.svelte');
+		const { default: Inner } = await import('./fixtures/Inner.svelte');
+		const { default: Oops } = await import('./fixtures/Oops.svelte');
+		const shell = layout('shell', Shell as never, { load: slow('shell', { s: 1 }) });
+		const inner = layout('inner', Inner as never, {
+			load: slow('inner', { i: 1 }),
+			error: Oops as never
+		});
+		const app = routes(
+			shell(inner({ '/p': page(Oops as never, { actions: { default: () => error(400, 'bad') } }) }))
+		);
+		const html = await (await app.fetch(
+			req('/p', { method: 'POST', body: new FormData() })
+		))!.text();
+		expect(html).toContain('400 bad {"s":1,"i":1}');
+		expect(seen.slice(0, 2)).toEqual(['shell starts', 'inner starts']);
+	});
+
 	it('an action’s error runs no page load for its error page', async () => {
 		let page_runs = 0;
 		const app = await branch({
