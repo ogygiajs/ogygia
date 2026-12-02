@@ -48,20 +48,27 @@ const older_with = (nonce: string): { url: URL; headers: Record<string, string> 
 	return { url, headers: { 'x-og-ts': ts, 'x-og-n': nonce, 'x-og-sig': sig } };
 };
 
-describe('an older-header nonce is the shape sign_headers sends, or none', () => {
-	it('a 22-character nonce, or none, is accepted once', () => {
-		for (const nonce of ['', 'abcdefghij_klmnopq-rst']) {
+describe('an older-header nonce is up to 128 URL-safe characters, or none', () => {
+	it('a nonce of any length from 1 to 128 URL-safe characters, or none, is accepted once (a hand-made signer picks its own)', () => {
+		for (const nonce of [
+			'',
+			'short',
+			'abcdefghij_klmnop',
+			'abcdefghij_klmnopq-rst',
+			'abcdefghij_klmnopq-rstuvwxyz0123456789AB',
+			'x'.repeat(128)
+		]) {
 			const c = older_with(nonce);
 			expect(send(c)).toEqual({});
 			expect(send(c)).toBeNull();
 		}
 	});
 
-	it('a signed 16 KB nonce is refused, and so is one of another shape', () => {
+	it('a signed 16 KB nonce is refused, and so is one past 128 characters or not URL-safe', () => {
 		for (const nonce of [
 			'n'.repeat(16 * 1024),
+			'y'.repeat(129),
 			'abc.defghij_klmnopq-rs',
-			'short',
 			'abcdefghij+klmnopq/rst'
 		])
 			expect(send(older_with(nonce))).toBeNull();
