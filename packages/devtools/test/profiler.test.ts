@@ -6584,6 +6584,25 @@ describe('the deep pictures on the host: visits, keep, the byte strip, nested tr
 		expect(seen).toEqual([null, '1']);
 	});
 
+	it('nested traces: the answer names an upstream by host and path, never its query or fragment', async () => {
+		const handle = profiler({ secret: 'prof-key-of-16-bytes-or-more' });
+		const res = await handle({
+			event: make_event('/api/thing', { 'x-og-trace': '1' }),
+			resolve: async (e) => {
+				await e.fetch('https://up.example.com/api/reviews?token=s3cret&ms=60#frag');
+				await e.fetch('/hell/api/session?token=s3cret');
+				return new Response('ok');
+			}
+		});
+		const raw = res.headers.get('x-og-trace')!;
+		const t = decode_trace(raw)!;
+		expect(t.top!.map((x) => x.url).sort()).toEqual([
+			'/hell/api/session',
+			'up.example.com/api/reviews'
+		]);
+		expect(Buffer.from(raw, 'base64').toString('utf8')).not.toContain('token=');
+	});
+
 	it('the sink: request rows post as NDJSON with the bearer key; a failed post keeps the rows', async () => {
 		const posts: { url: string; body: string; auth: string | null }[] = [];
 		let fail = true;

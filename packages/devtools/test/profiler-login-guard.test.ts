@@ -182,4 +182,13 @@ describe('profiler login: where it goes after', () => {
 			/^\/__profiler\/login\?next=%2F__profiler%2Frun%3F/
 		);
 	});
+
+	it('a key put in the address is not carried into the login page address', async () => {
+		const { run } = prod();
+		const res = await run(event(`/__profiler/run?p=/x&key=${SECRET}`));
+		const location = res.headers.get('location')!;
+		expect(location).toMatch(/^\/__profiler\/login\?next=/);
+		expect(location).not.toContain('key');
+		expect(decodeURIComponent(location)).toBe('/__profiler/login?next=/__profiler/run?p=/x');
+	});
 });
