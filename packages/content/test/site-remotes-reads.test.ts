@@ -8,6 +8,10 @@ import { site } from '../src/site/site.ts';
 import { remotes } from '../src/site/server.ts';
 import type { NavLeaf, NavTree } from '../src/site/types.ts';
 import { __set_request_event } from '../../core/test/_stubs/app-server.ts';
+import { region } from '@ogygia/core';
+import type { Component } from 'svelte';
+import OverrideBody from './fixtures/OverrideBody.svelte';
+import Shout from './fixtures/Shout.svelte';
 
 type Meta = { headings: Heading[] };
 
@@ -66,6 +70,28 @@ describe("a site's remotes read under the site's base", () => {
 
 	it('a base given to remotes() still wins', async () => {
 		expect(hrefs(await remotes(mounted(), { base: '/guide' }).nav())).toEqual(['/guide/install']);
+	});
+});
+
+describe('a body crossing the page remote renders inside the site', () => {
+	it('its prose links resolve and its element overrides apply', async () => {
+		const s = site({
+			outline: content({
+				loader: fromArray([
+					{
+						...page('install', 0, { title: 'Install' }),
+						body: region(OverrideBody, {})
+					} as unknown as SourceEntry<Meta>,
+					page('usage', 1, { title: 'Usage' })
+				]),
+				schema: v.object({ title: v.string() })
+			}),
+			base: '/docs',
+			components: { blockquote: Shout as Component<Record<string, unknown>> }
+		});
+		const html = String((await remotes(s).page('install'))?.entry.body?.html);
+		expect(html).toContain('href="/docs/usage#more"');
+		expect(html).toContain('<strong data-shout');
 	});
 });
 
