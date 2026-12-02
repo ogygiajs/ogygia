@@ -9,6 +9,7 @@ import {
 import { flights, STALE } from '@ogygia/machine';
 import { markdown } from './formats.ts';
 import { OgygiaError } from './messages/runtime.ts';
+import { OWN_GLOB_KEY } from './folder-own-glob.ts';
 import type { GlobMap, RawRecord, RawSource, Source } from './source.ts';
 
 const BACKSLASH = /\\/g;
@@ -65,11 +66,19 @@ function unwrap(value: unknown): Record<string, unknown> {
  * ```
  */
 export function folder<Meta = Record<string, never>>(
-	map: GlobMap,
+	all: GlobMap,
 	opts: FolderOptions<Meta> = {}
 ): Source<Meta> {
 	const page_rx = opts.page ?? DEFAULT_PAGE;
 	const meta_rx = opts.meta ?? DEFAULT_META;
+	const own_glob = (opts as Record<symbol, unknown>)[Symbol.for(OWN_GLOB_KEY)] === true;
+	const map: GlobMap = own_glob
+		? Object.fromEntries(
+				Object.entries(all).filter(
+					([k]) => page_rx.test(norm(k)) || (meta_rx !== false && meta_rx.test(norm(k)))
+				)
+			)
+		: all;
 	const conv = opts.convention ?? numbered();
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 

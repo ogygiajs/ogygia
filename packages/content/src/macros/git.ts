@@ -63,15 +63,16 @@ export function git_checkout_dir(s: GitSpec): string {
 }
 
 /**
- * The `import.meta.glob` pattern the call rewrites to — ROOT-absolute (`/…`, relative to the Vite
- * project root) so it works regardless of which file holds the call. `ext` narrows the glob (default
- * `md`), NOT `**\/*` (that would drag colocated assets in).
+ * The `import.meta.glob` patterns the call rewrites to — ROOT-absolute (`/…`, relative to the Vite
+ * project root) so they work regardless of which file holds the call. They take every markdown file
+ * (`.md`, `.svx`) and every `+meta.json` sidecar, NOT `**\/*` (that would drag colocated assets in);
+ * the collection's own `page` and `meta` patterns then pick its files from them (the glob is
+ * ogygia's, so a file they do not name is left out, not an error).
  */
-export function git_glob_pattern(s: GitSpec, ext = 'md'): string {
+export function git_glob_patterns(s: GitSpec): string[] {
 	const base = ['/node_modules/.ogygia/content', git_slug(s), s.sub].filter(Boolean).join('/');
-	return `${base}/**/*.${ext}`;
+	return [`${base}/**/*.md`, `${base}/**/*.svx`, `${base}/**/+meta.json`];
 }
-
 // ── resolved shas: one `git` cache entry per spec slug. Lives WITH the checkouts in the shared
 // build cache, so build platforms that cache node_modules keep the pin AND the corpus together — a
 // warm CI build fetches nothing. It's cache, not committed intent: absent entry → re-resolve the

@@ -15,13 +15,17 @@ both skipped under reduced motion.
 	import Sidebar from './Sidebar.svelte';
 	import ThemeToggle from './ThemeToggle.svelte';
 	import Search from './Search.svelte';
+	import Switcher from './Switcher.svelte';
 	import type { NavTree } from '../types.ts';
+	import type { Switcher as SwitcherData } from '../dimensions.ts';
 
 	let {
 		nav,
 		base = '',
 		home,
 		brand = 'Docs',
+		links = [],
+		switcher = null,
 		actions,
 		top
 	}: {
@@ -30,6 +34,10 @@ both skipped under reduced motion.
 		/** Where the brand links. Defaults to `base` (the docs root). */
 		home?: string;
 		brand?: string;
+		/** The header's top links, shown above the tree in the nav view. */
+		links?: { text: string; href: string }[];
+		/** The version / locale switcher, every axis, shown above the tree in the nav view. */
+		switcher?: SwitcherData | null;
 		/** Header tools (a PORTABLE snippet) — cross the island boundary and come alive in the footer. */
 		actions?: import('svelte').Snippet;
 		/** The sidebar's top (the Shell's `side` snippet, portable like `actions`): pinned above the
@@ -182,6 +190,17 @@ both skipped under reduced motion.
 					     (Doc's mobile inline "On this page"), not buried in the nav sheet. The sidebar's
 					     top (`side`) stays pinned above it while the tree scrolls. -->
 					{#if top}<div class="og-sheet-top">{@render top()}</div>{/if}
+					{#if links.length || switcher?.length}
+						<div class="og-sheet-chrome">
+							{#if switcher?.length}<Switcher {switcher} />{/if}
+							{#if links.length}
+								<nav class="og-sheet-links" aria-label="Primary">
+									{#each links as l (l.href)}<a class="og-cheader-link" href={l.href}>{l.text}</a
+										>{/each}
+								</nav>
+							{/if}
+						</div>
+					{/if}
 					<div class="og-sheet-scroll">
 						<Sidebar {nav} {base} />
 					</div>

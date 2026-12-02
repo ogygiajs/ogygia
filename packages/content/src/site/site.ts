@@ -13,6 +13,8 @@ import type { RssItem } from './emit.ts';
 import {
 	href_of,
 	outline,
+	reader_of,
+	SLUG_ANYWHERE,
 	type Collection,
 	type Outline,
 	type OutlineSpec,
@@ -29,9 +31,33 @@ import {
 } from './search.ts';
 import type { BaseOption, PageView, Heading, NavRef, NavTree, PrevNext } from './types.ts';
 import { OgygiaError, warn } from '../messages/runtime.ts';
+import { REQUEST_CONTEXT } from './request-context-key.ts';
 
 const TRAILING_SLASHES_RE = /\/+$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
+
+const URL_READ_WARNED = new WeakSet<object>();
+
+/** The read context `site` derives from `event`; `{}` for a site that derives none. For a query
+ *  remote's request, whose URL is the remote's endpoint, a context that reads `url` is told so. */
+export function request_context(site: Site, event: unknown, remote = false): ReadContext {
+	const own = (site as Site & { [REQUEST_CONTEXT]?: (event: unknown) => ReadContext })[
+		REQUEST_CONTEXT
+	];
+	if (!own) return {};
+	if (!remote || !import.meta.env?.DEV || !event || typeof event !== 'object')
+		return own.call(site, event);
+	const watched = new Proxy(event, {
+		get(target, key, receiver) {
+			if (key === 'url' && !URL_READ_WARNED.has(site)) {
+				URL_READ_WARNED.add(site);
+				warn('content_remote_context_url');
+			}
+			return Reflect.get(target, key, receiver);
+		}
+	});
+	return own.call(site, watched);
+}
 
 /** Site-level facts, surfaced as `site.data` and used as the default for every emission. */
 export type SiteData = {
@@ -84,7 +110,8 @@ export type SiteOptions = {
 	 * paths). Reaches the compiled `SiteSlot` via context. Built-in default: `a → Link`.
 	 */
 	components?: Record<string, Component<Record<string, unknown>>>;
-	/** Full-text search config. The default engine is Orama (optional peer); swap via `engine`. */
+	/** Full-text search config. The default engine is Orama (a dependency, loaded on first use);
+	 *  swap via `engine`. */
 	search?: { engine?: SearchEngine };
 	/** Old addresses an entry declares for itself (redirect history). Default reads `data.redirect_from`. */
 	redirects?: (entry: ContentRef) => string[] | string | undefined;
@@ -156,8 +183,9 @@ export interface Site {
 		llms: (opts?: LlmsEmitOptions) => EmitHandler;
 		/** Per-page raw markdown from each entry's own lazy `source`. Mount at `[...slug].md`. */
 		raw: (opts?: { frontmatter?: 'keep' | 'strip' }) => RawEmit;
-		/** Prerendered `search.json` — the section documents the client worker indexes with Orama. */
-		search: (opts?: EmitOptions) => EmitHandler;
+		/** Prerendered `search.json` — the section documents the client worker indexes with Orama.
+		 *  It takes no options: the documents hold slugs, and the client adds its own mount. */
+		search: () => EmitHandler;
 		/** RSS 2.0 over dated items (the blog genre's feed). `items` typically maps a collection's
 		 *  refs; hrefs are root-relative and absolutized against the origin at emit time. */
 		rss: (opts: RssEmitOptions) => EmitHandler;
@@ -187,6 +215,7 @@ class OgygiaSite implements Site {
 
 	constructor(opts: SiteOptions) {
 		const source = opts.outline;
+		if (is_outline(source) && opts.redirects) warn('content_site_redirects_ignored');
 		this.outline = is_outline(source)
 			? source
 			: outline(
@@ -200,7 +229,12 @@ class OgygiaSite implements Site {
 		if (opts.data) this.data = opts.data;
 		this.#base = opts.base ?? '';
 		this.#context = opts.context;
-		this.search = create_search(this.outline, opts.search?.engine ?? orama_engine());
+		const search = create_search(this.outline, opts.search?.engine ?? orama_engine());
+		this.search = (q, o = {}) => search(q, { ...o, base: o.base ?? this.#base });
+	}
+
+	[REQUEST_CONTEXT](event: unknown): ReadContext {
+		return this.#deriveCtx(event);
 	}
 
 	// @why load and entries are bound fields: a route file destructures them, `export const { load, entries } = site` (test: test/site-reads.test.ts › load and entries work detached from the site, as a route file destructures them)
@@ -257,13 +291,7 @@ class OgygiaSite implements Site {
 	}
 
 	nav(o: BaseOption & { slug?: string; context?: ReadContext } = {}) {
-		const ol = this.outline;
-		const ctx = o.context ?? {};
-		if (is_dimensioned(ol)) {
-			const coord = o.slug !== undefined ? ol.coordinateOf(o.slug) : undefined;
-			return ol.tree(o.base ?? this.#base, coord, ctx);
-		}
-		return ol.tree(o.base ?? this.#base, ctx);
+		return reader_of(this.outline, o.slug ?? '').tree(o.base ?? this.#base, o.context ?? {});
 	}
 
 	async switcher(slug: string, o: BaseOption & { context?: ReadContext } = {}) {
@@ -295,7 +323,7 @@ class OgygiaSite implements Site {
 
 		const headings = extract_headings(entry.meta);
 		const { prev, next } = await ol.neighbors(record.slug, base, ctx, this.#trail);
-		const related = await resolve_related(entry, collection, ol, base, ctx);
+		const related = await resolve_related(entry, collection, ol, slug, base, ctx);
 		const suggested = choose_suggested(this.#prevNext, related, next);
 
 		const view: PageView = {
@@ -312,7 +340,7 @@ class OgygiaSite implements Site {
 				suggested
 			},
 			...(is_dimensioned(ol)
-				? { coordinate: ol.coordinateOf(slug), fallback: await ol.fallbackOf(slug) }
+				? { coordinate: ol.coordinateOf(slug), fallback: await ol.fallbackOf(slug, ctx) }
 				: {})
 		};
 		return view as PageView<Data, Meta>;
@@ -413,21 +441,54 @@ function extract_headings(meta: unknown): Heading[] {
 	return [];
 }
 
+const RELATED_TOLD = new WeakMap<object, Set<string>>();
+
+async function tell_related_elsewhere(
+	ol: Outline,
+	page: string,
+	collection: Collection,
+	id: string,
+	ctx: ReadContext
+): Promise<void> {
+	const anywhere = (
+		ol as Outline & {
+			[SLUG_ANYWHERE]?: (
+				c: Collection,
+				id: string,
+				ctx: ReadContext
+			) => Promise<string | undefined>;
+		}
+	)[SLUG_ANYWHERE];
+	if (!anywhere) return;
+	const told = RELATED_TOLD.get(ol) ?? RELATED_TOLD.set(ol, new Set()).get(ol)!;
+	const key = `${page}\0${id}`;
+	if (told.has(key)) return;
+	const at = await anywhere.call(ol, collection, id, ctx);
+	if (at === undefined) return;
+	told.add(key);
+	warn('content_related_in_other_coordinate', { page, entry: id, at });
+}
+
 async function resolve_related(
 	entry: Entry<Record<string, unknown>, unknown>,
 	collection: Collection,
 	ol: Outline,
+	page: string,
 	base: string,
 	ctx: ReadContext = {}
 ): Promise<NavRef[]> {
+	const reader = reader_of(ol, page);
 	const rel = entry.rel?.related;
 	if (!rel) return [];
 	const refs = Array.isArray(rel) ? rel : [rel];
 	const out: NavRef[] = [];
 	for (const ref of refs) {
 		if (!ref) continue;
-		const slug = await ol.slug_for(collection, ref.id, ctx);
-		if (!slug) continue;
+		const slug = await reader.slug_for(collection, ref.id, ctx);
+		if (!slug) {
+			if (import.meta.env?.DEV) await tell_related_elsewhere(ol, page, collection, ref.id, ctx);
+			continue;
+		}
 		const data = ref.data as Record<string, unknown>;
 		const title = typeof data.title === 'string' ? data.title : ref.id;
 		const summary = typeof data.summary === 'string' && data.summary ? data.summary : undefined;

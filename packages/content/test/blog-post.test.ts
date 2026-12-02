@@ -10,7 +10,7 @@ const SHELL = Symbol.for('ogygia.content.shell');
 const ref = (slug: string): NavRef => ({ slug, title: slug, href: `/blog/${slug}` });
 
 function view(data: Record<string, unknown>, trail: Record<string, unknown> = {}) {
-	return { slug: 'hello', entry: { data }, trail } as unknown as PageView;
+	return { slug: 'hello', entry: { id: 'hello', data }, trail } as unknown as PageView;
 }
 
 async function post(props: Record<string, unknown>, shell?: Record<string, unknown>) {
@@ -41,7 +41,7 @@ describe('BlogPost', () => {
 		]);
 	});
 
-	it('falls back to the slug for the title', async () => {
+	it('falls back to the entry id for the title', async () => {
 		const { body } = await post({ view: view({}) });
 		expect(body).toContain('<h1 class="og-post-title">hello</h1>');
 	});
