@@ -35,6 +35,18 @@ import { OgygiaError, warn } from '../messages/runtime.ts';
 const TRAILING_SLASHES_RE = /\/+$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 
+/** Internal: the read context a site derives from a request (its `context` option), for its
+ *  remotes. */
+export const REQUEST_CONTEXT: unique symbol = Symbol.for('ogygia.content.request-context');
+
+/** The read context `site` derives from `event`; `{}` for a site that derives none. */
+export function request_context(site: Site, event: unknown): ReadContext {
+	const own = (site as Site & { [REQUEST_CONTEXT]?: (event: unknown) => ReadContext })[
+		REQUEST_CONTEXT
+	];
+	return own ? own.call(site, event) : {};
+}
+
 /** Site-level facts, surfaced as `site.data` and used as the default for every emission. */
 export type SiteData = {
 	/** Site name — llms.txt header, `<title>` suffix, shell brand default. */
@@ -202,7 +214,12 @@ class OgygiaSite implements Site {
 		if (opts.data) this.data = opts.data;
 		this.#base = opts.base ?? '';
 		this.#context = opts.context;
-		this.search = create_search(this.outline, opts.search?.engine ?? orama_engine());
+		const search = create_search(this.outline, opts.search?.engine ?? orama_engine());
+		this.search = (q, o = {}) => search(q, { ...o, base: o.base ?? this.#base });
+	}
+
+	[REQUEST_CONTEXT](event: unknown): ReadContext {
+		return this.#deriveCtx(event);
 	}
 
 	// @why load and entries are bound fields: a route file destructures them, `export const { load, entries } = site` (test: test/site-reads.test.ts › load and entries work detached from the site, as a route file destructures them)

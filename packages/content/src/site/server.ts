@@ -1,6 +1,6 @@
-import { prerender, query } from '$app/server';
+import { getRequestEvent, prerender, query } from '$app/server';
 import type { ContentMode } from '../server.ts';
-import type { Site, SiteMeta } from './site.ts';
+import { request_context, type Site, type SiteMeta } from './site.ts';
 import type { SearchHit } from './search.ts';
 import type { PageView, NavTree } from './types.ts';
 
@@ -56,24 +56,31 @@ export type SiteRemotes = {
  * export const { nav, meta, search, page } = remotes(docs, { base: '/docs' });
  * ```
  *
- * `base` is the mount prefix (baked into `nav` hrefs and `search` hit hrefs); default `''` (root
- * mount). `nav` and `meta` take a slug that names the `dimensions()` coordinate; none is the default
- * one. `page` crosses without the entry's server-only `source` reader, its body awaited (rendered).
+ * `base` is the mount prefix (baked into `nav` hrefs and `search` hit hrefs); default: the `base`
+ * given to `site()`. `nav` and `meta` take a slug that names the `dimensions()` coordinate; none is
+ * the default one. `page` crosses without the entry's server-only `source` reader, its body awaited
+ * (rendered).
  *
  * `modes` picks each remote's wire mode (the same dial as `withRemotes`): **`prerender`** (default
  * for `nav` + `doc` — static payloads, required when the awaiting pages prerender; `dynamic: true`
  * keeps runtime resolution for uncovered args) or **`query`** (per-request compute — a preview
- * deployment, a context-gated site). `search` is inherently per-request and always `query`.
+ * deployment, a context-gated site). A `query` remote reads in the context the site's own
+ * `context` option derives from the request; a `prerender` remote always reads the public
+ * projection. `search` is inherently per-request and always `query`, over the public index.
  */
 export function remotes(
 	site: Site,
 	opts: { base?: string; modes?: { nav?: ContentMode; page?: ContentMode } } = {}
 ): SiteRemotes {
-	const base = opts.base ?? '';
+	const at = opts.base === undefined ? {} : { base: opts.base };
 	const mode = { nav: opts.modes?.nav ?? 'prerender', page: opts.modes?.page ?? 'prerender' };
-	const nav_fn = (slug?: string) => site.nav(slug ? { base, slug } : { base });
+	const read = (m: ContentMode) => ({
+		...at,
+		context: m === 'query' ? request_context(site, getRequestEvent()) : {}
+	});
+	const nav_fn = (slug?: string) => site.nav({ ...read(mode.nav), ...(slug ? { slug } : {}) });
 	const doc_fn = async (slug: string) => {
-		const view = await site.page(slug, { base });
+		const view = await site.page(slug, read(mode.page));
 		if (!view) return null;
 		// @why `source` is a server-only reader (a function), never wire data (test: test/site-reads.test.ts › a page crosses without its source reader, and with its body awaited)
 		const { source: _source, ...entry } = view.entry as typeof view.entry & { source?: unknown };
@@ -81,7 +88,7 @@ export function remotes(
 		const body = entry.body ? await entry.body : undefined;
 		return { ...view, entry: { ...entry, ...(body ? { body } : {}) } };
 	};
-	const meta_fn = (slug?: string) => site.meta(slug ? { base, slug } : { base });
+	const meta_fn = (slug?: string) => site.meta({ ...read(mode.nav), ...(slug ? { slug } : {}) });
 	return {
 		nav: (mode.nav === 'query'
 			? query(optional_string_arg, nav_fn as (arg: unknown) => Promise<NavTree>)
@@ -93,7 +100,7 @@ export function remotes(
 			: prerender(optional_string_arg, meta_fn as (arg: unknown) => Promise<SiteMeta>, {
 					dynamic: true
 				})) as unknown as (slug?: string) => Promise<SiteMeta>,
-		search: query(string_arg, ((q: string) => site.search(q, { base })) as (
+		search: query(string_arg, ((q: string) => site.search(q, at)) as (
 			arg: unknown
 		) => Promise<SearchHit[]>) as unknown as (q: string) => Promise<SearchHit[]>,
 		page: (mode.page === 'query'
