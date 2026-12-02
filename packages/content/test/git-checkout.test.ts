@@ -126,7 +126,7 @@ describe('git loaders on one repo', () => {
 	it('a checkout of +doc.svx pages (00-a, 01-b) yields the entries a and b, as folder() reads them', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);
-		const patterns = [...code.matchAll(/"(\/node_modules\/[^"]+)"/g)].map((m) => m[1]!);
+		const patterns = [...code.matchAll(/"(\/node_modules\/[^"]*\*[^"]*)"/g)].map((m) => m[1]!);
 		expect(patterns.length).toBeGreaterThan(0);
 		const map: Record<string, unknown> = {};
 		for (const p of patterns)

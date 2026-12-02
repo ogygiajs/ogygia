@@ -18,7 +18,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { PreprocessorGroup } from 'svelte/compiler';
 import type { Plugin as VitePlugin } from 'vite';
-import { definePlugin, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import { definePlugin, type MacroContext, type OgygiaPlugin } from '@ogygia/compiler/vite';
+import { find_og_calls } from '@ogygia/compiler';
 import { bridge } from '../bridge.ts';
 import { ogygiaPresetPreprocess, type MarkdownOptions } from '../markdown/index.ts';
 import { hold_markdown_extensions } from '../markdown/extensions.ts';
@@ -42,6 +43,16 @@ const SERVER_DIR_RE = /\/(src\/lib\/server|server)\//;
 const OG_PRESET_QUERY_RE = /[?&]og_preset=([\w-]+)/;
 const IDENT_NAME_RE = /^[\w-]+$/;
 const JS_MODULE_RE = /\.(ts|js|mjs)$/;
+
+function calls_in_component(code: string, m: MacroContext, name: string): boolean {
+	if (m.id.includes('/node_modules/') || !m.markupExts.some((ext) => m.id.endsWith(ext)))
+		return false;
+	return (m.regions(code) ?? []).some((r) =>
+		find_og_calls(r.code, 'import.meta.og.').some(
+			(c) => c.method === name || c.method.startsWith(`${name}.`)
+		)
+	);
+}
 
 const DEFAULT_EXTENSIONS = ['.svx', '.md'];
 
@@ -94,7 +105,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 				b.macro(name, handler);
 			b.macro('loader', (code, m) => {
 				if (!JS_MODULE_RE.test(m.id)) {
-					if (!m.id.includes('/node_modules/'))
+					if (calls_in_component(code, m, 'loader'))
 						warn('content_loader_in_component', { file: m.rel });
 					return code;
 				}
@@ -106,7 +117,8 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 			});
 			b.macro('regions', (code, m) => {
 				if (JS_MODULE_RE.test(m.id)) return rewrite_regions(code, m.id);
-				if (!m.id.includes('/node_modules/')) warn('content_regions_in_component', { file: m.rel });
+				if (calls_in_component(code, m, 'regions'))
+					warn('content_regions_in_component', { file: m.rel });
 				return code;
 			});
 			if (markdown) {

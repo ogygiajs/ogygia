@@ -321,9 +321,9 @@ function pluck_code_id(meta: string | undefined | null): string | null {
  *  Output is memoized in the content-addressed fence cache (`node_modules/.ogygia/fences`) — Shiki +
  *  variant generation dominate a cold corpus compile and are pure functions of the inputs hashed below. */
 /** The config fingerprint that addresses a fence in the cache — everything that shapes output EXCEPT
- *  the per-fence (lang, meta, code). Meta parsers are counted (plain functions); variants contribute
- *  their preference name + `cache_key`; transformers their `name`s. A stage whose BEHAVIOR changes
- *  while its name stays put is invisible here — bump `cacheSalt` (or version the name) while iterating. */
+ *  the per-fence (lang, meta, code): the themes, the transformers', meta parsers' and variant
+ *  generators' code and options (`cache_identity`), each variant's `cache_key`, and the app's
+ *  installs and config (`install_identity`). `cacheSalt` covers what none of those hold. */
 export function fence_config_key(
 	cfg: ResolvedShiki,
 	pipe: CodePipeline,
@@ -336,8 +336,10 @@ export function fence_config_key(
 		String(cfg.wrapperClass),
 		cache_identity(cfg.transformers),
 		install_identity(),
-		`m${pipe.meta.length}`,
-		pipe.variants.map((g) => `${g.pref.name}:${g.cache_key ?? ''}`).join(',')
+		cache_identity(pipe.meta),
+		pipe.variants
+			.map((g) => `${g.pref.name}:${g.cache_key ?? ''}:${cache_identity(g.generate)}`)
+			.join(',')
 	];
 }
 

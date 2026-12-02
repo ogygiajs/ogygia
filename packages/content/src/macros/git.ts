@@ -31,13 +31,13 @@ const NON_SLUG_CHARS_G = /[^a-zA-Z0-9.-]/gu;
 export function parse_git_spec(spec: string): GitSpec {
 	const m = SPEC_RE.exec(spec.trim());
 	if (!m) throw new OgygiaError('content_git_spec_invalid', { spec });
-	return {
-		owner: m[1]!,
-		repo: m[2]!,
-		ref: m[3] ?? 'HEAD',
-		sub: (m[4] ?? '').replace(EDGE_SLASHES_G, '')
-	};
+	const sub = (m[4] ?? '').replace(EDGE_SLASHES_G, '');
+	if (sub.startsWith('-') || sub.split('/').some((seg) => seg === '..' || seg === '.'))
+		throw new OgygiaError('content_git_spec_invalid', { spec });
+	return { owner: m[1]!, repo: m[2]!, ref: m[3] ?? 'HEAD', sub };
 }
+
+const SHORT_SHA_RE = /^[0-9a-f]{7,39}$/i;
 
 /** A slug part: plain letters, digits, `.` and `-` stay, every other character is `_<hex>_`, so a
  *  part never holds the `~` that joins them and two different parts never spell one slug. */
@@ -125,11 +125,23 @@ export function materialize(
 		fs.rmSync(dir, { recursive: true, force: true });
 		fs.mkdirSync(dir, { recursive: true });
 		git(['init', '-q'], dir);
-		git(['remote', 'add', 'origin', url], dir);
-		git(['sparse-checkout', 'init', '--cone'], dir);
+		git(['remote', 'add', '--', 'origin', url], dir);
+		if (spec.sub) git(['sparse-checkout', 'init', '--cone'], dir);
 	}
-	git(['fetch', '--depth', '1', '--filter=blob:none', 'origin', spec.ref], dir);
-	git(['sparse-checkout', 'set', spec.sub || '/'], dir);
+	try {
+		git(
+			['fetch', '--depth', '1', '--filter=blob:none', '--end-of-options', 'origin', spec.ref],
+			dir
+		);
+	} catch (error) {
+		if (SHORT_SHA_RE.test(spec.ref))
+			throw new OgygiaError('content_git_short_sha', {
+				repo: `${spec.owner}/${spec.repo}`,
+				ref: spec.ref
+			});
+		throw error;
+	}
+	if (spec.sub) git(['sparse-checkout', 'set', '--end-of-options', spec.sub], dir);
 	git(['checkout', '-q', '--detach', 'FETCH_HEAD'], dir);
 	const sha = git(['rev-parse', 'HEAD'], dir);
 	write_sha(slug, sha);

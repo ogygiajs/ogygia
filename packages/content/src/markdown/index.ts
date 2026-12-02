@@ -437,9 +437,11 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			String(cfg.wrapperClass),
 			cache_identity(cfg.transformers),
 			installed,
-			`m${pipeline.meta.length}`,
+			cache_identity(pipeline.meta),
 			// variant cache_keys are dynamic (a getter that includes the loaded TS version) — read late
-			pipeline.variants.map((g) => `${g.pref.name}:${g.cache_key ?? ''}`).join(','),
+			pipeline.variants
+				.map((g) => `${g.pref.name}:${g.cache_key ?? ''}:${cache_identity(g.generate)}`)
+				.join(','),
 			code?.cacheSalt ?? '',
 			extensions_now.map((e) => `${e.name}:${e.cache_key()}`).join(',')
 		].join('\0');

@@ -29,7 +29,7 @@
  */
 import { find_og_calls, split_first_string, parse_module, type OgCall } from '@ogygia/compiler';
 import { parse_git_spec, git_glob_patterns, type GitSpec } from './git.ts';
-import { OWN_GLOB_KEY } from '../folder-own-glob.ts';
+import { FOLDER_GLOB_KEY, type FolderGlob } from '../folder-own-glob.ts';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
 
@@ -342,9 +342,9 @@ function emit(c: LoaderCall, used: Set<'markdown' | 'folder' | 'json'>, specs: G
 		used.add('folder');
 		const { preset, args: clean } = extract_preset(rest ?? '', context);
 		if (preset) check_preset_name(preset, context);
-		const own = `{ [Symbol.for(${JSON.stringify(OWN_GLOB_KEY)})]: true }`;
-		const opts = `, Object.assign(${own}${clean ? `, ${clean}` : ''})`;
-		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(git_glob_patterns(spec))}, ${glob_opts(preset)})${opts})`;
+		const patterns = git_glob_patterns(spec);
+		const opts = folder_opts({ own: true, root: static_base(patterns[0]!) }, clean);
+		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(patterns)}, ${glob_opts(preset)})${opts})`;
 	}
 
 	const builder = BUILDER[c.method];
@@ -355,6 +355,19 @@ function emit(c: LoaderCall, used: Set<'markdown' | 'folder' | 'json'>, specs: G
 	used.add(builder);
 	const { preset, args: clean } = extract_preset(rest ?? '', context);
 	if (preset) check_preset_name(preset, context);
-	const opts = clean ? `, ${clean}` : '';
-	return `${ALIAS[builder]}(import.meta.glob(${glob_arg_list(loader_patterns(builder, glob))}, ${glob_opts(preset)})${opts})`;
+	const patterns = loader_patterns(builder, glob);
+	let opts = clean ? `, ${clean}` : '';
+	if (builder === 'folder') opts = folder_opts({ root: static_base(patterns[0]!) }, clean);
+	return `${ALIAS[builder]}(import.meta.glob(${glob_arg_list(patterns)}, ${glob_opts(preset)})${opts})`;
+}
+
+function static_base(pattern: string): string {
+	const segs = pattern.split('/');
+	const at = segs.findIndex((s) => GLOB_MAGIC.test(s));
+	return `${segs.slice(0, at < 0 ? segs.length - 1 : at).join('/')}/`;
+}
+
+function folder_opts(glob: FolderGlob, clean: string | null | undefined): string {
+	const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify(glob)} }`;
+	return `, Object.assign(${mark}${clean ? `, ${clean}` : ''})`;
 }

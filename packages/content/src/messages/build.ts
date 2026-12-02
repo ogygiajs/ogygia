@@ -220,7 +220,16 @@ export const CONTENT_BUILD_ERRORS = {
 			`import.meta.og.loader.git(): bad spec '${a.spec}' — expected 'owner/repo[@ref][:path]'`,
 		details: (): string => prose`
 			\`import.meta.og.loader.git()\` takes a repository as \`owner/repo\`, optionally with a
-			ref (\`@main\`, a tag, a sha) and a folder inside it (\`:docs\`).
+			ref (\`@main\`, a tag, a full sha) and a folder inside it (\`:docs\`). No part may start
+			with \`-\`, and the folder may not climb out of the repository with \`..\`.
+		`
+	},
+	content_git_short_sha: {
+		text: (a: { repo: string; ref: string }): string =>
+			`git(${a.repo}): '${a.ref}' could not be fetched; pin a commit with its full 40-character sha`,
+		details: (): string => prose`
+			A git server fetches a commit by its full sha only, so a short one fails. Spell the
+			commit out in full (\`git rev-parse <short>\` prints it), or name a branch or tag.
 		`
 	},
 	content_git_cache_unavailable: {

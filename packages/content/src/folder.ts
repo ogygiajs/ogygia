@@ -8,7 +8,7 @@ import {
 import { flights, STALE } from '@ogygia/machine';
 import { markdown, type MarkdownMeta } from './formats.ts';
 import { OgygiaError } from './messages/runtime.ts';
-import { OWN_GLOB_KEY } from './folder-own-glob.ts';
+import { FOLDER_GLOB_KEY, type FolderGlob } from './folder-own-glob.ts';
 import type { GlobMap, RawRecord, RawSource, Source } from './source.ts';
 
 const BACKSLASH = /\\/g;
@@ -29,6 +29,8 @@ export type FolderOptions<Meta> = {
 const DEFAULT_PAGE = /\/(\+doc|index)\.[^./]+$/;
 const DEFAULT_META = /\/\+meta\.json$/;
 
+const TRAILING_SLASH_RE = /\/?$/;
+
 function common_prefix(keys: string[]): string {
 	const parts = keys.map(norm);
 	let prefix = parts[0] ? parts[0].slice(0, parts[0].lastIndexOf('/') + 1) : '';
@@ -37,6 +39,21 @@ function common_prefix(keys: string[]): string {
 			prefix = prefix.slice(0, prefix.slice(0, -1).lastIndexOf('/') + 1);
 	}
 	return prefix;
+}
+
+/**
+ * The folder a hand-written glob starts at, when no loader said: the directory its files share. When
+ * every page sits right in that directory as a folder page (each would have no id), the glob's
+ * folder is the one above: its pages are that directory's children, not its root.
+ */
+function root_of(keys: string[], page_rx: RegExp): string {
+	const prefix = common_prefix(keys);
+	const pages = keys.filter((k) => page_rx.test(norm(k)));
+	const all_at_root =
+		pages.length > 0 &&
+		pages.every((k) => `/${norm(k).slice(prefix.length)}`.replace(page_rx, '') === '');
+	if (!all_at_root || prefix.length <= 1) return prefix;
+	return prefix.slice(0, prefix.slice(0, -1).lastIndexOf('/') + 1);
 }
 
 function unwrap(value: unknown): Record<string, unknown> {
@@ -71,8 +88,8 @@ export function folder<Meta = MarkdownMeta>(
 ): Source<Meta> {
 	const page_rx = opts.page ?? DEFAULT_PAGE;
 	const meta_rx = opts.meta ?? DEFAULT_META;
-	const own_glob = (opts as Record<symbol, unknown>)[Symbol.for(OWN_GLOB_KEY)] === true;
-	const map: GlobMap = own_glob
+	const glob = (opts as Record<symbol, FolderGlob | undefined>)[Symbol.for(FOLDER_GLOB_KEY)];
+	const map: GlobMap = glob?.own
 		? Object.fromEntries(
 				Object.entries(all).filter(
 					([k]) => page_rx.test(norm(k)) || (meta_rx !== false && meta_rx.test(norm(k)))
@@ -82,7 +99,10 @@ export function folder<Meta = MarkdownMeta>(
 	const conv: Convention = { ...numbered(), ...opts.convention };
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 
-	const prefix = common_prefix(Object.keys(map));
+	const prefix =
+		glob?.root !== undefined
+			? norm(glob.root).replace(TRAILING_SLASH_RE, '/')
+			: root_of(Object.keys(map), page_rx);
 	const rel = (key: string) => `/${norm(key).slice(prefix.length)}`;
 
 	const page_map: GlobMap = {};
