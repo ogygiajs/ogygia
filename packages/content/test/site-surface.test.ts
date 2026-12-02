@@ -7,6 +7,10 @@ import { site } from '../src/site/site.ts';
 import { outline, pick } from '../src/site/outline.ts';
 import { links } from '../src/site/checks.ts';
 import { CONTENT_ERRORS } from '../src/messages/runtime.ts';
+import { render } from 'svelte/server';
+import type { Component } from 'svelte';
+import Doc from '../src/site/components/Doc.svelte';
+import BlogPost from '../src/site/components/BlogPost.svelte';
 
 type Meta = Record<string, unknown>;
 
@@ -82,6 +86,26 @@ describe('the search engine message', () => {
 	it('names Orama as a dependency of @ogygia/content, not an optional peer', () => {
 		const m = CONTENT_ERRORS.content_search_engine_missing;
 		expect(`${m.text()} ${m.details()}`).not.toMatch(/optional/);
+	});
+});
+
+describe('a page with no title', () => {
+	it('is named by its entry id in Doc and BlogPost, as the sidebar names it', async () => {
+		const view = {
+			slug: 'fr/guide/x',
+			href: '/fr/guide/x',
+			entry: { id: 'guide/x', data: {} },
+			section: '',
+			crumbs: [],
+			headings: [],
+			trail: { related: [], suggested: [] }
+		};
+		for (const C of [Doc, BlogPost]) {
+			const { body } = await render(C as Component<Record<string, unknown>>, {
+				props: { view, pager: false, toc: false }
+			});
+			expect(body).toMatch(/<h1[^>]*>guide\/x<\/h1>/);
+		}
 	});
 });
 
