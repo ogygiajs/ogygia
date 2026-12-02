@@ -22,7 +22,7 @@ const STYLE_CLOSE_G = /<\/style/gi;
 // The generated registry, read once and kept, but never a failed read: in dev one load can fail
 // (the tree walk's resolver while the server restarts, a file read mid-write) and the next render
 // reads it again. The generated virtual only resolves under the app's Vite pipeline; anywhere else
-// (bare node, a Node script) the import rejects and CSS linking is a silent no-op — those realms
+// (bare node, `ogygia mcp`) the import rejects and CSS linking is a silent no-op — those realms
 // render data. An edit invalidates the registry, and Vite then runs this module again (its
 // importer): that run reads the edited registry.
 const registry = flights({
@@ -39,7 +39,7 @@ export async function componentCssHead(components: readonly unknown[]): Promise<
 	try {
 		// (nothing drops it, so it is never STALE)
 		await registry.get();
-		// oxlint-disable-next-line ogygia/no-silent-failures -- no registry in this realm (bare node, a Node script), as said above
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no registry in this realm (bare node, `ogygia mcp`), as said above
 	} catch {
 		read = false;
 	}

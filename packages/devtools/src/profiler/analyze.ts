@@ -1753,8 +1753,8 @@ export function analyze(
 			// transform + module load, absent from the prod path) plus the profiler overhead dominate the
 			// window and drown the app's real proportion. Do the exclusion HERE (mark these buckets, or emit
 			// an `app_ms` total that nets them out) so every consumer — report_json, the dashboard UI, the
-			// digest (`profileDigest`) — shows the same "% of app time" without re-deriving it. The digest
-			// currently strips them itself (digest.ts DEV_NOISE); fold that in as the canonical behaviour.
+			// `ogygia_profile` MCP tool — shows the same "% of app time" without re-deriving it. The MCP
+			// currently strips them itself (mcp.ts render_profile); fold that in as the canonical behaviour.
 			let bk: string;
 			switch (r.category) {
 				case 'dependency':

@@ -39,6 +39,40 @@ const SITE_FILES: readonly string[] = [
 	'src/routes/search/+page.svelte'
 ];
 
+/** The files the plain wiring writes for an app without markdown. */
+const WIRE_FILES: readonly string[] = [
+	'vite.config.ts',
+	'svelte.config.js',
+	'src/hooks.ts',
+	'src/hooks.server.ts',
+	'src/ogygia.d.ts'
+];
+
+const WIRE_HEADING = '\n## Wire ogygia into an app\n';
+const SITE_HEADING = '\n## Scaffold a docs site\n';
+
+/** The skill's "Wire ogygia into an app" section alone. */
+function wire_section(skill: string): string {
+	const from = skill.indexOf(WIRE_HEADING);
+	const to = skill.indexOf(SITE_HEADING);
+	if (from === -1 || to < from)
+		throw new Error('the skill has no wiring section before its site section');
+	return skill.slice(from, to);
+}
+
+/** A block as an app without markdown has it: the skill says to leave out `@ogygia/content`'s
+ *  lines, which are the lines that name it or use what a block imports from it. */
+function without_markdown(text: string): string {
+	const names = new Set<string>();
+	for (const m of text.matchAll(/^import \{([^}]*)\} from '@ogygia\/content[^']*';$/gm))
+		for (const name of m[1]!.split(',')) names.add(name.trim());
+	const uses = [...names].map((n) => new RegExp(`\\b${n}\\(`));
+	return text
+		.split('\n')
+		.filter((line) => !line.includes('@ogygia/content') && !uses.some((re) => re.test(line)))
+		.join('\n');
+}
+
 /** Every code block of the skill tagged ` ```ts file=<path> `, by path; a later block for a path
  *  replaces an earlier one (the docs site section builds on the wiring section). */
 function tagged_files(skill: string): Map<string, string> {
@@ -73,7 +107,14 @@ class SkillApp {
 	dir = '';
 	said = '';
 	status: number | null = null;
-	readonly files: Map<string, string> = tagged_files(fs.readFileSync(SKILL, 'utf8'));
+	readonly files: Map<string, string>;
+	readonly own: Readonly<Record<string, string>>;
+
+	/** `files`: what the skill writes; `own`: the app's own files beside them. */
+	constructor(files: Map<string, string>, own: Readonly<Record<string, string>> = {}) {
+		this.files = files;
+		this.own = own;
+	}
 
 	make(): void {
 		this.dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-skill-site-')));
@@ -102,6 +143,7 @@ class SkillApp {
 			`}\n`
 		);
 		link_modules(MODULES, path.join(this.dir, 'node_modules'));
+		for (const [rel, text] of Object.entries(this.own)) this.write(rel, text);
 		for (const [rel, text] of this.files)
 			this.write(
 				rel,
@@ -142,8 +184,49 @@ class SkillApp {
 	}
 }
 
+describe('an app without markdown, wired from the skill alone', () => {
+	const wire = tagged_files(wire_section(fs.readFileSync(SKILL, 'utf8')));
+	const app = new SkillApp(new Map([...wire].map(([rel, text]) => [rel, without_markdown(text)])), {
+		'src/routes/+page.ts': 'export const prerender = true;\nexport const csr = false;\n',
+		'src/routes/+page.svelte': dedent`
+			<script>
+				import Counter from './Counter.svelte' with { wake: 'load' };
+			</script>
+
+			<h1>Plain app</h1>
+			<Counter />
+		`,
+		'src/routes/Counter.svelte': dedent`
+			<script>
+				let count = $state(0);
+			</script>
+
+			<button onclick={() => count++}>clicked {count}</button>
+		`
+	});
+	beforeAll(() => app.make(), BUILD_MS * 2);
+	afterAll(() => app.remove());
+
+	it('names the wiring files, each in a tagged block, and none needs @ogygia/content', () => {
+		expect([...app.files.keys()].sort()).toEqual([...WIRE_FILES].sort());
+		for (const [rel, text] of app.files) expect(text, rel).not.toContain('@ogygia/content');
+		expect(app.files.get('vite.config.ts')).toMatch(/\bogygia\(\)/);
+	});
+
+	it('builds', () => {
+		expect(app.status, app.said.slice(-4000)).toBe(0);
+	});
+
+	it('prerenders a page whose woken component is a region, and ships it its JS', () => {
+		const html = app.read(`${PRERENDERED}/pages/index.html`);
+		expect(html).toContain('<h1>Plain app</h1>');
+		expect(html).toMatch(/<ogygia-region[^>]*>[\s\S]*clicked 0[\s\S]*<\/ogygia-region>/);
+		expect(html).toMatch(/<script[^>]* src="[^"]+"/);
+	});
+});
+
 describe('an app wired and given a docs site from the skill alone', () => {
-	const app = new SkillApp();
+	const app = new SkillApp(tagged_files(fs.readFileSync(SKILL, 'utf8')));
 	beforeAll(() => app.make(), BUILD_MS * 2);
 	afterAll(() => app.remove());
 
