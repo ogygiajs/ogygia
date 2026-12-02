@@ -57,7 +57,7 @@ export const DEFAULT_MAX_BODY: number = 1024 * 1024;
 // ── replay defense ───────────────────────────────────────────────────────────────────────────
 const MAX_LIVE_CALLS = 100_000;
 const CALM_LIVE_CALLS = 90_000;
-const OLDER_NONCE_RE = /^(?:[A-Za-z0-9_-]{22})?$/;
+const OLDER_NONCE_RE = /^[A-Za-z0-9_-]{0,128}$/;
 const calls = nonces({ max: MAX_LIVE_CALLS });
 const full = say({ max: 1 });
 

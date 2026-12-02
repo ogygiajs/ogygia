@@ -388,15 +388,15 @@ A host that is not an ogygia app calls the producer's endpoints directly. It nee
 <ts>.<METHOD>.<path and query>.<body hash>.<claims>.<audience>.<nonce>
 ```
 
-| Part             | Value                                                                                  |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `ts`             | the current time in milliseconds; the producer accepts ±120 s by default (`skewMs`)    |
-| `METHOD`         | the HTTP method, upper case                                                            |
-| `path and query` | the pathname and search of the URL you call, such as `/og/fragment/page?path=%2Fsolar` |
-| `body hash`      | the base64 SHA-256 of the body bytes, or of zero bytes for a `GET`                     |
-| `claims`         | base64 of the visitor claims as JSON, or empty for an anonymous call                   |
-| `audience`       | the producer's `audience`, or the host of its `ORIGIN` when it sets none               |
-| `nonce`          | a random hex string, new for every request                                             |
+| Part             | Value                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ts`             | the current time in milliseconds; the producer accepts ±120 s by default (`skewMs`)                             |
+| `METHOD`         | the HTTP method, upper case                                                                                     |
+| `path and query` | the pathname and search of the URL you call, such as `/og/fragment/page?path=%2Fsolar`                          |
+| `body hash`      | the base64 SHA-256 of the body bytes, or of zero bytes for a `GET`                                              |
+| `claims`         | base64 of the visitor claims as JSON, or empty for an anonymous call                                            |
+| `audience`       | the producer's `audience`, or the host of its `ORIGIN` when it sets none                                        |
+| `nonce`          | a random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401 |
 
 The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature) and, when there are claims, `x-og-user` (the same base64 claims). An ogygia peer also sends `x-og-cap`, one token over the same parts with length-prefixed fields; a producer checks a call that carries it by that token alone, and still accepts these headers without it. The private key is base64 PKCS#8 DER and the public key is base64 SPKI DER, which is what `mintKeys()` returns. In Node, with no ogygia dependency:
 
