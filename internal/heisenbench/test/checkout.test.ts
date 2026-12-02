@@ -1,11 +1,13 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { FileLock } from '../src/file-lock.ts';
 
 const HEISENBENCH = new URL('../src/heisenbench.ts', import.meta.url).href;
+const FILE_LOCK = new URL('../src/file-lock.ts', import.meta.url).href;
 
 /** A new temporary directory, removed when the tests end. */
 function temp(prefix: string): string {
@@ -76,10 +78,16 @@ test('several processes finishing the same cloned but not checked out copy at on
 test('a lock left by a process that died does not hold the checkout up', async () => {
 	const pin = bench_repo();
 	const cache = temp('og-bench-cache-');
-	const dead = spawnSync(process.execPath, ['--eval', '']).pid;
-	writeFileSync(join(cache, 'lock'), `${dead} left-behind\n`);
+	execFileSync(process.execPath, [
+		'--input-type=module',
+		'--eval',
+		`const { FileLock } = await import(${JSON.stringify(FILE_LOCK)});
+		new FileLock(${JSON.stringify(join(cache, 'lock'))}).acquire();`
+	]);
 	const run = await checkout_in_process(cache, pin);
 	assert.equal(run.code, 0, run.said);
 	assert.equal(readFileSync(join(cache, 'ready'), 'utf8').trim(), pin.ref);
-	assert.ok(!existsSync(join(cache, 'lock')));
+	const lock = new FileLock(join(cache, 'lock'));
+	assert.equal(lock.try_acquire(), true, 'the checkout let go of the lock');
+	lock.release();
 });
