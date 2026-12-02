@@ -120,4 +120,83 @@ describe('form continuity keeps no secrets', () => {
 		expect(user2.value).toBe('ada');
 		expect(pass2.value).toBe('');
 	});
+
+	/** A hydrated region of `entry` holding the markup `html`. */
+	function markup(entry: string, html: string): Element {
+		const el = document.createElement('ogygia-region');
+		el.setAttribute('entry', entry);
+		el.setAttribute('endpoint', '/islands');
+		el.setAttribute('data-hydrated', '');
+		el.innerHTML = html;
+		document.body.append(el);
+		return el;
+	}
+
+	it('a form with a field named getAttribute neither breaks the save nor loses the fields beside it', () => {
+		const html = '<form><input name="getAttribute"><input id="t"></form>';
+		markup('/g.js', html).querySelector<HTMLInputElement>('#t')!.value = 'kept';
+		snapshot_forms(document.body, '/shadowed');
+		leave();
+
+		const again = markup('/g.js', html).querySelector<HTMLInputElement>('#t')!;
+		arm_form_restore('/shadowed');
+
+		expect(again.value).toBe('kept');
+	});
+
+	it("a field whose own autocomplete is not a valid value falls back to its form's off", () => {
+		const html = '<form autocomplete="off"><input autocomplete="foo"></form>';
+		markup('/v.js', html).querySelector('input')!.value = 'hunter2';
+		snapshot_forms(document.body, '/invalid own');
+		leave();
+
+		const again = markup('/v.js', '<form><input></form>').querySelector('input')!;
+		arm_form_restore('/invalid own');
+
+		expect(again.value).toBe('');
+	});
+
+	it("a field whose own autocomplete is a valid name overrides its form's off and is kept", () => {
+		const html = '<form autocomplete="off"><input autocomplete="shipping email"></form>';
+		markup('/o.js', html).querySelector('input')!.value = 'ada@example.com';
+		snapshot_forms(document.body, '/valid own');
+		leave();
+
+		const again = markup('/o.js', html).querySelector('input')!;
+		arm_form_restore('/valid own');
+
+		expect(again.value).toBe('ada@example.com');
+	});
+
+	it('a field tied by form= to a form outside its region marked autocomplete="off" is not kept', () => {
+		const owner = document.createElement('form');
+		owner.id = 'outside-owner';
+		owner.setAttribute('autocomplete', 'off');
+		document.body.append(owner);
+		try {
+			markup('/f.js', '<input form="outside-owner">').querySelector('input')!.value = 'hunter2';
+			snapshot_forms(document.body, '/form attr');
+			leave();
+
+			const again = markup('/f.js', '<input>').querySelector('input')!;
+			arm_form_restore('/form attr');
+
+			expect(again.value).toBe('');
+		} finally {
+			owner.remove();
+		}
+	});
+
+	it('a textarea marked autocomplete="billing cc-number" is not kept', () => {
+		markup('/t.js', '<textarea autocomplete="billing cc-number"></textarea>').querySelector(
+			'textarea'
+		)!.value = '4111 1111 1111 1111';
+		snapshot_forms(document.body, '/textarea card');
+		leave();
+
+		const again = markup('/t.js', '<textarea></textarea>').querySelector('textarea')!;
+		arm_form_restore('/textarea card');
+
+		expect(again.value).toBe('');
+	});
 });
