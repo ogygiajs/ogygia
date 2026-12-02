@@ -15,7 +15,7 @@ import { warn } from '../messages/server.ts';
 /** Says that a part of a streamed page failed after the page went out (`late_region_failed`, the
  *  error after it, in the server's log): its slot shows the visitor an error card in its place. */
 export function late_failed(error: unknown): void {
-	warn('late_region_failed', error);
+	warn('late_region_failed', {}, error);
 }
 
 /** Wrap html as the swappable slot `id` (display:contents — layout-invisible). */

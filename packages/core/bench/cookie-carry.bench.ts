@@ -21,10 +21,18 @@ function kit_event(path: string): RequestEvent {
 		serialize: (name: string, value: string, opts: Opts) =>
 			`${name}=${(opts.encode ?? encodeURIComponent)(value)}; Path=${at(opts.path)}${opts.maxAge === undefined ? '' : `; Max-Age=${opts.maxAge}`}`
 	};
-	const fetch = async (input: RequestInfo | URL) =>
-		String(input).endsWith('/api/login')
-			? new Response('{}', { headers: { 'set-cookie': 'sub=v; Path=/; HttpOnly; SameSite=Lax' } })
-			: new Response('{}');
+	const fetch = async (input: RequestInfo | URL) => {
+		const to = new URL(String(input), url);
+		const sub = { isSubRequest: true, request: new Request(to) } as unknown as RequestEvent;
+		return to.pathname === '/api/login'
+			? CookieCarry.served(
+					sub,
+					new Response('{}', {
+						headers: { 'set-cookie': 'sub=v; Path=/; HttpOnly; SameSite=Lax' }
+					})
+				)
+			: CookieCarry.served(sub, new Response('{}'));
+	};
 	return { url, request: new Request(url), cookies, fetch } as unknown as RequestEvent;
 }
 

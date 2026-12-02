@@ -1,6 +1,5 @@
 import type { Cookies, RequestEvent } from '@sveltejs/kit';
 import { machine } from '@ogygia/machine';
-import { app_path } from '../app-base.ts';
 import { OgygiaError, warn } from '../messages/server.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 
@@ -18,6 +17,7 @@ type Written = readonly [name: string, value: string, options: Options];
 
 const records = new WeakMap<Cookies, Written[]>();
 const carries = new WeakMap<Cookies, CookieCarry>();
+const in_process = new WeakMap<Response, Request>();
 const PATH_RE = /;\s*Path=([^;]*)/i;
 const HTML_RE = /\.html$/;
 const HTML_DATA_SUFFIX = '.html__data.json';
@@ -100,15 +100,53 @@ function parsed_set_cookie(line: string, to: URL): Written | undefined {
 	return [name, value, { ...options, path }];
 }
 
-function served_in_process(event: RequestEvent, to: URL, res: Response): boolean {
-	if (to.origin !== event.url.origin || res.url !== '') return false;
-	const base = app_path('');
-	const path = decodeURIComponent(to.pathname);
-	return !base || path === base || path.startsWith(`${base}/`);
+function split_set_cookie(header: string): string[] {
+	const out: string[] = [];
+	let pos = 0;
+	const blank = () => {
+		while (pos < header.length && /\s/.test(header.charAt(pos))) pos++;
+		return pos < header.length;
+	};
+	while (pos < header.length) {
+		let start = pos;
+		let split = false;
+		while (blank()) {
+			if (header.charAt(pos) !== ',') {
+				pos++;
+				continue;
+			}
+			const comma = pos;
+			pos++;
+			blank();
+			const next = pos;
+			while (pos < header.length && !'=;,'.includes(header.charAt(pos))) pos++;
+			if (pos < header.length && header.charAt(pos) === '=') {
+				split = true;
+				pos = next;
+				out.push(header.substring(start, comma));
+				start = pos;
+			} else pos = comma + 1;
+		}
+		if (!split || pos >= header.length) out.push(header.substring(start));
+	}
+	return out;
 }
 
-function to_url(input: RequestInfo | URL, base: URL): URL {
-	return new URL(input instanceof Request ? input.url : input, base);
+function set_cookies_of(headers: Headers): string[] {
+	if (typeof headers.getSetCookie === 'function') return headers.getSetCookie();
+	const header = headers.get('set-cookie');
+	return header ? split_set_cookie(header) : [];
+}
+
+const AFTER_RESPONSE = 'Cannot use `cookies.set(...)` after the response has been generated';
+
+/** Whether `error` is a cookie write refused because the answer that would carry it had left:
+ *  ogygia's `cookie_after_answer`, or Kit's own after-response guard. */
+export function refused_after_answer(error: unknown): boolean {
+	if (!(error instanceof Error)) return false;
+	if ((error as { code?: unknown }).code === 'cookie_after_answer') return true;
+	// @why Kit's after-response guard throws a plain Error with only this message (test: router-hook-order.test.ts › inside resolve (a catch-all), renders with its id and says in dev the id was not saved)
+	return error.message === AFTER_RESPONSE;
 }
 
 /**
@@ -116,7 +154,7 @@ function to_url(input: RequestInfo | URL, base: URL): URL {
  * answers `resolve` builds (and to its own thrown redirects); a plugin that answers from the hook
  * without `resolve` (a route table from `@ogygia/router`) sends them from here, with `send`. The
  * handle starts recording as the request comes in, so it holds every cookie set from then on,
- * with `cookies.set` or by a same-origin `event.fetch` sub-request Kit copies from: each once,
+ * with `cookies.set` or copied by Kit's fetch from a sub-request the app answered (`served`): each once,
  * keyed as Kit keys it (domain, resolved path, encoded name), its last write winning, and a path
  * ending in `.html` sent for its data file too. When `resolve` answers instead, Kit sends them. A
  * write after the answer left is refused with `cookie_after_answer`, as Kit refuses one after its
@@ -150,20 +188,27 @@ export class CookieCarry {
 		if (kit_fetch)
 			event.fetch = (input, init) => {
 				const answer = kit_fetch(input, init).then((res) => {
-					const lines = res.headers.getSetCookie();
-					if (lines.length === 0) return res;
-					const to = to_url(input, event.url);
-					if (served_in_process(event, to, res))
-						for (const line of lines) {
-							const w = parsed_set_cookie(line, to);
-							if (w) written.push(w);
-						}
+					const served = in_process.get(res);
+					if (!served) return res;
+					const to = new URL(served.url);
+					for (const line of set_cookies_of(res.headers)) {
+						const w = parsed_set_cookie(line, to);
+						if (w) written.push(w);
+					}
 					return res;
 				});
 				// oxlint-disable-next-line ogygia/no-silent-failures -- the caller holds `answer` and sees its rejection; this keeps an unawaited one from being reported unhandled, as Kit's own fetch does
 				answer.catch(() => {});
 				return answer;
 			};
+	}
+
+	/** Marks `res` as the app's own answer to `event`, when `event` is a sub-request Kit's fetch
+	 *  serves in process: the one answer whose cookies Kit copies into the request that fetched it.
+	 *  Returns `res`. */
+	static served(event: RequestEvent, res: Response): Response {
+		if (event.isSubRequest) in_process.set(res, event.request);
+		return res;
 	}
 
 	/** `res` with every cookie the request set, when it was recorded; as it is otherwise. Once per

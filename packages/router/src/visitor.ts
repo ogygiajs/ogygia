@@ -1,5 +1,5 @@
 import { random } from '@ogygia/machine';
-import { visitor_not_saved } from '@ogygia/core/internal/server';
+import { refused_after_answer, visitor_not_saved } from '@ogygia/core/internal/server';
 import type { Ctx, Visitor } from './ctx.ts';
 
 export interface AnonymousVisitorOptions {
@@ -37,6 +37,7 @@ export function anonymousVisitor(
 					sameSite: 'lax'
 				});
 			} catch (cause) {
+				if (!refused_after_answer(cause)) throw cause;
 				visitor_not_saved(name, cause);
 			}
 		} else {
