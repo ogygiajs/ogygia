@@ -259,6 +259,28 @@ describe('element rewrites: the restore', () => {
 		expect(meta).toBeGreaterThan(out.html.indexOf('</ogygia-region>'));
 	});
 
+	it('with the head closed, the first-load meta for an element in a template goes right after the template closes, where the document has it', async () => {
+		const { chunk } = chunked([scoped()]);
+		await chunk(doc('').replace('</body></html>', ''), { done: false });
+		const out = await chunk('<template><demo-card>a</demo-card></template><p>p</p>', {
+			done: false
+		});
+		const closed = out.html.indexOf('</template>') + '</template>'.length;
+		expect(out.html.slice(closed).startsWith('<meta name="ogygia-first-load">')).toBe(true);
+	});
+
+	it('with the head closed, the stand-in style for an element in a template goes right after the template closes, where the document has it', async () => {
+		const { chunk } = chunked([scoped()]);
+		await chunk(doc('').replace('</body></html>', ''), { done: false });
+		const out = await chunk(
+			`${island('<template><p>Buy <demo-card>now</demo-card></p></template><p>p</p>')}`,
+			{ done: false }
+		);
+		expect(out.html).toContain('<og-as ');
+		const closed = out.html.indexOf('</template>') + '</template>'.length;
+		expect(out.html.slice(closed).startsWith('<style data-og-stand-ins')).toBe(true);
+	});
+
 	it('the last chunk carries a restore still waiting, wherever it ends', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc('<p>x</p>').replace('</body></html>', ''), { done: false });

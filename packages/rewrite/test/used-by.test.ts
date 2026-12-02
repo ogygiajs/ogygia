@@ -355,16 +355,56 @@ describe('sheet order', () => {
 					expect(tag_at(html, 'B')).toBeLessThan(html.indexOf('<x-b'));
 				});
 
-				it(`${scope} sheets when every rewritten element is in ${wrap_name}: after the template closes`, async () => {
+				it(`${scope} sheets when every rewritten element is in ${wrap_name}: right after the template closes`, async () => {
 					const html = await run(`${wrap('<x-a>a</x-a><x-b>b</x-b>')}<p>p</p>`, [
 						with_sheets('x-a', [make('A')]),
 						with_sheets('x-b', [make('B')])
 					]);
-					expect(outside(html, 'A')).toBe(true);
-					expect(outside(html, 'B')).toBe(true);
-					expect(tag_at(html, 'A')).toBeLessThan(tag_at(html, 'B'));
+					const tag = (key: string) =>
+						scope === 'page'
+							? `<style data-og-head="${key}">.${key}{}</style>`
+							: `<template data-og-head="${key}"><style>.${key}{}</style></template>`;
+					const closed = html.indexOf('</template>') + '</template>'.length;
+					expect(html.slice(closed).startsWith(`${tag('A')}${tag('B')}`)).toBe(true);
 				});
 			}
+
+		const region_open = '<ogygia-region entry="./a.js" data-og-fp="f1">';
+		const A = '<style data-og-head="A">.A{}</style>';
+		const B = '<style data-og-head="B">.B{}</style>';
+
+		it('a sheet held back by a template goes right after it closes, in its own chunk, not at the end of the body: a later chunk’s element of the key streams after it', async () => {
+			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
+			await chunk(head_part, { done: false });
+			const one = await chunk(`${region_open}<template><x-a>in</x-a></template><p>p</p>`, {
+				done: false
+			});
+			const two = await chunk(`<x-a>outside</x-a></ogygia-region></body></html>`);
+			expect(one.html).toBe(`${region_open}<template><x-a>in</x-a></template>${A}<p>p</p>`);
+			expect(`${two.html}${two.body}`).not.toContain('data-og-head');
+		});
+
+		it('a template spanning chunks: the sheets wait for its close, in the next chunk, right after it', async () => {
+			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
+			await chunk(head_part, { done: false });
+			const one = await chunk(`${region_open}<x-host><template><x-a>in</x-a>`, { done: false });
+			const two = await chunk('</template></x-host><p>p</p>', { done: false });
+			const three = await chunk('<p>q</p></ogygia-region></body></html>');
+			expect(one.html).not.toContain('data-og-head');
+			expect(two.html).toBe(`</template>${A}</x-host><p>p</p>`);
+			expect(`${three.html}${three.body}`).not.toContain('data-og-head');
+		});
+
+		it('sheets waiting from an earlier chunk go out first: A from chunk one, then B from chunk two, after the template both sat in', async () => {
+			const { chunk } = response([
+				with_sheets('x-a', [page_sheet('A')]),
+				with_sheets('x-b', [page_sheet('B')])
+			]);
+			await chunk(head_part, { done: false });
+			await chunk(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
+			const two = await chunk('<x-b>b</x-b></template></x-host><p>p</p>', { done: false });
+			expect(two.html).toBe(`<x-b>b</x-b></template>${A}${B}</x-host><p>p</p>`);
+		});
 	});
 
 	it('a winning sheet is written before an earlier element that names its key, once the head has closed', async () => {
@@ -466,6 +506,20 @@ describe('sheet keys', () => {
 		const out = await pass.region('<x-card>hi</x-card>');
 		expect(failed).toEqual([]);
 		expect(out).toContain('data-og-head="a b"');
+	});
+
+	it('a key of the render’s og-shadow with a no-break space stays one key when usedBy adds one', async () => {
+		const out = await response([
+			card('x-card', '<x-button>b</x-button>', [sheet('btn', 'x-button')], 'a b own')
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(out, 'x-card')).toBe('a b own btn');
+	});
+
+	it('a class with a no-break space is one class: class="a b" does not match .a', async () => {
+		const out = await response([
+			card('x-card', '<span class="a b">s</span>', [sheet('a', '.a')], 'own')
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(out, 'x-card')).toBe('own');
 	});
 
 	it('a usedBy tag name may hold a dot, like the custom element x-a.b', async () => {
