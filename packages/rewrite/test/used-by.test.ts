@@ -144,6 +144,27 @@ describe('usedBy', () => {
 		expect(shadow_of(b.html, 'x-card')).toBe('own early late');
 	});
 
+	it('a key an earlier chunk sent without usedBy keeps that sheet: a later chunk’s usedBy for the key adds nothing', async () => {
+		const own = card('x-card', '<x-button>b</x-button>', [], 'own');
+		const rw: ElementRewrite = {
+			match: ['x-card'],
+			render: async (els, ctx) => {
+				const out = await own.render(els, ctx);
+				return out.map((r, i) => ({
+					html: (r as { html: string }).html,
+					sheets: [els[i].html.includes('first') ? sheet('k') : sheet('k', 'x-button')]
+				}));
+			}
+		};
+		const { chunk } = response([rw]);
+		const a = await chunk(doc(island('<x-card>first</x-card>')).replace('</body></html>', ''), {
+			done: false
+		});
+		const b = await chunk(`${island('<x-card>second</x-card>')}</body></html>`);
+		expect(shadow_of(a.html, 'x-card')).toBe('own');
+		expect(shadow_of(b.html, 'x-card')).toBe('own');
+	});
+
 	it('no sheet with usedBy: the output is what it was without the option', async () => {
 		const html = '<x-card><x-button>b</x-button></x-card>';
 		const a = await response([

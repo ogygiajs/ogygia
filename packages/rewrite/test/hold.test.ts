@@ -141,6 +141,42 @@ describe('hold', () => {
 			expect(out).toBe(html);
 		});
 
+	for (const [what, inner] of [
+		['text', 'junk'],
+		['an element', '<b>junk</b>']
+	] as const)
+		it(`a mark the render wrote ${what} into fails the element, said as rewrite_element_failed`, async () => {
+			const { pass, failed } = response([
+				card(undefined, (h) =>
+					h.replace('<og-held og-i="0"></og-held>', `<og-held og-i="0">${inner}</og-held>`)
+				)
+			]);
+			const html = '<x-card><x-panel>p</x-panel></x-card>';
+			expect(await pass.region(html)).toBe(html);
+			expect(failed.map((f) => [f.code, f.error])).toEqual([
+				['rewrite_element_failed', 'held mark 0 must stay empty: the render wrote into it']
+			]);
+		});
+
+	it('a mark written as one self-closed tag is put back like an empty one', async () => {
+		const out = await response([
+			card(undefined, (h) => h.replace('<og-held og-i="0"></og-held>', '<og-held og-i="0"/>'))
+		]).pass.region('<x-card><x-panel>p</x-panel></x-card>');
+		expect(out).toContain('<slot><x-panel og-c="0.0">p</x-panel></slot>');
+	});
+
+	it('with hold alone, an og-hc the render wrote is a holder ogygia did not make: the element fails, and no og-hc goes out', async () => {
+		const { pass, failed } = response([
+			card(undefined, (h) => h.replace('<div class="frame">', '<div class="frame" og-hc="0">'))
+		]);
+		const html = '<x-card><x-panel>p</x-panel></x-card>';
+		const out = await pass.region(html);
+		expect(out).toBe(html);
+		expect(out).not.toContain('og-hc');
+		expect(failed.map((f) => f.code)).toEqual(['rewrite_held_lost']);
+		expect(failed[0].error).toContain('a holder ogygia did not make');
+	});
+
 	it('a restored host inside a held element keeps its og-h, and a render that drops its mark fails the element rather than lose it', async () => {
 		const kept = await response([card()]).pass.region(
 			'<x-card><x-panel><x-other>o</x-other></x-panel></x-card>'
@@ -233,7 +269,7 @@ describe('hold', () => {
 		expect(said).toHaveLength(1);
 	});
 
-	it('.check() lists a lost mark and restores the rest', async () => {
+	it('.check() lists a lost mark as the element’s failure, and the failed element is not restored', async () => {
 		const r = await rewrite(
 			card(undefined, (h) => h.replace('<og-held og-i="0"></og-held>', ''))
 		).check('<x-card><x-panel>p</x-panel></x-card>');
