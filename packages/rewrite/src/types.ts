@@ -69,12 +69,16 @@ export interface ElementRewrite {
 	 *  exactly these names, or the names this test accepts. Only the outermost match is sent; a match
 	 *  inside it goes with it. */
 	match: MatchSpec;
-	/** Elements inside a matched element that `render` never sees (same forms as `match`, on any tag
-	 *  name). Each outermost one is swapped for `<og-held og-i="N"></og-held>` (N from 0 in each
+	/** Elements inside a matched element that `render` never sees: the same forms as `match`, on any
+	 *  tag name, or a test that also gets `el.restored` (the element is one ogygia restores, it
+	 *  carries `og-h`). Each outermost one is swapped for `<og-held og-i="N"></og-held>` (N from 0 in each
 	 *  element) before `render`, and put back wherever the render left its mark, with the attributes
 	 *  the render wrote on the mark (the render's value wins; `class` tokens are joined). A mark the
 	 *  render dropped, repeated or made up fails the element (`rewrite_held_lost`). */
-	hold?: MatchSpec;
+	hold?:
+		| string
+		| readonly string[]
+		| ((name: string, el: { readonly restored: boolean }) => boolean);
 	/** Renders a batch: one result per element, in order. Called once per chunk of the page with
 	 *  that chunk's elements, and once per region answer. */
 	render(

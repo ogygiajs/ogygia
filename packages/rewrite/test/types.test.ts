@@ -75,6 +75,11 @@ describe('rewrite()', () => {
 				hold: (name) => name === 'form',
 				render: (els) => els.map((e) => e.html)
 			});
+			rewrite({
+				match: 'x-',
+				hold: (name, el) => el.restored && name === 'x-panel',
+				render: (els) => els.map((e) => e.html)
+			});
 			// @ts-expect-error a page rewrite holds nothing
 			rewrite({ page: (html: string) => html, hold: 'x-' });
 			// @ts-expect-error render gives results back, never nothing

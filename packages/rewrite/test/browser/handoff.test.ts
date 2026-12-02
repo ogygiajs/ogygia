@@ -1235,3 +1235,29 @@ test('ogygia:handoff for a hole answer the morph places: the copy hears it once,
 	});
 	expect(heard.map((h) => [h.root, h.server])).toEqual([[host.shadowRoot, false]]);
 });
+
+test('ogygia:handoff for a replace host nested inside another shadow root: composed, so the document hears it once', async () => {
+	const s = await transformMarkup(
+		doc(
+			'<div class="wrap"><template shadowrootmode="open"><demo-deep-told> deep </demo-deep-told></template></div>'
+		),
+		plan('demo-deep-told', ' og-handoff="replace"'),
+		{ kind: 'document' }
+	);
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.setHTMLUnsafe(
+		s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+	);
+	expect(restore(document)).toBe(1);
+	const deep = document.querySelector('.wrap')!.shadowRoot!.querySelector('demo-deep-told')!;
+	const heard = await handoffs_during(async () => {
+		define_reusing('demo-deep-told');
+		await microtask();
+		deep.shadowRoot!.append(document.createElement('u'));
+		await microtask();
+	});
+	expect(heard.map((h) => [h.root, h.server, h.composed])).toEqual([
+		[deep.shadowRoot, false, true]
+	]);
+	expect(deep.shadowRoot!.querySelector('b')).toBeNull();
+});

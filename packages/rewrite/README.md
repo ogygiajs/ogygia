@@ -48,11 +48,11 @@ export const handle = sequence(components, ogygia.handle());
 
 ### `ctx.id()`
 
-A new id on each call, for an `id` your render writes and the `for` or `aria-*` that names it. It is unique within the page, parts it loads later included: a document response counts `"1"`, `"2"`, …, and a region answer puts a short random prefix of its own in front (`"k3x9ab2-1"`), so its ids never clash with the page's or another answer's. Equal elements in one call are rendered once, so they share what that render wrote, its ids too: write per-element ids only where the elements differ. A render cached across responses replays the ids of the response that rendered it.
+A new id on each call, for an `id` your render writes and the `for` or `aria-*` that names it. It is unique within the page, parts it loads later included: a document response counts `"1"`, `"2"`, …, and a region answer puts a short random prefix of its own in front (`"k3x9ab2-1"`), so its ids never clash with the page's or another answer's. Equal elements in one call are rendered once, so they share what that render wrote, its ids too: write per-element ids only where the elements differ. A render cached across responses replays the ids of the response that rendered it. An id never holds a `.`, `--` or whitespace and is never `"0"` (counting starts at 1), so it can go in an HTML comment or a marker split on `.`. `ctx.id()` may be called after `render` resolved, while the request lasts: it goes on counting.
 
 ### Holding elements back
 
-`hold` (same forms as `match`, on any tag name) names elements inside a matched one that `render` never sees: markup your renderer must not touch, like a Svelte island in a card's slot.
+`hold` names elements inside a matched one that `render` never sees: markup your renderer must not touch, like a Svelte island in a card's slot. It takes the same forms as `match` (on any tag name), or a test that also gets `el.restored`, to hold only the elements ogygia restores: `hold: (name, el) => el.restored && name === 'x-panel'`.
 
 ```ts
 rewrite({ match: 'x-', hold: ['x-panel'], render });
@@ -112,7 +112,7 @@ A component library renders nested components inside a component's own tree, and
 { key: 'x-button', css, scope: 'shadow', usedBy: ['x-button', '.sc-x-button'] }
 ```
 
-When the response sends a restored element, ogygia looks through its own tree (what its shadow root will hold, not the children Svelte gave it) and adds to its `og-shadow` the key of each sheet that names an element there, after the keys your render named, without repeats, in the order the sheets were declared. A sheet counts once any render of the response declared it, in any rewrite, in this chunk or an earlier one (a later chunk's sheet does not reach an element already sent). Only tag names and single classes: no other selectors. A `usedBy` of another shape fails the element (`rewrite_element_failed`).
+When the response sends a restored element, ogygia looks through its own tree (what its shadow root will hold, not the children Svelte gave it) and adds to its `og-shadow` the key of each sheet that names an element there, after the keys your render named, without repeats, in the order the sheets were declared. A sheet counts once any render of the response declared it, in any rewrite, in this chunk or an earlier one (a later chunk's sheet does not reach an element already sent). Only tag names and single classes: no other selectors. `usedBy` and `attrs` go together: the sheet keeps its attributes on its tag. A `usedBy` of another shape fails the element (`rewrite_element_failed`).
 
 ## Testing
 

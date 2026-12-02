@@ -1,6 +1,8 @@
 // `ctx.id()`: an id unique within the page, parts it loads later included.
 import { describe, expect, it } from 'vitest';
+import { fc, fuzz } from '@ogygia/config/html-fuzz';
 import { rewrite } from '../src/index.ts';
+import { Ids } from '../src/pass.ts';
 import type { ElementRewrite, PageRewrite, RewriteContext } from '../src/types.ts';
 import { doc, island, response } from './fixtures/response.ts';
 
@@ -72,5 +74,52 @@ describe('ctx.id()', () => {
 			}
 		}).check('<x-a>1</x-a>');
 		expect(ctx!.id()).toMatch(ANSWER_ID);
+	});
+});
+
+const ID_RULES = (id: string) =>
+	id !== '0' && !id.includes('.') && !id.includes('--') && !/\s/.test(id) && id.length > 0;
+
+describe('ctx.id() rules (a component library splits markers on "." and puts ids in comments)', () => {
+	it('fuzz: a page and its answers never get an id with ".", "--" or whitespace, never "0", and never the same one twice', () => {
+		fuzz(
+			fc.record({
+				page: fc.integer({ min: 0, max: 40 }),
+				answers: fc.array(fc.integer({ min: 1, max: 40 }), { maxLength: 30 })
+			}),
+			({ page, answers }) => {
+				const all: string[] = [];
+				const doc_ids = new Ids();
+				for (let i = 0; i < page; i++) all.push(doc_ids.next('document'));
+				for (const n of answers) {
+					const ids = new Ids();
+					for (let i = 0; i < n; i++) all.push(ids.next('region'));
+				}
+				for (const id of all) expect(ID_RULES(id), id).toBe(true);
+				expect(new Set(all).size).toBe(all.length);
+				if (page) expect(all[0]).toBe('1');
+			}
+		);
+	});
+
+	it('an id asked for after render resolved, still in the request, goes on counting and keeps the rules', async () => {
+		let kept: RewriteContext | null = null;
+		const rw: ElementRewrite = {
+			match: 'x-',
+			render: (els, ctx) => {
+				kept = ctx;
+				return els.map((e) => e.html.replace('>', ` data-id="${ctx.id()}">`));
+			}
+		};
+		const out = await response([rw]).pass.region('<x-a>1</x-a>');
+		const [first] = ids_in(out);
+		const later = kept!.id();
+		const [, prefix, n] = ANSWER_ID.exec(later)!;
+		expect(first).toBe(`${prefix}-1`);
+		expect(n).toBe('2');
+		expect(ID_RULES(later)).toBe(true);
+		const { chunk } = response([rw]);
+		await chunk(doc('<x-a>1</x-a>'));
+		expect(kept!.id()).toBe('2');
 	});
 });

@@ -1,7 +1,31 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
 import { decode, tag_name, VOID } from './reversible.ts';
-import type { Matcher } from './scan.ts';
+import { matcher } from './scan.ts';
+import type { ElementRewrite } from './types.ts';
+
+/** A compiled `hold`: the test, and whether it asks if the element is restored (a function may:
+ *  only then are a candidate's attributes read). */
+export interface Holds {
+	test: (name: string, el: { readonly restored: boolean }) => boolean;
+	asks: boolean;
+}
+
+const NOT_ASKED = { restored: false } as const;
+
+export function holds(spec: NonNullable<ElementRewrite['hold']>): Holds {
+	if (typeof spec === 'function') return { test: spec, asks: true };
+	const m = matcher(spec);
+	return { test: (name) => m.test(name), asks: false };
+}
+
+function carries_og_h(html: string, ne: number): boolean {
+	let found = false;
+	visit_attrs(html, ne, (ns, ne_) => {
+		if (!found && ne_ - ns === 4 && html.slice(ns, ne_).toLowerCase() === 'og-h') found = true;
+	});
+	return found;
+}
 
 /** The mark a held element is swapped for: `<og-held og-i="N"></og-held>`. */
 export const HELD = 'og-held';
@@ -29,7 +53,7 @@ export interface Held {
 
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, numbered from 0. `null` when there is none. */
-export function hold_out(html: string, hold: Matcher): Held | null {
+export function hold_out(html: string, hold: Holds): Held | null {
 	const out: string[] = [];
 	const parts: string[] = [];
 	let pos = 0;
@@ -54,7 +78,7 @@ export function hold_out(html: string, hold: Matcher): Held | null {
 				if (name === held.name && !closed) held.depth++;
 				continue;
 			}
-			if (hold.test(name)) {
+			if (hold.test(name, hold.asks ? { restored: carries_og_h(html, at.ne) } : NOT_ASKED)) {
 				if (closed) take(at.start, at.end);
 				else held = { name, start: at.start, depth: 1 };
 				continue;

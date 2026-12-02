@@ -134,6 +134,29 @@ describe('hold', () => {
 		expect(failed.map((f) => f.code)).toEqual(['rewrite_held_lost']);
 	});
 
+	it('a hold test also gets el.restored, so only the elements ogygia restores are held', async () => {
+		const seen: RewriteElement[] = [];
+		const asked: [string, boolean][] = [];
+		const restored_only: ElementRewrite = {
+			...card(seen),
+			hold: (name, el) => {
+				asked.push([name, el.restored]);
+				return name === 'x-panel' && el.restored;
+			}
+		};
+		const out = await response([restored_only]).chunk(
+			doc(
+				`${island('<x-card><x-panel>owned</x-panel></x-card>')}<x-card><x-panel>server</x-panel></x-card>`
+			)
+		);
+		expect(asked).toEqual([
+			['x-panel', true],
+			['x-panel', false]
+		]);
+		expect(seen.map((el) => el.html.includes('og-held'))).toEqual([true, false]);
+		expect(out.html).toContain('owned</x-panel>');
+	});
+
 	it('the matched element itself is never held, even when hold takes its name', async () => {
 		const seen: RewriteElement[] = [];
 		const self: ElementRewrite = { ...card(seen), hold: 'x-' };

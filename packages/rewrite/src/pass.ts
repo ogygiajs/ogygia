@@ -20,7 +20,7 @@ import {
 	type UsedSheet
 } from './reversible.ts';
 import { restore_roots, restore_with } from './restore.ts';
-import { hold_in, hold_out, refused_attr } from './hold.ts';
+import { hold_in, hold_out, holds, refused_attr, type Holds } from './hold.ts';
 import {
 	matcher,
 	scan,
@@ -42,7 +42,7 @@ import type {
 
 /** A rewrite as the pass runs it. */
 export type Step =
-	| { page: null; match: Matcher; hold: Matcher | null; render: ElementRewrite['render'] }
+	| { page: null; match: Matcher; hold: Holds | null; render: ElementRewrite['render'] }
 	| { page: PageRewrite['page']; match: null; hold: null; render: null };
 
 export function step_of(def: ElementRewrite | PageRewrite): Step {
@@ -52,7 +52,7 @@ export function step_of(def: ElementRewrite | PageRewrite): Step {
 	return {
 		page: null,
 		match: matcher(el.match),
-		hold: el.hold === undefined ? null : matcher(el.hold),
+		hold: el.hold === undefined ? null : holds(el.hold),
 		render: el.render.bind(el)
 	};
 }

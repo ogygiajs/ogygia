@@ -171,6 +171,24 @@ describe('usedBy', () => {
 			expect(out).not.toContain('og-shadow');
 		});
 
+	it('usedBy combines with attrs: a page sheet keeps its attrs on its tag, and its key is still added', async () => {
+		const { chunk, failed } = response([
+			card('x-card', '<x-button>b</x-button>', [
+				{
+					key: 'btn',
+					css: '.btn{}',
+					scope: 'page',
+					attrs: { media: 'screen', 'data-lib': 'x' },
+					usedBy: ['x-button', '.sc-x-button']
+				}
+			])
+		]);
+		const out = await chunk(doc(island('<x-card>hi</x-card>')));
+		expect(failed).toEqual([]);
+		expect(out.head).toBe('<style data-og-head="btn" media="screen" data-lib="x">.btn{}</style>');
+		expect(shadow_of(out.html, 'x-card')).toBe('x-card.shadow btn');
+	});
+
 	it('.check() restores a host with the keys usedBy added, with nothing missing', async () => {
 		const r = await rewrite(
 			card('x-card', '<x-button>b</x-button>', [sheet('x-card.shadow'), sheet('btn', 'x-button')])

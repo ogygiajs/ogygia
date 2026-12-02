@@ -61,11 +61,11 @@ Each element's `html` has ogygia's marks numbered from 0, so the same element ha
 
 ### Ids
 
-`ctx.id()` gives a new id on each call, for an `id` your render writes and the `for` or `aria-*` that names it. It is unique within the page, parts it loads later included. A document response counts `"1"`, `"2"`, …. A region answer puts a short random prefix of its own in front (`"k3x9ab2-1"`), so its ids never clash with the page's or another answer's, even when another server rendered them. Equal elements in one call are rendered once and share what that render wrote, its ids too. A render cached across responses replays the ids of the response that first rendered it.
+`ctx.id()` gives a new id on each call, for an `id` your render writes and the `for` or `aria-*` that names it. It is unique within the page, parts it loads later included. A document response counts `"1"`, `"2"`, …. A region answer puts a short random prefix of its own in front (`"k3x9ab2-1"`), so its ids never clash with the page's or another answer's, even when another server rendered them. Equal elements in one call are rendered once and share what that render wrote, its ids too. A render cached across responses replays the ids of the response that first rendered it. An id never holds a `.`, `--` or whitespace and is never `"0"` (counting starts at 1), so it fits in an HTML comment or a marker split on `.`. You may call `ctx.id()` after `render` resolved, while the request lasts: it goes on counting.
 
 ### Holding elements back
 
-`hold` names elements inside a matched one that `render` never sees: markup your renderer must not touch, like a Svelte island in a card's slot. It takes the same forms as `match`, on any tag name.
+`hold` names elements inside a matched one that `render` never sees: markup your renderer must not touch, like a Svelte island in a card's slot. It takes the same forms as `match`, on any tag name, or a test that also gets `el.restored`, to hold only the elements ogygia restores: `hold: (name, el) => el.restored && name === 'my-panel'`.
 
 ```ts
 export const components = rewrite({ match: 'my-', hold: ['my-panel'], render });
