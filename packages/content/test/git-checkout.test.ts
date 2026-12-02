@@ -102,6 +102,27 @@ describe('git loaders on one repo', () => {
 		expect(() => parse_git_spec('a/b@--upload-pack=x:docs')).toThrow(/spec/);
 	});
 
+	it('a path that starts with a dash, or climbs out of the checkout, is not a spec', () => {
+		expect(() => parse_git_spec('a/b:--no-cone')).toThrow(/content_git_spec_invalid|spec/);
+		expect(() => parse_git_spec('a/b:../..')).toThrow(/content_git_spec_invalid|spec/);
+		expect(() => parse_git_spec('a/b:docs/../../x')).toThrow(/content_git_spec_invalid|spec/);
+	});
+
+	it('a loader with no path checks out the whole repository', () => {
+		materialize(parse_git_spec('a/b'), { root, base_url });
+		const pattern = git_glob_patterns(parse_git_spec('a/b'))[0]!;
+		const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
+		expect(fs.existsSync(path.join(dir, 'docs/intro.md'))).toBe(true);
+		expect(fs.existsSync(path.join(dir, 'api/ref.md'))).toBe(true);
+	});
+
+	it('a short sha is told to be the full 40-character sha', () => {
+		const sha = git(['rev-parse', 'main'], path.join(tmp, 'work')).slice(0, 7);
+		expect(() => materialize(parse_git_spec(`a/b@${sha}:api`), { root, base_url })).toThrow(
+			/content_git_short_sha/
+		);
+	});
+
 	it('a checkout of +doc.svx pages (00-a, 01-b) yields the entries a and b, as folder() reads them', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);

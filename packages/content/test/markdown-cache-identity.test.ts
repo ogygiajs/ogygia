@@ -8,7 +8,7 @@ import path from 'node:path';
 import { __set_build_cache_root } from '@ogygia/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
-import { install_identity } from '../src/markdown/cache-identity.ts';
+import { cache_identity, install_identity } from '../src/markdown/cache-identity.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'og-md-cache-identity-'));
 __set_build_cache_root(tmp);
@@ -50,17 +50,58 @@ const compile = async (opts: MarkdownOptions, file = '/app/src/content/intro.md'
 };
 
 describe("the markdown cache follows the app's installs and config", () => {
-	it('a changed lockfile or config file changes the identity', () => {
-		const app = fs.mkdtempSync(path.join(tmp, 'app-'));
-		fs.writeFileSync(path.join(app, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
-		fs.writeFileSync(path.join(app, 'vite.config.ts'), 'export default { a: 1 };\n');
-		const first = install_identity(app);
-		fs.writeFileSync(path.join(app, 'pnpm-lock.yaml'), 'shiki: 3.1.0\n');
-		const upgraded = install_identity(app);
-		fs.writeFileSync(path.join(app, 'vite.config.ts'), 'export default { a: 2 };\n');
-		const configured = install_identity(app);
+	it('an app with another lockfile or config file has another identity', () => {
+		const app = (lock: string, config: string) => {
+			const dir = fs.mkdtempSync(path.join(tmp, 'app-'));
+			fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), lock);
+			fs.writeFileSync(path.join(dir, 'vite.config.ts'), config);
+			return install_identity(dir);
+		};
+		const first = app('shiki: 3.0.0\n', 'export default { a: 1 };\n');
+		const upgraded = app('shiki: 3.1.0\n', 'export default { a: 1 };\n');
+		const configured = app('shiki: 3.0.0\n', 'export default { a: 2 };\n');
 		expect(new Set([first, upgraded, configured]).size).toBe(3);
-		expect(install_identity(app)).toBe(configured);
+	});
+
+	it('is read once per folder in a build, not on every compile', () => {
+		const dir = fs.mkdtempSync(path.join(tmp, 'app-'));
+		fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
+		const first = install_identity(dir);
+		fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'shiki: 9.9.9\n');
+		expect(install_identity(dir)).toBe(first);
+	});
+});
+
+describe('cache_identity over any config value', () => {
+	it('reads Map and Set contents, and takes a BigInt', () => {
+		expect(cache_identity(new Map([['a', 1]]))).not.toBe(cache_identity(new Map([['a', 2]])));
+		expect(cache_identity(new Set([1]))).not.toBe(cache_identity(new Set([2])));
+		expect(() => cache_identity({ n: 10n })).not.toThrow();
+		expect(cache_identity({ n: 10n })).not.toBe(cache_identity({ n: 11n }));
+	});
+});
+
+describe('the markdown cache follows the fence pipeline', () => {
+	it('a meta parser with other code renders the fence again', async () => {
+		const fence = `${dedent`
+			\`\`\`ts
+			const a = 1;
+			\`\`\`
+		`}\n`;
+		type Parser = (f: { source: string }) => { source: string };
+		const page = async (parser: Parser) =>
+			(
+				(await ogygiaPreprocess({ code: { meta: [parser] } } as MarkdownOptions).markup!({
+					content: fence,
+					filename: '/app/src/content/m.md'
+				})) as { code: string }
+			).code;
+		expect(await page((f) => ({ ...f, source: f.source.replace('a', 'first_name') }))).toContain(
+			'first_name'
+		);
+		expect(await page((f) => ({ ...f, source: f.source.replace('a', 'second_name') }))).toContain(
+			'second_name'
+		);
 	});
 });
 
