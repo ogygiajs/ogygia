@@ -20,7 +20,8 @@
 		"README.md",
 		"LICENSE",
 		"CHANGELOG.md",
-		"ambient.d.ts"
+		"ambient.d.ts",
+		"skill"
 	],
 	"type": "module",
 	"sideEffects": false,
@@ -79,6 +80,10 @@
 		"./internal/compiler": {
 			"types": "./dist/internal/compiler.d.ts",
 			"default": "./dist/internal/compiler.js"
+		},
+		"./internal/messages": {
+			"types": "./dist/internal/messages.d.ts",
+			"default": "./src/internal/messages.ts"
 		},
 		"./inspect": {
 			"types": "./dist/inspect.d.ts",
@@ -204,6 +209,10 @@
 				"types": "./dist/internal/compiler.d.ts",
 				"default": "./dist/internal/compiler.js"
 			},
+			"./internal/messages": {
+				"types": "./dist/internal/messages.d.ts",
+				"default": "./dist/internal/messages.js"
+			},
 			"./inspect": {
 				"types": "./dist/inspect.d.ts",
 				"default": "./dist/inspect.js"
@@ -214,7 +223,7 @@
 		}
 	},
 	"scripts": {
-		"build": "tsdown",
+		"build": "tsdown && node scripts/skill.ts",
 		"check": "tsc -p . && tsc -p test && node --test test/*.test.ts",
 		"prepublishOnly": "pnpm run build && pnpm run verify:package",
 		"verify:package": "node ../core/scripts/verify-package.ts ."

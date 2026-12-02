@@ -57,44 +57,321 @@ Marked on a component import: `import X from './X.svelte' with { … }`. A NAMED
 - **A post-render HTML pass (a web-component server render, a proxy, an editor) is a `rewrite()` handle from `'@ogygia/rewrite'` (a dependency of its own), listed before `ogygia.handle()` in `sequence()`, with `rewrite()` from `'@ogygia/rewrite/vite'` (no options) beside `ogygia()`** (missing: `rewrite_plugin_missing`; listed after ogygia: `rewrite_after_ogygia`; `ogygia.handle({ transform })` throws `handle_transform_moved`), NEVER the app's own `transformPageChunk` (it never reaches hole answers, and its reshaping of island markup breaks hydration). Custom elements: `rewrite({ match: 'x-' | ['x-a'] | (name) => bool, async render(elements, ctx) { return elements.map((el) => ({ html, sheets })) } })`, one plain async call per chunk with that chunk's outermost matches (`el.name`, `el.html` with marks numbered from 0 so a cache can key on it, `el.restored`), one result per element in order; `ctx` is `{ kind, csr, url, event, signal }`. Sheets `{ key, css, scope: 'page' | 'shadow', attrs? }` go out once per key (head while open, inline at first use after; the first sheet of a key wins); `og-shadow` may name a key of either scope (`scope` only says whether the document applies it too); `attrs` (a `media`, a marker) are written on the `<style>`/`<template>` tag, escaped (a shadow root adopting the sheet keeps its `media`; a `nonce` is the rendering request's, so it never fits a region answer's or router page's sheet, which moves into the page's head) — a non-plain name, `on*`, `og-*`/`data-og-*`/`data-ogygia-*`/`ogygia-*`, `is`, `xmlns*`, `shadowroot*` fails the element (`rewrite_element_failed`). A failed batch is retried per element; what still fails ships as ogygia rendered it with a coded warning (`rewrite_element_failed`, `rewrite_marks_lost`), never thrown; an element split across streamed chunks ships unrendered. Whole page: `rewrite({ page: (html, ctx) => html })` (holds the document; `.html(str)` outside a request). Several rewrites run in order on one marking. A rewrite for some requests only needs no option: wrap it, `const faqWhen: Handle = (input) => (isFaq(input.event) ? faq(input) : input.resolve(input.event))` (steps are recorded per request). An element with `restored: true` carries `og-h`: render its plan only (moved children inside `<slot>` wrappers, `og-shadow="key …"` naming shadow sheets, optional `og-keep="attr …"`, optional `og-handoff="adopt" | "replace"`: `replace` removes the server's tree from the restored root at the upgraded component's first write into it — use it for libraries that do `this.shadowRoot ?? this.attachShadow()` and render beside what the root holds, which otherwise shows twice; an unknown value is adopt + `restore_handoff_unknown`). Each restored host hears `ogygia:restored` (bubbles, composed, `detail: { host, root }`) after the whole restore, root holding the server tree + sheets, light DOM and attributes Svelte's; an answer's fires once it is in the page (an already-defined host has upgraded by then and, with `replace`, handed off: the root is watched from its restore, before it goes in; what is added to a host's root during its own event is the listener's, never the component's write, even when the listener defines the element or makes it render: render after the event, `queueMicrotask(() => …)`, to hand off; a render into ANOTHER host's root during that event counts for that host; a morph that keeps the live host fires nothing for the answer's copy); the document's own hosts fire while it parses, never replayed, so register that listener in a classic `<head>` script (`script(() => document.addEventListener('ogygia:restored', …))`). Roots of not-yet-defined hosts, and every root of a region answer's or router page's hosts (restored before they go in; a morph's copy gets one too), are DECLARATIVE in browsers that can make one (a component that always calls `attachShadow()` gets it back emptied): never hook `attachShadow` to find restored roots, listen for `ogygia:restored`. Carry every other `og-*` mark along, and never put your own relocation marker between an ogygia mark comment and its node. Test with `await myRewrite.check(html, { kind, csr })` → `{ failed, mismatches, restored, dom }`. No built-in cache; `scanRegions`, `transformMarkup`, `localizeMarks`, `restore` are not exported (`ogygia/markup` is gone). Docs: /docs/app/server-transforms.
 - `src/hooks.ts`: `export const transport = { ...ogygia.transport }` — needed only when a held region crosses the wire (remotes, live content).
 - `src/ogygia.d.ts`: `/// <reference types="ogygia/types" />` — or svelte-check flags `ogygia:*`. With content, add `/// <reference types="@ogygia/content/types" />` (the loader/code/md macro types).
-- **Features beyond regions are PLUGIN PACKAGES**, installed separately; each is a Vite plugin listed ONCE beside `ogygia()`: `plugins: [ogygia(), content(), flags(), freeze(), federation(), router(), devtools(), sveltekit()]`, each factory from `'<package>/vite'` (`ogygia()` finds them there; one listed without `ogygia()` fails the build). Never wire a plugin in hooks.server.ts — `ogygia.handle()` runs every listed plugin's server half, the runtime boots its browser half. Packages: `@ogygia/content` (`content({ markdown, presets })`), `@ogygia/flags` (`flags()`; native `flag()` works without it, `decide({ source, exposure })` needs it), `@ogygia/freeze` (`freeze({ ttl, default })`), `@ogygia/federation` (`federation()`), `@ogygia/router` (`router()` — links the CSS of its pages), `@ogygia/devtools` (`devtools({ dock, profiler })`), plus `@ogygia/testing` (test helper, no plugin) and `@ogygia/cli` (the command; `npx ogygia …` runs it). All release at ogygia's version. A key `ogygia()` does not have (old ones like `plugins`, `content`, `freeze`, `devtools`, `regions` included) is a build error, `option_unknown`, that lists the keys it has.
+- **Features beyond regions are PLUGIN PACKAGES**, installed separately; each is a Vite plugin listed ONCE beside `ogygia()`: `plugins: [ogygia(), content(), flags(), postrender(), federation(), router(), devtools(), sveltekit()]`, each factory from `'<package>/vite'` (`ogygia()` finds them there; one listed without `ogygia()` fails the build). `ogygia.handle()` runs every listed plugin's server half, the runtime boots its browser half; the ONE plugin with a hooks line of its own is postrender (`sequence(postrender.handle({ store, edge }), ogygia.handle())` — its live store/edges). Packages: `@ogygia/content` (`content({ markdown, presets })`), `@ogygia/flags` (`flags()`; native `flag()` works without it, `decide({ source, exposure })` needs it), `@ogygia/postrender` (`postrender({ ttl, default })`; requires `datashake()` from `@ogygia/datashake/vite` listed too, else the build fails with `plugin_needs_plugin`), `@ogygia/federation` (`federation()`), `@ogygia/router` (`router()` — links the CSS of its pages), `@ogygia/devtools` (`devtools({ dock, profiler })`), plus `@ogygia/testing` (test helper, no plugin). All release at ogygia's version. A key `ogygia()` does not have (old ones like `plugins`, `content`, `freeze`, `devtools`, `regions` included) is a build error, `option_unknown`, that lists the keys it has.
 - Markdown: `plugins: [ogygia(), content({ markdown: {} }), sveltekit()]` in vite config; `extensions: extensions()` + `preprocess: [vitePreprocess(), ...preprocess()]` (both from `'@ogygia/content/vite'`) in **svelte.config.js** (never inline on `sveltekit()` — Kit would ignore svelte.config.js and hide them from svelte-check). No separate mdsvex plugin ever.
 - A server island (`render: 'deferred'`) that takes a loading snippet DECLARES it in its own props: `ogygiaFallback?: Snippet`. This is unavoidable ceremony — svelte-check/language-tools type the ORIGINAL source and ignore preprocessor output for diagnostics (probe-proven; do NOT attempt a preprocessor/type-rewrite workaround, it cannot work at this seam).
 - Production env: `ORIGIN` (server-island/command/form POSTs go through Kit CSRF), `OGYGIA_SECRET` (stable HMAC across deploys; required in practice for PPR so old static pages' holes keep verifying).
-- `npx ogygia init` does the whole wiring; `npx ogygia site init` scaffolds a docs site.
-- `npx ogygia ai` installs this skill + registers the MCP server (below) into the app's `.claude/` — run it once so any agent on the repo gets both.
+- To wire an app, follow [Wire ogygia into an app](#wire-ogygia-into-an-app) below; for a docs site, [Scaffold a docs site](#scaffold-a-docs-site). There is no `ogygia` command since 0.18: `npx ogygia …` only prints `command_removed`. An app gets this skill from its install: `node_modules/ogygia/skill/SKILL.md`, copied to `.claude/skills/ogygia/SKILL.md`.
 
-## AI tooling — the ogygia MCP server (use it)
+## Wire ogygia into an app
 
-`npx ogygia mcp` runs a stdio MCP server that runs the REAL `transformHost` in Node. When it is wired
-up (`npx ogygia ai`, or `claude mcp add ogygia -- npx ogygia mcp`), you have eleven tools — **prefer them
-over guessing** what the transform (or the running app) does:
+Make each change yourself, from the app's root. Each step says how to tell it is already done: then skip it, so a second run changes nothing. Merge into a file that is there, never replace it; when you cannot merge, ask the user.
 
-- `ogygia_check(source)` — **run this on any ogygia component you write or change before trusting it.** It
-  runs the real transform and returns the exact `[ogygia]` rule violation (captured-state write, illegal
-  nesting, non-literal macro arg, island dynamic-import) or `✅ passes`. This is ground truth, not a guess.
-- `ogygia_compile(source)` — the island map (which imports became islands, their render/wake dials, real
-  ids) + the rewritten host module. Use it to SEE the transform's output instead of imagining it.
-- `ogygia_islands(source)` — the island map alone (structured JSON), the fast overview.
-- `ogygia_explain(source)` — prose runtime story per island (where its HTML comes from, when JS wakes,
-  how props cross). Good for explaining a design to a human.
-- `ogygia_debug({ url })` — **the runtime half.** Loads a page of the RUNNING app in a headless browser,
-  lets islands hydrate (scrolls for `visible`; pass `click` to wake an `interaction` one), and returns the
-  ACTUAL per-island story from the devtools bus: SSR → wire → connected → woke → hydrated (with ms), plus
-  anomalies (SSR'd-but-never-connected, hydration failures). Use it to see what really happened when an
-  island misbehaves. Requires the app to run with `OGYGIA_DEVTOOLS=1` and Playwright installed.
-- `ogygia_profile({ url })` — **SSR cost.** Runs the ogygia SSR profiler on a route (N renders) and digests
-  its report: verdict (compute/io-bound), render p50, CPU findings, where the time went by category, the
-  hottest functions + components, network calls, heap growth (+ links to the full report/.cpuprofile). Use
-  it when a route renders slowly. Needs `devtools({ profiler: true })` (from `'@ogygia/devtools/vite'`) beside `ogygia()` in vite.config — the tool tells the
-  user how if it is missing. Profile a PROD build for real numbers (dev is dominated by Vite + instrument cost).
-- `ogygia_profile_open({ file })` — open a downloaded `.ogp` profiler report and return the same digest as
-  `ogygia_profile` (for reports a user hands you).
-- `ogygia_scan({ dir })` — scan a WHOLE project: every island/lake/server-island by file, plus a lint pass (hard `[ogygia]` errors + soft anti-patterns: island-in-island). Use it to understand or audit a real app, not one snippet.
-- `ogygia_flags({ dir })` — inventory every `flag()` call site: reads the build manifest (`node_modules/.ogygia/flags-manifest.json`) when present, else live-scans the source with the real AST collector. Names, file:line, drift vs the last build — use it to audit rollouts and find dead flags.
-- `ogygia_fragment({ origin })` — probe a federated app: fetches its unsigned `__catalog` widget manifest (names + props) and reports whether the fragment endpoint verifies signatures (401 without a signature = signed, 200 = OPEN). Use it when wiring a shell to a peer, before writing `mount(peer)` / `peer.page()` / `peer.widget()` code.
+Check first: `package.json` lists `@sveltejs/kit` (if not, this is not a SvelteKit app: stop and say so); the Vite config is `vite.config.ts` or `vite.config.js`; the app is TypeScript when that config is `.ts` or a `tsconfig.json` exists (then the hook files below are `.ts`, else `.js`). Markdown (`.md` / `.svx` content collections, and every docs site) adds `@ogygia/content`: the blocks below include it, so leave out its lines for an app without markdown.
 
-If the tools are not present, tell the user to run `npx ogygia ai` (or add the server manually).
+1. **`package.json`**: `ogygia` in `dependencies` (and `@ogygia/content` for markdown), both at the same version (every ogygia package releases at ogygia's version). Install with the app's own package manager; the lockfile says which (`pnpm-lock.yaml` pnpm, `yarn.lock` yarn, `bun.lock` or `bun.lockb` bun, otherwise npm). Done when both are listed.
+2. **The Vite config**: `ogygia()` first in `plugins`, then `content({ markdown: {} })`, then what was there. Never pass compiler options to `sveltekit()` (Kit then ignores svelte.config.js). Done when `ogygia()` is listed.
+
+```ts file=vite.config.ts
+import { sveltekit } from '@sveltejs/kit/vite';
+import { content } from '@ogygia/content/vite';
+import { ogygia } from 'ogygia/vite';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+	plugins: [ogygia(), content({ markdown: {} }), sveltekit()]
+});
+```
+
+3. **The svelte config** (markdown only): `extensions()` and `preprocess()` from `'@ogygia/content/vite'`. Spread `...extensions()` into an `extensions` array that is there (or set `extensions: extensions()`), and keep the preprocessor that is there: `preprocess: [vitePreprocess(), ...preprocess()]`. The adapter is the app's own: keep its line. Done when both are spread in.
+
+```js file=svelte.config.js
+import adapter from '@sveltejs/adapter-auto';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { extensions, preprocess } from '@ogygia/content/vite';
+
+/** @type {import('@sveltejs/kit').Config} */
+const config = {
+	extensions: extensions(),
+	preprocess: [vitePreprocess(), ...preprocess()],
+	kit: { adapter: adapter() }
+};
+
+export default config;
+```
+
+4. **`src/hooks.ts`**: the transport. With no `transport` export, add it; with one, spread `...ogygia.transport` first into it. Never drop the app's own codecs. Done when `ogygia.transport` is spread in.
+
+```ts file=src/hooks.ts
+import * as ogygia from 'ogygia';
+
+export const transport = { ...ogygia.transport };
+```
+
+5. **`src/hooks.server.ts`**: the handle. With no `handle` export, add it; with one, `export const handle = sequence(theirs, ogygia.handle())` (`sequence` from `'@sveltejs/kit/hooks'`; a `rewrite()` or `postrender.handle()` goes before ogygia's). Done when `ogygia.handle()` is in it.
+
+```ts file=src/hooks.server.ts
+import * as ogygia from 'ogygia/server';
+
+export const handle = ogygia.handle();
+```
+
+6. **`.gitignore`**: the line below (a folder the build adds and removes; only a killed build leaves it behind). Done when the line is there.
+
+```
+**/.ogygia-keep-client/
+```
+
+7. **`src/ogygia.d.ts`** (TypeScript only): the type references (the second for markdown). Add only the lines that are missing.
+
+```ts file=src/ogygia.d.ts
+/// <reference types="ogygia/types" />
+/// <reference types="@ogygia/content/types" />
+```
+
+Done: the app's build passes. Then a route with `export const csr = false` ships no JS but its marked components: `import Counter from './Counter.svelte' with { wake: 'load' }`.
+
+## Scaffold a docs site
+
+A docs site with `@ogygia/content`: a collection, the site, its routes and the docs shell. First [wire the app](#wire-ogygia-into-an-app) with markdown. The site's components use top-level `await` and remote functions, so the svelte config also turns on `compilerOptions.experimental.async` and `kit.experimental.remoteFunctions`, merged into what is there:
+
+```js file=svelte.config.js
+import adapter from '@sveltejs/adapter-auto';
+import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
+import { extensions, preprocess } from '@ogygia/content/vite';
+
+/** @type {import('@sveltejs/kit').Config} */
+const config = {
+	extensions: extensions(),
+	preprocess: [vitePreprocess(), ...preprocess()],
+	compilerOptions: { experimental: { async: true } },
+	kit: { adapter: adapter(), experimental: { remoteFunctions: true } }
+};
+
+export default config;
+```
+
+Rules:
+
+- **An older site stops you.** If `src/lib/docs.ts` or `<mount>/[...slug]/+page.ts` is there, the app has a site from before 0.17. Write nothing. Tell the user how to move it: the collection and `site()` into `src/lib/docs.server.ts`, the remote functions into `src/lib/docs.remote.ts`, as below.
+- **Never overwrite a file.** One that is there is kept: list it as kept. The two starter pages are written only when `src/content/docs` has no `.svx` page.
+- **The layout** is the one file the app may already have. Keep it when it imports `@ogygia/content/docs-shell`. Otherwise ask the user before replacing it, or mount the site under a prefix instead.
+- **The mount** is the layout's folder: `src/routes` puts the site at `/`. Under a prefix, say `/docs`: put every route file below in `src/routes/docs/` instead, add `base: '/docs',` to `site({ … })`, set `base="/docs"` on `<DocsShell>`, and point the error page's link at `/docs`.
+- **The origin** (the sitemap and llms.txt link to it): when the svelte config sets `kit.prerender.origin` to a string, write that and drop the comment. Otherwise keep `'https://example.com'` and tell the user to change it before they deploy.
+
+```ts file=src/lib/docs.server.ts
+import { content, outline, site } from '@ogygia/content';
+
+// A docs collection: every file under `src/content/docs` becomes a page. Its id is the path below
+// `content/docs` without the extension, so `guides/deploy.svx` is served at `/guides/deploy`.
+// This file ends in `.server.ts`, so Kit never lets client code import the collection.
+const guides = content({
+	loader: import.meta.og.loader.markdown('../content/docs')
+});
+
+// `site()` mints the site the server routes and the remote functions read.
+export const docs = site({
+	outline: outline([{ label: 'Docs', items: guides }]),
+	prevNext: 'graph',
+	data: {
+		title: 'Docs',
+		description: 'Your docs, built with ogygia.',
+		// Your site's public address: the sitemap and llms.txt link to it. Change it before you deploy.
+		origin: 'https://example.com'
+	}
+});
+```
+
+```ts file=src/lib/docs.remote.ts
+import { remotes } from '@ogygia/content/server';
+import { docs } from './docs.server';
+
+// The remote functions pages and the layout read the site through. Only these cross to the page.
+export const { nav, meta, page } = remotes(docs);
+```
+
+```svx file=src/content/docs/introduction.svx
+---
+title: Introduction
+summary: What this site is.
+---
+
+Welcome to your docs, built with **ogygia**. The page title comes from the
+frontmatter above, so start the body at `##`. Every `.svx` file in `src/content/docs`
+becomes a page — this one lives at `src/content/docs/introduction.svx`.
+
+## What you get
+
+The shell gives you navigation, full-text search (press `⌘K`), an on-this-page rail,
+and light / dark out of the box.
+```
+
+```svx file=src/content/docs/getting-started.svx
+---
+title: Getting started
+summary: Add your own pages.
+---
+
+Drop a new `.svx` file into `src/content/docs` and it becomes a page. The file path is
+the URL: `src/content/docs/guides/deploy.svx` is served at `/guides/deploy`.
+
+## Live components
+
+Because ogygia renders islands, you can place an interactive Svelte component right in
+your prose and it hydrates on its own — no client bundle for the rest of the page.
+```
+
+```ts file=src/routes/[...slug]/+page.server.ts
+import { docs } from '$lib/docs.server';
+
+// The three-file mount: page options are yours; load + entries come off the site.
+export const prerender = true;
+export const load = docs.load;
+export const entries = docs.entries;
+```
+
+```svelte file=src/routes/[...slug]/+page.svelte
+<script lang="ts">
+	import { page } from '$app/state';
+	import { Doc } from '@ogygia/content';
+	import * as docs from '$lib/docs.remote';
+
+	// csr=false: the body renders in this route's SSR pass, so islands inside the .svx hydrate.
+	const view = (await docs.page(page.params.slug ?? ''))!;
+</script>
+
+<Doc {view} />
+```
+
+```ts file=src/routes/+layout.ts
+// ogygia renders server-side islands — opt this subtree out of the SPA client and prerender it.
+export const csr = false;
+export const prerender = true;
+```
+
+```svelte file=src/routes/+page.svelte
+<script lang="ts">
+	import { nav } from '$lib/docs.remote';
+
+	// `nav()` is plain data — queryable outside the sidebar. Find the first real page to link to.
+	const tree = await nav();
+	const first = tree
+		.flatMap((n) => (n.kind === 'group' ? n.items : [n]))
+		.find((n) => n.kind === 'leaf');
+</script>
+
+<svelte:head><title>Docs</title></svelte:head>
+
+<div class="og-home">
+	<h1 class="og-home-title">Your docs</h1>
+	<p class="og-home-lede">Built with ogygia. Edit this page and the sidebar in your project.</p>
+	{#if first && first.kind === 'leaf'}
+		<a class="og-home-cta" href={first.href}>Start reading → {first.title}</a>
+	{/if}
+</div>
+
+<style>
+	.og-home { max-width: 42rem; margin: 0 auto; padding: 4rem 0; }
+	.og-home-title { margin: 0 0 0.5rem; font-size: 2rem; letter-spacing: -0.02em; }
+	.og-home-lede { margin: 0 0 1.5rem; color: var(--og-text-dim, #5b6069); }
+	.og-home-cta { color: var(--og-accent, #0d9488); font-weight: 600; text-decoration: none; }
+</style>
+```
+
+```svelte file=src/routes/+layout.svelte
+<script lang="ts">
+	import DocsShell from '@ogygia/content/docs-shell';
+	// Styling is opt-in — import the stock look here, or delete these two lines and bring your own
+	// CSS against the `.og-*` hooks.
+	import '@ogygia/content/theme.css';
+	import '@ogygia/content/shell.css';
+	import { meta } from '$lib/docs.remote';
+
+	let { children } = $props();
+	const shell = await meta();
+</script>
+
+<DocsShell meta={shell} base="" title="Docs">
+	{@render children()}
+</DocsShell>
+```
+
+```ts file=src/routes/search.json/+server.ts
+import { docs } from '$lib/docs.server';
+
+export const prerender = true;
+export const GET = docs.emit.search();
+```
+
+```ts file=src/routes/sitemap.xml/+server.ts
+import { docs } from '$lib/docs.server';
+
+export const prerender = true;
+export const GET = docs.emit.sitemap();
+```
+
+```ts file=src/routes/llms.txt/+server.ts
+import { docs } from '$lib/docs.server';
+
+export const prerender = true;
+export const GET = docs.emit.llms();
+```
+
+```ts file=src/routes/[...slug].md/+server.ts
+import { docs } from '$lib/docs.server';
+
+// Every doc, served as raw markdown at `<slug>.md` (great for LLMs and `view source`).
+export const prerender = true;
+const raw = docs.emit.raw();
+export const GET = raw.GET;
+export const entries = raw.entries;
+```
+
+```ts file=src/routes/search/+page.server.ts
+import { docs } from '$lib/docs.server';
+import type { PageServerLoad } from './$types';
+
+// No-JS search: the /search page renders results server-side. With JS, the ⌘K palette takes over.
+export const prerender = false;
+export const load: PageServerLoad = async ({ url }) => {
+	const q = (url.searchParams.get('q') ?? '').trim();
+	return { q, hits: q ? await docs.search(q) : [] };
+};
+```
+
+```svelte file=src/routes/search/+page.svelte
+<script lang="ts">
+	import { SearchPage } from '@ogygia/content';
+	let { data } = $props();
+</script>
+
+<svelte:head><title>Search</title></svelte:head>
+
+<SearchPage q={data.q} hits={data.hits} />
+```
+
+```svelte file=src/routes/+error.svelte
+<script lang="ts">
+	import { page } from '$app/state';
+</script>
+
+<div class="og-err">
+	<p class="og-err-code">{page.status}</p>
+	<h1 class="og-err-title">{page.status === 404 ? 'Page not found' : 'Something went wrong'}</h1>
+	<p class="og-err-msg">{page.error?.message ?? 'Unknown error'}</p>
+	<a class="og-err-home" href="/">← Back to the docs</a>
+</div>
+
+<style>
+	.og-err { max-width: 32rem; margin: 0 auto; padding: 6rem 1.5rem; text-align: center; }
+	.og-err-code { margin: 0; font-size: 3rem; font-weight: 800; letter-spacing: -0.03em; color: var(--og-text-faint, #9096a1); }
+	.og-err-title { margin: 0.25rem 0 0.5rem; font-size: 1.4rem; }
+	.og-err-msg { margin: 0 0 1.5rem; color: var(--og-text-dim, #5b6069); }
+	.og-err-home { color: var(--og-accent, #0d9488); text-decoration: none; font-weight: 600; }
+</style>
+```
+
+Done: the build passes and `/` (or the prefix) links to the first page. Then tell the user: write pages in `src/content/docs` (the file path is the URL), and tune the site (nav, versions, i18n) in `src/lib/docs.server.ts`.
 
 ## The boundary laws (why islands feel different)
 
@@ -218,11 +495,11 @@ export const { cms, dash } = federate({
 <Region of={dash.widget('kpis', { org })} />              // a remote WIDGET as a region
 ```
 
-- **The `peers` map is SYMMETRIC + bidirectional**: `peers.X.key` (X's PUBLIC key(s), a list = rotation) verifies inbound calls + thaw notices FROM X; the top-level `key` (this app's PRIVATE key) signs outbound. That is the whole trust config. `open: true` = an intentionally-unauthenticated endpoint (mTLS/mesh); exposing with no peer keys warns loudly (fail-closed). Keys: `npx ogygia keys <name>` → `<NAME>_SIGNING_KEY`/`<NAME>_PUBLIC_KEY`; read them via `$env/dynamic/private` (NOT `process.env` — Vite may not expose it to server modules).
-- **A remote fragment IS a region** — `peer.page(path, dials?)` (a remote ROUTE) and `peer.widget(name, props?, dials?)` (a remote WIDGET) return `Promise<RegionValue>`, rendered `<Region of={…} />`. `render: 'static'` (default) bakes the fragment HTML into THIS render (one buffered signed hop) + adopts its freeze source-tags; `render: 'deferred'` is a hole the browser fetches from the SHELL's OWN signed endpoint (`/og/frag?…`) — the shell derives the visitor's claims server-side at hole time, so the browser chooses nothing (no open-proxy risk, no allowlist). A peer handle is a SERVER value → build the region in a load and render `data.x`. A router load passes it in-process; a Kit `+page.server.ts` load crosses it over the wire (the baseline `transport = { ...ogygia.transport }` hook already handles regions). GOTCHA (internal): a bake-static inline region MUST carry the html on the TOP-LEVEL `html` field (not just `props.html`) or `encode_region` throws "not awaited" — fixed in `federation/peer.ts` bake_static.
+- **The `peers` map is SYMMETRIC + bidirectional**: `peers.X.key` (X's PUBLIC key(s), a list = rotation) verifies inbound calls + thaw notices FROM X; the top-level `key` (this app's PRIVATE key) signs outbound. That is the whole trust config. `open: true` = an intentionally-unauthenticated endpoint (mTLS/mesh); exposing with no peer keys warns loudly (fail-closed). Keys: `mintKeys(name)` from `'@ogygia/federation/tools'` (Node) → `{ signingKey, publicKey, env }`, `env` the `<NAME>_SIGNING_KEY`/`<NAME>_PUBLIC_KEY` lines; read them via `$env/dynamic/private` (NOT `process.env` — Vite may not expose it to server modules).
+- **A remote fragment IS a region** — `peer.page(path, dials?)` (a remote ROUTE) and `peer.widget(name, props?, dials?)` (a remote WIDGET) return `Promise<RegionValue>`, rendered `<Region of={…} />`. `render: 'static'` (default) bakes the fragment HTML into THIS render (one buffered signed hop) + adopts its postrender source-tags; `render: 'deferred'` is a hole the browser fetches from the SHELL's OWN signed endpoint (`/og/frag?…`) — the shell derives the visitor's claims server-side at hole time, so the browser chooses nothing (no open-proxy risk, no allowlist). A peer handle is a SERVER value → build the region in a load and render `data.x`. A router load passes it in-process; a Kit `+page.server.ts` load crosses it over the wire (the baseline `transport = { ...ogygia.transport }` hook already handles regions). GOTCHA (internal): a bake-static inline region MUST carry the html on the TOP-LEVEL `html` field (not just `props.html`) or `encode_region` throws "not awaited" — fixed in `federation/peer.ts` bake_static.
 - **`mount(peer)`** (from `@ogygia/federation`) = whole remote app under shell chrome; status/redirects/form-actions translate, a mounted 4xx/5xx renders the MFE's error body WITH the real status. Canary: `mount(v2.pick({ off: cmsV1, on: cmsV2 }))` or `mount((c) => peer)`. Rollout: `when(cmsRollout, mount(cms))`. Stream: `mount(cms, { stream: true | { fallback } })` (GET only). `mount.kit(peer)` from a plain Kit catchall (`export const load = mount.kit(cms).load`).
-- **Cross-app THAW (the headline)**: every `freeze.invalidate()` on one app notifies its peers, which drop the frozen pages + cached documents that baked its fragments, and forward up the chain; a new deploy broadcasts a thaw-all on boot (`deploy: 'auto'` default, `'manual'` off). So a publish/deploy on the cms team thaws the shell pages that embedded cms fragments — no config. Provenance rides the wire (`sources` + `build`); the consumer files its frozen page under peer-prefixed tags (`a:<peer>`/`p:<peer>:<path>`/`r:<peer>:<tag>`) so a thaw matches exactly. Pairs with [frozen pages](#frozen-pages-render-on-write).
-- **Signing**: Ed25519, every hop; covers method+path+body+claims+audience(target host)+nonce, ±120s window, replay-rejected. Visitor identity rides INSIDE the signature (on-behalf-of), attaches in-process via a Symbol (an HTTP caller can't set a JS symbol), never transits the browser. `user(c)` reads the verified claims in an exposed router's loads/actions/widgets. `__catalog` (`/og/fragment/__catalog`) is the UNSIGNED manifest; `npx ogygia fragments <origin>` → typed stubs, `--check` fails CI on drift.
+- **Cross-app THAW (the headline)**: every `postrender.invalidate()` on one app notifies its peers, which drop the stored pages + cached documents that baked its fragments, and forward up the chain; a new deploy broadcasts a thaw-all on boot (`deploy: 'auto'` default, `'manual'` off). So a publish/deploy on the cms team thaws the shell pages that embedded cms fragments — no config. Provenance rides the wire (`sources` + `build`); the consumer files its stored page under peer-prefixed tags (`a:<peer>`/`p:<peer>:<path>`/`r:<peer>:<tag>`) so a thaw matches exactly. Pairs with [postrender](#postrender-kits-prerender-at-request-time).
+- **Signing**: Ed25519, every hop; covers method+path+body+claims+audience(target host)+nonce, ±120s window, replay-rejected. Visitor identity rides INSIDE the signature (on-behalf-of), attaches in-process via a Symbol (an HTTP caller can't set a JS symbol), never transits the browser. `user(c)` reads the verified claims in an exposed router's loads/actions/widgets. `__catalog` (`/og/fragment/__catalog`) is the UNSIGNED manifest; `probePeer(origin)` from `'@ogygia/federation/tools'` fetches it (and says whether the page endpoint is signed), `widgetStubs(catalog, origin)` makes the typed stubs: commit them, and compare a fresh copy in CI to fail on drift.
 - Tracing: W3C `traceparent` continuity + per-team `Server-Timing` on every hop. CORS: a foreign island's chunk is a cross-origin `import()` — the MFE's `/_app/immutable/*` MUST send `Access-Control-Allow-Origin` (CDN/proxy; adapter-node does not).
 - **`page` does not cross.** On the MFE server `$app/state` is the MFE's page; in the browser a mounted island hydrates inside the SHELL's document and the same read is the shell's page — same URL, but the shell's `route`/`params`/`page.data`. Dev warns once per island. Pass the value as a prop, or read it with a remote function.
 - Tracing: W3C `traceparent` continuity + per-team `Server-Timing` on every hop.
@@ -241,7 +518,7 @@ export const { cms, dash } = federate({
 - **Decision order**: `?og-exp=name:variant` override (dev-only unless `decide({ overrides })`) → carried signed claims (federation) → source → layer gate → native rule (targeting/weights/rollout) → control. Anonymous (no visitor sub) → control.
 - **Layers (mutual exclusion)**: members sharing `{ layer: 'group' }` split visitors into equal LANES — one sticky hash of (group, visitor) over the SORTED member names picks each visitor's OWNER; non-owners answer control before their own rule runs (two experiments on one surface never share a visitor, so measurements stay attributable). Real exposure = split ÷ member count (50% in a 2-member layer = 25% of traffic). Override/carried/source sit ABOVE the gate.
 - **Federation auto-carry**: every flag DECIDED this request self-registers its bucket into the signed claims — mounted teams render the same world, no hand-list. A shell that only routes (never reads the flag) pre-decides it: `routes(table, { flags: [csrMode] })`.
-- **Manifest**: every literal-named `flag()` call site (AST-resolved `@ogygia/flags` imports, renames + namespaces) lands in `node_modules/.ogygia/flags-manifest.json` on the client build, only with `flags()` listed (without it the build warns `plugin_not_listed` once) — `ogygia_flags` reads it; diff in CI to catch dead flags.
+- **Manifest**: every literal-named `flag()` call site (AST-resolved `@ogygia/flags` imports, renames + namespaces) lands in `node_modules/.ogygia/flags-manifest.json` on the client build, only with `flags()` listed (without it the build warns `plugin_not_listed` once) — `flagInventory(root)` from `'@ogygia/flags/inventory'` reads it beside the source's call sites (`stale`: names the last build saw that the source no longer has); diff in CI to catch dead flags.
 - **Plain Kit** (no ogygia router): `import` your flags module in hooks.server.ts so the source primes them before the first request (router apps register all at startup).
 
 ## Content
@@ -291,38 +568,36 @@ A dependency ships islands, marked components, or whole route tables by declarin
 - `router: false | { viewTransitions?, forms?, serverDelta? }` (defaults true/true/false)
 - `plugins: [...]` — the feature packages (see Wiring). Their options live on their factories:
   - `content({ markdown?, presets? })`
-  - `devtools({ dock = true, profiler? })` — `profiler: true | { secret?, path = '/__profiler', sampleInterval, maxReports, network, heap, trap, sample, sink, … }` is the ONLY profiler wiring (the handle auto-mounts it; nothing in hooks). A `secret` passed here is baked into the server bundle (for hosts with no runtime env, like Amplify); leave it out to read `OGYGIA_PROFILER_SECRET` at runtime. The dock: on in the dev server; in a build a small launcher (warned once at build) that stays off for every visitor until a browser turns it on (`?og-devtools=on`, `ogygia.devtools.on()`, the `og_devtools=on` cookie). A switched-on page is sent `private, no-store` and never frozen. Keep it out of production: `plugins: [...(mode !== 'production' ? [devtools()] : [])]`. Profiler code: `@ogygia/devtools/profiler` (`span`, `instrument`), `/profiler/client` (`mark`), `/profiler/storage/sqlite|redis|postgres`
-  - `freeze({ ttl, default })`, `flags()`, `federation()`, `router()` — see their sections
+  - `devtools({ dock = true, profiler? })` — `profiler: true | { secret?, path = '/__profiler', sampleInterval, maxReports, network, heap, trap, sample, sink, … }` is the ONLY profiler wiring (the handle auto-mounts it; nothing in hooks). A `secret` passed here is baked into the server bundle (for hosts with no runtime env, like Amplify); leave it out to read `OGYGIA_PROFILER_SECRET` at runtime. The dock: on in the dev server; in a build a small launcher (warned once at build) that stays off for every visitor until a browser turns it on (`?og-devtools=on`, `ogygia.devtools.on()`, the `og_devtools=on` cookie). A switched-on page is sent `private, no-store` and never stored. Keep it out of production: `plugins: [...(mode !== 'production' ? [devtools()] : [])]`. Profiler code: `@ogygia/devtools/profiler` (`span`, `instrument`), `/profiler/client` (`mark`), `/profiler/storage/sqlite|redis|postgres`
+  - `postrender({ ttl, default })`, `flags()`, `federation()`, `router()` — see their sections
   - `barrels(true | { packages?, force?, keep?, importers?, followPackages?, report?, debug? })` from `'@ogygia/barrels'` — barrel imports → leaf imports at transform time (dev graph + build chunk graph hold only used leaves). `true`/`{}` = every PURE project barrel (only imports/re-exports/types); dependencies opt-in via `packages` (dev pre-bundling would double a bypassed dep leaf); `force` rewrites an impure barrel and keeps `import 'barrel'`; imports carrying a region (a `with { wake }` mark, default or named) are NEVER rewritten. Build prints a report: 8 biggest barrels + count (`report: 'all'` = every barrel, `false` = silent). The old `ogygia({ barrels })` option fails the build as an unknown option (`option_unknown`, which names `barrels()`); `debarrel()` is gone
 - `rateLimit: false | { max = 60, windowMs = 60_000 }` — per-IP budget on the signed island endpoint
 - `sessionCookie: false | '<name>'` — seals capability URLs to a cookie (not compatible with PPR holes)
 - `importKeys` — rename the `with { }` attribute keys the transform claims
 
-Env: `OGYGIA_SECRET` (stable MACs + island-id salt across deploys; required for PPR; prod rejects short secrets) · `ORIGIN` (Kit CSRF — POSTs 403 without it) · `OGYGIA_PROFILER_SECRET` (profiler UI auth in prod) · `OGYGIA_DEVTOOLS=1` (devtools-enabled run, needed by `ogygia_debug`) · federation keys are app-chosen names from `npx ogygia keys` (passed explicitly, never auto-read).
+Env: `OGYGIA_SECRET` (stable MACs + island-id salt across deploys; required for PPR; prod rejects short secrets) · `ORIGIN` (Kit CSRF — POSTs 403 without it) · `OGYGIA_PROFILER_SECRET` (profiler UI auth in prod) · federation keys are app-chosen names from `mintKeys()` (passed explicitly, never auto-read).
 
 Event layer: `ogygia/events` (`add_sink`, `snapshot`), compiled in only when a plugin asks (devtools does). Tests: `@ogygia/testing` (`withOgygia(test, expect)`; the server under test lists `devtools()`).
 
-**Writing a plugin (first-party only, UNSTABLE — no promise to outside authors):** `definePlugin({ name: '<package name>', server?: import.meta.resolve('./server.ts'), client?: import.meta.resolve('./client.ts'), options /* JSON */, enforce?, build(b) })` from `'ogygia/vite'` — it RETURNS a Vite plugin the app lists beside `ogygia()`; a factory that needs Vite hooks of its own returns `[definePlugin({…}), itsVitePlugin]`; `b.routeOption(name)` · `b.foreignHydrate()` · `b.macro(name, fn, { last? })` (app source only) · `b.markup(source)` · `b.events({ lazy })` · `b.measure()` · `b.files(scan)` · `b.pageModules({ importers, files })`. Realms are NAMED by the plugin (no package export needed): the `server` module default-exports `defineServer({ setup(app), state(), handle(ctx, next), request, page, response, done, …sharedHooks })` from `'ogygia/plugin'` (hooks: `request`/`page` first-Response-wins, `response` may replace, `done` always, `handle` wraps all); shared hooks via `app.notify.x()` / `app.ask.x()` (core names: `invalidate`, `invalidated`, `lastBuild`; declaration-merge `ServerHooks`); `ctx.facts` (`storable`, `perVisitor`, `streamed`, `private`, `answerForm`, `sources`, `assignments`; merge `RequestFacts`); the `client` module default-exports `defineClient({ boot({ kitPage }), regionMount(el, { entry, urls }), regionUnmount(el, { entry }) })` from `'ogygia/plugin/client'`. Helpers: `ogygia/plugin/utils`, `ogygia/plugin/css`, `ogygia/plugin/testing` (`startPlugin`). Docs: /docs/core/plugins.
+**Writing a plugin (first-party only, UNSTABLE — no promise to outside authors):** `definePlugin({ name: '<package name>', server?: import.meta.resolve('./server.ts'), client?: import.meta.resolve('./client.ts'), options /* JSON */, enforce?, build(b) })` from `'ogygia/vite'` — it RETURNS a Vite plugin the app lists beside `ogygia()`; a factory that needs Vite hooks of its own returns `[definePlugin({…}), itsVitePlugin]`; `b.routeConfig(key)` (a key inside Kit's `config` page option, read at build, answered by `ctx.routeConfig(key)`) · `b.foreignHydrate()` · `b.macro(name, fn, { last? })` (app source only) · `b.markup(source)` · `b.events({ lazy })` · `b.measure()` · `b.files(scan)` · `b.pageModules({ importers, files })`. Realms are NAMED by the plugin (no package export needed): the `server` module default-exports `defineServer({ setup(app), state(), handle(ctx, next), request, page, response, done, …sharedHooks })` from `'ogygia/plugin'` (hooks: `request`/`page` first-Response-wins, `response` may replace, `done` always, `handle` wraps all); shared hooks via `app.notify.x()` / `app.ask.x()` (core names: `invalidate`, `invalidated`, `lastBuild`; declaration-merge `ServerHooks`); `ctx.facts` (`storable`, `reads`, `streamed`, `private`, `answerForm`, `sources`, `assignments`; merge `RequestFacts`); the `client` module default-exports `defineClient({ boot({ kitPage }), hooks: { regionMount({ el, entry, urls }), regionHydrated(e), navigated(e), … } })` (RuntimeHooks; `hooks` an object literal, read by the build; an unsubscribed hook folds out; plugin order, notify-only, each call isolated) from `'ogygia/plugin/client'`. Helpers: `ogygia/plugin/utils`, `ogygia/plugin/css`, `ogygia/plugin/testing` (`startPlugin`). Docs: /docs/core/plugins.
 
-CLI (`@ogygia/cli`; `npx ogygia …` runs it): `npx ogygia init` · `site init` · `keys [name]` (Ed25519 pair to stdout, never a file) · `fragments <origin> [--out f|--check f]` (typed widget stubs; `--check` exits 1 on drift) · `ai` (installs this skill + MCP into `.claude/`) · `mcp` (stdio server).
+## Postrender (Kit's prerender, at request time)
 
-## Frozen pages (render-on-write)
+`@ogygia/postrender`, listed as `postrender()` (from `'@ogygia/postrender/vite'`) beside `ogygia()` WITH `datashake()` (from `'@ogygia/datashake/vite'`; required, else `plugin_needs_plugin`: without it every hole would look the page up and render the stored page again), stores pages at request time: a GET page whose render observed NO personalization (non-default cookie/header/locals/flag reads, cookie writes, set-cookie, non-200, streamed loads, query strings — each named in a dev note) renders ONCE on its first request, is stored WHOLE (html + headers; permanent redirects too) and is served as bytes until an invalidation clears it — Kit, loads, and Svelte never run on a hit. Stampedes single-flight (N concurrent colds = ONE render). Holes stay live: `render: 'deferred'` regions inside a stored shell fetch fresh per visitor (their capabilities mint prerender-grade; keep `OGYGIA_SECRET` stable). The name mirrors `prerender` (build time) → `postrender` (request time).
 
-`@ogygia/freeze`, listed as `freeze()` (from `'@ogygia/freeze/vite'`) beside `ogygia()`, freezes pages: a GET page whose render observed NO personalization (non-default cookie/header/locals/flag reads, cookie writes, set-cookie, non-200, streamed loads, query strings — each named in a dev note) renders ONCE, is stored WHOLE (html + headers; permanent redirects too) and is served as bytes until a publish thaws it — Kit, loads, and Svelte never run on a hit. Stampedes single-flight (N concurrent colds = ONE render). Holes stay live: `render: 'deferred'` regions inside a frozen shell fetch fresh per visitor (their capabilities mint prerender-grade; keep `OGYGIA_SECRET` stable). The identifier is the verb, like `prerender`; prose says "frozen pages".
-
-- Vite config is the switch + policy ONLY: `freeze({ ttl, default })` (TTL backstop in seconds, ≤24h). Live objects go in hooks.server.ts: `freeze.configure({ store, edge })` from `'@ogygia/freeze'`; no configure() = in-process LRU (drop-in survives).
-- **Whole-app vs opt-in**: `freeze()` (or `{ default: true }`) = whole app on, observed-purity refuses personalized pages, opt a route OUT with `export const freeze = false`. `freeze({ default: false })` = OPT-IN: nothing stores unless a page/layout declares `export const freeze = true`. It **cascades like `csr`** (option-file chain, deepest wins, layouts included). `export const freeze` is NOT a Kit page option — ogygia reads it and STRIPS it before Kit (Kit's validators reject non-Kit exports); opting a route in only makes it eligible, the purity check still decides. Enumerates every route with a `+page.*` (svelte / universal / server — redirect-only routes included).
-- **Programmatic routes** carry the same flag in table grammar: `page(C, { freeze })`, `layout(name, C, { freeze })`, `routes(table, { freeze })` — page > innermost layout > table > config default. The table registers a matcher at construction; the handle asks it for any request Kit's file router didn't claim (`route.id` null under `sequence(ogygiaHandle(), app.handle)`, or a catch-all `+server.ts`). Keep `ogygiaHandle()` OUTERMOST in the sequence. Endpoint routes and unclaimed paths follow the config default. The router's default `cache-control: no-store` document stamp yields to the verdict on eligible requests (frozen → `public, s-maxage`; refused → `private, no-store`; an explicit page header always wins).
-- Invalidation: `freeze.invalidate('/fr/fr/solar/')` (exact URL — the CMS-webhook grammar), `freeze.invalidateWhere({ prefix: '/fr/fr/' })` (subtree = locale/section nuke), `freeze.invalidate(fn, [args])` (declared sources).
+- Vite config is the switch + policy ONLY: `postrender({ ttl, default })` (TTL backstop in seconds, ≤24h). Live objects are the plain argument of a Kit handle that goes BEFORE ogygia's: `export const handle = sequence(postrender.handle({ store, edge }), ogygia.handle())` from `'@ogygia/postrender'`; `postrender.handle()` with no store = in-process LRU. It is NOT a key of `ogygia.handle()`. Wrong order = dev error naming the fix (production: one warning, still serves); no `postrender.handle()` at all = memory store + one warning with the line to paste.
+- **Whole-app vs opt-in**: `postrender()` (or `{ default: true }`) = whole app on, observed-purity refuses personalized pages, opt a route OUT in Kit's own page option: `export const config = { postrender: false }`. `postrender({ default: false })` = OPT-IN: nothing stores unless a page/layout sets `config = { postrender: true }`. Merged exactly like Kit merges `config` (layouts → page, page's key wins; at one level the universal module beats the server one), read at BUILD time — literal `true`/`false` only (a computed value is a build error). Nothing is stripped: Kit accepts any key inside `config`, so no plugin invents exports in Kit's files. Opting a route in only makes it eligible, the purity check still decides. Enumerates every route with a `+page.*` (svelte / universal / server — redirect-only routes included).
+- **Programmatic routes** take the same `config` in table grammar: `page(C, { config: { postrender: false } })`, `layout(name, C, { config })`, `routes(table, { config })` — merged table → layouts → page. The table registers a matcher at construction; the handle asks it for any request Kit's file router didn't claim (`route.id` null under `sequence(postrender.handle(), ogygia.handle(), app.handle)`, or a catch-all `+server.ts`). Endpoint routes and unclaimed paths follow the vite-config default. The router's default `cache-control: no-store` document stamp yields to the verdict on eligible requests (stored → `public, s-maxage`; refused → `private, no-store`; an explicit page header always wins).
+- Invalidation (any server code, e.g. a CMS webhook endpoint; reaches the store/edges `postrender.handle()` was given): `postrender.invalidate('/fr/fr/solar/')` (exact URL), `postrender.invalidateWhere({ prefix: '/fr/fr/' })` (subtree = locale/section nuke), `postrender.invalidate(fn, [args])` (declared sources).
 - Declared sources (the reverse index): `export const loadDoc = import.meta.og.source(async (…) => …)` — top-level `export const` only (macro laws). Every page whose render calls it files a receipt; `invalidate(loadDoc, [args])` evicts exactly the consuming pages, at origin AND every edge. `{ key: (…args) => string }` canonicalizes exotic args.
 - Stores: `new MemoryStore()` (default) · `new ValkeyStore(client)` · `new UpstashStore({ url, token })` · `new CloudflareKvStore(binding)`. Edges: `new AkamaiEdge(cfg)` · `new CloudFrontEdge(cfg)` · `new CloudflareEdge(cfg)`. Fan-out is allSettled inside ogygia — one edge down never fails a publish or a request.
 - The vary law is the cookie-less CDN key, formalized: DEFAULT-valued reads still store (that render IS the canonical), and once minted everyone gets the canonical copy. Truly per-visitor content belongs in a deferred hole; A/B'd pages auto-disqualify on any flag read.
 - Eligible responses are stamped `cache-control: public, s-maxage=<ttl>` plus each edge's tags (Akamai/Cloudflare prefix tags), so CDNs follow proven per-page headers instead of blanket rules. csr=true pages store the same — Kit hydrates the stored copy.
 - **Self-freshening header on a stored page** (SSR'd, no deferred fallback): mark the component `with { render: 'live', wake: 'load' }` INSIDE a small island host — its HTML bakes into the stored bytes, and on served-from-store documents (the handle stamps a doc marker) it revalidates on first mount: a fresh server render with the visitor's cookies, swapped in. Anonymous traffic mints the canonical (default-valued reads store). A live region at page top level OUTSIDE any island bakes once and never revalidates — always give it an island host (dev warns).
 - **Validators are page-level**: entries carry a store-time `etag` + `last-modified`, and the handle answers `if-none-match`/`if-modified-since` with a bodiless 304 — CDN revalidations (Akamai prefresh) and browser reloads of stored pages cost zero body bytes. Refused pages with no app cache-control are stamped `private, no-store` (the verdict speaks both directions).
-- **Dev never serves or fills the store** — edits always re-render. The verdict still teaches: eligible pages answer `x-ogygia-freeze: would-store`; refusals print one named console note per path.
+- **Dev never serves or fills the store** — edits always re-render. The verdict still teaches: eligible pages answer `x-ogygia-postrender: would-store`; refusals print one named console note per path.
 - **Serve-time stitching** (the zero-flash upgrade over live): `with { render: 'deferred', stitch: 'serve' }` (presets: `stitch: true`). The shell stores once; EVERY serve re-renders the hole server-side with the visitor's cookies and splices it into the stored bytes — personalized in view-source, first response, no JS needed. Stitched pages are per-visitor: `private, no-store`, no validators, edge-bypassed. Fail-open per hole: a failed render ships the fallback and the client fetches as a normal deferred hole. Nested islands inside stitched content wake themselves.
-- **Edge stitching (ESI)**: `with { render: 'deferred', stitch: 'edge' }` keeps the EDGE copy: the page stays a normal cacheable frozen entry (`public, s-maxage`, validators), the capture rewrites each edge hole into `<esi:remove>hole</esi:remove><esi:include src="<signed capability>" onerror="continue"/>` and stamps `Surrogate-Control: content="ESI/1.0"`; an ESI CDN (Akamai/Fastly/Varnish — enable ESI on the property) serves the shell from cache and fetches only the include from origin per request (personal first paint, origin renders ONE region). Degrades on its own: where ESI is not processed (direct origin, dev, CloudFront/Cloudflare) the include is inert, the fallback ships and the client fetches as a normal deferred hole. One `serve` hole on a page taints the whole page to origin-serve (its edge holes get server-stitched too). Ladder: browser (`live`) → edge (`stitch: 'edge'`) → origin (`stitch: 'serve'`). GOTCHA: the stitch MODE is part of the wrapper dedupe key (`identity.ts` strategyKey) — without it a `serve` and an `edge` hole of the same component share one wrapper and the whole page flips mode. Local proof: `pnpm demo:esi` boots the fixture behind an ESI-processing akamai emulator (+ a pass-through cloudfront one) and prints the walkthrough; deck S18 (origin) + S19 (through the edge).
+- **Edge stitching (ESI)**: `with { render: 'deferred', stitch: 'edge' }` keeps the EDGE copy: the page stays a normal cacheable stored entry (`public, s-maxage`, validators), the capture rewrites each edge hole into `<esi:remove>hole</esi:remove><esi:include src="<signed capability>" onerror="continue"/>` and stamps `Surrogate-Control: content="ESI/1.0"`; an ESI CDN (Akamai/Fastly/Varnish — enable ESI on the property) serves the shell from cache and fetches only the include from origin per request (personal first paint, origin renders ONE region). Degrades on its own: where ESI is not processed (direct origin, dev, CloudFront/Cloudflare) the include is inert, the fallback ships and the client fetches as a normal deferred hole. One `serve` hole on a page taints the whole page to origin-serve (its edge holes get server-stitched too). Ladder: browser (`live`) → edge (`stitch: 'edge'`) → origin (`stitch: 'serve'`). GOTCHA: the stitch MODE is part of the wrapper dedupe key (`identity.ts` strategyKey) — without it a `serve` and an `edge` hole of the same component share one wrapper and the whole page flips mode. Local proof: `pnpm demo:esi` boots the fixture behind an ESI-processing akamai emulator (+ a pass-through cloudfront one) and prints the walkthrough; deck S18 (origin) + S19 (through the edge).
 
 ## How it works underneath (why the rules are what they are)
 
@@ -354,8 +629,8 @@ CLI (`@ogygia/cli`; `npx ogygia …` runs it): `npx ogygia init` · `site init` 
 
 ## In this monorepo
 
-- Library src: core in `packages/core/src` (`@ogygia/core`; `packages/ogygia` is the thin `ogygia` package over it), each plugin in `packages/<name>/src` (flags, freeze, federation, content, devtools, router, testing, cli); build first: `pnpm build:lib` (apps consume dist). Full check: `pnpm check`; e2e: `pnpm test:e2e` (every package's suite side by side in lanes, the big ones split by spec file; `:fast` skips the fixture builds; `:serial` runs them through turbo one at a time, unchanged ones replayed from the cache).
+- Library src: core in `packages/core/src` (`@ogygia/core`; `packages/ogygia` is the thin `ogygia` package over it), each plugin in `packages/<name>/src` (flags, postrender, federation, content, devtools, router, testing); build first: `pnpm build:lib` (apps consume dist). Full check: `pnpm check`; e2e: `pnpm test:e2e` (every package's suite side by side in lanes, the big ones split by spec file; `:fast` skips the fixture builds; `:serial` runs them through turbo one at a time, unchanged ones replayed from the cache).
 - Tests, three layers: unit = Vitest `node` project (`pnpm --filter @ogygia/core test:node`, imports dist); island tests in a REAL browser = Vitest browser mode (`test:browser`, Playwright chromium, `test/browser/*.test.ts` — SSR HTML from `setup.ts`, boots the real runtime); e2e = Playwright, SCOPED BY PACKAGE: each package's specs live with it (`packages/<name>/e2e/*.spec.ts` + its `playwright.config.ts`, against its own small fixture app in `e2e/app` that lists only that plugin; core's specs in `apps/palaestra/e2e` against the palaestra, which lists no plugin), each package has a turbo `e2e` task, so turbo's package graph + cache decide what reruns (a devtools change: devtools' suite (+ testing's, which drives the devtools lab); a core change: all). One package: `pnpm turbo run e2e --filter=@ogygia/devtools`; one spec: `pnpm --filter palaestra e2e split-brain`. Shared harness (`check()`, `spawn_server`, regexes, `suite()` config) = `@ogygia/tooling/e2e`.
 - Internal naming: non-public exports are `snake_case`; only public API + classes/types are camel/Pascal.
 - Design/trust rationale: `internal/notes/DESIGN.md`, `INVARIANTS.md`, `regions.md`, `config.md`. Docs source of truth: `apps/docs/src/content/docs`.
-- This skill has TWO copies that must stay identical: the bundled source `packages/cli/ai/SKILL.md` (what `npx ogygia ai` installs into consumer apps) and this repo's own `.claude/skills/ogygia/SKILL.md`.
+- This file is the skill's one source. The `ogygia` package's build ships it, up to this part, as `skill/SKILL.md` (`packages/ogygia/scripts/skill.ts`); `packages/ogygia/test/skill.test.ts` fails when the copy differs, and `packages/content/test/skill-site-build.test.ts` builds an app from the `file=` blocks of the two setup sections.
