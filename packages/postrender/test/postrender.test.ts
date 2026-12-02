@@ -256,8 +256,38 @@ function fake_node_redis(server = fake_valkey()) {
 	};
 }
 
+/**
+ * node-redis v5 (`redis` 5.x, what `npm i redis` installs): the v4 shapes, but its encoder takes
+ * strings and buffers only, so a number cursor throws, and the reply's cursor is a string.
+ */
+function fake_node_redis_v5(server = fake_valkey()) {
+	const v4 = fake_node_redis(server);
+	return {
+		...v4,
+		async scan(cursor: unknown, options?: unknown) {
+			if (typeof cursor !== 'string')
+				throw new TypeError(`Invalid argument type: ${typeof cursor}`);
+			const { cursor: next, keys } = await v4.scan(cursor, options);
+			return { cursor: String(next), keys };
+		}
+	};
+}
+
 store_contract('valkey (ioredis fake)', () => new ValkeyStore(fake_valkey()));
 store_contract('valkey (node-redis v4 fake)', () => new ValkeyStore(fake_node_redis()));
+store_contract('valkey (node-redis v5 fake)', () => new ValkeyStore(fake_node_redis_v5()));
+
+describe('valkey over node-redis v5', () => {
+	it('a prefix eviction sends the scan cursor as a string, which v5 requires', async () => {
+		const client = fake_node_redis_v5();
+		await client.set('sess:alice', 'signed in');
+		const store = new ValkeyStore(client);
+		await store.put('/fr/a/', page_entry(), { ttl: 60 });
+		await store.evictWhere({ prefix: '/fr/' });
+		expect(await store.get('/fr/a/')).toBeNull();
+		expect(await client.get('sess:alice')).toBe('signed in');
+	});
+});
 
 describe('valkey over node-redis v4', () => {
 	it('stores with the TTL as the key’s expiry', async () => {
