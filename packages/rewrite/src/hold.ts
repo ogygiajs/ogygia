@@ -1,7 +1,7 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
 import { decode, tag_name, VOID } from './reversible.ts';
-import { matcher } from './scan.ts';
+import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
 /** A compiled `hold`: the test, and whether it asks if the element is restored (a function may:
@@ -100,7 +100,7 @@ export function hold_out(html: string, hold: Holds | null, content: Holds | null
 				} else held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: -1 };
 				continue;
 			}
-			if (!closed && content?.test(name, el)) {
+			if (!closed && !RAW_TEXT.has(name) && content?.test(name, el)) {
 				held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: parts.length };
 				parts.push({ content: true, html: '' });
 				continue;
@@ -213,6 +213,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 		const name = tag_name(html, at.start + 1, at.ne);
 		if (name !== HELD) {
 			let holds = -1;
+			const self = html.charCodeAt(at.end - 2) === 47;
 			if (any_content) {
 				const { holder } = mark_attrs(html, at.ne);
 				if (holder !== null) {
@@ -223,15 +224,18 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 						);
 					if (holders[holds] !== -1)
 						return lost(`the render wrote the holder of held content ${holds} more than once`);
+					if (self || VOID.has(name))
+						return lost(
+							`the render closed the element that holds content ${holds} on itself: its content has no place in it`
+						);
 					holders[holds] = at.end;
 					edits.push({ from: holder.from, to: holder.to, text: '' });
 				}
 			}
-			const self = html.charCodeAt(at.end - 2) === 47;
 			if (!VOID.has(name) && !self) stack.push({ name, holds });
 			continue;
 		}
-		const { index, attrs } = mark_attrs(html, at.ne);
+		const { index, holder, attrs } = mark_attrs(html, at.ne);
 		const n = part_index(index, parts);
 		if (n === -1)
 			return lost(
@@ -239,6 +243,12 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 			);
 		if (placed[n]) return lost(`the render wrote held mark ${n} more than once`);
 		placed[n] = 1;
+		if (holder !== null)
+			return {
+				ok: false,
+				lost: false,
+				error: `held mark ${n} cannot carry the attribute "${HOLDER}": ogygia's marks are refused`
+			};
 		for (const a of attrs) {
 			const refused = refused_attr(a.name, `held mark ${n}`);
 			if (refused) return { ok: false, lost: false, error: refused };

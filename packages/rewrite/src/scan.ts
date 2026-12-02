@@ -77,7 +77,8 @@ export function scan_state(region: boolean): ScanState {
 
 const NONE: Matcher = { test: () => false, needles: [] };
 
-const RAW_TEXT: ReadonlySet<string> = new Set([
+/** Elements whose children are text to the parser: a mark inside one is never a tag. */
+export const RAW_TEXT: ReadonlySet<string> = new Set([
 	'script',
 	'style',
 	'textarea',
