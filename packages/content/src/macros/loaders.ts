@@ -91,8 +91,6 @@ export function expand_braces(pattern: string): string[] {
 	return options.flatMap((opt) => expand_braces(head + opt + tail));
 }
 
-/** Emit the glob source for concrete patterns (brace groups already expanded): a plain string for
- *  one, Vite's array form for several (so dev + build agree). */
 function glob_arg_list(patterns: string[]): string {
 	return JSON.stringify(patterns.length === 1 ? patterns[0] : patterns);
 }
