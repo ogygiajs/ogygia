@@ -1,9 +1,26 @@
 /**
  * A lock shared by processes on one machine, kept in the file system: one holder at a time, the
  * rest wait. A holder that died is taken over; a wait that outlasts its limit throws.
+ *
+ * The lock is a directory of turns. Turn `n` is taken by creating `<n>.held` (a hard link of a file
+ * that already holds the taker's process id, so it never exists half written; the link fails when
+ * the name exists, so one process at most takes a turn). Turn `n` ends when `<n>.free` is created:
+ * by its holder on release, or by anyone who finds the holder's process dead. Turn `n + 1` is taken
+ * only once `<n>.free` exists. No file is ever moved, replaced or removed, so nothing a process
+ * read can change under it: a dead holder stays dead, an ended turn stays ended, and at most one
+ * turn, the newest, is ever not ended.
  */
 import { randomUUID } from 'node:crypto';
-import { linkSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	linkSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	writeFileSync
+} from 'node:fs';
+import { join } from 'node:path';
 
 export interface FileLockOptions {
 	/** How long `acquire` waits for a live holder before it throws. */
@@ -15,6 +32,7 @@ export interface FileLockOptions {
 }
 
 const SLEEPER = new Int32Array(new SharedArrayBuffer(4));
+const HELD = /^(\d+)\.held$/;
 
 function process_alive(pid: number): boolean {
 	try {
@@ -25,11 +43,14 @@ function process_alive(pid: number): boolean {
 	}
 }
 
-function read_or_null(file: string): string | null {
+/** Creates `file`; false when it already exists. */
+function create(file: string, from: string | null): boolean {
 	try {
-		return readFileSync(file, 'utf8');
+		if (from === null) writeFileSync(file, '', { flag: 'wx' });
+		else linkSync(from, file);
+		return true;
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+		if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
 		throw error;
 	}
 }
@@ -39,7 +60,7 @@ export class FileLock {
 	#wait_ms: number;
 	#poll_ms: number;
 	#step: (name: string) => void;
-	#token: string | null = null;
+	#turn: number | null = null;
 
 	constructor(path: string, options: FileLockOptions = {}) {
 		this.path = path;
@@ -48,27 +69,25 @@ export class FileLock {
 		this.#step = options.step ?? (() => {});
 	}
 
-	/** One try: true when this lock now holds `path`. Takes it from a holder that died. */
+	/** One try: true when this lock now holds `path`. Ends the turn of a holder that died. */
 	try_acquire(): boolean {
-		if (this.#token !== null) throw new Error(`${this.path} is already held by this lock`);
-		const offer = `${this.path}.${process.pid}.${randomUUID()}`;
-		const token = `${process.pid} ${offer}\n`;
-		writeFileSync(offer, token);
+		if (this.#turn !== null) throw new Error(`${this.path} is already held by this lock`);
+		mkdirSync(this.path, { recursive: true });
+		const offer = join(this.path, `offer.${process.pid}.${randomUUID()}`);
+		writeFileSync(offer, `${process.pid}\n`);
 		try {
 			for (;;) {
-				try {
-					linkSync(offer, this.path);
-					this.#token = token;
-					return true;
-				} catch (error) {
-					if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+				const turn = this.#newest();
+				if (turn >= 0 && !existsSync(this.#free(turn))) {
+					if (this.#holder_alive(turn)) return false;
+					this.#step('dead holder seen');
+					create(this.#free(turn), null);
+					this.#step('dead holder turn ended');
 				}
-				const seen = read_or_null(this.path);
-				if (seen === null) continue;
-				const holder = Number.parseInt(seen, 10);
-				if (holder > 0 && process_alive(holder)) return false;
-				this.#step('dead holder seen');
-				this.#break_dead(seen);
+				if (create(this.#held(turn + 1), offer)) {
+					this.#turn = turn + 1;
+					return true;
+				}
 			}
 		} finally {
 			rmSync(offer, { force: true });
@@ -81,16 +100,21 @@ export class FileLock {
 		while (!this.try_acquire()) {
 			if (Date.now() > deadline)
 				throw new Error(
-					`waited ${this.#wait_ms} ms for ${this.path}, held by process ${Number.parseInt(read_or_null(this.path) ?? '', 10)}; stop that process, or remove the lock if it is not working`
+					`waited ${this.#wait_ms} ms for ${this.path}, held by process ${this.#holder(this.#newest())}; stop that process, or remove the lock if it is not working`
 				);
 			Atomics.wait(SLEEPER, 0, 0, this.#poll_ms);
 		}
 	}
 
+	/** Ends this holder's turn. Throws when another process ended it, taking this live holder for dead. */
 	release(): void {
-		if (this.#token === null) throw new Error(`${this.path} is not held by this lock`);
-		if (read_or_null(this.path) === this.#token) rmSync(this.path, { force: true });
-		this.#token = null;
+		const turn = this.#turn;
+		if (turn === null) throw new Error(`${this.path} is not held by this lock`);
+		this.#turn = null;
+		if (!create(this.#free(turn), null))
+			throw new Error(
+				`${this.path}: turn ${turn} of process ${process.pid} was ended by another process while it held the lock`
+			);
 	}
 
 	/** Runs `work` while holding `path`. */
@@ -103,16 +127,30 @@ export class FileLock {
 		}
 	}
 
-	#break_dead(seen: string): void {
-		const aside = `${this.path}.${process.pid}.${randomUUID()}`;
-		try {
-			renameSync(this.path, aside);
-		} catch (error) {
-			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
-			throw error;
+	#held(turn: number): string {
+		return join(this.path, `${turn}.held`);
+	}
+
+	#free(turn: number): string {
+		return join(this.path, `${turn}.free`);
+	}
+
+	/** The newest turn taken, or -1. */
+	#newest(): number {
+		let newest = -1;
+		for (const name of readdirSync(this.path)) {
+			const match = HELD.exec(name);
+			if (match) newest = Math.max(newest, Number(match[1]));
 		}
-		this.#step('moved aside');
-		if (readFileSync(aside, 'utf8') !== seen) linkSync(aside, this.path);
-		rmSync(aside, { force: true });
+		return newest;
+	}
+
+	#holder(turn: number): number {
+		return Number.parseInt(readFileSync(this.#held(turn), 'utf8'), 10);
+	}
+
+	#holder_alive(turn: number): boolean {
+		const holder = this.#holder(turn);
+		return holder > 0 && process_alive(holder);
 	}
 }
