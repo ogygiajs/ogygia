@@ -229,8 +229,8 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/rewrite/src/pass.ts > IdUse > constructor",
-			"reason": "one context copy per render call (one per batch, and one per element only when a batch failed); its context holds the request's signal (not cloneable); test/context-id.test.ts runs every path"
+			"id": "packages/rewrite/src/pass.ts > render_targets > map:0~cc83b3",
+			"reason": "one lookup per repeat whose render took an id (none when ids are not used); its targets hold live units (not replayable); test/context-id.test.ts proves each repeat renders apart"
 		},
 		{
 			"id": "packages/rewrite/src/pass.ts > IdUse > constructor > ctx > id",
