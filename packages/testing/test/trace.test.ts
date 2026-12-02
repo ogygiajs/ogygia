@@ -104,6 +104,22 @@ describe('Ogygia#trace', () => {
 		expect(steps).toBeLessThanOrEqual(101);
 	}, 10_000);
 
+	it("a restore the server transform broke, as the page's restore log records it, shows in the restore section with its difference", async () => {
+		const driver = page(true);
+		(window as unknown as { __og_restore_log: unknown[] }).__og_restore_log = [
+			{ kind: 'mismatch', host: 'x-card', t: 5, diff: '<x-card og-h="1"> → <x-card>' },
+			{ kind: 'sheet', host: 'x-other', t: 6, key: 'k' }
+		];
+		const report = await new Ogygia(driver, { timeout: 50 }).trace({ scroll: false });
+		expect(report.restores).toEqual([
+			{ type: 'mismatch', host: 'x-card', diff: '<x-card og-h="1"> → <x-card>' }
+		]);
+		expect(report.story).toContain('## ⚠️ Server transform (1)');
+		expect(report.story).toContain(
+			'- the transform broke hydration markup: <x-card og-h="1"> → <x-card>.'
+		);
+	});
+
 	it('a page without devtools is refused with testing_devtools_absent', async () => {
 		const o = new Ogygia(page(false), { timeout: 20 });
 		await expect(o.trace()).rejects.toMatchObject({ code: 'testing_devtools_absent' });
