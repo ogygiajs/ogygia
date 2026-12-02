@@ -92,10 +92,13 @@ Alternative token themes live under `@ogygia/content/themes/*`; swap the import 
 Each of these is a plain component that you can use without a shell:
 
 - **`<Doc {view} />`** lays out one page from a [`docs.page()`](/docs/content/sites/remotes) view: eyebrow, title, the rendered body, the **On this page** rail from `view.headings`, and prev/next. Props turn the breadcrumbs, the pager and the keep-reading list on or off.
-- **`<Sidebar />`** renders the nav tree and tracks the active row. It is a [client island](/docs/regions/client-islands), so its marker moves smoothly across SPA navigations.
+- **`<Sidebar />`** renders the nav tree and tracks the active row. It is a [client island](/docs/regions/client-islands), so its marker moves smoothly across SPA navigations. A group with `collapsed` in the outline folds: `collapsed: true` starts closed unless it holds the current page, and `collapsed: false` starts open.
 - **`<Pager />`** renders the prev/next footer from the outline's `prevNext`.
 - **`<OnThisPage headings={…} />`** is the scroll-spy rail. `<Doc>` mounts it, and you can use it on its own when you compose your own article.
-- **`<Switcher />`** is the version/locale picker on a [dimensioned](/docs/content/sites/dimensions) site. It is a Bits UI dropdown, and therefore an island.
+- **`<Switcher />`** is the version/locale picker on a [dimensioned](/docs/content/sites/dimensions) site. It is a Bits UI dropdown, and therefore an island. `DocsShell` puts a `version` axis by the brand and every other axis, whatever its name, with the tools. On phones the sheet's nav view shows every axis and the `links`.
+
+`DocsShell`'s brand text defaults to the site's `data.title` (from `meta` or `site`), and to `'Docs'` when the site has none.
+
 - **`<Search />` / `<SearchPage />`** are the ⌘K palette and the no-JS results page; see [Search](/docs/content/sites/search).
 - **`<BlogList {posts} />` / `<BlogPost {view} />`** are the blog components, a dated index and the article layout. Both read the same `PageView` shape as `<Doc>`.
 - **`<TabGroup>` / `<Tab>`** are tabbed panels, which `::: code-group` markdown also produces without any imports (the tabs above are made that way).

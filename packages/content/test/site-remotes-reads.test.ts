@@ -9,6 +9,7 @@ import { remotes } from '../src/site/server.ts';
 import type { NavLeaf, NavTree } from '../src/site/types.ts';
 import { __set_request_event } from '../../core/test/_stubs/app-server.ts';
 import { region } from '@ogygia/core';
+import { dedent } from '@ogygia/core/plugin/utils';
 import type { Component } from 'svelte';
 import OverrideBody from './fixtures/OverrideBody.svelte';
 import Shout from './fixtures/Shout.svelte';
@@ -27,7 +28,11 @@ const page = (id: string, n: number, data: Record<string, unknown>) =>
 		order: [n],
 		data,
 		meta: { headings: [] },
-		source: async () => `# ${String(data.title)}\n\nThe ${id} page.`
+		source: async () => dedent`
+			# ${String(data.title)}
+
+			The ${id} page.
+		`
 	}) as unknown as SourceEntry<Meta>;
 
 const docs = () =>

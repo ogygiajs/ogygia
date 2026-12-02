@@ -1,6 +1,7 @@
 <!--
 @component
-The nav tree, drawn: groups nest, leaves link, plain links pass through. Pass the tree as `nav` (a
+The nav tree, drawn: groups nest, leaves link, plain links pass through. A group the outline marks
+`collapsed` folds (`collapsed: true` starts closed, unless it holds the current page). Pass the tree as `nav` (a
 precomputed tree: transform it and hand it back), or a `site` to read it from. Draw a leaf yourself
 with the `item` snippet; style the rest through the `.og-*` classes.
 -->
@@ -36,6 +37,12 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 	const tree: NavTree = $derived(nav ?? fetched);
 
 	const path = $derived(page.url.pathname);
+
+	function holds(list: NavTree, at: string): boolean {
+		return list.some((n) =>
+			n.kind === 'group' ? holds(n.items, at) : n.kind === 'leaf' && n.href === at
+		);
+	}
 
 	let nav_el: HTMLElement | null = $state(null);
 	let scroller: HTMLElement | null = null;
@@ -98,7 +105,16 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 {#snippet items(list: NavTree)}
 	<ul class="og-nav-list">
 		{#each list as node (node.kind === 'link' ? `L${node.href}` : node.kind === 'group' ? `G${node.label}` : node.slug)}
-			{#if node.kind === 'group'}
+			{#if node.kind === 'group' && node.collapsed !== undefined}
+				<li class="og-nav-group">
+					<details class="og-nav-fold" open={!node.collapsed || holds(node.items, path)}>
+						<summary class="og-nav-label"
+							>{node.label}{#if node.badge}<span class="og-badge">{node.badge}</span>{/if}</summary
+						>
+						{@render items(node.items)}
+					</details>
+				</li>
+			{:else if node.kind === 'group'}
 				<li class="og-nav-group">
 					<span class="og-nav-label"
 						>{node.label}{#if node.badge}<span class="og-badge">{node.badge}</span>{/if}</span
@@ -139,3 +155,33 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 >
 	{@render items(tree)}
 </nav>
+
+<style>
+	@layer ogygia {
+		:global(.og-nav-fold > .og-nav-label) {
+			margin-top: 0;
+			cursor: pointer;
+			list-style: none;
+		}
+		:global(.og-nav-fold > .og-nav-label::-webkit-details-marker) {
+			display: none;
+		}
+		:global(.og-nav-fold > .og-nav-label::after) {
+			content: '';
+			display: inline-block;
+			width: 0.4em;
+			height: 0.4em;
+			margin-left: 0.5em;
+			border-right: 1.5px solid currentColor;
+			border-bottom: 1.5px solid currentColor;
+			transform: rotate(-45deg);
+			vertical-align: 0.15em;
+		}
+		:global(.og-nav-fold[open] > .og-nav-label::after) {
+			transform: rotate(45deg);
+		}
+		:global(.og-nav-fold > .og-nav-list) {
+			margin-bottom: 1.35rem;
+		}
+	}
+</style>

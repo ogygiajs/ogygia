@@ -43,7 +43,8 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 		 *  Shell uses it and never touches `site`, so a `+layout.svelte` can feed a `meta` remote's
 		 *  result and keep the corpus off the client. */
 		meta?: SiteMeta;
-		/** Brand text in the header (used when the `brand` snippet is absent). */
+		/** Brand text in the header (used when the `brand` snippet is absent). Default: the site's
+		 *  `data.title`, else `'Docs'`. */
 		title?: string;
 		/** Top-nav links (data — they cross into the mobile island, which snippets can't). */
 		links?: { text: string; href: string }[];
@@ -73,17 +74,17 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 		sidebar?: Snippet<[NavTree, string]> | null;
 		/** The mobile chrome (bottom bar + sheet). Default: the built-in `<ShellBar>` island. */
 		bar?: Snippet<[NavTree, string]> | null;
-		/** Header tools — GitHub, version switcher, socials, anything. Rendered in the desktop header.
-		 *  NOT (yet) in the mobile sheet: `actions` is a forwarded snippet-prop, and a forwarded snippet
-		 *  can't cross into the `ShellBar` island (it captures as a function → not serializable). The
-		 *  fix is to make the mobile sheet SSR + inline-script (non-island) so snippets flow through. */
+		/** Header tools — GitHub, version switcher, socials, anything. Rendered in the desktop header,
+		 *  and in the footer of the mobile sheet's nav view. */
 		actions?: Snippet;
 		children: Snippet;
 	};
 
 	const props: ShellProps = $props();
 	// svelte-ignore state_referenced_locally
-	const { site, meta, title = 'Docs', links = [], base, home, side, actions, children } = props;
+	const { site, meta, links = [], base, home, side, actions, children } = props;
+	// svelte-ignore state_referenced_locally
+	const title = props.title ?? meta?.data?.title ?? site?.data?.title ?? 'Docs';
 
 	function slot<K extends keyof ShellProps>(key: K): NonNullable<ShellProps[K]> | null | undefined {
 		// @why a region passed as undefined is gone, like null; only an absent one renders the built-in (test: test/docs-shell.test.ts › drops the header when the prop is passed as undefined, as it does for null)
@@ -111,6 +112,7 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 	const switcher = meta
 		? meta.switcher
 		: ((await site?.switcher(current_slug, { base: the_base })) ?? null);
+	const tool_axes = (switcher ?? []).map((a) => a.axis).filter((a) => a !== 'version');
 </script>
 
 <svelte:head>
@@ -138,7 +140,7 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 			{#if brand}{@render brand()}{:else if brand !== null}
 				<a class="og-cheader-brand" href={the_home || '/'}>{title}</a>
 			{/if}
-			<!-- Version sits by the brand (it scopes the whole doc set); locale rides with the tools. -->
+			<!-- Version sits by the brand (it scopes the whole doc set); every other axis rides with the tools. -->
 			{#if switcher}<Switcher {switcher} for="version" />{/if}
 			{#if nav}{@render nav()}{:else if nav !== null}
 				<nav class="og-cheader-nav" aria-label="Primary">
@@ -148,7 +150,7 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 			{#if tools}{@render tools()}{:else if tools !== null}
 				<div class="og-cheader-tools">
 					<div class="og-cheader-search"><Search base={the_base} /></div>
-					{#if switcher}<Switcher {switcher} for="locale" />{/if}
+					{#if switcher && tool_axes.length}<Switcher {switcher} for={tool_axes} />{/if}
 					<ThemeToggle />
 					{#if actions}<div class="og-cheader-actions">{@render actions()}</div>{/if}
 				</div>
@@ -171,7 +173,7 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 					<div class="og-cside-tools">
 						{#if switcher}<Switcher {switcher} for="version" />{/if}
 						<div class="og-cside-search"><Search base={the_base} /></div>
-						{#if switcher}<Switcher {switcher} for="locale" />{/if}
+						{#if switcher && tool_axes.length}<Switcher {switcher} for={tool_axes} />{/if}
 						{#if actions}<div class="og-cside-actions">{@render actions()}</div>{/if}
 					</div>
 				{/if}
@@ -192,6 +194,15 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 	{#if bar}
 		{@render bar(tree, the_base)}
 	{:else if bar !== null}
-		<ShellBar nav={tree} base={the_base} home={the_home} brand={title} {actions} top={side} />
+		<ShellBar
+			nav={tree}
+			base={the_base}
+			home={the_home}
+			brand={title}
+			{links}
+			{switcher}
+			{actions}
+			top={side}
+		/>
 	{/if}
 </div>
