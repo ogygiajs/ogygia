@@ -20,7 +20,7 @@ afterAll(() => {
 type Text = { type: string; value?: string; children?: Text[] };
 const stamp = (opts: { mark: string }) => () => (tree: Text) => {
 	const walk = (n: Text) => {
-		if (n.type === 'text' && n.value) n.value = `${n.value} ${opts.mark}`;
+		if (n.type === 'text' && n.value) n.value = [n.value, opts.mark].join(' ');
 		n.children?.forEach(walk);
 	};
 	walk(tree);
@@ -79,7 +79,11 @@ describe('the markdown cache follows the plugins', () => {
 	});
 
 	it('a Shiki transformer of the same name with other code re-keys every fence', async () => {
-		const fence = '```ts\nconst a = 1;\n```\n';
+		const fence = `${dedent`
+			\`\`\`ts
+			const a = 1;
+			\`\`\`
+		`}\n`;
 		type Pre = (node: { properties: Record<string, unknown> }) => void;
 		const page = async (pre: Pre) =>
 			(
