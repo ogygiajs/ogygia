@@ -518,9 +518,7 @@ async function tool_profile(args: Args): Promise<ToolResult> {
 		const code = (e as { code?: unknown }).code;
 		if (code === 'devtools_profiler_not_mounted') return fail(NOT_MOUNTED(profiler_base, origin));
 		if (typeof code === 'string') return fail(message_of(e));
-		return fail(
-			`Could not reach ${origin} — is it running and reachable? (${message_of(e)})`
-		);
+		return fail(`Could not reach ${origin} — is it running and reachable? (${message_of(e)})`);
 	}
 }
 

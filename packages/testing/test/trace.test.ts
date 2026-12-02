@@ -27,12 +27,15 @@ function page(devtools: boolean, button: { clicked: string[] } | null = null) {
 		],
 		scrollTo: () => {}
 	});
-	vi.stubGlobal('PointerEvent', class {
-		type: string;
-		constructor(type: string) {
-			this.type = type;
+	vi.stubGlobal(
+		'PointerEvent',
+		class {
+			type: string;
+			constructor(type: string) {
+				this.type = type;
+			}
 		}
-	});
+	);
 	vi.stubGlobal('document', {
 		body: { scrollHeight: 0 },
 		querySelector: (s: string) =>

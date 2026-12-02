@@ -91,7 +91,9 @@ it('trace story: a late restore names the host by its tag, and a broken mark quo
 	]);
 	expect(section).toContain('## ⚠️ Server transform (2)');
 	expect(section).toContain('- a host (<x-widget>) already had a shadow root');
-	expect(section).toContain('- the transform broke hydration markup: <x-card og-h="1"> → <x-card>.');
+	expect(section).toContain(
+		'- the transform broke hydration markup: <x-card og-h="1"> → <x-card>.'
+	);
 });
 
 it('trace story: a page whose restorer logged nothing adds no section', () => {

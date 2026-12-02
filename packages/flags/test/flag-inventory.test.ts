@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { flagInventory } from '../src/flag-inventory.ts';
 
 let root = '';
@@ -29,15 +30,25 @@ function app(files: Record<string, string>): string {
 
 const MANIFEST = 'node_modules/.ogygia/flags-manifest.json';
 
+/** A module that calls `flag(name)` on its second line. */
+const flags_module = (name: string) => dedent`
+	import { flag } from '@ogygia/flags';
+	export const a = flag('${name}');
+`;
+
 describe('flagInventory', () => {
 	it('lists the flags of src/ by name with their sites, and no manifest before a build', async () => {
 		const inv = await flagInventory(
 			app({
-				'src/lib/flags.ts': "import { flag } from '@ogygia/flags';\nexport const a = flag('b-nav');\n",
-				'src/routes/+page.svelte':
-					"<script>\nimport { flag as f } from '@ogygia/flags';\nconst x = f('a-hero');\n</script>",
+				'src/lib/flags.ts': flags_module('b-nav'),
+				'src/routes/+page.svelte': dedent`
+					<script>
+					import { flag as f } from '@ogygia/flags';
+					const x = f('a-hero');
+					</script>
+				`,
 				'src/lib/types.d.ts': "declare const x: ReturnType<typeof flag<'ignored'>>;",
-				'other/flags.ts': "import { flag } from '@ogygia/flags';\nflag('outside');\n"
+				'other/flags.ts': flags_module('outside')
 			})
 		);
 		expect(inv.names).toEqual(['a-hero', 'b-nav']);
@@ -53,7 +64,7 @@ describe('flagInventory', () => {
 	it('a flag in the last build that is gone from source is stale', async () => {
 		const inv = await flagInventory(
 			app({
-				'src/flags.ts': "import { flag } from '@ogygia/flags';\nflag('kept');\n",
+				'src/flags.ts': flags_module('kept'),
 				[MANIFEST]: JSON.stringify({ names: ['kept', 'renamed-away'] })
 			})
 		);
@@ -67,8 +78,8 @@ describe('flagInventory', () => {
 
 	it('a folder that cannot be read and a file that is gone are left out, and the rest is read', async () => {
 		const at = app({
-			'src/ok.ts': "import { flag } from '@ogygia/flags';\nflag('read');\n",
-			'src/locked/x.ts': "import { flag } from '@ogygia/flags';\nflag('hidden');\n"
+			'src/ok.ts': flags_module('read'),
+			'src/locked/x.ts': flags_module('hidden')
 		});
 		symlinkSync(path.join(at, 'src/nowhere.ts'), path.join(at, 'src/gone.ts'));
 		chmodSync(path.join(at, 'src/locked'), 0o000);

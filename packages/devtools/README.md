@@ -23,4 +23,13 @@ export default defineConfig(({ mode }) => ({
 
 Code for the profiler: `@ogygia/devtools/profiler` (`span`, `instrument`), `@ogygia/devtools/profiler/client` (`mark`), and stores at `@ogygia/devtools/profiler/storage/sqlite`, `/redis`, `/postgres`.
 
+Profile a page from a Node script with `@ogygia/devtools/report`: `profilePage(url)` records it on the app's profiler and returns the report, and `profileDigest(report)` turns a report into the plain-text plan of what to fix first.
+
+```ts
+import { profileDigest, profilePage } from '@ogygia/devtools/report';
+
+const report = await profilePage('http://localhost:4173/cart', { runs: 5 });
+console.log(profileDigest(report));
+```
+
 Docs: [@ogygia/devtools](https://ogygiajs.dev/docs/devtools/overview), with [the dock](https://ogygiajs.dev/docs/devtools/dock) and [the profiler](https://ogygiajs.dev/docs/devtools/profiler/overview).

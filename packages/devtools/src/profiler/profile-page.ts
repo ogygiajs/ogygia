@@ -101,7 +101,8 @@ export async function profilePage(
 		const pre = await ask(base, { redirect: 'manual', headers: key_h });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- only the status and Location are read
 		await pre.body?.cancel().catch(() => {});
-		if (pre.status === 404) throw new OgygiaError('devtools_profiler_not_mounted', { base, origin });
+		if (pre.status === 404)
+			throw new OgygiaError('devtools_profiler_not_mounted', { base, origin });
 		if (sends_to_login(pre, origin + base))
 			throw new OgygiaError('devtools_profiler_locked', { origin, key: key ? 'given' : '' });
 

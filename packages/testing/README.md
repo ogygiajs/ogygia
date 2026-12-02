@@ -28,4 +28,11 @@ test('checkout stays fast', async ({ page, ogygia }) => {
 });
 ```
 
+`ogygia.trace()` reads what the runtime did on the page (each region's render, wake and hydration, each hole, and what went wrong) from the devtools, and tells it as a plain-text `story`. It can scroll the page and click a selector first.
+
+```ts
+const { story } = await ogygia.trace({ click: '#add-to-cart' });
+console.log(story);
+```
+
 Docs: [@ogygia/testing](https://ogygiajs.dev/docs/testing/overview), with the full [Testing](https://ogygiajs.dev/docs/testing/guide) guide.

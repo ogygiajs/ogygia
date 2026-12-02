@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DevtoolsEvent } from '@ogygia/core/contract';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { ogp_encode } from '../../devtools/src/profiler/crypto.ts';
 import { render_story } from '../../testing/src/story.ts';
 import { dispatch_tool } from '../src/mcp.ts';
@@ -113,7 +114,11 @@ describe('ogygia_scan and ogygia_flags', () => {
 		);
 		file(
 			'app/src/lib/flags.ts',
-			"import { flag as f } from '@ogygia/flags';\nexport const a = f('checkout-v2', { options: ['a', 'b'] });\nexport const b = f('beta', { options: [false, true] });\n"
+			`${dedent`
+				import { flag as f } from '@ogygia/flags';
+				export const a = f('checkout-v2', { options: ['a', 'b'] });
+				export const b = f('beta', { options: [false, true] });
+			`}\n`
 		);
 		file('app/src/lib/types.d.ts', "import { flag } from '@ogygia/flags'; flag('typed-only');");
 		file(
@@ -124,11 +129,17 @@ describe('ogygia_scan and ogygia_flags', () => {
 		file('plain/src/lib/x.ts', 'export const x = 1;');
 		file(
 			'fresh/src/lib/flags.ts',
-			"import { flag } from '@ogygia/flags';\nexport const a = flag('fresh', { options: [false, true] });\n"
+			`${dedent`
+				import { flag } from '@ogygia/flags';
+				export const a = flag('fresh', { options: [false, true] });
+			`}\n`
 		);
 		file(
 			'matched/src/lib/flags.ts',
-			"import { flag } from '@ogygia/flags';\nexport const a = flag('kept', { options: [false, true] });\n"
+			`${dedent`
+				import { flag } from '@ogygia/flags';
+				export const a = flag('kept', { options: [false, true] });
+			`}\n`
 		);
 		file(
 			'matched/node_modules/.ogygia/flags-manifest.json',
@@ -215,14 +226,12 @@ describe('ogygia_profile', () => {
 						JSON.stringify({ busy: true, holder: { kind: 'cut', age_ms: 40_000, stale: true } })
 					);
 			if (mode === 'stale-stuck')
-				return void res
-					.writeHead(409, { 'content-type': 'application/json' })
-					.end(
-						JSON.stringify({
-							busy: true,
-							holder: { kind: 'background', age_ms: 40_000, stale: true }
-						})
-					);
+				return void res.writeHead(409, { 'content-type': 'application/json' }).end(
+					JSON.stringify({
+						busy: true,
+						holder: { kind: 'background', age_ms: 40_000, stale: true }
+					})
+				);
 			if (mode === 'html')
 				return void res
 					.writeHead(500, { 'content-type': 'text/html' })

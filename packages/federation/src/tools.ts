@@ -5,6 +5,7 @@
  * @packageDocumentation
  */
 import { generateKeyPairSync } from 'node:crypto';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { net, scope } from '@ogygia/machine';
 import { FRAGMENT_BASE, FRAGMENT_ROUTES_PATH } from './wire.ts';
 
@@ -63,7 +64,10 @@ export function mintKeys(name?: string): MintedKeys {
 		name: env_name,
 		signingKey,
 		publicKey: public_key,
-		env: `export ${env_name}_SIGNING_KEY=${signingKey}\nexport ${env_name}_PUBLIC_KEY=${public_key}\n`
+		env: `${dedent`
+			export ${env_name}_SIGNING_KEY=${signingKey}
+			export ${env_name}_PUBLIC_KEY=${public_key}
+		`}\n`
 	};
 }
 

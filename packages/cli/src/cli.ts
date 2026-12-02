@@ -855,7 +855,9 @@ function globHasSvx(dir: string): boolean {
 // flag maze (`-outform DER | base64`, `-pubout`) is where wrong keys and confusing 401s
 // come from. Env lines go to STDOUT (redirectable, e.g. `>> keys.env`); guidance goes to
 // STDERR so redirection captures ONLY secrets. Never writes a file.
-async function federation_tools(command: string): Promise<typeof import('@ogygia/federation/tools')> {
+async function federation_tools(
+	command: string
+): Promise<typeof import('@ogygia/federation/tools')> {
 	const from_app = createRequire(path.join(process.cwd(), 'package.json'));
 	let spec: string;
 	try {

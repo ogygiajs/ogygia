@@ -86,10 +86,8 @@ it('scanRegions: a component the build refuses is an error with its code, and it
 
 it('scanRegions: a folder that cannot be read and a file that is gone are left out, and the rest is scanned', async () => {
 	const at = app({
-		'ok/+page.svelte':
-			"<script>import W from './W.svelte' with { wake: 'load' }</script><W />",
-		'locked/+page.svelte':
-			"<script>import H from './H.svelte' with { wake: 'load' }</script><H />"
+		'ok/+page.svelte': "<script>import W from './W.svelte' with { wake: 'load' }</script><W />",
+		'locked/+page.svelte': "<script>import H from './H.svelte' with { wake: 'load' }</script><H />"
 	});
 	symlinkSync(path.join(at, 'nowhere.svelte'), path.join(at, 'Gone.svelte'));
 	chmodSync(path.join(at, 'locked'), 0o000);

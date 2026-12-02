@@ -562,11 +562,13 @@ export class Ogygia {
 	 * console.log(story);
 	 * ```
 	 */
-	async trace(options: {
-		scroll?: boolean;
-		click?: string;
-		wait?: number;
-	} = {}): Promise<OgygiaTraceReport> {
+	async trace(
+		options: {
+			scroll?: boolean;
+			click?: string;
+			wait?: number;
+		} = {}
+	): Promise<OgygiaTraceReport> {
 		const settle = Math.min(Math.max(options.wait ?? 2500, 200), 8000);
 		const until = clock.mono() + (this.#options.timeout ?? 15_000);
 		while (

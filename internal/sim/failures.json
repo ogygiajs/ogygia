@@ -519,10 +519,262 @@
 			"name": "a region put back while its island loads mounts it once"
 		},
 		{
-			"site": "packages/cli/src/mcp.ts > parse_marks > catch:0",
-			"reason": "a file Svelte cannot parse is left out of a scan, and the other files are still scanned; proved by hand: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/mcp-scan.test.ts",
-			"name": "ogygia_scan: a file Svelte cannot parse is left out, and the other files are still scanned"
+			"site": "packages/compiler/src/inspect/regions.ts > parse_marks > catch:0",
+			"reason": "a file Svelte cannot parse is left out of a scan, and the other files are still scanned",
+			"test": "packages/compiler/test/inspect-scan.test.ts",
+			"name": "scanRegions: a file Svelte cannot parse is left out, and the other files are still scanned"
+		},
+		{
+			"site": "packages/compiler/src/inspect/regions.ts > inspectRegions > catch:0",
+			"reason": "a source the server leg refuses comes back not ok with the leg, its code and message, instead of throwing",
+			"test": "packages/compiler/test/inspect-regions.test.ts",
+			"name": "a source the build refuses comes back not ok, with the leg and its coded error"
+		},
+		{
+			"site": "packages/compiler/src/inspect/regions.ts > inspectRegions > catch:1",
+			"reason": "an error only the client leg raises comes back with leg client, the server leg's code kept",
+			"test": "packages/compiler/test/inspect-client-leg.test.ts",
+			"name": "inspectRegions: an error only the client leg raises comes back with leg client, and the server code kept"
+		},
+		{
+			"site": "packages/compiler/src/inspect/scan.ts > walk_svelte > catch:0",
+			"reason": "a folder that cannot be read adds no files, and the rest of the app is still scanned",
+			"test": "packages/compiler/test/inspect-scan.test.ts",
+			"name": "scanRegions: a folder that cannot be read and a file that is gone are left out, and the rest is scanned"
+		},
+		{
+			"site": "packages/compiler/src/inspect/scan.ts > scanRegions > catch:0",
+			"reason": "a file gone since the walk (a link to nothing) is left out of the scan",
+			"test": "packages/compiler/test/inspect-scan.test.ts",
+			"name": "scanRegions: a folder that cannot be read and a file that is gone are left out, and the rest is scanned"
+		},
+		{
+			"site": "packages/compiler/src/inspect/scan.ts > scanRegions > catch:1",
+			"reason": "a component the build refuses is a scan error with its code, and its marks are still listed",
+			"test": "packages/compiler/test/inspect-scan.test.ts",
+			"name": "scanRegions: a component the build refuses is an error with its code, and its marks still listed"
+		},
+		{
+			"site": "packages/flags/src/flag-inventory.ts > walk_flag_files > catch:0",
+			"reason": "a folder that cannot be read adds no files, and the rest of src/ is still read",
+			"test": "packages/flags/test/flag-inventory.test.ts",
+			"name": "a folder that cannot be read and a file that is gone are left out, and the rest is read"
+		},
+		{
+			"site": "packages/flags/src/flag-inventory.ts > read_flags_manifest > catch:0",
+			"reason": "before a build there is no manifest: the inventory reads the source alone, manifest null",
+			"test": "packages/flags/test/flag-inventory.test.ts",
+			"name": "lists the flags of src/ by name with their sites, and no manifest before a build"
+		},
+		{
+			"site": "packages/flags/src/flag-inventory.ts > read_flags_manifest > parse:0",
+			"reason": "a manifest that is not JSON rejects, never reads as no build",
+			"test": "packages/flags/test/flag-inventory.test.ts",
+			"name": "a manifest that is not JSON rejects instead of reading as no build"
+		},
+		{
+			"site": "packages/flags/src/flag-inventory.ts > flagInventory > catch:0",
+			"reason": "a file gone since the walk (a link to nothing) is left out of the inventory",
+			"test": "packages/flags/test/flag-inventory.test.ts",
+			"name": "a folder that cannot be read and a file that is gone are left out, and the rest is read"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > busy_holder > catch:0",
+			"reason": "a 409 whose body is not JSON names no holder: busy with another recording, and nothing is reset",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a busy answer that is not JSON is busy with another recording, and nothing is reset"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > abort:0",
+			"reason": "a signal already aborted ends the call with its reason before any request",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a signal already aborted ends the call before any request"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > timer:0",
+			"reason": "the call's deadline aborts its request and ends the call with devtools_profiler_timeout",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > error-event:0",
+			"reason": "the caller's abort aborts the request and ends the call with the caller's reason",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "the caller's abort ends the call with the caller's reason, not a timeout"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > ask > fetch:0",
+			"reason": "the pre-check and the record, each with the key, the runs clamped, and the links made full URLs",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "records the page with its runs and key, and makes the report links full URLs"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:0",
+			"reason": "a profiler that is not mounted is refused before anything is recorded",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a profiler that is not mounted is refused before anything is recorded"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:1",
+			"reason": "a profiler that sends the visitor to its login page is locked, before anything is recorded (#869)",
+			"test": "packages/devtools/test/profile-page-locked.test.ts",
+			"name": "says the profiler is locked and asks for its secret when no key is given"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:2",
+			"reason": "a live holder of the recorder is left alone: the call is busy, nothing is reset (#290)",
+			"test": "packages/devtools/test/profile-page-busy.test.ts",
+			"name": "leaves a live window alone and says the profiler is busy"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:3",
+			"reason": "a holder that stays after one stale reset is busy: the recorder is reset only once",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a holder that stays after its stale reset is busy, and it is reset only once"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:4",
+			"reason": "a record refused with 401 or 403 is locked, not a profiler that answered something odd",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a record refused with 401 or 403 is locked, the key named as given"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:5",
+			"reason": "an answer that is not JSON is devtools_profiler_not_json, quoting the page's words only (#1370)",
+			"test": "packages/devtools/test/profile-page-html-error.test.ts",
+			"name": "quotes an HTML error page by its words only"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > catch:0",
+			"reason": "the deadline's abort is told apart from the caller's and from a coded refusal, each passing through as itself",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:6",
+			"reason": "a request the deadline aborted is devtools_profiler_timeout, not the fetch's abort error",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:7",
+			"reason": "a coded refusal from inside the call passes through the catch unchanged",
+			"test": "packages/devtools/test/profile-page.test.ts",
+			"name": "a profiler that is not mounted is refused before anything is recorded"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > abort:0",
+			"reason": "a signal already aborted rejects with its reason before any request",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a signal already aborted rejects before any request"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > timer:0",
+			"reason": "the probe's deadline aborts both requests and the peer reads as unreachable",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a peer that does not answer in time is unreachable, and its requests are let go"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > error-event:0",
+			"reason": "the caller's abort aborts both requests and rejects with the caller's reason",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "the caller's abort rejects with the caller's reason"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > get > fetch:0",
+			"reason": "two unsigned GETs, to the page endpoint and the catalog of the origin named, nothing else",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a signed peer with a catalog: its page endpoint asks for a signature, and its widgets are listed"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > get > catch:0",
+			"reason": "an origin nothing listens on (a network TypeError) reads as unreachable, not a rejection",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "an origin nothing listens on is unreachable"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > get > abort:0",
+			"reason": "a request the caller aborted rejects with the caller's reason, not unreachable",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "the caller's abort rejects with the caller's reason"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > get > throw:0",
+			"reason": "a request that fails for a reason other than the network or an abort rejects with it",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a request that fails for a reason other than the network rejects with it"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > parse:0",
+			"reason": "a catalog that is not JSON is no catalog",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a catalog that is not JSON, or not a list of names, is no catalog"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > catch:0",
+			"reason": "only a parse error (or the deadline's abort) is no catalog; any other read failure rejects",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > abort:1",
+			"reason": "the caller's abort while the catalog is read rejects with the caller's reason, not no catalog",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "the caller's abort while the catalog is read rejects with the caller's reason"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > throw:0",
+			"reason": "a catalog read that fails for a reason other than its JSON rejects with that error",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"
+		},
+		{
+			"site": "packages/testing/src/index.ts > Ogygia > trace > throw:0",
+			"reason": "a page whose devtools never appear within the timeout is refused with testing_devtools_absent",
+			"test": "packages/testing/test/trace.test.ts",
+			"name": "a page without devtools is refused with testing_devtools_absent"
+		},
+		{
+			"site": "packages/testing/src/index.ts > Ogygia > trace > timer:0",
+			"reason": "the in-page scroll walk pauses at each 400px step, then goes back to the top",
+			"test": "packages/testing/test/trace.test.ts",
+			"name": "walks the page down in 400px steps, pausing at each, then back to the top"
+		},
+		{
+			"site": "packages/cli/src/cli.ts > federation_tools > catch:0",
+			"reason": "an app without @ogygia/federation is told to install it, with exit 1",
+			"test": "packages/cli/test/keys-command.test.ts",
+			"name": "ogygia keys in an app without @ogygia/federation says to install it"
+		},
+		{
+			"site": "packages/cli/src/cli.ts > federation_tools > import:0",
+			"reason": "the app's own @ogygia/federation/tools is loaded, and a load that throws says why",
+			"test": "packages/cli/test/keys-command.test.ts",
+			"name": "ogygia keys whose federation tools fail to load says why and exits 1"
+		},
+		{
+			"site": "packages/cli/src/cli.ts > (module) > .catch:6",
+			"reason": "a keys run that fails prints its error and exits 1",
+			"test": "packages/cli/test/keys-command.test.ts",
+			"name": "ogygia keys whose federation tools fail to load says why and exits 1"
+		},
+		{
+			"site": "packages/cli/src/mcp.ts > from_app > run > import:0",
+			"reason": "a module is loaded from the app the server runs in, and a failed load is tried again on the next call (#295)",
+			"test": "packages/cli/test/mcp-report-load.test.ts",
+			"name": "a failed load of the report reading is tried again once the plugin is installed"
+		},
+		{
+			"site": "packages/cli/src/mcp.ts > load_from_app > catch:0",
+			"reason": "a module the app does not have reads as null (each tool says to install it), and is not kept",
+			"test": "packages/cli/test/mcp-report-load.test.ts",
+			"name": "a failed load of the report reading is tried again once the plugin is installed"
+		},
+		{
+			"site": "packages/cli/src/mcp.ts > tool_debug > catch:3",
+			"reason": "a trace that fails (no devtools in the page) is a tool error with the coded message, and the browser is still closed",
+			"test": "packages/cli/test/mcp-debug-absent.test.ts",
+			"name": "ogygia_debug on a page without devtools says so with the coded message, and closes the browser"
 		},
 		{
 			"site": "packages/cli/src/perf/cli.ts > serve > abort:0",
@@ -3633,24 +3885,6 @@
 			"name": "scaffolds the full site and wires configs correctly"
 		},
 		{
-			"site": "packages/cli/src/mcp.ts > load_profiler_reading > .catch:0",
-			"reason": "`reading_load.get().catch(() => null)`: proved: the .catch removed turns the test red, twice",
-			"test": "packages/cli/test/mcp-report-load.test.ts",
-			"name": "a failed load of the report reading is tried again once the plugin is installed"
-		},
-		{
-			"site": "packages/cli/src/mcp.ts > walk_flag_files > catch:0",
-			"reason": "`catch { return out; // ok: a folder that cannot be read adds no files…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/mcp-flags-trust.test.ts",
-			"name": "the flags tool pointed at another directory runs none of that directory's code"
-		},
-		{
-			"site": "packages/cli/src/mcp.ts > tool_flags > catch:0",
-			"reason": "`catch { manifest = null; // ok: no build's flags manifest yet: the sc…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/mcp-flags-trust.test.ts",
-			"name": "the flags tool pointed at another directory runs none of that directory's code"
-		},
-		{
 			"site": "packages/cli/src/perf/bisect.ts > bisect > catch:0",
 			"reason": "`catch { value = null; // ok: a sha that cannot be measured is skipped…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/cli/test/perf.test.ts",
@@ -6089,6 +6323,12 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/cli/src/mcp.ts > load_from_app > stale:0",
+			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. from_app builds each flights with no world, and load_from_app, its only reader, calls a bare get(): no drop, dispose, fresh or signal reaches it. So no load from the app is ever STALE.",
+			"by": "packages/cli/src/mcp.ts",
+			"name": "load_from_app"
+		},
+		{
 			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
 			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
 			"by": "packages/content/test/search-sections.test.ts",
@@ -6150,6 +6390,22 @@
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > .catch:0",
+			"why": "it cancels the pre-check's body, of which only the status and Location were read. A cancel that fails leaves that body to the request's own end (the call's scope aborts it when the call ends): the call answers the same either way."
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > .catch:1",
+			"why": "it cancels the reset's body, of which nothing is read: only that the reset was answered matters, and the record that follows asks again. A cancel that fails leaves that body to the request's own end: the call answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > .catch:0",
+			"why": "it cancels the page endpoint's body, of which only the status is read. A cancel that fails leaves that body to the request's own end (the probe's scope aborts it when the probe ends): the probe answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/tools.ts > probePeer > .catch:1",
+			"why": "it cancels the body of a catalog that answered not ok, of which only the status is read (the catalog is null). A cancel that fails leaves that body to the request's own end: the probe answers the same either way."
+		},
 		{
 			"site": "packages/core/src/runtime/wire-classes.ts > attempt > stale:0",
 			"why": "the load's wait is STALE only when its machine left `loading` or stopped, and only its holder's life ending stops it (nothing else moves it mid-load). Without the check, the attempt goes on against a stopped machine: every `go` is refused, a timer or listener on its ended visit never runs, and a give-up it records lives on its ended holder, so no reader sees it (test: wire-classes › a page that ends while its class loads gives nothing up and says nothing)."
@@ -6264,44 +6520,18 @@
 		"packages/cli/src/cli.ts > (module) > .catch:3",
 		"packages/cli/src/cli.ts > (module) > .catch:4",
 		"packages/cli/src/cli.ts > (module) > .catch:5",
-		"packages/cli/src/mcp.ts > run > import:0",
-		"packages/cli/src/mcp.ts > load_flag_inventory > stale:0",
-		"packages/cli/src/mcp.ts > load_flag_inventory > catch:0",
-		"packages/cli/src/mcp.ts > run > import:1",
-		"packages/cli/src/mcp.ts > load_profiler_reading > stale:0",
-		"packages/cli/src/mcp.ts > tool_compile > catch:0",
-		"packages/cli/src/mcp.ts > tool_islands > catch:0",
-		"packages/cli/src/mcp.ts > tool_check > catch:0",
-		"packages/cli/src/mcp.ts > tool_check > catch:1",
-		"packages/cli/src/mcp.ts > tool_explain > catch:0",
 		"packages/cli/src/mcp.ts > tool_debug > import:0",
 		"packages/cli/src/mcp.ts > tool_debug > catch:0",
 		"packages/cli/src/mcp.ts > tool_debug > catch:1",
 		"packages/cli/src/mcp.ts > tool_debug > catch:2",
-		"packages/cli/src/mcp.ts > tool_debug > timer:0",
-		"packages/cli/src/mcp.ts > tool_debug > .catch:0",
 		"packages/cli/src/mcp.ts > fetch_timeout > abort:0",
 		"packages/cli/src/mcp.ts > fetch_timeout > timer:0",
 		"packages/cli/src/mcp.ts > fetch_timeout > fetch:0",
 		"packages/cli/src/mcp.ts > find_local_profiler > catch:0",
-		"packages/cli/src/mcp.ts > busy_holder > catch:0",
 		"packages/cli/src/mcp.ts > tool_profile > catch:0",
-		"packages/cli/src/mcp.ts > tool_profile > .catch:0",
-		"packages/cli/src/mcp.ts > tool_profile > catch:1",
-		"packages/cli/src/mcp.ts > tool_profile > abort:0",
-		"packages/cli/src/mcp.ts > tool_profile > catch:2",
 		"packages/cli/src/mcp.ts > tool_profile_open > catch:0",
 		"packages/cli/src/mcp.ts > tool_profile_open > catch:1",
-		"packages/cli/src/mcp.ts > walk_svelte > catch:0",
-		"packages/cli/src/mcp.ts > tool_scan > catch:0",
-		"packages/cli/src/mcp.ts > tool_scan > catch:1",
-		"packages/cli/src/mcp.ts > tool_flags > parse:0",
-		"packages/cli/src/mcp.ts > tool_flags > catch:1",
 		"packages/cli/src/mcp.ts > tool_fragment > catch:0",
-		"packages/cli/src/mcp.ts > tool_fragment > get > fetch:0",
-		"packages/cli/src/mcp.ts > tool_fragment > get > timer:0",
-		"packages/cli/src/mcp.ts > tool_fragment > get > catch:0",
-		"packages/cli/src/mcp.ts > tool_fragment > catch:1",
 		"packages/cli/src/mcp.ts > handle > .catch:0",
 		"packages/cli/src/mcp.ts > runMcp > parse:0",
 		"packages/cli/src/mcp.ts > runMcp > catch:0",

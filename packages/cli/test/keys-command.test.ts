@@ -21,7 +21,11 @@ function app_with(tools: string | null): string {
 		mkdirSync(pkg, { recursive: true });
 		writeFileSync(
 			join(pkg, 'package.json'),
-			JSON.stringify({ name: '@ogygia/federation', type: 'module', exports: { './tools': './tools.js' } })
+			JSON.stringify({
+				name: '@ogygia/federation',
+				type: 'module',
+				exports: { './tools': './tools.js' }
+			})
 		);
 		writeFileSync(join(pkg, 'tools.js'), tools);
 	}
