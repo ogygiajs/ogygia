@@ -8,3 +8,4 @@
  */
 export { DEVTOOLS_BUILD_ERRORS, DEVTOOLS_BUILD_WARNINGS } from './build.ts';
 export { DEVTOOLS_ERRORS, DEVTOOLS_WARNINGS } from './runtime.ts';
+export { DEVTOOLS_REPORT_ERRORS } from './report.ts';

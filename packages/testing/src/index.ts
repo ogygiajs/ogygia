@@ -7,6 +7,7 @@
  *  - `record(actions)` — what your actions did: slow interactions (and the function behind each),
  *    dead / repeated clicks, requests with the server's own split, long tasks, shifts, errors…
  *  - `profile(path)` — the SSR profiler's report of a path (score, forecast, findings, weight)
+ *  - `trace()` — the runtime's story of each region on the page, from the devtools
  *
  * With Playwright (ogygia does not import it — you hand it your `test` and `expect`):
  *
@@ -63,7 +64,9 @@ import type {
 } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { cache, clock, scope, type Scope } from '@ogygia/machine';
+import type { DevtoolsEvent } from '@ogygia/core/contract';
 import { OgygiaError, warn } from './messages.ts';
+import { render_story, restore_section } from './story.ts';
 
 let engine_source: string | undefined;
 /** The testing engine as one script (scripts/engine-script.ts builds it beside this file's build). */
@@ -218,11 +221,29 @@ export interface OgygiaProfileReport {
 	[key: string]: unknown;
 }
 
+/** What `trace()` read from the page's devtools: the runtime's story of each region. */
+export interface OgygiaTraceReport {
+	kind: 'trace';
+	engine: OgygiaEngine;
+	/** the page's devtools events, as the devtools bus kept them */
+	events: DevtoolsEvent[];
+	/** per region: SSR'd, connected, woke, hydrated (with ms), each hole's applied HTML, and the
+	 *  anomalies (a region that never connected, a failed or stuck hydration, a restore the server
+	 *  transform broke), in Markdown */
+	story: string;
+	/** what the page's restorer logged, for an app with a server transform: a host it reached too
+	 *  late (`late`), or one it could not put back exactly (`mismatch`, with the difference) */
+	restores: { type: 'late' | 'mismatch'; host: string | null; diff: string | null }[];
+	/** with `click`: whether its selector found an element to click; null without one */
+	clicked: boolean | null;
+}
+
 export type OgygiaReport =
 	| OgygiaPageReport
 	| OgygiaHydrationReport
 	| OgygiaSessionReport
-	| OgygiaProfileReport;
+	| OgygiaProfileReport
+	| OgygiaTraceReport;
 
 // ── the driver: whatever runs your browser ──
 
@@ -523,6 +544,91 @@ export class Ogygia {
 			mode: json.kind,
 			kind: 'profile'
 		} as unknown as OgygiaProfileReport);
+	}
+
+	/**
+	 * What the runtime did on the page, region by region, from its devtools: SSR'd, connected, woke,
+	 * hydrated (with ms), each hole's HTML, and the anomalies that explain "rendered but never woke".
+	 * Load the page first; `trace()` opens nothing and closes nothing: your script owns the browser.
+	 * It waits for the page's devtools (`devtools()` from `@ogygia/devtools/vite` beside `ogygia()`;
+	 * on a build, `?og-devtools=on` or `turnOnDevtools`) up to the `timeout` option, then lets the
+	 * page settle `wait` ms (default 2500, 200 to 8000), scrolls it to wake `visible` regions
+	 * (`scroll: false` to not), and clicks `click` (a CSS selector: pointerover, pointerdown, click,
+	 * dispatched in the page) to wake an `interaction` one.
+	 *
+	 * ```ts
+	 * await page.goto('/blog');
+	 * const { story } = await ogygia.trace({ click: 'button.menu' });
+	 * console.log(story);
+	 * ```
+	 */
+	async trace(options: {
+		scroll?: boolean;
+		click?: string;
+		wait?: number;
+	} = {}): Promise<OgygiaTraceReport> {
+		const settle = Math.min(Math.max(options.wait ?? 2500, 200), 8000);
+		const until = clock.mono() + (this.#options.timeout ?? 15_000);
+		while (
+			!(await this.#in_page(
+				() => typeof (window as { __ogygia_devtools?: unknown }).__ogygia_devtools !== 'undefined',
+				null
+			))
+		) {
+			if (clock.mono() > until) throw new OgygiaError('testing_devtools_absent');
+			await this.#wait(100);
+		}
+		await this.#wait(settle);
+		if (options.scroll !== false) {
+			await this.#in_page(async () => {
+				for (let y = 0; y <= document.body.scrollHeight; y += 400) {
+					window.scrollTo(0, y);
+					// oxlint-disable-next-line ogygia/owned-effects -- runs in the page (sent as source, no imports): a pause inside the scroll walk it awaits, which ends itself
+					await new Promise((r) => setTimeout(r, 120));
+				}
+				window.scrollTo(0, 0);
+			}, null);
+			await this.#wait(500);
+		}
+		let clicked: boolean | null = null;
+		if (options.click) {
+			clicked = await this.#in_page((selector: string) => {
+				const el = document.querySelector(selector);
+				if (!el) return false;
+				const at = { bubbles: true, composed: true, cancelable: true };
+				el.dispatchEvent(new PointerEvent('pointerover', at));
+				el.dispatchEvent(new PointerEvent('pointerdown', at));
+				(el as HTMLElement).click();
+				return true;
+			}, options.click);
+			await this.#wait(400);
+		}
+		const seen = await this.#in_page(() => {
+			const w = window as unknown as {
+				__ogygia_devtools: { trace(): { events?: unknown[] } };
+				__og_restore_log?: { kind: string; host?: string; diff?: string }[];
+			};
+			return {
+				url: location.href,
+				events: w.__ogygia_devtools.trace().events ?? [],
+				restores: (w.__og_restore_log ?? [])
+					.filter((e) => e.kind === 'late' || e.kind === 'mismatch')
+					.map((e) => ({
+						type: e.kind as 'late' | 'mismatch',
+						host: e.host ?? null,
+						diff: e.diff ?? null
+					}))
+			};
+		}, null);
+		const events = seen.events as DevtoolsEvent[];
+		return this.#keep({
+			kind: 'trace',
+			engine: this.#engine,
+			events,
+			story: render_story(seen.url, events) + restore_section(seen.restores),
+			restores: seen.restores,
+			clicked
+		});
 	}
 
 	/** wait until no island is waking or hydrating */

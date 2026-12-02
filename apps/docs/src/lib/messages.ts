@@ -50,6 +50,7 @@ const TABLES: Array<[Kind, Table]> = [
 	['warning', devtools.DEVTOOLS_BUILD_WARNINGS],
 	['error', devtools.DEVTOOLS_ERRORS],
 	['warning', devtools.DEVTOOLS_WARNINGS],
+	['error', devtools.DEVTOOLS_REPORT_ERRORS],
 	['error', federation.FEDERATION_ERRORS],
 	['warning', federation.FEDERATION_WARNINGS],
 	['error', flags.FLAGS_ERRORS],

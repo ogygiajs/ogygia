@@ -10,7 +10,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DevtoolsEvent } from '@ogygia/core/contract';
 import { ogp_encode } from '../../devtools/src/profiler/crypto.ts';
-import { dispatch_tool, render_story } from '../src/mcp.ts';
+import { render_story } from '../../testing/src/story.ts';
+import { dispatch_tool } from '../src/mcp.ts';
 
 const said = (out: { content: { text: string }[]; isError?: boolean }) =>
 	`${out.isError ? 'isError\n' : ''}${out.content.map((c) => c.text).join('\n')}\n`;
@@ -239,7 +240,9 @@ describe('ogygia_profile', () => {
 	});
 	afterAll(() => close(at.server));
 	const run = async (args: Record<string, unknown>) =>
-		said(await dispatch_tool('ogygia_profile', args)).replaceAll(at.origin, '<origin>');
+		said(await dispatch_tool('ogygia_profile', args))
+			.replaceAll(at.origin, '<origin>')
+			.replaceAll(encodeURIComponent(at.origin), '<origin>');
 
 	for (const name of [
 		'full',
