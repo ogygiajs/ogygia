@@ -755,14 +755,12 @@ async function rewrite_chunk(
 class Outside {
 	readonly #res: Response;
 	readonly #spans: readonly Span[];
-	readonly #units: readonly Unit[];
 	readonly #frees: readonly number[];
 	readonly #puts: { at: number; text: string }[] = [];
 
 	constructor(res: Response, scanned: Scanned, units: readonly Unit[] = []) {
 		this.#res = res;
 		this.#spans = scanned.spans;
-		this.#units = units;
 		this.#frees = scanned.frees;
 		if (res.outside === '') return;
 		let at = this.#frees.length ? this.#frees[0] : -1;
