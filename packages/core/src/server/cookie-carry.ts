@@ -100,7 +100,9 @@ function parsed_set_cookie(line: string, to: URL): Written | undefined {
 	return [name, value, { ...options, path }];
 }
 
-function split_set_cookie(header: string): string[] {
+/** One `set-cookie` header that joins several cookies with commas, split as Kit splits it
+ *  (set-cookie-parser's `splitCookiesString`): a comma inside an `Expires` date stays. */
+export function split_set_cookie(header: string): string[] {
 	const out: string[] = [];
 	let pos = 0;
 	const blank = () => {
