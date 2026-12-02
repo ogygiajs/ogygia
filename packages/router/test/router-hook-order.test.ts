@@ -24,7 +24,8 @@ const g = globalThis as Record<string, unknown>;
 g.__OGYGIA_DEVTOOLS__ = true;
 g.__OGYGIA_DEVTOOLS_LAZY__ = true;
 const { handle: ogygia } = await import('@ogygia/core/hooks');
-const { routes } = await import('../src/index.ts');
+const { routes, page, anonymousVisitor } = await import('../src/index.ts');
+type Ctx = import('../src/index.ts').Ctx;
 afterAll(() => {
 	delete g.__OGYGIA_DEVTOOLS__;
 	delete g.__OGYGIA_DEVTOOLS_LAZY__;
@@ -33,15 +34,33 @@ afterAll(() => {
 type Opts = { path?: string; domain?: string; maxAge?: number };
 type Jar = { name: string; value: string; opts: Opts };
 
-function kit_event(url: string, cookie?: string): RequestEvent {
+function kit_event(url: string, cookie?: string, subs: Record<string, string> = {}): RequestEvent {
 	const u = new URL(url);
 	const sent = new Map<string, string>();
 	for (const pair of (cookie ?? '').split(';')) {
 		const [name, value] = pair.split('=').map((s) => s.trim());
-		if (name) sent.set(name, value ?? '');
+		if (name) sent.set(name, value?.startsWith('"') ? value.slice(1, -1) : (value ?? ''));
 	}
 	const jar = new Map<string, Jar>();
 	const at = (path: string | undefined) => new URL(path ?? '/', u).pathname;
+	const set_internal = (name: string, value: string, opts: Opts) => {
+		const path = at(opts.path);
+		jar.set(`${opts.domain ?? ''}${path}?${encodeURIComponent(name)}`, {
+			name,
+			value,
+			opts: { ...opts, path }
+		});
+	};
+	const kit_fetch = async (input: string) => {
+		const to = new URL(input, u);
+		const line = subs[to.pathname];
+		if (to.origin !== u.origin || !line) return new Response('{}');
+		const [pair, ...attrs] = line.split(';').map((s) => s.trim());
+		const [name, value] = pair.split('=');
+		const path = attrs.find((a) => a.startsWith('Path='))?.slice('Path='.length);
+		set_internal(name, value, { path: path ?? to.pathname.split('/').slice(0, -1).join('/') });
+		return new Response('{}', { headers: { 'set-cookie': line } });
+	};
 	const cookies = {
 		get(name: string) {
 			const c = [...jar.values()].find((j) => j.name === name);
@@ -56,12 +75,7 @@ function kit_event(url: string, cookie?: string): RequestEvent {
 			return [...all].map(([name, value]) => ({ name, value }));
 		},
 		set(name: string, value: string, opts: Opts) {
-			const path = at(opts.path);
-			jar.set(`${opts.domain ?? ''}${path}?${encodeURIComponent(name)}`, {
-				name,
-				value,
-				opts: { ...opts, path }
-			});
+			set_internal(name, value, opts);
 		},
 		delete(name: string, opts: Opts) {
 			cookies.set(name, '', { ...opts, maxAge: 0 });
@@ -77,7 +91,7 @@ function kit_event(url: string, cookie?: string): RequestEvent {
 		locals: {},
 		params: {},
 		route: { id: null },
-		fetch,
+		fetch: kit_fetch,
 		setHeaders: () => {},
 		getClientAddress: () => '203.0.113.7',
 		platform: undefined,
@@ -95,8 +109,27 @@ const app = routes({
 			c.cookies?.set('a', 'last', { path: '/x' });
 			return c.json({ ok: true });
 		}
+	},
+	'/doc.html': {
+		GET: (c) => (c.cookies?.set('h', '1', { path: '/doc.html' }), c.json({ ok: true }))
+	},
+	'/sub': {
+		GET: async (c) => {
+			await c.fetch('/api/login');
+			return c.json({ ok: true });
+		}
 	}
 });
+const late_app = routes(
+	{
+		'/late': page(async function* (c: Ctx) {
+			yield '<p>shell</p>';
+			await new Promise((r) => setTimeout(r, 5));
+			yield `<p>${c.visitor?.vid ? 'known' : 'nobody'}</p>`;
+		})
+	},
+	{ visitor: anonymousVisitor() }
+);
 const early: Handle = ({ event, resolve }) => {
 	event.cookies.set('session', 'refreshed', { path: '/' });
 	return resolve(event);
@@ -152,5 +185,80 @@ describe('a table behind ogygia’s handle, served from the hook', () => {
 	it('sends one cookie set twice under paths that resolve to the same one, with its last value', async () => {
 		const res = await run(sequence(ogygia(), app.handle), kit_event('http://x/x'));
 		expect(res.headers.getSetCookie()).toEqual(['a=last; Path=/x']);
+	});
+
+	it('refuses a cookie set after the streamed answer ended, with a code', async () => {
+		const event = kit_event('http://x/set');
+		const res = await run(sequence(ogygia(), app.handle), event);
+		await res.text();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(() => event.cookies.set('late', '1', { path: '/' })).toThrow(/cookie_after_answer/);
+	});
+
+	it('carries a cookie a same-origin sub-request on event.fetch set, once, as Kit copies it', async () => {
+		const res = await run(
+			sequence(ogygia(), app.handle),
+			kit_event('http://x/sub', undefined, { '/api/login': 'sub=v; Path=/' })
+		);
+		expect(res.headers.getSetCookie()).toEqual(['sub=v; Path=/']);
+	});
+
+	it('sends a cookie on a path ending in .html for its data file too, as Kit does', async () => {
+		const res = await run(sequence(ogygia(), app.handle), kit_event('http://x/doc.html'));
+		expect(res.headers.getSetCookie()).toEqual([
+			'h=1; Path=/doc.html',
+			'h=1; Path=/doc.html__data.json'
+		]);
+	});
+
+	it('says nothing in dev of a quoted request cookie, which Kit reads unquoted', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			await run(sequence(ogygia(), app.handle), kit_event('http://x/set', 'q="abc"'));
+			expect(said.mock.calls.flat().join(' ')).not.toContain('cookie_set_before_handle');
+		} finally {
+			said.mockRestore();
+		}
+	});
+});
+
+describe('a new visitor first read in a part streamed after the answer', () => {
+	const kit_after = (event: RequestEvent) => {
+		event.cookies.set = () => {
+			throw new Error('Cannot use `cookies.set(...)` after the response has been generated');
+		};
+	};
+
+	async function late_page(h: Handle, event: RequestEvent) {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const res = await run(h, event);
+			kit_after(event);
+			const html = await res.text();
+			return { html, words: said.mock.calls.flat().join(' ') };
+		} finally {
+			said.mockRestore();
+		}
+	}
+
+	it('served from the hook, renders with its id and says in dev the id was not saved', async () => {
+		const { html, words } = await late_page(
+			sequence(ogygia(), late_app.handle),
+			kit_event('http://x/late')
+		);
+		expect(html).toContain('<p>known</p>');
+		expect(html).not.toContain('data-og-late-error');
+		expect(words).toContain('visitor_not_saved');
+	});
+
+	it('inside resolve (a catch-all), renders with its id and says in dev the id was not saved', async () => {
+		const catch_all: Handle = async ({ event }) => (await late_app.fetch(event.request, event))!;
+		const { html, words } = await late_page(
+			sequence(ogygia(), catch_all),
+			kit_event('http://x/late')
+		);
+		expect(html).toContain('<p>known</p>');
+		expect(html).not.toContain('data-og-late-error');
+		expect(words).toContain('visitor_not_saved');
 	});
 });

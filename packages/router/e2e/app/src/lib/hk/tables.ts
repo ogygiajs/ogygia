@@ -32,6 +32,15 @@ export const hook = routes(
 		}),
 		'/who': page(Plain, { load: (c) => ({ said: c.visitor?.vid ?? 'nobody' }) }),
 		'/early': page(Plain),
+		'/sub': page(Plain, {
+			load: async (c) => {
+				await c.fetch('/hk/sub-login');
+				return { said: 'sub' };
+			}
+		}),
+		'/sub-login': {
+			GET: (c) => (c.cookies?.set('hk-sub', 'v', { path: '/' }), c.json({ ok: true }))
+		},
 		'/ran': { GET: (c) => c.json(ran) }
 	},
 	{ base: '/hk', visitor: anonymousVisitor() }

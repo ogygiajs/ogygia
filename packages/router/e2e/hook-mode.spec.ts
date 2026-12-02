@@ -25,6 +25,16 @@ test.describe('a router served from the hook', () => {
 		expect(cookies_of(res).join('\n')).toMatch(/^hk-early=from-hook;/m);
 	});
 
+	test('a cookie a same-origin sub-request on fetch set reaches the browser once', async ({
+		request
+	}) => {
+		const res = await request.get('/hk/sub', { maxRedirects: 0 });
+		expect(res.status()).toBe(200);
+		const sub = cookies_of(res).filter((c) => c.startsWith('hk-sub='));
+		expect(sub).toHaveLength(1);
+		expect(sub[0]).toMatch(/^hk-sub=v;.*Path=\//);
+	});
+
 	test('the cookie ogygia’s devtools switch sets reaches the browser', async ({ request }) => {
 		const res = await request.get('/hk/set?og-devtools=on', { maxRedirects: 0 });
 		expect(cookies_of(res).join('\n')).toMatch(/^og_devtools=on;/m);
