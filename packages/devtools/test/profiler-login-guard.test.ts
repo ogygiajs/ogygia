@@ -44,10 +44,11 @@ function prod(options: Parameters<typeof profiler>[0] = {}) {
 	dev_switch.dev = false;
 	const handle = profiler({ secret: SECRET, ...options });
 	const run = (e: RequestEvent) => handle({ event: e, resolve: async () => new Response('app') });
-	const login = (key: string, ip?: string) =>
+	const login = (key: string, ip?: string, cookie?: string) =>
 		run(
 			event('/__profiler/login', {
 				ip,
+				cookie,
 				init: { method: 'POST', body: JSON.stringify({ key, next: '/__profiler' }) }
 			})
 		);
@@ -56,8 +57,29 @@ function prod(options: Parameters<typeof profiler>[0] = {}) {
 	/** a page behind the login: 200 when the session counts, a redirect to the login otherwise */
 	const page = (token: string) =>
 		run(event('/__profiler/run?p=/x&runs=1', { cookie: `og_profiler=${token}` }));
-	return { handle, run, login, token_of, page };
+	/** A browser that logs in and keeps browsing the profiler: every cookie the profiler sets it
+	 *  keeps, until it holds a trusted-device cookie (its full Set-Cookie line, or null). */
+	const trusted_device = async (ip?: string): Promise<string | null> => {
+		const jar = new Map<string, string>();
+		const keep = (res: Response) => {
+			for (const line of res.headers.getSetCookie()) {
+				const pair = line.slice(0, line.indexOf(';'));
+				jar.set(pair.slice(0, pair.indexOf('=')), line);
+			}
+		};
+		keep(await login(SECRET, ip));
+		for (let i = 0; i < 4 && !jar.has(DEVICE_COOKIE); i++) {
+			const cookie = [...jar.values()].map((l) => l.slice(0, l.indexOf(';'))).join('; ');
+			keep(await run(event('/__profiler/status.json', { ip, cookie })));
+		}
+		return jar.get(DEVICE_COOKIE) ?? null;
+	};
+	return { handle, run, login, token_of, page, trusted_device };
 }
+
+const DEVICE_COOKIE = 'og_profiler_device';
+/** the `name=value` pair of a Set-Cookie line */
+const pair_of = (line: string) => line.slice(0, line.indexOf(';'));
 
 afterEach(() => {
 	dev_switch.dev = true;
@@ -108,6 +130,71 @@ describe('profiler login: wrong keys per address', () => {
 				event('/__profiler/status.json', { init: { headers: { 'x-profiler-key': `nope${i}` } } })
 			);
 		expect((await login(SECRET)).status).toBe(429);
+	});
+});
+
+describe('profiler login: a trusted device keeps its own count', () => {
+	const burn = async (login: (k: string, ip?: string, c?: string) => Promise<Response>) => {
+		for (let i = 0; i < 10; i++) await login(`stranger-${i}`);
+		expect((await login(SECRET)).status).toBe(429);
+	};
+
+	it('a browser that logged in before gets in with the right key after a stranger spent its address', async () => {
+		const { login, trusted_device } = prod();
+		const device = await trusted_device();
+		expect(device).not.toBeNull();
+		await burn(login);
+		const res = await login(SECRET, undefined, pair_of(device!));
+		expect(res.status).toBe(200);
+		expect(res.headers.getSetCookie().some((c) => c.startsWith('og_profiler='))).toBe(true);
+	});
+
+	it('the device cookie is HttpOnly, SameSite=Strict, under the profiler path, and long lived', async () => {
+		const { trusted_device } = prod();
+		const line = (await trusted_device())!;
+		expect(line).toContain('HttpOnly');
+		expect(line).toContain('SameSite=Strict');
+		expect(line).toContain('Path=/__profiler;');
+		expect(Number(/Max-Age=(\d+)/.exec(line)![1])).toBeGreaterThan(30 * 24 * 60 * 60);
+	});
+
+	it('a device that spends its own ten wrong keys is refused, and the address is not charged', async () => {
+		const { login, trusted_device } = prod();
+		const device = pair_of((await trusted_device())!);
+		for (let i = 0; i < 10; i++)
+			expect((await login(`wrong-${i}`, undefined, device)).status).toBe(401);
+		expect((await login(SECRET, undefined, device)).status).toBe(429);
+		expect((await login(SECRET)).status).toBe(200);
+	});
+
+	it('a forged, changed, expired or old-secret device cookie counts on the address', async () => {
+		const a = prod();
+		const real = pair_of((await a.trusted_device())!);
+		const value = real.slice(real.indexOf('=') + 1);
+		const parts = value.split('.');
+		const changed = [...parts];
+		changed[3] = changed[3]!.slice(0, -1) + (changed[3]!.endsWith('0') ? '1' : '0');
+		const forged = [
+			`${DEVICE_COOKIE}=d1.${'A'.repeat(24)}.${Date.now() + 60_000}.${'0'.repeat(64)}`,
+			`${DEVICE_COOKIE}=${changed.join('.')}`,
+			`${DEVICE_COOKIE}=garbage`
+		];
+		await burn(a.login);
+		for (const cookie of forged)
+			expect((await a.login(SECRET, undefined, cookie)).status).toBe(429);
+
+		const rotated = prod({ secret: `${SECRET}-rotated` });
+		await burn(rotated.login);
+		expect((await rotated.login(SECRET + '-rotated', undefined, real)).status).toBe(429);
+	});
+
+	it('a device cookie past its lifetime counts on the address', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const { login, trusted_device } = prod();
+		const device = pair_of((await trusted_device())!);
+		vi.setSystemTime(Date.now() + 400 * 24 * 60 * 60 * 1000);
+		await burn(login);
+		expect((await login(SECRET, undefined, device)).status).toBe(429);
 	});
 });
 
