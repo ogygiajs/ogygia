@@ -23,7 +23,8 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 <script lang="ts">
 	import { page } from '$app/state';
 	import { script } from '@ogygia/core';
-	import { page_reader, set_reader_context, set_shell_context } from '../context.ts';
+	import { set_reader_context, set_shell_context } from '../context.ts';
+	import { page_reader } from '../page-reader.ts';
 	import { mountBase, type Site, type SiteMeta } from '../site.ts';
 	// @why kept, the sidebar is one element across navigations, so its active chip glides (test: apps/docs/e2e/sidebar-keep.spec.ts › the sidebar is the same element after a navigation to another section, with the new tree)
 	import Sidebar from './Sidebar.svelte' with { wake: 'load', keep: 'og-sidebar' };

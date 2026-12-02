@@ -397,7 +397,7 @@
 			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
 		},
 		{
-			"id": "packages/content/src/site/context.ts > page_reader",
+			"id": "packages/content/src/site/page-reader.ts > page_reader",
 			"reason": "one Svelte getContext, else one call of the app's context function, once per shell, frame or sidebar render; proven in packages/content/test/page-reader.test.ts"
 		},
 		{

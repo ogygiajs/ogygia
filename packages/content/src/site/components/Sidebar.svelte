@@ -9,7 +9,8 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 	import { untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { scope, storage } from '@ogygia/machine';
-	import { get_shell_context, page_reader } from '../context.ts';
+	import { get_shell_context } from '../context.ts';
+	import { page_reader } from '../page-reader.ts';
 	import { roving } from './roving.ts';
 	import type { Site } from '../site.ts';
 	import type { NavLeaf, NavTree } from '../types.ts';

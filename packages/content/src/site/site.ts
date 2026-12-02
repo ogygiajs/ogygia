@@ -31,13 +31,10 @@ import {
 } from './search.ts';
 import type { BaseOption, PageView, Heading, NavRef, NavTree, PrevNext } from './types.ts';
 import { OgygiaError, warn } from '../messages/runtime.ts';
+import { REQUEST_CONTEXT } from './request-context-key.ts';
 
 const TRAILING_SLASHES_RE = /\/+$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
-
-/** Internal: the read context a site derives from a request (its `context` option), for its
- *  remotes. */
-export const REQUEST_CONTEXT: unique symbol = Symbol.for('ogygia.content.request-context');
 
 const URL_READ_WARNED = new WeakSet<object>();
 
