@@ -118,6 +118,22 @@ describe('a standalone Sidebar', () => {
 	});
 });
 
+describe('a page rendered with no request (a client render)', () => {
+	it('reads the public projection without asking the site context, so nothing throws or logs', async () => {
+		const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+		page.url = new URL('http://localhost/docs/fr/guide/a');
+		page.params = { slug: 'fr/guide/a' };
+		const s = site({
+			outline: localized().outline,
+			base: '/docs',
+			context: (event) => ((event.cookies as { get(n: string): string }).get('p') ? {} : {})
+		});
+		const { body } = await render(Sidebar, { props: { site: s, base: '/docs' } });
+		expect(hrefs(body)).toEqual(['/docs/fr/guide/a', '/docs/fr/guide/b']);
+		expect(errors).not.toHaveBeenCalled();
+	});
+});
+
 describe('a custom outline that still offers slug_for', () => {
 	it('is told, once, that related links no longer read it', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
