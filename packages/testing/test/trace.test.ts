@@ -77,6 +77,17 @@ describe('Ogygia#trace', () => {
 		expect((await o.trace({ scroll: false, click: '#gone' })).clicked).toBe(false);
 	});
 
+	it('walks the page down in 400px steps, pausing at each, then back to the top', async () => {
+		const driver = page(true);
+		const went: number[] = [];
+		(window as unknown as { scrollTo: (x: number, y: number) => void }).scrollTo = (_x, y) =>
+			went.push(y);
+		(document as unknown as { body: { scrollHeight: number } }).body.scrollHeight = 900;
+		const o = new Ogygia(driver, { timeout: 50 });
+		await o.trace();
+		expect(went).toEqual([0, 400, 800, 0]);
+	});
+
 	it('a page without devtools is refused with testing_devtools_absent', async () => {
 		const o = new Ogygia(page(false), { timeout: 20 });
 		await expect(o.trace()).rejects.toMatchObject({ code: 'testing_devtools_absent' });

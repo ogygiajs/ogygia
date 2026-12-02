@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -55,6 +63,22 @@ describe('flagInventory', () => {
 
 	it('a manifest that is not JSON rejects instead of reading as no build', async () => {
 		await expect(flagInventory(app({ [MANIFEST]: '{ not json' }))).rejects.toThrow(SyntaxError);
+	});
+
+	it('a folder that cannot be read and a file that is gone are left out, and the rest is read', async () => {
+		const at = app({
+			'src/ok.ts': "import { flag } from '@ogygia/flags';\nflag('read');\n",
+			'src/locked/x.ts': "import { flag } from '@ogygia/flags';\nflag('hidden');\n"
+		});
+		symlinkSync(path.join(at, 'src/nowhere.ts'), path.join(at, 'src/gone.ts'));
+		chmodSync(path.join(at, 'src/locked'), 0o000);
+		try {
+			const inv = await flagInventory(at);
+			expect(inv.names).toEqual(['read']);
+			expect(inv.files).toBe(2);
+		} finally {
+			chmodSync(path.join(at, 'src/locked'), 0o755);
+		}
 	});
 
 	it('an app with no src/ has no flags', async () => {

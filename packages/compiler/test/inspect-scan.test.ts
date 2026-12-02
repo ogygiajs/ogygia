@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	realpathSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -61,6 +69,36 @@ it('scanRegions: a preset the scan cannot see is a warning, not an error', async
 	);
 	expect(scan.errors).toEqual([]);
 	expect(scan.warnings.map((w) => w.rule)).toEqual(['preset-unchecked']);
+});
+
+it('scanRegions: a component the build refuses is an error with its code, and its marks still listed', async () => {
+	const scan = await scanRegions(
+		app({
+			'+page.svelte':
+				"<script>import Bad from './Bad.svelte' with { render: 'deferred', wake: 'load' };</script><Bad />"
+		})
+	);
+	expect(scan.errors).toEqual([
+		{ file: '+page.svelte', code: 'hole_wake_removed', message: expect.stringContaining('wake') }
+	]);
+	expect(scan.regions.map((r) => [r.local, r.kind])).toEqual([['Bad', '(mark only)']]);
+});
+
+it('scanRegions: a folder that cannot be read and a file that is gone are left out, and the rest is scanned', async () => {
+	const at = app({
+		'ok/+page.svelte':
+			"<script>import W from './W.svelte' with { wake: 'load' }</script><W />",
+		'locked/+page.svelte':
+			"<script>import H from './H.svelte' with { wake: 'load' }</script><H />"
+	});
+	symlinkSync(path.join(at, 'nowhere.svelte'), path.join(at, 'Gone.svelte'));
+	chmodSync(path.join(at, 'locked'), 0o000);
+	try {
+		const scan = await scanRegions(at);
+		expect(scan.regions.map((r) => r.local)).toEqual(['W']);
+	} finally {
+		chmodSync(path.join(at, 'locked'), 0o755);
+	}
 });
 
 it('scanRegions: more files than maxFiles stops the walk and says so', async () => {

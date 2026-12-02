@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mintKeys, probePeer, widgetStubs } from '../src/tools.ts';
 
 describe('mintKeys', () => {
@@ -39,6 +39,7 @@ describe('mintKeys', () => {
 
 let server: Server | null = null;
 afterEach(async () => {
+	vi.unstubAllGlobals();
 	const s = server;
 	server = null;
 	if (s) await new Promise((r) => s.close(r));
@@ -126,6 +127,50 @@ describe('probePeer', () => {
 		const probe = probePeer(origin, { signal: ac.signal });
 		setTimeout(() => ac.abort(new Error('stopped')), 20);
 		await expect(probe).rejects.toThrow('stopped');
+	});
+
+	it('a signal already aborted rejects before any request', async () => {
+		const fetch = vi.fn();
+		vi.stubGlobal('fetch', fetch);
+		const ac = new AbortController();
+		ac.abort(new Error('never started'));
+		await expect(probePeer('https://peer.example.com', { signal: ac.signal })).rejects.toThrow(
+			'never started'
+		);
+		expect(fetch).not.toHaveBeenCalled();
+	});
+
+	it('a request that fails for a reason other than the network rejects with it', async () => {
+		vi.stubGlobal('fetch', () => Promise.reject(new RangeError('bad header')));
+		await expect(probePeer('https://peer.example.com')).rejects.toThrow('bad header');
+	});
+
+	it('a catalog body that fails to read for a reason other than its JSON rejects with it', async () => {
+		vi.stubGlobal('fetch', async (url: string) =>
+			url.endsWith('__catalog')
+				? ({ ok: true, status: 200, text: () => Promise.reject(new RangeError('body broke')) } as never)
+				: new Response(null, { status: 401 })
+		);
+		await expect(probePeer('https://peer.example.com')).rejects.toThrow('body broke');
+	});
+
+	it("the caller's abort while the catalog is read rejects with the caller's reason", async () => {
+		const ac = new AbortController();
+		vi.stubGlobal('fetch', async (url: string) =>
+			url.endsWith('__catalog')
+				? ({
+						ok: true,
+						status: 200,
+						text: () => {
+							ac.abort(new Error('stopped mid-read'));
+							return Promise.reject(new TypeError('aborted'));
+						}
+					} as never)
+				: new Response(null, { status: 401 })
+		);
+		await expect(probePeer('https://peer.example.com', { signal: ac.signal })).rejects.toThrow(
+			'stopped mid-read'
+		);
 	});
 });
 
