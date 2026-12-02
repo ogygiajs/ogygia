@@ -226,6 +226,18 @@ export const SERVER_WARNINGS = {
 			\`sequence()\`.
 		`
 	},
+	visitor_not_saved: {
+		text: (a: { cookie: string }): string =>
+			`a new visitor id could not be saved in the ${a.cookie} cookie, because the answer had already gone out:`,
+		details: (): string => prose`
+			Dev only. \`anonymousVisitor()\` met a visitor with no id cookie for the first time in a
+			part of the page streamed after the answer left (a late region, or a streamed page after
+			its first part), so the cookie could not go with it. The id still serves this render, but
+			the next request gets a new one, and an experiment may put the visitor in another group.
+			Read \`c.visitor\` before the answer leaves (in a load, or the page's first part) so the
+			cookie goes with it.
+		`
+	},
 	late_region_failed: {
 		text: (): string => 'a part of a streamed page failed after the page went out:',
 		details: (): string => prose`

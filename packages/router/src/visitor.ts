@@ -1,4 +1,5 @@
 import { random } from '@ogygia/machine';
+import { visitor_not_saved } from '@ogygia/core/internal/server';
 import type { Ctx, Visitor } from './ctx.ts';
 
 export interface AnonymousVisitorOptions {
@@ -28,12 +29,16 @@ export function anonymousVisitor(
 		if (existing) return { vid: existing, anonymous: true };
 		const id = random.uuid();
 		if (c.cookies?.set) {
-			c.cookies.set(name, id, {
-				path: '/',
-				maxAge: max_age,
-				httpOnly: true,
-				sameSite: 'lax'
-			});
+			try {
+				c.cookies.set(name, id, {
+					path: '/',
+					maxAge: max_age,
+					httpOnly: true,
+					sameSite: 'lax'
+				});
+			} catch (cause) {
+				visitor_not_saved(name, cause);
+			}
 		} else {
 			c.setHeaders?.({
 				'set-cookie': `${name}=${id}; Path=/; Max-Age=${max_age}; HttpOnly; SameSite=Lax`

@@ -315,6 +315,8 @@ routes(table, { visitor: (c) => session_from(c.cookies) ?? anon(c) });   // a se
 
 `c.visitor` is lazy and memoized, so the resolver runs at most once per request and only when something reads it. [Experiments](/docs/flags/guide) stick to it, [mounts](/docs/federation/guide) sign it onward to other teams, and loads personalize with it. When the request arrived through a signed federation hop, the upstream's signature-bound claims **take precedence** over the local resolver, because a proven identity outranks configuration.
 
+Read `c.visitor` before the answer leaves (in a load, or the page's first part) when it may be a first visit. If `anonymousVisitor()` first meets a visitor in a part streamed after the answer, the cookie can no longer go with it: the id still serves that render, the next request gets a new one, and dev says so as [`visitor_not_saved`](https://ogygiajs.dev/e/visitor_not_saved).
+
 ## Control flow: redirect, error, fail
 
 These are thrown from a load, action or handler, and they use Kit's exact names, imported from `@ogygia/router`:
@@ -480,7 +482,7 @@ import { router } from '$lib/router';
 export const handle = sequence(ogygiaHandle(), router.handle);
 ```
 
-`router.handle` dispatches a match, or falls through to the rest of the app for URLs it does not own. Its answers carry the cookies the request set (`c.cookies.set()` in a load or an action, `anonymousVisitor()`'s, and those a hook between `ogygiaHandle()` and `router.handle` sets), as Kit's own do. Keep `ogygiaHandle()` **first** in `sequence()`: it starts recording the request's cookies, and a cookie a hook sets before it cannot reach an answer the router builds (dev says so, as [`cookie_set_before_handle`](https://ogygiajs.dev/e/cookie_set_before_handle)). A cookie set after the answer has gone out, from a late region or a streamed part, is refused with [`cookie_after_answer`](https://ogygiajs.dev/e/cookie_after_answer), as Kit refuses one after its response. The second seam is a Kit catch-all route that owns a subtree:
+`router.handle` dispatches a match, or falls through to the rest of the app for URLs it does not own. Its answers carry the cookies the request set (`c.cookies.set()` in a load or an action, `anonymousVisitor()`'s, those a hook between `ogygiaHandle()` and `router.handle` sets, and those a same-origin `c.fetch()` sub-request set), as Kit's own do. Keep `ogygiaHandle()` **first** in `sequence()`: it starts recording the request's cookies, and a cookie a hook sets before it cannot reach an answer the router builds (dev says so, as [`cookie_set_before_handle`](https://ogygiajs.dev/e/cookie_set_before_handle)). A cookie set after the answer has gone out, from a late region or a streamed part, is refused with [`cookie_after_answer`](https://ogygiajs.dev/e/cookie_after_answer), as Kit refuses one after its response. The second seam is a Kit catch-all route that owns a subtree:
 
 ```ts title="src/routes/[...path]/+server.ts"
 import { router } from '$lib/router';
