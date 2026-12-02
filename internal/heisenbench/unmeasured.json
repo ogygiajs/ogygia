@@ -10885,6 +10885,26 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > region_not_baked > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > region_not_baked > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > stream_yield_invalid > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_ERRORS > stream_yield_invalid > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/router/src/stream.ts > is_coded",
+			"reason": "an error path: once per streamed part that failed after the page went out, a three-field check; proven in packages/federation/test/router-stream.test.ts"
+		},
+		{
 			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > visitor_not_saved > text",
 			"reason": "a message table entry: wording only"
 		},
