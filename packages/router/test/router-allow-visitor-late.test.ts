@@ -5,7 +5,7 @@
  * they finish, and the stream ends.
  */
 import { describe, expect, it } from 'vitest';
-import { page, routes } from '../src/index.ts';
+import { error, page, routes } from '../src/index.ts';
 import { late_region_chunks } from '../src/stream.ts';
 
 const req = (path: string, init?: RequestInit) => new Request(`http://x${path}`, init);
@@ -107,11 +107,21 @@ describe('late regions', () => {
 	it('a rejected one streams its error card once, and the rest still come', async () => {
 		const out: { slot: string; html: string }[] = [];
 		for await (const chunk of late_region_chunks([
-			{ id: 'bad', promise: Promise.reject(new Error('no data')) },
+			{ id: 'bad', promise: (async () => error(503, 'no data'))() },
 			{ id: 'ok', promise: after(5, '<b>ok</b>') }
 		]))
 			out.push(chunk);
 		expect(out.map((c) => c.slot)).toEqual(['bad', 'ok']);
 		expect(out[0].html).toContain('no data');
+	});
+
+	it('an unexpected rejection’s card shows the visitor none of its message', async () => {
+		const out: { slot: string; html: string }[] = [];
+		for await (const chunk of late_region_chunks([
+			{ id: 'bad', promise: Promise.reject(new Error('password=hunter2 at db:5432')) }
+		]))
+			out.push(chunk);
+		expect(out[0].html).toContain('data-og-late-error');
+		expect(out[0].html).not.toContain('hunter2');
 	});
 });

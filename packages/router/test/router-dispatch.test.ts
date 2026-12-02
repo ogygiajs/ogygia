@@ -172,6 +172,35 @@ describe('the table-wide load — a guard before every route', () => {
 		expect(r!.status).toBe(403);
 		expect(ran).toBe(false);
 	});
+
+	it('its thrown error() starts no layout or page load, and the error page carries none of their data', async () => {
+		const { default: Shell } = await import('./fixtures/Shell.svelte');
+		const { default: Oops } = await import('./fixtures/Oops.svelte');
+		const ran: string[] = [];
+		const shell = layout('shell', Shell as never, {
+			load: () => {
+				ran.push('layout');
+				return { layoutSecret: 'LAYOUT-SECRET' };
+			}
+		});
+		const app = routes(
+			shell({
+				'/p': page(Oops as never, {
+					load: () => {
+						ran.push('page');
+						return { pageSecret: 'PAGE-SECRET' };
+					}
+				})
+			}),
+			{ error: Oops as never, load: () => error(401, 'Sign in first') }
+		);
+		const res = (await app.fetch(req('/p', { headers: { accept: 'text/html' } })))!;
+		const html = await res.text();
+		expect(res.status).toBe(401);
+		expect(html).toContain('401 Sign in first {}');
+		expect(html).not.toContain('SECRET');
+		expect(ran).toEqual([]);
+	});
 });
 
 describe('loads — memoization + parent-sharing (no waterfall, no waste)', () => {
@@ -389,8 +418,32 @@ describe('pages — a thrown error finds its boundary', () => {
 		expect(res.status).toBe(500);
 		expect(bare(html)).toMatch(/<div data-shell[^>]*><p data-oops/);
 		expect(html).not.toContain('data-inner');
-		// (every load that ended well gives its data, the page's too)
-		expect(html).toContain('500 down {"s":1,"p":1}');
+		expect(html).toContain('500 down {"s":1}');
+	});
+
+	it('an error page gets the data of the layouts it renders inside, never the page’s that ran beside the failed load', async () => {
+		const app = await branch({
+			inner_load: async () => error(403, 'no'),
+			page_load: () => ({ secret: 'PAGE-SECRET' })
+		});
+		const res = (await app.fetch(get('/p')))!;
+		const html = await res.text();
+		expect(res.status).toBe(403);
+		expect(html).toContain('403 no {"s":1}');
+		expect(html).not.toContain('PAGE-SECRET');
+	});
+
+	it('an action’s error runs no page load for its error page', async () => {
+		let page_runs = 0;
+		const app = await branch({
+			action: () => error(400, 'bad'),
+			page_load: () => {
+				page_runs++;
+				return { p: 1 };
+			}
+		});
+		await (await app.fetch(req('/p', { method: 'POST', body: new FormData() })))!.text();
+		expect(page_runs).toBe(0);
 	});
 
 	it('an error page does not run the load that failed again', async () => {
