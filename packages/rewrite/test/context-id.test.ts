@@ -42,10 +42,14 @@ describe('ctx.id()', () => {
 
 	it('equal elements of one batch whose render took ids get their own render, and their own ids', async () => {
 		const seen: number[] = [];
-		const rw = labelled('x-a');
-		const render = rw.render;
 		const { chunk } = response([
-			{ ...rw, render: (els, ctx) => (seen.push(els.length), render(els, ctx)) }
+			{
+				match: 'x-a',
+				render: (els, ctx) => (
+					seen.push(els.length),
+					els.map((el) => el.html.replace('>', ` data-id="${ctx.id()}">`))
+				)
+			}
 		]);
 		const out = await chunk(doc('<x-a>same</x-a><x-a>same</x-a><x-a>same</x-a>'));
 		expect(ids_in(out.html)).toEqual(['1', '2', '3']);

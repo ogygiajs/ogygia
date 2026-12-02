@@ -258,23 +258,31 @@ class Response {
 		else if (this.dev) warn('rewrite_element_split', { name: f.name });
 	}
 
-	ctx(kind: RewriteKind, csr: boolean): RewriteContext {
+	ctx(kind: RewriteKind, csr: boolean, answer: boolean): RewriteContext {
 		const event = this.event;
 		const names = this.names;
-		return { kind, csr, url: event.url, event, signal: this.signal, id: () => names.next(kind) };
+		const prefixed = answer || kind === 'region';
+		return {
+			kind,
+			csr,
+			url: event.url,
+			event,
+			signal: this.signal,
+			id: () => names.next(prefixed)
+		};
 	}
 }
 
 /** `RewriteContext.id()` for one response: `"1"`, `"2"`, … in a document, and in a region answer
- *  the same behind a random prefix of the answer's own, so ids from several answers (from several
- *  servers) never meet in one page. */
+ *  or a page the router fetches (`prefixed`) the same behind a random prefix of the answer's own,
+ *  so ids from several answers (from several servers) never meet in one page. */
 export class Ids {
 	#n = 0;
 	#prefix: string | null = null;
 
-	next(kind: RewriteKind): string {
+	next(prefixed: boolean): string {
 		const n = ++this.#n;
-		return kind === 'region' ? `${(this.#prefix ??= answer_prefix())}-${n}` : String(n);
+		return prefixed ? `${(this.#prefix ??= answer_prefix())}-${n}` : String(n);
 	}
 }
 
@@ -331,26 +339,37 @@ function cancelled(res: Response): boolean {
 	return res.signal.aborted;
 }
 
+class IdUse {
+	took = false;
+	readonly ctx: RewriteContext;
+
+	constructor(ctx: RewriteContext) {
+		this.ctx = { ...ctx, id: () => ((this.took = true), ctx.id()) };
+	}
+}
+
 async function render_targets(
 	render: ElementRewrite['render'],
 	targets: readonly Target[],
 	ctx: RewriteContext,
-	res: Response
+	res: Response,
+	apart = false
 ): Promise<(Rendered | null)[]> {
 	const unique: RewriteElement[] = [];
 	const index = new Map<string, number>();
 	const slot: number[] = [];
 	for (const t of targets) {
-		let i = index.get(t.element.html);
+		let i = apart ? undefined : index.get(t.element.html);
 		if (i === undefined) {
 			index.set(t.element.html, (i = unique.length));
 			unique.push(t.element);
 		}
 		slot.push(i);
 	}
+	const batch = new IdUse(ctx);
 	let results: readonly unknown[] | null = null;
 	try {
-		const c = counted(await call_render(render, unique, ctx), unique.length);
+		const c = counted(await call_render(render, unique, batch.ctx), unique.length);
 		if (c.ok) results = c.results;
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a failed batch is retried one element at a time below, and each element that still fails is said with its code
 	} catch {
@@ -358,21 +377,46 @@ async function render_targets(
 	}
 	if (cancelled(res)) return targets.map(() => null);
 	const outcome: (Rendered | Failure)[] = [];
+	const took: boolean[] = unique.map(() => batch.took);
 	if (results === null) {
-		const each = await Promise.all(unique.map((el) => render_one(render, el, ctx, res)));
+		const uses = unique.map(() => new IdUse(ctx));
+		const each = await Promise.all(unique.map((el, i) => render_one(render, el, uses[i].ctx, res)));
 		if (cancelled(res)) return targets.map(() => null);
 		for (let i = 0; i < unique.length; i++) {
 			const e = each[i];
+			took[i] = uses[i].took;
 			outcome[i] = e.ok
 				? judge(unique[i], e.results[0])
 				: { ok: false, code: 'rewrite_element_failed', name: unique[i].name, error: e.error };
 		}
 	} else for (let i = 0; i < unique.length; i++) outcome[i] = judge(unique[i], results[i]);
 	for (const o of outcome) if (!o.ok) res.failed(o);
-	return slot.map((i) => {
+	const out = slot.map((i) => {
 		const o = outcome[i];
 		return o.ok ? o : null;
 	});
+	const again = repeats_with_ids(slot, took);
+	if (!again.length) return out;
+	const own = await render_targets(
+		render,
+		again.map((t) => targets[t]),
+		ctx,
+		res,
+		true
+	);
+	for (let k = 0; k < again.length; k++) out[again[k]] = own[k];
+	return out;
+}
+
+function repeats_with_ids(slot: readonly number[], took: readonly boolean[]): number[] {
+	const seen = new Set<number>();
+	const again: number[] = [];
+	for (let t = 0; t < slot.length; t++) {
+		const i = slot[t];
+		if (!seen.has(i)) seen.add(i);
+		else if (took[i]) again.push(t);
+	}
+	return again;
 }
 
 function judge(el: RewriteElement, out: unknown): Rendered | Failure {
@@ -641,7 +685,7 @@ async function rewrite_chunk(
 			changed: false
 		};
 	});
-	await run_steps(units, res, res.ctx('document', page.csr), null);
+	await run_steps(units, res, res.ctx('document', page.csr, page.answer), null);
 	declare_used(units, res);
 	const head: string[] = [];
 	const out: string[] = [];
@@ -720,7 +764,7 @@ async function rewrite_whole(
 		sheets: null,
 		changed: false
 	};
-	await run_steps([unit], res, res.ctx(kind, csr), { kind, csr });
+	await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
 	declare_used([unit], res);
 	const region = kind === 'region';

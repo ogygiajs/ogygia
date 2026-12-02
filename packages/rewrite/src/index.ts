@@ -101,7 +101,7 @@ export function rewrite(definition: ElementRewrite | PageRewrite): Rewrite | Who
 				url: ctx.url ?? event.url,
 				event,
 				signal: ctx.signal ?? event.request.signal,
-				id: ctx.id ?? (() => names.next(kind))
+				id: ctx.id ?? (() => names.next(kind === 'region'))
 			});
 		}
 	});

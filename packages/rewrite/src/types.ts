@@ -18,8 +18,9 @@ export interface RewriteContext {
 	signal: AbortSignal;
 	/** A new id on each call, unique within the page, parts it loads later included: `"1"`, `"2"`, …
 	 *  in a document response, and with a short random prefix of the answer's own in a region answer
-	 *  (`"k3x9ab2-1"`), so it never clashes with the page it lands in. For an `id` and the `for` or
-	 *  `aria-*` that names it. Equal elements in one batch are rendered once, and share its ids. */
+	 *  or a page the router fetches (`"k3x9ab2-1"`), so it never clashes with the page it lands in.
+	 *  For an `id` and the `for` or `aria-*` that names it. Equal elements in one batch are rendered
+	 *  once, unless that render took an id: then each repeat gets a render, and ids, of its own. */
 	id(): string;
 }
 
