@@ -437,7 +437,7 @@ export async function invalidate(target: string | SourceFn, args?: unknown[]): P
 		for (const edge of edges) jobs.push(edge_job(edge, (e) => e.purgeUrl(key)));
 		await settle_all('invalidate', jobs);
 		// peers file the pages that baked THIS route under `p:<me>:<path>` — tell them
-		notify_thaw([`p:${target}`]);
+		notify_thaw([`p:${key}`]);
 		return;
 	}
 	const tag = sourceTag(target, args ?? []);
