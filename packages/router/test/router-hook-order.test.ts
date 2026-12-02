@@ -127,6 +127,22 @@ describe('a table behind ogygia’s handle, served from the hook', () => {
 		}
 	});
 
+	it('reads a request cookie that is not URI-encoded as it came, and still answers', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const res = await run(
+				sequence(early, ogygia(), app.handle),
+				kit_event('http://x/set', 'raw=%E0%A4%A; session=old')
+			);
+			expect(res.status).toBe(200);
+			const words = said.mock.calls.flat().join(' ');
+			expect(words).toContain('session');
+			expect(words).not.toContain('raw');
+		} finally {
+			said.mockRestore();
+		}
+	});
+
 	it('refuses a cookie set after the answer left, with a code', async () => {
 		const event = kit_event('http://x/set');
 		await run(sequence(ogygia(), app.handle), event);

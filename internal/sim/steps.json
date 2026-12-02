@@ -195,7 +195,7 @@
 	],
 	"covered": [
 		{
-			"step": "router cookie carry: recording -> sent",
+			"step": "cookie carry: recording -> sent",
 			"reason": "new with the hook-served router's cookies (#2292): the sim's apps serve no route table from the hook; a real test sends a hook answer's cookies",
 			"test": "packages/router/test/router-hook.test.ts",
 			"name": "a cookie a handler sets reaches the response"

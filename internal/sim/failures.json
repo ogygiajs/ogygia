@@ -6260,10 +6260,22 @@
 			"name": "an action’s error whose error page needs a layout load that fails renders above that layout, with the later error"
 		},
 		{
-			"site": "packages/router/src/carry.ts > CookieCarry > send > refused:0",
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > refused:0",
 			"reason": "a request's cookies go out with the first answer only: a second send for the same request is refused and adds none again; with the refusal removed the second answer carries them twice and the test turns red",
 			"test": "packages/router/test/router-hook.test.ts",
 			"name": "a second answer for the same request carries no cookie again"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > throw:0",
+			"reason": "a cookie set after the answer left is refused with cookie_after_answer, as Kit refuses one after its response; proved by hand: the throw removed turns the test red, twice (the router's tests load core's build, which the autopilot's probes do not reach)",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "refuses a cookie set after the answer left, with a code"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > header_cookies > catch:0",
+			"reason": "a request cookie that is not URI-encoded is read as it came, as Kit reads it, so the dev check never fails the answer; proved by hand: the catch made to rethrow turns the test red, twice",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "reads a request cookie that is not URI-encoded as it came, and still answers"
 		}
 	],
 	"impossible": [
