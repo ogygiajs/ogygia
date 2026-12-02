@@ -1,21 +1,8 @@
 import { define_messages, prose, type MessagesOf } from '@ogygia/core/internal/messages';
 
-/** The errors: `throw new OgygiaError(code, args)`, or `line(code, args)` where an error is answered
- *  as text (an MCP tool's result). */
-export const CLI_ERRORS = {
-	cli_transform_failed: {
-		text: (a: { error: string }): string => prose`
-			transform error:
-
-			${a.error}
-		`,
-		details: (): string => prose`
-			An MCP tool (\`ogygia_compile\`, \`ogygia_islands\`, \`ogygia_explain\`) ran ogygia's
-			transform on the component it was given, and the transform threw. \`error\` is the
-			transform's own message, which usually names the rule the component breaks and links its
-			page.
-		`
-	},
+/** The errors: `throw new OgygiaError(code, args)`. The codes keep their `cli_` names from the
+ *  published command, so the pages old logs link to stay. */
+export const PERF_ERRORS = {
 	cli_server_port_busy: {
 		text: (a: { url: string; port: number; ms: number }): string => prose`
 			port ${a.port} (${a.url}) is still held by another process after ${a.ms} ms: the server
@@ -57,13 +44,13 @@ export const CLI_ERRORS = {
 };
 
 /** The warnings: `warn(code, args, ...rest)`. */
-export const CLI_WARNINGS = {};
+export const PERF_WARNINGS = {};
 
-type Own = MessagesOf<typeof CLI_ERRORS, typeof CLI_WARNINGS>;
-const own: Own = define_messages(CLI_ERRORS, CLI_WARNINGS);
+type Own = MessagesOf<typeof PERF_ERRORS, typeof PERF_WARNINGS>;
+const own: Own = define_messages(PERF_ERRORS, PERF_WARNINGS);
 /** `throw new OgygiaError(code, args)`; `warn(code, args, ...rest)` logs; `line(code, args)` is the
- *  line as a string. The CLI runs in Node, never in a page, so the wording prints in every build,
- *  then the code's page. */
+ *  line as a string. The runners run in Node, never in a page, so the wording prints in every
+ *  build, then the code's page. */
 export const OgygiaError: Own['OgygiaError'] = own.OgygiaError;
 export const warn: Own['warn'] = own.warn;
 export const line: Own['line'] = own.line;

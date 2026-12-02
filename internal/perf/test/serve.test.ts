@@ -7,10 +7,10 @@ import { createServer as create_http, type Server } from 'node:http';
 import { connect, createServer as create_net } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { serve } from '../src/perf/cli.ts';
+import { serve } from '../src/cli.ts';
 
 const FIXTURE = fileURLToPath(
-	new URL('../../tooling/test/fixtures/http-server.ts', import.meta.url)
+	new URL('../../../packages/tooling/test/fixtures/http-server.ts', import.meta.url)
 );
 const CWD = fileURLToPath(new URL('.', import.meta.url));
 

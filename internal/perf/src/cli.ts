@@ -1,6 +1,6 @@
 /**
- * `ogygia perf` and `ogygia bisect` — the runners around the pure modules. Loaded by the CLI on
- * demand (a sibling in dist), so the CLI bundle stays small.
+ * perf and bisect — the runners around the pure modules. Internal tooling since 0.18 (the published
+ * `ogygia` command is gone); run through `node internal/perf/src/main.ts perf|bisect …`.
  *
  *   ogygia perf --url http://127.0.0.1:4173 --pages /,/docs [--runs 5] [--key $SECRET]
  *               [--baseline perf-baseline.json] [--budget budget.json] [--out perf-snapshot.json]
@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 import { clock, machine } from '@ogygia/machine';
-import { OgygiaError } from '../messages.ts';
+import { OgygiaError } from './messages.ts';
 import { measure, type PerfSnapshot } from './measure.ts';
 import { verdict, type Budget } from './compare.ts';
 import { markdown, summary } from './report.ts';
