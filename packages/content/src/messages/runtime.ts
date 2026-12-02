@@ -93,6 +93,15 @@ export const CONTENT_ERRORS = {
 			Rename the folders, or opt one out with \`"ordered": false\` in its \`+meta.json\`.
 		`
 	},
+	content_folder_key_outside_root: {
+		text: (a: { key: string; root: string }): string =>
+			`folder(): '${a.key}' is not under the collection's root '${a.root}'`,
+		details: (): string => prose`
+			A \`folder()\` collection takes each id below its root, the folder its glob names. This
+			file is not under it, so it would get a wrong id. The globs of one collection must share
+			their folder: give each folder its own collection, or one glob over their parent.
+		`
+	},
 	content_folder_empty_id: {
 		text: (a: { key: string }): string => `folder(): empty id for '${a.key}'`,
 		details: (): string => prose`
@@ -276,6 +285,18 @@ export const CONTENT_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const CONTENT_WARNINGS = {
+	content_folder_root_unknown: {
+		text: (a: { root: string }): string =>
+			`folder(): no glob root is known, so ids are taken below the folder its files share ('${a.root}')`,
+		details: (): string => prose`
+			A \`folder()\` collection takes its ids below its root. The content plugin knows the root
+			of \`loader.folder()\`, \`git()\` and a \`folder(import.meta.glob('<folder>/…'))\` written
+			in a module, from the glob's static base. This one got no root: a glob that starts with
+			\`*\`, or a map built by hand. Its ids are taken below the folder its files share, so
+			adding a file elsewhere can change every id. Pass a glob with a fixed folder before its
+			first \`*\` (\`'./docs/**/+doc.svx'\`), or use \`loader.folder('./docs')\`.
+		`
+	},
 	content_block_unregistered: {
 		text: (a: { type: string }): string => prose`
 			blocks: no block registered for type ${a.type} — skipped. Add it to your registry, or fix

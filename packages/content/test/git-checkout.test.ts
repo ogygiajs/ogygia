@@ -23,6 +23,7 @@ function write(file: string, text: string): void {
 }
 
 let tmp: string;
+let pr_sha: string;
 let base_url: string;
 let root: string;
 
@@ -61,6 +62,13 @@ beforeAll(() => {
 	fs.mkdirSync(path.dirname(mirror), { recursive: true });
 	git(['clone', '-q', '--bare', work, mirror], tmp);
 	git(['config', 'uploadpack.allowFilter', 'true'], mirror);
+	git(['checkout', '-q', '-b', 'fork-pr'], work);
+	write(path.join(work, 'docs/intro.md'), '# docs from a pull request');
+	git(['add', '.'], work);
+	git(['commit', '-q', '-m', 'pr'], work);
+	pr_sha = git(['rev-parse', 'HEAD'], work);
+	git(['push', '-q', mirror, 'fork-pr:refs/pull/1/head'], work);
+	git(['checkout', '-q', 'main'], work);
 	base_url = `file://${path.join(tmp, 'mirror')}`;
 	root = path.join(tmp, 'app');
 	fs.mkdirSync(root);
@@ -91,10 +99,108 @@ describe('git loaders on one repo', () => {
 		expect(fs.readFileSync(path.join(dir, 'intro.md'), 'utf8')).toBe('# docs on v2');
 	});
 
+	it('a loader pinned to a commit sha checks that commit out', () => {
+		const sha = git(['rev-parse', 'main'], path.join(tmp, 'work'));
+		const pinned = materialize(parse_git_spec(`a/b@${sha}:docs`), { root, base_url });
+		expect(pinned.sha).toBe(sha);
+		expect(found(`a/b@${sha}:docs`)).toEqual(['intro.md']);
+	});
+
+	it('a ref that starts with a dash is not a spec', () => {
+		expect(() => parse_git_spec('a/b@--upload-pack=x:docs')).toThrow(/spec/);
+	});
+
+	it('a path that starts with a dash, or climbs out of the checkout, is not a spec', () => {
+		expect(() => parse_git_spec('a/b:--no-cone')).toThrow(/content_git_spec_invalid|spec/);
+		expect(() => parse_git_spec('a/b:../..')).toThrow(/content_git_spec_invalid|spec/);
+		expect(() => parse_git_spec('a/b:docs/../../x')).toThrow(/content_git_spec_invalid|spec/);
+	});
+
+	it('a loader with no path checks out the whole repository', () => {
+		materialize(parse_git_spec('a/b'), { root, base_url });
+		const pattern = git_glob_patterns(parse_git_spec('a/b'))[0]!;
+		const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
+		expect(fs.existsSync(path.join(dir, 'docs/intro.md'))).toBe(true);
+		expect(fs.existsSync(path.join(dir, 'api/ref.md'))).toBe(true);
+	});
+
+	it('a short sha is told to be the full 40-character sha', () => {
+		const sha = git(['rev-parse', 'main'], path.join(tmp, 'work')).slice(0, 7);
+		expect(() => materialize(parse_git_spec(`a/b@${sha}:api`), { root, base_url })).toThrow(
+			/content_git_short_sha/
+		);
+	});
+
+	it('a path with glob characters is not a spec: the glob and the checkout would read it apart', () => {
+		for (const sub of [
+			'docs/**',
+			'docs/*.md',
+			'{a,b}',
+			'{..,x}/y',
+			'd[0]',
+			'a?b',
+			'!x',
+			'a(b)',
+			'a\\b'
+		])
+			expect(() => parse_git_spec(`a/b:${sub}`), sub).toThrow(/content_git_spec_invalid|spec/);
+	});
+
+	it('a hex-named ref that fails for another reason keeps git’s own error', () => {
+		const offline = `file://${path.join(tmp, 'no-such-mirror')}`;
+		const err = (() => {
+			try {
+				materialize(parse_git_spec('a/b@deadbeef:api'), { root, base_url: offline });
+			} catch (e) {
+				return String((e as Error).message);
+			}
+			return '';
+		})();
+		expect(err).toMatch(/Command failed: git (fetch|ls-remote)/);
+		expect(err).not.toMatch(/content_git_short_sha/);
+	});
+
+	it('a ref with a leading + or ^ is not a spec', () => {
+		for (const ref of ['+refs/pull/1/head', '+main', '^main'])
+			expect(() => parse_git_spec(`a/b@${ref}:docs`), ref).toThrow(/content_git_spec_invalid|spec/);
+	});
+
+	it('a bare ref that is no branch or tag of the repo (pull/1/head, remotes/x) is refused', () => {
+		for (const ref of ['pull/1/head', 'remotes/x'])
+			expect(() => materialize(parse_git_spec(`a/b@${ref}:docs`), { root, base_url }), ref).toThrow(
+				/content_git_ref_not_found/
+			);
+	});
+
+	it('a ref under refs/ that is not a branch or a tag is not a spec', () => {
+		expect(() => parse_git_spec('a/b@refs/pull/1/head:docs')).toThrow(
+			/content_git_spec_invalid|spec/
+		);
+		expect(() => parse_git_spec('a/b@refs/remotes/x:docs')).toThrow(
+			/content_git_spec_invalid|spec/
+		);
+		expect(parse_git_spec('a/b@refs/heads/main:docs').ref).toBe('refs/heads/main');
+		expect(parse_git_spec('a/b@refs/tags/v1:docs').ref).toBe('refs/tags/v1');
+	});
+
+	it('a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed', () => {
+		const spec = parse_git_spec(`a/b@${pr_sha}:docs`);
+		expect(() => materialize(spec, { root, base_url })).toThrow(/content_git_sha_unreachable/);
+		const pattern = git_glob_patterns(spec)[0]!;
+		const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
+		expect(fs.existsSync(dir)).toBe(false);
+	});
+
+	it('a ref the repository does not have is named as no branch or tag of it', () => {
+		expect(() => materialize(parse_git_spec('a/b@no-such-branch:api'), { root, base_url })).toThrow(
+			/content_git_ref_not_found/
+		);
+	});
+
 	it('a checkout of +doc.svx pages (00-a, 01-b) yields the entries a and b, as folder() reads them', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);
-		const patterns = [...code.matchAll(/"(\/node_modules\/[^"]+)"/g)].map((m) => m[1]!);
+		const patterns = [...code.matchAll(/"(\/node_modules\/[^"]*\*[^"]*)"/g)].map((m) => m[1]!);
 		expect(patterns.length).toBeGreaterThan(0);
 		const map: Record<string, unknown> = {};
 		for (const p of patterns)

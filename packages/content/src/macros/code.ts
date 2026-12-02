@@ -161,10 +161,11 @@ export async function rewrite_code(
 	src: string,
 	id: string,
 	markup_exts: readonly string[],
-	render: (call: CodeCall) => Promise<string>
+	render: (call: CodeCall) => Promise<string>,
+	regions_of: (code: string) => JsRegion[] | null = (code) => og_js_regions(code, id, markup_exts)
 ): Promise<string> {
 	if (!MARKERS.some((m) => src.includes(m))) return src;
-	const regions = og_js_regions(src, id, markup_exts);
+	const regions = regions_of(src);
 	if (!regions) return src;
 
 	const calls: CodeCall[] = [];

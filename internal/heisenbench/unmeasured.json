@@ -305,6 +305,186 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > installed_now",
+			"reason": "the preprocessor's own memo of app_identity: one read on its first compile, then the kept answer; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > app_identity",
+			"reason": "build time, once per preprocessor or snippet env: install_identity at the bridge's Vite root (file system work, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/snippets.ts > snippet_macros > env_for",
+			"reason": "keeps one snippet env per markdown config: a compare, else one code_env; proven in packages/content/test/macros-in-pages.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > on_a_branch_or_tag",
+			"reason": "build time, once per pinned sha's first checkout: one git fetch and one for-each-ref (process and network work, no step count to measure); proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > on_a_branch_or_tag > safe:0~2c8fdb",
+			"reason": "the for-each-ref call of on_a_branch_or_tag above; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e190cb",
+			"reason": "build time, per module that imports folder from @ogygia/content and globs: the import scan of stamp_folder_roots; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e53a83",
+			"reason": "build time, the call scan of stamp_folder_roots, one visit per AST node of such a module; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > sort:0~3f1f91",
+			"reason": "orders a module's stamp edits back to front, one compare per pair of folder() calls; constant work for one call"
+		},
+		{
+			"id": "packages/content/src/vite/folder-roots.ts > content_folder_roots",
+			"reason": "makes the Vite plugin once per content() call; constant work"
+		},
+		{
+			"id": "packages/content/src/vite/folder-roots.ts > content_folder_roots > transform",
+			"reason": "Vite's transform hook: one extension test, then stamp_folder_roots (proven in packages/content/test/folder-root.test.ts)"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_sha_unreachable > text",
+			"reason": "an error's wording, built once when a pinned sha is refused; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_sha_unreachable > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_folder_root_unknown > text",
+			"reason": "a dev warning's wording, said once per folder() with no glob root; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_folder_root_unknown > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component",
+			"reason": "build time, only for a non-script module that names loader or regions: one macro scan over its script regions; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component > some:0~06fde8",
+			"reason": "the markup-extension check of calls_in_component above, one endsWith per extension; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component > some:0~81c2dd",
+			"reason": "the per-region step of calls_in_component above; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component > some:0~81c2dd > some:0~cc31b7",
+			"reason": "the per-call name check of calls_in_component above; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > parse_git_spec > some:0~4236bd",
+			"reason": "build time, once per git() spec: one compare per path segment; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > static_base > findIndex:0~ca2c0a",
+			"reason": "build time, once per folder()/git() call: one regex test per glob segment; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_short_sha > text",
+			"reason": "an error's wording, built once when a short sha fails to fetch; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_short_sha > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity",
+			"reason": "a one-off read through a fresh CacheIdentity (below); proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of",
+			"reason": "build time, once per config value per preprocessor or snippet env, a function's id kept for the owner's life (hashes a function's source with node:crypto, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~ad2ff6",
+			"reason": "the parts of one array's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~ad2ff6#2",
+			"reason": "the entries of one Map's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~8e0375",
+			"reason": "the entries of one Set's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~697bd7",
+			"reason": "the keys of one object's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/folder.ts > folder > find:0~4fce40",
+			"reason": "build and load time, once per folder() with a known root: one startsWith per key; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > fetch_ref",
+			"reason": "build time, once per git() checkout of a bare ref: one git ls-remote (process and network work, no step count to measure); proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > fetch_ref > map:0~5e3137",
+			"reason": "the ref names of fetch_ref's ls-remote lines (two at most); proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > glob_literals > map:0~cfd7c4",
+			"reason": "build time, the literals of one folder() glob call; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > glob_literals > every:0~5f4a73",
+			"reason": "build time, the string check over one folder() glob call's literals; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > shared_root > filter:0~6ccf62",
+			"reason": "build time, the positive globs of one folder() call; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > shared_root > every:0~aa787a",
+			"reason": "build time, the relative-path check over one folder() call's globs; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_ref_not_found > text",
+			"reason": "an error's wording, built once when a ref is refused; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_ref_not_found > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_folder_key_outside_root > text",
+			"reason": "an error's wording, built once when a key is outside its root; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_folder_key_outside_root > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > install_identity",
+			"reason": "build time, reads the lockfile and config files from disk (file system work, no step count to measure); each preprocessor and snippet renderer reads it once and keeps the answer for its own life; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > install_identity > find:0~668c8b",
+			"reason": "one existsSync per lockfile name per directory walked, as install_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/code.ts > rewrite_code > regions_of",
+			"reason": "the default region reader: one call into the compiler's og_js_regions, which its own benches measure; proven in packages/content/test/constructs-stress.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/snippets.ts > snippet_macros > handler > rewrite_code:4~65d81b",
+			"reason": "hands rewrite_code the regions the pipeline gives every macro (a copy of one array), build time, once per module that calls code() or md(); proven in packages/content/test/macros-in-pages.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_regions_in_component > text",
+			"reason": "a warning's wording, built once when the warning is said; proven in packages/content/test/macros-in-pages.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_regions_in_component > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
 			"id": "packages/content/src/folder.ts > folder > filter:0~b8eb81",
 			"reason": "only for a git() checkout's own glob: one regex test per file, once per collection at build; proven in packages/content/test/reader-context.test.ts"
 		},

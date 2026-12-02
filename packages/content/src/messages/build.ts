@@ -50,11 +50,11 @@ export const CONTENT_BUILD_ERRORS = {
 	},
 	content_highlight_unconfigured: {
 		text: (): string =>
-			'highlight() needs markdown() in svelte.config, or pass options as the third argument',
+			'highlight() needs content({ markdown }) in vite.config, or pass options as the third argument',
 		details: (): string => prose`
 			\`highlight()\` uses the code-highlighting settings the markdown config set up. None is
-			set up in this process: configure markdown in svelte.config, or pass the highlighting
-			options to \`highlight()\` as its third argument.
+			set up in this process: pass \`markdown\` to \`content({ markdown })\` in vite.config, or
+			pass the highlighting options to \`highlight()\` as its third argument.
 		`
 	},
 	content_mdsvex_missing: {
@@ -220,7 +220,38 @@ export const CONTENT_BUILD_ERRORS = {
 			`import.meta.og.loader.git(): bad spec '${a.spec}' — expected 'owner/repo[@ref][:path]'`,
 		details: (): string => prose`
 			\`import.meta.og.loader.git()\` takes a repository as \`owner/repo\`, optionally with a
-			ref (\`@main\`, a tag, a sha) and a folder inside it (\`:docs\`).
+			ref (\`@main\`, a tag, a full sha) and a folder inside it (\`:docs\`). No part may start
+			with \`-\`; a ref under \`refs/\` must be a branch (\`refs/heads/…\`) or a tag
+			(\`refs/tags/…\`); the folder may not climb out with \`..\` or hold glob characters.
+		`
+	},
+	content_git_sha_unreachable: {
+		text: (a: { repo: string; sha: string }): string =>
+			`git(${a.repo}): commit ${a.sha} is not on any branch or tag of ${a.repo}; refusing it`,
+		details: (): string => prose`
+			A forge serves every commit of a repository's fork network by sha, including a pull
+			request's or a fork's that the repository never took. A pinned sha must be reachable
+			from one of the repository's own branches or tags, so a build reads only what the
+			repository holds. Pin a commit that was merged, or name the branch or tag. The checkout
+			is removed.
+		`
+	},
+	content_git_ref_not_found: {
+		text: (a: { repo: string; ref: string }): string =>
+			`git(${a.repo}): '${a.ref}' is not a branch or tag of ${a.repo}`,
+		details: (): string => prose`
+			\`import.meta.og.loader.git()\` reads a repository's own branches and tags (or a full
+			commit sha one of them reaches). A name the repository holds as neither, such as a pull
+			request's \`pull/1/head\`, is refused, so a build reads only what the repository took.
+			Name a branch or tag, or pin a merged commit by its full sha.
+		`
+	},
+	content_git_short_sha: {
+		text: (a: { repo: string; ref: string }): string =>
+			`git(${a.repo}): '${a.ref}' could not be fetched; pin a commit with its full 40-character sha`,
+		details: (): string => prose`
+			A git server fetches a commit by its full sha only, so a short one fails. Spell the
+			commit out in full (\`git rev-parse <short>\` prints it), or name a branch or tag.
 		`
 	},
 	content_git_cache_unavailable: {
@@ -259,6 +290,18 @@ export const CONTENT_BUILD_WARNINGS = {
 
 			Define the collection in a \`.server.ts\` module, and read it from components through
 			its remote functions.
+		`
+	},
+	content_regions_in_component: {
+		text: (a: { file: string }): string => prose`
+			${a.file} calls import.meta.og.regions() inside a component or page. A block registry
+			is built in a script module: move the call to a \`.ts\` module and import the registry.
+		`,
+		details: (): string => prose`
+			An \`import.meta.og.regions\` macro is in a component or a markdown page. The macro is
+			rewritten only in script modules, so there the call stays as it is and fails when it
+			runs. Call it in a \`.ts\` module (beside the collection it serves) and import the
+			registry it returns.
 		`
 	},
 	content_collection_not_server_only: {

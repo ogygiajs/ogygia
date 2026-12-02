@@ -29,7 +29,7 @@
  */
 import { find_og_calls, split_first_string, parse_module, type OgCall } from '@ogygia/compiler';
 import { parse_git_spec, git_glob_patterns, type GitSpec } from './git.ts';
-import { OWN_GLOB_KEY } from '../folder-own-glob.ts';
+import { FOLDER_GLOB_KEY, type FolderGlob } from '../folder-own-glob.ts';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
 
@@ -342,9 +342,9 @@ function emit(c: LoaderCall, used: Set<'markdown' | 'folder' | 'json'>, specs: G
 		used.add('folder');
 		const { preset, args: clean } = extract_preset(rest ?? '', context);
 		if (preset) check_preset_name(preset, context);
-		const own = `{ [Symbol.for(${JSON.stringify(OWN_GLOB_KEY)})]: true }`;
-		const opts = `, Object.assign(${own}${clean ? `, ${clean}` : ''})`;
-		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(git_glob_patterns(spec))}, ${glob_opts(preset)})${opts})`;
+		const patterns = git_glob_patterns(spec);
+		const opts = folder_opts({ own: true, root: static_base(patterns[0]!) }, clean);
+		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(patterns)}, ${glob_opts(preset)})${opts})`;
 	}
 
 	const builder = BUILDER[c.method];
@@ -355,6 +355,94 @@ function emit(c: LoaderCall, used: Set<'markdown' | 'folder' | 'json'>, specs: G
 	used.add(builder);
 	const { preset, args: clean } = extract_preset(rest ?? '', context);
 	if (preset) check_preset_name(preset, context);
-	const opts = clean ? `, ${clean}` : '';
-	return `${ALIAS[builder]}(import.meta.glob(${glob_arg_list(loader_patterns(builder, glob))}, ${glob_opts(preset)})${opts})`;
+	const patterns = loader_patterns(builder, glob);
+	let opts = clean ? `, ${clean}` : '';
+	if (builder === 'folder') opts = folder_opts({ root: static_base(patterns[0]!) }, clean);
+	return `${ALIAS[builder]}(import.meta.glob(${glob_arg_list(patterns)}, ${glob_opts(preset)})${opts})`;
+}
+
+function static_base(pattern: string): string {
+	const segs = pattern.split('/');
+	const at = segs.findIndex((s) => GLOB_MAGIC.test(s));
+	return `${segs.slice(0, at < 0 ? segs.length - 1 : at).join('/')}/`;
+}
+
+/**
+ * Stamp each hand-written `folder(import.meta.glob(…))` (with `folder` imported from
+ * `@ogygia/content`) with its glob's static base, through the folder-glob mark `loader.folder()`
+ * sets, so every folder source has a real root. A glob with no static base (it starts with magic)
+ * is left alone: `folder()` then says it guesses. Returns null when nothing changed.
+ */
+export function stamp_folder_roots(src: string, id: string): string | null {
+	if (!src.includes('@ogygia/content') || !src.includes('import.meta.glob')) return null;
+	const { program, ok } = parse_module(src, id);
+	if (!ok || !program) return null;
+	const locals = new Set<string>();
+	walk(program as Node, (n) => {
+		if (n.type !== 'ImportDeclaration') return;
+		if ((n.source as { value?: unknown } | undefined)?.value !== '@ogygia/content') return;
+		for (const s of (n.specifiers as Node[] | undefined) ?? []) {
+			const imported = (s.imported as { name?: unknown } | undefined)?.name;
+			const local = (s.local as { name?: unknown } | undefined)?.name;
+			if (imported === 'folder' && typeof local === 'string') locals.add(local);
+		}
+	});
+	if (!locals.size) return null;
+	const edits: { at: number; end: number; text: string }[] = [];
+	walk(program as Node, (n) => {
+		if (n.type !== 'CallExpression') return;
+		const callee = n.callee as Node & { name?: unknown };
+		if (callee.type !== 'Identifier' || !locals.has(callee.name as string)) return;
+		const [glob, opts] = (n.arguments as Node[] | undefined) ?? [];
+		if (!glob || !is_import_meta_glob(glob)) return;
+		const root = shared_root(glob_literals(glob));
+		if (root === null) return;
+		const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify({ root })} }`;
+		if (!opts) {
+			edits.push({ at: glob.end, end: glob.end, text: `, Object.assign(${mark})` });
+			return;
+		}
+		const text = src.slice(opts.start, opts.end);
+		if (text.includes(FOLDER_GLOB_KEY)) return;
+		edits.push({ at: opts.start, end: opts.end, text: `Object.assign(${mark}, ${text})` });
+	});
+	if (!edits.length) return null;
+	let out = src;
+	for (const e of edits.sort((a, b) => b.at - a.at))
+		out = out.slice(0, e.at) + e.text + out.slice(e.end);
+	return out;
+}
+
+function is_import_meta_glob(n: Node): boolean {
+	if (n.type !== 'CallExpression') return false;
+	const callee = n.callee as ChainNode | undefined;
+	return (
+		callee?.type === 'MemberExpression' &&
+		callee.property?.name === 'glob' &&
+		callee.object?.type === 'MetaProperty'
+	);
+}
+
+function glob_literals(call: Node): string[] | null {
+	const arg = ((call.arguments as Node[] | undefined) ?? [])[0] as
+		| (Node & { value?: unknown; elements?: Array<Node & { value?: unknown }> })
+		| undefined;
+	if (!arg) return null;
+	if (typeof arg.value === 'string') return [arg.value];
+	const all = (arg.elements ?? []).map((el) => el.value);
+	return all.length && all.every((v) => typeof v === 'string') ? (all as string[]) : null;
+}
+
+function shared_root(patterns: string[] | null): string | null {
+	const positive = (patterns ?? []).filter((p) => !p.startsWith('!'));
+	if (!positive.length || !positive.every((p) => p.startsWith('.') || p.startsWith('/')))
+		return null;
+	const roots = new Set(positive.map(static_base));
+	const [root] = roots;
+	return roots.size === 1 && root !== '/' ? root! : null;
+}
+
+function folder_opts(glob: FolderGlob, clean: string | null | undefined): string {
+	const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify(glob)} }`;
+	return `, Object.assign(${mark}${clean ? `, ${clean}` : ''})`;
 }

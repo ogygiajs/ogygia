@@ -2,14 +2,13 @@ import {
 	numbered,
 	read_meta,
 	strip_order_prefix,
-	title_case,
 	type Convention,
 	type MetaDecoration
 } from './convention.ts';
-import { flights, STALE } from '@ogygia/machine';
-import { markdown } from './formats.ts';
-import { OgygiaError } from './messages/runtime.ts';
-import { OWN_GLOB_KEY } from './folder-own-glob.ts';
+import { cache, flights, STALE } from '@ogygia/machine';
+import { markdown, type MarkdownMeta } from './formats.ts';
+import { OgygiaError, warn } from './messages/runtime.ts';
+import { FOLDER_GLOB_KEY, type FolderGlob } from './folder-own-glob.ts';
 import type { GlobMap, RawRecord, RawSource, Source } from './source.ts';
 
 const BACKSLASH = /\\/g;
@@ -20,14 +19,18 @@ export type FolderOptions<Meta> = {
 	page?: RegExp;
 	/** Which keys are directory sidecars. Default: `+meta.json`. `false` = no sidecars. */
 	meta?: RegExp | false;
-	/** The sibling-ordering convention. Default {@link numbered}. */
-	convention?: Convention;
+	/** The sibling-ordering convention. Default {@link numbered}; a partial one keeps `numbered()`'s
+	 *  pieces it leaves out. */
+	convention?: Partial<Convention>;
 	/** The format builder wrapping the page files. Default {@link markdown}. */
 	format?: (input: RawSource<unknown>) => Source<Meta>;
 };
 
 const DEFAULT_PAGE = /\/(\+doc|index)\.[^./]+$/;
 const DEFAULT_META = /\/\+meta\.json$/;
+
+const TRAILING_SLASH_RE = /\/?$/;
+const ROOTS_TOLD = cache<string, true>({ name: 'folder roots told', max: 256 });
 
 function common_prefix(keys: string[]): string {
 	const parts = keys.map(norm);
@@ -65,25 +68,37 @@ function unwrap(value: unknown): Record<string, unknown> {
  * content({ loader: folder(map, { format: (raw) => blocks(raw, registry) }) })   // any format; default markdown
  * ```
  */
-export function folder<Meta = Record<string, never>>(
+export function folder<Meta = MarkdownMeta>(
 	all: GlobMap,
 	opts: FolderOptions<Meta> = {}
 ): Source<Meta> {
 	const page_rx = opts.page ?? DEFAULT_PAGE;
 	const meta_rx = opts.meta ?? DEFAULT_META;
-	const own_glob = (opts as Record<symbol, unknown>)[Symbol.for(OWN_GLOB_KEY)] === true;
-	const map: GlobMap = own_glob
+	const glob = (opts as Record<symbol, FolderGlob | undefined>)[Symbol.for(FOLDER_GLOB_KEY)];
+	const map: GlobMap = glob?.own
 		? Object.fromEntries(
 				Object.entries(all).filter(
 					([k]) => page_rx.test(norm(k)) || (meta_rx !== false && meta_rx.test(norm(k)))
 				)
 			)
 		: all;
-	const conv = opts.convention ?? numbered();
+	const conv: Convention = { ...numbered(), ...opts.convention };
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 
-	const prefix = common_prefix(Object.keys(map));
-	const rel = (key: string) => norm(key).slice(prefix.length);
+	let prefix: string;
+	if (glob?.root !== undefined) {
+		prefix = norm(glob.root).replace(TRAILING_SLASH_RE, '/');
+		const outside = Object.keys(map).find((k) => !norm(k).startsWith(prefix));
+		if (outside !== undefined)
+			throw new OgygiaError('content_folder_key_outside_root', { key: outside, root: prefix });
+	} else {
+		prefix = common_prefix(Object.keys(map));
+		if (import.meta.env?.DEV && Object.keys(map).length && !ROOTS_TOLD.get(prefix)) {
+			ROOTS_TOLD.set(prefix, true);
+			warn('content_folder_root_unknown', { root: prefix });
+		}
+	}
+	const rel = (key: string) => `/${norm(key).slice(prefix.length)}`;
 
 	const page_map: GlobMap = {};
 	const meta_entries: Array<{ dir: string; value: unknown }> = [];
@@ -143,9 +158,11 @@ export function folder<Meta = Record<string, never>>(
 				decorations.set(dir, deco);
 			}
 			const group_map = new Map<string, { label?: string }>();
-			for (const { dir } of meta_entries) {
+			const dirs = new Set([...meta_entries.map((m) => m.dir), ...siblings.keys()]);
+			for (const dir of dirs) {
+				if (!dir) continue;
 				const last = dir.split('/').pop() ?? '';
-				group_map.set(dir, { label: decorations.get(dir)?.label ?? title_case(last) });
+				group_map.set(dir, { label: decorations.get(dir)?.label ?? conv.label(last) });
 			}
 			return { decorations, group_map };
 		}

@@ -255,6 +255,36 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/folder.ts > folder > throw:3",
+			"reason": "a folder() key outside the root its glob was stamped with fails with content_folder_key_outside_root, instead of being cut to a wrong id",
+			"test": "packages/content/test/folder-root.test.ts",
+			"name": "a key outside the stamped root fails with a coded error, not a cut id"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > parse_git_spec > throw:1",
+			"reason": "a git() path that starts with '-' or climbs out with '..' is refused as an invalid spec, before git sees it",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a path that starts with a dash, or climbs out of the checkout, is not a spec"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > materialize > throw:1",
+			"reason": "a pinned sha that none of the repository's own branches or tags reaches is refused with content_git_sha_unreachable, and its checkout removed",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > fetch_ref > throw:0",
+			"reason": "a short sha the remote holds as no branch or tag: the build says content_git_short_sha, asking for the full 40-character sha",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a short sha is told to be the full 40-character sha"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > fetch_ref > throw:1",
+			"reason": "a bare ref the remote holds as no branch or tag (a pull request's pull/1/head, remotes/x, a missing branch) is refused with content_git_ref_not_found, so nothing outside the repository's own refs is fetched",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a bare ref that is no branch or tag of the repo (pull/1/head, remotes/x) is refused"
+		},
+		{
 			"site": "packages/content/src/site/server.ts > bake_in_site > import:0",
 			"reason": "core, loaded only when a page remote bakes a component body in its site; a load that fails rejects the remote with that error, so the page fails out loud and no unscoped body is sent",
 			"test": "packages/content/test/site-remotes-reads.test.ts",

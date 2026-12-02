@@ -33,6 +33,8 @@ Because `md()` runs your document pipeline, it handles everything that pipeline 
 
 - **`text` is a static string or template literal.** A `${…}` interpolation is a build error, because it is a runtime value the build cannot resolve. Dedent is automatic, as it is in [`code`](/docs/content/macros/code).
 - **Static prose only.** `md()` is for prose and fenced code. If the Markdown compiles to something dynamic (an island import, a `<script>`, a component tag, a Svelte expression), the build fails, because a region made this way is static. For live, interactive content, use a real component, or a `.svx` collection, where islands are allowed.
+- **Plain elements.** The HTML is static, so `markdown.overrides` does not apply: links, images and inline code render as plain elements.
+- **Where to call it.** In a `.ts` module, a component's `<script>`, or a markdown page's (`.svx`, `.md`) `<script>`. The same goes for [`code`](/docs/content/macros/code).
 
 ## code vs md
 

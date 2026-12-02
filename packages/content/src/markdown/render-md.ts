@@ -7,7 +7,8 @@ const groups = new WeakMap<object, PreprocessorGroup>();
 let null_group: PreprocessorGroup | null = null;
 
 function group_for(options: MarkdownOptions | null | undefined): PreprocessorGroup {
-	const build = () => ogygiaPreprocess({ ...options, region: false }) as PreprocessorGroup;
+	const build = () =>
+		ogygiaPreprocess({ ...options, region: false, overrides: false }) as PreprocessorGroup;
 	if (!options) return (null_group ??= build());
 	let g = groups.get(options as object);
 	if (!g) groups.set(options as object, (g = build()));
@@ -15,7 +16,8 @@ function group_for(options: MarkdownOptions | null | undefined): PreprocessorGro
 }
 
 /** The engine behind `import.meta.og.md(text)`: renders `text` (Markdown) to static HTML through the
- *  app's own markdown preprocessor, so it renders as a `.md` document would. Content that compiles
+ *  app's own markdown preprocessor, so it renders as a `.md` document would, but for element
+ *  overrides: its HTML is static, so its elements are the plain ones. Content that compiles
  *  to something dynamic (a `<script>`, an island import) throws `content_md_dynamic`. */
 export async function render_markdown(
 	options: MarkdownOptions | null | undefined,

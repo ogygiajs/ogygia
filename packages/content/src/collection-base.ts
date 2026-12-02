@@ -254,7 +254,7 @@ export class Collection<
 		return !!this.#source.live;
 	}
 	get fromIsFunction(): boolean {
-		return !!this.#source.live || !!(this.#source as { dynamic?: boolean }).dynamic;
+		return !!this.#source.live || !!this.#source.dynamic;
 	}
 
 	/** Directory/section decoration from the source, if it exposes any (`folder()` / a CMS folders API). */
