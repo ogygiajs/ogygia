@@ -3049,8 +3049,12 @@
 			"reason": "random by design (not replayable): one character per random byte, seven per region answer; test/context-id.test.ts proves its shape"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > tell",
-			"reason": "runs in the browser only, inline in a page: one event per restored host (ogygia:restored) and per replace handoff (ogygia:handoff); test/browser/handoff.test.ts runs it"
+			"id": "packages/rewrite/src/hold.ts > with_attrs > map:0~3a6621",
+			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
+		},
+		{
+			"id": "packages/rewrite/src/hold.ts > with_attrs > visit_attrs:2~451381",
+			"reason": "one step per attribute of the held element's start tag, linear in its attributes; test/hold.test.ts proves the render's value wins and class tokens join (the callback is a closure: not replayable)"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
@@ -3263,10 +3267,6 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry > flatMap:0~992beb",
 			"reason": "off the restorer bench's path (no morph there): one replace node mapped to its copy (a Map lookup), constant work"
-		},
-		{
-			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
-			"reason": "one check per sheet a render returns, linear in its attrs (none for most sheets); every refused and accepted shape is proven in packages/rewrite/test/rewrite.test.ts › sheet attributes"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > restore_handoff_unknown > details",
