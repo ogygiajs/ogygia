@@ -14,7 +14,7 @@ import {
 	href_of,
 	outline,
 	reader_of,
-	type Reader,
+	SLUG_ANYWHERE,
 	type Collection,
 	type Outline,
 	type OutlineSpec,
@@ -326,7 +326,7 @@ class OgygiaSite implements Site {
 
 		const headings = extract_headings(entry.meta);
 		const { prev, next } = await ol.neighbors(record.slug, base, ctx, this.#trail);
-		const related = await resolve_related(entry, collection, reader_of(ol, slug), base, ctx);
+		const related = await resolve_related(entry, collection, ol, slug, base, ctx);
 		const suggested = choose_suggested(this.#prevNext, related, next);
 
 		const view: PageView = {
@@ -444,13 +444,43 @@ function extract_headings(meta: unknown): Heading[] {
 	return [];
 }
 
+const RELATED_TOLD = new WeakMap<object, Set<string>>();
+
+async function tell_related_elsewhere(
+	ol: Outline,
+	page: string,
+	collection: Collection,
+	id: string,
+	ctx: ReadContext
+): Promise<void> {
+	const anywhere = (
+		ol as Outline & {
+			[SLUG_ANYWHERE]?: (
+				c: Collection,
+				id: string,
+				ctx: ReadContext
+			) => Promise<string | undefined>;
+		}
+	)[SLUG_ANYWHERE];
+	if (!anywhere) return;
+	const told = RELATED_TOLD.get(ol) ?? RELATED_TOLD.set(ol, new Set()).get(ol)!;
+	const key = `${page}\0${id}`;
+	if (told.has(key)) return;
+	const at = await anywhere.call(ol, collection, id, ctx);
+	if (at === undefined) return;
+	told.add(key);
+	warn('content_related_in_other_coordinate', { page, entry: id, at });
+}
+
 async function resolve_related(
 	entry: Entry<Record<string, unknown>, unknown>,
 	collection: Collection,
-	reader: Reader,
+	ol: Outline,
+	page: string,
 	base: string,
 	ctx: ReadContext = {}
 ): Promise<NavRef[]> {
+	const reader = reader_of(ol, page);
 	const rel = entry.rel?.related;
 	if (!rel) return [];
 	const refs = Array.isArray(rel) ? rel : [rel];
@@ -458,7 +488,10 @@ async function resolve_related(
 	for (const ref of refs) {
 		if (!ref) continue;
 		const slug = await reader.slug_for(collection, ref.id, ctx);
-		if (!slug) continue;
+		if (!slug) {
+			if (import.meta.env?.DEV) await tell_related_elsewhere(ol, page, collection, ref.id, ctx);
+			continue;
+		}
 		const data = ref.data as Record<string, unknown>;
 		const title = typeof data.title === 'string' ? data.title : ref.id;
 		const summary = typeof data.summary === 'string' && data.summary ? data.summary : undefined;

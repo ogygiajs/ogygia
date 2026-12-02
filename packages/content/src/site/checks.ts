@@ -56,7 +56,7 @@ function has_link_data(meta: unknown): boolean {
 }
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-const FILE_EXT_RE = /\.[a-z0-9]+$/i;
+const FILE_EXT_RE = /\.[a-z0-9]*[a-z][a-z0-9]*$/i;
 const TRAILING_SLASHES_RE = /\/+$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 

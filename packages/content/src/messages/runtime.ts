@@ -321,6 +321,26 @@ export const CONTENT_WARNINGS = {
 			reads related links from, or render related links yourself.
 		`
 	},
+	content_tree_third_argument: {
+		text: (): string =>
+			'tree(base, ctx) on a dimensions() outline got a third argument; tree takes no coordinate now, and reads the default coordinate in ctx',
+		details: (): string => prose`
+			A \`dimensions()\` outline's \`tree\` used to take \`(base, coordinate, ctx)\`. It now has the
+			\`Outline.tree\` signature, \`(base, ctx)\`: a third argument is not read, so a context
+			passed there is lost. Pass the context second, and for another coordinate's tree call
+			\`site.nav({ slug })\` with a slug in it.
+		`
+	},
+	content_related_in_other_coordinate: {
+		text: (a: { page: string; entry: string; at: string }): string =>
+			`'${a.page}' relates to '${a.entry}', which its version and language do not hold (it is at '${a.at}'); the link is left out`,
+		details: (): string => prose`
+			A page's related links stay in the page's own coordinate (its version and language, and
+			their fallback). This related entry is placed only in another coordinate, so the page
+			shows no link to it rather than a link that leaves the reader's version. Place the entry
+			in the page's coordinate too, or drop the relation there.
+		`
+	},
 	content_tree_coordinate_in_context: {
 		text: (a: { axes: string }): string =>
 			`tree(base, ctx) on a dimensions() outline got a read context with the axis ${a.axes}; it reads the default coordinate`,

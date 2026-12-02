@@ -8,6 +8,7 @@ import type { Heading, Source, SourceEntry } from '../src/index.ts';
 import { site } from '../src/site/site.ts';
 import { dimensions } from '../src/site/dimensions.ts';
 import { links } from '../src/site/checks.ts';
+import { outline, type Outline } from '../src/site/outline.ts';
 
 type Meta = { headings: Heading[]; links?: Array<{ href: string; text?: string }> };
 
@@ -35,7 +36,7 @@ const coll = (entries: SourceEntry<Meta>[]) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe('a fallback group named like one of the coordinate’s own', () => {
-	it('merges into it: one Guide group, the coordinate’s page then the fallback pages', async () => {
+	it('merges into it: one Guide group, the fallback pages where the default puts them, then the coordinate’s own', async () => {
 		const en = coll([entry('guide/a', 0, { title: 'A' }), entry('guide/b', 1, { title: 'B' })]);
 		const fr = coll([entry('guide/fr-only', 2, { title: 'FR' })]);
 		const s = site({
@@ -50,7 +51,7 @@ describe('a fallback group named like one of the coordinate’s own', () => {
 				g.kind === 'group' ? g.label : g.kind,
 				g.kind === 'group' ? g.items.map((l) => (l.kind === 'leaf' ? l.href : '')) : []
 			])
-		).toEqual([['Guide', ['/fr/guide/fr-only', '/fr/guide/a', '/fr/guide/b']]]);
+		).toEqual([['Guide', ['/fr/guide/a', '/fr/guide/b', '/fr/guide/fr-only']]]);
 	});
 });
 
@@ -71,16 +72,23 @@ describe('the old tree(base, coord, ctx) call', () => {
 describe('a related page only another coordinate has', () => {
 	it('stays out of the links, and the app is told once per page and entry', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const v1 = coll([entry('guide/old', 0, { title: 'Old' })]);
-		const v2 = content({
-			loader: fromArray([entry('guide/a', 0, { title: 'A', related: ['guide/old'] })]),
-			schema: v.object({ title: v.string(), related: v.optional(v.array(v.string()), []) }),
-			relations: () => ({ related: v1 })
-		});
+		const shared = coll([
+			entry('guide/a', 0, { title: 'A', related: ['guide/old'] }),
+			entry('guide/old', 1, { title: 'Old' })
+		]);
+		const whole = outline(shared);
+		const v2_places_no_relations: Outline = {
+			tree: whole.tree.bind(whole),
+			resolve: whole.resolve.bind(whole),
+			addresses: whole.addresses.bind(whole),
+			neighbors: whole.neighbors.bind(whole),
+			alias: whole.alias.bind(whole),
+			aliases: whole.aliases.bind(whole)
+		};
 		const s = site({
 			outline: dimensions({
 				axes: { version: { values: ['v2', 'v1'], default: 'v2' } },
-				resolve: ({ version }) => (version === 'v1' ? v1 : v2)
+				resolve: ({ version }) => (version === 'v1' ? outline(shared) : v2_places_no_relations)
 			})
 		});
 		expect((await s.page('guide/a'))?.trail.related).toEqual([]);

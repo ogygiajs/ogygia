@@ -16,6 +16,10 @@ export const OUTLINE_TOKEN: unique symbol = Symbol.for('ogygia.content.outline-t
 /** Internal: map an entry id (within a collection) to its slug, for graph relations. */
 export const SLUG_FOR: unique symbol = Symbol.for('ogygia.content.slug-for');
 
+/** Internal: on a `dimensions()` outline, the full slug of an entry in the first coordinate that
+ *  places it, whatever the reader's: what a related link left out would have reached. */
+export const SLUG_ANYWHERE: unique symbol = Symbol.for('ogygia.content.slug-anywhere');
+
 /** Internal: the outline as the page at a slug reads it (its own coordinate on a `dimensions()`
  *  site). */
 export const READER: unique symbol = Symbol.for('ogygia.content.read-from');

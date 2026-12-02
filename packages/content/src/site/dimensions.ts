@@ -5,6 +5,7 @@ import {
 	reader_of,
 	OUTLINE_TOKEN,
 	READER,
+	SLUG_ANYWHERE,
 	SLUG_FOR,
 	type Collection,
 	type Outline,
@@ -109,11 +110,13 @@ function graft(own: NavTree, fb: NavTree): NavTree {
 		for (const item of from) {
 			if (item.kind === 'link') continue;
 			const slugs = item.kind === 'leaf' ? new Set([item.slug]) : leaf_slugs(item.items);
-			const home = out.findIndex((n) =>
+			let home = out.findIndex((n) =>
 				n.kind === 'leaf'
 					? slugs.has(n.slug)
 					: n.kind === 'group' && [...leaf_slugs(n.items)].some((s) => slugs.has(s))
 			);
+			if (home < 0 && item.kind === 'group')
+				home = out.findIndex((n) => n.kind === 'group' && n.label === item.label);
 			if (home >= 0) {
 				at = home;
 				const n = out[home]!;
@@ -429,15 +432,19 @@ class Dimensions implements Dimensioned {
 		return out;
 	}
 
-	tree(base = '', ctx: ReadContext = {}): Promise<NavTree> {
+	tree(base = '', ctx: ReadContext = {}, ...extra: unknown[]): Promise<NavTree> {
 		if (import.meta.env?.DEV) {
-			const axes = Object.keys(ctx).filter(
+			if (extra.length && !this.#told_axes.has('\0third')) {
+				this.#told_axes.add('\0third');
+				warn('content_tree_third_argument');
+			}
+			const axes = Object.keys(ctx ?? {}).filter(
 				(k) => this.#names.includes(k) && !this.#told_axes.has(k)
 			);
 			for (const a of axes) this.#told_axes.add(a);
 			if (axes.length) warn('content_tree_coordinate_in_context', { axes: axes.join(', ') });
 		}
-		return this.#tree_at({}, base, ctx);
+		return this.#tree_at({}, base, ctx ?? {});
 	}
 
 	async resolve(slug: string, ctx: ReadContext = {}) {
@@ -458,6 +465,18 @@ class Dimensions implements Dimensioned {
 	neighbors(slug: string, base = '', ctx: ReadContext = {}, scope: TrailScope = 'site') {
 		const { coord, rest } = this.#peel(slug);
 		return this.#neighbors_at(coord, rest, base, ctx, scope);
+	}
+
+	async [SLUG_ANYWHERE](collection: Collection, entryId: string, ctx: ReadContext = {}) {
+		for (const coord of this.#matrix()) {
+			const bare = await reader_of(await this.#outline_for(coord), '').slug_for(
+				collection,
+				entryId,
+				ctx
+			);
+			if (bare !== undefined) return this.#prefix_slug(coord, bare);
+		}
+		return undefined;
 	}
 
 	[SLUG_FOR](collection: Collection, entryId: string, ctx: ReadContext = {}) {
