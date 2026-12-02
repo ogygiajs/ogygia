@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { render_profile as render } from '../src/mcp.ts';
-// the profiler's report reading, as `ogygia mcp` loads it from an app with the devtools plugin
-import * as reading from '../../devtools/src/report.ts';
+import { profileDigest, type ProfileReport } from '../src/report.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-const render_profile = (origin: string, report: Parameters<typeof render>[1]) =>
-	render(origin, report, reading);
-
 // ─────────────────────────────────────────────────────────────────────────────
-// The MCP digest of a profile is what an agent reads to fix the code: the slow patterns (with the
+// The digest of a profile is what an agent reads to fix the code: the slow patterns (with the
 // code, the caller lines and the fix) and the exact lines come first, before the broad findings.
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('ogygia_profile digest', () => {
+describe('profileDigest', () => {
 	it('leads with the patterns and the exact lines, code included', () => {
-		const out = render_profile('http://x', {
+		const out = profileDigest({
 			target: { page: '/hell', runs: [700, 720] },
 			findings: [{ severity: 'warn', message: 'something broad' }],
 			patterns: [
@@ -82,7 +77,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('every section is one render’s worth, like the render time next to it', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [100, 100, 100] },
 			summary: { busy_ms: 150, window_ms: 600, busy_pct: 25 },
 			budget: [{ label: 'your code', category: 'app', ms: 90 }],
@@ -97,7 +92,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it("the plan opens with the report's forecast: code fixes, what keeping answers adds, overlaps named", () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [300] },
 			findings: [],
 			patterns: [
@@ -138,7 +133,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('with a forecast: the plan follows its order, folds covered fixes in, and says the render after each step', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [300] },
 			findings: [],
 			patterns: [
@@ -253,7 +248,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it("names the page's fixes that other profiled pages share, with what each gives back there", () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/deals', runs: [100] },
 			findings: [],
 			shared: [
@@ -276,7 +271,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('opens with one ordered plan: patterns and work for nothing, by ms per render, each with the line to edit', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/p', runs: [300, 300] },
 			findings: [],
 			patterns: [
@@ -373,7 +368,7 @@ describe('ogygia_profile digest', () => {
 			]
 		});
 		const plan = (via: number[]) => {
-			const out = render_profile('', {
+			const out = profileDigest({
 				target: { page: '/x', runs: [100] },
 				findings: [],
 				patterns: [pat(via)],
@@ -387,7 +382,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('says what changed since the last profile of the page, first', () => {
-		const out = render_profile('', {
+		const out = profileDigest({
 			target: { page: '/x', runs: [94] },
 			findings: [],
 			since: {
@@ -417,9 +412,7 @@ describe('ogygia_profile digest', () => {
 	});
 
 	it('an older report with no patterns or ledger renders as before', () => {
-		const out = render_profile('', { target: { page: '/' }, findings: [] } as Parameters<
-			typeof render_profile
-		>[1]);
+		const out = profileDigest({ target: { page: '/' }, findings: [] } as ProfileReport);
 		expect(out).not.toContain('Slow patterns');
 		expect(out).not.toContain('The exact lines');
 	});

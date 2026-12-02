@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { DevtoolsEvent } from '@ogygia/core/contract';
+import { Ogygia } from '../src/index.ts';
+
+const EVENTS: DevtoolsEvent[] = [
+	{
+		domain: 'runtime',
+		name: 'region.hydrate.failed',
+		fp: 'abcdef0123456789',
+		entry: 'src/lib/Counter.svelte',
+		message: 'count is not defined',
+		v: 1,
+		seq: 1,
+		t: 20,
+		realm: 'client'
+	}
+];
+
+/** A page driver whose `evaluate` runs the function here, against a fake page's globals. */
+function page(devtools: boolean, button: { clicked: string[] } | null = null) {
+	vi.stubGlobal('location', { href: 'http://app.test/cart' });
+	vi.stubGlobal('window', {
+		...(devtools ? { __ogygia_devtools: { trace: () => ({ events: EVENTS }) } } : {}),
+		__og_restore_log: [
+			{ kind: 'late', host: 'x-widget' },
+			{ kind: 'restored', host: 'x-other' }
+		],
+		scrollTo: () => {}
+	});
+	vi.stubGlobal('PointerEvent', class {
+		type: string;
+		constructor(type: string) {
+			this.type = type;
+		}
+	});
+	vi.stubGlobal('document', {
+		body: { scrollHeight: 0 },
+		querySelector: (s: string) =>
+			button && s === '#buy'
+				? {
+						dispatchEvent: (e: { type: string }) => button.clicked.push(e.type),
+						click: () => button.clicked.push('click')
+					}
+				: null
+	});
+	return {
+		evaluate: async (fn: (arg: unknown) => unknown, arg?: unknown) => fn(arg),
+		wait: async () => {}
+	};
+}
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe('Ogygia#trace', () => {
+	it("reads the page's events and restores into a story, and keeps the report", async () => {
+		const o = new Ogygia(page(true), { timeout: 50 });
+		const report = await o.trace({ scroll: false });
+		expect(report).toMatchObject({
+			kind: 'trace',
+			events: EVENTS,
+			restores: [{ type: 'late', host: 'x-widget', diff: null }],
+			clicked: null
+		});
+		expect(report.story).toContain('http://app.test/cart');
+		expect(report.story).toContain('HYDRATION FAILED: count is not defined');
+		expect(report.story).toContain('- a host (<x-widget>) already had a shadow root');
+		expect(o.reports.at(-1)).toBe(report);
+	});
+
+	it('clicks the selector the way a person does, and says whether it was found', async () => {
+		const button = { clicked: [] as string[] };
+		const o = new Ogygia(page(true, button), { timeout: 50 });
+		expect((await o.trace({ scroll: false, click: '#buy' })).clicked).toBe(true);
+		expect(button.clicked).toEqual(['pointerover', 'pointerdown', 'click']);
+		expect((await o.trace({ scroll: false, click: '#gone' })).clicked).toBe(false);
+	});
+
+	it('a page without devtools is refused with testing_devtools_absent', async () => {
+		const o = new Ogygia(page(false), { timeout: 20 });
+		await expect(o.trace()).rejects.toMatchObject({ code: 'testing_devtools_absent' });
+	});
+});

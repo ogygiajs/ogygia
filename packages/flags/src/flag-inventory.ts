@@ -77,7 +77,8 @@ export function read_flags_manifest(root: string): { names: string[] } | null {
  * Every `flag()` call site of the app at `root` (its `src/`), found by the collector the build
  * runs: the real import bindings from `@ogygia/flags` (renamed and namespace imports too), literal
  * names only. Compared with the last client build's manifest, it names the flags that were deleted
- * or renamed since. Node only; it reads files and runs none of the app's code.
+ * or renamed since. Node only; it reads files and runs none of the app's code. A manifest that is
+ * not JSON rejects with the parse error.
  *
  * ```ts
  * import { flagInventory } from '@ogygia/flags/inventory';

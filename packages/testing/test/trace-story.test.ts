@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { DevtoolsEvent } from '@ogygia/core/contract';
-import { render_story } from '../src/mcp.ts';
+import { render_story, restore_section } from '../src/story.ts';
 
 const FP = 'abcdef0123456789';
 
@@ -31,19 +31,19 @@ const failed_run: DevtoolsEvent[] = [
 	}
 ];
 
-it('ogygia_debug: a failed hydration shows its reason in the region block and the warnings', () => {
+it('trace story: a failed hydration shows its reason in the region block and the warnings', () => {
 	const story = render_story('http://localhost/', failed_run);
 	expect(story).toContain('HYDRATION FAILED: count is not defined');
 	expect(story).toContain(`#${FP.slice(0, 8)}: hydration failed — count is not defined.`);
 });
 
-it('ogygia_debug: a region seen only by its failure is named by that event’s entry', () => {
+it('trace story: a region seen only by its failure is named by that event’s entry', () => {
 	const story = render_story('http://localhost/', [failed_run[1]]);
 	expect(story).toContain('Counter.svelte');
 	expect(story).toContain('HYDRATION FAILED: count is not defined');
 });
 
-it('ogygia_debug: the story header lists the features the runtime booted (#1813)', () => {
+it('trace story: the story header lists the features the runtime booted (#1813)', () => {
 	const boot: DevtoolsEvent = {
 		domain: 'runtime',
 		name: 'runtime.boot',
@@ -71,7 +71,7 @@ const applied = (endpoint: string, seq: number, revalidate = false): DevtoolsEve
 	realm: 'client'
 });
 
-it('ogygia_debug: each applied hole has its own block, keyed by its endpoint (#1820)', () => {
+it('trace story: each applied hole has its own block, keyed by its endpoint (#1820)', () => {
 	const story = render_story('http://localhost/', [
 		...failed_run,
 		applied('/__ogygia__/r?id=a', 3),
@@ -82,4 +82,18 @@ it('ogygia_debug: each applied hole has its own block, keyed by its endpoint (#1
 	expect(story.split('deferred HTML applied (120 B').length - 1).toBe(2);
 	expect(story).toContain('Greeting.svelte');
 	expect(story).toContain('re-applied 1 time(s)');
+});
+
+it('trace story: a late restore names the host by its tag, and a broken mark quotes its diff', () => {
+	const section = restore_section([
+		{ type: 'late', host: 'x-widget', diff: null },
+		{ type: 'mismatch', host: 'x-card', diff: '<x-card og-h="1"> → <x-card>' }
+	]);
+	expect(section).toContain('## ⚠️ Server transform (2)');
+	expect(section).toContain('- a host (<x-widget>) already had a shadow root');
+	expect(section).toContain('- the transform broke hydration markup: <x-card og-h="1"> → <x-card>.');
+});
+
+it('trace story: a page whose restorer logged nothing adds no section', () => {
+	expect(restore_section([])).toBe('');
 });

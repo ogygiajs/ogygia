@@ -1,0 +1,158 @@
+import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { mintKeys, probePeer, widgetStubs } from '../src/tools.ts';
+
+describe('mintKeys', () => {
+	it('mints an Ed25519 pair whose public key verifies what the signing key signs', () => {
+		const keys = mintKeys('shell');
+		const priv = createPrivateKey({
+			key: Buffer.from(keys.signingKey, 'base64'),
+			format: 'der',
+			type: 'pkcs8'
+		});
+		const pub = createPublicKey({
+			key: Buffer.from(keys.publicKey, 'base64'),
+			format: 'der',
+			type: 'spki'
+		});
+		expect(priv.asymmetricKeyType).toBe('ed25519');
+		const data = Buffer.from('a fragment request');
+		expect(verify(null, data, pub, sign(null, data, priv))).toBe(true);
+	});
+
+	it('names the env lines from the name, upper-cased, and OGYGIA without one', () => {
+		const keys = mintKeys('my-shell.app');
+		expect(keys.name).toBe('MY_SHELL_APP');
+		expect(keys.env).toBe(
+			`export MY_SHELL_APP_SIGNING_KEY=${keys.signingKey}\nexport MY_SHELL_APP_PUBLIC_KEY=${keys.publicKey}\n`
+		);
+		expect(mintKeys().name).toBe('OGYGIA');
+		expect(mintKeys('--').name).toBe('OGYGIA');
+	});
+
+	it('each call mints a new pair', () => {
+		expect(mintKeys('a').signingKey).not.toBe(mintKeys('a').signingKey);
+	});
+});
+
+let server: Server | null = null;
+afterEach(async () => {
+	const s = server;
+	server = null;
+	if (s) await new Promise((r) => s.close(r));
+});
+
+async function peer_at(
+	handler: (req: IncomingMessage, res: ServerResponse, url: URL) => void
+): Promise<string> {
+	server = createServer((req, res) => handler(req, res, new URL(req.url ?? '/', 'http://x')));
+	await new Promise<void>((r) => server!.listen(0, '127.0.0.1', r));
+	return `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+}
+
+function answering(page: number, catalog: { status: number; body: string }) {
+	return (_req: IncomingMessage, res: ServerResponse, url: URL) => {
+		if (url.pathname.endsWith('/__catalog')) {
+			res.writeHead(catalog.status, { 'content-type': 'application/json' });
+			res.end(catalog.body);
+		} else {
+			res.writeHead(page);
+			res.end();
+		}
+	};
+}
+
+describe('probePeer', () => {
+	it('a signed peer with a catalog: its page endpoint asks for a signature, and its widgets are listed', async () => {
+		const asked: string[] = [];
+		const origin = await peer_at((req, res, url) => {
+			asked.push(`${req.method} ${url.pathname}${url.search}`);
+			answering(401, {
+				status: 200,
+				body: JSON.stringify({ names: ['card'], widgets: { card: { props: ['title'] } } })
+			})(req, res, url);
+		});
+		const probe = await probePeer(`${origin}/some/page?x=1`);
+		expect(probe).toEqual({
+			origin,
+			pages: 'signed',
+			catalog: { names: ['card'], widgets: { card: { props: ['title'] } } }
+		});
+		expect(asked.sort()).toEqual([
+			'GET /og/fragment/__catalog',
+			'GET /og/fragment/page?path=%2F'
+		]);
+	});
+
+	it('an open, an absent and an odd page endpoint each read as such', async () => {
+		const none = { status: 404, body: '' };
+		expect((await probePeer(await peer_at(answering(200, none)))).pages).toBe('open');
+		await new Promise((r) => server!.close(r));
+		expect((await probePeer(await peer_at(answering(404, none)))).pages).toBe('absent');
+		await new Promise((r) => server!.close(r));
+		expect((await probePeer(await peer_at(answering(418, none)))).pages).toBe(418);
+	});
+
+	it('a catalog that is not JSON, or not a list of names, is no catalog', async () => {
+		const origin = await peer_at(answering(401, { status: 200, body: '<html>hi</html>' }));
+		expect((await probePeer(origin)).catalog).toBeNull();
+		await new Promise((r) => server!.close(r));
+		const odd = await peer_at(answering(401, { status: 200, body: '{"names":[1]}' }));
+		expect((await probePeer(odd)).catalog).toBeNull();
+	});
+
+	it('a peer that does not answer in time is unreachable, and its requests are let go', async () => {
+		let closed = 0;
+		const origin = await peer_at((req) => {
+			req.on('close', () => closed++);
+		});
+		const probe = await probePeer(origin, { timeout: 50 });
+		expect(probe).toEqual({ origin, pages: 'unreachable', catalog: null });
+		await expect.poll(() => closed).toBe(2);
+	});
+
+	it('an origin nothing listens on is unreachable', async () => {
+		const origin = await peer_at(() => {});
+		await new Promise((r) => server!.close(r));
+		server = null;
+		expect((await probePeer(origin)).pages).toBe('unreachable');
+	});
+
+	it("the caller's abort rejects with the caller's reason", async () => {
+		const origin = await peer_at(() => {});
+		const ac = new AbortController();
+		const probe = probePeer(origin, { signal: ac.signal });
+		setTimeout(() => ac.abort(new Error('stopped')), 20);
+		await expect(probe).rejects.toThrow('stopped');
+	});
+});
+
+describe('widgetStubs', () => {
+	it('writes the name union, the list and each widget props shape', () => {
+		expect(
+			widgetStubs(
+				{ names: ['card', 'promo'], widgets: { card: { props: ['title', 'href'] } } },
+				'https://cms.example.com'
+			)
+		).toBe(
+			[
+				'// generated by `npx ogygia fragments https://cms.example.com` — do not edit',
+				'export type WidgetName = "card" | "promo";',
+				'export const WIDGET_NAMES = ["card","promo"] as const;',
+				'export interface WidgetProps {',
+				'\t"card": { "title"?: string; "href"?: string };',
+				'\t"promo": Record<string, string>;',
+				'}',
+				''
+			].join('\n')
+		);
+	});
+
+	it('an empty catalog has the never union', () => {
+		expect(widgetStubs({ names: [], widgets: {} }, 'https://x.example.com')).toContain(
+			'export type WidgetName = never;'
+		);
+	});
+});
