@@ -8,7 +8,6 @@
  */
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { Handle, RequestEvent } from '@sveltejs/kit';
-import { routes } from '../src/index.ts';
 
 /** Kit's `sequence()` without its request store: each handle's `resolve` is the next handle. */
 function sequence(...handles: Handle[]): Handle {
@@ -25,6 +24,7 @@ const g = globalThis as Record<string, unknown>;
 g.__OGYGIA_DEVTOOLS__ = true;
 g.__OGYGIA_DEVTOOLS_LAZY__ = true;
 const { handle: ogygia } = await import('@ogygia/core/hooks');
+const { routes } = await import('../src/index.ts');
 afterAll(() => {
 	delete g.__OGYGIA_DEVTOOLS__;
 	delete g.__OGYGIA_DEVTOOLS_LAZY__;

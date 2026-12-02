@@ -35,6 +35,8 @@ export {
 	request_scope
 } from './plugin/request-scope.ts';
 export { islands_endpoint, is_islands_endpoint } from './server/endpoint.ts';
+/** The cookies a request sets, for an answer a plugin builds outside Kit's `resolve`. */
+export { CookieCarry } from './server/cookie-carry.ts';
 /** Says on the server that a part of a streamed page failed after the page went out. */
 export { late_failed } from './server/late-wire.ts';
 /** The per-address budget the region endpoint charges; the profiler's login spends one too. */

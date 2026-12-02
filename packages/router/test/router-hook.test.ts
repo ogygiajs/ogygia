@@ -62,6 +62,7 @@ describe('served from the hook', () => {
 			}
 		},
 		'/drop': { GET: (c) => (c.cookies?.delete('s', { path: '/' }), c.json({ ok: true })) },
+		'/quiet': { GET: (c) => c.json({ ok: true }) },
 		'/away': {
 			GET: (c) => {
 				c.cookies?.set('s', '1', { path: '/' });
@@ -118,8 +119,19 @@ describe('served from the hook', () => {
 	it('a second answer for the same request carries no cookie again', async () => {
 		const { event } = kit_event('http://x/set');
 		await app.handle({ event, resolve: fell_through });
-		const again = await app.handle({ event, resolve: fell_through });
+		const again = await app.handle({
+			event: { ...event, url: new URL('http://x/quiet'), request: new Request('http://x/quiet') },
+			resolve: fell_through
+		});
 		expect(again.headers.getSetCookie()).toEqual([]);
+	});
+
+	it('a cookie a second answer for the same request sets is refused, with a code', async () => {
+		const { event } = kit_event('http://x/set');
+		await app.handle({ event, resolve: fell_through });
+		await expect(app.handle({ event, resolve: fell_through })).rejects.toThrow(
+			/cookie_after_answer/
+		);
 	});
 
 	it('a request the table does not answer goes to resolve as it came', async () => {

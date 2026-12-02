@@ -76,6 +76,7 @@ import {
 } from './plugin/server.ts';
 import type { HtmlPass } from './plugin/index.ts';
 import { end_request_scope, own_response, request_scope } from './plugin/request-scope.ts';
+import { CookieCarry } from './server/cookie-carry.ts';
 import { SnippetRender } from './snippet-render.ts';
 import {
 	configure_islands_endpoint,
@@ -409,6 +410,7 @@ function csr_page_of(
 function owned(inner: Handle): Handle {
 	return async (input) => {
 		const owner = request_scope(input.event.request);
+		CookieCarry.start(input.event);
 		let response: Response;
 		try {
 			response = await inner(input);

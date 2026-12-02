@@ -10,13 +10,12 @@ import {
 	lateSlot as slot_html
 } from '@ogygia/core/plugin';
 import { componentCssHead as router_css_head } from '@ogygia/core/plugin/css';
-import { request_scope } from '@ogygia/core/internal/server';
+import { CookieCarry, request_scope } from '@ogygia/core/internal/server';
 import { html, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import LayoutChain from './LayoutChain.svelte';
 import RawHtml from './RawHtml.svelte';
 import { compile_all, match_path, fill, type CompiledPattern } from './match.ts';
 import { make_ctx, type Ctx, type Visitor } from './ctx.ts';
-import { CookieCarry } from './carry.ts';
 import {
 	compile_endpoint,
 	is_page,
@@ -489,11 +488,10 @@ export function routes<const T extends KeyedTable<T>>(
 			passed === GUARD
 				? []
 				: [root_load, ...pnode.layouts.slice(0, boundary + 1).map((l) => l.load)];
+		const outcomes = above.map((l) => (l ? outcome(l(ctx)) : NO_LOAD));
 		const data: Record<string, unknown> = {};
-		for (let at = 0; at < above.length; at++) {
-			const l = above[at];
-			if (!l) continue;
-			const o = await outcome(l(ctx));
+		for (let at = 0; at < outcomes.length; at++) {
+			const o = await outcomes[at];
 			if (!o.ok) return handle_thrown(new Stopped(at, o.error), def, ctx);
 			if (o.value && typeof o.value === 'object' && !(o.value instanceof Response))
 				Object.assign(data, o.value);
