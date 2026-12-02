@@ -41,6 +41,12 @@ describe('postrender() — the vite value', () => {
 		expect(options({ default: false })?.default).toBe(false);
 	});
 
+	it('a ttl that is not a number fails the config, never a page that misses forever', () => {
+		expect(() => postrenderPlugin({ ttl: Number.NaN })).toThrow(
+			expect.objectContaining({ code: 'postrender_ttl_invalid' })
+		);
+	});
+
 	it('its build hook claims the `postrender` key inside Kit’s `config`', () => {
 		const keys: string[] = [];
 		definition(postrenderPlugin()).build!({

@@ -134,3 +134,27 @@ describe('a stored page is served only to the build that stored it', () => {
 		expect(await v2('/legacy/')).toBeNull();
 	});
 });
+
+describe('the build marker on a store that bills each write (Workers KV)', () => {
+	it('a boot of the build the store already holds writes no marker', async () => {
+		const store = new MemoryStore();
+		const v1 = boot('v1', store);
+		await v1('/a/');
+		const put = vi.spyOn(store, 'put');
+		const again = boot('v1', store);
+		await again('/a/');
+		expect(put.mock.calls.filter(([key]) => key === '\0og:build')).toHaveLength(0);
+	});
+
+	it('a check that failed is not tried again on every request', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		const get = vi.spyOn(store, 'get').mockImplementation(async (key) => {
+			if (key === '\0og:build') throw new Error('KV down');
+			return null;
+		});
+		const v1 = boot('v1', store);
+		for (let i = 0; i < 5; i++) await v1(`/p${i}/`);
+		expect(get.mock.calls.filter(([key]) => key === '\0og:build')).toHaveLength(1);
+	});
+});

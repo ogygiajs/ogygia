@@ -79,3 +79,16 @@ describe('a store that is down', () => {
 		expect(said()).toHaveLength(1);
 	});
 });
+
+describe('a store whose reads work but whose writes fail', () => {
+	it('is said once, not on every write', async () => {
+		const runtime = install({
+			store: { ...store, get: async () => null }
+		});
+		for (let i = 0; i < 3; i++) {
+			await store_get(runtime, '/a/');
+			await store_put(runtime, '/a/', entry, { ttl: 60, tags: [] });
+		}
+		expect(said()).toHaveLength(1);
+	});
+});

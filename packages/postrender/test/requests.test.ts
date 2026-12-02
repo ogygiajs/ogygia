@@ -1,0 +1,146 @@
+/**
+ * Which requests may read, store or clear a stored page. Only a real write clears one: a successful
+ * form action on the page (a failed one leaves it). A remote function call carries its page's URL,
+ * but it is not a write to that page, whatever Kit answers it with. A request that joins a render
+ * that proved the page per-visitor is per-visitor too, and a store write that fails is never
+ * reported as stored.
+ */
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { startPlugin } from '@ogygia/core/plugin/testing';
+import server, { type PostrenderServerOptions } from '../src/server.ts';
+import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
+import { MemoryStore } from '../src/memory-store.ts';
+import type { PostrenderEntry } from '../src/types.ts';
+
+vi.mock('$app/env', () => ({ building: false, dev: false, version: 'test' }));
+
+const options: PostrenderServerOptions = { ttl: 60, default: true };
+const { ctx } = startPlugin(server, { name: '@ogygia/postrender', options });
+const jar = { get: () => undefined, getAll: () => [], set: () => {}, delete: () => {} };
+const html = (body = '<p>the page</p>') =>
+	new Response(`<html><head></head><body>${body}</body></html>`, {
+		headers: { 'content-type': 'text/html' }
+	});
+const stored_page = (): PostrenderEntry => ({
+	kind: 'page',
+	html: '<p>stored</p>',
+	headers: { 'content-type': 'text/html' },
+	created: Date.now(),
+	build: 'test',
+	host: 'x.test'
+});
+
+afterEach(() => {
+	reset_for_tests();
+	vi.restoreAllMocks();
+});
+
+/** One request through the plugin: its `page` answer, then its response stage's. */
+async function through(
+	runtime: ReturnType<typeof install>,
+	request: Request,
+	extra: Record<string, unknown>,
+	answer: () => Response
+): Promise<{ page: Response | undefined; out: Response }> {
+	const c = ctx(request, { cookies: jar as never, ...extra } as never);
+	mark_handled(c.event, runtime);
+	const page = (await server.page?.(c)) ?? undefined;
+	let out = page ?? answer();
+	if (!page) out = (await server.response?.(c, out)) ?? out;
+	await server.done?.(c);
+	return { page, out };
+}
+
+describe('what clears a stored page', () => {
+	it('a remote command call that Kit answers 200 never clears the page it was called from', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/p/', stored_page(), { ttl: 60 });
+		await through(
+			runtime,
+			new Request('http://x.test/p/', { method: 'POST' }),
+			{ isRemoteRequest: true },
+			() => Response.json({ type: 'error', status: 500 })
+		);
+		expect(await store.get('/p/')).not.toBeNull();
+	});
+
+	it('a form action that failed leaves the page; one that succeeded clears it', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/form/', stored_page(), { ttl: 60 });
+		const post = () =>
+			new Request('http://x.test/form/', {
+				method: 'POST',
+				headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }
+			});
+		await through(runtime, post(), {}, () =>
+			Response.json({ type: 'failure', status: 400, data: '{}' })
+		);
+		expect(await store.get('/form/')).not.toBeNull();
+		await through(runtime, post(), {}, () =>
+			Response.json({ type: 'success', status: 200, data: '{}' })
+		);
+		expect(await store.get('/form/')).toBeNull();
+	});
+
+	it('a HEAD or OPTIONS request never clears the page', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/h/', stored_page(), { ttl: 60 });
+		for (const method of ['HEAD', 'OPTIONS'])
+			await through(runtime, new Request('http://x.test/h/', { method }), {}, () => html());
+		expect(await store.get('/h/')).not.toBeNull();
+	});
+});
+
+describe('what a stored page answers', () => {
+	it('never Kit’s data request for the page', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/d/', stored_page(), { ttl: 60 });
+		const { page } = await through(
+			runtime,
+			new Request('http://x.test/d/'),
+			{ isDataRequest: true },
+			() => Response.json({ type: 'data', nodes: [] })
+		);
+		expect(page).toBeUndefined();
+	});
+});
+
+describe('a render that proved the page per-visitor', () => {
+	it('the requests that joined it are stamped private, no-store too', async () => {
+		const runtime = install({ store: new MemoryStore() });
+		const first = ctx(new Request('http://x.test/v/'), { cookies: jar as never } as never);
+		mark_handled(first.event, runtime);
+		expect(await server.page?.(first)).toBeUndefined();
+		const joiner = ctx(new Request('http://x.test/v/'), { cookies: jar as never } as never);
+		mark_handled(joiner.event, runtime);
+		const joined = server.page?.(joiner);
+		const refused = new Response('<html><head></head><body>x</body></html>', {
+			headers: { 'content-type': 'text/html', 'set-cookie': 'a=1' }
+		});
+		await server.response?.(first, refused);
+		await server.done?.(first);
+		expect(await joined).toBeUndefined();
+		const own = html();
+		const out = (await server.response?.(joiner, own)) ?? own;
+		await server.done?.(joiner);
+		expect(out.headers.get('cache-control')).toBe('private, no-store');
+	});
+});
+
+describe('a store write that fails', () => {
+	it('is not reported as stored', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const store = new MemoryStore();
+		store.put = async () => {
+			throw new Error('write refused');
+		};
+		const runtime = install({ store });
+		const { out } = await through(runtime, new Request('http://x.test/w/'), {}, () => html());
+		expect(out.headers.get('x-ogygia-postrender')).not.toBe('stored');
+		expect(out.headers.get('cache-control')).toBe('private, no-store');
+	});
+});

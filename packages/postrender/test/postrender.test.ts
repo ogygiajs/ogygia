@@ -161,11 +161,10 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 			return alive(key) ? (data.get(key) ?? null) : null;
 		},
 		async set(key, value, ...args) {
+			if (args.some((a) => typeof a === 'object' && a !== null))
+				throw new Error('ERR syntax error');
 			data.set(key, value);
-			// honor BOTH client families' EX spellings, like the real servers do
-			const positional = args[0] === 'EX' ? Number(args[1]) : null;
-			const bag = (args[0] as { EX?: number } | undefined)?.EX;
-			const ttl = positional ?? bag ?? null;
+			const ttl = args[0] === 'EX' ? Number(args[1]) : null;
 			if (ttl !== null) expiry.set(key, Date.now() + ttl * 1000);
 			else expiry.delete(key);
 		},
@@ -204,12 +203,74 @@ function fake_valkey(): ValkeyLike & { data: Map<string, string>; expiry: Map<st
 				else source.push(regex_escape(c));
 			}
 			const re = new RegExp(`^${source.join('')}$`);
-			return ['0', [...data.keys()].filter((k) => re.test(k))] as unknown;
+			return ['0', [...data.keys(), ...sets.keys()].filter((k) => re.test(k))] as unknown;
 		}
 	};
 }
 
-store_contract('valkey (fake client)', () => new ValkeyStore(fake_valkey()));
+/**
+ * node-redis v4 (`@redis/client` 1.x) over the same server: each command takes ONE options object,
+ * and a positional extra is dropped without a word. `set(k, v, 'EX', ttl)` stores with no expiry,
+ * `scan(c, 'MATCH', p)` walks every key, `del(a, b)` deletes `a` alone. Its set commands are
+ * camelCase only.
+ */
+function fake_node_redis(server = fake_valkey()) {
+	const bag = (o: unknown): Record<string, unknown> =>
+		typeof o === 'object' && o !== null ? (o as Record<string, unknown>) : {};
+	return {
+		data: server.data,
+		expiry: server.expiry,
+		get: (key: string) => server.get(key),
+		async set(key: string, value: string, options?: unknown) {
+			const ex = bag(options).EX;
+			return ex === undefined ? server.set(key, value) : server.set(key, value, 'EX', ex);
+		},
+		async del(keys: string | string[]) {
+			return server.del(...(Array.isArray(keys) ? keys : [keys]));
+		},
+		async scan(cursor: string | number, options?: unknown) {
+			const match = bag(options).MATCH;
+			const [next, keys] = (await server.scan(cursor, 'MATCH', match ?? '*')) as [string, string[]];
+			return { cursor: Number(next), keys };
+		},
+		async sAdd(key: string, members: string | string[]) {
+			return server.sadd!(key, ...(Array.isArray(members) ? members : [members]));
+		},
+		sMembers: (key: string) => server.smembers!(key),
+		expire: (key: string, seconds: number) => server.expire!(key, seconds),
+		ttl: (key: string) => server.ttl!(key)
+	};
+}
+
+store_contract('valkey (ioredis fake)', () => new ValkeyStore(fake_valkey()));
+store_contract('valkey (node-redis v4 fake)', () => new ValkeyStore(fake_node_redis()));
+
+describe('valkey over node-redis v4', () => {
+	it('stores with the TTL as the key’s expiry', async () => {
+		const client = fake_node_redis();
+		await new ValkeyStore(client).put('/x/', page_entry(), { ttl: 60 });
+		expect(client.expiry.has('og:a:/x/')).toBe(true);
+	});
+
+	it('a prefix eviction never deletes a key that is not ogygia’s', async () => {
+		const client = fake_node_redis();
+		await client.set('sess:alice', 'signed in');
+		const store = new ValkeyStore(client);
+		await store.put('/fr/a/', page_entry(), { ttl: 60 });
+		await store.evictWhere({ prefix: '/fr/' });
+		expect(await store.get('/fr/a/')).toBeNull();
+		expect(await client.get('sess:alice')).toBe('signed in');
+	});
+
+	it('evicting a tag drops every page that carries it, not the first alone', async () => {
+		const store = new ValkeyStore(fake_node_redis());
+		await store.put('/a/', page_entry(), { ttl: 60, tags: ['t'] });
+		await store.put('/b/', page_entry(), { ttl: 60, tags: ['t'] });
+		expect((await store.evictByTag!('t')).sort()).toEqual(['/a/', '/b/']);
+		expect(await store.get('/a/')).toBeNull();
+		expect(await store.get('/b/')).toBeNull();
+	});
+});
 
 describe('valkey tag index lifetime', () => {
 	it('a short-lived entry never shortens the tag set of a long-lived one', async () => {
@@ -243,29 +304,6 @@ describe('valkey client families and glob paths', () => {
 		expect(await store.get('/ab/x/')).not.toBeNull();
 	});
 
-	it('speaks node-redis v4: SET with an options bag after the positional form throws, and an object SCAN reply', async () => {
-		const base = fake_valkey();
-		const sets: unknown[][] = [];
-		const client: ValkeyLike = {
-			...base,
-			async set(key, value, ...args) {
-				sets.push(args);
-				if (args[0] === 'EX') throw new Error('ERR syntax error');
-				return base.set(key, value, ...args);
-			},
-			async scan(cursor, ...args) {
-				const [next, keys] = (await base.scan(cursor, ...args)) as [string, string[]];
-				return { cursor: Number(next), keys } as unknown;
-			}
-		};
-		const store = new ValkeyStore(client);
-		await store.put('/fr/a/', page_entry(), { ttl: 60 });
-		expect(sets).toEqual([['EX', 60], [{ EX: 60 }]]);
-		expect(base.expiry.has('og:a:/fr/a/')).toBe(true);
-		await store.evictWhere({ prefix: '/fr/' });
-		expect(await store.get('/fr/a/')).toBeNull();
-	});
-
 	it('speaks ioredis: SET … EX positionally, never the options bag', async () => {
 		const base = fake_valkey();
 		const sets: unknown[][] = [];
@@ -291,17 +329,28 @@ describe.skipIf(!REDIS_URL)('store contract: valkey (REAL server via REDIS_URL)'
 			createClient: (options: { url?: string }) => {
 				connect(): Promise<unknown>;
 				quit(): Promise<unknown>;
+				set(key: string, value: string): Promise<unknown>;
+				get(key: string): Promise<string | null>;
+				del(keys: string[]): Promise<unknown>;
+				ttl(key: string): Promise<number>;
 			};
 		};
 		const client = createClient({ url: REDIS_URL });
 		await client.connect();
 		try {
+			await client.set('contract-foreign', 'kept');
 			const store = new ValkeyStore(client as unknown as ValkeyLike);
-			await store.put('/contract/x/', page_entry(), { ttl: 30 });
+			await store.put('/contract/x/', page_entry(), { ttl: 30, tags: ['contract-t'] });
+			await store.put('/contract/y/', page_entry(), { ttl: 30, tags: ['contract-t'] });
 			expect((await store.get('/contract/x/'))?.kind).toBe('page');
-			await store.evictWhere({ prefix: '/contract/' });
+			expect(await client.ttl('og:a:/contract/x/')).toBeGreaterThan(0);
+			await store.evictWhere({ prefix: '/contract/x' });
 			expect(await store.get('/contract/x/')).toBeNull();
+			expect(await client.get('contract-foreign')).toBe('kept');
+			expect(await store.evictByTag!('contract-t')).toContain('/contract/y/');
+			expect(await store.get('/contract/y/')).toBeNull();
 		} finally {
+			await client.del(['contract-foreign']);
 			await client.quit();
 		}
 	});
