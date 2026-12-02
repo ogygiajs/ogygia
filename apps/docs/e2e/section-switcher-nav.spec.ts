@@ -38,6 +38,7 @@ test.beforeAll(async () => {
 			'127.0.0.1'
 		],
 		cwd: root,
+		app: `${root}/apps/docs`,
 		url: `${base}/docs/start/overview`,
 		timeout_ms: 180_000
 	});

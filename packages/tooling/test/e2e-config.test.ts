@@ -70,4 +70,5 @@ describe('suite', () => {
 		expect(c.globalSetup).toBe(BUILD);
 		expect(c.metadata).toEqual({ build: '/apps/x' });
 		expect(c.webServer).toBeUndefined();
-	});});
+	});
+});

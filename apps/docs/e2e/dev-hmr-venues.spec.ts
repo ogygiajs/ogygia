@@ -113,6 +113,7 @@ test.describe('dev HMR venues under csr=false (docs app): page/layout shell full
 				'127.0.0.1'
 			],
 			cwd: root,
+			app: docs,
 			url: `${base}/`,
 			timeout_ms: 120_000
 		});

@@ -19,9 +19,6 @@ export interface SuiteOptions {
 	ready?: string;
 	/** Build this app before the suite and serve nothing (the specs boot their own servers). */
 	build?: string;
-	/** An app the specs serve in dev themselves (`spawn_server`), built by no one: Kit's sync
-	 *  writes the `.svelte-kit` its tsconfig extends before the suite, and nothing is served. */
-	dev?: string;
 	/** Extra env for the served app. */
 	env?: Record<string, string>;
 }
@@ -61,8 +58,6 @@ export function e2e_browsers(): Array<'chromium' | 'firefox' | 'webkit'> {
  *   named where the runner and every worker load the config), where each test reads what the
  *   server said while it ran.
  * - `build`: the app is built in a `globalSetup`, and nothing is served.
- * - `dev`: the app is only synced in a `globalSetup` (the specs boot its dev server), and nothing
- *   is served.
  */
 export function suite(opts: SuiteOptions): PlaywrightTestConfig {
 	const served_port = port(opts.port);
@@ -101,7 +96,7 @@ export function suite(opts: SuiteOptions): PlaywrightTestConfig {
 				]
 			: [['list']],
 		use: { baseURL: base, trace: 'retain-on-failure' },
-		...setup(opts),
+		...(opts.build ? { globalSetup: BUILD, metadata: { build: opts.build } } : {}),
 		...(opts.serve
 			? {
 					webServer: {
@@ -121,13 +116,6 @@ export function suite(opts: SuiteOptions): PlaywrightTestConfig {
 				}
 			: {})
 	});
-}
-
-/** The `globalSetup` that readies the suite's app: a build (`build`), or Kit's sync alone (`dev`). */
-function setup(opts: SuiteOptions): Pick<PlaywrightTestConfig, 'globalSetup' | 'metadata'> {
-	if (opts.build) return { globalSetup: BUILD, metadata: { build: opts.build } };
-	if (opts.dev) return { globalSetup: BUILD, metadata: { dev: opts.dev } };
-	return {};
 }
 
 function shard_from(value: string | undefined): { current: number; total: number } | null {

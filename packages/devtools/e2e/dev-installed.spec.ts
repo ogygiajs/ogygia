@@ -144,6 +144,7 @@ test.describe('dev: an installed (not linked) ogygia runs as one copy in the bro
 				'127.0.0.1'
 			],
 			cwd: app,
+			app,
 			url: `${base}/`,
 			timeout_ms: 120_000
 		});

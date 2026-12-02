@@ -33,6 +33,7 @@ async function fresh_instance(env: Record<string, string> = {}) {
 		cmd: 'node',
 		args: ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'],
 		cwd: app,
+		app: null,
 		env: {
 			ORIGIN,
 			OGYGIA_PROFILER_SECRET: KEY,

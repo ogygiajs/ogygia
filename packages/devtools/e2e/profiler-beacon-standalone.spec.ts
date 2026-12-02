@@ -25,6 +25,7 @@ test.beforeAll(async () => {
 		cmd: 'node',
 		args: ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'],
 		cwd: app,
+		app: null,
 		env: { ORIGIN, OGYGIA_PROFILER_SECRET: KEY, OGYGIA_PROFILES_DB: join(dir, 'profiles.db') },
 		url: `${ORIGIN}/robots.txt`
 	});

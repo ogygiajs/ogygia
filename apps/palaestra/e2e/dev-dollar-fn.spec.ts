@@ -33,6 +33,7 @@ test.describe('dev: an og.$ fn crosses context into an island', () => {
 				'127.0.0.1'
 			],
 			cwd: repo,
+			app: palaestra,
 			url: `${base}/dollar-fn`,
 			timeout_ms: 120_000
 		});

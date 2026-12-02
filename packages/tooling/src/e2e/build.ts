@@ -41,7 +41,9 @@ export function assert_e2e_output(dir: string): void {
 }
 
 /** Kit's `sync` for the app in `dir`, into its own `.svelte-kit`: the tsconfig the app's tsconfig
- *  extends, which an e2e build (its files in {@link E2E_OUT_DIR}) never writes. */
+ *  extends, which an e2e build or dev server (its files in {@link E2E_OUT_DIR}) never writes. Run
+ *  before every start of an app under {@link E2E_BUILD_ENV}: {@link build_app}, the suite's served
+ *  command (./tee.ts) and `spawn_server`'s `app`. */
 export function sync_app(dir: string): void {
 	const env = { ...process.env };
 	delete env.OGYGIA_E2E_OUT_DIR;
@@ -55,11 +57,11 @@ export function sync_app(dir: string): void {
 
 /** Build the app in `dir`; throws (with the build's output already printed) when it fails. */
 export function build_app(dir: string): void {
+	sync_app(dir);
 	if (process.env.E2E_NO_BUILD) {
 		console.log(`▸ E2E_NO_BUILD=1 — reusing the existing build of ${dir}`);
 		return;
 	}
-	sync_app(dir);
 	console.log(`▸ Building ${dir}`);
 	// (with ogygia's rules on itself: every test ends by reading them, ./index.ts `test`)
 	const res = spawnSync('node', ['node_modules/vite/bin/vite.js', 'build'], {
@@ -71,14 +73,12 @@ export function build_app(dir: string): void {
 	assert_e2e_output(dir);
 }
 
-/** Playwright `globalSetup`: build the app the config names in `metadata.build`, or ready the app
- *  its specs serve in dev (`metadata.dev`): a dev server under {@link E2E_BUILD_ENV} syncs into
- *  {@link E2E_OUT_DIR}, never the `.svelte-kit` the app's tsconfig extends. */
+/** Playwright `globalSetup`: build the app the config names in `metadata.build`. */
 export default function global_build(config: FullConfig): void {
-	const { build, dev } = config.metadata;
-	if (typeof build === 'string') return build_app(build);
-	if (typeof dev === 'string') return sync_app(dev);
-	throw new Error('e2e build: the config names no app (metadata.build or metadata.dev)');
+	const dir = config.metadata.build;
+	if (typeof dir !== 'string')
+		throw new Error('e2e build: the config names no app (metadata.build)');
+	build_app(dir);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

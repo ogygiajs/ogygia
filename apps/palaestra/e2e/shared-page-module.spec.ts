@@ -58,6 +58,7 @@ test.describe('dev: the Kit page loads first, then the island page', () => {
 				'127.0.0.1'
 			],
 			cwd: repo,
+			app: palaestra,
 			url: `${dev_base}/kit`,
 			timeout_ms: 120_000
 		});
