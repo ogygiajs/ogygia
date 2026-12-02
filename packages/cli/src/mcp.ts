@@ -655,15 +655,16 @@ async function tool_flags(args: Args): Promise<ToolResult> {
 		manifest_note = `\n\n> No build manifest yet — node_modules/.ogygia/flags-manifest.json appears after a client build.`;
 	else if (inv.stale.length)
 		manifest_note = `\n\n> ⚠️ In the last build's manifest but NOT in source now (deleted or renamed since): ${inv.stale.join(', ')}. Rebuild to refresh.`;
-	if (inv.truncated)
-		manifest_note += `\n\n> ⚠️ More than ${inv.files} source files: only the first ${inv.files} were read, so this list may be incomplete.`;
+	const cut_note = inv.truncated
+		? `\n\n> ⚠️ More than ${inv.files} source files: only the first ${inv.files} were read, so this list may be incomplete.`
+		: '';
 
 	return text(dedent`
 		# ogygia flags — ${dir}
 
 		${inv.names.length} flag(s) · ${inv.sites.length} call site(s) across ${inv.files} scanned file(s)
 
-		${site_lines}${manifest_note}
+		${site_lines}${manifest_note}${cut_note}
 
 		> Override in dev: \`?og-exp=<name>:<variant>\` (repeat or comma-separate). Prod honors overrides only behind \`decide({ overrides })\`.
 	`);

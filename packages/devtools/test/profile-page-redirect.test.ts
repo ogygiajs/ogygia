@@ -14,7 +14,7 @@ async function listen(server: Server): Promise<string> {
 	return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 }
 
-it("a profiler that redirects its record to another origin never sends that origin the key, and the call is refused", async () => {
+it('a profiler that redirects its record to another origin never sends that origin the key, and the call is refused', async () => {
 	const elsewhere: (string | undefined)[] = [];
 	const other = await listen(
 		createServer((req, res) => {

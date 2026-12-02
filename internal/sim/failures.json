@@ -555,19 +555,19 @@
 			"name": "scanRegions: a component the build refuses is an error with its code, and its marks still listed"
 		},
 		{
-			"site": "packages/flags/src/flag-inventory.ts > walk_flag_files > catch:0",
+			"site": "packages/flags/src/inventory-files.ts > walk_flag_files > catch:0",
 			"reason": "a folder that cannot be read adds no files, and the rest of src/ is still read",
 			"test": "packages/flags/test/flag-inventory.test.ts",
 			"name": "a folder that cannot be read and a file that is gone are left out, and the rest is read"
 		},
 		{
-			"site": "packages/flags/src/flag-inventory.ts > read_flags_manifest > catch:0",
+			"site": "packages/flags/src/inventory-files.ts > read_flags_manifest > catch:0",
 			"reason": "before a build there is no manifest: the inventory reads the source alone, manifest null",
 			"test": "packages/flags/test/flag-inventory.test.ts",
 			"name": "lists the flags of src/ by name with their sites, and no manifest before a build"
 		},
 		{
-			"site": "packages/flags/src/flag-inventory.ts > read_flags_manifest > parse:0",
+			"site": "packages/flags/src/inventory-files.ts > read_flags_manifest > parse:0",
 			"reason": "a manifest that is not JSON rejects, never reads as no build",
 			"test": "packages/flags/test/flag-inventory.test.ts",
 			"name": "a manifest that is not JSON rejects instead of reading as no build"
@@ -615,31 +615,31 @@
 			"name": "a profiler that is not mounted is refused before anything is recorded"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:1",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > not_moved > throw:0",
 			"reason": "a profiler that sends the visitor to its login page is locked, before anything is recorded (#869)",
 			"test": "packages/devtools/test/profile-page-locked.test.ts",
 			"name": "says the profiler is locked and asks for its secret when no key is given"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:2",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:1",
 			"reason": "a live holder of the recorder is left alone: the call is busy, nothing is reset (#290)",
 			"test": "packages/devtools/test/profile-page-busy.test.ts",
 			"name": "leaves a live window alone and says the profiler is busy"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:3",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:2",
 			"reason": "a holder that stays after one stale reset is busy: the recorder is reset only once",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a holder that stays after its stale reset is busy, and it is reset only once"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:4",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:3",
 			"reason": "a record refused with 401 or 403 is locked, not a profiler that answered something odd",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a record refused with 401 or 403 is locked, the key named as given"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:5",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:4",
 			"reason": "an answer that is not JSON is devtools_profiler_not_json, quoting the page's words only (#1370)",
 			"test": "packages/devtools/test/profile-page-html-error.test.ts",
 			"name": "quotes an HTML error page by its words only"
@@ -651,79 +651,85 @@
 			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:6",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:5",
 			"reason": "a request the deadline aborted is devtools_profiler_timeout, not the fetch's abort error",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:7",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > not_moved > throw:1",
+			"reason": "a redirect anywhere but the profiler's login page is refused, never followed with the key",
+			"test": "packages/devtools/test/profile-page-redirect.test.ts",
+			"name": "a profiler that redirects its record to another origin never sends that origin the key, and the call is refused"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:6",
 			"reason": "a coded refusal from inside the call passes through the catch unchanged",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a profiler that is not mounted is refused before anything is recorded"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > abort:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > abort:0",
 			"reason": "a signal already aborted rejects with its reason before any request",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a signal already aborted rejects before any request"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > timer:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > timer:0",
 			"reason": "the probe's deadline aborts both requests and the peer reads as unreachable",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a peer that does not answer in time is unreachable, and its requests are let go"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > error-event:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > error-event:0",
 			"reason": "the caller's abort aborts both requests and rejects with the caller's reason",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "the caller's abort rejects with the caller's reason"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > get > fetch:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > fetch:0",
 			"reason": "two unsigned GETs, to the page endpoint and the catalog of the origin named, nothing else",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a signed peer with a catalog: its page endpoint asks for a signature, and its widgets are listed"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > get > catch:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > catch:0",
 			"reason": "an origin nothing listens on (a network TypeError) reads as unreachable, not a rejection",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "an origin nothing listens on is unreachable"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > get > abort:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > abort:0",
 			"reason": "a request the caller aborted rejects with the caller's reason, not unreachable",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "the caller's abort rejects with the caller's reason"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > get > throw:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > throw:0",
 			"reason": "a request that fails for a reason other than the network or an abort rejects with it",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a request that fails for a reason other than the network rejects with it"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > parse:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > parse:0",
 			"reason": "a catalog that is not JSON is no catalog",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a catalog that is not JSON, or not a list of names, is no catalog"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > catch:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > catch:0",
 			"reason": "only a parse error (or the deadline's abort) is no catalog; any other read failure rejects",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > abort:1",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > abort:1",
 			"reason": "the caller's abort while the catalog is read rejects with the caller's reason, not no catalog",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "the caller's abort while the catalog is read rejects with the caller's reason"
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > throw:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > throw:0",
 			"reason": "a catalog read that fails for a reason other than its JSON rejects with that error",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"
@@ -744,19 +750,19 @@
 			"site": "packages/cli/src/cli.ts > federation_tools > catch:0",
 			"reason": "an app without @ogygia/federation is told to install it, with exit 1",
 			"test": "packages/cli/test/keys-command.test.ts",
-			"name": "ogygia keys in an app without @ogygia/federation says to install it"
+			"name": "ogygia keys in an app without @ogygia/federation says to install it on stderr, never stdout"
 		},
 		{
 			"site": "packages/cli/src/cli.ts > federation_tools > import:0",
 			"reason": "the app's own @ogygia/federation/tools is loaded, and a load that throws says why",
 			"test": "packages/cli/test/keys-command.test.ts",
-			"name": "ogygia keys whose federation tools fail to load says why and exits 1"
+			"name": "ogygia keys whose federation tools fail to load says why on stderr and exits 1"
 		},
 		{
 			"site": "packages/cli/src/cli.ts > (module) > .catch:6",
 			"reason": "a keys run that fails prints its error and exits 1",
 			"test": "packages/cli/test/keys-command.test.ts",
-			"name": "ogygia keys whose federation tools fail to load says why and exits 1"
+			"name": "ogygia keys whose federation tools fail to load says why on stderr and exits 1"
 		},
 		{
 			"site": "packages/cli/src/mcp.ts > from_app > run > import:0",
@@ -6399,11 +6405,11 @@
 			"why": "it cancels the reset's body, of which nothing is read: only that the reset was answered matters, and the record that follows asks again. A cancel that fails leaves that body to the request's own end: the call answers the same either way."
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > .catch:0",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > .catch:0",
 			"why": "it cancels the page endpoint's body, of which only the status is read. A cancel that fails leaves that body to the request's own end (the probe's scope aborts it when the probe ends): the probe answers the same either way."
 		},
 		{
-			"site": "packages/federation/src/tools.ts > probePeer > .catch:1",
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > .catch:1",
 			"why": "it cancels the body of a catalog that answered not ok, of which only the status is read (the catalog is null). A cancel that fails leaves that body to the request's own end: the probe answers the same either way."
 		},
 		{

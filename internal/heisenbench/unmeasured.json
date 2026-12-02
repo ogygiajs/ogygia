@@ -2057,16 +2057,16 @@
 			"reason": "ends the chunk source with return() when the response's scope closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#284)"
 		},
 		{
-			"id": "packages/cli/src/mcp.ts > flights:0",
-			"reason": "loads the app's @ogygia/devtools/report (module IO from the app's install); the retry after a failed load is proven in a real node process by packages/cli/test/mcp-report-load.test.ts (#295)"
+			"id": "packages/cli/src/mcp.ts > from_app > flights:0~715c13 > run",
+			"reason": "loads a module from the app's own install (module IO); the retry after a failed load is proven in a real node process by packages/cli/test/mcp-report-load.test.ts (#295)"
 		},
 		{
-			"id": "packages/cli/src/mcp.ts > load_profiler_reading > catch:0",
-			"reason": "a failed load of the report reading: a constant null"
+			"id": "packages/cli/src/mcp.ts > load_from_app",
+			"reason": "one load from the app: the module, a constant null when it is not installed, or the error; proven by packages/cli/test/mcp-report-load.test.ts"
 		},
 		{
-			"id": "packages/cli/src/mcp.ts > render_story > map:0~b41403",
-			"reason": "one property read per event of a region with no connect or schedule event (the entry fallback), linear in that region's few events; an inline arrow over render_story's grouped events, so not replayable alone; proven in packages/cli/test/mcp-debug-story.test.ts"
+			"id": "packages/testing/src/story.ts > render_story > map:0~b41403",
+			"reason": "one property read per event of a region with no connect or schedule event (the entry fallback), linear in that region's few events; an inline arrow over render_story's grouped events, so not replayable alone; proven in packages/testing/test/trace-story.test.ts"
 		},
 		{
 			"id": "packages/content/src/site/search.ts > create_search > search > map:0",
@@ -2789,8 +2789,8 @@
 			"reason": "a require of a driver module (a module object, not cloneable), constant work; proven in packages/devtools/test/profiler-sqlite-open.test.ts"
 		},
 		{
-			"id": "packages/cli/src/mcp.ts > busy_holder",
-			"reason": "reads a 409's JSON body (a live Response, not recorded), constant work; proven in packages/cli/test/mcp-profile-busy.test.ts (#290)"
+			"id": "packages/devtools/src/profiler/profile-page.ts > busy_holder",
+			"reason": "reads a 409's JSON body (a live Response, not recorded), constant work; proven in packages/devtools/test/profile-page-busy.test.ts (#290)"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > region_fragment > until_settled",
@@ -5303,10 +5303,6 @@
 		{
 			"id": "packages/bake/src/messages.ts > BAKE_ERRORS > macro_bake_not_serializable > text",
 			"reason": "a message's one line for the build error: a template over its detail, printed once when the build fails"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > load_flag_inventory",
-			"reason": "CLI tool only: one import of the flag inventory per server, kept once it lands; run by packages/cli/test/mcp-flags-trust.test.ts in a child process"
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > prescan_rel",
