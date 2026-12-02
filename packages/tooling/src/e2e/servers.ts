@@ -4,10 +4,6 @@
 //   when `cmd` is a wrapper (pnpm → vite); signalling only the wrapper orphans the server on the port.
 // - the port must be free first: whoever is on it would answer the readiness poll. A port still held
 //   after PORT_WAIT_MS fails the spawn, naming the port.
-// - a Kit app started from source (`app`) is synced first (./build.ts `sync_app`): under the e2e env
-//   Kit writes into .svelte-kit-e2e, never the .svelte-kit its tsconfig extends.
-// - readiness is a poll of `url` (by default any answer under 500: a 404 still means "up", a 500 is
-//   a server that cannot serve), and counts only while our own child is still running.
 // - `kill()` resolves once the whole process group has exited (SIGKILL after a grace time), so the
 //   next spec can take the port and remove the app's directory.
 // - stdout/stderr are captured, and a boot failure throws WITH the log tail.
