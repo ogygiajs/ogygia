@@ -83,7 +83,7 @@ export const DEVTOOLS_REPORT_ERRORS = {
 	}
 };
 
-type Own = MessagesOf<typeof DEVTOOLS_REPORT_ERRORS, Record<never, never>>;
-const own: Own = define_messages(DEVTOOLS_REPORT_ERRORS, null);
+type Own = MessagesOf<typeof DEVTOOLS_REPORT_ERRORS, Record<string, never>>;
+const own: Own = define_messages(DEVTOOLS_REPORT_ERRORS, {});
 /** `throw new OgygiaError(code, args)`, worded wherever it runs. */
 export const OgygiaError: Own['OgygiaError'] = own.OgygiaError;

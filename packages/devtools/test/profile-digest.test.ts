@@ -54,7 +54,7 @@ describe('profileDigest', () => {
 					gc_ms: 53
 				}
 			]
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const order = ['## Slow patterns', '## The exact lines', '## Findings'].map((h) =>
 			out.indexOf(h)
 		);
@@ -84,7 +84,7 @@ describe('profileDigest', () => {
 			hot_functions: [{ name: 'crunch', category: 'app', self_ms: 60, file: 'a.ts', line: 1 }],
 			components: [{ name: 'Row', instances: 10, self_ms: 30 }],
 			findings: []
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		expect(out).toContain('CPU busy 50ms per render');
 		expect(out).toContain('- your code: 30ms');
 		expect(out).toContain('1. crunch — 20ms self');
@@ -123,7 +123,7 @@ describe('profileDigest', () => {
 				answers: { after_ms: 120, wait_ms: 130, parts: [] },
 				cache: true
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const plan = out.slice(out.indexOf('## Do this, in order'));
 		expect(plan.split('\n')[1]).toBe(
 			'Doing all of it: ~300ms → ~200ms per render (−33%: 20ms CPU, 50ms waiting, 30ms of work for unread data). Counted once: "Waits in a row" covers "Repeat request". Keeping the services\' answers between renders too (a freshness decision: only where a slightly stale answer is fine): ~120ms. A cached copy of the whole document is a separate lever, not counted.'
@@ -222,7 +222,7 @@ describe('profileDigest', () => {
 					}
 				]
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const plan = out
 			.slice(
 				out.indexOf('## Do this, in order'),
@@ -264,7 +264,7 @@ describe('profileDigest', () => {
 					total_ms: 64.3
 				}
 			]
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		expect(out).toContain(
 			'## These fixes make other pages faster too\n- `src/lib/catalog.ts:34` (A key is found by walking every entry): /deals ~46.4ms, /search ~17.9ms; ~64.3ms per render in all'
 		);
@@ -324,7 +324,7 @@ describe('profileDigest', () => {
 					}
 				]
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		const plan = out.slice(
 			out.indexOf('## Do this, in order'),
 			out.indexOf('\n## ', out.indexOf('## Do this') + 5)
@@ -373,7 +373,7 @@ describe('profileDigest', () => {
 				findings: [],
 				patterns: [pat(via)],
 				drill
-			} as Parameters<typeof render_profile>[1]);
+			} as unknown as ProfileReport);
 			const at = out.indexOf('## Do this');
 			return out.slice(at, out.indexOf('\n## ', at + 5));
 		};
@@ -400,7 +400,7 @@ describe('profileDigest', () => {
 				],
 				fix_check: { predicted_ms: 68.1, measured_ms: 68.6, verdict: 'as-expected' }
 			}
-		} as Parameters<typeof render_profile>[1]);
+		} as unknown as ProfileReport);
 		expect(out).toContain(
 			dedent`
 				## Since your last profile of this page
@@ -412,7 +412,7 @@ describe('profileDigest', () => {
 	});
 
 	it('an older report with no patterns or ledger renders as before', () => {
-		const out = profileDigest({ target: { page: '/' }, findings: [] } as ProfileReport);
+		const out = profileDigest({ target: { page: '/' }, findings: [] } as unknown as ProfileReport);
 		expect(out).not.toContain('Slow patterns');
 		expect(out).not.toContain('The exact lines');
 	});
