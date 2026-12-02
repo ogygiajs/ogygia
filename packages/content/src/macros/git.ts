@@ -165,8 +165,6 @@ export function materialize(
 	return { dir, sha };
 }
 
-/** The full name git() fetches: `HEAD`, a full sha, a `refs/heads/…` or `refs/tags/…` ref, or a bare
- *  name the remote holds as a branch (else a tag). Anything else (a pull request's ref) is refused. */
 function fetch_ref(dir: string, spec: GitSpec): string {
 	const ref = spec.ref;
 	if (ref === 'HEAD' || FULL_SHA_RE.test(ref) || OWN_REFS_RE.test(ref)) return ref;
