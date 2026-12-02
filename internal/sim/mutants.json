@@ -694,9 +694,9 @@
 		"id": "rewrite-local-ids-kept",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "run_steps",
-		"code": "unit.cur = unit.cur.slice(0, start) + back(r.html) + unit.cur.slice(end);",
+		"code": "let html = local.back(r.html);",
 		"operator": "statement",
-		"from": "back(r.html)",
+		"from": "local.back(r.html)",
 		"to": "r.html"
 	},
 	{
