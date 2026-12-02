@@ -5,7 +5,8 @@ import {
 	cleanup_failed,
 	head_end,
 	late_failed,
-	OG_LATE_ERROR
+	OG_LATE_ERROR,
+	OgygiaError
 } from '@ogygia/core/internal/server';
 import { is_http_error } from './respond.ts';
 import { scope, STALE, type Scope } from '@ogygia/machine';
@@ -28,14 +29,9 @@ export async function bake_yield(v: unknown): Promise<string> {
 		if (typeof o.then === 'function') return bake_yield(await (v as PromiseLike<unknown>));
 		const html = o.html ?? o.props?.html;
 		if (html != null) return String(html);
-		if (o.kind != null)
-			throw new Error(
-				"[@ogygia/router] a yielded region did not bake — mark its import (`with { region: 'raw' }` or a wake) so the component has an identity + client leg."
-			);
+		if (o.kind != null) throw new OgygiaError('region_not_baked');
 	}
-	throw new Error(
-		'[@ogygia/router] a streamed page must yield regions (region(C, props) / og_html_region(html)) or html strings.'
-	);
+	throw new OgygiaError('stream_yield_invalid');
 }
 
 /** Is this page slot an async-generator function? (Svelte components are plain functions —
@@ -119,13 +115,18 @@ export function stream_document(
 }
 
 /** The in-slot failure card — a stream must never end broken or empty. It shows the message of an
- *  `error(status, message)` thrown on purpose, as Kit shows an expected error; anything else is
- *  said on the server and shows the visitor no detail. */
+ *  `error(status, message)` thrown on purpose, as Kit shows an expected error, and the code of
+ *  ogygia's own failure (never its arguments); anything else shows the visitor no detail. All but
+ *  `error()` are said on the server. */
 export function error_card_html(e: unknown): string {
 	if (is_http_error(e)) return error_card(` ${escape_text(e.message)}`);
 	late_failed(e);
-	return error_card('');
+	return error_card(is_coded(e) ? ` ${escape_text(e.code)}` : '');
 }
+const is_coded = (e: unknown): e is Error & { code: string } =>
+	e instanceof Error &&
+	e.name === 'OgygiaError' &&
+	typeof (e as { code?: unknown }).code === 'string';
 const error_card = (said: string): string =>
 	`<div ${OG_LATE_ERROR} style="border:1px dashed #dc2626;border-radius:8px;padding:1rem;color:#dc2626">This section failed to load.${said}</div>`;
 

@@ -57,6 +57,24 @@ export const SERVER_ERRORS = {
 			report it with the page that shows it.
 		`
 	},
+	region_not_baked: {
+		text: (): string => 'a region a streamed page yielded did not bake to html',
+		details: (): string => prose`
+			A streamed page (\`page(async function* …)\`) yielded a region that resolved without its
+			html: its component's import is not marked, so it has no identity and no client leg. Mark
+			the import (\`with { region: 'raw' }\`, or a wake). The slot shows this code in place of
+			the part.
+		`
+	},
+	stream_yield_invalid: {
+		text: (): string =>
+			'a streamed page yielded something that is neither a region nor an html string',
+		details: (): string => prose`
+			A streamed page (\`page(async function* …)\`) yields regions (\`region(C, props)\`,
+			\`htmlRegion(html)\`) or html strings, and anything that resolves to one. The slot shows
+			this code in place of the part.
+		`
+	},
 	cookie_after_answer: {
 		text: (a: { name: string }): string =>
 			`cookie ${a.name} was set after the response went out, so it cannot reach the browser`,
