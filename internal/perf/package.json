@@ -17,7 +17,7 @@
 	},
 	"dependencies": {
 		"@ogygia/core": "workspace:*",
-		"@ogygia/machine": "workspace:^"
+		"@ogygia/machine": "workspace:*"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",

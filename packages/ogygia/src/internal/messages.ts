@@ -15,7 +15,8 @@ export const OGYGIA_ERRORS = {
 	command_removed: {
 		text: (a: { command?: string }): string => prose`
 			\`ogygia${a.command ? ` ${a.command}` : ''}\` was removed in 0.18. Your agent does what the
-			command did, from the ogygia skill. Give the agent the skill once:
+			command did, from the ogygia skill. Install \`ogygia\` in the app first (the skill ships in
+			it), then give the agent the skill once:
 			${SKILL_COPY}
 		`,
 		details: (): string => prose`

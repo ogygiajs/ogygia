@@ -158,7 +158,7 @@ export default config;
 Rules:
 
 - **An older site stops you.** If `src/lib/docs.ts` or `<mount>/[...slug]/+page.ts` is there, the app has a site from before 0.17. Write nothing. Tell the user how to move it: the collection and `site()` into `src/lib/docs.server.ts`, the remote functions into `src/lib/docs.remote.ts`, as below.
-- **Never overwrite a file.** One that is there is kept: list it as kept. The two starter pages are written only when `src/content/docs` has no `.svx` page.
+- **Never overwrite a file.** One that is there is kept: list it as kept. The two starter pages are written only when `src/content/docs` has no `.svx` page. One exception: the mount's `+page.svelte` when it is the stock welcome page a new app starts with (an `<h1>Welcome to SvelteKit</h1>` and a link to the Kit docs, nothing else) is replaced, so `/` links to the first page. Any other `+page.svelte` there: ask the user before replacing it.
 - **The layout** is the one file the app may already have. Keep it when it imports `@ogygia/content/docs-shell`. Otherwise ask the user before replacing it, or mount the site under a prefix instead.
 - **The mount** is the layout's folder: `src/routes` puts the site at `/`. Under a prefix, say `/docs`: put every route file below in `src/routes/docs/` instead, add `base: '/docs',` to `site({ … })`, set `base="/docs"` on `<DocsShell>`, and point the error page's link at `/docs`.
 - **The origin** (the sitemap and llms.txt link to it): when the svelte config sets `kit.prerender.origin` to a string, write that and drop the comment. Otherwise keep `'https://example.com'` and tell the user to change it before they deploy.
@@ -375,7 +375,7 @@ export const load: PageServerLoad = async ({ url }) => {
 </style>
 ```
 
-Done: the build passes and `/` (or the prefix) links to the first page. Then tell the user: write pages in `src/content/docs` (the file path is the URL), and tune the site (nav, versions, i18n) in `src/lib/docs.server.ts`.
+Done: the build passes and `/` (or the prefix) links to the first page (when you kept the app's own `+page.svelte` there, say so instead). Then tell the user: write pages in `src/content/docs` (the file path is the URL), and tune the site (nav, versions, i18n) in `src/lib/docs.server.ts`.
 
 ## The boundary laws (why islands feel different)
 

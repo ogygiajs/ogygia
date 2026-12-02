@@ -1180,7 +1180,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
       '@ogygia/machine':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../../packages/machine
     devDependencies:
       '@types/node':

@@ -1,8 +1,7 @@
 /**
  * The ogygia skill an app's agent reads, shipped in the package at `skill/SKILL.md`: the repo's own
  * `.claude/skills/ogygia/SKILL.md` up to its `## In this monorepo` part, which is about this repo's
- * layout and tests. Run by the package's build: `node scripts/skill.ts [out]` (default
- * `skill/SKILL.md`).
+ * layout and tests. Run by the package's build: `node scripts/skill.ts`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,7 +24,6 @@ export function shipped_skill(source: string): string {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-	const out = process.argv[2] ? path.resolve(process.argv[2]) : SKILL_COPY;
-	fs.mkdirSync(path.dirname(out), { recursive: true });
-	fs.writeFileSync(out, shipped_skill(fs.readFileSync(SKILL_SOURCE, 'utf8')));
+	fs.mkdirSync(path.dirname(SKILL_COPY), { recursive: true });
+	fs.writeFileSync(SKILL_COPY, shipped_skill(fs.readFileSync(SKILL_SOURCE, 'utf8')));
 }
