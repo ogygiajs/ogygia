@@ -478,9 +478,10 @@ async function run_steps(
 	res: Response,
 	ctx: RewriteContext,
 	whole: { kind: RewriteKind; csr: boolean } | null
-): Promise<void> {
+): Promise<Declared[]> {
+	const order: Declared[] = [];
 	for (const step of res.steps) {
-		if (cancelled(res)) return;
+		if (cancelled(res)) return order;
 		if (step.page) {
 			for (const u of units) await run_page(step.page, u, ctx, res);
 			continue;
@@ -536,8 +537,12 @@ async function run_steps(
 				else declared.set(unit, [...r.sheets]);
 			}
 		}
-		for (const [unit, sheets] of declared) (unit.sheets ??= []).push(...sheets);
+		for (const unit of units) {
+			const sheets = declared.get(unit);
+			if (sheets) for (const sheet of sheets) order.push({ unit, sheet });
+		}
 	}
+	return order;
 }
 
 async function run_page(
@@ -569,26 +574,19 @@ function page_failed(res: Response, ctx: RewriteContext, error: string, thrown: 
 	console.error(e, thrown ?? '');
 }
 
-function declare_used(units: readonly Unit[], res: Response): void {
-	for (let i = 0; i < units.length; i++) {
-		const sheets = units[i].sheets;
-		if (sheets)
-			for (let j = 0; j < sheets.length; j++)
-				if (sheets[j].usedBy !== undefined && first_of_key(units, i, j, res))
-					res.used.push(used_sheet(sheets[j]));
-	}
+interface Declared {
+	unit: Unit;
+	sheet: RewriteSheet;
 }
 
-function first_of_key(units: readonly Unit[], i: number, j: number, res: Response): boolean {
-	const key = units[i].sheets![j].key;
-	if (res.sent.has(key) || res.used.some((u) => u.key === key)) return false;
-	for (let a = 0; a <= i; a++) {
-		const sheets = units[a].sheets;
-		if (sheets)
-			for (let b = 0; b < (a === i ? j : sheets.length); b++)
-				if (sheets[b].key === key) return false;
+function choose_sheets(order: readonly Declared[], res: Response): void {
+	const won = new Set<string>();
+	for (const { unit, sheet } of order) {
+		if (res.sent.has(sheet.key) || won.has(sheet.key)) continue;
+		won.add(sheet.key);
+		(unit.sheets ??= []).push(sheet);
+		if (sheet.usedBy !== undefined) res.used.push(used_sheet(sheet));
 	}
-	return true;
 }
 
 function used_sheet(s: RewriteSheet): UsedSheet {
@@ -691,8 +689,7 @@ async function rewrite_chunk(
 			changed: false
 		};
 	});
-	await run_steps(units, res, res.ctx('document', page.csr, page.answer), null);
-	declare_used(units, res);
+	choose_sheets(await run_steps(units, res, res.ctx('document', page.csr, page.answer), null), res);
 	const head: string[] = [];
 	const out: string[] = [];
 	let pos = 0;
@@ -770,9 +767,9 @@ async function rewrite_whole(
 		sheets: null,
 		changed: false
 	};
-	await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
+	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
-	declare_used([unit], res);
+	choose_sheets(order, res);
 	const region = kind === 'region';
 	const head: string[] = [];
 	const lead = sheets_for(unit, res, region ? null : head);
