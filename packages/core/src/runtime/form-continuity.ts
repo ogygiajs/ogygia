@@ -41,18 +41,36 @@ const SECRET_AUTOFILL: ReadonlySet<string> = new Set([
 	'one-time-code'
 ]);
 
-/**
- * Whether form continuity may save a field's value or put one back into it: never a field marked
- * `data-ogygia-no-keep` (or inside one), a password or hidden input, or a field whose autofill names
- * a credential, a one-time code or card details, or is `off` (its own, else its form's).
- */
+const AUTOFILL_FIELDS: ReadonlySet<string> = new Set(
+	`on name honorific-prefix given-name additional-name family-name honorific-suffix nickname
+	username organization-title organization street-address address-line1 address-line2
+	address-line3 address-level4 address-level3 address-level2 address-level1 country
+	country-name postal-code transaction-currency transaction-amount language bday bday-day
+	bday-month bday-year sex url photo tel tel-country-code tel-national tel-area-code
+	tel-local tel-local-prefix tel-local-suffix tel-extension email impp`.split(/\s+/)
+);
+const AUTOFILL_HINTS: ReadonlySet<string> = new Set(
+	'shipping billing home work mobile fax pager'.split(' ')
+);
+
+function valid_autofill(tokens: string[]): boolean {
+	const last = tokens.length - (tokens[tokens.length - 1] === 'webauthn' ? 2 : 1);
+	if (last < 0 || !AUTOFILL_FIELDS.has(tokens[last])) return false;
+	if (tokens[last] === 'on') return tokens.length === 1;
+	for (let i = 0; i < last; i++)
+		if (!tokens[i].startsWith('section-') && !AUTOFILL_HINTS.has(tokens[i])) return false;
+	return true;
+}
+
 function keepable(f: HTMLInputElement): boolean {
 	if (f.closest(`[${OGYGIA_NO_KEEP}]`) || SECRET_TYPES.has(f.type)) return false;
-	const own = f.getAttribute('autocomplete')?.trim();
-	const autofill = own || f.form?.getAttribute('autocomplete') || '';
-	for (const token of autofill.toLowerCase().split(/\s+/))
+	const tokens = (f.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+	for (const token of tokens)
 		if (SECRET_AUTOFILL.has(token) || token.startsWith('cc-')) return false;
-	return true;
+	if (valid_autofill(tokens)) return true;
+	const form = f.form;
+	const inherited = form && Element.prototype.getAttribute.call(form, 'autocomplete');
+	return inherited?.trim().toLowerCase() !== 'off';
 }
 
 function url_of(value: string | null): URL | null {

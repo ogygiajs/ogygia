@@ -1085,6 +1085,10 @@
 			"reason": "browser only: ends the open form restore window (one machine move), constant work; proven in apps/palaestra/e2e/continuity.spec.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/form-continuity.ts > valid_autofill",
+			"reason": "browser only: called from keepable alone, a walk over one field's few autocomplete tokens, constant work per field; proven in packages/core/test/browser/form-continuity-secrets.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/form-continuity.ts > keepable",
 			"reason": "browser only: reads one field's (an Element, not cloneable) type and autocomplete tokens, constant work per field; proven in packages/core/test/browser/form-continuity-secrets.test.ts"
 		},
