@@ -16,6 +16,12 @@ describe('content types', () => {
 		expectTypeOf<ReturnType<typeof loaders>[number]>().toEqualTypeOf<Source<MarkdownMeta>>();
 	});
 
+	it('a source says it reads at request time with dynamic', () => {
+		expectTypeOf<Source>().toHaveProperty('dynamic').toEqualTypeOf<boolean | undefined>();
+		const cms: Source = { dynamic: true, refs: async () => [], get: async () => null };
+		expectTypeOf(cms).toExtend<Source>();
+	});
+
 	it("a live remote's query has current", () => {
 		type R = WithRemotes<{ title: string }>;
 		type Row = { id: string; data: { title: string } };
