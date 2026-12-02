@@ -12,7 +12,7 @@ import {
 	type CpuProfile,
 	type HeapNode
 } from '../src/profiler/analyze.ts';
-import { sequential_ms, type NetCall } from '../src/profiler/net.ts';
+import { sequential_ms, upstream_name, type NetCall } from '../src/profiler/net.ts';
 import {
 	build_timeline,
 	chain_steps,
@@ -6598,16 +6598,22 @@ describe('the deep pictures on the host: visits, keep, the byte strip, nested tr
 				await e.fetch('https://up.example.com/api/reviews?token=s3cret&ms=60#frag');
 				await e.fetch('/hell/api/session?token=s3cret');
 				await e.fetch('http://[::1/not-a-url?token=s3cret#frag');
+				await e.fetch('https://user:pass@up.example.com/p');
 				return new Response('ok');
 			}
 		});
 		const raw = res.headers.get('x-og-trace')!;
 		const t = decode_trace(raw)!;
 		expect(t.top!.map((x) => x.url).sort()).toEqual([
+			'(not a url)',
 			'/hell/api/session',
-			'http://[::1/not-a-url',
-			'up.example.com/api/reviews'
+			'up.example.com/api/reviews',
+			'up.example.com/p'
 		]);
+		expect(Buffer.from(raw, 'base64').toString('utf8')).not.toMatch(/token=|pass|user/);
+		expect(upstream_name('http://user:pass@bad host/x?t=1')).toBe('(not a url)');
+		expect(upstream_name('user:secret@api.example.com/x')).toBe('(not http)');
+		expect(upstream_name('data:text/plain,SECRET')).toBe('(not http)');
 		expect(Buffer.from(raw, 'base64').toString('utf8')).not.toContain('token=');
 	});
 

@@ -196,6 +196,26 @@ describe('profiler login: a trusted device keeps its own count', () => {
 		await burn(login);
 		expect((await login(SECRET, undefined, device)).status).toBe(429);
 	});
+
+	it('a device cookie set by an instance whose clock runs a few minutes ahead still counts', async () => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const { login, trusted_device } = prod();
+		const device = pair_of((await trusted_device())!);
+		vi.setSystemTime(Date.now() - 2 * 60 * 1000);
+		await burn(login);
+		expect((await login(SECRET, undefined, device)).status).toBe(200);
+	});
+
+	it('only the first four device cookies a request carries are checked', async () => {
+		const { login, trusted_device } = prod();
+		const device = pair_of((await trusted_device())!);
+		const junk = (i: number) => `${DEVICE_COOKIE}=junk-${i}`;
+		await burn(login);
+		const five_first = [junk(1), junk(2), junk(3), junk(4), device, junk(5)].join('; ');
+		expect((await login(SECRET, undefined, five_first)).status).toBe(429);
+		const three_first = [junk(1), junk(2), device, junk(5)].join('; ');
+		expect((await login(SECRET, undefined, three_first)).status).toBe(200);
+	});
 });
 
 describe('profiler login: the session', () => {
