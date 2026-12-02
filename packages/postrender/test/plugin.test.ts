@@ -41,6 +41,12 @@ describe('postrender() — the vite value', () => {
 		expect(options({ default: false })?.default).toBe(false);
 	});
 
+	it('a ttl that is not a number fails the config, never a page that misses forever', () => {
+		expect(() => postrenderPlugin({ ttl: Number.NaN })).toThrow(
+			expect.objectContaining({ code: 'postrender_ttl_invalid' })
+		);
+	});
+
 	it('its build hook claims the `postrender` key inside Kit’s `config`', () => {
 		const keys: string[] = [];
 		definition(postrenderPlugin()).build!({
@@ -136,6 +142,20 @@ describe('the server realm, started', () => {
 			await postrender.invalidateWhere({ prefix: '/a/' });
 			await Promise.resolve();
 			expect(heard).toEqual([['p:/x'], 'all']);
+		} finally {
+			leave();
+		}
+	});
+
+	it('a decoded path announces the same page tag as the key it evicted', async () => {
+		const heard: (string[] | 'all')[] = [];
+		const leave = register_hooks({
+			invalidated: (tags: string[] | 'all') => void heard.push(tags)
+		});
+		try {
+			await postrender.invalidate('/a b/');
+			await Promise.resolve();
+			expect(heard).toEqual([['p:/a%20b/']]);
 		} finally {
 			leave();
 		}
@@ -277,8 +297,7 @@ describe('the server realm, started', () => {
 			now.mockReturnValue(t0 + 60 * 86_400_000);
 			boot();
 			expect(await ask.lastBuild('v2')).toBe('v1');
-			// written on every boot's check, never under the pages' one-day cap
-			expect(puts).toHaveLength(3);
+			expect(puts).toHaveLength(2);
 			for (const p of puts) expect(p.ttl).toBeGreaterThan(365 * 86_400);
 		} finally {
 			now.mockRestore();

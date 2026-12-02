@@ -155,14 +155,20 @@ bench(
 	}
 );
 
-/** The replay guard after a busy minute: `expired` signatures at the end of their window, then live
- *  ones. (A signature is kept until its ts plus the skew window, never longer: the guard's age
- *  timer, and its sweep, run as they would.) */
+/** Empties the process's replay memory: a take as of the end of time lets every call go and keeps
+ *  nothing. */
+function empty_replay_memory(): void {
+	wire.calls.take('', 0, Number.MAX_SAFE_INTEGER);
+}
+
+/** The replay memory after a busy minute: `expired` calls at the end of their window, then live
+ *  ones. (A call is kept until its window closes, never longer: the next verify lets the expired
+ *  ones go, as it would.) */
 function fill_replay_guard(expired: number): void {
-	wire.seen_sigs.clear();
+	empty_replay_memory();
 	const now = Date.now();
-	for (let i = 0; i < expired; i++) wire.seen_sigs.set(`old-${i}`, now + 1);
-	for (let i = 0; i < 200; i++) wire.seen_sigs.set(`live-${i}`, now + 60_000);
+	for (let i = 0; i < expired; i++) wire.calls.take(`old-${i}`, now + 1, now);
+	for (let i = 0; i < 200; i++) wire.calls.take(`live-${i}`, now + 60_000, now);
 }
 
 bench(
@@ -187,7 +193,7 @@ bench(
 			fill_replay_guard(1000 * k);
 			return ctx;
 		},
-		teardown: () => wire.seen_sigs.clear()
+		teardown: empty_replay_memory
 	}
 );
 
@@ -210,6 +216,6 @@ bench(
 				url
 			};
 		},
-		teardown: () => wire.seen_sigs.clear()
+		teardown: empty_replay_memory
 	}
 );

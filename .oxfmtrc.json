@@ -34,6 +34,7 @@
 		"apps/docs/src/lib/bench/results.json",
 		"apps/palaestra/e2e/bundle-size.snapshot.json",
 		"apps/docs/static/tests/**",
-		"packages/core/test/__snapshots__/region-plan.md"
+		"packages/core/test/__snapshots__/region-plan.md",
+		"packages/postrender/test/__snapshots__/requests.md"
 	]
 }

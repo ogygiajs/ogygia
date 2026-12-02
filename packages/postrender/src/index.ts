@@ -7,9 +7,10 @@ import { invalidate, invalidateWhere } from './registry.ts';
  * an invalidation clears it.
  *
  * ```ts
- * // vite.config: the switch (+ serializable policy)
+ * // vite.config: the switch (+ serializable policy), beside the datashake() it needs
  * import { postrender } from '@ogygia/postrender/vite';
- * plugins: [ogygia(), postrender(), sveltekit()]
+ * import { datashake } from '@ogygia/datashake/vite';
+ * plugins: [ogygia(), postrender(), datashake(), sveltekit()]
  *
  * // hooks.server.ts: the live store and CDN edges, BEFORE ogygia's handle
  * import { postrender, ValkeyStore, AkamaiEdge } from '@ogygia/postrender';

@@ -14,6 +14,9 @@ export type PostrenderEntry =
 			/** The build that stored it (Kit's `version.name`): it is served to that build only, and is
 			 *  a miss for any other (absent: stored before builds were recorded, a miss too). */
 			build?: string;
+			/** The host it was rendered for (`a.example.com`, the URL's host): it is served on that
+			 *  host only, and is a miss on any other (absent: stored before hosts were recorded). */
+			host?: string;
 			/** The shell contains serve-time STITCH holes: every serve re-renders them with the
 			 *  visitor's request and splices — per-visitor responses, `private, no-store`, no
 			 *  validators. See postrender/stitch.ts. */
@@ -26,6 +29,8 @@ export type PostrenderEntry =
 			created: number;
 			/** The build that stored it: as a page's. */
 			build?: string;
+			/** The host it was answered on: as a page's. */
+			host?: string;
 	  };
 
 /** Options `put` receives beyond the entry. */
@@ -43,7 +48,8 @@ export interface PostrenderPutOptions {
 /**
  * The store contract — four calls. Implementations MUST pass the shared contract spec
  * (test/postrender.test.ts): tier-1 memory ships built-in; valkey rides `REDIS_URL` infra.
- * Keys are URL pathnames, so `evictWhere({ prefix })` is a key-prefix scan by construction.
+ * Keys are URL paths as the URL carries them, still encoded (`/x/a%2Fb` is not `/x/a/b`), so
+ * `evictWhere({ prefix })` is a key-prefix scan by construction.
  */
 export interface PostrenderStore {
 	get(key: string): Promise<PostrenderEntry | null>;
@@ -60,7 +66,7 @@ export interface PostrenderStore {
 
 /** What `EdgeAdapter.headers` receives — enough to write the edge's storage instructions. */
 export interface PostrenderMeta {
-	/** Request pathname (the store key). */
+	/** Request path, still encoded (the store key). */
 	url: string;
 	/** The policy TTL in seconds (the s-maxage the verdict grants). */
 	ttl: number;

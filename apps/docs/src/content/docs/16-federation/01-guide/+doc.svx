@@ -176,7 +176,7 @@ For a static region, `claims` in the dials are the visitor claims signed into th
 
 ### Deferred remote regions on stored pages
 
-A deferred remote region's hole URL is one of the shell's own signed capabilities, so it lives exactly as long as a local deferred hole on the same page would. On a page that [postrender](/docs/postrender/guide) stores, it is signed for the life of the deploy. On a page whose load marks it as shared-cacheable, it is signed for the page's cache lifetime, and anywhere else for the app's [`ttl`](/docs/reference/api#ogygiavite-ttl), an hour by default. A copy that outlived its hole anyway, such as an old tab or a page a cache kept past that, renews the hole when it wakes: the shell's endpoint answers the expired URL the way it answers an expired local hole, and re-signs it for up to [`maxPageAge`](/docs/reference/api#ogygiavite-maxpageage) after it expired.
+A deferred remote region's hole URL is one of the shell's own signed capabilities, so it lives exactly as long as a local deferred hole on the same page would. On a page that [postrender](/docs/postrender/guide) stores, it is signed for ten years, as a prerendered page's holes are, so no stored copy outlives its holes. On a page whose load marks it as shared-cacheable, it is signed for the page's cache lifetime, and anywhere else for the app's [`ttl`](/docs/reference/api#ogygiavite-ttl), an hour by default. A copy that outlived its hole anyway, such as an old tab or a page a cache kept past that, renews the hole when it wakes: the shell's endpoint answers the expired URL the way it answers an expired local hole, and re-signs it for up to [`maxPageAge`](/docs/reference/api#ogygiavite-maxpageage) after it expired.
 
 Routes with deferred remote regions can therefore be stored like any other page. The shell is kept once, and each visitor's hole still fetches fresh, with claims from that visitor's own session. A static remote region is the other choice on a stored page: it is baked into the stored bytes and cleared by the peer's [thaw notices](#cross-app-thaw).
 
@@ -340,7 +340,7 @@ Every server-to-server hop is **Ed25519-signed by the caller**, and peers hold o
 Beyond authenticity, the signature gives you three properties:
 
 - **Audience binding.** The target host is part of the signature, so a hop signed for `cms.internal` is rejected at `dash.internal` even though both trust the same shell key. This blocks the confused-deputy attack that a shared key plus a fixed fragment path would otherwise allow. The caller signs for the destination's host. The receiver checks against its own `audience`, or the host of its `ORIGIN` environment variable when `audience` is not set, and never against the `Host` the request names (a server that builds its URL from that header would let the caller choose it). With neither, `federate()` warns (`federation_audience_missing`) and every signed call gets a 401. Set the same `audience` on both ends when a reverse proxy rewrites `Host` between the hops.
-- **Replay rejection.** A byte-identical redelivery of a captured signed hop is refused within its freshness window (±120 s, adjustable with `skewMs`), so a mutating POST cannot be replayed. This protection is per process, and audience binding is the guarantee that holds across instances.
+- **Replay rejection.** A byte-identical redelivery of a captured signed hop is refused within its freshness window (±120 s, adjustable with `skewMs`), so a mutating POST cannot be replayed. This protection is per process, and audience binding is the guarantee that holds across instances. Each process remembers at most 100,000 live calls, shared by every peer that calls it. When that memory is full, a new signed call gets a 401 and the server warns `federation_replay_full`, rather than forget a call that could still be replayed. At the default window that is about 833 calls a second per process. Any trusted peer that sends that many calls fills the memory and blocks the other peers until its calls expire, so trust only peers you would trust with that.
 - **Failing closed.** Exposing a table or widgets with no peer keys warns loudly and needs `open: true` to acknowledge an intentionally open endpoint (behind mTLS or a mesh), so it never serves unauthenticated requests silently.
 
 **Visitor identity rides inside the signature**, on the visitor's behalf. Each hop signs its visitor claims into the payload (a mount's include the request's [experiment buckets](/docs/flags/guide); the table under [One identity per app](#one-identity-per-app-federate) lists where each kind of hop gets them), so claims never pass through the browser. On the MFE, verified claims surface as `user(c)`. They are attached in-process through a `Symbol`, and since an HTTP caller cannot set a JavaScript symbol, the MFE's public front door can never smuggle identity in through a header. Forging identity would require forging the signature. Teams can chain: an MFE that stitches in a third team signs again with its **own** key and forwards the same claims, and the third team's key list trusts both callers.
@@ -388,15 +388,15 @@ A host that is not an ogygia app calls the producer's endpoints directly. It nee
 <ts>.<METHOD>.<path and query>.<body hash>.<claims>.<audience>.<nonce>
 ```
 
-| Part             | Value                                                                                  |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `ts`             | the current time in milliseconds; the producer accepts ±120 s by default (`skewMs`)    |
-| `METHOD`         | the HTTP method, upper case                                                            |
-| `path and query` | the pathname and search of the URL you call, such as `/og/fragment/page?path=%2Fsolar` |
-| `body hash`      | the base64 SHA-256 of the body bytes, or of zero bytes for a `GET`                     |
-| `claims`         | base64 of the visitor claims as JSON, or empty for an anonymous call                   |
-| `audience`       | the producer's `audience`, or the host of its `ORIGIN` when it sets none               |
-| `nonce`          | a random hex string, new for every request                                             |
+| Part             | Value                                                                                                           |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `ts`             | the current time in milliseconds; the producer accepts ±120 s by default (`skewMs`)                             |
+| `METHOD`         | the HTTP method, upper case                                                                                     |
+| `path and query` | the pathname and search of the URL you call, such as `/og/fragment/page?path=%2Fsolar`                          |
+| `body hash`      | the base64 SHA-256 of the body bytes, or of zero bytes for a `GET`                                              |
+| `claims`         | base64 of the visitor claims as JSON, or empty for an anonymous call                                            |
+| `audience`       | the producer's `audience`, or the host of its `ORIGIN` when it sets none                                        |
+| `nonce`          | a random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401 |
 
 The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature) and, when there are claims, `x-og-user` (the same base64 claims). An ogygia peer also sends `x-og-cap`, one token over the same parts with length-prefixed fields; a producer checks a call that carries it by that token alone, and still accepts these headers without it. The private key is base64 PKCS#8 DER and the public key is base64 SPKI DER, which is what `mintKeys()` returns. In Node, with no ogygia dependency:
 

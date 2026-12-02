@@ -45,6 +45,8 @@ import { esi_rewrite, stitch_html, stitch_modes } from './stitch.ts';
 import { set_postrender_app } from './app.ts';
 import { warn } from './messages.ts';
 import type { PostrenderEntry } from './types.ts';
+import { store_key } from './key.ts';
+import { REQUESTS, type RequestInput, type RequestPlan } from './requests.ts';
 
 /** The plugin's serializable policy (`postrender({ ttl, default })`, normalized by the factory). */
 export interface PostrenderServerOptions {
@@ -56,17 +58,12 @@ export interface PostrenderServerOptions {
 }
 
 interface State {
-	/** the store + edges this request reads and writes (its `postrender.handle()`'s) */
 	runtime: Runtime | null;
-	/** the stampede flight this request opened, until it settled it (registry.ts: `stale` once a
-	 *  publish landed while it rendered, so it is not stored) */
+	plan: RequestPlan | null;
+	key: string;
 	flight: Flight | null;
-	/** the personalization observation (eligible requests only) */
 	obs: Observation | null;
-	/** the request was eligible to be stored */
-	eligible: boolean;
-	/** its render is not stored: the request carried the visitor's credentials */
-	credentials: boolean;
+	refused: boolean;
 }
 
 type Ctx = RequestContext<PostrenderServerOptions, State>;
@@ -91,7 +88,11 @@ const build_tag = (build: string): string => `b:${build}`;
 /** The deploy checks, per store runtime and build: one per boot, shared by the page path and
  *  federation's `lastBuild` ask (whichever asks first moves the marker; both hear one answer). A
  *  failed check is not kept: the next request tries again. */
-const deploys = new WeakMap<Runtime, Flights<string, string | undefined>>();
+const deploys = new WeakMap<Runtime, Flights<string, DeployChecked>>();
+
+type DeployChecked = { seen: string | undefined } | { failed: unknown };
+
+const DEPLOY_RETRY_MS = 30_000;
 
 /**
  * A deploy is a write (internal/notes/freeze.md: prerender is the special case where the only write
@@ -99,45 +100,55 @@ const deploys = new WeakMap<Runtime, Flights<string, string | undefined>>();
  * stored it ({@link servable}), so no build ever serves another's, a rolling deploy's old instances
  * included. This check is the early cleanup beside it: the build the store saw before this one, whose
  * pages are dropped (origin and edges: an edge never asks the label), then the marker moves to this
- * build. The evict goes first, so one that fails leaves the marker where it was and the next request
- * tries again. test/deploy.test.ts (#947).
+ * build. The evict goes first, so one that fails leaves the marker where it was, and a request once
+ * {@link DEPLOY_RETRY_MS} has passed tries again. test/deploy.test.ts (#947).
  */
-function deploy_check(runtime: Runtime, build: string): Promise<string | undefined | typeof STALE> {
+async function deploy_check(
+	runtime: Runtime,
+	build: string
+): Promise<string | undefined | typeof STALE> {
 	let checks = deploys.get(runtime);
 	if (!checks) {
 		checks = flights({
-			run: async (build: string) => {
-				const { store } = runtime;
-				const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
-				const seen = marker?.kind === 'page' ? marker.html : undefined;
-				if (seen !== undefined && seen !== build) {
-					const { failed } = await evict_tags([build_tag(seen)], runtime);
-					if (failed.length) throw failed[0];
+			keep: (checked) => ('failed' in checked ? DEPLOY_RETRY_MS : Infinity),
+			run: async (build: string): Promise<DeployChecked> => {
+				try {
+					return { seen: await check_deploy(runtime, build) };
+				} catch (failed) {
+					return { failed };
 				}
-				// written on every check (once per boot), not only on a change: a store that dropped
-				// the marker anyway (memory pressure, a custom store that caps the TTL) has it again
-				await store_call('put', BUILD_MARKER_KEY, () =>
-					store.put(
-						BUILD_MARKER_KEY,
-						// wall: stored, read by every instance
-						{ kind: 'page', html: build, headers: {}, created: clock.wall() },
-						{ ttl: BUILD_MARKER_TTL_SEC, tags: [] }
-					)
-				);
-				return seen;
 			}
 		});
 		deploys.set(runtime, checks);
 	}
-	return checks.get(build);
+	const checked = await checks.get(build);
+	if (checked === STALE) return STALE;
+	if ('failed' in checked) throw checked.failed;
+	return checked.seen;
 }
 
-/** A stored entry this build may serve: one it stored itself (another build's, or one with no build,
- *  is a miss: the label is the deploy's truth), within the TTL backstop (an older one is a miss: a
- *  store with native expiry has dropped it already, one without still lets its pages expire; one
- *  with no usable creation time cannot be aged, and is a miss too). */
-function servable(entry: PostrenderEntry, ttl: number): boolean {
-	if (entry.build !== version) return false;
+async function check_deploy(runtime: Runtime, build: string): Promise<string | undefined> {
+	const { store } = runtime;
+	const marker = await store_call('get', BUILD_MARKER_KEY, () => store.get(BUILD_MARKER_KEY));
+	const seen = marker?.kind === 'page' ? marker.html : undefined;
+	if (seen === build) return seen;
+	if (seen !== undefined) {
+		const { failed } = await evict_tags([build_tag(seen)], runtime);
+		if (failed.length) throw failed[0];
+	}
+	await store_call('put', BUILD_MARKER_KEY, () =>
+		store.put(
+			BUILD_MARKER_KEY,
+			// wall: stored, read by every instance
+			{ kind: 'page', html: build, headers: {}, created: clock.wall() },
+			{ ttl: BUILD_MARKER_TTL_SEC, tags: [] }
+		)
+	);
+	return seen;
+}
+
+function servable(entry: PostrenderEntry, ttl: number, host: string): boolean {
+	if (entry.build !== version || entry.host !== host) return false;
 	// wall: `created` is an epoch time another process may have written
 	const now = clock.wall();
 	return Number.isFinite(entry.created) && now - entry.created < ttl * 1000;
@@ -263,6 +274,11 @@ function serve(
 	via: 'hit' | 'join',
 	ctx: Ctx
 ): Promise<Response> | Response {
+	const { request } = ctx.event;
+	if (request.method.toUpperCase() === 'HEAD') {
+		const full = postrender_response(entry, via, request);
+		return new Response(null, { status: full.status, headers: full.headers });
+	}
 	return entry.kind === 'page' && entry.stitch
 		? serve_stitched(entry, via, ctx)
 		: postrender_response(entry, via, ctx.event.request);
@@ -304,14 +320,30 @@ function refusal(response: Response, facts: Ctx['facts'], obs: Observation): str
 	if (app_cc.includes('private') || app_cc.includes('no-store'))
 		return `the app's cache-control (${app_cc})`;
 	if (facts.streamed) return 'streamed load promises'; // always per-request
+	if (CSP_HEADERS.some((h) => response.headers.get(h)?.includes(CSP_NONCE)))
+		return "a content-security-policy nonce (one visitor's nonce would be every visitor's; use Kit's `csp.mode: 'hash'`)";
 	return null;
 }
+
+const CSP_HEADERS: readonly string[] = [
+	'content-security-policy',
+	'content-security-policy-report-only'
+];
+const CSP_NONCE = "'nonce-";
+
+const CREDENTIALS_REFUSAL =
+	"the visitor's cookie or authorization header (a route whose pages are the same with them sets `config.postrender = 'with-credentials'`)";
 
 /** DEV teaching leg: the verdict runs but never stores/serves. Eligible → a `would-store`
  *  header to read in the network panel; refused → ONE console note per path naming the read. */
 const dev_noted_paths = say({ max: 500 });
-function dev_postrender_note(response: Response, ctx: Ctx, obs: Observation): void {
-	const why = refusal(response, ctx.facts, obs);
+function dev_postrender_note(
+	response: Response,
+	ctx: Ctx,
+	obs: Observation,
+	teach: 'verdict' | 'credentials'
+): void {
+	const why = teach === 'credentials' ? CREDENTIALS_REFUSAL : refusal(response, ctx.facts, obs);
 	if (why === null) {
 		try {
 			response.headers.set(VIA_HEADER, 'would-store');
@@ -355,14 +387,16 @@ async function capture(
 	ttl: number,
 	flight: Flight
 ): Promise<Captured> {
-	const { path, facts } = ctx;
+	const { facts } = ctx;
 	const tags = [...(facts.sources ?? []), build_tag(version)];
-	/** Store `entry`, unless an invalidation started while the store was being written to (the
-	 *  flight went stale; its evict may have run first): then the entry comes back out, and the
-	 *  page stays per-request (no hit is served from it meanwhile, `retracting`). Labeled with this
-	 *  build: it is served to this build only ({@link servable}). */
 	const put = (entry: PostrenderEntry): Promise<boolean> =>
-		store_render(runtime, path, { ...entry, build: version }, { ttl, tags }, flight);
+		store_render(
+			runtime,
+			flight.key,
+			{ ...entry, build: version, host: flight.host },
+			{ ttl, tags },
+			flight
+		);
 	if (refusal(response, facts, obs) !== null) return REFUSED;
 	// Permanent redirects are the hottest cheap wins (canonical 301s) — store status + location.
 	const redirect = permanent_redirect(response);
@@ -377,7 +411,7 @@ async function capture(
 		if (!(await put(entry))) return REFUSED;
 		return { stored: true, entry, response };
 	}
-	const content_type = response.headers.get('content-type') ?? '';
+	const app_headers = replayed_headers(response.headers);
 	const html = await response.text();
 	/** The page as Kit answered it, again (its body was read above). */
 	const answered = (): Response =>
@@ -387,24 +421,62 @@ async function capture(
 			headers: response.headers
 		});
 	try {
-		return await capture_page(html, answered, content_type, put, ctx, runtime, ttl);
+		return await capture_page(html, answered, app_headers, put, flight.key, runtime, ttl);
 	} catch (failed) {
 		// (the body is read: the page goes out rebuilt from it, not stored)
 		return { stored: false, response: answered(), failed };
 	}
 }
 
+const PER_RESPONSE: ReadonlySet<string> = new Set([
+	'age',
+	'connection',
+	'content-length',
+	'date',
+	'etag',
+	'keep-alive',
+	'last-modified',
+	'set-cookie',
+	'transfer-encoding',
+	VIA_HEADER
+]);
+
+function replayed_headers(headers: Headers): Record<string, string> {
+	const out: Record<string, string> = {};
+	headers.forEach((value, name) => {
+		if (!PER_RESPONSE.has(name)) out[name] = value;
+	});
+	return out;
+}
+
+function shared_headers(
+	app: Record<string, string>,
+	runtime: Runtime,
+	path: string,
+	ttl: number,
+	validators: Record<string, string>
+): Record<string, string> {
+	const granted: Record<string, string> = { 'cache-control': `public, s-maxage=${ttl}` };
+	for (const edge of runtime.edges) {
+		try {
+			Object.assign(granted, edge.headers({ url: path, ttl }));
+			// oxlint-disable-next-line ogygia/no-silent-failures -- an edge adapter never fails a render; the page is stored without that edge's headers, and the edge serves it by its own rules
+		} catch {}
+	}
+	if (app['cache-control']) granted['cache-control'] = app['cache-control'];
+	return { ...app, ...granted, ...validators };
+}
+
 /** The read page's verdict and store (`capture`, past the body read). */
 async function capture_page(
 	html: string,
 	answered: () => Response,
-	content_type: string,
+	app_headers: Record<string, string>,
 	put: (entry: PostrenderEntry) => Promise<boolean>,
-	ctx: Ctx,
+	path: string,
 	runtime: Runtime,
 	ttl: number
 ): Promise<Captured> {
-	const { path } = ctx;
 	// Belt and braces for streamed pages WITHOUT regions (no page snapshot to probe): Kit's boot
 	// only declares its deferred-map when the page carries pending promises — buffering such a
 	// response bakes ONE settle's inline resolve scripts into the copy. Never store it.
@@ -427,22 +499,12 @@ async function capture_page(
 	// Validators ride the entry: the etag IS the render's identity, `last-modified` its store
 	// time — every later revalidation (CDN prefresh, browser reload) can answer 304.
 	const headers: Record<string, string> = has_serve
-		? { 'content-type': content_type, 'cache-control': 'private, no-store' }
-		: {
-				'content-type': content_type,
-				'cache-control': `public, s-maxage=${ttl}`,
+		? { ...app_headers, 'cache-control': 'private, no-store' }
+		: shared_headers(app_headers, runtime, path, ttl, {
 				etag: `"${createHash('sha256').update(stored_html).digest('hex').slice(0, 32)}"`,
 				'last-modified': new Date(created).toUTCString(),
 				...(modes.edge ? { 'surrogate-control': 'content="ESI/1.0"' } : {})
-			};
-	if (!has_serve) {
-		for (const edge of runtime.edges) {
-			try {
-				Object.assign(headers, edge.headers({ url: path, ttl }));
-				// oxlint-disable-next-line ogygia/no-silent-failures -- an edge adapter never fails a render; the page is stored without that edge's headers, and the edge serves it by its own rules
-			} catch {}
-		}
-	}
+			});
 	const entry: PostrenderEntry = {
 		kind: 'page',
 		html: stored_html,
@@ -455,26 +517,56 @@ async function capture_page(
 	return { stored: true, entry, response: postrender_response(entry, 'stored') };
 }
 
-/** What a route lets postrender store: nothing, pages from requests without the visitor's
- *  credentials (`true`), or also from requests with them (`'with-credentials'`). */
-type Storing = false | true | 'with-credentials';
-
-/** This request's value for the `postrender` key of Kit's `config` (the route's, merged from its
- *  layouts), or the app-wide default when no level sets one. */
-function opted_in(ctx: Ctx): Storing {
+function route_storing(ctx: Ctx): RequestInput['route'] {
 	const declared = ctx.routeConfig('postrender');
-	if (typeof declared === 'boolean' || declared === 'with-credentials') return declared;
-	if (declared !== undefined)
+	if (declared === 'with-credentials') return declared;
+	if (typeof declared !== 'boolean' && declared !== undefined)
 		ctx.app.warn(
 			`\`config.postrender\` must be true, false or 'with-credentials' (got ${JSON.stringify(declared)}); the app-wide default applies.`
 		);
-	return ctx.options.default;
+	return (typeof declared === 'boolean' ? declared : ctx.options.default) ? 'on' : 'off';
 }
 
-/** The request carries the visitor's credentials: a cookie or an `authorization` header. Read
- *  before the render's reads are watched (they are not the render's). */
-function credentialed(request: Request): boolean {
-	return request.headers.has('cookie') || request.headers.has('authorization');
+const SAFE_METHODS: ReadonlySet<string> = new Set(['OPTIONS', 'TRACE']);
+
+function method_of(request: Request): RequestInput['method'] {
+	const method = request.method.toUpperCase();
+	if (method === 'GET') return 'get';
+	if (method === 'HEAD') return 'head';
+	return SAFE_METHODS.has(method) ? 'safe' : 'write';
+}
+
+function kind_of(ctx: Ctx): RequestInput['kind'] {
+	if (ctx.forPage) return 'remote';
+	if (ctx.event.isDataRequest) return 'data';
+	return ctx.facts.answerForm ? 'answer' : 'page';
+}
+
+function plan_of(ctx: Ctx): RequestPlan {
+	const { event, facts } = ctx;
+	const headers = event.request.headers;
+	return REQUESTS.decide({
+		method: method_of(event.request),
+		kind: kind_of(ctx),
+		query: event.url.search !== '',
+		private: facts.private,
+		building,
+		route: route_storing(ctx),
+		credentials: headers.has('cookie') || headers.has('authorization'),
+		dev
+	});
+}
+
+async function wrote(request: Request, response: Response): Promise<boolean> {
+	if (response.status >= 400) return false;
+	if (request.headers.get('x-sveltekit-action') !== 'true') return true;
+	try {
+		const { type } = (await response.clone().json()) as { type?: unknown };
+		return type === 'success' || type === 'redirect';
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an action answer that does not read as Kit's is taken as a write: clearing the page is the side that never serves stale
+	} catch {
+		return true;
+	}
 }
 
 const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
@@ -485,46 +577,35 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 		set_postrender_app(app);
 	},
 
-	state: () => ({ runtime: null, flight: null, obs: null, eligible: false, credentials: false }),
+	state: () => ({ runtime: null, plan: null, key: '', flight: null, obs: null, refused: false }),
 
 	async page(ctx) {
 		const { event, path, facts, state } = ctx;
 		const runtime = (state.runtime = runtime_of(ctx));
-		// (a page request only: a remote call carries its page's URL, test/remote-call.test.ts)
-		const storing =
-			!ctx.forPage &&
-			!facts.private &&
-			!building &&
-			event.request.method.toUpperCase() === 'GET' &&
-			event.url.search === '' &&
-			!path.endsWith('__data.json') &&
-			!facts.answerForm &&
-			opted_in(ctx);
-		if (!storing) return;
-		// A request with the visitor's credentials is answered from the store, but its render is
-		// stored only where the route says the page is the same with them: test/plugin.test.ts › "a
-		// page rendered for one visitor is never served to another"
-		const may_store = storing === 'with-credentials' || !credentialed(event.request);
-		state.eligible = true;
-		if (dev) {
-			// observe only: the verdict teaches in `response`, nothing stores
+		const plan = (state.plan = plan_of(ctx));
+		state.key = store_key(event.url.pathname);
+		if (plan.teach) {
 			state.obs = observe_event(ctx);
+			if (plan.storable) facts.storable = true;
 			return;
 		}
+		if (!plan.serve) return;
+		const { key } = state;
+		const host = event.url.host;
 		// a deploy is a write: the entry's build label decides (servable); a boot's first read also
 		// starts the old build's pages' early cleanup, which no read waits for
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the store's failure was said; the next request checks again
 		deploy_check(runtime, version).then(undefined, () => {});
-		const hit = await store_get(runtime, path);
+		const hit = await store_get(runtime, key);
 		// (another build's entry, or one past its TTL, is a miss: the render below stores a fresh one
 		// over it; so is one a stale render is taking back out, which may be the page from before a
 		// publish, #332)
-		if (hit && servable(hit, ctx.options.ttl) && !retracting(path)) {
+		if (hit && servable(hit, ctx.options.ttl, host) && !retracting(key)) {
 			ctx.app.devtools({ domain: 'server', name: 'server.postrender', op: 'hit', url: path });
 			return serve(hit, 'hit', ctx);
 		}
-		if (!may_store) {
-			state.credentials = true;
+		if (!plan.store) {
+			if (!plan.personal) return;
 			ctx.app.devtools({
 				domain: 'server',
 				name: 'server.postrender',
@@ -534,13 +615,13 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 			});
 			return;
 		}
-		let flight = enter_flight(path);
+		let flight = enter_flight(key, host);
 		while ('joined' in flight) {
 			const outcome = await flight.joined;
 			// An invalidation ended the render it waited on (it may be the page from before the
 			// publish): ask again, so the requests let go share one new render.
 			if (outcome === STALE) {
-				flight = enter_flight(path);
+				flight = enter_flight(key, host);
 				continue;
 			}
 			if (outcome.stored) {
@@ -549,6 +630,7 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 			}
 			// The flight proved the page ineligible — render per-request, no new flight
 			// (a chain of flights would serialize renders of a page that never stores).
+			state.refused = true;
 			return;
 		}
 		// First cold request: open the flight + observe the render for the verdict.
@@ -564,8 +646,8 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 		// Action self-evict — a successful mutation on a page URL evicts its stored copy (mirrors
 		// Kit's actions-invalidate-loads semantics; origin store only). The response waits for it:
 		// the redirect's GET comes right after, and must not get the copy from before (#283).
-		if (event.request.method.toUpperCase() !== 'GET' && response.status < 400)
-			await self_evict(runtime, path);
+		if (state.plan?.clears && (await wrote(event.request, response)))
+			await self_evict(runtime, state.key);
 		const { flight, obs } = state;
 		if (flight && obs) {
 			state.flight = null;
@@ -638,11 +720,10 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 				settle(null);
 				capture_failed(path, failed);
 			}
-		} else if (state.credentials) {
-			// (rendered for this visitor: no shared cache keeps it either)
+		} else if (state.plan?.personal || state.refused) {
 			stamp_no_store(response);
-		} else if (dev && obs && state.eligible) {
-			dev_postrender_note(response, ctx, obs);
+		} else if (state.plan?.teach && obs) {
+			dev_postrender_note(response, ctx, obs, state.plan.teach);
 		}
 	},
 

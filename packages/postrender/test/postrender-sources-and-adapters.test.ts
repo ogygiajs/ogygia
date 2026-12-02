@@ -134,7 +134,7 @@ describe('cloudflare edge adapter', () => {
 			site: 'https://www.example.com'
 		});
 		expect(edge.headers({ url: '/fr/fr/x', ttl: 60 })['cache-tag']).toBe(
-			'p:/fr,p:/fr/fr,p:/fr/fr/x'
+			'p:/,p:/fr,p:/fr/fr,p:/fr/fr/x'
 		);
 		await edge.purgeUrl('/fr/fr/x');
 		expect(captured[0].url).toContain('/client/v4/zones/z1/purge_cache');

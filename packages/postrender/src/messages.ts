@@ -33,11 +33,22 @@ export const POSTRENDER_ERRORS = {
 	},
 	postrender_store_client_missing: {
 		text: (a: { client: string; commands: string }): string =>
-			`${a.client} client has no ${a.commands} — og.source tags need it`,
+			`${a.client} client has no ${a.commands} — every stored page needs it`,
 		details: (): string => prose`
-			The client handed to the store adapter has no set commands, which the adapter needs to
-			file each stored page under the sources it read (\`import.meta.og.source\`). Pass a
-			client that has them.
+			The client handed to the store adapter has no set commands. The adapter needs them on
+			every write: each stored page is filed under the build that stored it (so a deploy can
+			drop the old build's pages) and under the sources it read (\`import.meta.og.source\`).
+			Pass a client that has them.
+		`
+	},
+	postrender_ttl_invalid: {
+		text: (a: { ttl: string }): string =>
+			`postrender({ ttl }): ${a.ttl} is not a number of seconds`,
+		details: (): string => prose`
+			\`ttl\` is how long a stored page may be served, in seconds, rounded down and kept
+			between 1 and 86 400. A value that is not a number (\`NaN\`, a string) would make every
+			stored page too old to serve, so every request would render. Pass a number, or leave
+			\`ttl\` out for a day.
 		`
 	}
 };
@@ -107,8 +118,7 @@ export const POSTRENDER_WARNINGS = {
 			visitor got the page as the app rendered it, marked \`no-store\`, and nothing was
 			stored: the next request renders it again. Said once per page.
 
-			The error names what failed: often a stitched hole whose \`endpoint\` is not a URL, or
-			an edge adapter that threw.
+			The error names what failed: often a stitched hole whose \`endpoint\` is not a URL.
 		`
 	},
 	postrender_fanout_failed: {
@@ -137,15 +147,15 @@ export const POSTRENDER_WARNINGS = {
 	postrender_handle_unlisted: {
 		text: (): string => prose`
 			postrender.handle() runs, but \`postrender()\` is not listed in vite.config, so no page is
-			stored. Add it: \`plugins: [ogygia(), postrender(), sveltekit()]\`
-			(from '@ogygia/postrender/vite').
+			stored. Add it: \`plugins: [ogygia(), postrender(), datashake(), sveltekit()]\`
+			(from '@ogygia/postrender/vite' and '@ogygia/datashake/vite').
 		`,
 		details: (): string => prose`
 			\`postrender.handle()\` is in the hooks, but the plugin's server half never started, so
 			nothing is ever stored.
 
 			List \`postrender()\` (from \`@ogygia/postrender/vite\`) in the \`plugins\` of vite.config,
-			beside \`ogygia()\`.
+			beside \`ogygia()\`, with \`datashake()\` (from \`@ogygia/datashake/vite\`), which it needs.
 		`
 	}
 };

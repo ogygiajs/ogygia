@@ -23,6 +23,7 @@
  *   const r = region.check(token, 'https://app.example', [id, props]);   // { ok: true, exp, nonce }
  */
 import { machine_error } from './messages.ts';
+import { nonces } from './nonces.ts';
 import { wall as wall_clock } from './ports/clock.ts';
 import { bytes as random_bytes } from './ports/random.ts';
 
@@ -141,8 +142,7 @@ export function capability(options: CapabilityOptions): Capability {
 	// wall: a token's expiry is read on another machine (one that mints, one that checks)
 	const now = options.now ?? (() => wall_clock());
 	const head = `${lp(name)}|${lp(String(version))}|`;
-	/** nonce → its token's expiry, while it could still be presented */
-	const seen = new Map<string, number>();
+	const seen = replay_max === undefined ? undefined : nonces({ max: replay_max });
 
 	const message = (audience: string, exp: number, n: string, fields: readonly string[]) => {
 		let m = `${head}${lp(audience)}|${lp(String(exp))}|${lp(n)}|${fields.length}`;
@@ -197,12 +197,10 @@ export function capability(options: CapabilityOptions): Capability {
 			const msg = message(audience, exp, n, fields);
 			if (!(verify ? verify(msg, m[4]!) : signer.verify(msg, m[4]!)))
 				return { ok: false, why: 'sig' };
-			if (replay_max !== undefined) {
-				if (seen.has(n)) return { ok: false, why: 'replayed' };
-				if (seen.size >= replay_max) for (const [k, e] of seen) if (e <= t) seen.delete(k);
-				// (full of live nonces: forgetting one would let it check twice, so the new one waits)
-				if (seen.size >= replay_max) return { ok: false, why: 'full' };
-				seen.set(n, end);
+			if (seen !== undefined) {
+				const took = seen.take(n, end, t);
+				if (took === 'seen') return { ok: false, why: 'replayed' };
+				if (took === 'full') return { ok: false, why: 'full' };
 			}
 			return { ok: true, exp, nonce: n };
 		}

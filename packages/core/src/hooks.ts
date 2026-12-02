@@ -607,7 +607,7 @@ class OgygiaHandle {
 			// (the app's own pass renders a router-fetched page as an ANSWER — every host planned,
 			// `#pass_document` — a form a store keyed by path does not hold)
 			const pass = html_pass(plugins, event);
-			facts.answerForm = !!pass && router_fetched(event);
+			facts.answerForm = (!!pass || server_delta_on()) && router_fetched(event);
 			// Flicker fix: on csr=false pages Kit resolves top-level `await query()` calls during
 			// SSR (populating the internal request store's `remote.implicit`) but only serializes
 			// them into the page when csr===true. We capture the resolved query responses and emit
