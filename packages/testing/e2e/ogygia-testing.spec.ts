@@ -32,6 +32,7 @@ test.beforeAll(async () => {
 		cmd: 'pnpm',
 		args: ['--dir', lab, 'dev', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
 		cwd: repo,
+		app: lab,
 		// (the dock off: `testing()` alone feeds the engine; devtools stays for profile()'s profiler)
 		env: { OGYGIA_TESTING: '1', ORIGIN: origin },
 		url: `${origin}/dt-lab`,

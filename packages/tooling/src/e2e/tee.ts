@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { sync_app } from './build.ts';
 import { append_server_log, server_log } from './server-log.ts';
 
 const command = process.env.OGYGIA_E2E_SERVE_COMMAND;
@@ -13,6 +14,7 @@ if (log !== undefined) {
 	mkdirSync(dirname(log), { recursive: true });
 	writeFileSync(log, '');
 }
+sync_app(process.cwd());
 const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
 child.stdout.on('data', (d: Buffer) => {
 	process.stdout.write(d);

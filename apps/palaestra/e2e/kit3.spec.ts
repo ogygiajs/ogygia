@@ -185,6 +185,7 @@ function spawn_dev(base: string): Promise<SpawnedServer> {
 			'--strictPort'
 		],
 		cwd: APP,
+		app: null,
 		env: { OGYGIA_SECRET: SECRET },
 		url: `${base}/`,
 		timeout_ms: 120_000
@@ -224,6 +225,7 @@ test.describe('SvelteKit 3: build + dev on the packed ogygia (self-building fixt
 				cmd: 'node',
 				args: ['build/index.js'],
 				cwd: APP,
+				app: null,
 				env: {
 					PORT: String(BUILD_PORT),
 					HOST: '127.0.0.1',

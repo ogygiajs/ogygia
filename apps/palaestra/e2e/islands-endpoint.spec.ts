@@ -28,6 +28,7 @@ test.beforeAll(async () => {
 			'127.0.0.1'
 		],
 		cwd: palaestra,
+		app: null,
 		env: { OGYGIA_ENDPOINT: ENDPOINT, ORIGIN: base },
 		url: `${base}/lake-kit/`,
 		timeout_ms: 60_000

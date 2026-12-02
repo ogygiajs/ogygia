@@ -41,6 +41,7 @@ test.describe('PAGE-CSR invariant: csr=false ONLY in a deep catch-all — root-l
 			cmd: 'node',
 			args: ['build/index.js'],
 			cwd: dir,
+			app: null,
 			env: { PORT: String(PORT), ORIGIN: base },
 			url: `${base}/spa`,
 			ready: (res) => res.ok

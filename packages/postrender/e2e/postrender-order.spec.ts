@@ -25,6 +25,7 @@ function serve_build(hooks: string, port: number): Promise<SpawnedServer> {
 		cmd: 'node',
 		args: ['build/index.js'],
 		cwd: dir,
+		app: null,
 		env: { PORT: String(port), ORIGIN: origin, POSTRENDER_HOOKS: hooks },
 		url: `${origin}/api/state`,
 		ready: (res) => res.ok
@@ -87,9 +88,11 @@ test.describe('POSTRENDER handle order: misordered = dev error / production warn
 			cmd: 'pnpm',
 			args: ['--dir', dir, 'dev', '--port', String(port), '--strictPort', '--host', '127.0.0.1'],
 			cwd: dir,
+			app: dir,
 			env: { POSTRENDER_HOOKS: 'misordered' },
 			url: `${base}/api/state`,
-			timeout_ms: 120_000
+			timeout_ms: 120_000,
+			ready: (res) => res.status === 500
 		});
 		try {
 			const res = await fetch(`${base}/fr/fr/c/order`);

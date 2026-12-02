@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import global_build, { build_app, E2E_OUT_DIR } from '../src/e2e/build.ts';
 
 const SCRIPT = fileURLToPath(new URL('../src/e2e/build.ts', import.meta.url));
+const TEE = fileURLToPath(new URL('../src/e2e/tee.ts', import.meta.url));
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 describe('e2e build', () => {
@@ -48,7 +49,9 @@ describe('e2e build', () => {
 	it('E2E_NO_BUILD=1 reuses the existing build: nothing is built', () => {
 		vi.stubEnv('E2E_NO_BUILD', '1');
 		vi.spyOn(console, 'log').mockImplementation(() => {});
-		expect(() => build_app(temp())).not.toThrow();
+		const dir = temp();
+		stand_ins(dir, 'process.exit(1);');
+		expect(() => build_app(dir)).not.toThrow();
 	});
 
 	it('a build that fails throws, naming the app', () => {
@@ -109,12 +112,44 @@ describe('e2e build', () => {
 		vi.stubEnv('E2E_NO_BUILD', '1');
 		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 		const dir = temp();
+		stand_ins(dir, 'process.exit(1);');
 		global_build({ metadata: { build: dir } } as unknown as FullConfig);
 		expect(log.mock.calls.join('\n')).toContain(dir);
 	});
 
+	it('E2E_NO_BUILD=1 still syncs: the reused build is served from source in dev too, which needs the tsconfig the app extends', () => {
+		vi.stubEnv('E2E_NO_BUILD', '1');
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		const dir = temp();
+		stand_ins(dir, 'process.exit(1);');
+		build_app(dir);
+		expect(existsSync(join(dir, '.svelte-kit/tsconfig.json'))).toBe(true);
+	});
+
+	it("a suite's served app is synced before its command runs, whatever the command (a dev server builds nothing)", () => {
+		const dir = temp();
+		stand_ins(dir, 'process.exit(1);');
+		const r = spawnSync(process.execPath, [TEE], {
+			cwd: dir,
+			env: {
+				...process.env,
+				OGYGIA_E2E_OUT_DIR: E2E_OUT_DIR,
+				OGYGIA_E2E_SERVE_COMMAND: `node -e "process.exit(require('node:fs').existsSync('.svelte-kit/tsconfig.json') ? 0 : 3)"`
+			},
+			encoding: 'utf8'
+		});
+		expect(r.status).toBe(0);
+	});
+
+	it('as a globalSetup with no app named it throws', () => {
+		expect(() => global_build({ metadata: {} } as unknown as FullConfig)).toThrow(
+			'the config names no app'
+		);
+	});
+
 	it('run as a command it builds the app in the current directory', () => {
 		const dir = temp();
+		stand_ins(dir, 'process.exit(1);');
 		const r = spawnSync(process.execPath, [SCRIPT], {
 			cwd: dir,
 			env: { ...process.env, E2E_NO_BUILD: '1' },

@@ -26,6 +26,7 @@ test.describe('POSTRENDER dev leg: vite dev never serves/fills the store (edits 
 			cmd: 'pnpm',
 			args: ['--dir', dir, 'dev', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
 			cwd: dir,
+			app: dir,
 			url: `${base}/api/state`,
 			timeout_ms: 120_000,
 			ready: (res) => res.ok

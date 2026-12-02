@@ -43,6 +43,7 @@ test.describe('pure csr=true app: direct interactive <Region> degrades to Kit, n
 				cmd: vite,
 				args: ['preview', '--port', String(PORT), '--strictPort'],
 				cwd: app,
+				app: null,
 				env: { ORIGIN: BASE },
 				url: `${BASE}/`,
 				timeout_ms: 30_000

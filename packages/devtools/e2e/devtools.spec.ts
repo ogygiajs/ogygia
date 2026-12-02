@@ -39,6 +39,7 @@ test.beforeAll(async () => {
 			'--force'
 		],
 		cwd: repo,
+		app: lab,
 		env: { OGYGIA_DEVTOOLS: '1', ORIGIN: base },
 		url: `${base}/interaction`,
 		timeout_ms: 120_000

@@ -4,8 +4,6 @@
 //   when `cmd` is a wrapper (pnpm → vite); signalling only the wrapper orphans the server on the port.
 // - the port must be free first: whoever is on it would answer the readiness poll. A port still held
 //   after PORT_WAIT_MS fails the spawn, naming the port.
-// - readiness is a poll of `url` (any HTTP answer by default — a 404 still means "up"), and counts
-//   only while our own child is still running.
 // - `kill()` resolves once the whole process group has exited (SIGKILL after a grace time), so the
 //   next spec can take the port and remove the app's directory.
 // - stdout/stderr are captured, and a boot failure throws WITH the log tail.
@@ -13,7 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { connect } from 'node:net';
 import { setTimeout as pause } from 'node:timers/promises';
 import { clock, machine } from '@ogygia/machine';
-import { E2E_BUILD_ENV } from './build.ts';
+import { E2E_BUILD_ENV, sync_app } from './build.ts';
 import { append_server_log } from './server-log.ts';
 
 /** A port a suite owns, moved up by `E2E_PORT_OFFSET`: when one machine runs a suite as several
@@ -27,11 +25,14 @@ export interface SpawnServerOptions {
 	cmd: string;
 	args: string[];
 	cwd: string;
+	/** The Kit app this server runs from source (a `vite dev`), synced before it starts; `null` for
+	 *  anything else (a built output, a preview, a plain server, an app with no tsconfig of Kit's). */
+	app: string | null;
 	env?: Record<string, string | undefined>;
 	/** Polled until it answers. */
 	url: string;
 	timeout_ms?: number;
-	/** Custom readiness (default: any HTTP status). */
+	/** Custom readiness (default: any status under 500). */
 	ready?: (res: Response) => boolean;
 }
 
@@ -122,6 +123,7 @@ export async function spawn_server(opts: SpawnServerOptions): Promise<SpawnedSer
 		await sleep(200);
 	}
 
+	if (opts.app !== null) sync_app(opts.app);
 	const logs: string[] = [];
 	const child = spawn(opts.cmd, opts.args, {
 		cwd: opts.cwd,
@@ -179,7 +181,7 @@ export async function spawn_server(opts: SpawnServerOptions): Promise<SpawnedSer
 			return logs.join('').split('\n').slice(-n).join('\n');
 		}
 	};
-	const ready = opts.ready ?? (() => true);
+	const ready = opts.ready ?? ((res: Response) => res.status < 500);
 	const start = clock.mono();
 	const timeout = opts.timeout_ms ?? 60_000;
 	const answered = await m.scope.task(async (signal) => {

@@ -38,6 +38,7 @@ test.beforeAll(async () => {
 		cmd: 'node',
 		args: [join(OUT, 'build')],
 		cwd: app,
+		app: null,
 		env: { PORT: String(PORT), HOST: '127.0.0.1', ORIGIN: base },
 		url: `${base}/robots.txt`
 	});
@@ -45,6 +46,7 @@ test.beforeAll(async () => {
 		cmd: 'node',
 		args: [join(OUT, 'build')],
 		cwd: app,
+		app: null,
 		env: { PORT: String(BARE_PORT), HOST: '127.0.0.1', ORIGIN: bare, LAB_NO_HANDLE: '1' },
 		url: `${bare}/robots.txt`
 	});

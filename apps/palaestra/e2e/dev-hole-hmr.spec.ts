@@ -57,6 +57,7 @@ test.describe('dev: hole endpoint survives an HMR edit of its host', () => {
 				'127.0.0.1'
 			],
 			cwd: repo,
+			app: palaestra,
 			url: `${base}/lake-kit/`,
 			timeout_ms: 120_000
 		});
