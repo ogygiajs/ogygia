@@ -6,10 +6,8 @@
  */
 import { line } from './internal/messages.ts';
 
-const words: string[] = [];
-for (const arg of process.argv.slice(2)) {
-	if (arg.startsWith('-')) break;
-	words.push(arg);
-}
+const args = process.argv.slice(2);
+const first_flag = args.findIndex((arg) => arg.startsWith('-'));
+const words = first_flag === -1 ? args : args.slice(0, first_flag);
 process.stderr.write(`${line('command_removed', { command: words.join(' ') })}\n`);
 process.exitCode = 1;

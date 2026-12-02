@@ -129,6 +129,10 @@ The only rung that touches the framework. Everything after is a consumer.
 
 ## Rung 8 — AiTools (AI as a first-class devtools consumer)
 
+> **REMOVED in 0.18** with the whole CLI. The agent now works from the ogygia skill and calls the
+> exported functions (`inspectRegions`, `profileDigest`, `flagInventory`, `probePeer`) from its own
+> scripts. What follows is the history of v1.
+>
 > **SHIPPED (v1):** `npx ogygia mcp` — a hand-rolled stdio JSON-RPC MCP server
 > (`packages/ogygia/src/mcp.ts`, dispatched from the CLI, built to `dist/mcp.js`). Zero runtime deps
 > beyond ogygia's own compiler (Playwright is an optional peer, only for `ogygia_debug`). Five tools:

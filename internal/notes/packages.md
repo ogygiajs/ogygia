@@ -383,8 +383,8 @@ Core rename goes LAST: many build paths key off the package name `ogygia`.
       statically from the file) (user: public names say REGION, never island); found by name
       (`<name>/client`), statically imported into the boot entry / `bootDev([…])` / the Kit-page dev boot;
       one gate `__OGYGIA_CLIENT_PLUGINS__` folds every call when none (per-hook DCE: later).
-    - `ogygia mcp` loads `@ogygia/devtools/report` from the app's install at first need (moves to the CLI
-      package later). The maps' gzip mark is `PROFILER_MAPS_GZ_PREFIX` in compiler ids.
+    - `ogygia mcp` loaded `@ogygia/devtools/report` from the app's install at first need (the CLI and its
+      MCP server were removed in 0.18; scripts call `profileDigest` directly). The maps' gzip mark is `PROFILER_MAPS_GZ_PREFIX` in compiler ids.
     - `ogygia({ devtools, profiler })` → `devtools({ dock, profiler })` from `@ogygia/devtools/vite`
       (legacy-key errors name the new spelling).
 - NEXT (user, 2026-10-31: "yes love it lets do it"): FLATTEN `regions.*` onto ogygia()'s root —
@@ -422,7 +422,8 @@ Core rename goes LAST: many build paths key off the package name `ogygia`.
     `types` → dist, publishConfig → dist; `./vite`, `./internal/compiler`, `./internal/region-core`,
     `./internal/compiler-browser(-full)` → dist like core's), each a one-line `export * from
     '@ogygia/core/<x>'` (core has no default exports on any subpath). `ogygia/types` is `/// <reference
-    types="@ogygia/core/types" />`. The bin (`src/cli.ts`, the front door to `@ogygia/cli`) moved here
+    types="@ogygia/core/types" />`. The bin (`src/cli.ts`, the front door to `@ogygia/cli`; since 0.18 a stub that prints
+    `command_removed`) moved here
     with README/LICENSE/CHANGELOG (`ogygia` is the npm package with that history); core got a short
     README. Built with `library()` + the cli bundle config; core's tsdown lost its cli config. The shell
     repeats core's peers so an install hands core the app's svelte/kit/vite.
@@ -530,7 +531,7 @@ Core rename goes LAST: many build paths key off the package name `ogygia`.
 | `@ogygia/flags`      | flags.ts, src/flags                                                                                                                                                             | `/openfeature` subpath                                                                                                                                                                                                                                   |
 | `@ogygia/freeze`     | src/freeze                                                                                                                                                                      | adapters as subpaths (no npm deps today)                                                                                                                                                                                                                 |
 | `@ogygia/testing`    | src/testing                                                                                                                                                                     | depends on devtools + profiler                                                                                                                                                                                                                           |
-| `@ogygia/cli`        | cli.ts, mcp.ts, perf/                                                                                                                                                           | owns the `ogygia` bin; no MCP SDK dep today                                                                                                                                                                                                              |
+| `@ogygia/cli`        | cli.ts, mcp.ts, perf/                                                                                                                                                           | REMOVED in 0.18: init and site init are skill sections, perf/bisect live unpublished in `internal/perf`                                                                                                                                                  |
 
 NOT a package: `internal/compiler-browser(-full)`. Two re-export barrels over the compiler, used only
 by the docs Observatory. Keep as core subpaths.
@@ -568,7 +569,7 @@ by the docs Observatory. Keep as core subpaths.
    `ogygia-plugin-*` + the `ogygia-plugin` npm keyword.
 5. ~~The main-package question~~ DECIDED (user, 2026-10-31): `ogygia` is the thin front door — it
    re-exports everything from `@ogygia/core` as-is and owns the `npx ogygia` command (its bin runs
-   the app's `@ogygia/cli`). Not batteries-included: plugins are installed and listed per app. (R11.)
+   the app's `@ogygia/cli`; 0.18 removed the CLI, and the bin now only says so). Not batteries-included: plugins are installed and listed per app. (R11.)
 6. TODO TO DISCUSS (user, 2026-10-31): SCOPE THE E2E SUITE like turbo scopes unit tests. Today it is
    one root Playwright run, outside turbo, always in full. Idea: group specs by owning package, give
    each package an `e2e` turbo task keyed on its own inputs + core's build, so a devtools change runs
