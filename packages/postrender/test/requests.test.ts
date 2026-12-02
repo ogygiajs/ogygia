@@ -12,7 +12,7 @@ import { install, mark_handled, reset_for_tests } from '../src/registry.ts';
 import { MemoryStore } from '../src/memory-store.ts';
 import type { PostrenderEntry } from '../src/types.ts';
 import { REQUESTS } from '../src/requests.ts';
-import { check, dead_fields } from '@ogygia/machine/testing';
+import { check, dead_fields, table } from '@ogygia/machine/testing';
 
 vi.mock('$app/env', () => ({ building: false, dev: false, version: 'test' }));
 
@@ -127,6 +127,39 @@ describe('what a stored page answers', () => {
 	});
 });
 
+describe('a router fetch rendered as less than the whole document (server delta)', () => {
+	async function delta(runtime: ReturnType<typeof install>, path: string) {
+		const c = ctx(new Request(`http://x.test${path}`, { headers: { 'x-ogygia-spa': '1' } }), {
+			cookies: jar as never
+		} as never);
+		c.facts.answerForm = true;
+		mark_handled(c.event, runtime);
+		const page = (await server.page?.(c)) ?? undefined;
+		const own = html('<p>the delta</p>');
+		const out = page ?? (await server.response?.(c, own)) ?? own;
+		await server.done?.(c);
+		return { page, out };
+	}
+
+	it('is never stored as the page', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		const { page, out } = await delta(runtime, '/sd/');
+		expect(page).toBeUndefined();
+		expect(out.headers.get('x-ogygia-postrender')).toBeNull();
+		expect(await store.get('/sd/')).toBeNull();
+	});
+
+	it('is never answered with the stored page', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/sd/', stored_page(), { ttl: 60 });
+		const { page } = await delta(runtime, '/sd/');
+		expect(page).toBeUndefined();
+		expect(await store.get('/sd/')).not.toBeNull();
+	});
+});
+
 describe('a render that proved the page per-visitor', () => {
 	it('the requests that joined it are stamped private, no-store too', async () => {
 		const runtime = install({ store: new MemoryStore() });
@@ -169,10 +202,16 @@ describe('the request table', () => {
 				!r.input.credentials ||
 				r.input.route === 'with-credentials',
 			'a page served from the store whose render is not stored is the visitor’s own': (r) =>
-				!('plan' in r) || r.plan.personal === (r.plan.serve && !r.plan.store)
+				!('plan' in r) || r.plan.personal === (r.plan.serve && !r.plan.store),
+			'a prerender never clears': (r) => !('plan' in r) || !r.input.building || !r.plan.clears,
+			'dev is never personal': (r) => !('plan' in r) || !r.input.dev || !r.plan.personal
 		});
 		expect(rows).toBeGreaterThan(0);
 		expect(dead_fields(REQUESTS)).toEqual([]);
+	});
+
+	it('every row, as a table a reviewer reads', async () => {
+		await expect(table(REQUESTS)).toMatchFileSnapshot('__snapshots__/requests.md');
 	});
 });
 
