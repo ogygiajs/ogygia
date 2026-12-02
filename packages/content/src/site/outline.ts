@@ -13,6 +13,47 @@ import { flights, STALE } from '@ogygia/machine';
  */
 export const OUTLINE_TOKEN: unique symbol = Symbol.for('ogygia.content.outline-token');
 
+/** Internal: map an entry id (within a collection) to its slug, for graph relations. */
+export const SLUG_FOR: unique symbol = Symbol.for('ogygia.content.slug-for');
+
+/** Internal: the outline as the page at a slug reads it (its own coordinate on a `dimensions()`
+ *  site). */
+export const READER: unique symbol = Symbol.for('ogygia.content.read-from');
+
+/**
+ * The outline as one page reads it. An address handed in is written as that page writes it (on a
+ * `dimensions()` site: without the coordinate prefix); every slug handed back is the site's full
+ * slug.
+ */
+export type Reader = {
+	tree(base: string, ctx: ReadContext): Promise<NavTree>;
+	resolve(
+		address: string,
+		ctx: ReadContext
+	): Promise<{ record: Resolved; collection: Collection } | null>;
+	alias(address: string, ctx: ReadContext): Promise<string | undefined>;
+	slug_for(collection: Collection, entryId: string, ctx: ReadContext): Promise<string | undefined>;
+};
+
+type ReaderSource = {
+	[READER]?: (from: string) => Reader;
+	[SLUG_FOR]?: (c: Collection, id: string, ctx: ReadContext) => Promise<string | undefined>;
+};
+
+/** The reader for the page at `from` (a full slug). A plain outline reads the same from every
+ *  page. */
+export function reader_of(ol: Outline, from: string): Reader {
+	const src = ol as Outline & ReaderSource;
+	const own = src[READER];
+	if (own) return own.call(ol, from);
+	return {
+		tree: (base, ctx) => ol.tree(base, ctx),
+		resolve: (address, ctx) => ol.resolve(address, ctx),
+		alias: (address, ctx) => ol.alias(address, ctx),
+		slug_for: async (c, id, ctx) => src[SLUG_FOR]?.call(ol, c, id, ctx)
+	};
+}
+
 /** A content collection, as the outline consumes it (the browser-safe `content()` handle). */
 export type Collection = ContentHandle<Record<string, unknown>, unknown>;
 
@@ -184,8 +225,6 @@ export interface Outline {
 		ctx?: ReadContext,
 		scope?: TrailScope
 	): Promise<{ prev?: NavRef; next?: NavRef }>;
-	/** Map an entry id (within a collection) to its slug — for resolving graph relations. */
-	slug_for(collection: Collection, entryId: string, ctx?: ReadContext): Promise<string | undefined>;
 	/** Canonical slug for a declared old address (redirect history), or `undefined`. */
 	alias(slug: string, ctx?: ReadContext): Promise<string | undefined>;
 	/** The whole redirect map: old slug → canonical slug. */
@@ -282,7 +321,7 @@ class OutlineImpl implements Outline {
 		return { prev: ref(m.order[i - 1]), next: ref(m.order[i + 1]) };
 	}
 
-	async slug_for(collection: Collection, entryId: string, ctx: ReadContext = {}) {
+	async [SLUG_FOR](collection: Collection, entryId: string, ctx: ReadContext = {}) {
 		const m = await this.#ready(ctx);
 		const idx = m.collections.indexOf(collection);
 		return idx < 0 ? undefined : m.slug_of.get(idx)?.get(entryId);
@@ -334,7 +373,7 @@ function to_ref(r: LeafRecord, base: string): NavRef {
 	};
 }
 
-function with_base(tree: NavTree, base: string): NavTree {
+export function with_base(tree: NavTree, base: string): NavTree {
 	return tree.map((item): NavItem => {
 		if (item.kind === 'group') return { ...item, items: with_base(item.items, base) };
 		if (item.kind === 'link') return item;

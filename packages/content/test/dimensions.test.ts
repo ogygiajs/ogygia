@@ -4,6 +4,7 @@ import { content } from '../src/index.ts';
 import type { Heading, Source, SourceEntry } from '../src/index.ts';
 import { site as siteRaw } from '../src/site/site.ts';
 import { dimensions, is_dimensioned } from '../src/site/dimensions.ts';
+import { reader_of } from '../src/site/outline.ts';
 import { build_docs } from '../src/site/search.ts';
 import type { NavGroup, NavLeaf, NavTree } from '../src/site/types.ts';
 
@@ -183,15 +184,16 @@ describe('dimensions — switcher never dead-ends', () => {
 });
 
 describe('dimensions — relations, aliases and failures', () => {
-	it("an entry's slug carries the prefix of the coordinate that places it", async () => {
+	it("an entry's slug carries the prefix of the reader's coordinate, and never leaves it", async () => {
 		const en_c = en();
 		const fr_c = fr();
 		const d = dimensions({
 			axes: { locale: { values: ['en', 'fr'], default: 'en' } },
 			resolve: ({ locale }) => (locale === 'fr' ? fr_c : en_c)
 		});
-		expect(await d.slug_for(fr_c, 'guide/b')).toBe('fr/guide/b');
-		expect(await d.slug_for(en_c, 'guide/c')).toBe('guide/c');
+		expect(await reader_of(d, 'fr/guide/a').slug_for(fr_c, 'guide/b', {})).toBe('fr/guide/b');
+		expect(await reader_of(d, 'guide/a').slug_for(en_c, 'guide/c', {})).toBe('guide/c');
+		expect(await reader_of(d, 'guide/a').slug_for(fr_c, 'guide/b', {})).toBeUndefined();
 	});
 
 	it('a resolve that throws at once is not kept: the next page builds', async () => {

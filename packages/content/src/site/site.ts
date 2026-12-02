@@ -13,6 +13,8 @@ import type { RssItem } from './emit.ts';
 import {
 	href_of,
 	outline,
+	reader_of,
+	type Reader,
 	type Collection,
 	type Outline,
 	type OutlineSpec,
@@ -257,13 +259,7 @@ class OgygiaSite implements Site {
 	}
 
 	nav(o: BaseOption & { slug?: string; context?: ReadContext } = {}) {
-		const ol = this.outline;
-		const ctx = o.context ?? {};
-		if (is_dimensioned(ol)) {
-			const coord = o.slug !== undefined ? ol.coordinateOf(o.slug) : undefined;
-			return ol.tree(o.base ?? this.#base, coord, ctx);
-		}
-		return ol.tree(o.base ?? this.#base, ctx);
+		return reader_of(this.outline, o.slug ?? '').tree(o.base ?? this.#base, o.context ?? {});
 	}
 
 	async switcher(slug: string, o: BaseOption & { context?: ReadContext } = {}) {
@@ -295,7 +291,7 @@ class OgygiaSite implements Site {
 
 		const headings = extract_headings(entry.meta);
 		const { prev, next } = await ol.neighbors(record.slug, base, ctx, this.#trail);
-		const related = await resolve_related(entry, collection, ol, base, ctx);
+		const related = await resolve_related(entry, collection, reader_of(ol, slug), base, ctx);
 		const suggested = choose_suggested(this.#prevNext, related, next);
 
 		const view: PageView = {
@@ -312,7 +308,7 @@ class OgygiaSite implements Site {
 				suggested
 			},
 			...(is_dimensioned(ol)
-				? { coordinate: ol.coordinateOf(slug), fallback: await ol.fallbackOf(slug) }
+				? { coordinate: ol.coordinateOf(slug), fallback: await ol.fallbackOf(slug, ctx) }
 				: {})
 		};
 		return view as PageView<Data, Meta>;
@@ -416,7 +412,7 @@ function extract_headings(meta: unknown): Heading[] {
 async function resolve_related(
 	entry: Entry<Record<string, unknown>, unknown>,
 	collection: Collection,
-	ol: Outline,
+	reader: Reader,
 	base: string,
 	ctx: ReadContext = {}
 ): Promise<NavRef[]> {
@@ -426,7 +422,7 @@ async function resolve_related(
 	const out: NavRef[] = [];
 	for (const ref of refs) {
 		if (!ref) continue;
-		const slug = await ol.slug_for(collection, ref.id, ctx);
+		const slug = await reader.slug_for(collection, ref.id, ctx);
 		if (!slug) continue;
 		const data = ref.data as Record<string, unknown>;
 		const title = typeof data.title === 'string' ? data.title : ref.id;
