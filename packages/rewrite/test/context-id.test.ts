@@ -40,10 +40,64 @@ describe('ctx.id()', () => {
 		expect(other[2]).toBe('1');
 	});
 
-	it('equal elements of one batch, rendered once, share the id their render wrote', async () => {
-		const { chunk } = response([labelled('x-a')]);
-		const out = await chunk(doc('<x-a>same</x-a><x-a>same</x-a>'));
-		expect(ids_in(out.html)).toEqual(['1', '1']);
+	it('equal elements of one batch whose render took ids get their own render, and their own ids', async () => {
+		const seen: number[] = [];
+		const rw = labelled('x-a');
+		const render = rw.render;
+		const { chunk } = response([
+			{ ...rw, render: (els, ctx) => (seen.push(els.length), render(els, ctx)) }
+		]);
+		const out = await chunk(doc('<x-a>same</x-a><x-a>same</x-a><x-a>same</x-a>'));
+		expect(ids_in(out.html)).toEqual(['1', '2', '3']);
+		expect(seen).toEqual([1, 2]);
+	});
+
+	it('equal elements whose render took no id are still rendered once', async () => {
+		const seen: number[] = [];
+		const { chunk } = response([
+			{ match: 'x-a', render: (els) => (seen.push(els.length), els.map((el) => el.html)) }
+		]);
+		await chunk(doc('<x-a>same</x-a><x-a>same</x-a>'));
+		expect(seen).toEqual([1]);
+	});
+
+	it('cards that differ only in what they hold render apart when they take ids, so each card has its own', async () => {
+		const { chunk } = response([{ ...labelled('x-card'), hold: ['x-panel'] }]);
+		const out = await chunk(
+			doc('<x-card><x-panel>A</x-panel></x-card><x-card><x-panel>B</x-panel></x-card>')
+		);
+		expect(out.html).toContain(
+			'<x-card data-id="1"><x-panel>A</x-panel></x-card><x-card data-id="2"><x-panel>B</x-panel></x-card>'
+		);
+	});
+
+	it('equal elements whose batch failed, each retried alone, still get their own ids', async () => {
+		const { chunk, failed } = response([
+			{
+				match: 'x-a',
+				render: (els, ctx) => {
+					if (els.length > 1) throw new Error('no batches');
+					return els.map((el) => el.html.replace('>', ` data-id="${ctx.id()}">`));
+				}
+			}
+		]);
+		const out = await chunk(doc('<x-a>same</x-a><x-a>same</x-a><x-b></x-b><x-a>other</x-a>'));
+		expect(failed).toEqual([]);
+		expect(new Set(ids_in(out.html)).size).toBe(3);
+	});
+
+	it('a page the router fetches is an answer too: its ids carry a prefix of its own', async () => {
+		const { pass } = response([labelled('x-a')]);
+		const out = await pass.document(doc('<x-a>1</x-a><x-a>2</x-a>'), {
+			csr: false,
+			answer: true,
+			head: true,
+			body: true,
+			done: true
+		});
+		const [one, two] = ids_in(out.html).map((id) => ANSWER_ID.exec(id));
+		expect(one?.[1]).toBe(two?.[1]);
+		expect([one?.[2], two?.[2]]).toEqual(['1', '2']);
 	});
 
 	it('a page rewrite gets one too, in a document and in a region answer', async () => {
@@ -90,10 +144,10 @@ describe('ctx.id() rules (a component library splits markers on "." and puts ids
 			({ page, answers }) => {
 				const all: string[] = [];
 				const doc_ids = new Ids();
-				for (let i = 0; i < page; i++) all.push(doc_ids.next('document'));
+				for (let i = 0; i < page; i++) all.push(doc_ids.next(false));
 				for (const n of answers) {
 					const ids = new Ids();
-					for (let i = 0; i < n; i++) all.push(ids.next('region'));
+					for (let i = 0; i < n; i++) all.push(ids.next(true));
 				}
 				for (const id of all) expect(ID_RULES(id), id).toBe(true);
 				expect(new Set(all).size).toBe(all.length);
