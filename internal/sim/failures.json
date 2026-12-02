@@ -255,6 +255,36 @@
 	],
 	"covered": [
 		{
+			"site": "packages/rewrite/src/hold.ts > lost > result:0",
+			"reason": "a render that drops a held element's mark fails that element with rewrite_held_lost, so the held element is never lost from the page",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a restored host inside a held element keeps its og-h, and a render that drops its mark fails the element rather than lose it"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_in > result:0",
+			"reason": "a mark that carries an on… handler or an ogygia mark is refused, and the element goes out as ogygia rendered it",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_in > result:1",
+			"reason": "a content mark carries no attributes, so one that does fails the element",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a content mark carrying attributes fails the element: content takes no relocation attributes"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > not-ok:0",
+			"reason": "a held part that cannot go back fails the element instead of sending its render without it",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "production says rewrite_held_lost once per response and element name"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
+			"reason": "a failed put-back is said with the code its cause names: rewrite_held_lost for a lost part, rewrite_element_failed for a refused attribute",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
+		},
+		{
 			"site": "packages/content/src/folder.ts > folder > throw:3",
 			"reason": "a folder() key outside the root its glob was stamped with fails with content_folder_key_outside_root, instead of being cut to a wrong id",
 			"test": "packages/content/test/folder-root.test.ts",

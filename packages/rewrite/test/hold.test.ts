@@ -101,6 +101,15 @@ describe('hold', () => {
 			expect(out).toBe('<x-card><x-panel>p</x-panel></x-card>');
 		});
 
+	it('a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost', async () => {
+		const { pass, failed } = response([
+			card(undefined, (h) => h.replace('<og-held og-i="0">', '<og-held og-i="0" onclick="x()">'))
+		]);
+		const out = await pass.region('<x-card><x-panel>p</x-panel></x-card>');
+		expect(failed).toMatchObject([{ code: 'rewrite_element_failed', name: 'x-card' }]);
+		expect(out).toBe('<x-card><x-panel>p</x-panel></x-card>');
+	});
+
 	for (const [what, edit, error] of [
 		[
 			'dropped',
