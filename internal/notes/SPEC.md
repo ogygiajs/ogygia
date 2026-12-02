@@ -35,7 +35,7 @@ Requirements:
   playground/            # SvelteKit app using the library via workspace:*
 ```
 
-Use pnpm. Published deps: `@sveltejs/kit@^2.70.2`, `svelte@^5.56.8`, `@sveltejs/vite-plugin-svelte` latest, `vite` latest compatible, `@sveltejs/adapter-node` (need a real server for remote functions), `devalue`.
+Use pnpm. Published deps: `@sveltejs/kit@^2.70.2`, `svelte@^5.59.0`, `@sveltejs/vite-plugin-svelte` latest, `vite` latest compatible, `@sveltejs/adapter-node` (need a real server for remote functions), `devalue`.
 
 Playground config: `compilerOptions.experimental.async = true` in svelte.config.js; `kit.experimental.remoteFunctions = true` (verify exact flag name/shape against the _installed_ node_modules/@sveltejs/kit, not the v3 clone). Root `+layout.server.js` or per-page `export const csr = false;`.
 
