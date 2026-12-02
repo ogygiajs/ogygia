@@ -5,6 +5,8 @@ import { rewrite } from '../src/index.ts';
 import type { ElementRewrite, RewriteResult, RewriteSheet } from '../src/types.ts';
 import { doc, island, response } from './fixtures/response.ts';
 
+const NBSP = String.fromCharCode(0xa0);
+
 const sheet = (key: string, usedBy?: RewriteSheet['usedBy']): RewriteSheet => ({
 	key,
 	css: `.${key}{}`,
@@ -543,25 +545,41 @@ describe('sheet keys', () => {
 
 	it('a sheet key with whitespace HTML does not split on (a no-break space) is a key like any other', async () => {
 		const { pass, failed } = response([
-			card('x-card', '<i>own</i>', [{ key: 'a b', css: '.a{}', scope: 'page' }])
+			card('x-card', '<i>own</i>', [{ key: `a${NBSP}b`, css: '.a{}', scope: 'page' }])
 		]);
 		const out = await pass.region('<x-card>hi</x-card>');
 		expect(failed).toEqual([]);
-		expect(out).toContain('data-og-head="a b"');
+		expect(out).toContain(`data-og-head="a${NBSP}b"`);
 	});
 
 	it('a key of the render’s og-shadow with a no-break space stays one key when usedBy adds one', async () => {
 		const out = await response([
-			card('x-card', '<x-button>b</x-button>', [sheet('btn', 'x-button')], 'a b own')
+			card('x-card', '<x-button>b</x-button>', [sheet('btn', 'x-button')], `a${NBSP}b own`)
 		]).pass.region('<x-card>hi</x-card>');
-		expect(shadow_of(out, 'x-card')).toBe('a b own btn');
+		expect(shadow_of(out, 'x-card')).toBe(`a${NBSP}b own btn`);
 	});
 
-	it('a class with a no-break space is one class: class="a b" does not match .a', async () => {
+	it('a class with a no-break space is one class, and does not match .a', async () => {
 		const out = await response([
-			card('x-card', '<span class="a b">s</span>', [sheet('a', '.a')], 'own')
+			card('x-card', `<span class="a${NBSP}b">s</span>`, [sheet('a', '.a')], 'own')
 		]).pass.region('<x-card>hi</x-card>');
 		expect(shadow_of(out, 'x-card')).toBe('own');
+	});
+
+	it('a usedBy class with a no-break space is one class: accepted, and it matches that class', async () => {
+		const { pass, failed } = response([
+			card('x-card', `<span class="a${NBSP}b">s</span>`, [sheet('k', `.a${NBSP}b`)], 'own')
+		]);
+		const out = await pass.region('<x-card>hi</x-card>');
+		expect(failed).toEqual([]);
+		expect(shadow_of(out, 'x-card')).toBe('own k');
+	});
+
+	it('a usedBy tag name may be any valid custom element name, like x-é', async () => {
+		const { pass, failed } = response([card('x-card', '<x-é>e</x-é>', [sheet('k', 'x-é')], 'own')]);
+		const out = await pass.region('<x-card>hi</x-card>');
+		expect(failed).toEqual([]);
+		expect(shadow_of(out, 'x-card')).toBe('own k');
 	});
 
 	it('a usedBy tag name may hold a dot, like the custom element x-a.b', async () => {

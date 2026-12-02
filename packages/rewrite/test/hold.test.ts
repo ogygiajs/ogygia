@@ -6,6 +6,8 @@ import { rewrite_pass, step_of } from '../src/pass.ts';
 import type { ElementRewrite, RewriteElement } from '../src/types.ts';
 import { doc, event_of, island, response } from './fixtures/response.ts';
 
+const NBSP = String.fromCharCode(0xa0);
+
 /** A scoped render of `<x-card>`: a frame, Svelte's children in a slot, and `edit` on the result. */
 function card(seen?: RewriteElement[], edit: (html: string) => string = (h) => h): ElementRewrite {
 	return {
@@ -85,9 +87,9 @@ describe('hold', () => {
 			h.replace('<og-held og-i="0">', '<og-held class="c" og-i="0">')
 		);
 		const out = await response([styled]).pass.region(
-			'<x-card><x-panel class="a b">p</x-panel></x-card>'
+			`<x-card><x-panel class="a${NBSP}b">p</x-panel></x-card>`
 		);
-		expect(out).toContain('<x-panel og-c="0.0" class="a b c"');
+		expect(out).toContain(`<x-panel og-c="0.0" class="a${NBSP}b c"`);
 	});
 
 	it('a mark that writes an attribute twice counts the first, as a browser parses it', async () => {
@@ -152,7 +154,7 @@ describe('hold', () => {
 		});
 
 	it('a mark the render wrote text or an element into fails the element, said as rewrite_element_failed', async () => {
-		for (const inner of ['junk', '<b>junk</b>', ' ', '   ']) {
+		for (const inner of ['junk', '<b>junk</b>', NBSP, ` ${NBSP} `]) {
 			const { pass, failed } = response([
 				card(undefined, (h) =>
 					h.replace('<og-held og-i="0"></og-held>', `<og-held og-i="0">${inner}</og-held>`)

@@ -854,3 +854,23 @@ test('self-contained: the function source runs on its own (the handle inlines it
 	expect(document.querySelector('demo-card')!.shadowRoot!.adoptedStyleSheets.length).toBe(1);
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' inline ');
 });
+
+test('og-shadow lists keys split on any HTML whitespace: a line feed between two keys restores both sheets', () => {
+	document.head.insertAdjacentHTML(
+		'beforeend',
+		'<template data-og-head="a">i{color:rgb(1, 2, 3)}</template><template data-og-head="b">b{color:rgb(4, 5, 6)}</template>'
+	);
+	document.body.innerHTML =
+		'<demo-card og-h="0" og-shadow="a\nb"><b>t</b><slot><i og-c="0.0">a</i></slot></demo-card>';
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.shadowRoot!.adoptedStyleSheets.length).toBe(2);
+});
+
+test('og-keep lists attributes split on any HTML whitespace: class after a tab is the render’s own, set whole', () => {
+	document.body.innerHTML =
+		'<demo-card og-h="0" og-keep="x\tclass" class="mine" og-r=\'{"class":"own"}\'><slot><i og-c="0.0">a</i></slot></demo-card>';
+	expect(restore(document)).toBe(1);
+	const host = document.querySelector('demo-card') as Element & { __og_svelte_class?: string };
+	expect(host.getAttribute('class')).toBe('own');
+	expect(host.__og_svelte_class).toBeUndefined();
+});

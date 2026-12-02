@@ -132,6 +132,15 @@ describe('settle', () => {
 		expect(s.html).toContain('<!--og-c 0.3 t "  "-->');
 	});
 
+	it('og-keep lists attributes split on any HTML whitespace: a tab keeps data-title as a space does', async () => {
+		const html = page(`<demo-card class="own">x</demo-card>`);
+		const tabbed = (h: string) =>
+			fake_scoped(h).replace('og-keep="data-title"', 'og-keep="x\tdata-title"');
+		const s = await transformMarkup(html, tabbed, { kind: 'document' });
+		expect(s.html).toContain(`og-r="${'{&quot;class&quot;:&quot;own&quot;}'}"`);
+		expect(s.html).not.toContain('data-title&quot;:null');
+	});
+
 	it('a host without a plan loses every mark: left exactly as the transform wrote it', async () => {
 		const html = doc(
 			'<demo-card class="shell"><p>server</p></demo-card><demo-skip><p> keep </p></demo-skip>'
