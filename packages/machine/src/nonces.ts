@@ -1,15 +1,3 @@
-/**
- * nonces(): A BOUNDED MEMORY OF ONE-USE KEYS. Each key is taken once while it could still be
- * presented, and remembered until then. It holds at most `max` live keys: past that, a new key is
- * refused (`'full'`), never a live one forgotten, since a forgotten key could be taken twice. A key
- * whose time is up makes room.
- *
- *   const seen = nonces({ max: 100_000 });
- *   seen.take(nonce, expires_at, now); // 'taken' the first time, then 'seen' until expires_at
- *
- * Each take costs O(log n): the keys wait in a heap by when they expire, so a full memory never walks
- * every key to find room.
- */
 import { machine_error } from './messages.ts';
 
 /** What a {@link Nonces.take} says: `taken` (first time: kept until it expires), `seen` (taken
@@ -33,9 +21,7 @@ export interface NoncesOptions {
 
 class NonceMemory implements Nonces {
 	_max: number;
-	/** key → when it expires */
 	_live = new Map<string, number>();
-	/** a min-heap by expiry, as two arrays side by side */
 	_untils: number[] = [];
 	_keys: string[] = [];
 
@@ -57,7 +43,6 @@ class NonceMemory implements Nonces {
 		return 'taken';
 	}
 
-	/** Lets go every key whose time is up at `now`. */
 	_expire(now: number): void {
 		const untils = this._untils;
 		while (untils.length > 0 && untils[0]! <= now) this._live.delete(this._pop());
@@ -80,7 +65,6 @@ class NonceMemory implements Nonces {
 		keys[i] = key;
 	}
 
-	/** Removes the key that expires first, and gives it. */
 	_pop(): string {
 		const untils = this._untils;
 		const keys = this._keys;
@@ -106,7 +90,16 @@ class NonceMemory implements Nonces {
 }
 
 /**
- * A bounded memory of one-use keys: see the module comment.
+ * A bounded memory of one-use keys. Each key is taken once while it could still be presented, and
+ * remembered until then. It holds at most `max` live keys: past that, a new key is refused
+ * (`'full'`) and no live one is forgotten, since a forgotten key could be taken twice. A key whose
+ * time is up makes room. Keys wait in a heap by when they expire, so a take costs O(log n), full
+ * or not.
+ *
+ * ```ts
+ * const seen = nonces({ max: 100_000 });
+ * seen.take(nonce, expires_at, now); // 'taken' the first time, then 'seen' until expires_at
+ * ```
  */
 export function nonces(options: NoncesOptions): Nonces {
 	const max = options.max;

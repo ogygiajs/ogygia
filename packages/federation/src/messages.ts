@@ -52,9 +52,12 @@ export const FEDERATION_WARNINGS = {
 			it is full of calls that are still live, a new call is refused rather than an old one
 			forgotten: forgetting one would let a captured call be accepted a second time.
 
-			This server took more signed calls than its memory holds inside one window. Spread the
-			calls over more server instances, or lower \`skewMs\` so each call is remembered for a
-			shorter time (the clocks of the two apps must still agree within it).
+			This server took more signed calls than its memory holds inside one window: at the
+			default window, about 833 calls a second in one process. Every new signed call gets a 401
+			until older ones expire. The memory is shared by every peer, so one trusted peer sending
+			that many calls blocks the others too: find which peer sends them. Spread the calls over
+			more server instances, or lower \`skewMs\` so each call is remembered for a shorter time
+			(the clocks of the two apps must still agree within it).
 		`
 	},
 	federation_unregistered: {

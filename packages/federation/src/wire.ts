@@ -55,25 +55,19 @@ export const DEFAULT_SKEW_MS = 120_000;
 export const DEFAULT_MAX_BODY: number = 1024 * 1024;
 
 // ── replay defense ───────────────────────────────────────────────────────────────────────────
-/** The most calls the replay memory holds at once: every call accepted inside its window. */
 const MAX_LIVE_CALLS = 100_000;
-/** Every call this process accepted, while it could still be presented: by its nonce, which a
- *  call signed both ways carries in both (`sign_headers`), or by its signature when it has none.
- *  Only verified calls are kept, so a caller without a trusted key cannot fill it. Full, it
- *  refuses a new call and forgets none (#2312). Process-local: audience binding is the guarantee
- *  between instances. */
+const CALM_LIVE_CALLS = 90_000;
+const OLDER_NONCE_RE = /^(?:[A-Za-z0-9_-]{22})?$/;
 const calls = nonces({ max: MAX_LIVE_CALLS });
 const full = say({ max: 1 });
 
-/** Is this the first time the call is presented while it is live (until `until`, wall ms)?
- *  Remembers it when so. */
 function first_time(key: string, until: number, now: number): boolean {
 	const took = calls.take(key, until, now);
 	if (took === 'full') {
 		full.once('full', () => warn('federation_replay_full', { max: MAX_LIVE_CALLS }));
 		return false;
 	}
-	full.ok('full');
+	if (took === 'taken' && calls.size < CALM_LIVE_CALLS) full.ok('full');
 	return took === 'taken';
 }
 
@@ -148,7 +142,6 @@ function public_key(b64: string) {
 // as the legacy headers' was. Proved in test/federation.test.ts › "the call capability".
 const CALL = { name: 'federation.call', version: 1, ttl: { max: 1 } } as const;
 
-/** A token's nonce (`v<version>.<expiry ms>.<nonce>.<signature>`, @ogygia/machine). */
 const cap_nonce = (token: string): string => token.split('.')[2] ?? '';
 
 /** The mint side, one per private key (as cached as its KeyObject). */
@@ -172,8 +165,6 @@ function minter(b64: string): Capability {
 	return cap;
 }
 
-/** The check side, one per window. It keeps no replay memory: an accepted call is the process's
- *  `calls`, whichever window or signature checked it. */
 const checkers = cache<number, Capability>({
 	name: 'federation checkers',
 	max: 8
@@ -326,6 +317,7 @@ export function verify_signed_request(
 	const bhash = body_hash(body);
 	const pathq = url.pathname + url.search;
 	const token = request.headers.get(CAP_HEADER);
+	const now = clock.wall(); // wall: against the sender's signed timestamp
 	// A call with the capability is checked by it alone (a bad one is not saved by legacy headers)
 	if (token !== null) {
 		const fields = call_fields(request.method, pathq, bhash, user_b64);
@@ -333,7 +325,7 @@ export function verify_signed_request(
 		for (const aud of audiences) {
 			const r = checker(skew).check(token, aud, fields, verify);
 			if (!r.ok) continue;
-			if (!first_time(r.nonce, r.exp + skew, clock.wall())) return null;
+			if (!first_time(r.nonce, r.exp + skew, now)) return null;
 			return claims_of(user_b64);
 		}
 		return null;
@@ -342,10 +334,10 @@ export function verify_signed_request(
 	const sig = request.headers.get(SIG_HEADER);
 	if (!ts || !sig) return null;
 	const ts_n = Number(ts);
-	const now = clock.wall(); // wall: against the sender's signed timestamp
 	// a non-numeric ts → NaN; guard it, else `NaN > window` is false and the freshness gate opens
 	if (!Number.isFinite(ts_n) || Math.abs(now - ts_n) > skew) return null;
 	const nonce = request.headers.get(NONCE_HEADER) ?? '';
+	if (!OLDER_NONCE_RE.test(nonce)) return null;
 	const sig_buf = signature_bytes(sig);
 	if (!sig_buf) return null;
 	for (const aud of audiences) {
