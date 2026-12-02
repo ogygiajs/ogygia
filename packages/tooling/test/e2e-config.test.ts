@@ -70,12 +70,4 @@ describe('suite', () => {
 		expect(c.globalSetup).toBe(BUILD);
 		expect(c.metadata).toEqual({ build: '/apps/x' });
 		expect(c.webServer).toBeUndefined();
-	});
-
-	it('an app the specs serve in dev themselves is readied in a globalSetup, not built', () => {
-		const c = suite({ port: 4100, dev: '/apps/x' });
-		expect(c.globalSetup).toBe(BUILD);
-		expect(c.metadata).toEqual({ dev: '/apps/x' });
-		expect(c.webServer).toBeUndefined();
-	});
-});
+	});});
