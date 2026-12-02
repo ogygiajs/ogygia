@@ -100,7 +100,14 @@ Postrender watches each eligible render, and a page **stays per-request** when i
 - calls `getClientAddress()`, reads per-request `platform` data (anything but `platform.env`, `platform.caches` and the `waitUntil` hand-off), or calls `fetch` on its own origin (or a subdomain) while the request carries a cookie or `authorization`, since Kit sends them along,
 - reads a [feature flag](/docs/flags/guide), because a page under an A/B test must never store one variant,
 - writes a cookie, sets `set-cookie`, answers with a status other than 200, or streams load promises,
+- answers with a `content-security-policy` that holds a nonce, because one visitor's nonce would become every visitor's (use Kit's `csp: { mode: 'hash' }`, whose policy is kept on the stored copy),
 - or was requested with a query string.
+
+Only a `GET` for the page's document stores a page. A `HEAD` (the kind uptime and link checkers send) gets the stored copy's headers with no body when there is one, and is never stored. An `OPTIONS` request, Kit's `__data.json` request for the page, a [remote function](https://svelte.dev/docs/kit/remote-functions) call made from it, and a router fetch that skips the regions the browser already holds (`router: { serverDelta: true }`) all render as they would without postrender, and never get or replace the stored copy.
+
+A page is stored under its path as the URL carries it, still encoded, so `/x/a%2Fb` and `/x/a/b` are two pages, as they are two routes to Kit. It is served only on the host it was rendered for: a request on another host renders its own copy. Two hosts that serve the same path take turns at its one stored copy, so a multi-host app renders a page again each time the host changes; one deploy per host keeps each host's pages stored.
+
+The stored copy keeps the headers your page set (`setHeaders` or a handle), such as `content-language` or a `content-security-policy` with hashes. A `cache-control` your page sets wins over the verdict's `public, s-maxage=<ttl>`.
 
 A request that carries a cookie or an `authorization` header is also never **stored**, even when its render read nothing personal: it still gets a stored copy when there is one, but its own render is not kept and is stamped `private, no-store`. A route whose pages are the same with and without them (a site that sets an analytics cookie on everyone, say) opts in with `config = { postrender: 'with-credentials' }`. The purity check above still applies to those renders.
 
@@ -116,7 +123,9 @@ await postrender.invalidateWhere({ prefix: '/fr/fr/' });  // subtree — a local
 await postrender.invalidate(loadDoc, ['promo']);          // declared source — see below
 ```
 
-These reach the store and edges you gave `postrender.handle()`, with nothing else to set up. A successful form action also evicts its own page automatically, which mirrors Kit's behaviour of actions invalidating loads.
+These reach the store and edges you gave `postrender.handle()`, with nothing else to set up. A path may be given decoded (`/fr/é`) or encoded (`/fr/%C3%A9`): both name the same page, on every host. The URL purges of one invalidation reach each edge in as few calls as its API allows.
+
+A successful form action also evicts its own page automatically, which mirrors Kit's behaviour of actions invalidating loads. An action that returns `fail()` changed nothing, so its page stays stored. A remote `command` or `form` is not a request for the page it was called from, so it evicts nothing: call `postrender.invalidate()` in it for the pages it changes.
 
 **A deploy is a write too.** Every stored page records the build that stored it (Kit's `version.name`, the entry's `build`), and a page is served only to that build: for any other it is a miss, and the new build renders and stores its own. A new release never serves the old release's HTML, whose hashed assets the host may have dropped, even while old instances of a rolling deploy are still storing pages. On the first request after a boot with a new build, postrender also drops the pages the previous build stored, at the origin and at every edge, so they stop taking up room and no CDN keeps serving them.
 
@@ -155,7 +164,7 @@ Each adapter is a class you construct in `hooks.server.ts`. The stores:
 | Store                                     | Config                                                                                                                                                                                                                                                  |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `new MemoryStore(maxEntries?, maxBytes?)` | Up to 1000 entries and 64 MiB of HTML by default, least recently used dropped first. It lives in one process, so replicas don't share it; when you configure edges without a store, the server warns that invalidations can't reach the other replicas. |
-| `new ValkeyStore(client)`                 | A connected ioredis or node-redis v4 client. Pages are kept under `og:a:<path>` with the TTL as their expiry, and source receipts in sets under `og:t:<tag>`.                                                                                           |
+| `new ValkeyStore(client)`                 | A connected ioredis, node-redis v4 or node-redis v5 client. Pages are kept under `og:a:<path>` with the TTL as their expiry, and source receipts in sets under `og:t:<tag>`. An eviction scans and deletes only keys under `og:`.                       |
 | `new UpstashStore({ url, token })`        | The REST URL and token of an Upstash Redis database. Same keys as `ValkeyStore`, one HTTPS call per command, no client library.                                                                                                                         |
 | `new CloudflareKvStore(binding)`          | A Workers KV binding. KV is eventually consistent, so a far location can serve the old copy for up to about a minute after an invalidation, and KV's 60-second minimum raises any shorter TTL to 60 seconds.                                            |
 

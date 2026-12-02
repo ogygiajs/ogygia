@@ -3,6 +3,7 @@ import { clock, net, random } from '@ogygia/machine';
 import type { PostrenderMeta, EdgeAdapter } from '../types.ts';
 import { prefix_tags, normalize_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
+import { PurgeBatch } from './batch.ts';
 
 const TRAILING_SLASHES_RE = /\/+$/;
 
@@ -43,6 +44,13 @@ export class AkamaiEdge implements EdgeAdapter {
 	#config: AkamaiConfig;
 	#network: string;
 	#api_base: string;
+	#urls = new PurgeBatch(
+		(urls) =>
+			this.#signed_post(`/ccu/v3/invalidate/url/${this.#network}`, {
+				objects: urls.map((u) => this.#config.site.replace(TRAILING_SLASHES_RE, '') + u)
+			}),
+		200
+	);
 
 	constructor(config: AkamaiConfig) {
 		this.#config = config;
@@ -59,10 +67,8 @@ export class AkamaiEdge implements EdgeAdapter {
 		return out;
 	}
 
-	async purgeUrl(url: string): Promise<void> {
-		await this.#signed_post(`/ccu/v3/invalidate/url/${this.#network}`, {
-			objects: [this.#config.site.replace(TRAILING_SLASHES_RE, '') + url]
-		});
+	purgeUrl(url: string): Promise<void> {
+		return this.#urls.add(url);
 	}
 
 	async purgeWhere({ prefix }: { prefix: string }): Promise<void> {

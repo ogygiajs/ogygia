@@ -5,18 +5,21 @@ Kit's prerender, at request time, for [ogygia](https://ogygiajs.dev). A page who
 ## Install
 
 ```bash
-pnpm add @ogygia/postrender
+pnpm add @ogygia/postrender @ogygia/datashake
 ```
 
 ```ts
 // vite.config.ts
 import { ogygia } from 'ogygia/vite';
 import { postrender } from '@ogygia/postrender/vite';
+import { datashake } from '@ogygia/datashake/vite';
 
 export default defineConfig({
-	plugins: [ogygia(), postrender({ ttl: 86400 }), sveltekit()]
+	plugins: [ogygia(), postrender({ ttl: 86400 }), datashake(), sveltekit()]
 });
 ```
+
+`postrender()` needs `datashake()` beside it; without it the build fails, naming the line to add.
 
 ```ts
 // src/hooks.server.ts — postrender's handle goes BEFORE ogygia's

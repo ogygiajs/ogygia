@@ -26,8 +26,9 @@ export interface RequestFacts {
 	streamed: boolean;
 	/** The response belongs to one browser (devtools switched on for it): never store or share it. */
 	private: boolean;
-	/** An app transform renders this router-fetched page as an ANSWER, a form a store keyed by path
-	 *  does not hold. */
+	/** This router-fetched page is rendered in another form than the whole document: an ANSWER for
+	 *  the app's own transform, or a server-delta render that skips the regions the browser holds.
+	 *  A store keyed by path does not hold it. */
 	answerForm: boolean;
 	/** Data-source receipts (`s:<id>:<fp>`) the render filed — collected only once a plugin asks for
 	 *  them by setting a list here (a storable render's reverse index, a fragment's provenance). */

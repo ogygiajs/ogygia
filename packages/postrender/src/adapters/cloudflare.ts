@@ -2,6 +2,7 @@ import { net } from '@ogygia/machine';
 import type { PostrenderMeta, EdgeAdapter } from '../types.ts';
 import { prefix_tags, normalize_prefix } from '../key.ts';
 import { OgygiaError } from '../messages.ts';
+import { PurgeBatch } from './batch.ts';
 
 const TRAILING_SLASHES_RE = /\/+$/;
 const HTTP_SCHEME_RE = /^https?:\/\//;
@@ -30,6 +31,7 @@ export class CloudflareEdge implements EdgeAdapter {
 	#api_base: string;
 	#site: string;
 	#site_host: string;
+	#urls = new PurgeBatch((urls) => this.#purge({ files: urls.map((u) => this.#site + u) }), 30);
 
 	constructor(config: CloudflareConfig) {
 		this.#config = config;
@@ -50,8 +52,8 @@ export class CloudflareEdge implements EdgeAdapter {
 		return out;
 	}
 
-	async purgeUrl(url: string): Promise<void> {
-		await this.#purge({ files: [this.#site + url] });
+	purgeUrl(url: string): Promise<void> {
+		return this.#urls.add(url);
 	}
 
 	async purgeWhere({ prefix }: { prefix: string }): Promise<void> {
