@@ -1,7 +1,5 @@
 // The types say what the values hold: folder() and git() markdown entries carry headings and links,
 // and a live remote is Kit's live query, with `current` (#2279).
-/// <reference path="../../core/ambient.d.ts" />
-/// <reference path="../ambient.d.ts" />
 import { describe, expectTypeOf, it } from 'vitest';
 import type { RemoteLiveQuery } from '@sveltejs/kit';
 import { folder } from '../src/folder.ts';
