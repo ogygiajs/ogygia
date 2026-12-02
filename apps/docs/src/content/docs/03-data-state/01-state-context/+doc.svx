@@ -216,7 +216,9 @@ When the next page uses the same `keep` name, the live node and its mounted app 
 
 ### Half-filled forms
 
-This is on by default and needs no setup: an island form you partly filled in survives navigating away and back within the tab session, and is restored with `bind:` synced again. Turn it off for one field with `data-ogygia-no-keep` (useful for a one-time code or a fresh message box), or for everything with `ogygia({ router: { forms: false } })`.
+This is on by default and needs no setup: an island form you partly filled in survives navigating away and back within the tab session, and is restored with `bind:` synced again. An island that wakes more than 5 seconds after you come back starts with its fields blank.
+
+Secrets are never kept: a password or hidden input, a field whose `autocomplete` is `off` (on the field, or on its form unless the field's own `autocomplete` is exactly `on`), `current-password`, `new-password`, `one-time-code` or any `cc-` card field. Nothing is saved from them, and nothing is put back into them. A show-password toggle that switches the field to `type="text"` should leave `autocomplete="current-password"` (or `new-password`) on it, or mark it `data-ogygia-no-keep`, so it stays a secret while shown. Turn it off for any other field with `data-ogygia-no-keep` (useful for a fresh message box), or for everything with `ogygia({ router: { forms: false } })`.
 
 > Continuity ids must be unique per class. If two different classes are both named `'cart'`, they overwrite each other in the session Keep, and dev warns.
 

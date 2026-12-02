@@ -1,1 +1,0 @@
-Scanned 1 .svelte file(s) under <root>/plain/src — no marked regions. The whole tree is free server HTML.

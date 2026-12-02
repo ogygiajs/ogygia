@@ -1,3 +1,0 @@
-How this page behaves at runtime:
-
-• ./Price.svelte: a live region — baked at request, then revalidated in the background and morphed in place.

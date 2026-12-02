@@ -1,3 +1,0 @@
-How this page behaves at runtime:
-
-• ./C.svelte: an island. Its own hydration root; JS wakes on load. Props cross by value (devalue) — functions never cross, captured host state is a snapshot.

@@ -1,6 +1,0 @@
-# ogygia fragment probe — <origin>
-
-- routes endpoint (`/og/fragment/page`): not exposed here (no /og/fragment/page — page mounting unavailable)
-
-## Widgets (`__catalog`)
-__catalog returned non-JSON — not an ogygia widget catalog.

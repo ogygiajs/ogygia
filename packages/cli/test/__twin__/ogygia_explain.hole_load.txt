@@ -1,3 +1,0 @@
-How this page behaves at runtime:
-
-• ./Ad.svelte: a server island. Its HTML is fetched later from a signed endpoint (on load); show `ogygiaFallback` while it loads. Not interactive unless it nests its own wake island.
