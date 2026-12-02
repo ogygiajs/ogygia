@@ -324,6 +324,52 @@ describe('holdContent', () => {
 		]);
 	});
 
+	it('a holder the render closed on itself, its mark moved away, fails the element rather than put the content after it', async () => {
+		const { pass, failed } = response([
+			box((h) =>
+				h
+					.replace(
+						/<x-panel og-hc="0"([^>]*)><og-held og-i="0"><\/og-held><\/x-panel>/,
+						'<x-panel og-hc="0"$1/>'
+					)
+					.replace('</slot>', '<og-held og-i="0"></og-held></slot>')
+			)
+		]);
+		const html = '<x-card><x-panel>p</x-panel></x-card>';
+		expect(await pass.region(html)).toBe(html);
+		expect(failed.map((f) => f.code)).toEqual(['rewrite_held_lost']);
+		expect(failed[0].error).toContain('closed the element that holds content 0 on itself');
+	});
+
+	it('an element mark the render gave og-hc fails the element, said as rewrite_element_failed', async () => {
+		const { pass, failed } = response([
+			{
+				...card(undefined, (h) => h.replace('<og-held og-i="0">', '<og-held og-i="0" og-hc="0">')),
+				holdContent: ['x-box']
+			}
+		]);
+		const html = '<x-card><x-panel>p</x-panel><x-box>b</x-box></x-card>';
+		expect(await pass.region(html)).toBe(html);
+		expect(failed.map((f) => [f.code, f.error])).toEqual([
+			[
+				'rewrite_element_failed',
+				'held mark 0 cannot carry the attribute "og-hc": ogygia\'s marks are refused'
+			]
+		]);
+	});
+
+	for (const raw of ['textarea', 'script', 'style', 'title'])
+		it(`content of a raw-text element is never held, since a mark inside it is text: ${raw}`, async () => {
+			const seen: RewriteElement[] = [];
+			const { pass, failed } = response([
+				{ ...card(seen), hold: undefined, holdContent: () => true }
+			]);
+			const out = await pass.region(`<x-card><${raw}>a &lt; b</${raw}></x-card>`);
+			expect(failed).toEqual([]);
+			expect(seen[0].html).not.toContain('og-held');
+			expect(out).toContain(`a &lt; b</${raw}>`);
+		});
+
 	it('its test gets el.restored too', async () => {
 		const seen: RewriteElement[] = [];
 		const rw = (want: boolean): ElementRewrite => ({
