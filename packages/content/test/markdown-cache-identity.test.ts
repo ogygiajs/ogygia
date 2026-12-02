@@ -51,6 +51,16 @@ const compile = async (opts: MarkdownOptions, file = '/app/src/content/intro.md'
 };
 
 describe("the markdown cache follows the app's installs and config", () => {
+	it('reads a CommonJS Vite config too', () => {
+		const dir = (config?: string) => {
+			const d = fs.mkdtempSync(path.join(tmp, 'app-'));
+			fs.writeFileSync(path.join(d, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
+			if (config) fs.writeFileSync(path.join(d, 'vite.config.cjs'), config);
+			return install_identity(d);
+		};
+		expect(dir('module.exports = { a: 1 };\n')).not.toBe(dir());
+	});
+
 	it('an app with another lockfile or config file has another identity', () => {
 		const app = (lock: string, config: string) => {
 			const dir = fs.mkdtempSync(path.join(tmp, 'app-'));

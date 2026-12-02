@@ -160,6 +160,18 @@ describe('git loaders on one repo', () => {
 		expect(err).not.toMatch(/content_git_short_sha/);
 	});
 
+	it('a ref with a leading + or ^ is not a spec', () => {
+		for (const ref of ['+refs/pull/1/head', '+main', '^main'])
+			expect(() => parse_git_spec(`a/b@${ref}:docs`), ref).toThrow(/content_git_spec_invalid|spec/);
+	});
+
+	it('a bare ref that is no branch or tag of the repo (pull/1/head, remotes/x) is refused', () => {
+		for (const ref of ['pull/1/head', 'remotes/x'])
+			expect(() => materialize(parse_git_spec(`a/b@${ref}:docs`), { root, base_url }), ref).toThrow(
+				/content_git_ref_not_found/
+			);
+	});
+
 	it('a ref under refs/ that is not a branch or a tag is not a spec', () => {
 		expect(() => parse_git_spec('a/b@refs/pull/1/head:docs')).toThrow(
 			/content_git_spec_invalid|spec/

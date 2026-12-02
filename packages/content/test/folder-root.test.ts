@@ -67,11 +67,38 @@ describe('a hand-written folder(import.meta.glob(…))', () => {
 
 	it('a folder() over a map with no glob root says it guesses its root', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		folder({ '/x/00-sub/01-a/+doc.svx': page, '/x/00-sub/02-b/+doc.svx': page });
+		const map = { '/q/00-sub/01-a/+doc.svx': page, '/q/00-sub/02-b/+doc.svx': page };
+		folder(map);
+		folder(map);
 		expect(
 			warn.mock.calls.filter((c) => String(c[0]).includes('content_folder_root_unknown'))
 		).toHaveLength(1);
 		warn.mockRestore();
+	});
+
+	it('globs with different fixed folders are not stamped with the first one', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const src = `${dedent`
+			import { folder } from '@ogygia/content';
+			export const src = folder(import.meta.glob(['./a/**/+doc.svx', './b/**/+doc.svx']));
+		`}\n`;
+		expect(stamp_folder_roots(src, '/app/src/lib/docs.server.ts')).toBeNull();
+		vi.restoreAllMocks();
+	});
+
+	it('an alias glob is not stamped: Vite keys it by another path', async () => {
+		const src = `${dedent`
+			import { folder } from '@ogygia/content';
+			export const src = folder(import.meta.glob('@/docs/**/+doc.svx'));
+		`}\n`;
+		expect(stamp_folder_roots(src, '/app/src/lib/docs.server.ts')).toBeNull();
+	});
+
+	it('a key outside the stamped root fails with a coded error, not a cut id', () => {
+		const mark = { [Symbol.for('ogygia.content.folder-glob')]: { root: './a/' } };
+		expect(() => folder({ './a/x/+doc.svx': page, './b/y/+doc.svx': page }, mark)).toThrow(
+			/content_folder_key_outside_root/
+		);
 	});
 });
 
