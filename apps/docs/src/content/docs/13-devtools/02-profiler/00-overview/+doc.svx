@@ -49,7 +49,7 @@ Then open **`/__profiler`**. In development the UI is open, while in production 
 OGYGIA_PROFILER_SECRET=some-long-random-string
 ```
 
-[In production](/docs/devtools/profiler/recording#in-production) covers the login in more detail. The profiler is also reachable over MCP: `ogygia mcp` / `ogygia ai` give it to an AI agent, which can run a profile or read a downloaded report without a live server.
+[In production](/docs/devtools/profiler/recording#in-production) covers the login in more detail.
 
 ## What you get
 

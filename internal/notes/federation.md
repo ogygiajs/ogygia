@@ -25,7 +25,7 @@ is a second stale copy nobody drops. Deploys strand frozen shells on old hashed 
 // src/lib/federation.server.ts — the SHELL
 export const { cms, dash } = federate({
 	name: 'shell',
-	key: env.OG_KEY,                       // this app's Ed25519 PRIVATE key (npx ogygia keys shell)
+	key: env.OG_KEY,                       // this app's Ed25519 PRIVATE key (mintKeys('shell'))
 	visitor: (event) => session_from(event.cookies),   // ONE place; c.visitor derives from it
 	peers: {
 		cms:  { origin: 'http://cms.internal',  key: env.CMS_PUBLIC_KEY,  timeout: 800, cache: { ttl: 30_000 } },

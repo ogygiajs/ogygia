@@ -22,7 +22,7 @@ federate({
 	},
 	widgets: {
 		kpis: {
-			props: ['org'], // declared → typed in the manifest stub (`npx ogygia fragments`)
+			props: ['org'], // declared → typed in the manifest stub (`widgetStubs()`)
 			make: (props, { user }) =>
 				region(Kpis, {
 					org: String(props.org ?? 'acme'),

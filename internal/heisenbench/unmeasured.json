@@ -209,14 +209,6 @@
 			"reason": "browser only: guards and pushes a live tick's props, the guard's wrap is the work (measured with hydrate_island); proven in packages/core/test/browser/prop-guard.test.ts"
 		},
 		{
-			"id": "packages/cli/src/cli.ts > installDeps > find:0~5e8663",
-			"reason": "the CLI's one-shot lockfile probe: a file check per known lockfile, run once per install"
-		},
-		{
-			"id": "packages/cli/src/cli.ts > preflight > find:0~8f7cb4",
-			"reason": "the CLI's one-shot vite config probe: a file check per name, run once per command"
-		},
-		{
 			"id": "packages/core/src/server/html-scan.ts > kit_boot_script > is_kit_boot_script:1~dc8962",
 			"reason": "one attribute lookup on a tag the walk already read, constant work; kit-gate.test.ts runs it"
 		},
@@ -985,6 +977,26 @@
 			"reason": "runs when the garbage collector frees a flights: one Set delete, never on a timeline a bench can drive; proven in packages/machine/test/process.node.test.ts"
 		},
 		{
+			"id": "packages/ogygia/src/cli.ts > findIndex:0~c23c6f",
+			"reason": "command line, once per `ogygia` run: finds the first flag among a few argv words before the removed-command message; proven in packages/ogygia/test/bin.test.ts"
+		},
+		{
+			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > cli_transform_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > cli_transform_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > command_removed > details",
+			"reason": "a message table entry: wording only, printed once per `ogygia` run; proven in packages/ogygia/test/bin.test.ts"
+		},
+		{
+			"id": "packages/ogygia/src/internal/messages.ts > OGYGIA_ERRORS > command_removed > text",
+			"reason": "a message table entry: wording only, printed once per `ogygia` run; proven in packages/ogygia/test/bin.test.ts"
+		},
+		{
 			"id": "packages/postrender/src/registry.ts > retracting",
 			"reason": "reads the module's store writes in flight (hidden state), a walk of the few out; proven in packages/postrender/test/plugin.test.ts and packages/postrender/test/sim.test.ts"
 		},
@@ -1645,70 +1657,6 @@
 			"reason": "the dynamic import of the generated virtual:ogygia/router-css, which resolves only under the app's Vite pipeline; its failed read and the read after it are proven against a real Vite dev server in packages/core/test/router-css-dev.test.ts"
 		},
 		{
-			"id": "packages/cli/src/perf/cli.ts > group_alive",
-			"reason": "asks the OS whether a process group still exists (process.kill(-pid, 0)): its answer is the process table's, one syscall of constant work; proven with real child processes in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > port_held",
-			"reason": "a real TCP connect to the server's port (a socket, not a value); proven on real ports in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > port_held > Promise:0~18d99d",
-			"reason": "the TCP connect's promise executor (opens a socket); proven on real ports in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > port_held > Promise:0~18d99d > once:1~3c3515",
-			"reason": "the socket's error handler (nothing on the port), constant work; proven on real ports in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > port_held > Promise:0~18d99d > once:1~5795f1",
-			"reason": "the socket's connect handler (something holds the port), constant work; proven on real ports in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > port_held > Promise:0~18d99d > setTimeout:1~807d56",
-			"reason": "the socket's timeout handler (a connect that never settles), constant work"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > Promise:0~29e958 > once:1~f2b9d4",
-			"reason": "the child process's close event (its pipes closed), constant work; proven with real child processes in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > keep",
-			"reason": "a chunk of the child process's output kept (over serve's closure: not replayable), one bounded string slice; proven with real child processes in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > on_exit",
-			"reason": "the child process's exit: moves the server machine and waits for its process group to go (real processes and timers); proven in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > once:1~56678e",
-			"reason": "the child process's exit event, handed to on_exit; proven with real child processes in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > once:1~ebc95a",
-			"reason": "the child process's spawn error event, handed to on_exit, constant work"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > signal_group",
-			"reason": "sends a signal to the server's process group (one syscall); proven with real child processes in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > stop > timeout:0~8d6a1d",
-			"reason": "the grace time's SIGKILL to the server's process group (a timer and one syscall); proven in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > tail",
-			"reason": "the last lines of the child's output for a failure message (over serve's closure: not replayable), bounded; proven in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > serve > task:0~42d126",
-			"reason": "the readiness poll: real fetches to the child's port until it answers; proven in packages/cli/test/serve.test.ts"
-		},
-		{
-			"id": "packages/cli/src/perf/cli.ts > sleep",
-			"reason": "a timer promise (its output is a promise, not a value), constant work"
-		},
-		{
 			"id": "packages/tooling/src/e2e/routes.ts > while_open",
 			"reason": "the e2e harness (not a shipped package): wraps a Playwright route handler once per page.route call; proven in packages/tooling/test/routes.test.ts"
 		},
@@ -2055,14 +2003,6 @@
 		{
 			"id": "packages/router/src/stream.ts > stream_document > defer:0",
 			"reason": "ends the chunk source with return() when the response's scope closes, constant work; proven in packages/router/test/router-stream-cancel.test.ts (#284)"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > from_app > flights:0~715c13 > run",
-			"reason": "loads a module from the app's own install (module IO); the retry after a failed load is proven in a real node process by packages/cli/test/mcp-report-load.test.ts (#295)"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > load_from_app",
-			"reason": "one load from the app: the module, a constant null when it is not installed, or the error; proven by packages/cli/test/mcp-report-load.test.ts"
 		},
 		{
 			"id": "packages/testing/src/story.ts > render_story > map:0~b41403",
@@ -2613,14 +2553,6 @@
 			"reason": "browser only: scrolls the opened row into view once it renders (one lookup), constant work"
 		},
 		{
-			"id": "packages/cli/src/mcp.ts > fetch_timeout > timeout:0~b3907b",
-			"reason": "a fetch deadline firing (one abort) against a server that hangs, constant work"
-		},
-		{
-			"id": "packages/cli/src/perf/measure.ts > measure > timeout:0~032695",
-			"reason": "the profiler call's deadline firing (one abort) against a server that hangs, constant work"
-		},
-		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #pause",
 			"reason": "a background window's wait (over the profiler instance: not cloneable), one child scope and one timer, constant work; run by the profiler's trap and sample tests"
 		},
@@ -2818,7 +2750,7 @@
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #busy",
-			"reason": "builds the 409 Response from the recorder machine's state (a Response, not cloneable), constant work; proven in packages/cli/test/mcp-profile-busy.test.ts (#290)"
+			"reason": "builds the 409 Response from the recorder machine's state (a Response, not cloneable), constant work; proven in packages/devtools/test/devtools-profile-busy.test.ts (#290)"
 		},
 		{
 			"id": "packages/flags/src/index.ts > ask_source",
@@ -10785,46 +10717,6 @@
 			"reason": "profiler only (a page a developer opens): where one comment ends, a few prefix checks and one indexOf, linear in the comment"
 		},
 		{
-			"id": "packages/cli/src/cli.ts > catch:0~f8b68b",
-			"reason": "command line, once per `ogygia keys`: words a failed key mint on stderr and exits; proven in packages/cli/test/keys-command.test.ts"
-		},
-		{
-			"id": "packages/cli/src/cli.ts > federation_tools",
-			"reason": "command line, once per `ogygia keys`: one dynamic import of the app's @ogygia/federation/tools; proven in packages/cli/test/keys-command.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > from_app",
-			"reason": "MCP only, once per tool call: resolves a package from the app's root and imports it (filesystem and module loading, not replayable); proven in packages/cli/test/mcp-report-load.test.ts and packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2",
-			"reason": "MCP only, once per ogygia_scan call: words scanRegions' result as markdown; the scan it words is measured as inspectRegions (packages/compiler/bench/inspect.bench.ts); proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > filter:0~e5eefb",
-			"reason": "MCP only, once per ogygia_scan call: one rule compare per warning; proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~2e3a90",
-			"reason": "MCP only, once per ogygia_scan call: one markdown heading per scanned file; proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~2e3a90 > map:0~d13bb8",
-			"reason": "MCP only, once per ogygia_scan call: one markdown line per region; proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~61d782",
-			"reason": "MCP only, once per ogygia_scan call: one markdown line per warning; proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~b4ba9a",
-			"reason": "MCP only, once per ogygia_scan call: one markdown line per region kind; proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
-			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~fd7764",
-			"reason": "MCP only, once per ogygia_scan call: one markdown line per nested region; proven in packages/cli/test/mcp-twin.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/inspect/regions.ts > inspect_ctx > readFile",
 			"reason": "a constant null: inspectRegions reads no files (the component's source is its argument); proven in packages/compiler/test/inspect-regions.test.ts"
 		},
@@ -10875,10 +10767,6 @@
 		{
 			"id": "packages/devtools/src/profiler/profile-page.ts > sends_to_login",
 			"reason": "a script's call, once per redirect: one URL parse and a path compare; proven in packages/devtools/test/profile-page-locked.test.ts and packages/devtools/test/profile-page-redirect.test.ts"
-		},
-		{
-			"id": "packages/cli/src/cli.ts > fragments_stub > under_header",
-			"reason": "command line, twice per `ogygia fragments --check`: one indexOf and one slice of a stub; proven in packages/cli/test/fragments-check.test.ts"
 		},
 		{
 			"id": "packages/federation/src/peer-probe.ts > probe_peer",

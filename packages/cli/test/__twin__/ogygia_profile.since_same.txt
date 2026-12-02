@@ -1,8 +1,0 @@
-# SSR profile — /x · 1 run(s)
-
-**profiled** · render p50 ~94.00ms (runs: 94)
-
-## Since your last profile of this page
-No real change since the last profile (94 → 95ms, within the runs' own spread).
-
-## Network: n/a  ·  Memory: n/a

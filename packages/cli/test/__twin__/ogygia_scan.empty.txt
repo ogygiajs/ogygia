@@ -1,2 +1,0 @@
-isError
-No .svelte files found under <root>/empty (cwd: <cwd>). Pass `dir` (e.g. "src" or "src/routes").

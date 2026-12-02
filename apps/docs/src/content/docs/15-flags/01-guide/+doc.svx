@@ -420,4 +420,4 @@ Every production build with `flags()` listed beside `ogygia()` writes an invento
 node_modules/.ogygia/flags-manifest.json   →  { flags: [{ name, kind, file, line }], names: [...] }
 ```
 
-Flags go stale over time, and with flags defined in code, the inventory alone gives you most of what dedicated flag-debt tools offer. Record the manifest in CI, diff it per release, and raise an alarm for a name that lives past its retirement date. The `ogygia_flags` MCP tool reads it live. Retiring a flag stays a human edit, where you delete the flag and keep the branch that won, and the manifest tells you which flags are overdue.
+Flags go stale over time, and with flags defined in code, the inventory alone gives you most of what dedicated flag-debt tools offer. Record the manifest in CI, diff it per release, and raise an alarm for a name that lives past its retirement date. Retiring a flag stays a human edit, where you delete the flag and keep the branch that won, and the manifest tells you which flags are overdue.

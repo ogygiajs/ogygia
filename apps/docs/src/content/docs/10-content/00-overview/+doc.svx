@@ -45,7 +45,7 @@ export default {
 /// <reference types="@ogygia/content/types" />
 ```
 
-Nothing goes in `hooks.server.ts`. `npx ogygia init --markdown` writes all of this for you, and `npx ogygia site init` scaffolds a whole docs site ([CLI](/docs/cli/commands)).
+Nothing goes in `hooks.server.ts`. A coding agent with the ogygia skill (shipped at `node_modules/ogygia/skill/SKILL.md`) writes all of this for you, and its "Scaffold a docs site" section builds a whole docs site.
 
 ## A first collection
 
