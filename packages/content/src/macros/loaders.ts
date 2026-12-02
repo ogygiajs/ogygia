@@ -28,7 +28,7 @@
  * whenever the module actually parses — which, for the `.server.ts` files loaders live in, is always.
  */
 import { find_og_calls, split_first_string, parse_module, type OgCall } from '@ogygia/compiler';
-import { parse_git_spec, git_glob_pattern, type GitSpec } from './git.ts';
+import { parse_git_spec, git_glob_patterns, type GitSpec } from './git.ts';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
 
@@ -348,7 +348,7 @@ function emit(c: LoaderCall, used: Set<'markdown' | 'folder' | 'json'>, specs: G
 		const { preset, args: clean } = extract_preset(rest ?? '', context);
 		if (preset) check_preset_name(preset, context);
 		const opts = clean ? `, ${clean}` : '';
-		return `${ALIAS.folder}(import.meta.glob(${glob_arg(git_glob_pattern(spec))}, ${glob_opts(preset)})${opts})`;
+		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(git_glob_patterns(spec).flatMap(expand_braces))}, ${glob_opts(preset)})${opts})`;
 	}
 
 	const builder = BUILDER[c.method];

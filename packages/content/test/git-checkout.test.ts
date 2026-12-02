@@ -48,6 +48,7 @@ beforeAll(() => {
 	write(path.join(work, 'api/ref.md'), '# api on main');
 	write(path.join(work, 'site/00-a/+doc.svx'), '# a page of an ogygia docs site');
 	write(path.join(work, 'site/00-a/Widget.svelte'), '<p>a colocated component</p>');
+	write(path.join(work, 'site/01-b/+doc.svx'), '# another page');
 	git(['add', '.'], work);
 	git(['commit', '-q', '-m', 'main'], work);
 	git(['checkout', '-q', '-b', 'v2'], work);
@@ -90,7 +91,7 @@ describe('git loaders on one repo', () => {
 		expect(fs.readFileSync(path.join(dir, 'intro.md'), 'utf8')).toBe('# docs on v2');
 	});
 
-	it('a checkout that holds 00-a/+doc.svx yields the entry a, as folder() reads it', async () => {
+	it('a checkout of +doc.svx pages (00-a, 01-b) yields the entries a and b, as folder() reads them', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);
 		const patterns = [...code.matchAll(/"(\/node_modules\/[^"]+)"/g)].map((m) => m[1]!);
@@ -99,7 +100,7 @@ describe('git loaders on one repo', () => {
 		for (const p of patterns)
 			for (const f of fs.globSync(p.slice(1), { cwd: root }))
 				map[`/${f.split(path.sep).join('/')}`] = { metadata: { title: 'A' } };
-		const ids = (await folder(map).refs()).map((r) => r.id);
-		expect(ids).toEqual(['a']);
+		const ids = (await folder(map).refs()).map((r) => r.id).sort();
+		expect(ids).toEqual(['a', 'b']);
 	});
 });
