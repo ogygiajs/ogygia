@@ -80,6 +80,16 @@ describe('hold', () => {
 		);
 	});
 
+	it('a mark that writes an attribute twice counts the first, as a browser parses it', async () => {
+		const twice = card(undefined, (h) =>
+			h.replace('<og-held og-i="0">', '<og-held og-i="0" og-i="1" title="a" title="b">')
+		);
+		const { pass, failed } = response([twice]);
+		const out = await pass.region('<x-card><x-panel>p</x-panel></x-card>');
+		expect(failed).toEqual([]);
+		expect(out).toContain('<x-panel og-c="0.0" title="a" og-r="');
+	});
+
 	for (const attr of ['og-c="0.0"', 'og-h="9"', 'data-og-head="k"', 'onclick="x()"', 'ONLOAD="x"'])
 		it(`a mark carrying an attribute ogygia refuses fails the element: ${attr}`, async () => {
 			const { pass, failed } = response([

@@ -58,7 +58,6 @@ export interface Held {
 	parts: readonly HeldPart[];
 }
 
-/** The attribute that names the element holding content `N`, so its content goes back into it. */
 const HOLDER = 'og-hc';
 
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
@@ -157,8 +156,6 @@ interface Edit {
 
 const lost = (error: string): PutBack => ({ ok: false, lost: true, error });
 
-/** The marks' and holders' attributes of the start tag whose name ends at `ne`, the first of each
- *  name: `og-i` / `og-hc` by themselves, the rest as written. */
 function mark_attrs(html: string, ne: number) {
 	let index: string | null = null;
 	let holder: { value: string; from: number; to: number } | null = null;
@@ -282,8 +279,6 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	return { ok: true, html: out.join('') };
 }
 
-/** `part`'s first start tag with `attrs` written on it: each replaces the tag's own, except
- *  `class`, whose tokens are joined. */
 function with_attrs(part: string, attrs: readonly MarkAttr[]): string {
 	const at = new MarkupCursor(part);
 	if (!at.next() || at.kind !== 1) return part;
