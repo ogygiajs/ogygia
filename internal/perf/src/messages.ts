@@ -9,7 +9,8 @@ export const PERF_ERRORS = {
 			was not started.
 		`,
 		details: (): string => prose`
-			\`ogygia bisect\` starts each commit's server (\`--start\`) on the port of \`--url\`, and
+			The bisect runner (the \`ogygia bisect\` command until 0.17; the command was removed in
+			0.18) starts each commit's server (\`--start\`) on the port of \`--url\`, and
 			waits for that port to be free first: a server still on it would answer the readiness
 			check, and bisect would measure that server instead of the commit's. Its own servers are
 			gone before the next one starts, so the process on the port is someone else's (a server
@@ -24,7 +25,8 @@ export const PERF_ERRORS = {
 			${a.output || '(none)'}
 		`,
 		details: (): string => prose`
-			\`ogygia bisect\` started the commit's server with \`--start\` and it exited before
+			The bisect runner (the \`ogygia bisect\` command until 0.17; the command was removed in
+			0.18) started the commit's server with \`--start\` and it exited before
 			\`--url\` answered: a server that cannot take its port (EADDRINUSE), a build output that
 			is not there, or a crash on boot. Its output says which. The commit is skipped.
 		`
@@ -36,7 +38,8 @@ export const PERF_ERRORS = {
 			${a.output || '(none)'}
 		`,
 		details: (): string => prose`
-			\`ogygia bisect\` polls \`--url\` until the commit's server answers (any status under 500),
+			The bisect runner (the \`ogygia bisect\` command until 0.17; the command was removed in
+			0.18) polls \`--url\` until the commit's server answers (any status under 500),
 			for up to \`--ready\` ms. A server that takes longer to boot needs a larger \`--ready\`; one
 			that listens on another port needs \`--url\` to name that port. The commit is skipped.
 		`

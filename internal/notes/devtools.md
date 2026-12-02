@@ -133,7 +133,7 @@ The only rung that touches the framework. Everything after is a consumer.
 > exported functions (`inspectRegions`, `profileDigest`, `flagInventory`, `probePeer`) from its own
 > scripts. What follows is the history of v1.
 >
-> **SHIPPED (v1):** `npx ogygia mcp` — a hand-rolled stdio JSON-RPC MCP server
+> **SHIPPED (v1), REMOVED in 0.18:** `npx ogygia mcp` — a hand-rolled stdio JSON-RPC MCP server
 > (`packages/ogygia/src/mcp.ts`, dispatched from the CLI, built to `dist/mcp.js`). Zero runtime deps
 > beyond ogygia's own compiler (Playwright is an optional peer, only for `ogygia_debug`). Five tools:
 >
@@ -153,7 +153,7 @@ The only rung that touches the framework. Everything after is a consumer.
 >   the profiler's own overhead, top functions/components). 404 on the base → prints the hooks.server.ts
 >   wiring to add. Dev is dominated by Vite + instrument overhead (flagged); profile a prod build.
 >
-> **Wire it up:** `npx ogygia ai` (installs the skill + registers the server), or
+> **Wire it up (until 0.17):** `npx ogygia ai` (installs the skill + registers the server), or
 > `claude mcp add ogygia -- npx ogygia mcp`. In THIS repo (unpublished) use the local path:
 > `node packages/ogygia/dist/cli.mjs mcp`.
 > **Still to add:** `get_wire_payloads`, `check_invariants` stream checks (below), `mark(label)` to

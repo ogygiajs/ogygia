@@ -67,10 +67,10 @@ Marked on a component import: `import X from './X.svelte' with { … }`. A NAMED
 
 Make each change yourself, from the app's root. Each step says how to tell it is already done: then skip it, so a second run changes nothing. Merge into a file that is there, never replace it; when you cannot merge, ask the user.
 
-Check first: `package.json` lists `@sveltejs/kit` (if not, this is not a SvelteKit app: stop and say so); the Vite config is `vite.config.ts` or `vite.config.js`; the app is TypeScript when that config is `.ts` or a `tsconfig.json` exists (then the hook files below are `.ts`, else `.js`). Markdown (`.md` / `.svx` content collections, and every docs site) adds `@ogygia/content`: the blocks below include it, so leave out its lines for an app without markdown.
+Check first: `package.json` lists `@sveltejs/kit` (if not, this is not a SvelteKit app: stop and say so); the Vite config is `vite.config.ts` or `vite.config.js`; the app is TypeScript when that config is `.ts` or a `tsconfig.json` exists (then the hook files below are `.ts`, else `.js`). Markdown (`.md` / `.svx` content collections, and every docs site) adds `@ogygia/content`: the blocks below include it, so for an app without markdown leave out its lines (each names `@ogygia/content` or calls what a block imports from it) and skip step 3.
 
 1. **`package.json`**: `ogygia` in `dependencies` (and `@ogygia/content` for markdown), both at the same version (every ogygia package releases at ogygia's version). Install with the app's own package manager; the lockfile says which (`pnpm-lock.yaml` pnpm, `yarn.lock` yarn, `bun.lock` or `bun.lockb` bun, otherwise npm). Done when both are listed.
-2. **The Vite config**: `ogygia()` first in `plugins`, then `content({ markdown: {} })`, then what was there. Never pass compiler options to `sveltekit()` (Kit then ignores svelte.config.js). Done when `ogygia()` is listed.
+2. **The Vite config**: `ogygia()` first in `plugins`, then `content({ markdown: {} })`, then what was there. Never pass compiler options to `sveltekit()` (Kit then ignores svelte.config.js). An app that passes its Svelte config inline, as `sveltekit({ ... })`, moves it into the svelte config (step 3) first. Done when `ogygia()` is listed.
 
 ```ts file=vite.config.ts
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -79,11 +79,15 @@ import { ogygia } from 'ogygia/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-	plugins: [ogygia(), content({ markdown: {} }), sveltekit()]
+	plugins: [
+		ogygia(),
+		content({ markdown: {} }),
+		sveltekit()
+	]
 });
 ```
 
-3. **The svelte config** (markdown only): `extensions()` and `preprocess()` from `'@ogygia/content/vite'`. Spread `...extensions()` into an `extensions` array that is there (or set `extensions: extensions()`), and keep the preprocessor that is there: `preprocess: [vitePreprocess(), ...preprocess()]`. The adapter is the app's own: keep its line. Done when both are spread in.
+3. **The svelte config** (markdown only): `extensions()` and `preprocess()` from `'@ogygia/content/vite'`. Spread `...extensions()` into an `extensions` array that is there (or set `extensions: extensions()`), and keep the preprocessor that is there: `preprocess: [vitePreprocess(), ...preprocess()]`. The adapter is the app's own: keep its line. The file is `svelte.config.js`, or `svelte.config.ts` when the app has that one: make the same edits there, with its types. Done when both are spread in.
 
 ```js file=svelte.config.js
 import adapter from '@sveltejs/adapter-auto';
@@ -100,7 +104,7 @@ const config = {
 export default config;
 ```
 
-4. **`src/hooks.ts`**: the transport. With no `transport` export, add it; with one, spread `...ogygia.transport` first into it. Never drop the app's own codecs. Done when `ogygia.transport` is spread in.
+4. **`src/hooks.ts`**: the transport. With no `transport` export, add it; with one, spread `...ogygia.transport` first into it. When it names another object (`export const transport = theirs;`), write `export const transport = { ...ogygia.transport, ...theirs };`. Never drop the app's own codecs. Done when `ogygia.transport` is spread in.
 
 ```ts file=src/hooks.ts
 import * as ogygia from 'ogygia';

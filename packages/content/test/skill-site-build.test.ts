@@ -187,7 +187,10 @@ class SkillApp {
 describe('an app without markdown, wired from the skill alone', () => {
 	const wire = tagged_files(wire_section(fs.readFileSync(SKILL, 'utf8')));
 	const app = new SkillApp(new Map([...wire].map(([rel, text]) => [rel, without_markdown(text)])), {
-		'src/routes/+page.ts': 'export const prerender = true;\nexport const csr = false;\n',
+		'src/routes/+page.ts': dedent`
+			export const prerender = true;
+			export const csr = false;
+		`,
 		'src/routes/+page.svelte': dedent`
 			<script>
 				import Counter from './Counter.svelte' with { wake: 'load' };

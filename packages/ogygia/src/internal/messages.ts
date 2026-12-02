@@ -28,9 +28,11 @@ export const OGYGIA_ERRORS = {
 			\`node_modules/ogygia/skill/SKILL.md\`. Copy it to \`.claude/skills/ogygia/SKILL.md\`, or
 			give it to your agent the way it reads skills.
 
-			\`ogygia mcp\` is gone too: take the \`ogygia\` entry out of your \`.mcp.json\`. \`keys\`
-			and \`fragments\` are in the skill's federation section. \`perf\` and \`bisect\` are not
-			part of 0.18.
+			\`keys\` and \`fragments\` are now a short Node script: the federation guide
+			(https://ogygiajs.dev/docs/federation/guide) shows how to mint keys and write widget stubs.
+
+			\`mcp\`, \`perf\` and \`bisect\` were removed. Take the \`ogygia\` entry out of your
+			\`.mcp.json\`.
 		`,
 		until: '0.19'
 	},
