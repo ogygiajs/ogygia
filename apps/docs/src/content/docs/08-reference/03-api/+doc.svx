@@ -366,7 +366,7 @@ A package of its own (`pnpm add @ogygia/rewrite`). Its Vite plugin, `rewrite()` 
 
 | Export                        | What it is                                                                                                                                                                          |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rewrite({ match, render })`  | A Kit handle that renders the elements `match` picks, one batch per chunk. See [Server transforms](/docs/app/server-transforms).                                                    |
+| `rewrite({ match, render })`  | A Kit handle that renders the elements `match` picks, one batch per chunk; `hold` keeps elements inside them from `render`. See [Server transforms](/docs/app/server-transforms).   |
 | `rewrite({ page })`           | A Kit handle that rewrites the whole document or region answer; also has `.html(str)`.                                                                                              |
 | `.check(html, { kind, csr })` | On both: the whole round trip on one piece of markup, for a test (`html`, `head`, `restored`, `failed`, `dom`, `mismatches`).                                                       |
 | Types                         | `ElementRewrite`, `PageRewrite`, `Rewrite`, `WholePageRewrite`, `RewriteContext`, `RewriteElement`, `RewriteResult`, `RewriteSheet`, `RewriteKind`, `RewriteCheck`, `CheckOptions`. |

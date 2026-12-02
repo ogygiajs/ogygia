@@ -1,0 +1,5 @@
+---
+'@ogygia/rewrite': minor
+---
+
+An element rewrite's `hold` keeps elements inside a matched one from `render`: each is sent as a mark, `<og-held og-i="N"></og-held>`, and put back where the render left it, with the attributes the render wrote on the mark. A mark the render dropped, repeated or made up fails the element with the new code `rewrite_held_lost`.
