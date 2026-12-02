@@ -215,7 +215,7 @@
 	},
 	"scripts": {
 		"build": "tsdown",
-		"check": "tsc -p .",
+		"check": "tsc -p . && tsc -p test && node --test test/*.test.ts",
 		"prepublishOnly": "pnpm run build && pnpm run verify:package",
 		"verify:package": "node ../core/scripts/verify-package.ts ."
 	},
