@@ -63,7 +63,7 @@ rewrite({ match: 'x-', hold: ['x-panel'], render });
 - A mark the render dropped, wrote twice or made up fails the element: it goes out as ogygia rendered it, said as `rewrite_held_lost`.
 - A later rewrite sees the held element back in place, and may render it.
 
-`holdContent` (the same forms) holds an element's children instead, and leaves the element to `render`: it keeps an `og-hc="N"` mark of ogygia's (carry it along) and one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away (the moved mark goes). A group of children takes no attributes, so a mark that carries one fails the element (`rewrite_element_failed`). A dropped element or mark fails it with `rewrite_held_lost`. Inside held content nothing is held again.
+`holdContent` (the same forms) holds an element's children instead, and leaves the element to `render`: it keeps an `og-hc="N"` mark of ogygia's (carry it along) and one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away (the moved mark goes). A group of children takes no attributes, so a mark that carries one fails the element (`rewrite_element_failed`), and so does an element mark that carries `og-hc`. A dropped or repeated holding element or mark fails it with `rewrite_held_lost`, and so does a holding element the render closed on itself (`<x-panel og-hc="0"/>`): its children would have no place. Inside held content nothing is held again. The content of a raw-text element (`textarea`, `script`, `style`, `title` and the like) is never held: a mark there is text, not a tag.
 
 ### For some requests only
 
@@ -102,7 +102,7 @@ Each restored element hears `ogygia:restored` once the whole restore is done (bu
 
 ### `ogygia:handoff`
 
-An element with `og-handoff="replace"` hears `ogygia:handoff` once, right after its first write removed the server's tree from its root (bubbles, composed, `detail: { host, root }`, like `ogygia:restored`). It runs in the same microtask, so before paint: the place to drop a placeholder style or measure the component's own render.
+An element with `og-handoff="replace"` hears `ogygia:handoff` once, right after its first write removed the server's tree from its root (bubbles, composed, `detail: { host, root }`, like `ogygia:restored`). It runs in the same microtask, so before paint: the place to drop a placeholder style or measure the component's own render. It can come before `ogygia:restored`: an element already defined that writes as it goes in hands off before the restore is done. A copy the morph makes of an element that already handed off never hears it again.
 
 ### Sheets
 

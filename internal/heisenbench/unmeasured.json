@@ -229,6 +229,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/pass.ts > IdUse > constructor",
+			"reason": "one context copy per render call (one per batch, and one per element only when a batch failed); its context holds the request's signal (not cloneable); test/context-id.test.ts runs every path"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > IdUse > constructor > ctx > id",
+			"reason": "one flag set and one call through per ctx.id(); the request's ids are not replayable on their own (a counter and a random prefix per response); test/context-id.test.ts proves the repeats it marks render apart"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > render_targets > map:0~ae0427",
 			"reason": "one null per target of a batch cancelled while it rendered, constant work per target; rewrite.test.ts's cancelled-request tests run it (the request's signal: not replayable)"
 		},

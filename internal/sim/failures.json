@@ -262,12 +262,18 @@
 		},
 		{
 			"site": "packages/rewrite/src/hold.ts > hold_in > result:0",
+			"reason": "an element mark that carries og-hc is refused, rather than dropping the attribute quietly",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "an element mark the render gave og-hc fails the element, said as rewrite_element_failed"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_in > result:1",
 			"reason": "a mark that carries an on… handler or an ogygia mark is refused, and the element goes out as ogygia rendered it",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
 		},
 		{
-			"site": "packages/rewrite/src/hold.ts > hold_in > result:1",
+			"site": "packages/rewrite/src/hold.ts > hold_in > result:2",
 			"reason": "a content mark carries no attributes, so one that does fails the element",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a content mark carrying attributes fails the element: content takes no relocation attributes"
