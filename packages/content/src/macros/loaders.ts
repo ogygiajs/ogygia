@@ -92,10 +92,6 @@ export function expand_braces(pattern: string): string[] {
 
 /** Emit the glob source for a pattern — a plain string when there are no braces, Vite's array form
  *  when brace expansion yields more than one concrete pattern (so dev + build agree). */
-function glob_arg(pattern: string): string {
-	return glob_arg_list(expand_braces(pattern));
-}
-
 function glob_arg_list(patterns: string[]): string {
 	return JSON.stringify(patterns.length === 1 ? patterns[0] : patterns);
 }
