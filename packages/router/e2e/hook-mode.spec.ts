@@ -35,6 +35,24 @@ test.describe('a router served from the hook', () => {
 		expect(sub[0]).toMatch(/^hk-sub=v;.*Path=\//);
 	});
 
+	test('a cookie the fetch hook answered itself (a proxy, a third party) never reaches the browser, as with Kit', async ({
+		request
+	}) => {
+		for (const path of ['/hk/proxy', '/hk/cross']) {
+			const res = await request.get(path, { maxRedirects: 0 });
+			expect(res.status()).toBe(200);
+			expect(cookies_of(res).filter((c) => c.startsWith('hk-backend='))).toEqual([]);
+		}
+	});
+
+	test('a cookie from an outside URL the fetch hook routes into the app reaches the browser once', async ({
+		request
+	}) => {
+		const res = await request.get('/hk/outside', { maxRedirects: 0 });
+		expect(res.status()).toBe(200);
+		expect(cookies_of(res).filter((c) => c.startsWith('hk-sub='))).toHaveLength(1);
+	});
+
 	test('the cookie ogygia’s devtools switch sets reaches the browser', async ({ request }) => {
 		const res = await request.get('/hk/set?og-devtools=on', { maxRedirects: 0 });
 		expect(cookies_of(res).join('\n')).toMatch(/^og_devtools=on;/m);

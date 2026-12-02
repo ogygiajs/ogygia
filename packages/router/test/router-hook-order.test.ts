@@ -34,7 +34,28 @@ afterAll(() => {
 type Opts = { path?: string; domain?: string; maxAge?: number };
 type Jar = { name: string; value: string; opts: Opts };
 
-function kit_event(url: string, cookie?: string, subs: Record<string, string> = {}): RequestEvent {
+type Fetcher = (input: string | URL | Request) => Promise<Response>;
+type HandleFetch = (request: Request, fetch: Fetcher) => Promise<Response>;
+
+/** What other origins answer: a backend an app proxies to, a third party. */
+const NETWORK: Readonly<Record<string, string>> = {
+	'https://backend.example/sid': 'backend_sid=x; Path=/',
+	'https://cross.example/x': 'cross=1; Path=/'
+};
+
+/** Kit's `get_set_cookies`: `getSetCookie()`, or the one header split, on a Headers without it. */
+const set_cookies_of = (h: Headers): string[] =>
+	typeof h.getSetCookie === 'function'
+		? h.getSetCookie()
+		: (h.get('set-cookie') ?? '').split(/,\s*(?=[^;,=\s]+=)/).filter(Boolean);
+
+function kit_event(
+	url: string,
+	cookie?: string,
+	subs: Record<string, string> = {},
+	handle_fetch?: HandleFetch,
+	sub_request = false
+): RequestEvent {
 	const u = new URL(url);
 	const sent = new Map<string, string>();
 	for (const pair of (cookie ?? '').split(';')) {
@@ -51,17 +72,36 @@ function kit_event(url: string, cookie?: string, subs: Record<string, string> = 
 			opts: { ...opts, path }
 		});
 	};
-	const kit_fetch = async (input: string) => {
-		const to = new URL(input, u);
+	const kit_inner: Fetcher = async (input) => {
+		const request = input instanceof Request ? input : new Request(new URL(String(input), u));
+		const to = new URL(request.url);
 		if (to.pathname === '/down') throw new TypeError('fetch failed');
+		if (to.origin !== u.origin) {
+			const line = NETWORK[to.href];
+			return new Response('{}', line ? { headers: { 'set-cookie': line } } : undefined);
+		}
 		const line = subs[to.pathname];
-		if (to.origin !== u.origin || !line) return new Response('{}');
-		const [pair, ...attrs] = line.split(';').map((s) => s.trim());
-		const [name, value] = pair.split('=');
-		const path = attrs.find((a) => a.startsWith('Path='))?.slice('Path='.length);
-		set_internal(name, value, { path: path ?? to.pathname.split('/').slice(0, -1).join('/') });
-		return new Response('{}', { headers: { 'set-cookie': line } });
+		const res = await ogygia()({
+			event: kit_event(to.href, undefined, {}, undefined, true),
+			resolve: () => new Response('{}', line ? { headers: { 'set-cookie': line } } : undefined)
+		});
+		if (to.pathname === '/legacy')
+			Object.defineProperty(res.headers, 'getSetCookie', { value: undefined });
+		for (const one of set_cookies_of(res.headers)) {
+			const [pair, ...attrs] = one.split(';').map((s) => s.trim());
+			const [name, value] = pair.split('=');
+			const path = attrs.find((a) => a.startsWith('Path='))?.slice('Path='.length);
+			set_internal(name, value, { path: path ?? to.pathname.split('/').slice(0, -1).join('/') });
+		}
+		return res;
 	};
+	const kit_fetch: Fetcher = (input) =>
+		handle_fetch
+			? handle_fetch(
+					input instanceof Request ? input : new Request(new URL(String(input), u)),
+					kit_inner
+				)
+			: kit_inner(input);
 	const cookies = {
 		get(name: string) {
 			const c = [...jar.values()].find((j) => j.name === name);
@@ -97,7 +137,7 @@ function kit_event(url: string, cookie?: string, subs: Record<string, string> = 
 		getClientAddress: () => '203.0.113.7',
 		platform: undefined,
 		isDataRequest: false,
-		isSubRequest: false,
+		isSubRequest: sub_request,
 		isRemoteRequest: false
 	} as unknown as RequestEvent;
 }
@@ -117,6 +157,12 @@ const app = routes({
 	'/sub': {
 		GET: async (c) => {
 			await c.fetch('/api/login');
+			return c.json({ ok: true });
+		}
+	},
+	'/via': {
+		GET: async (c) => {
+			await c.fetch(c.search.to ?? '/');
 			return c.json({ ok: true });
 		}
 	},
@@ -208,6 +254,53 @@ describe('a table behind ogygia’s handle, served from the hook', () => {
 			kit_event('http://x/sub', undefined, { '/api/login': 'sub=v; Path=/' })
 		);
 		expect(res.headers.getSetCookie()).toEqual(['sub=v; Path=/']);
+	});
+
+	it('carries no cookie a handleFetch proxy got from a backend, which Kit never copies', async () => {
+		const proxy: HandleFetch = async (request, fetch) => {
+			if (new URL(request.url).pathname !== '/api/proxied') return fetch(request);
+			const r = await fetch('https://backend.example/sid');
+			return new Response(r.body, r);
+		};
+		const res = await run(
+			sequence(ogygia(), app.handle),
+			kit_event('http://x/via?to=/api/proxied', undefined, {}, proxy)
+		);
+		expect(res.headers.getSetCookie()).toEqual([]);
+	});
+
+	it('carries a cookie from an outside URL handleFetch routes into the app, as Kit copies it', async () => {
+		const inward: HandleFetch = (request, fetch) =>
+			request.url.startsWith('https://outside.example/')
+				? fetch(new Request('http://x/api/login', request))
+				: fetch(request);
+		const res = await run(
+			sequence(ogygia(), app.handle),
+			kit_event(
+				'http://x/via?to=https://outside.example/login',
+				undefined,
+				{ '/api/login': 'sub=v; Path=/' },
+				inward
+			)
+		);
+		expect(res.headers.getSetCookie()).toEqual(['sub=v; Path=/']);
+	});
+
+	it('carries no cookie a cross-origin fetch answer set, which Kit never copies', async () => {
+		const res = await run(
+			sequence(ogygia(), app.handle),
+			kit_event('http://x/via?to=https://cross.example/x')
+		);
+		expect(res.headers.getSetCookie()).toEqual([]);
+	});
+
+	it('reads a sub-request answer whose Headers has no getSetCookie, as Kit does', async () => {
+		const res = await run(
+			sequence(ogygia(), app.handle),
+			kit_event('http://x/via?to=/legacy', undefined, { '/legacy': 'legacy=1; Path=/' })
+		);
+		expect(res.status).toBe(200);
+		expect(res.headers.getSetCookie()).toEqual(['legacy=1; Path=/']);
 	});
 
 	it('a sub-request a handler starts and never awaits fails without an unhandled rejection, as with Kit’s own fetch', async () => {

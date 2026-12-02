@@ -38,6 +38,24 @@ export const hook = routes(
 				return { said: 'sub' };
 			}
 		}),
+		'/proxy': page(Plain, {
+			load: async (c) => {
+				await c.fetch('/hk/proxied');
+				return { said: 'proxy' };
+			}
+		}),
+		'/outside': page(Plain, {
+			load: async (c) => {
+				await c.fetch('https://outside.example/login');
+				return { said: 'outside' };
+			}
+		}),
+		'/cross': page(Plain, {
+			load: async (c) => {
+				await c.fetch('https://cross.example/x');
+				return { said: 'cross' };
+			}
+		}),
 		'/sub-login': {
 			GET: (c) => (c.cookies?.set('hk-sub', 'v', { path: '/' }), c.json({ ok: true }))
 		},
