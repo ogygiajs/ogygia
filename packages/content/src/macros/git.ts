@@ -23,7 +23,7 @@ const content_cache = new BuildCache<never>('content');
 /** A parsed git source spec. */
 export type GitSpec = { owner: string; repo: string; ref: string; sub: string };
 
-const SPEC_RE = /^([^/\s]+)\/([^@:\s]+)(?:@([^:\s]+))?(?::(.+))?$/;
+const SPEC_RE = /^([^/\s-][^/\s]*)\/([^@:\s-][^@:\s]*)(?:@([^:\s-][^:\s]*))?(?::(.+))?$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 const NON_SLUG_CHARS_G = /[^a-zA-Z0-9.-]/gu;
 
@@ -122,17 +122,14 @@ export function materialize(
 	const url = `${opts.base_url ?? 'https://github.com'}/${spec.owner}/${spec.repo}.git`;
 	if (!have) {
 		fs.rmSync(dir, { recursive: true, force: true });
-		const args = ['clone', '--depth', '1', '--filter=blob:none', '--no-checkout'];
-		if (spec.ref !== 'HEAD') args.push('--branch', spec.ref);
-		git([...args, url, dir]);
+		fs.mkdirSync(dir, { recursive: true });
+		git(['init', '-q'], dir);
+		git(['remote', 'add', 'origin', url], dir);
 		git(['sparse-checkout', 'init', '--cone'], dir);
-		git(['sparse-checkout', 'set', spec.sub || '/'], dir);
-		git(['checkout'], dir);
-	} else {
-		git(['fetch', '--depth', '1', 'origin', spec.ref], dir);
-		git(['sparse-checkout', 'set', spec.sub || '/'], dir);
-		git(['checkout', 'FETCH_HEAD'], dir);
 	}
+	git(['fetch', '--depth', '1', '--filter=blob:none', 'origin', spec.ref], dir);
+	git(['sparse-checkout', 'set', spec.sub || '/'], dir);
+	git(['checkout', '-q', '--detach', 'FETCH_HEAD'], dir);
 	const sha = git(['rev-parse', 'HEAD'], dir);
 	write_sha(slug, sha);
 	return { dir, sha };
