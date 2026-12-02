@@ -255,6 +255,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/folder.ts > folder > throw:3",
+			"reason": "a folder() key outside the root its glob was stamped with fails with content_folder_key_outside_root, instead of being cut to a wrong id",
+			"test": "packages/content/test/folder-root.test.ts",
+			"name": "a key outside the stamped root fails with a coded error, not a cut id"
+		},
+		{
 			"site": "packages/content/src/macros/git.ts > parse_git_spec > throw:1",
 			"reason": "a git() path that starts with '-' or climbs out with '..' is refused as an invalid spec, before git sees it",
 			"test": "packages/content/test/git-checkout.test.ts",

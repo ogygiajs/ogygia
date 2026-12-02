@@ -329,7 +329,7 @@
 			"reason": "build time, per module that imports folder from @ogygia/content and globs: the import scan of stamp_folder_roots; proven in packages/content/test/folder-root.test.ts"
 		},
 		{
-			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~3f965a",
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e53a83",
 			"reason": "build time, the call scan of stamp_folder_roots, one visit per AST node of such a module; proven in packages/content/test/folder-root.test.ts"
 		},
 		{
@@ -394,15 +394,71 @@
 		},
 		{
 			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity",
-			"reason": "build time, once per config value per preprocessor and memoized per function (hashes a function's source with node:crypto, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
+			"reason": "a one-off read through a fresh CacheIdentity (below); proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity > map:0~08777e",
-			"reason": "the parts of one object's identity, as cache_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of",
+			"reason": "build time, once per config value per preprocessor or snippet env, a function's id kept for the owner's life (hashes a function's source with node:crypto, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity > map:0~da4df5",
-			"reason": "the parts of one array's identity, as cache_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~ad2ff6",
+			"reason": "the parts of one array's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~ad2ff6#2",
+			"reason": "the entries of one Map's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~8e0375",
+			"reason": "the entries of one Set's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > CacheIdentity > of > map:0~697bd7",
+			"reason": "the keys of one object's identity, as CacheIdentity.of above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/folder.ts > folder > find:0~4fce40",
+			"reason": "build and load time, once per folder() with a known root: one startsWith per key; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > fetch_ref",
+			"reason": "build time, once per git() checkout of a bare ref: one git ls-remote (process and network work, no step count to measure); proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > fetch_ref > map:0~5e3137",
+			"reason": "the ref names of fetch_ref's ls-remote lines (two at most); proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > glob_literals > map:0~cfd7c4",
+			"reason": "build time, the literals of one folder() glob call; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > glob_literals > every:0~5f4a73",
+			"reason": "build time, the string check over one folder() glob call's literals; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > shared_root > filter:0~6ccf62",
+			"reason": "build time, the positive globs of one folder() call; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > shared_root > every:0~aa787a",
+			"reason": "build time, the relative-path check over one folder() call's globs; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_ref_not_found > text",
+			"reason": "an error's wording, built once when a ref is refused; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_ref_not_found > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_folder_key_outside_root > text",
+			"reason": "an error's wording, built once when a key is outside its root; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_folder_key_outside_root > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
 		},
 		{
 			"id": "packages/content/src/markdown/cache-identity.ts > install_identity",
