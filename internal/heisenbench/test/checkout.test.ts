@@ -1,6 +1,6 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +24,7 @@ function bench_repo(): { repo: string; ref: string } {
 	const pkg = join(repo, 'packages', 'heisenbench');
 	mkdirSync(join(pkg, 'src'), { recursive: true });
 	writeFileSync(join(repo, 'package.json'), '{ "name": "bench", "private": true }\n');
-	writeFileSync(join(repo, 'pnpm-workspace.yaml'), "packages:\n  - 'packages/*'\n");
+	writeFileSync(join(repo, 'pnpm-workspace.yaml'), "packages: ['packages/*']\n");
 	writeFileSync(join(repo, '.gitignore'), 'node_modules\n');
 	writeFileSync(join(pkg, 'package.json'), '{ "name": "heisenbench", "private": true }\n');
 	writeFileSync(join(pkg, 'src', 'cli.ts'), '');
@@ -35,7 +35,7 @@ function bench_repo(): { repo: string; ref: string } {
 	return { repo, ref: git(repo, 'rev-parse', 'HEAD') };
 }
 
-/** `heisenbench_checkout(cache, pin)` in its own process: its exit code and what it said. */
+/** `heisenbench_checkout(cache, pin)` in its own process: its exit code and what it said (the directory last). */
 function checkout_in_process(
 	cache: string,
 	pin: { repo: string; ref: string }
@@ -59,7 +59,7 @@ test('several processes preparing the same empty checkout at once all get it, no
 	const runs = await Promise.all(Array.from({ length: 4 }, () => checkout_in_process(cache, pin)));
 	for (const run of runs) assert.equal(run.code, 0, run.said);
 	const dir = join(cache, 'bench', 'packages', 'heisenbench');
-	for (const run of runs) assert.equal(run.said.trim(), dir);
+	for (const run of runs) assert.equal(run.said.trim().split('\n').at(-1), dir);
 	assert.ok(existsSync(join(dir, 'src', 'cli.ts')));
 	assert.equal(readFileSync(join(cache, 'ready'), 'utf8').trim(), pin.ref);
 });
@@ -71,4 +71,15 @@ test('several processes finishing the same cloned but not checked out copy at on
 	const runs = await Promise.all(Array.from({ length: 4 }, () => checkout_in_process(cache, pin)));
 	for (const run of runs) assert.equal(run.code, 0, run.said);
 	assert.equal(readFileSync(join(cache, 'ready'), 'utf8').trim(), pin.ref);
+});
+
+test('a lock left by a process that died does not hold the checkout up', async () => {
+	const pin = bench_repo();
+	const cache = temp('og-bench-cache-');
+	const dead = spawnSync(process.execPath, ['--eval', '']).pid;
+	writeFileSync(join(cache, 'lock'), `${dead} left-behind\n`);
+	const run = await checkout_in_process(cache, pin);
+	assert.equal(run.code, 0, run.said);
+	assert.equal(readFileSync(join(cache, 'ready'), 'utf8').trim(), pin.ref);
+	assert.ok(!existsSync(join(cache, 'lock')));
 });
