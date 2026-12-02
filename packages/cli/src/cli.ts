@@ -887,7 +887,7 @@ ${ok('✓')} minted an Ed25519 pair for caller ${strong(name)}
 // ── fragments ────────────────────────────────────────────────────────────────
 // Typed stubs for an MFE's widget catalog. Fetches the UNSIGNED `__catalog` manifest and emits
 // a stub whose name union pins the consumable widgets; `--check` diffs the LIVE catalog against
-// a committed stub in CI (below its header line, so a stub an older CLI wrote still matches), so a renamed/removed widget fails the build instead of 404ing in prod.
+// a committed stub in CI, so a renamed/removed widget fails the build instead of 404ing in prod.
 async function fragments_stub(): Promise<void> {
 	const origin = argv[1];
 	if (!origin || origin.startsWith('-'))
