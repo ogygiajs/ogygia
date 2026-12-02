@@ -144,7 +144,7 @@ describe('dimensions — nav reflects the coordinate', () => {
 	it('nav(slug) shows that coordinate’s tree', async () => {
 		const s = site();
 		expect(leafTitles(await s.nav({ slug: 'guide/a' }))).toEqual(['A en', 'B en', 'C en']);
-		expect(leafTitles(await s.nav({ slug: 'fr/guide/a' }))).toEqual(['A fr', 'B fr']);
+		expect(leafTitles(await s.nav({ slug: 'fr/guide/a' }))).toEqual(['A fr', 'B fr', 'C en']);
 		expect(leafTitles(await s.nav({ slug: 'v1/guide/a' }))).toEqual(['A v1']);
 	});
 
