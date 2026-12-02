@@ -1,6 +1,9 @@
 import { getRequestEvent, prerender, query } from '$app/server';
 import type { ContentMode } from '../server.ts';
-import { request_context, type Site, type SiteMeta } from './site.ts';
+import { region, type InlineRegion } from '@ogygia/core';
+import type { Component } from 'svelte';
+import { mountBase, request_context, type Site, type SiteMeta } from './site.ts';
+import BodyScope from './components/BodyScope.svelte';
 import type { SearchHit } from './search.ts';
 import type { PageView, NavTree } from './types.ts';
 
@@ -25,6 +28,28 @@ const optional_string_arg = {
 		}
 	}
 };
+
+async function bake_in_site(
+	body: PromiseLike<unknown>,
+	site: Site,
+	view: PageView
+): Promise<unknown> {
+	const inline = body as Partial<InlineRegion>;
+	if (inline.kind !== 'inline' || typeof inline.html === 'string' || !inline.component)
+		return await body;
+	const scoped = await region(BodyScope as unknown as Component<Record<string, unknown>>, {
+		component: inline.component,
+		props: inline.props ?? {},
+		shell: {
+			site,
+			base: mountBase(view.href, view.slug),
+			components: site.components,
+			...(site.data?.title ? { title: site.data.title } : {})
+		},
+		reader: { slug: view.slug }
+	});
+	return { ...inline, html: (scoped as InlineRegion).html };
+}
 
 export type SiteRemotes = {
 	/**
@@ -85,7 +110,7 @@ export function remotes(
 		// @why `source` is a server-only reader (a function), never wire data (test: test/site-reads.test.ts › a page crosses without its source reader, and with its body awaited)
 		const { source: _source, ...entry } = view.entry as typeof view.entry & { source?: unknown };
 		// @why awaiting the body bakes its SSR HTML, which the transport ships as a ticket (test: test/site-reads.test.ts › a page crosses without its source reader, and with its body awaited)
-		const body = entry.body ? await entry.body : undefined;
+		const body = entry.body ? await bake_in_site(entry.body, site, view) : undefined;
 		return { ...view, entry: { ...entry, ...(body ? { body } : {}) } };
 	};
 	const meta_fn = (slug?: string) => site.meta({ ...read(mode.nav), ...(slug ? { slug } : {}) });
