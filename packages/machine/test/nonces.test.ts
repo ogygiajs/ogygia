@@ -41,7 +41,7 @@ describe('nonces', () => {
 		const step = fc.record({
 			key: fc.integer({ min: 0, max: 12 }).map(String),
 			life: fc.integer({ min: -5, max: 40 }),
-			tick: fc.integer({ min: 0, max: 15 })
+			tick: fc.integer({ min: -10, max: 15 })
 		});
 		fc.assert(
 			fc.property(

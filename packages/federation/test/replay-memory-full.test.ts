@@ -1,7 +1,7 @@
 // The replay memory is bounded, so a full one must refuse new calls and forget no live one: a
 // captured call presented again inside its window is refused however many calls came between
 // (#2312). A call with only the older headers took two places in the old memory, a token call one.
-import { generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as ed_sign } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { startPlugin } from '@ogygia/core/plugin/testing';
 import fed_server from '../src/server.ts';
@@ -38,6 +38,36 @@ afterAll(() => {
 	vi.restoreAllMocks();
 });
 
+/** A call with only the older headers, signed here with the nonce given (as a peer could). */
+const older_with = (nonce: string): { url: URL; headers: Record<string, string> } => {
+	const url = new URL('http://cms.test/og/fragment/page?path=/n');
+	const ts = String(Date.now());
+	const bhash = createHash('sha256').update(new Uint8Array(0)).digest('base64');
+	const payload = `${ts}.GET.${url.pathname}${url.search}.${bhash}..cms.test.${nonce}`;
+	const sig = ed_sign(null, Buffer.from(payload), privateKey).toString('base64');
+	return { url, headers: { 'x-og-ts': ts, 'x-og-n': nonce, 'x-og-sig': sig } };
+};
+
+describe('an older-header nonce is the shape sign_headers sends, or none', () => {
+	it('a 22-character nonce, or none, is accepted once', () => {
+		for (const nonce of ['', 'abcdefghij_klmnopq-rst']) {
+			const c = older_with(nonce);
+			expect(send(c)).toEqual({});
+			expect(send(c)).toBeNull();
+		}
+	});
+
+	it('a signed 16 KB nonce is refused, and so is one of another shape', () => {
+		for (const nonce of [
+			'n'.repeat(16 * 1024),
+			'abc.defghij_klmnopq-rs',
+			'short',
+			'abcdefghij+klmnopq/rst'
+		])
+			expect(send(older_with(nonce))).toBeNull();
+	});
+});
+
 it('an older-header call presented twice at the last moment of its window is accepted once', () => {
 	const c = call(-2, true);
 	vi.advanceTimersByTime(SKEW);
@@ -66,4 +96,26 @@ describe('a full replay memory refuses new calls, never forgets a live one (#231
 			vi.advanceTimersByTime(SKEW + 1);
 			spy.mockRestore();
 		}, 300_000);
+
+	it('under steady overload a full memory is said once, while some calls expire and new ones take their places', () => {
+		const warned: string[] = [];
+		const spy = vi
+			.spyOn(console, 'warn')
+			.mockImplementation((...a: unknown[]) => void warned.push(a.join(' ')));
+		const early = FULL / 20;
+		const a = call(-1, false);
+		expect(send(a)?.user?.sub).toBe('u1');
+		for (let i = 1; i < early; i++) send(call(i, false));
+		vi.advanceTimersByTime(1_000);
+		for (let i = early; i < FULL + 5; i++) send(call(i, false));
+		expect(send(a)).toBeNull();
+		expect(send(call(FULL + 5, false))).toBeNull();
+		vi.advanceTimersByTime(SKEW + 2 - 1_000);
+		let accepted = 0;
+		for (let i = 0; i < early + 5; i++) if (send(call(FULL + 10 + i, false))) accepted++;
+		expect(accepted).toBe(early);
+		expect(warned.filter((w) => w.includes('federation_replay_full'))).toHaveLength(1);
+		vi.advanceTimersByTime(2 * SKEW + 2);
+		spy.mockRestore();
+	}, 300_000);
 });
