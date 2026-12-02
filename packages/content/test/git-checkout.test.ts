@@ -85,4 +85,15 @@ describe('git loaders on one repo', () => {
 		const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
 		expect(fs.readFileSync(path.join(dir, 'intro.md'), 'utf8')).toBe('# docs on v2');
 	});
+
+	it('a loader pinned to a commit sha checks that commit out', () => {
+		const sha = git(['rev-parse', 'main'], path.join(tmp, 'work'));
+		const pinned = materialize(parse_git_spec(`a/b@${sha}:docs`), { root, base_url });
+		expect(pinned.sha).toBe(sha);
+		expect(found(`a/b@${sha}:docs`)).toEqual(['intro.md']);
+	});
+
+	it('a ref that starts with a dash is not a spec', () => {
+		expect(() => parse_git_spec('a/b@--upload-pack=x:docs')).toThrow(/spec/);
+	});
 });
