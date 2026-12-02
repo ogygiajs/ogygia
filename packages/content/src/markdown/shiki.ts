@@ -19,6 +19,7 @@ import { render_fence, default_pipeline, type CodePipeline } from './code-render
 import { fence_key, fence_cache_get, fence_cache_set } from './fence-cache.ts';
 import type { SerializedRegion } from '../region-store.ts';
 import { OgygiaError } from '../messages/build.ts';
+import { cache_identity, install_identity } from './cache-identity.ts';
 
 /** A Shiki bundled theme name, or a theme object (e.g. `ThemeRegistrationResolved`). */
 export type MarkdownThemeInput = string | { name?: string };
@@ -333,7 +334,8 @@ export function fence_config_key(
 		theme_key(cfg),
 		String(cfg.defaultColor),
 		String(cfg.wrapperClass),
-		cfg.transformers.map((t) => t.name ?? '?').join(','),
+		cache_identity(cfg.transformers),
+		install_identity(),
 		`m${pipe.meta.length}`,
 		pipe.variants.map((g) => `${g.pref.name}:${g.cache_key ?? ''}`).join(',')
 	];
