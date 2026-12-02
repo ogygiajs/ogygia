@@ -3189,7 +3189,7 @@
 			"reason": "off the restorer bench's path (a Kit-hydrated page only, csr = true): adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~66e0d9 > MutationObserver:0~19a5fb",
+			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~aa9163 > MutationObserver:0~8d43a5",
 			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{

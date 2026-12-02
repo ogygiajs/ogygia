@@ -766,10 +766,10 @@
 		"id": "rewrite-outside-at-inner-template",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (state.templates === 0 && at.end > offset) frees.push(at.end - offset);",
+		"code": "if (state.templates === 0) frees.push(at.end - offset);",
 		"operator": "statement",
-		"from": "state.templates === 0 && ",
-		"to": ""
+		"from": "state.templates === 0",
+		"to": "true"
 	},
 	{
 		"id": "rewrite-outside-after-script",

@@ -142,6 +142,16 @@ export const REWRITE_WARNINGS = {
 			that is a bug in ogygia, please report it.
 		`
 	},
+	rule_rewrite_outside_unplaced: {
+		text: (a: { text: string }): string =>
+			`rule broken, what goes outside templates has an element it is for: ${a.text}`,
+		details: (): string => prose`
+			Dev and e2e only (a rule ogygia checks on itself). A sheet, the stand-in style or the
+			first-load mark is written before the element that needs it, or right after the template
+			around that element closes. One came with no such element, so it had nowhere to go and was
+			not written: that is a bug in ogygia, please report it.
+		`
+	},
 	restore_late: {
 		text: (a: { host: string }): string =>
 			`<${a.host}> was upgraded before the restore reached it; its own root is kept and the server's copy of its render dropped.`,

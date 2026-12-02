@@ -222,7 +222,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				if (name === 'ogygia-region') state.regions.pop();
 				else if (name === 'template' && state.templates > 0) {
 					state.templates--;
-					if (state.templates === 0 && at.end > offset) frees.push(at.end - offset);
+					if (state.templates === 0) frees.push(at.end - offset);
 				}
 				page_close(state.tags, name);
 			}

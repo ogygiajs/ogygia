@@ -1073,7 +1073,7 @@ export function settle(
 				} else {
 					planned_host = true;
 					const keep = new Set(
-						(attrs.find((a) => a.name === 'og-keep')?.value ?? '').split(' ').filter(Boolean)
+						(attrs.find((a) => a.name === 'og-keep')?.value ?? '').split(HTML_SPACE).filter(Boolean)
 					);
 					reset = attr_diff(attrs, record.hosts.get(k)?.attrs ?? {}, keep);
 				}

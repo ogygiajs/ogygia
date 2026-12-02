@@ -89,6 +89,8 @@ export function restore_with(
 	const page = roots.page;
 	const head = page.head;
 	const W = roots.g;
+	const words = (s: string | null | undefined): string[] =>
+		(s ?? '').split(/[\t\n\f\r ]+/).filter(Boolean);
 	const sheets = roots.data(
 		'__og_sheets',
 		(v) => v instanceof Map,
@@ -143,9 +145,8 @@ export function restore_with(
 						if (now === undefined) now = host.getAttribute('class');
 						if ((now ?? '') !== host.__og_svelte_class) continue;
 						hosts.delete(host);
-						const own = new Set((now ?? '').split(' '));
-						for (const t of (records[i].oldValue ?? '').split(' '))
-							if (t && !own.has(t)) host.classList.add(t);
+						const own = new Set(words(now));
+						for (const t of words(records[i].oldValue)) if (!own.has(t)) host.classList.add(t);
 					}
 					// (a host moved in one task is back in: only one out of the document now has left it)
 					if (removed) for (const host of hosts) if (!host.isConnected) hosts.delete(host);
@@ -219,8 +220,7 @@ export function restore_with(
 	const reset = (el: Element) => {
 		const r = el.getAttribute('og-r');
 		const custom =
-			el.localName.indexOf('-') !== -1 &&
-			` ${el.getAttribute('og-keep') ?? ''} `.indexOf(' class ') === -1;
+			el.localName.indexOf('-') !== -1 && words(el.getAttribute('og-keep')).indexOf('class') === -1;
 		let svelte_class: string | null | undefined;
 		if (r) {
 			try {
@@ -229,7 +229,7 @@ export function restore_with(
 					const v = diff[name];
 					if (custom && name === 'class') {
 						svelte_class = v;
-						const own = new Set((v ?? '').split(' '));
+						const own = new Set(words(v));
 						const theirs = [v ?? ''];
 						for (const t of Array.from(el.classList)) if (!own.has(t)) theirs.push(t);
 						const merged = theirs.join(' ').trim();
@@ -386,7 +386,7 @@ export function restore_with(
 	const norm = (name: string, value: string | null): string | null => {
 		if (value === null || value.trim() === '')
 			return name === 'class' || name === 'style' ? null : value;
-		if (name === 'class') return value.split(/\s+/).filter(Boolean).sort().join(' ');
+		if (name === 'class') return words(value).sort().join(' ');
 		if (name === 'style')
 			return value
 				.split(';')
@@ -405,8 +405,8 @@ export function restore_with(
 	};
 	/** Every class token of `want` is in `got`. */
 	const within = (want: string, got: string | null): boolean => {
-		const have = new Set((got ?? '').split(/\s+/));
-		for (const t of want.split(/\s+/)) if (t && !have.has(t)) return false;
+		const have = new Set(words(got));
+		for (const t of words(want)) if (!have.has(t)) return false;
 		return true;
 	};
 	const describe = (n: Node): string => {
@@ -488,7 +488,7 @@ export function restore_with(
 		const late = served.shadowRoot !== null;
 		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
-		const keys = (host.getAttribute('og-shadow') ?? '').split(' ').filter(Boolean);
+		const keys = words(host.getAttribute('og-shadow'));
 		let shadow: ShadowRoot | null = null;
 		if (!late)
 			try {

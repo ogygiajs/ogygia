@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import {
 	call_render,
+	Outside,
 	RESTORE_CALL,
 	RESTORE_CALL_FULL,
 	RESTORER_SCRIPT,
@@ -430,6 +431,14 @@ describe('element rewrites: failures cost only the element', () => {
 		const ctx = { signal: ac.signal } as RewriteContext;
 		await call_render((els) => els.map((e) => e.html), [], ctx);
 		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_after_cancel');
+	});
+
+	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
+		new Outside({ outside: '' } as never, { spans: [], split: null, safe: true, frees: [] }).add(
+			'<meta name="x">',
+			-1
+		);
+		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
 	});
 
 	it('production says each failure with its code, once per response and element name', async () => {

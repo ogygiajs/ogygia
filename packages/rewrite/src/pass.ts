@@ -148,14 +148,48 @@ const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shad
 const USED_BY_INVALID = "a sheet's usedBy is a tag name, a .class or '*', or a list of them";
 const SHEET_KEY_SPACE =
 	"a sheet's key has no HTML whitespace (space, tab, line feed, form feed, carriage return): og-shadow lists keys split by it";
-const USED_BY_ENTRY = /^(\*|[a-zA-Z][\w.-]*|\.[^\s.]+)$/;
+const USED_BY_CLASS = /^\.[^\t\n\f\r .]+$/;
+const NAME_CHARS: readonly (readonly [number, number])[] = [
+	[0x2d, 0x2e],
+	[0x30, 0x39],
+	[0x41, 0x5a],
+	[0x5f, 0x5f],
+	[0x61, 0x7a],
+	[0xb7, 0xb7],
+	[0xc0, 0xd6],
+	[0xd8, 0xf6],
+	[0xf8, 0x37d],
+	[0x37f, 0x1fff],
+	[0x200c, 0x200d],
+	[0x203f, 0x2040],
+	[0x2070, 0x218f],
+	[0x2c00, 0x2fef],
+	[0x3001, 0xd7ff],
+	[0xf900, 0xfdcf],
+	[0xfdf0, 0xfffd],
+	[0x10000, 0xeffff]
+];
+
+function name_char(c: number): boolean {
+	for (const [from, to] of NAME_CHARS) if (c >= from && c <= to) return true;
+	return false;
+}
+
+function used_by_entry(e: string): boolean {
+	if (e === '*') return true;
+	if (e.startsWith('.')) return USED_BY_CLASS.test(e);
+	const first = e.charCodeAt(0) | 32;
+	if (first < 97 || first > 122) return false;
+	for (const ch of e.slice(1)) if (!name_char(ch.codePointAt(0) ?? 0)) return false;
+	return true;
+}
 
 function used_by_error(used: unknown): string | null {
 	if (used === undefined) return null;
 	const list = typeof used === 'string' ? [used] : used;
 	if (!Array.isArray(list)) return USED_BY_INVALID;
 	for (const e of list as unknown[])
-		if (typeof e !== 'string' || !USED_BY_ENTRY.test(e)) return USED_BY_INVALID;
+		if (typeof e !== 'string' || !used_by_entry(e)) return USED_BY_INVALID;
 	return null;
 }
 
@@ -747,13 +781,14 @@ async function rewrite_chunk(
 	return { html: out.join(''), head: head.join(''), body };
 }
 
-class Outside {
-	readonly #res: Response;
+/** @internal What a chunk writes outside every template: sheets, the stand-in style, the meta. */
+export class Outside {
+	readonly #res: { outside: string };
 	readonly #spans: readonly Span[];
 	readonly #frees: readonly number[];
 	readonly #puts: { at: number; text: string }[] = [];
 
-	constructor(res: Response, scanned: Scanned) {
+	constructor(res: { outside: string }, scanned: Scanned) {
 		this.#res = res;
 		this.#spans = scanned.spans;
 		this.#frees = scanned.frees;
@@ -764,7 +799,11 @@ class Outside {
 	}
 
 	add(text: string, index: number): void {
-		if (text === '' || index === -1) return;
+		if (text === '') return;
+		if (index === -1) {
+			if (RULES) warn('rule_rewrite_outside_unplaced', { text: text.slice(0, 60) });
+			return;
+		}
 		const span = this.#spans[index];
 		if (!span.template) return this.#put(span.start, text);
 		let at = -1;
