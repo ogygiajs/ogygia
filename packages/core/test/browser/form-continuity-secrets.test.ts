@@ -156,16 +156,28 @@ describe('form continuity keeps no secrets', () => {
 		expect(again.value).toBe('');
 	});
 
-	it("a field whose own autocomplete is a valid name overrides its form's off and is kept", () => {
+	it("in a form marked off, any own autocomplete but exactly on (even a valid name) takes the form's off", () => {
 		const html = '<form autocomplete="off"><input autocomplete="shipping email"></form>';
 		markup('/o.js', html).querySelector('input')!.value = 'ada@example.com';
 		snapshot_forms(document.body, '/valid own');
 		leave();
 
-		const again = markup('/o.js', html).querySelector('input')!;
+		const again = markup('/o.js', '<form><input></form>').querySelector('input')!;
 		arm_form_restore('/valid own');
 
-		expect(again.value).toBe('ada@example.com');
+		expect(again.value).toBe('');
+	});
+
+	it('in a form marked off, a field whose own autocomplete is exactly on is kept', () => {
+		const html = '<form autocomplete="off"><input autocomplete=" ON "></form>';
+		markup('/on.js', html).querySelector('input')!.value = 'kept';
+		snapshot_forms(document.body, '/own on');
+		leave();
+
+		const again = markup('/on.js', html).querySelector('input')!;
+		arm_form_restore('/own on');
+
+		expect(again.value).toBe('kept');
 	});
 
 	it('a field tied by form= to a form outside its region marked autocomplete="off" is not kept', () => {
