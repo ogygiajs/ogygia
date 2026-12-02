@@ -147,6 +147,20 @@ describe('the server realm, started', () => {
 		}
 	});
 
+	it('a decoded path announces the same page tag as the key it evicted', async () => {
+		const heard: (string[] | 'all')[] = [];
+		const leave = register_hooks({
+			invalidated: (tags: string[] | 'all') => void heard.push(tags)
+		});
+		try {
+			await postrender.invalidate('/a b/');
+			await Promise.resolve();
+			expect(heard).toEqual([['p:/a%20b/']]);
+		} finally {
+			leave();
+		}
+	});
+
 	// A render's store write is out when a publish evicts its page: the write lands after the evict,
 	// and the render (now stale) takes its page back out. A GET between the two must not get it.
 	it('a page written after a publish evicted it is never served while it is taken back out', async () => {
