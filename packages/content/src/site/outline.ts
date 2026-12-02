@@ -40,6 +40,44 @@ type ReaderSource = {
 	[SLUG_FOR]?: (c: Collection, id: string, ctx: ReadContext) => Promise<string | undefined>;
 };
 
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+
+/** A prose href that is a page address (`regions/held`, `releases/0.17#notes`): no scheme, no
+ *  leading `/`, `#` or `.`. Its path and fragment, or `null` for any other href. */
+export function bare_address(href: string): { path: string; frag: string | undefined } | null {
+	if (
+		!href ||
+		URL_SCHEME_RE.test(href) ||
+		href.startsWith('/') ||
+		href.startsWith('#') ||
+		href.startsWith('.')
+	)
+		return null;
+	const at = href.indexOf('#');
+	return at < 0
+		? { path: href, frag: undefined }
+		: { path: href.slice(0, at), frag: href.slice(at + 1) };
+}
+
+/** A bare address as the page at `from` reads it, in read context `ctx`: the page it names (or, by
+ *  an old address, now names), or `null`. Link and the `links()` check both read through it. */
+export async function resolve_address(
+	ol: Outline,
+	path: string,
+	from: string,
+	ctx: ReadContext
+): Promise<{
+	slug: string;
+	hit: { record: Resolved; collection: Collection } | null;
+	redirected: boolean;
+} | null> {
+	const reader = reader_of(ol, from);
+	const hit = await reader.resolve(path, ctx);
+	if (hit) return { slug: hit.record.slug, hit, redirected: false };
+	const canonical = await reader.alias(path, ctx);
+	return canonical === undefined ? null : { slug: canonical, hit: null, redirected: true };
+}
+
 /** The reader for the page at `from` (a full slug). A plain outline reads the same from every
  *  page. */
 export function reader_of(ol: Outline, from: string): Reader {

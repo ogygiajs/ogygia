@@ -78,11 +78,11 @@ describe('git_glob_patterns', () => {
 			'/node_modules/.ogygia/content/a~b~HEAD~/**/*.md'
 		);
 	});
-	it('take every .md file and the files folder() reads by default', () => {
+	it('take every markdown file and every sidecar, for the page pattern to pick from', () => {
 		const at = '/node_modules/.ogygia/content/a~b~HEAD~docs/docs';
 		expect(git_glob_patterns(parse_git_spec('a/b:docs'))).toEqual([
 			`${at}/**/*.md`,
-			`${at}/**/{+doc,index}.svx`,
+			`${at}/**/*.svx`,
 			`${at}/**/+meta.json`
 		]);
 	});
@@ -166,7 +166,7 @@ describe('rewrite_loaders', () => {
 		const at =
 			'/node_modules/.ogygia/content/sveltejs~svelte~HEAD~documentation_2f_docs/documentation/docs';
 		expect(code).toContain(
-			`__og_folder(import.meta.glob(["${at}/**/*.md","${at}/**/+doc.svx","${at}/**/index.svx","${at}/**/+meta.json"], { eager: false }), { page: /\\.md$/ })`
+			`__og_folder(import.meta.glob(["${at}/**/*.md","${at}/**/*.svx","${at}/**/+meta.json"], { eager: false }), Object.assign({ [Symbol.for("ogygia.content.folder-own-glob")]: true }, { page: /\\.md$/ }))`
 		);
 		expect(specs).toHaveLength(1);
 		expect(specs[0]!.owner).toBe('sveltejs');

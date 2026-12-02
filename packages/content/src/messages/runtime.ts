@@ -300,6 +300,26 @@ export const CONTENT_WARNINGS = {
 			check them. Said once per collection.
 		`
 	},
+	content_remote_context_url: {
+		text: (): string =>
+			"site({ context }) read the request's url for a query remote; there it is the remote's endpoint, not the page",
+		details: (): string => prose`
+			A query remote runs in its own request, whose URL is the remote function's endpoint: the
+			page's path and search are not in it, so a context read from \`url\` (a \`?preview\`
+			flag) is never set there. Read the context from cookies or headers, which every request
+			carries.
+		`
+	},
+	content_tree_coordinate_in_context: {
+		text: (a: { axes: string }): string =>
+			`tree(base, ctx) on a dimensions() outline got a read context with the axis ${a.axes}; it reads the default coordinate`,
+		details: (): string => prose`
+			A \`dimensions()\` outline's \`tree(base, ctx)\` has the \`Outline.tree\` signature: its
+			second argument is the read context, and the tree is the default coordinate's. A context
+			key named like an axis is most often a coordinate passed where the old signature took
+			one. For a coordinate's tree, call \`site.nav({ slug })\` with a slug in it.
+		`
+	},
 	content_site_redirects_ignored: {
 		text: (): string =>
 			'site({ redirects }) is not used: the outline was already built by outline() or dimensions()',

@@ -31,7 +31,8 @@ const optional_string_arg = {
 async function bake_in_site(
 	body: PromiseLike<unknown>,
 	site: Site,
-	view: PageView
+	view: PageView,
+	ctx: Record<string, unknown>
 ): Promise<unknown> {
 	const inline = body as Partial<InlineRegion>;
 	if (inline.kind !== 'inline' || typeof inline.html === 'string' || !inline.component)
@@ -49,7 +50,7 @@ async function bake_in_site(
 			components: site.components,
 			...(site.data?.title ? { title: site.data.title } : {})
 		},
-		reader: { slug: view.slug }
+		reader: { slug: view.slug, ctx }
 	});
 	return { ...inline, html: (scoped as InlineRegion).html };
 }
@@ -94,7 +95,9 @@ export type SiteRemotes = {
  * keeps runtime resolution for uncovered args) or **`query`** (per-request compute — a preview
  * deployment, a context-gated site). A `query` remote reads in the context the site's own
  * `context` option derives from the request; a `prerender` remote always reads the public
- * projection. `search` is inherently per-request and always `query`, over the public index.
+ * projection. A query remote's request URL is the remote's endpoint, not the page, so a `context`
+ * that serves query remotes must read cookies or headers, never `url` (dev warns
+ * `content_remote_context_url`). `search` is inherently per-request and always `query`, over the public index.
  */
 export function remotes(
 	site: Site,
@@ -104,16 +107,19 @@ export function remotes(
 	const mode = { nav: opts.modes?.nav ?? 'prerender', page: opts.modes?.page ?? 'prerender' };
 	const read = (m: ContentMode) => ({
 		...at,
-		context: m === 'query' ? request_context(site, getRequestEvent()) : {}
+		context: m === 'query' ? request_context(site, getRequestEvent(), true) : {}
 	});
 	const nav_fn = (slug?: string) => site.nav({ ...read(mode.nav), ...(slug ? { slug } : {}) });
 	const doc_fn = async (slug: string) => {
-		const view = await site.page(slug, read(mode.page));
+		const reading = read(mode.page);
+		const view = await site.page(slug, reading);
 		if (!view) return null;
 		// @why `source` is a server-only reader (a function), never wire data (test: test/site-reads.test.ts › a page crosses without its source reader, and with its body awaited)
 		const { source: _source, ...entry } = view.entry as typeof view.entry & { source?: unknown };
 		// @why awaiting the body bakes its SSR HTML, which the transport ships as a ticket (test: test/site-reads.test.ts › a page crosses without its source reader, and with its body awaited)
-		const body = entry.body ? await bake_in_site(entry.body, site, view) : undefined;
+		const body = entry.body
+			? await bake_in_site(entry.body, site, view, reading.context)
+			: undefined;
 		return { ...view, entry: { ...entry, ...(body ? { body } : {}) } };
 	};
 	const meta_fn = (slug?: string) => site.meta({ ...read(mode.nav), ...(slug ? { slug } : {}) });

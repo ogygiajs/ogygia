@@ -23,8 +23,8 @@ export function set_shell_context(ctx: ShellContext): void {
 
 const READER_KEY = Symbol.for('ogygia.content.reader');
 
-/** The page a render reads for: its full slug. */
-export type ReaderContext = { slug: string };
+/** The page a render reads for: its full slug, and the read context it is read in. */
+export type ReaderContext = { slug: string; ctx?: Record<string, unknown> };
 
 export function set_reader_context(ctx: ReaderContext): void {
 	setContext(READER_KEY, ctx);

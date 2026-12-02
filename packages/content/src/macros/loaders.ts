@@ -29,6 +29,7 @@
  */
 import { find_og_calls, split_first_string, parse_module, type OgCall } from '@ogygia/compiler';
 import { parse_git_spec, git_glob_patterns, type GitSpec } from './git.ts';
+import { OWN_GLOB_KEY } from '../folder.ts';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
 
@@ -90,8 +91,8 @@ export function expand_braces(pattern: string): string[] {
 	return options.flatMap((opt) => expand_braces(head + opt + tail));
 }
 
-/** Emit the glob source for a pattern — a plain string when there are no braces, Vite's array form
- *  when brace expansion yields more than one concrete pattern (so dev + build agree). */
+/** Emit the glob source for concrete patterns (brace groups already expanded): a plain string for
+ *  one, Vite's array form for several (so dev + build agree). */
 function glob_arg_list(patterns: string[]): string {
 	return JSON.stringify(patterns.length === 1 ? patterns[0] : patterns);
 }
@@ -343,8 +344,9 @@ function emit(c: LoaderCall, used: Set<'markdown' | 'folder' | 'json'>, specs: G
 		used.add('folder');
 		const { preset, args: clean } = extract_preset(rest ?? '', context);
 		if (preset) check_preset_name(preset, context);
-		const opts = clean ? `, ${clean}` : '';
-		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(git_glob_patterns(spec).flatMap(expand_braces))}, ${glob_opts(preset)})${opts})`;
+		const own = `{ [Symbol.for(${JSON.stringify(OWN_GLOB_KEY)})]: true }`;
+		const opts = `, Object.assign(${own}${clean ? `, ${clean}` : ''})`;
+		return `${ALIAS.folder}(import.meta.glob(${glob_arg_list(git_glob_patterns(spec))}, ${glob_opts(preset)})${opts})`;
 	}
 
 	const builder = BUILDER[c.method];

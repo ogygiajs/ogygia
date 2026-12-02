@@ -39,12 +39,27 @@ const EDGE_SLASHES_G = /^\/+|\/+$/g;
  *  remotes. */
 export const REQUEST_CONTEXT: unique symbol = Symbol.for('ogygia.content.request-context');
 
-/** The read context `site` derives from `event`; `{}` for a site that derives none. */
-export function request_context(site: Site, event: unknown): ReadContext {
+const URL_READ_WARNED = new WeakSet<object>();
+
+/** The read context `site` derives from `event`; `{}` for a site that derives none. For a query
+ *  remote's request, whose URL is the remote's endpoint, a context that reads `url` is told so. */
+export function request_context(site: Site, event: unknown, remote = false): ReadContext {
 	const own = (site as Site & { [REQUEST_CONTEXT]?: (event: unknown) => ReadContext })[
 		REQUEST_CONTEXT
 	];
-	return own ? own.call(site, event) : {};
+	if (!own) return {};
+	if (!remote || !import.meta.env?.DEV || !event || typeof event !== 'object')
+		return own.call(site, event);
+	const watched = new Proxy(event, {
+		get(target, key, receiver) {
+			if (key === 'url' && !URL_READ_WARNED.has(site)) {
+				URL_READ_WARNED.add(site);
+				warn('content_remote_context_url');
+			}
+			return Reflect.get(target, key, receiver);
+		}
+	});
+	return own.call(site, watched);
 }
 
 /** Site-level facts, surfaced as `site.data` and used as the default for every emission. */

@@ -25,6 +25,10 @@ export type FolderOptions<Meta> = {
 	format?: (input: RawSource<unknown>) => Source<Meta>;
 };
 
+/** Internal: on a `folder()` options object, marks a glob ogygia wrote (a `git()` checkout's), whose
+ *  files the page and sidecar patterns pick from rather than all having to match. */
+export const OWN_GLOB_KEY = 'ogygia.content.folder-own-glob';
+
 const DEFAULT_PAGE = /\/(\+doc|index)\.[^./]+$/;
 const DEFAULT_META = /\/\+meta\.json$/;
 
@@ -65,11 +69,19 @@ function unwrap(value: unknown): Record<string, unknown> {
  * ```
  */
 export function folder<Meta = Record<string, never>>(
-	map: GlobMap,
+	all: GlobMap,
 	opts: FolderOptions<Meta> = {}
 ): Source<Meta> {
 	const page_rx = opts.page ?? DEFAULT_PAGE;
 	const meta_rx = opts.meta ?? DEFAULT_META;
+	const own_glob = (opts as Record<symbol, unknown>)[Symbol.for(OWN_GLOB_KEY)] === true;
+	const map: GlobMap = own_glob
+		? Object.fromEntries(
+				Object.entries(all).filter(
+					([k]) => page_rx.test(norm(k)) || (meta_rx !== false && meta_rx.test(norm(k)))
+				)
+			)
+		: all;
 	const conv = opts.convention ?? numbered();
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 

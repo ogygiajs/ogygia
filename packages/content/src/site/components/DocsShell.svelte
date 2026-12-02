@@ -22,9 +22,9 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 -->
 <script lang="ts">
 	import { page } from '$app/state';
-	import { script } from '@ogygia/core';
+	import { requestEvent, script } from '@ogygia/core';
 	import { set_reader_context, set_shell_context } from '../context.ts';
-	import { mountBase, type Site, type SiteMeta } from '../site.ts';
+	import { mountBase, request_context, type Site, type SiteMeta } from '../site.ts';
 	// @why kept, the sidebar is one element across navigations, so its active chip glides (test: apps/docs/e2e/sidebar-keep.spec.ts › the sidebar is the same element after a navigation to another section, with the new tree)
 	import Sidebar from './Sidebar.svelte' with { wake: 'load', keep: 'og-sidebar' };
 	import Switcher from './Switcher.svelte' with { wake: 'load' };
@@ -107,11 +107,15 @@ look, import the two stylesheets once (in the root layout); for your own, style 
 
 	// svelte-ignore state_referenced_locally
 	const current_slug = page.params.slug ?? '';
-	set_reader_context({ slug: current_slug });
-	const tree: NavTree = meta ? meta.nav : await site!.nav({ base: the_base, slug: current_slug });
+	// svelte-ignore state_referenced_locally
+	const read_ctx = site ? request_context(site, requestEvent()) : {};
+	set_reader_context({ slug: current_slug, ctx: read_ctx });
+	const tree: NavTree = meta
+		? meta.nav
+		: await site!.nav({ base: the_base, slug: current_slug, context: read_ctx });
 	const switcher = meta
 		? meta.switcher
-		: ((await site?.switcher(current_slug, { base: the_base })) ?? null);
+		: ((await site?.switcher(current_slug, { base: the_base, context: read_ctx })) ?? null);
 	const tool_axes = (switcher ?? []).map((a) => a.axis).filter((a) => a !== 'version');
 </script>
 

@@ -1,5 +1,5 @@
 import type { LinkRef } from '../index.ts';
-import { href_of, reader_of, type Outline, type Reader } from './outline.ts';
+import { bare_address, href_of, resolve_address, type Outline } from './outline.ts';
 import type { ReadContext } from './site.ts';
 import { warn } from '../messages/runtime.ts';
 
@@ -109,7 +109,8 @@ export function links(opts: LinkOptions = {}): Check {
 
 			let path: string;
 			let frag: string | undefined;
-			let reader: Pick<Reader, 'resolve' | 'alias'> = cx.outline;
+			let from = '';
+			const bare = bare_address(href);
 			if (href.startsWith('#')) {
 				path = slug;
 				frag = href.slice(1);
@@ -123,14 +124,13 @@ export function links(opts: LinkOptions = {}): Check {
 				const [p, f] = rest.split('#');
 				path = p.replace(EDGE_SLASHES_G, '');
 				frag = f;
-			} else if (href.startsWith('.') || FILE_EXT_RE.test(href.split('#')[0]!)) {
+			} else if (bare) {
+				path = bare.path.replace(EDGE_SLASHES_G, '');
+				frag = bare.frag;
+				from = slug;
+			} else {
 				// @why a relative link (a colocated asset) is not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
 				continue;
-			} else {
-				const [p, f] = href.split('#');
-				path = p!.replace(EDGE_SLASHES_G, '');
-				frag = f;
-				reader = reader_of(cx.outline, slug);
 			}
 
 			const at = {
@@ -139,10 +139,10 @@ export function links(opts: LinkOptions = {}): Check {
 				...(file ? { file } : {}),
 				...(link.line !== undefined ? { line: link.line } : {})
 			};
-			const hit2 = await reader.resolve(path, cx.ctx);
-			if (hit2) {
+			const to = await resolve_address(cx.outline, path, from, cx.ctx);
+			if (to?.hit) {
 				if (frag && anchors) {
-					const target = await hit2.collection.get(hit2.record.entryId, cx.ctx);
+					const target = await to.hit.collection.get(to.hit.record.entryId, cx.ctx);
 					if (!headings_of(target?.meta).some((h) => h.id === frag)) {
 						findings.push({
 							...at,
@@ -153,17 +153,18 @@ export function links(opts: LinkOptions = {}): Check {
 				}
 				continue;
 			}
-			const canonical = await reader.alias(path, cx.ctx);
-			if (canonical) {
+			if (to?.redirected) {
 				if (redirected_policy !== 'ok') {
 					findings.push({
 						...at,
 						severity: redirected_policy === 'error' ? 'error' : 'warn',
-						message: `'${href}' works via redirect_from → update to ${href_of(b, canonical)}`
+						message: `'${href}' works via redirect_from → update to ${href_of(b, to.slug)}`
 					});
 				}
 				continue;
 			}
+			// @why a bare href that names no page but a file (`diagram.png`) is a colocated asset, not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
+			if (bare && FILE_EXT_RE.test(path)) continue;
 			findings.push({
 				...at,
 				severity: 'error',

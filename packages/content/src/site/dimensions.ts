@@ -14,7 +14,7 @@ import {
 	type TrailScope
 } from './outline.ts';
 import type { NavGroup, NavItem, NavLeaf, NavRef, NavTree, Resolved } from './types.ts';
-import { OgygiaError } from '../messages/runtime.ts';
+import { OgygiaError, warn } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
@@ -429,6 +429,10 @@ class Dimensions implements Dimensioned {
 	}
 
 	tree(base = '', ctx: ReadContext = {}): Promise<NavTree> {
+		if (import.meta.env?.DEV) {
+			const axes = Object.keys(ctx).filter((k) => this.#names.includes(k));
+			if (axes.length) warn('content_tree_coordinate_in_context', { axes: axes.join(', ') });
+		}
 		return this.#tree_at({}, base, ctx);
 	}
 

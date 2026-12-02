@@ -9,9 +9,7 @@ other href, an unknown address, or any href outside a `<Shell>` is left as writt
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { get_reader_context, get_shell_context } from '../context.ts';
-	import { href_of, reader_of } from '../outline.ts';
-
-	const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+	import { bare_address, href_of, resolve_address } from '../outline.ts';
 
 	let {
 		href = '',
@@ -20,32 +18,22 @@ other href, an unknown address, or any href outside a `<Shell>` is left as writt
 	}: { href?: string; children?: Snippet } & Record<string, unknown> = $props();
 
 	const ctx = get_shell_context();
-	const from = get_reader_context()?.slug ?? '';
-
-	function is_bare(h: string): boolean {
-		return (
-			!!h &&
-			!URL_SCHEME_RE.test(h) &&
-			!h.startsWith('/') &&
-			!h.startsWith('#') &&
-			!h.startsWith('.') &&
-			!h.startsWith('//')
-		);
-	}
+	const reader = get_reader_context();
 
 	async function resolve(h: string): Promise<string> {
-		const [slug, frag] = h.split('#');
-		const tail = frag ? `#${frag}` : '';
-		const reader = reader_of(ctx!.site!.outline, from);
-		const hit = await reader.resolve(slug, {});
-		if (hit) return href_of(ctx!.base, hit.record.slug) + tail;
-		const canonical = await reader.alias(slug, {});
-		if (canonical) return href_of(ctx!.base, canonical) + tail;
-		return h;
+		const at = bare_address(h);
+		if (!at || !ctx?.site) return h;
+		const to = await resolve_address(
+			ctx.site.outline,
+			at.path,
+			reader?.slug ?? '',
+			reader?.ctx ?? {}
+		);
+		return to ? href_of(ctx.base, to.slug) + (at.frag ? `#${at.frag}` : '') : h;
 	}
 
 	// svelte-ignore state_referenced_locally
-	const resolved = ctx?.site && is_bare(href) ? await resolve(href) : href;
+	const resolved = await resolve(href);
 </script>
 
 <a {...rest} href={resolved}>{@render children?.()}</a>
