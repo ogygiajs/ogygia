@@ -12,7 +12,8 @@ declare const __OGYGIA_RULES__: boolean | undefined;
 const RULES: boolean =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
-const FRONTMATTER_BLOCK_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
+const NO_INDENTED_CODE = { disable: { null: ['codeIndented'] } };
+const FRONTMATTER_BLOCK_RE =/^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
 const CODE_FENCE_G = /(`{3,}|~{3,})[\s\S]*?\1/g;
 const INLINE_CODE_G = /`([^`]*)`/g;
 const LT_G = /</g;
@@ -127,7 +128,7 @@ function parsed_headings(source: string): ParsedHeading[] {
 		}
 		node.children?.forEach(walk);
 	};
-	walk(fromMarkdown(body) as MdNode);
+	walk(fromMarkdown(body, { extensions: [NO_INDENTED_CODE] }) as MdNode);
 	return found;
 }
 

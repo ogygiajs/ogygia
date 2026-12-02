@@ -364,8 +364,8 @@ describe('search sections follow the parsed headings (#2281)', () => {
 				'Lead\n\n<Tabs>\n<Tab>\n\n\t## Alpha\n\n\tAlpha text\n\n</Tab>\n</Tabs>\n\n## After\n\nAfter text\n'
 			)
 		).toEqual([
-			[null, 'Lead <Tabs> <Tab>'],
-			['alpha', 'Alpha text </Tab> </Tabs>'],
+			[null, 'Lead'],
+			['alpha', 'Alpha text'],
 			['after', 'After text']
 		]);
 	});
