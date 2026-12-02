@@ -54,7 +54,7 @@ export interface RewriteSheet {
 	 *  an incoming page's, which go into the page's head under the page's nonce. */
 	attrs?: Readonly<Record<string, string>>;
 	/** The elements that need this sheet in their shadow root too: a tag name (`x-button`), a class
-	 *  (`.sc-x-button`), or `'*'` (every element ogygia restores). Each restored host of the response
+	 *  (`.sc-x-button`), or `'*'` (every restored element whose render wrote an `og-shadow`). Each restored host of the response
 	 *  whose own tree (what its shadow root will hold) has a matching element gets the key added to
 	 *  its `og-shadow`, after the keys its render named. Only sheets the response declared before the
 	 *  host is sent count: from any render, in any chunk before it or its own. */

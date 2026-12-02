@@ -135,7 +135,7 @@ Each key goes out once per response, the first sheet with that key. While the he
 
 ### Sheets for nested components
 
-A component library renders nested components inside a component's own tree, so a restored root needs their sheets too. `usedBy` (optional) says which elements need a sheet: a tag name (`'my-button'`), a class (`'.sc-my-button'`), `'*'` (every restored element), or a list of them.
+A component library renders nested components inside a component's own tree, so a restored root needs their sheets too. `usedBy` (optional) says which elements need a sheet: a tag name (`'my-button'`), a class (`'.sc-my-button'`), `'*'` (every restored element whose render wrote an `og-shadow`), or a list of them.
 
 ```ts
 { key: 'my-button', css, scope: 'shadow', usedBy: ['my-button', '.sc-my-button'] }

@@ -108,7 +108,7 @@ An element with `og-handoff="replace"` hears `ogygia:handoff` once, right after 
 
 `sheets` are `{ key, css, scope, attrs?, usedBy? }`, each key sent once per response. `scope: 'page'` is a `<style>` the document applies, `scope: 'shadow'` a `<template>` it does not; `og-shadow` may name either. `attrs` are written on the tag (a `media`, a library's marker), values escaped; a name that is not plain, an `on…` handler, ogygia's marks (`og-…`, `data-og-…`, `data-ogygia-…`, `ogygia-…`), `is`, a name that starts with `xmlns`, and `shadowroot…` are refused (the element fails, `rewrite_element_failed`). A shadow root that adopts the sheet keeps its `media`. A `nonce` there is the rendering request's: it fits a document response's own sheets, not a region answer's or an incoming page's, which go into the page's head under the page's nonce.
 
-A component library renders nested components inside a component's own tree, and each restored root then needs their sheets too. `usedBy` says which elements need a sheet: a tag name (`'x-button'`), a class (`'.sc-x-button'`), `'*'` (every restored element), or a list of them.
+A component library renders nested components inside a component's own tree, and each restored root then needs their sheets too. `usedBy` says which elements need a sheet: a tag name (`'x-button'`), a class (`'.sc-x-button'`), `'*'` (every restored element whose render wrote an `og-shadow`), or a list of them.
 
 ```ts
 { key: 'x-button', css, scope: 'shadow', usedBy: ['x-button', '.sc-x-button'] }

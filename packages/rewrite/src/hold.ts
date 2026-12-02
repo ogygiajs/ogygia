@@ -199,11 +199,19 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	const moved: number[] = [];
 	const stack: { name: string; holds: number }[] = [];
 	const any_content = parts.some((p) => p.content) || HOLDER_IN.test(html);
+	let mark_end = -1;
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
-			if (name === HELD) edits.push({ from: at.start, to: at.end, text: '' });
-			else
+			if (name === HELD) {
+				if (at.start !== mark_end)
+					return {
+						ok: false,
+						lost: false,
+						error: `the render wrote an </${HELD}> that closes no mark`
+					};
+				edits.push({ from: at.start, to: at.end, text: '' });
+			} else
 				for (let k = stack.length - 1; k >= 0; k--)
 					if (stack[k].name === name) {
 						stack.length = k;
@@ -222,7 +230,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 					holds = part_index(holder.value, parts);
 					if (holds === -1 || !parts[holds].content)
 						return lost(
-							`the render wrote a holder ogygia did not make (${HOLDER}=${JSON.stringify(holder.value)})`
+							`it holds a holder ogygia did not make (${HOLDER}=${JSON.stringify(holder.value)})`
 						);
 					if (holders[holds] !== -1)
 						return lost(`the render wrote the holder of held content ${holds} more than once`);
@@ -245,12 +253,15 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 			);
 		if (placed[n]) return lost(`the render wrote held mark ${n} more than once`);
 		placed[n] = 1;
-		if (html.charCodeAt(at.end - 2) !== 47 && !MARK_END.test(html.slice(at.end, at.end + 16)))
-			return {
-				ok: false,
-				lost: false,
-				error: `held mark ${n} must stay empty: the render wrote into it`
-			};
+		if (html.charCodeAt(at.end - 2) !== 47) {
+			if (!MARK_END.test(html.slice(at.end, at.end + 16)))
+				return {
+					ok: false,
+					lost: false,
+					error: `held mark ${n} must stay empty: the render wrote into it`
+				};
+			mark_end = at.end;
+		}
 		if (holder !== null)
 			return {
 				ok: false,
