@@ -23,6 +23,7 @@ function write(file: string, text: string): void {
 }
 
 let tmp: string;
+let pr_sha: string;
 let base_url: string;
 let root: string;
 
@@ -61,6 +62,13 @@ beforeAll(() => {
 	fs.mkdirSync(path.dirname(mirror), { recursive: true });
 	git(['clone', '-q', '--bare', work, mirror], tmp);
 	git(['config', 'uploadpack.allowFilter', 'true'], mirror);
+	git(['checkout', '-q', '-b', 'fork-pr'], work);
+	write(path.join(work, 'docs/intro.md'), '# docs from a pull request');
+	git(['add', '.'], work);
+	git(['commit', '-q', '-m', 'pr'], work);
+	pr_sha = git(['rev-parse', 'HEAD'], work);
+	git(['push', '-q', mirror, 'fork-pr:refs/pull/1/head'], work);
+	git(['checkout', '-q', 'main'], work);
 	base_url = `file://${path.join(tmp, 'mirror')}`;
 	root = path.join(tmp, 'app');
 	fs.mkdirSync(root);
@@ -150,6 +158,25 @@ describe('git loaders on one repo', () => {
 		})();
 		expect(err).toMatch(/Command failed: git fetch/);
 		expect(err).not.toMatch(/content_git_short_sha/);
+	});
+
+	it('a ref under refs/ that is not a branch or a tag is not a spec', () => {
+		expect(() => parse_git_spec('a/b@refs/pull/1/head:docs')).toThrow(
+			/content_git_spec_invalid|spec/
+		);
+		expect(() => parse_git_spec('a/b@refs/remotes/x:docs')).toThrow(
+			/content_git_spec_invalid|spec/
+		);
+		expect(parse_git_spec('a/b@refs/heads/main:docs').ref).toBe('refs/heads/main');
+		expect(parse_git_spec('a/b@refs/tags/v1:docs').ref).toBe('refs/tags/v1');
+	});
+
+	it('a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed', () => {
+		const spec = parse_git_spec(`a/b@${pr_sha}:docs`);
+		expect(() => materialize(spec, { root, base_url })).toThrow(/content_git_sha_unreachable/);
+		const pattern = git_glob_patterns(spec)[0]!;
+		const dir = path.join(root, pattern.slice(1, pattern.indexOf('/**')));
+		expect(fs.existsSync(dir)).toBe(false);
 	});
 
 	it('a ref the repository does not have fails the build with git’s own error', () => {
