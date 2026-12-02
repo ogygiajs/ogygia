@@ -145,7 +145,7 @@ const AFTER_RESPONSE = 'Cannot use `cookies.set(...)` after the response has bee
 export function refused_after_answer(error: unknown): boolean {
 	if (!(error instanceof Error)) return false;
 	if ((error as { code?: unknown }).code === 'cookie_after_answer') return true;
-	// @why Kit's after-response guard throws a plain Error with only this message (test: router-hook-order.test.ts › inside resolve (a catch-all), renders with its id and says in dev the id was not saved)
+	// @why Kit's after-response guard throws a plain Error with only this message (test: packages/router/test/router-hook-order.test.ts › inside resolve, from a catch-all, renders with its id past Kit’s after-response guard)
 	return error.message === AFTER_RESPONSE;
 }
 

@@ -364,7 +364,7 @@ describe('a new visitor first read in a part streamed after the answer', () => {
 		expect(words).toContain('visitor_not_saved');
 	});
 
-	it('inside resolve (a catch-all), renders with its id and says in dev the id was not saved', async () => {
+	it('inside resolve, from a catch-all, renders with its id past Kit’s after-response guard', async () => {
 		const catch_all: Handle = async ({ event }) => (await late_app.fetch(event.request, event))!;
 		const { html, words } = await late_page(
 			sequence(ogygia(), catch_all),
