@@ -103,7 +103,7 @@ Postrender watches each eligible render, and a page **stays per-request** when i
 - answers with a `content-security-policy` that holds a nonce, because one visitor's nonce would become every visitor's (use Kit's `csp: { mode: 'hash' }`, whose policy is kept on the stored copy),
 - or was requested with a query string.
 
-Only a `GET` for the page's document reads or stores a page. A `HEAD` or `OPTIONS` request (the kind uptime and link checkers send), Kit's `__data.json` request for the page, a [remote function](https://svelte.dev/docs/kit/remote-functions) call made from it, and a router fetch that skips the regions the browser already holds (`router: { serverDelta: true }`) all render as they would without postrender, and never get or replace the stored copy.
+Only a `GET` for the page's document stores a page. A `HEAD` (the kind uptime and link checkers send) gets the stored copy's headers with no body when there is one, and is never stored. An `OPTIONS` request, Kit's `__data.json` request for the page, a [remote function](https://svelte.dev/docs/kit/remote-functions) call made from it, and a router fetch that skips the regions the browser already holds (`router: { serverDelta: true }`) all render as they would without postrender, and never get or replace the stored copy.
 
 A page is stored under its path as the URL carries it, still encoded, so `/x/a%2Fb` and `/x/a/b` are two pages, as they are two routes to Kit. It is served only on the host it was rendered for: a request on another host renders its own copy. Two hosts that serve the same path take turns at its one stored copy, so a multi-host app renders a page again each time the host changes; one deploy per host keeps each host's pages stored.
 

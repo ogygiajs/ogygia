@@ -274,6 +274,11 @@ function serve(
 	via: 'hit' | 'join',
 	ctx: Ctx
 ): Promise<Response> | Response {
+	const { request } = ctx.event;
+	if (request.method.toUpperCase() === 'HEAD') {
+		const full = postrender_response(entry, via, request);
+		return new Response(null, { status: full.status, headers: full.headers });
+	}
 	return entry.kind === 'page' && entry.stitch
 		? serve_stitched(entry, via, ctx)
 		: postrender_response(entry, via, ctx.event.request);
@@ -384,10 +389,6 @@ async function capture(
 ): Promise<Captured> {
 	const { facts } = ctx;
 	const tags = [...(facts.sources ?? []), build_tag(version)];
-	/** Store `entry`, unless an invalidation started while the store was being written to (the
-	 *  flight went stale; its evict may have run first): then the entry comes back out, and the
-	 *  page stays per-request (no hit is served from it meanwhile, `retracting`). Labeled with this
-	 *  build and host: it is served to this build, on this host, only ({@link servable}). */
 	const put = (entry: PostrenderEntry): Promise<boolean> =>
 		store_render(
 			runtime,
@@ -526,11 +527,12 @@ function route_storing(ctx: Ctx): RequestInput['route'] {
 	return (typeof declared === 'boolean' ? declared : ctx.options.default) ? 'on' : 'off';
 }
 
-const SAFE_METHODS: ReadonlySet<string> = new Set(['HEAD', 'OPTIONS', 'TRACE']);
+const SAFE_METHODS: ReadonlySet<string> = new Set(['OPTIONS', 'TRACE']);
 
 function method_of(request: Request): RequestInput['method'] {
 	const method = request.method.toUpperCase();
 	if (method === 'GET') return 'get';
+	if (method === 'HEAD') return 'head';
 	return SAFE_METHODS.has(method) ? 'safe' : 'write';
 }
 
@@ -603,6 +605,7 @@ const server: ServerPlugin<PostrenderServerOptions, State> = defineServer<
 			return serve(hit, 'hit', ctx);
 		}
 		if (!plan.store) {
+			if (!plan.personal) return;
 			ctx.app.devtools({
 				domain: 'server',
 				name: 'server.postrender',

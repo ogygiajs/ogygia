@@ -217,10 +217,20 @@ describe('a render that proved the page per-visitor', () => {
 describe('the request table', () => {
 	it('holds its rules on every row, and every input it lists changes a plan', () => {
 		const rows = check(REQUESTS, {
-			'only a GET for the page’s document reads or stores': (r) =>
+			'only a GET or HEAD for the page’s document is answered from its copy': (r) =>
 				!('plan' in r) ||
-				(!r.plan.serve && !r.plan.store && !r.plan.teach) ||
+				!r.plan.serve ||
+				((r.input.method === 'get' || r.input.method === 'head') &&
+					r.input.kind === 'page' &&
+					!r.input.query),
+			'only a GET for the page’s document stores or is taught': (r) =>
+				!('plan' in r) ||
+				(!r.plan.store && !r.plan.teach && !r.plan.storable) ||
 				(r.input.method === 'get' && r.input.kind === 'page' && !r.input.query),
+			'a HEAD never stores, clears or is stamped': (r) =>
+				!('plan' in r) ||
+				r.input.method !== 'head' ||
+				(!r.plan.store && !r.plan.clears && !r.plan.personal),
 			'nothing is served or stored in dev or a prerender': (r) =>
 				!('plan' in r) || !(r.input.dev || r.input.building) || (!r.plan.serve && !r.plan.store),
 			'only a write to the page clears it': (r) =>
@@ -233,7 +243,8 @@ describe('the request table', () => {
 				!r.input.credentials ||
 				r.input.route === 'with-credentials',
 			'a page served from the store whose render is not stored is the visitor’s own': (r) =>
-				!('plan' in r) || r.plan.personal === (r.plan.serve && !r.plan.store),
+				!('plan' in r) ||
+				r.plan.personal === (r.input.method === 'get' && r.plan.serve && !r.plan.store),
 			'a prerender never clears': (r) => !('plan' in r) || !r.input.building || !r.plan.clears,
 			'dev is never personal': (r) => !('plan' in r) || !r.input.dev || !r.plan.personal
 		});

@@ -21,8 +21,9 @@ export interface RequestPlan {
 
 /** The request, as the plan reads it. */
 export interface RequestInput {
-	/** `get`; `safe` for the other methods that change nothing (HEAD, OPTIONS, TRACE); `write`. */
-	method: 'get' | 'safe' | 'write';
+	/** `get`; `head`, answered from the stored copy but never stored; `safe` for the other methods
+	 *  that change nothing (OPTIONS, TRACE); `write`. */
+	method: 'get' | 'head' | 'safe' | 'write';
 	/** `page`: a request for the page's document. `data`: Kit's `__data.json` for it. `remote`: a
 	 *  remote function call, which carries its page's URL but is not a request for the page.
 	 *  `answer`: a router fetch answered in another form than the whole document. */
@@ -43,14 +44,14 @@ export interface RequestInput {
 
 /**
  * The one place that decides what a request may do with the stored pages: read one, store its
- * render, or clear one. Only a GET for the page's document reads or stores (never a HEAD or
- * OPTIONS, Kit's data request, a remote call, or a router answer); only a write to the page clears
- * it, and only when it succeeds (the response stage checks that).
+ * render, or clear one. A GET or HEAD for the page's document is answered from its stored copy,
+ * and only a GET stores (never OPTIONS, Kit's data request, a remote call, or a router answer);
+ * only a write to the page clears it, and only when it succeeds (the response stage checks that).
  */
 export const REQUESTS: Decisions<RequestInput, RequestPlan> = decisions({
 	name: 'postrender request',
 	inputs: {
-		method: ['get', 'safe', 'write'],
+		method: ['get', 'head', 'safe', 'write'],
 		kind: ['page', 'data', 'remote', 'answer'],
 		query: [false, true],
 		private: [false, true],
@@ -61,13 +62,14 @@ export const REQUESTS: Decisions<RequestInput, RequestPlan> = decisions({
 	} as const,
 	refuse: (i) => (i.building && i.dev ? 'a prerender never runs on the dev server' : null),
 	decide: (i): RequestPlan => {
-		const reads =
-			i.method === 'get' &&
+		const looks =
+			(i.method === 'get' || i.method === 'head') &&
 			i.kind === 'page' &&
 			!i.query &&
 			!i.private &&
 			!i.building &&
 			i.route !== 'off';
+		const reads = looks && i.method === 'get';
 		const stores = reads && (i.route === 'with-credentials' || !i.credentials);
 		const clears =
 			i.method === 'write' && (i.kind === 'page' || i.kind === 'answer') && !i.building;
@@ -82,7 +84,7 @@ export const REQUESTS: Decisions<RequestInput, RequestPlan> = decisions({
 				clears
 			};
 		return {
-			serve: reads,
+			serve: looks,
 			store: stores,
 			teach: null,
 			storable: stores,

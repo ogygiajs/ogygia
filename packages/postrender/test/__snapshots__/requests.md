@@ -384,6 +384,390 @@
 | get    | answer | true  | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
 | get    | answer | true  | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
 | get    | answer | true  | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | on               | false       | false | true  | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | on               | true        | false | true  | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | with-credentials | false       | false | true  | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | with-credentials | true        | false | true  | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | false | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | false | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | page   | true  | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | page   | true  | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | false | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | false | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | data   | true  | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | data   | true  | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | false | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | false | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | remote | true  | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | remote | true  | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | false | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | false | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | false   | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | false   | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | false   | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | false   | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | false   | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | false   | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | true    | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | off              | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | on               | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | on               | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | with-credentials | false       | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | false    | with-credentials | true        | true  | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | off              | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | true    | true     | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | off              | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | true    | true     | on               | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | on               | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | true    | true     | on               | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | on               | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | true    | true     | with-credentials | false       | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | with-credentials | false       | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
+| head   | answer | true  | true    | true     | with-credentials | true        | false | false | false | null        | false    | false    | false  |                                          |
+| head   | answer | true  | true    | true     | with-credentials | true        | true  |       |       |             |          |          |        | a prerender never runs on the dev server |
 | safe   | page   | false | false   | false    | off              | false       | false | false | false | null        | false    | false    | false  |                                          |
 | safe   | page   | false | false   | false    | off              | false       | true  | false | false | null        | false    | false    | false  |                                          |
 | safe   | page   | false | false   | false    | off              | true        | false | false | false | null        | false    | false    | false  |                                          |
