@@ -1,1 +1,0 @@
-This component marks nothing, so it ships as pure server HTML — zero JavaScript, no islands.

@@ -34,11 +34,19 @@ export default defineConfig({
 });
 ```
 
-Make a key pair for each app with the [CLI](/docs/cli/commands#keys):
+Make a key pair for each app with a short Node script:
+
+```ts title=scripts/keys.ts
+import { mintKeys } from '@ogygia/federation/tools';
+
+process.stdout.write(mintKeys(process.argv[2]).env);
+```
 
 ```sh
-npx ogygia keys shell   # SHELL_SIGNING_KEY stays here, SHELL_PUBLIC_KEY goes to the apps that call you
+node scripts/keys.ts shell >> .env   # SHELL_SIGNING_KEY stays here, SHELL_PUBLIC_KEY goes to the apps that call you
 ```
+
+The signing key is a secret: keep `.env` out of git (list it in `.gitignore`), and in production put the key in your host's secret store.
 
 ## A first shell
 
@@ -90,7 +98,7 @@ export const router = routes(
 
 - **[@ogygia/postrender](/docs/postrender/overview).** A publish or a deploy on one team clears every stored page, on every team, that baked its fragments ([cross-app thaw](/docs/federation/guide#cross-app-thaw)).
 - **[@ogygia/flags](/docs/flags/overview).** A mount carries the request's flag decisions, so the visitor gets the same variant in every team's part of the page.
-- **[@ogygia/cli](/docs/cli/overview).** `ogygia keys` makes key pairs, and `ogygia fragments <origin>` writes typed stubs for a peer's widgets.
+- **`@ogygia/federation/tools`.** `mintKeys()` makes key pairs, and `widgetStubs()` writes typed stubs for a peer's widgets ([typed stubs](/docs/federation/guide#widgets-and-the-catalog-typed-stubs-and-drift-checks)).
 
 ## Where to go next
 

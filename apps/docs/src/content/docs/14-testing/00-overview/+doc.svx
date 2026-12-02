@@ -73,8 +73,6 @@ export default defineConfig({
 
 **`ogygia`'s regions** are what `hydration()` and `record()` report on: each island by name and instance (`Carousel#2`), with `t0` and `done`, the times it began to wake and could respond. A single report therefore tells you which step of a session woke an `interaction` island.
 
-**[@ogygia/cli](/docs/cli/overview)** covers the same ground without a test suite: `npx ogygia perf` judges a list of pages against a budget file in CI.
-
 ## Where to go next
 
 - [Testing](/docs/testing/guide): Playwright in depth, the server side of a recording, profiles in CI, every matcher and budget line, other runners and drivers.

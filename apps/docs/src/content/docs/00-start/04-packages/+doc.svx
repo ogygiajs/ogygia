@@ -19,7 +19,6 @@ The `ogygia` package is the region system: islands, lakes, holes, held regions, 
 | [`@ogygia/testing`](/docs/testing/overview)       | none                             | The devtools and the profiler as test primitives, for Playwright or any runner.                        |
 | [`@ogygia/flags`](/docs/flags/overview)           | `flags()`                        | Kill switches, rollouts and A/B tests, decided on the server.                                          |
 | [`@ogygia/federation`](/docs/federation/overview) | `federation()`                   | Other teams' apps rendered into your pages, as signed regions.                                         |
-| [`@ogygia/cli`](/docs/cli/overview)               | none                             | The `ogygia` command: `init`, the AI skill and MCP server, perf budgets, federation keys.              |
 | [`@ogygia/core`](/docs/core/overview)             | none                             | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write one. |
 
 Every package takes `@ogygia/core` as a peer dependency, which `ogygia` already brings in. They all release together under one version number, so keep them on the same version as `ogygia`.
