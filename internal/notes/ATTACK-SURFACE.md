@@ -70,8 +70,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/index.ts` | `#beacon_tag` | `headers.get(TRACE_HEADER)` | 1 |
 | `packages/devtools/src/profiler/index.ts` | `#cookie_diagnosis` | `cookies.get(SESSION_COOKIE)` | 1 |
 | `packages/devtools/src/profiler/index.ts` | `#cookie_diagnosis` | `headers.get('cookie')` | 1 |
+| `packages/devtools/src/profiler/index.ts` | `#flag_cookie` | `cookies.get('og_profiler_beacon')` | 1 |
 | `packages/devtools/src/profiler/index.ts` | `#flag_session` | `cookies.get('og_profiler_beacon')` | 1 |
-| `packages/devtools/src/profiler/index.ts` | `#follow_cookie` | `cookies.get('og_profiler_beacon')` | 1 |
 | `packages/devtools/src/profiler/index.ts` | `#report_posted` | `headers.get('content-type')` | 1 |
 | `packages/devtools/src/profiler/index.ts` | `#report_posted` | `headers.get('x-og-encoding')` | 1 |
 | `packages/devtools/src/profiler/index.ts` | `#reset` | `headers.get('accept')` | 1 |
@@ -95,8 +95,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('content-type')` | 1 |
 | `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('location')` | 1 |
 | `packages/devtools/src/profiler/profile-page.ts` | `sends_to_login` | `headers.get('location')` | 1 |
-| `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `cookies.get(name)` | 1 |
-| `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `headers.get('cookie')` | 1 |
+| `packages/devtools/src/profiler/session-cookie.ts` | `(module)` | `cookies.get(name)` | 1 |
+| `packages/devtools/src/profiler/session-cookie.ts` | `(module)` | `headers.get('cookie')` | 1 |
 | `packages/devtools/src/server.ts` | `dock_measures` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/federation/src/mount.ts` | `(module)` | `headers.get('content-type')` | 1 |
 | `packages/federation/src/mount.ts` | `(module)` | `headers.get('traceparent')` | 4 |

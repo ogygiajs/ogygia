@@ -50,7 +50,10 @@ export function raw_cookie_values(header: string, name: string): string[] {
  * whole cookie jar; the session is still found behind a stale same-named cookie, or past a
  * neighbour Kit's parser could not read.
  */
-export function session_cookie_values(event: RequestEvent, name: string = SESSION_COOKIE): string[] {
+export function session_cookie_values(
+	event: RequestEvent,
+	name: string = SESSION_COOKIE
+): string[] {
 	const out: string[] = [];
 	const parsed = event.cookies.get(name);
 	if (parsed) out.push(parsed);
