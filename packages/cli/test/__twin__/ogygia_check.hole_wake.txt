@@ -1,0 +1,4 @@
+❌ FAILS ogygia rules
+
+[ogygia] src/routes/App.svelte: this import sets `wake: 'load'` on a `render: 'deferred'` region. A deferred region ships no JS, so `wake` never applies: remove it. Its timing is `fetch`, when its HTML arrives: `render: 'deferred', fetch: 'load'`.
+https://ogygiajs.dev/e/hole_wake_removed?host=src%2Froutes%2FApp.svelte&said=this+import&render_key=render&wake_key=wake&fetch_key=fetch&wake=load&fetch=load

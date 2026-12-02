@@ -1,0 +1,25 @@
+# ogygia transform — App.svelte
+
+## Island map (1)
+- ./Feed.svelte (as Feed) — server island (deferred, fetched on idle) · id caa4de9d
+
+## Structured
+```json
+{
+  "csr": false,
+  "islands": [
+    {
+      "component": "./Feed.svelte",
+      "kind": "defer",
+      "render": "deferred",
+      "fetch": "idle",
+      "id": "caa4de9d19d0"
+    }
+  ]
+}
+```
+
+## Rewritten host module
+```js
+<script>import Feed from "ogygia:region/wrapper/caa4de9d19d0.svelte";</script><Feed />
+```

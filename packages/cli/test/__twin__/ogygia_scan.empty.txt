@@ -1,0 +1,2 @@
+isError
+No .svelte files found under <root>/empty (cwd: /Users/puruvj/Projects/sk-islands-018/packages/cli). Pass `dir` (e.g. "src" or "src/routes").

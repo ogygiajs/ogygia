@@ -1,0 +1,5 @@
+isError
+[ogygia] transform error:
+[ogygia] src/routes/App.svelte: this import sets `wake: 'load'` on a `render: 'deferred'` region. A deferred region ships no JS, so `wake` never applies: remove it. Its timing is `fetch`, when its HTML arrives: `render: 'deferred', fetch: 'load'`.
+https://ogygiajs.dev/e/hole_wake_removed?host=src%2Froutes%2FApp.svelte&said=this+import&render_key=render&wake_key=wake&fetch_key=fetch&wake=load&fetch=load
+https://ogygiajs.dev/e/cli_transform_failed?error=%5Bogygia%5D+src%2Froutes%2FApp.svelte%3A+this+import+sets+%60wake%3A+%27load%27%60+on+a+%60render%3A+%27deferred%27%60+region.+A+deferred+region+ships+no+JS%2C+so+%60wake%60+never+applies%3A+remove+it.+Its+timing+is+%60fetch%60%2C+when+its+HTML+arrives%3A+%60render%3A+%27deferred%27%2C+fetch%3A+%27load%27%60.%0Ahttps%3A%2F%2Fogygiajs.dev%2Fe%2Fhole_wake_removed%3Fhost%3Dsrc%252F

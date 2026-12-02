@@ -1,0 +1,17 @@
+isError
+`file` is required — the path to a downloaded .ogp profile.
+---
+isError
+could not read <root>/missing.ogp: ENOENT
+---
+isError
+<root>/not.ogp is not an ogygia .ogp profile (bad magic).
+---
+isError
+<root>/locked.ogp is encrypted. Re-run with `key` set to the export key it was made with. Ask the user for it if you don’t have it — it is the .ogp’s own key, not the app’s profiler secret.
+---
+isError
+Could not open <root>/locked.ogp — that export key does not match this .ogp (its AES tag failed). Confirm the key it was exported with.
+---
+isError
+<root>/not-dump.ogp decrypted, but it is not an ogygia profiler dump.

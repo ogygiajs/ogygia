@@ -1,0 +1,31 @@
+# ogygia transform — App.svelte
+
+## Island map (2)
+- ./Counter.svelte (as Counter) — island (interactive, wakes on visible) · id 585f0b7c
+- ./Box.svelte (as Box) — lake (frozen server HTML, ships no JS) · id 1cd07a19
+
+## Structured
+```json
+{
+  "csr": false,
+  "islands": [
+    {
+      "component": "./Counter.svelte",
+      "kind": "hydrate",
+      "wake": "visible",
+      "id": "585f0b7c864f"
+    },
+    {
+      "component": "./Box.svelte",
+      "kind": "lake",
+      "wake": "none",
+      "id": "1cd07a198b01"
+    }
+  ]
+}
+```
+
+## Rewritten host module
+```js
+<script>import Counter from "ogygia:region/binding/585f0b7c864f.js"; import Box from "ogygia:region/wrapper/1cd07a198b01.svelte";</script><Counter /><Box />
+```

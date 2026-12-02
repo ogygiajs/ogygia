@@ -1,0 +1,5 @@
+# SSR profile — /
+
+**profiled** · render p50 ~0.00ms
+
+## Network: n/a  ·  Memory: n/a

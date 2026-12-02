@@ -1,0 +1,8 @@
+# SSR profile — /x · 1 run(s)
+
+**profiled** · render p50 ~94.00ms (runs: 94)
+
+## Since your last profile of this page
+Run order skews this: both ran on one server after renders that kept 12 MB alive each; restart between profiles to compare.
+
+## Network: n/a  ·  Memory: n/a

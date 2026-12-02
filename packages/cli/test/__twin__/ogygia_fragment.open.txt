@@ -1,0 +1,6 @@
+# ogygia fragment probe — <origin>
+
+- routes endpoint (`/og/fragment/page`): ⚠️ OPEN — served an UNSIGNED request. Unless this origin is private-network-only, add each caller as a peer with its public `key` in federate({ peers }) (or `open: true` on purpose).
+
+## Widgets (`__catalog`)
+No widget catalog (federate({ widgets }) not declared, or not an ogygia fragment origin).
