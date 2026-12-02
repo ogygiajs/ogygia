@@ -342,6 +342,19 @@
 		.og-sheet-top {
 			flex-shrink: 0;
 		}
+		.og-sheet-chrome {
+			flex-shrink: 0;
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.5rem 1rem;
+			padding: 0 0 0.75rem;
+		}
+		.og-sheet-links {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.25rem 1rem;
+		}
 
 		/* View switching inside the sheet (search ↔ nav): the wrapper's height glides between the
 		 * views (ShellBar pins + animates it) while the views crossfade. The OUTGOING view (any

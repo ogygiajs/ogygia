@@ -242,10 +242,11 @@ describe('site init — --layout', () => {
 		expect(has(dir, 'src/routes/docs/[...slug]/+page.svelte')).toBe(true);
 		expect(has(dir, 'src/routes/docs/search.json/+server.ts')).toBe(true);
 		expect(read(dir, 'src/routes/docs/+layout.svelte')).toContain('base="/docs"');
-		// the emit endpoints carry the base too
-		expect(read(dir, 'src/routes/docs/search.json/+server.ts')).toMatch(
-			/docs\.emit\.search\(\{ base: "\/docs" \}\)/
+		// the mount-bound emit endpoints carry the base; search.json holds slugs, the same anywhere
+		expect(read(dir, 'src/routes/docs/sitemap.xml/+server.ts')).toMatch(
+			/docs\.emit\.sitemap\(\{ base: "\/docs" \}\)/
 		);
+		expect(read(dir, 'src/routes/docs/search.json/+server.ts')).toContain('docs.emit.search();');
 		expect(read(dir, 'src/routes/docs/search/+page.server.ts')).toMatch(
 			/docs\.search\(q, \{ base: "\/docs" \}\)/
 		);

@@ -20,6 +20,8 @@ import { docs } from './site.server';
 export const { nav, meta, page, search } = remotes(docs, { base: '/docs' });
 ```
 
+`base` is the mount the hrefs are made for. Leave it out when you gave `site({ base })`: the remotes and `docs.search` use the site's base.
+
 This gives you four remotes, each a plain async function that the page awaits:
 
 - **`nav(slug?)`** returns the sidebar tree with hrefs resolved for `base`. On a [dimensioned](/docs/content/sites/dimensions) site, pass the current slug (or a bare coordinate prefix such as `'v1/'`) so that the tree reflects that coordinate.
@@ -69,7 +71,7 @@ export const { nav, meta, page, search } = remotes(docs, {
 :::
 
 - **`'prerender'`** (the default for `nav` / `meta` / `page`) bakes the payload at build time and serves it statically. It is required when the pages that await it are prerendered.
-- **`'query'`** runs on the server for each request, and pairs with `site({ context })` for previews and roles.
+- **`'query'`** runs on the server for each request, in the read context that `site({ context })` derives from that request. A preview request reads its drafts through `page`, `nav` and `meta` with no extra code. A `'prerender'` remote always reads the public projection, since it is baked once for everyone. A query remote's request URL is the remote's own endpoint, not the page, so the `context` must read cookies or headers (a preview cookie, a session), never `url`. In dev, reading `url` there warns `content_remote_context_url`.
 
 `search` is always a `query`, since a search is dynamic by nature. For a fully static search box, ship the [index](/docs/content/sites/search) instead and query it in a client worker, in which case you don't create `search` at all.
 

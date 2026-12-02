@@ -19,7 +19,7 @@ snippet draws it.
 		title?: string;
 		/** Lede under the page title. */
 		intro?: string;
-		/** Group by year with a year heading (default). `false` → one flat list in the given order. */
+		/** Group by year with a year heading (default). `false` → one flat list, still newest first. */
 		group?: boolean;
 		/** Override a single card's rendering. */
 		item?: Snippet<[BlogPostRef]>;

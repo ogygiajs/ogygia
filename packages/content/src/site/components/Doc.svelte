@@ -41,7 +41,7 @@ removable by prop; the first page is `<Doc view={await docs.page(slug)} />`. The
 	} = $props();
 
 	const data = $derived(view.entry.data as { title?: string; summary?: string });
-	const title = $derived(data.title ?? view.slug);
+	const title = $derived(data.title ?? view.entry.id);
 	const reading = $derived(keepReading ?? view.trail.suggested);
 
 	const shell = get_shell_context();

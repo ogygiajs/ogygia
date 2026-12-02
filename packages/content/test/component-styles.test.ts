@@ -40,7 +40,8 @@ describe('component styles are layered', () => {
 	it.each(components)('%s puts every rule in @layer ogygia', (file) => {
 		const { css } = compile(readFileSync(`${SRC}${file}`, 'utf8'), {
 			filename: file,
-			css: 'external'
+			css: 'external',
+			experimental: { async: true }
 		});
 		expect(top_level(css?.code ?? '').filter((s) => s !== '@layer ogygia')).toEqual([]);
 	});

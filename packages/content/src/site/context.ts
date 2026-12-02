@@ -21,6 +21,19 @@ export function set_shell_context(ctx: ShellContext): void {
 	setContext(KEY, ctx);
 }
 
+const READER_KEY = Symbol.for('ogygia.content.reader');
+
+/** The page a render reads for: its full slug, and the read context it is read in. */
+export type ReaderContext = { slug: string; ctx?: Record<string, unknown> };
+
+export function set_reader_context(ctx: ReaderContext): void {
+	setContext(READER_KEY, ctx);
+}
+
+export function get_reader_context(): ReaderContext | undefined {
+	return getContext<ReaderContext | undefined>(READER_KEY);
+}
+
 /** A page's document title: its own, then the shell's site name when there is one. */
 export function document_title(title: string, shell: ShellContext | undefined): string {
 	return shell?.title ? `${title} — ${shell.title}` : title;

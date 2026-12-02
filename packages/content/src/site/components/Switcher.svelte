@@ -56,7 +56,9 @@ href with Kit's `goto`. Interactive, so import it as an island (`with { wake: 'l
 									class="og-sw-opt{o.missing ? ' og-missing' : ''}"
 									value={o.value}
 									onSelect={() => go(o.href)}
-									title={o.missing ? `${o.value} — not translated, falls back` : o.value}
+									title={o.missing
+										? `${o.value}: this page is not in ${o.value}; goes to its first page`
+										: o.value}
 								>
 									{#snippet children({ checked })}
 										<span class="og-sw-opt-val">{o.value}</span>

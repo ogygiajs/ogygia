@@ -3,7 +3,7 @@ import type { Crumb, NavItem, NavLeaf, NavRef, NavTree, Resolved } from './types
 import { title_case } from '../convention.ts';
 import type { GroupMeta } from '../index.ts';
 import { catalog_fresh, catalog_loaded, catalog_version } from '../collection-base.ts';
-import { OgygiaError } from '../messages/runtime.ts';
+import { OgygiaError, warn } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 
 /**
@@ -13,12 +13,106 @@ import { flights, STALE } from '@ogygia/machine';
  */
 export const OUTLINE_TOKEN: unique symbol = Symbol.for('ogygia.content.outline-token');
 
+/** Internal: map an entry id (within a collection) to its slug, for graph relations. */
+export const SLUG_FOR: unique symbol = Symbol.for('ogygia.content.slug-for');
+
+/** Internal: on a `dimensions()` outline, the full slug of an entry in the first coordinate that
+ *  places it, whatever the reader's: what a related link left out would have reached. */
+export const SLUG_ANYWHERE: unique symbol = Symbol.for('ogygia.content.slug-anywhere');
+
+/** Internal: the outline as the page at a slug reads it (its own coordinate on a `dimensions()`
+ *  site). */
+export const READER: unique symbol = Symbol.for('ogygia.content.read-from');
+
+/**
+ * The outline as one page reads it. An address handed in is written as that page writes it (on a
+ * `dimensions()` site: without the coordinate prefix); every slug handed back is the site's full
+ * slug.
+ */
+export type Reader = {
+	tree(base: string, ctx: ReadContext): Promise<NavTree>;
+	resolve(
+		address: string,
+		ctx: ReadContext
+	): Promise<{ record: Resolved; collection: Collection } | null>;
+	alias(address: string, ctx: ReadContext): Promise<string | undefined>;
+	slug_for(collection: Collection, entryId: string, ctx: ReadContext): Promise<string | undefined>;
+};
+
+const SLUG_FOR_WARNED = new WeakSet<object>();
+
+type ReaderSource = {
+	[READER]?: (from: string) => Reader;
+	[SLUG_FOR]?: (c: Collection, id: string, ctx: ReadContext) => Promise<string | undefined>;
+};
+
+const URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+
+/** A prose href that is a page address (`regions/held`, `releases/0.17#notes`): no scheme, no
+ *  leading `/`, `#` or `.`. Its path and fragment, or `null` for any other href. */
+export function bare_address(href: string): { path: string; frag: string | undefined } | null {
+	if (
+		!href ||
+		URL_SCHEME_RE.test(href) ||
+		href.startsWith('/') ||
+		href.startsWith('#') ||
+		href.startsWith('.')
+	)
+		return null;
+	const at = href.indexOf('#');
+	return at < 0
+		? { path: href, frag: undefined }
+		: { path: href.slice(0, at), frag: href.slice(at + 1) };
+}
+
+/** A bare address as the page at `from` reads it, in read context `ctx`: the page it names (or, by
+ *  an old address, now names), or `null`. Link and the `links()` check both read through it. */
+export async function resolve_address(
+	ol: Outline,
+	path: string,
+	from: string,
+	ctx: ReadContext
+): Promise<{
+	slug: string;
+	hit: { record: Resolved; collection: Collection } | null;
+	redirected: boolean;
+} | null> {
+	const reader = reader_of(ol, from);
+	const hit = await reader.resolve(path, ctx);
+	if (hit) return { slug: hit.record.slug, hit, redirected: false };
+	const canonical = await reader.alias(path, ctx);
+	return canonical === undefined ? null : { slug: canonical, hit: null, redirected: true };
+}
+
+/** The reader for the page at `from` (a full slug). A plain outline reads the same from every
+ *  page. */
+export function reader_of(ol: Outline, from: string): Reader {
+	const src = ol as Outline & ReaderSource;
+	const own = src[READER];
+	if (own) return own.call(ol, from);
+	if (
+		import.meta.env?.DEV &&
+		!src[SLUG_FOR] &&
+		typeof (ol as { slug_for?: unknown }).slug_for === 'function' &&
+		!SLUG_FOR_WARNED.has(ol)
+	) {
+		SLUG_FOR_WARNED.add(ol);
+		warn('content_outline_slug_for_unread');
+	}
+	return {
+		tree: (base, ctx) => ol.tree(base, ctx),
+		resolve: (address, ctx) => ol.resolve(address, ctx),
+		alias: (address, ctx) => ol.alias(address, ctx),
+		slug_for: async (c, id, ctx) => src[SLUG_FOR]?.call(ol, c, id, ctx)
+	};
+}
+
 /** A content collection, as the outline consumes it (the browser-safe `content()` handle). */
 export type Collection = ContentHandle<Record<string, unknown>, unknown>;
 
 type Ent = ContentRef<Record<string, unknown>, unknown>;
 
-const SELECTION: unique symbol = Symbol.for('ogygia.pharos.selection');
+const SELECTION: unique symbol = Symbol.for('ogygia.content.selection');
 
 /** A subset of one collection, in resolution order — produced by `pick()`. */
 export type Selection = {
@@ -165,7 +259,7 @@ export function ctx_key(ctx: ReadContext | undefined): string {
 	return JSON.stringify(keys.map((k) => [k, ctx[k]]));
 }
 
-/** The public Outline — collection-like over arrangement. Mostly consumed through `pharos()`. */
+/** The public Outline — collection-like over arrangement. Mostly consumed through `site()`. */
 export interface Outline {
 	/** The full nav tree, hrefs resolved for `base` (default `''`), in read context `ctx` (default public). */
 	tree(base?: string, ctx?: ReadContext): Promise<NavTree>;
@@ -184,8 +278,6 @@ export interface Outline {
 		ctx?: ReadContext,
 		scope?: TrailScope
 	): Promise<{ prev?: NavRef; next?: NavRef }>;
-	/** Map an entry id (within a collection) to its slug — for resolving graph relations. */
-	slug_for(collection: Collection, entryId: string, ctx?: ReadContext): Promise<string | undefined>;
 	/** Canonical slug for a declared old address (redirect history), or `undefined`. */
 	alias(slug: string, ctx?: ReadContext): Promise<string | undefined>;
 	/** The whole redirect map: old slug → canonical slug. */
@@ -282,7 +374,7 @@ class OutlineImpl implements Outline {
 		return { prev: ref(m.order[i - 1]), next: ref(m.order[i + 1]) };
 	}
 
-	async slug_for(collection: Collection, entryId: string, ctx: ReadContext = {}) {
+	async [SLUG_FOR](collection: Collection, entryId: string, ctx: ReadContext = {}) {
 		const m = await this.#ready(ctx);
 		const idx = m.collections.indexOf(collection);
 		return idx < 0 ? undefined : m.slug_of.get(idx)?.get(entryId);
@@ -334,7 +426,7 @@ function to_ref(r: LeafRecord, base: string): NavRef {
 	};
 }
 
-function with_base(tree: NavTree, base: string): NavTree {
+export function with_base(tree: NavTree, base: string): NavTree {
 	return tree.map((item): NavItem => {
 		if (item.kind === 'group') return { ...item, items: with_base(item.items, base) };
 		if (item.kind === 'link') return item;
@@ -617,7 +709,7 @@ async function materialize(
 	}
 
 	if (errors.length)
-		throw new Error(`[ogygia/pharos] outline could not be built:\n  - ${errors.join('\n  - ')}`);
+		throw new OgygiaError('content_outline_invalid', { issues: errors.join('\n  - ') });
 
 	return { tree, order, by_slug, slug_of, aliases, collections, read };
 }
@@ -632,7 +724,7 @@ function describe(node: unknown): string {
 	return typeof node;
 }
 
-/** Resolve a raw entry (for `site.doc`) — exposed so `pharos` can pull the body without re-resolving. */
+/** Resolve a raw entry (for `site.page`) — exposed so the site can pull the body without re-resolving. */
 export type ResolvedEntry<
 	Data extends Record<string, unknown> = Record<string, unknown>,
 	Meta = unknown

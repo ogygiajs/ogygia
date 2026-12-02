@@ -231,11 +231,21 @@ export const CONTENT_ERRORS = {
 	},
 	content_search_engine_missing: {
 		text: (): string =>
-			`search needs the optional peer dependency "@orama/orama". Install it:\n  npm i @orama/orama   (or the pnpm / yarn / bun equivalent)`,
+			`search could not load its engine, "@orama/orama" (a dependency of @ogygia/content)`,
 		details: (): string => prose`
-			The docs site's default search engine is an optional peer dependency, so it is not
-			installed with \`@ogygia/content\`. Install \`@orama/orama\` in the app, or give the
-			site a search engine of its own.
+			The docs site's default search engine, \`@orama/orama\`, is a dependency of
+			\`@ogygia/content\` and installs with it, yet it did not load. A package manager that
+			skipped it, or a bundle that left it out, are the usual causes: install
+			\`@ogygia/content\` again, or give the site a search engine of its own.
+		`
+	},
+	content_outline_invalid: {
+		text: (a: { issues: string }): string => `outline could not be built:\n  - ${a.issues}`,
+		details: (): string => prose`
+			The outline found problems in how it arranges the collections: a \`pick\` id or pattern
+			that matches nothing, two entries at one address, entries placed nowhere, an old address
+			(\`redirect_from\`) that shadows a page or is claimed twice, or a node it does not know.
+			Each one is listed. Fix the outline or the content.
 		`
 	},
 	content_check_failed: {
@@ -288,6 +298,68 @@ export const CONTENT_WARNINGS = {
 			\`meta.links\`, which only the markdown format collects. This page's collection has
 			none, so its links are not checked. Fill \`meta.links\` in the collection's format to
 			check them. Said once per collection.
+		`
+	},
+	content_remote_context_url: {
+		text: (): string =>
+			"site({ context }) read the request's url for a query remote; there it is the remote's endpoint, not the page",
+		details: (): string => prose`
+			A query remote runs in its own request, whose URL is the remote function's endpoint: the
+			page's path and search are not in it, so a context read from \`url\` (a \`?preview\`
+			flag) is never set there. Read the context from cookies or headers, which every request
+			carries.
+		`
+	},
+	content_outline_slug_for_unread: {
+		text: (): string =>
+			"a custom outline's slug_for is no longer read: Outline has no slug_for, so its pages get no related links",
+		details: (): string => prose`
+			\`slug_for\` left the public \`Outline\`: the site maps related entries to slugs through
+			its own outlines, in the reader's version and language. A custom outline (one you wrote
+			against \`Outline\`) that still has \`slug_for\` is not asked, so its pages show no
+			related links. Build the arrangement with \`outline()\` or \`dimensions()\`, which the site
+			reads related links from, or render related links yourself.
+		`
+	},
+	content_tree_third_argument: {
+		text: (): string =>
+			'tree(base, ctx) on a dimensions() outline got a third argument; tree takes no coordinate now, and reads the default coordinate in ctx',
+		details: (): string => prose`
+			A \`dimensions()\` outline's \`tree\` used to take \`(base, coordinate, ctx)\`. It now has the
+			\`Outline.tree\` signature, \`(base, ctx)\`: a third argument is not read, so a context
+			passed there is lost. Pass the context second, and for another coordinate's tree call
+			\`site.nav({ slug })\` with a slug in it.
+		`
+	},
+	content_related_in_other_coordinate: {
+		text: (a: { page: string; entry: string; at: string }): string =>
+			`'${a.page}' relates to '${a.entry}', which its version and language do not hold (it is at '${a.at}'); the link is left out`,
+		details: (): string => prose`
+			A page's related links stay in the page's own coordinate (its version and language, and
+			their fallback). This related entry is placed only in another coordinate, so the page
+			shows no link to it rather than a link that leaves the reader's version. Place the entry
+			in the page's coordinate too, or drop the relation there.
+		`
+	},
+	content_tree_coordinate_in_context: {
+		text: (a: { axes: string }): string =>
+			`tree(base, ctx) on a dimensions() outline got a read context with the axis ${a.axes}; it reads the default coordinate`,
+		details: (): string => prose`
+			A \`dimensions()\` outline's \`tree(base, ctx)\` has the \`Outline.tree\` signature: its
+			second argument is the read context, and the tree is the default coordinate's. A context
+			key named like an axis is most often a coordinate passed where the old signature took
+			one. For a coordinate's tree, call \`site.nav({ slug })\` with a slug in it.
+		`
+	},
+	content_site_redirects_ignored: {
+		text: (): string =>
+			'site({ redirects }) is not used: the outline was already built by outline() or dimensions()',
+		details: (): string => prose`
+			\`redirects\` tells \`site()\` how to read old addresses when it builds the outline
+			itself, from a collection or a list of nodes. This site was given an outline that is
+			already built, which reads its old addresses its own way. Pass the option to
+			\`outline(spec, { redirects })\` instead (inside \`resolve\` for \`dimensions()\`), and
+			drop it from \`site()\`.
 		`
 	},
 	content_check_warned: {

@@ -729,7 +729,7 @@ export const prerender = true;
 		`import { docs } from '$lib/docs';
 
 export const prerender = true;
-export const GET = docs.emit.search(${emitArg});
+export const GET = docs.emit.search();
 `,
 		force
 	);

@@ -70,7 +70,7 @@ describe('Frame', () => {
 		page.params = { slug: 'guide/intro' };
 		const { body, asked } = await frame({ header: RegionProbe });
 		expect(probe(body, 'header class="og-header"')).toEqual(['/docs', 'true']);
-		expect(asked).toEqual([{ base: '/docs', slug: 'guide/intro' }]);
+		expect(asked).toEqual([{ base: '/docs', slug: 'guide/intro', context: {} }]);
 	});
 
 	it("gives the shell context the site's title, so a page inside suffixes the document title with it (#2287)", async () => {

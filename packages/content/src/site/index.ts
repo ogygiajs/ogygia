@@ -50,8 +50,10 @@ export type {
 	EmitHandler,
 	EmitOptions,
 	LlmsEmitOptions,
+	RssEmitOptions,
 	RawEmit
 } from './site.ts';
+export type { RssItem } from './emit.ts';
 export { links } from './checks.ts';
 export type { Check, Finding, Severity, CheckContext, LinkOptions } from './checks.ts';
 
