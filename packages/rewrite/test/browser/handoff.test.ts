@@ -1143,3 +1143,95 @@ test('a page with an element named after each of the restorer’s data globals: 
 		for (const [n, v] of had) g[n] = v;
 	}
 });
+
+type Handoff = {
+	type: string;
+	host: string;
+	root: ShadowRoot;
+	composed: boolean;
+	bubbles: boolean;
+	server: boolean;
+	painted: boolean;
+};
+
+/** Each `ogygia:handoff` the document hears while `run` runs, with what the root held then. */
+async function handoffs_during(run: () => unknown): Promise<Handoff[]> {
+	const heard: Handoff[] = [];
+	let painted = false;
+	const frame = requestAnimationFrame(() => (painted = true));
+	const on = (e: Event) => {
+		const { host, root } = (e as CustomEvent<{ host: string; root: ShadowRoot }>).detail;
+		heard.push({
+			type: e.type,
+			host,
+			root,
+			composed: e.composed,
+			bubbles: e.bubbles,
+			server: root.querySelector('b') !== null,
+			painted
+		});
+	};
+	document.addEventListener('ogygia:handoff', on);
+	try {
+		await run();
+	} finally {
+		document.removeEventListener('ogygia:handoff', on);
+		cancelAnimationFrame(frame);
+	}
+	return heard;
+}
+
+test('ogygia:handoff: a replace host hears it once, right after its server tree goes and before paint, with { host, root }', async () => {
+	await page('<demo-told> hi </demo-told>', plan('demo-told', ' og-handoff="replace"'));
+	restore(document);
+	const host = document.querySelector('demo-told')!;
+	const heard = await handoffs_during(async () => {
+		define_reusing('demo-told');
+		await microtask();
+		host.shadowRoot!.append(document.createElement('u'));
+		await microtask();
+	});
+	expect(heard).toEqual([
+		{
+			type: 'ogygia:handoff',
+			host: '0',
+			root: host.shadowRoot,
+			composed: true,
+			bubbles: true,
+			server: false,
+			painted: false
+		}
+	]);
+	expect(host.shadowRoot!.innerHTML).toBe('<i class="own">own</i><slot></slot><u></u>');
+});
+
+test('ogygia:handoff is never heard for an adopt host, nor before a replace host’s component writes', async () => {
+	await page('<demo-kept> a </demo-kept><demo-waits> b </demo-waits>', (h) =>
+		plan('demo-waits', ' og-handoff="replace"')(plan('demo-kept')(h))
+	);
+	const heard = await handoffs_during(async () => {
+		restore(document);
+		define_reusing('demo-kept');
+		await microtask();
+		await new Promise((r) => setTimeout(r));
+	});
+	expect(heard).toEqual([]);
+});
+
+test('ogygia:handoff for a hole answer the morph places: the copy hears it once, at its component’s first write', async () => {
+	const fragment = await answer(
+		'<demo-hole-told> hi </demo-hole-told>',
+		plan('demo-hole-told', ' og-handoff="replace"')
+	);
+	const region = region_with_fallback();
+	morph_children(region, Array.from(fragment.childNodes));
+	restore_adopt();
+	const host = region.querySelector('demo-hole-told')!;
+	const heard = await handoffs_during(async () => {
+		define_reusing('demo-hole-told');
+		await microtask();
+		restore_adopt();
+		await microtask();
+	});
+	expect(heard.map((h) => [h.root, h.server])).toEqual([[host.shadowRoot, false]]);
+});

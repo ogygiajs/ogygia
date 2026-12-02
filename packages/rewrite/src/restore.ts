@@ -613,8 +613,9 @@ export function restore_with(
  *
  *  `arm` watches a `replace` root from the moment it holds the server's tree, out of the page too:
  *  the first node added to it while the host is `:defined` removes the server's nodes still
- *  directly in it (in the observer's microtask, or at `adopt`, so before paint), and the observer
- *  goes. The `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
+ *  directly in it (in the observer's microtask, or at `adopt`, so before paint), the observer goes,
+ *  and the host hears `ogygia:handoff` (bubbles, composed; `detail: { host, root }`), once. The
+ *  `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
  *  when the copy is not defined), copies of the children, the record (its `replace` nodes named by
  *  their copies) and a new observer; the record keeps its place in `__og_waiting`. */
 export function restore_roots(
@@ -660,6 +661,14 @@ export function restore_roots(
 		served.replaceWith(fresh);
 		return fresh;
 	};
+	const tell = (rec: RootWait, type: string) =>
+		rec.root.host.dispatchEvent(
+			new CustomEvent(type, {
+				bubbles: true,
+				composed: true,
+				detail: { host: rec.key, root: rec.root }
+			})
+		);
 	const arm = (rec: RootWait) => {
 		if (!rec.replace) return;
 		const root = rec.root;
@@ -678,6 +687,8 @@ export function restore_roots(
 						mo.disconnect();
 						rec.watch = null;
 						for (const s of rec.replace!) if (s.parentNode === root) root.removeChild(s);
+						rec.replace = null;
+						tell(rec, 'ogygia:handoff');
 						return;
 					}
 		};
@@ -731,13 +742,7 @@ export function restore_roots(
 		judge();
 		for (const rec of ready) {
 			(rec.root as PendingShadow).__og_pending = undefined;
-			rec.root.host.dispatchEvent(
-				new CustomEvent('ogygia:restored', {
-					bubbles: true,
-					composed: true,
-					detail: { host: rec.key, root: rec.root }
-				})
-			);
+			tell(rec, 'ogygia:restored');
 			judge(rec);
 		}
 	};
