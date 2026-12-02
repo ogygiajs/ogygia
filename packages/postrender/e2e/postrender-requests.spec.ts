@@ -75,6 +75,8 @@ test.describe('POSTRENDER requests: what may read, store or clear a stored page,
 			const head = await fetch(`${base}/fr/fr/c/probe`, { method: 'HEAD' });
 			const options = await fetch(`${base}/fr/fr/c/probe`, { method: 'OPTIONS' });
 			check('HEAD answers', head.status < 500, String(head.status));
+			check('HEAD is answered from the stored page', via(head) === 'hit', via(head));
+			check('HEAD has no body', (await head.text()) === '', 'a body');
 			check('OPTIONS answers', options.status < 500, String(options.status));
 			const after = await fetch(`${base}/fr/fr/c/probe`);
 			check('HEAD and OPTIONS never cleared the stored page', via(after) === 'hit', via(after));

@@ -113,6 +113,37 @@ describe('what clears a stored page', () => {
 });
 
 describe('what a stored page answers', () => {
+	it('a HEAD for the page, with the stored headers and no body', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		await store.put('/hd/', stored_page(), { ttl: 60 });
+		const { page } = await through(
+			runtime,
+			new Request('http://x.test/hd/', { method: 'HEAD' }),
+			{},
+			() => html()
+		);
+		expect(page?.status).toBe(200);
+		expect(page?.headers.get('x-ogygia-postrender')).toBe('hit');
+		expect(page?.headers.get('content-type')).toBe('text/html');
+		expect(page?.body).toBeNull();
+	});
+
+	it('a HEAD that misses is never stored, and leaves the app’s answer as it was', async () => {
+		const store = new MemoryStore();
+		const runtime = install({ store });
+		const { page, out } = await through(
+			runtime,
+			new Request('http://x.test/hm/', { method: 'HEAD' }),
+			{},
+			() => html()
+		);
+		expect(page).toBeUndefined();
+		expect(out.headers.get('x-ogygia-postrender')).toBeNull();
+		expect(out.headers.get('cache-control')).toBeNull();
+		expect(await store.get('/hm/')).toBeNull();
+	});
+
 	it('never Kit’s data request for the page', async () => {
 		const store = new MemoryStore();
 		const runtime = install({ store });
