@@ -69,12 +69,6 @@ export const SECTIONS: Section[] = [
 		home: '/docs/federation/overview'
 	},
 	{
-		key: 'cli',
-		name: 'CLI',
-		blurb: 'Setup, the AI skill, perf budgets, keys',
-		home: '/docs/cli/overview'
-	},
-	{
 		key: 'core',
 		name: 'Core',
 		blurb: 'The shared core, for plugin authors',
