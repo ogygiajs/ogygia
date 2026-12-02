@@ -40,8 +40,9 @@ export interface RewriteElement {
 /** A sheet a render needs, sent once per key per response (the first one with a key wins). A
  *  restored host names the sheets for its shadow root by key in `og-shadow`, whatever their scope. */
 export interface RewriteSheet {
-	/** The sheet's name, with no whitespace (`og-shadow` lists keys split by spaces): a key with
-	 *  whitespace fails the element (`rewrite_element_failed`). */
+	/** The sheet's name, with no HTML whitespace (space, tab, line feed, form feed, carriage
+	 *  return), since `og-shadow` lists keys split by it: a key with one fails the element
+	 *  (`rewrite_element_failed`), a page sheet too. */
 	key: string;
 	css: string;
 	/** Does the document apply it too. `'page'`: a `<style>` the document applies (and any shadow

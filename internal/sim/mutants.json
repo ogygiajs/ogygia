@@ -748,9 +748,27 @@
 		"id": "rewrite-sheets-not-placed",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "rewrite_chunk",
-		"code": "if (lead && units[i].changed) {",
+		"code": "if (lead && units[i].changed && !span.context.includes('template')) {",
 		"operator": "statement",
-		"from": "if (lead && units[i].changed)",
+		"from": "if (lead && units[i].changed && !span.context.includes('template'))",
+		"to": "if (false)"
+	},
+	{
+		"id": "rewrite-sheets-in-template",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "rewrite_chunk",
+		"code": "if (lead && units[i].changed && !span.context.includes('template')) {",
+		"operator": "statement",
+		"from": " && !span.context.includes('template')",
+		"to": ""
+	},
+	{
+		"id": "rewrite-sheets-lost-in-template",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "rewrite_chunk",
+		"code": "if (lead) res.waiting = `${lead}${res.waiting}`;",
+		"operator": "statement",
+		"from": "if (lead)",
 		"to": "if (false)"
 	},
 	{

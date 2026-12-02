@@ -144,9 +144,10 @@ function sheet_tag(s: RewriteSheet): string {
 
 const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shadow';
 const USED_BY_INVALID = "a sheet's usedBy is a tag name, a .class or '*', or a list of them";
-const SHEET_KEY_SPACE = "a sheet's key has no whitespace: og-shadow lists keys split by spaces";
+const SHEET_KEY_SPACE =
+	"a sheet's key has no HTML whitespace (space, tab, line feed, form feed, carriage return): og-shadow lists keys split by it";
 const USED_BY_ENTRY = /^(\*|[a-zA-Z][\w.-]*|\.[^\s.]+)$/;
-const SPACE = /\s/;
+const SPACE = /[ \t\n\f\r]/;
 
 function used_by_error(used: unknown): string | null {
 	if (used === undefined) return null;
@@ -704,7 +705,7 @@ async function rewrite_chunk(
 		const slot = out.push('', '') - 2;
 		if (style_at === -1 && s.stand_ins) style_at = slot;
 		if (meta_at === -1 && s.first_load) meta_at = slot + 1;
-		if (lead && units[i].changed) {
+		if (lead && units[i].changed && !span.context.includes('template')) {
 			out.push(lead);
 			lead = '';
 		}
@@ -717,6 +718,7 @@ async function rewrite_chunk(
 		if (s.check) Object.assign((check ??= {}), s.check);
 	}
 	out.push(html.slice(pos));
+	if (lead) res.waiting = `${lead}${res.waiting}`;
 	if (stand_ins && !res.stand_ins) {
 		res.stand_ins = true;
 		const style = `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>`;
