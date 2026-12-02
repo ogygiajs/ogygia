@@ -347,9 +347,6 @@ catalogs:
     rolldown:
       specifier: '>=1.0.0'
       version: 1.2.16
-    svelte:
-      specifier: ^5.56.8
-      version: 5.57.3
     vite:
       specifier: ^8.2.4
       version: 8.3.5
@@ -2453,9 +2450,6 @@ importers:
       rolldown:
         specifier: catalog:peers
         version: 1.2.16
-      svelte:
-        specifier: catalog:peers
-        version: 5.57.3
       vite:
         specifier: catalog:peers
         version: 8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)
@@ -2472,6 +2466,9 @@ importers:
       '@typescript/native':
         specifier: catalog:tsgo
         version: typescript@7.0.2
+      svelte:
+        specifier: 'catalog:'
+        version: 5.57.3
       tsdown:
         specifier: 'catalog:'
         version: 0.23.4(@vue/language-core@3.3.9)(typescript@6.0.3)

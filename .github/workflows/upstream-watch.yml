@@ -96,7 +96,8 @@ jobs:
           persist-credentials: false
           ref: ${{ github.sha }}
           path: .watch
-          sparse-checkout: .github/scripts
+          sparse-checkout: /.github/scripts/
+          sparse-checkout-cone-mode: false
 
       - name: Bump svelte to latest and @sveltejs/kit to the latest ${{ matrix.kit }}.x in the default catalog
         run: |
@@ -109,6 +110,8 @@ jobs:
             echo "SVELTE_VERSION=$(node -p "require('./apps/docs/node_modules/svelte/package.json').version")"
             echo "KIT_VERSION=$(node -p "require('./apps/docs/node_modules/@sveltejs/kit/package.json').version")"
           } >> "$GITHUB_ENV"
+          # A package that still resolves the pinned svelte or kit would test the old one quietly.
+          node .watch/.github/scripts/upstream-bump.ts --verify
 
       - name: Show the versions under test
         run: |

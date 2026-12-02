@@ -4,31 +4,89 @@
 // pins its own versions and stays where it is.
 //
 //   node .github/scripts/upstream-bump.ts <kit range>   e.g. `^2` or `latest`, run at the repo root
-//
-// Then `pnpm install --no-frozen-lockfile` resolves them.
+//   node .github/scripts/upstream-bump.ts --verify      after `pnpm install --no-frozen-lockfile`:
+//                                                       fail if a package still resolves another
+//                                                       svelte or kit than the default catalog's
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 type Pins = { svelte: string; '@sveltejs/kit': string };
+const NAMES: readonly (keyof Pins)[] = ['svelte', '@sveltejs/kit'];
+
+/** The default catalog's lines in `lines`, as a half-open range. */
+function default_catalog(lines: readonly string[]): { from: number; to: number } {
+	const start = lines.indexOf('catalog:');
+	if (start === -1) throw new Error('pnpm-workspace.yaml has no default `catalog:`');
+	const end = lines.findIndex((line, i) => i > start && /^\S/.test(line));
+	return { from: start + 1, to: end === -1 ? lines.length : end };
+}
+
+/** The line of `name` in the default catalog of `lines`. */
+function catalog_line(lines: readonly string[], name: string): number {
+	const block = default_catalog(lines);
+	const key = name.startsWith('@') ? `'${name}'` : name;
+	const at = lines.findIndex(
+		(line, i) => i >= block.from && i < block.to && line.startsWith(`  ${key}:`)
+	);
+	if (at === -1) throw new Error(`the default catalog has no ${name} entry to bump`);
+	return at;
+}
 
 /** `yaml` (a pnpm-workspace.yaml) with the default catalog's svelte and kit set to `pins`. */
 export function catalog_bumped(yaml: string, pins: Pins): string {
 	const lines = yaml.split('\n');
-	const start = lines.indexOf('catalog:');
-	if (start === -1) throw new Error('pnpm-workspace.yaml has no default `catalog:`');
-	const end = lines.findIndex((line, i) => i > start && /^\S/.test(line));
-	const block = { from: start + 1, to: end === -1 ? lines.length : end };
-	for (const [name, version] of Object.entries(pins)) {
+	for (const name of NAMES) {
 		const key = name.startsWith('@') ? `'${name}'` : name;
-		const at = lines.findIndex(
-			(line, i) => i >= block.from && i < block.to && line.startsWith(`  ${key}:`)
-		);
-		if (at === -1) throw new Error(`the default catalog has no ${name} entry to bump`);
-		lines[at] = `  ${key}: ${version}`;
+		lines[catalog_line(lines, name)] = `  ${key}: ${pins[name]}`;
 	}
 	return lines.join('\n');
+}
+
+/** The default catalog's svelte and kit in `yaml`. */
+function catalog_pins(yaml: string): Pins {
+	const lines = yaml.split('\n');
+	const value = (name: string): string =>
+		lines[catalog_line(lines, name)]!.split(': ')[1]!.trim().replace(/^'|'$/g, '');
+	return { svelte: value('svelte'), '@sveltejs/kit': value('@sveltejs/kit') };
+}
+
+/** `version` as numbers to compare: major, minor, patch, then a release above its prereleases. */
+function rank(version: string): number[] {
+	const m = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(version);
+	if (!m) throw new Error(`not a version: ${version}`);
+	return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] ? 0 : 1];
+}
+
+/** The highest of `versions` by semver. */
+export function highest(versions: readonly string[]): string {
+	if (versions.length === 0) throw new Error('no version to pick from');
+	return versions.reduce((best, v) => {
+		const [a, b] = [rank(v), rank(best)];
+		const i = a.findIndex((n, k) => n !== b[k]);
+		return i !== -1 && a[i]! > b[i]! ? v : best;
+	});
+}
+
+/** A workspace package: its folder, its own svelte and kit specs, and what pnpm resolved. */
+export type Resolved = {
+	path: string;
+	specs: Record<string, string>;
+	resolved: Record<string, string>;
+};
+
+/** Each package that resolves another svelte or kit than `pins`, unless a named catalog pins it. */
+export function stale_resolutions(projects: readonly Resolved[], pins: Pins): string[] {
+	const stale: string[] = [];
+	for (const p of projects)
+		for (const name of NAMES) {
+			const version = p.resolved[name];
+			const spec = p.specs[name] ?? '';
+			if (version === undefined || /^catalog:./.test(spec) || version === pins[name]) continue;
+			stale.push(`${p.path}: ${name} ${version}, not ${pins[name]}`);
+		}
+	return stale;
 }
 
 /** The newest published version of `name` in `range`. */
@@ -37,19 +95,57 @@ function newest(name: string, range: string): string {
 		encoding: 'utf8'
 	});
 	const found: string | string[] = JSON.parse(out);
-	const version = Array.isArray(found) ? found.at(-1) : found;
-	if (!version) throw new Error(`npm has no ${name}@${range}`);
-	return version;
+	return highest(Array.isArray(found) ? found : [found]);
+}
+
+type Listed = {
+	path: string;
+	dependencies?: Record<string, { version: string }>;
+	devDependencies?: Record<string, { version: string }>;
+	optionalDependencies?: Record<string, { version: string }>;
+};
+
+/** Every workspace package's svelte and kit, as `pnpm -r list` resolves them, run at the repo root. */
+function workspace_resolutions(): Resolved[] {
+	const listed: Listed[] = JSON.parse(
+		execFileSync('pnpm', ['-r', 'list', ...NAMES, '--json', '--depth', '0'], {
+			encoding: 'utf8',
+			maxBuffer: 64 * 1024 * 1024
+		})
+	);
+	return listed.map((p) => {
+		const json = JSON.parse(readFileSync(path.join(p.path, 'package.json'), 'utf8'));
+		const specs: Record<string, string> = {};
+		const resolved: Record<string, string> = {};
+		for (const name of NAMES) {
+			const spec = json.devDependencies?.[name] ?? json.dependencies?.[name];
+			if (spec) specs[name] = spec;
+			const got =
+				p.dependencies?.[name] ?? p.devDependencies?.[name] ?? p.optionalDependencies?.[name];
+			if (got) resolved[name] = got.version;
+		}
+		return { path: path.relative(process.cwd(), p.path) || '.', specs, resolved };
+	});
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	const range = process.argv[2];
-	if (!range) throw new Error('usage: node .github/scripts/upstream-bump.ts <kit range>');
-	const pins: Pins = {
-		svelte: newest('svelte', 'latest'),
-		'@sveltejs/kit': newest('@sveltejs/kit', range)
-	};
+	const arg = process.argv[2];
+	if (!arg) throw new Error('usage: node .github/scripts/upstream-bump.ts <kit range> | --verify');
 	const file = path.resolve('pnpm-workspace.yaml');
-	writeFileSync(file, catalog_bumped(readFileSync(file, 'utf8'), pins));
-	console.log(`default catalog: svelte ${pins.svelte}, @sveltejs/kit ${pins['@sveltejs/kit']}`);
+	if (arg === '--verify') {
+		const pins = catalog_pins(readFileSync(file, 'utf8'));
+		const stale = stale_resolutions(workspace_resolutions(), pins);
+		for (const line of stale) console.error(`still on the old version: ${line}`);
+		if (stale.length > 0) process.exit(1);
+		console.log(
+			`every package resolves svelte ${pins.svelte}, @sveltejs/kit ${pins['@sveltejs/kit']}`
+		);
+	} else {
+		const pins: Pins = {
+			svelte: newest('svelte', 'latest'),
+			'@sveltejs/kit': newest('@sveltejs/kit', arg)
+		};
+		writeFileSync(file, catalog_bumped(readFileSync(file, 'utf8'), pins));
+		console.log(`default catalog: svelte ${pins.svelte}, @sveltejs/kit ${pins['@sveltejs/kit']}`);
+	}
 }
