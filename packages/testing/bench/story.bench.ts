@@ -1,6 +1,7 @@
 // A page's trace told as a story: per region its SSR, connect, schedule, wake and hydration (one
 // failing, one replaying clicks), each applied hole and its re-applies, a boot line, a navigation,
-// and the server transform's restores (one late host, one broken mark).
+// and the server transform's restores (one late host, one broken mark); and the same page's server
+// events alone, timed from the server's clock.
 import { bench } from '@bench/heisenbench/bench';
 import type { DevtoolsEvent } from '@ogygia/core/contract';
 import { render_story, restore_section, type RestoreNote } from '../src/story.ts';
@@ -131,6 +132,10 @@ function page(regions: number): DevtoolsEvent[] {
 	return events;
 }
 
+function server_only(events: DevtoolsEvent[]): DevtoolsEvent[] {
+	return events.filter((e) => e.realm === 'server');
+}
+
 const RESTORES: RestoreNote[] = [
 	{ type: 'late', host: 'x-widget', diff: null },
 	{ type: 'mismatch', host: 'x-card', diff: '<x-card og-h="1"> → <x-card>' }
@@ -138,10 +143,12 @@ const RESTORES: RestoreNote[] = [
 
 bench(
 	'trace story: a page of regions, holes and a navigation, with two restores',
-	({ events }) =>
-		render_story('http://localhost/', events).length + restore_section(RESTORES).length,
+	({ events, server }) =>
+		render_story('http://localhost/', events).length +
+		render_story('http://localhost/', server).length +
+		restore_section(RESTORES).length,
 	{
-		setup: () => ({ events: page(12) }),
-		scale: (_ctx, k) => ({ events: page(12 * k) })
+		setup: () => ({ events: page(12), server: server_only(page(12)) }),
+		scale: (_ctx, k) => ({ events: page(12 * k), server: server_only(page(12 * k)) })
 	}
 );

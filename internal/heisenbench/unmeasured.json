@@ -10631,6 +10631,186 @@
 		{
 			"id": "packages/devtools/src/profiler/amondin-standalone.ts > standalone_beacon > comment_end",
 			"reason": "profiler only (a page a developer opens): where one comment ends, a few prefix checks and one indexOf, linear in the comment"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > catch:0~f8b68b",
+			"reason": "command line, once per `ogygia keys`: words a failed key mint on stderr and exits; proven in packages/cli/test/keys-command.test.ts"
+		},
+		{
+			"id": "packages/cli/src/cli.ts > federation_tools",
+			"reason": "command line, once per `ogygia keys`: one dynamic import of the app's @ogygia/federation/tools; proven in packages/cli/test/keys-command.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > from_app",
+			"reason": "MCP only, once per tool call: resolves a package from the app's root and imports it (filesystem and module loading, not replayable); proven in packages/cli/test/mcp-report-load.test.ts and packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2",
+			"reason": "MCP only, once per ogygia_scan call: words scanRegions' result as markdown; the scan it words is measured as inspectRegions (packages/compiler/bench/inspect.bench.ts); proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > filter:0~e5eefb",
+			"reason": "MCP only, once per ogygia_scan call: one rule compare per warning; proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~2e3a90",
+			"reason": "MCP only, once per ogygia_scan call: one markdown heading per scanned file; proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~2e3a90 > map:0~d13bb8",
+			"reason": "MCP only, once per ogygia_scan call: one markdown line per region; proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~61d782",
+			"reason": "MCP only, once per ogygia_scan call: one markdown line per warning; proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~b4ba9a",
+			"reason": "MCP only, once per ogygia_scan call: one markdown line per region kind; proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/cli/src/mcp.ts > tool_scan > then:0~2d76c2 > map:0~fd7764",
+			"reason": "MCP only, once per ogygia_scan call: one markdown line per nested region; proven in packages/cli/test/mcp-twin.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/inspect/regions.ts > inspect_ctx > readFile",
+			"reason": "a constant null: inspectRegions reads no files (the component's source is its argument); proven in packages/compiler/test/inspect-regions.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/inspect/scan.ts > scanRegions",
+			"reason": "a script's call, once per scan: reads every .svelte file under a folder (filesystem, not replayable); the per-file work is inspectRegions, measured in packages/compiler/bench/inspect.bench.ts; proven in packages/compiler/test/inspect-scan.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/inspect/scan.ts > scanRegions > rel",
+			"reason": "a script's call, once per scanned file: one path.relative; proven in packages/compiler/test/inspect-scan.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/inspect/scan.ts > walk_svelte",
+			"reason": "a script's call, once per scan: a readdir walk (filesystem, not replayable); proven in packages/compiler/test/inspect-scan.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage",
+			"reason": "a script's call, once per page profile: HTTP requests to a running profiler (network, not replayable); the report it returns is worded by profileDigest, measured in packages/devtools/bench/digest.bench.ts; proven in packages/devtools/test/profile-page.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > ask",
+			"reason": "a script's call: one fetch per request, with the key and no redirect (network); proven in packages/devtools/test/profile-page.test.ts and packages/devtools/test/profile-page-redirect.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > catch:0~a1b2d0",
+			"reason": "a script's call, only when a request fails: turns an abort into the coded timeout (network); proven in packages/devtools/test/profile-page.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > catch:0~a1b2d0#2",
+			"reason": "a script's call, only when a request fails: turns an abort into the coded timeout (network); proven in packages/devtools/test/profile-page.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > not_moved",
+			"reason": "a script's call, once per answer: a status check and, on a 3xx, one Location read; proven in packages/devtools/test/profile-page-redirect.test.ts and packages/devtools/test/profile-page-locked.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > on:2~b3907b",
+			"reason": "a script's call, once per page profile: links the caller's abort signal to the call's own (network lifetime); proven in packages/devtools/test/profile-page.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > record_once",
+			"reason": "a script's call, at most twice per page profile: one recording request (network); proven in packages/devtools/test/profile-page.test.ts and packages/devtools/test/profile-page-busy.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > profilePage > timeout:0~7d124b",
+			"reason": "a script's call, once per page profile: the timer that aborts it (wall time); proven in packages/devtools/test/profile-page.test.ts"
+		},
+		{
+			"id": "packages/devtools/src/profiler/profile-page.ts > sends_to_login",
+			"reason": "a script's call, once per redirect: one URL parse and a path compare; proven in packages/devtools/test/profile-page-locked.test.ts and packages/devtools/test/profile-page-redirect.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > catalog_of > every:0~0b7ca5",
+			"reason": "a script's call, once per probe: one typeof per catalog name; proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > probe_peer",
+			"reason": "a script's call, once per probe: two HTTP requests to a peer (network, not replayable); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > probe_peer > catch:0~a1b2d0",
+			"reason": "a script's call, only when a peer request fails: records the failure on the probe (network); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > probe_peer > catch:0~a1b2d0#2",
+			"reason": "a script's call, only when a peer request fails: records the failure on the probe (network); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > probe_peer > get",
+			"reason": "a script's call, twice per probe: one fetch to the peer (network); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > probe_peer > on:2~b3907b",
+			"reason": "a script's call, once per probe: links the caller's abort signal to the probe's own (network lifetime); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/peer-probe.ts > probe_peer > timeout:0~b3907b",
+			"reason": "a script's call, once per probe: the timer that aborts it (wall time); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/tools.ts > mintKeys",
+			"reason": "a script's call, once per key pair: one Ed25519 generateKeyPairSync (crypto, its cost is the OS's); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/federation/src/tools.ts > probePeer",
+			"reason": "a script's call, once per probe: returns probe_peer's probe (network); proven in packages/federation/test/tools.test.ts"
+		},
+		{
+			"id": "packages/flags/src/flag-inventory.ts > flagInventory",
+			"reason": "a script's call, once per inventory: reads the app's source files and manifest (filesystem, not replayable); the per-file scan is the flags inventory's, measured in packages/flags/bench; proven in packages/flags/test/flag-inventory.test.ts"
+		},
+		{
+			"id": "packages/flags/src/flag-inventory.ts > flagInventory > filter:0~ad4b66",
+			"reason": "a script's call, once per inventory: one compare per declared flag; proven in packages/flags/test/flag-inventory.test.ts"
+		},
+		{
+			"id": "packages/flags/src/flag-inventory.ts > flagInventory > map:0~6c243c",
+			"reason": "a script's call, once per inventory: one readFileSync per source file (filesystem); proven in packages/flags/test/flag-inventory.test.ts"
+		},
+		{
+			"id": "packages/flags/src/inventory-files.ts > read_flags_manifest",
+			"reason": "a script's call, once per inventory: reads and parses one JSON file (filesystem); proven in packages/flags/test/flag-inventory.test.ts"
+		},
+		{
+			"id": "packages/flags/src/inventory-files.ts > walk_flag_files",
+			"reason": "a script's call, once per inventory: a readdir walk capped at 3001 files (filesystem); proven in packages/flags/test/flag-inventory.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace",
+			"reason": "test only, once per trace: drives a Playwright page (browser, not replayable); the story it tells is measured in packages/testing/bench/story.bench.ts; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~2f2e3d",
+			"reason": "browser only, run in the page under test: reads the devtools events; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~2f2e3d > filter:0~fce043",
+			"reason": "browser only, run in the page under test: one compare per devtools event; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~2f2e3d > map:0~8104f3",
+			"reason": "browser only, run in the page under test: one copy per devtools event; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~408191",
+			"reason": "browser only, run in the page under test: clears the devtools events; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~4872e1",
+			"reason": "browser only, run in the page under test: checks the devtools are there; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~e4d0c7",
+			"reason": "browser only, run in the page under test: the scroll walk, capped at 100 steps; proven in packages/testing/test/trace.test.ts"
+		},
+		{
+			"id": "packages/testing/src/index.ts > Ogygia > trace > in_page:0~e4d0c7 > Promise:0~4028da",
+			"reason": "browser only, run in the page under test: one frame's wait per scroll step (wall time); proven in packages/testing/test/trace.test.ts"
 		}
 	]
 }
