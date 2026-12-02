@@ -433,6 +433,19 @@ describe('pages — a thrown error finds its boundary', () => {
 		expect(html).not.toContain('PAGE-SECRET');
 	});
 
+	it('an action’s error whose error page needs a layout load that fails renders above that layout, with the later error', async () => {
+		const app = await branch({
+			action: () => error(400, 'bad'),
+			inner_load: async () => error(500, 'down')
+		});
+		const res = (await app.fetch(req('/p', { method: 'POST', body: new FormData() })))!;
+		const html = await res.text();
+		expect(res.status).toBe(500);
+		expect(bare(html)).toMatch(/<div data-shell[^>]*><p data-oops/);
+		expect(html).not.toContain('data-inner');
+		expect(html).toContain('500 down {"s":1}');
+	});
+
 	it('an action’s error runs no page load for its error page', async () => {
 		let page_runs = 0;
 		const app = await branch({

@@ -6222,6 +6222,48 @@
 			"reason": "an early file that fails to download (a dropped connection, a 404 from a deploy that moved on) only frees its place for the next; the runtime's own import fetches and reports it; proved: the error listener removed turns the test red (the held files are answered 404: the window never moves on)",
 			"test": "packages/core/test/browser/early-code.test.ts",
 			"name": "after first paint: a low-priority modulepreload per file, a few at a time, none for a file already linked"
+		},
+		{
+			"site": "packages/router/src/router.ts > outcome > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a layout load’s error skips that layout’s own error page: the one above renders, without the failed layout"
+		},
+		{
+			"site": "packages/router/src/router.ts > outcome > result:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the failed result made ok turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > dispatch > catch:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/router/test/router-hook.test.ts",
+			"name": "a cookie an action sets reaches its thrown redirect"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > render_page > not-ok:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the not-ok branch never taken turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > render_page > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > handle_thrown > not-ok:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the not-ok branch never taken turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "an action’s error whose error page needs a layout load that fails renders above that layout, with the later error"
+		},
+		{
+			"site": "packages/router/src/carry.ts > CookieCarry > send > refused:0",
+			"reason": "a request's cookies go out with the first answer only: a second send for the same request is refused and adds none again; with the refusal removed the second answer carries them twice and the test turns red",
+			"test": "packages/router/test/router-hook.test.ts",
+			"name": "a second answer for the same request carries no cookie again"
 		}
 	],
 	"impossible": [

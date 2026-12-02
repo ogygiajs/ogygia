@@ -25,8 +25,7 @@ function kit_event(url: string, init?: RequestInit) {
 			cookies.set(name, '', { ...opts, maxAge: 0 });
 		},
 		serialize: (name: string, value: string, opts: Jar['opts'] = {}) =>
-			`${name}=${value}; Path=${opts.path ?? '/'}` +
-			(opts.maxAge === undefined ? '' : `; Max-Age=${opts.maxAge}`),
+			`${name}=${value}; Path=${opts.path ?? '/'}${opts.maxAge === undefined ? '' : `; Max-Age=${opts.maxAge}`}`,
 		parse: () => []
 	};
 	const request = new Request(url, init);
@@ -114,6 +113,13 @@ describe('served from the hook', () => {
 		const res = await app.handle({ event, resolve: fell_through });
 		expect(res.status).toBe(303);
 		expect(res.headers.getSetCookie()).toEqual(['s=in; Path=/']);
+	});
+
+	it('a second answer for the same request carries no cookie again', async () => {
+		const { event } = kit_event('http://x/set');
+		await app.handle({ event, resolve: fell_through });
+		const again = await app.handle({ event, resolve: fell_through });
+		expect(again.headers.getSetCookie()).toEqual([]);
 	});
 
 	it('a request the table does not answer goes to resolve as it came', async () => {
