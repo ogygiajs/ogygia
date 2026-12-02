@@ -316,6 +316,57 @@ describe('sheet order', () => {
 		});
 	});
 
+	describe('once the head has closed, sheets go where the document applies them, never inside a template', () => {
+		const wraps = {
+			'a plain template': (inner: string) => `<x-host><template>${inner}</template></x-host>`,
+			'a declarative shadow root': (inner: string) =>
+				`<x-host><template shadowrootmode="open">${inner}</template></x-host>`
+		};
+		const sheets = {
+			page: (key: string): RewriteSheet => ({ key, css: `.${key}{}`, scope: 'page' }),
+			shadow: (key: string): RewriteSheet => ({ key, css: `.${key}{}`, scope: 'shadow' })
+		};
+		const outside = (html: string, key: string) => {
+			const at = tag_at(html, key);
+			let depth = 0;
+			const before = html
+				.slice(0, html.lastIndexOf('<', at))
+				.replace(/<template data-og-head=[^>]*>.*?<\/template>/g, '');
+			for (const m of before.matchAll(/<(\/?)template\b/g)) depth += m[1] ? -1 : 1;
+			return at > -1 && depth === 0;
+		};
+		const run = async (body: string, defs: ElementRewrite[]) => {
+			const { chunk } = response(defs);
+			await chunk(head_part, { done: false });
+			const out = await chunk(`${island(body)}</body></html>`);
+			return `${out.html}${out.body}`;
+		};
+
+		for (const [wrap_name, wrap] of Object.entries(wraps))
+			for (const [scope, make] of Object.entries(sheets)) {
+				it(`${scope} sheets of an element in ${wrap_name} and one after it: both before the later element, outside the template`, async () => {
+					const html = await run(`${wrap('<x-a>a</x-a>')}<x-b>b</x-b>`, [
+						with_sheets('x-a', [make('A')]),
+						with_sheets('x-b', [make('B')])
+					]);
+					expect(outside(html, 'A')).toBe(true);
+					expect(outside(html, 'B')).toBe(true);
+					expect(tag_at(html, 'A')).toBeLessThan(tag_at(html, 'B'));
+					expect(tag_at(html, 'B')).toBeLessThan(html.indexOf('<x-b'));
+				});
+
+				it(`${scope} sheets when every rewritten element is in ${wrap_name}: after the template closes`, async () => {
+					const html = await run(`${wrap('<x-a>a</x-a><x-b>b</x-b>')}<p>p</p>`, [
+						with_sheets('x-a', [make('A')]),
+						with_sheets('x-b', [make('B')])
+					]);
+					expect(outside(html, 'A')).toBe(true);
+					expect(outside(html, 'B')).toBe(true);
+					expect(tag_at(html, 'A')).toBeLessThan(tag_at(html, 'B'));
+				});
+			}
+	});
+
 	it('a winning sheet is written before an earlier element that names its key, once the head has closed', async () => {
 		const later = card('x-card', '<x-button>b</x-button>', [], 'own');
 		const defs: ElementRewrite[] = [
@@ -392,20 +443,30 @@ describe('sheet order', () => {
 });
 
 describe('sheet keys', () => {
-	for (const key of ['a b', 'a\tb', ' a', 'a\n'])
-		it(`a sheet key with whitespace fails the element, since og-shadow splits keys on it: ${JSON.stringify(key)}`, async () => {
-			const { pass, failed } = response([
-				card('x-card', '<i>own</i>', [{ key, css: '.a{}', scope: 'shadow' }])
-			]);
-			const out = await pass.region('<x-card>hi</x-card>');
-			expect(failed.map((f) => [f.code, f.error])).toEqual([
-				[
-					'rewrite_element_failed',
-					"a sheet's key has no whitespace: og-shadow lists keys split by spaces"
-				]
-			]);
-			expect(out).not.toContain('og-shadow');
-		});
+	for (const scope of ['shadow', 'page'] as const)
+		for (const key of ['a b', 'a\tb', ' a', 'a\n', 'a\fb', 'a\rb'])
+			it(`a ${scope} sheet key with HTML whitespace fails the element, since og-shadow splits keys on it: ${JSON.stringify(key)}`, async () => {
+				const { pass, failed } = response([
+					card('x-card', '<i>own</i>', [{ key, css: '.a{}', scope }])
+				]);
+				const out = await pass.region('<x-card>hi</x-card>');
+				expect(failed.map((f) => [f.code, f.error])).toEqual([
+					[
+						'rewrite_element_failed',
+						"a sheet's key has no HTML whitespace (space, tab, line feed, form feed, carriage return): og-shadow lists keys split by it"
+					]
+				]);
+				expect(out).not.toContain('og-shadow');
+			});
+
+	it('a sheet key with whitespace HTML does not split on (a no-break space) is a key like any other', async () => {
+		const { pass, failed } = response([
+			card('x-card', '<i>own</i>', [{ key: 'a b', css: '.a{}', scope: 'page' }])
+		]);
+		const out = await pass.region('<x-card>hi</x-card>');
+		expect(failed).toEqual([]);
+		expect(out).toContain('data-og-head="a b"');
+	});
 
 	it('a usedBy tag name may hold a dot, like the custom element x-a.b', async () => {
 		const out = await response([
