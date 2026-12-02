@@ -10725,8 +10725,8 @@
 			"reason": "a script's call, once per redirect: one URL parse and a path compare; proven in packages/devtools/test/profile-page-locked.test.ts and packages/devtools/test/profile-page-redirect.test.ts"
 		},
 		{
-			"id": "packages/federation/src/peer-probe.ts > catalog_of > every:0~0b7ca5",
-			"reason": "a script's call, once per probe: one typeof per catalog name; proven in packages/federation/test/tools.test.ts"
+			"id": "packages/cli/src/cli.ts > fragments_stub > under_header",
+			"reason": "command line, twice per `ogygia fragments --check`: one indexOf and one slice of a stub; proven in packages/cli/test/fragments-check.test.ts"
 		},
 		{
 			"id": "packages/federation/src/peer-probe.ts > probe_peer",

@@ -4,6 +4,8 @@ import { OgygiaError } from '../messages/report.ts';
 import type { ProfileReport } from './digest.ts';
 
 const TRAILING_SLASH_RE = /\/$/;
+const ON_ORIGIN_PATH_RE = /^\/(?![/\\])/;
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const WS_G = /\s+/g;
 const HOLDER_LABEL: ReadonlyMap<string, string> = new Map([
 	['window', 'recording window'],
@@ -32,6 +34,13 @@ export async function busy_holder(res: Response): Promise<BusyHolder | null> {
 	}
 }
 
+function text_only<A extends object, W extends object>(args: A, words: W): A & W {
+	const out = { ...args } as A & W;
+	for (const [name, value] of Object.entries(words))
+		Object.defineProperty(out, name, { value, enumerable: false });
+	return out;
+}
+
 /** The words for who holds the recorder. */
 export function holder_words(holder: BusyHolder | null): string {
 	return holder
@@ -56,7 +65,10 @@ export function holder_words(holder: BusyHolder | null): string {
  * someone else holds is left alone (`devtools_profiler_busy`); a stale one, whose request died, is
  * cleared once and the page recorded again. The report's `links` are full URLs. Every request
  * carries the key, so none follows a redirect: one to the profiler's login page is
- * `devtools_profiler_locked`, any other `devtools_profiler_redirected`.
+ * `devtools_profiler_locked`, any other `devtools_profiler_redirected`. For the same reason `base`
+ * is a path on `url`'s origin (it starts with exactly one `/`), and `runs` and `timeout` are
+ * finite numbers (`devtools_profiler_bad_option` before any request); a `timeout` past what a
+ * timer holds (about 24.8 days) is held at that.
  */
 export async function profilePage(
 	url: string,
@@ -71,11 +83,27 @@ export async function profilePage(
 	const u = new URL(url);
 	const origin = u.origin;
 	const route = u.pathname + u.search;
-	const base = (options.base ?? '/__profiler').replace(TRAILING_SLASH_RE, '');
-	const runs = Math.min(Math.max(Math.round(options.runs ?? 5), 1), 50);
+	const raw_base = options.base ?? '/__profiler';
+	if (!ON_ORIGIN_PATH_RE.test(raw_base))
+		throw new OgygiaError('devtools_profiler_bad_option', {
+			name: 'base',
+			value: raw_base,
+			want: 'a path on the page’s origin, starting with exactly one /'
+		});
+	const base = raw_base.replace(TRAILING_SLASH_RE, '');
+	const finite = (name: 'runs' | 'timeout', value: number) => {
+		if (!Number.isFinite(value))
+			throw new OgygiaError('devtools_profiler_bad_option', {
+				name,
+				value: String(value),
+				want: 'a finite number'
+			});
+		return value;
+	};
+	const runs = Math.min(Math.max(Math.round(finite('runs', options.runs ?? 5)), 1), 50);
 	const key =
 		options.key ?? (typeof process === 'undefined' ? '' : process.env.OGYGIA_PROFILER_SECRET) ?? '';
-	const ms = options.timeout ?? 90_000;
+	const ms = Math.min(Math.max(finite('timeout', options.timeout ?? 90_000), 0), MAX_TIMER_MS);
 	const key_h: Record<string, string> = key ? { 'x-profiler-key': key } : {};
 	const { signal } = options;
 	signal?.throwIfAborted();
@@ -87,8 +115,16 @@ export async function profilePage(
 		ac.abort();
 	}, ms);
 	if (signal) call.on(signal, 'abort', () => ac.abort());
-	const ask = (path: string, init: RequestInit) =>
-		net.fetch(`${origin}${path}`, { ...init, redirect: 'manual', signal: ac.signal });
+	const ask = (path: string, init: RequestInit) => {
+		const to = new URL(path, origin);
+		if (to.origin !== origin)
+			throw new OgygiaError('devtools_profiler_bad_option', {
+				name: 'base',
+				value: base,
+				want: 'a path on the page’s origin, starting with exactly one /'
+			});
+		return net.fetch(to, { ...init, redirect: 'manual', signal: ac.signal });
+	};
 	const not_moved = (res: Response) => {
 		if (res.status < 300 || res.status >= 400) return;
 		if (sends_to_login(res, origin + base))
@@ -149,7 +185,10 @@ export async function profilePage(
 			.slice(0, 300);
 		if (res.status === 401 || res.status === 403)
 			throw new OgygiaError('devtools_profiler_locked', { origin, key: key ? 'given' : '' });
-		throw new OgygiaError('devtools_profiler_not_json', { status: res.status, body });
+		throw new OgygiaError(
+			'devtools_profiler_not_json',
+			text_only({ status: res.status }, { body })
+		);
 	} catch (e) {
 		signal?.throwIfAborted();
 		if (timed_out) throw new OgygiaError('devtools_profiler_timeout', { route, origin, ms });

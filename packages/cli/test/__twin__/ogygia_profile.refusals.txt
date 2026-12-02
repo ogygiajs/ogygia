@@ -143,7 +143,7 @@ https://ogygiajs.dev/e/devtools_profiler_busy?origin=<origin>&holder=a+backgroun
 # html
 isError
 [ogygia] The profiler did not answer JSON (HTTP 500). Boom it broke
-https://ogygiajs.dev/e/devtools_profiler_not_json?status=500&body=Boom+it+broke
+https://ogygiajs.dev/e/devtools_profiler_not_json?status=500
 ---
 # unauthorized
 isError

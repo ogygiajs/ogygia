@@ -429,6 +429,7 @@ async function tool_debug(args: Args): Promise<ToolResult> {
 	}
 }
 
+const ON_ORIGIN_PATH_RE = /^\/(?![/\\])/;
 const LOCAL_PORTS: readonly number[] = [4173, 5173, 3000, 5174, 4174, 3001, 8080, 4321, 5175];
 
 /** fetch with a hard deadline: a hung server cannot wedge the tool. */
@@ -447,13 +448,17 @@ export async function fetch_timeout(
 	}
 }
 
-/** The local origins with a profiler mounted at `base`, in `LOCAL_PORTS` order. */
-export async function find_local_profiler(base: string, key: string): Promise<string[]> {
-	const key_h: Record<string, string> = key ? { 'x-profiler-key': key } : {};
+/** The local origins that answer at `base` (a path starting with exactly one `/`), in
+ *  `LOCAL_PORTS` order. It sends no key: a port is only listed here, and the profile itself
+ *  (`profilePage`) carries the key to the one origin the user picks. */
+export async function find_local_profiler(base: string): Promise<string[]> {
+	if (!ON_ORIGIN_PATH_RE.test(base)) return [];
 	const probes = LOCAL_PORTS.map(async (port) => {
 		const origin = `http://localhost:${port}`;
+		const at = new URL(base, origin);
+		if (at.origin !== origin) return null;
 		try {
-			const r = await fetch_timeout(origin + base, { redirect: 'manual', headers: key_h }, 700);
+			const r = await fetch_timeout(at, { redirect: 'manual' }, 700);
 			return r.status !== 404 ? origin : null;
 			// oxlint-disable-next-line ogygia/no-silent-failures -- nothing listening, or not http: no profiler on this origin
 		} catch {
@@ -489,7 +494,7 @@ async function tool_profile(args: Args): Promise<ToolResult> {
 	else {
 		const route = raw.startsWith('/') ? raw : `/${raw}`;
 		if (!explicit_origin) {
-			const hits = await find_local_profiler(profiler_base, key);
+			const hits = await find_local_profiler(profiler_base);
 			const suggest = hits.length
 				? `\n\n${dedent`
 					Running locally right now with the profiler mounted — reply with one to use it:

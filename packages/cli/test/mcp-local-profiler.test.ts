@@ -25,7 +25,7 @@ it('finding the local profiler sends no local server the profiler key', async ()
 		if (port === 5173) return new Response('<p>another app</p>', { status: 200 });
 		return null;
 	});
-	const hits = await find_local_profiler('/__profiler', 'the-secret');
+	const hits = await find_local_profiler('/__profiler');
 	expect(asked.length).toBeGreaterThan(0);
 	expect(asked.filter((a) => a.key !== null)).toEqual([]);
 	expect(hits).toContain('http://localhost:4173');
@@ -33,7 +33,7 @@ it('finding the local profiler sends no local server the profiler key', async ()
 
 it('a base that names another port or host is never probed', async () => {
 	const asked = local(() => new Response('ok', { status: 200 }));
-	expect(await find_local_profiler(':9999/x', 'the-secret')).toEqual([]);
-	expect(await find_local_profiler('.evil.example/x', 'the-secret')).toEqual([]);
+	expect(await find_local_profiler(':9999/x')).toEqual([]);
+	expect(await find_local_profiler('.evil.example/x')).toEqual([]);
 	expect(asked).toEqual([]);
 });

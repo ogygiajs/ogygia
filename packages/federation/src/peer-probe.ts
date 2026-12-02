@@ -7,8 +7,10 @@
  */
 import { net, scope } from '@ogygia/machine';
 import type { PeerProbe } from './tools.ts';
+import { OgygiaError } from './tools-messages.ts';
 import { FRAGMENT_BASE, FRAGMENT_ROUTES_PATH } from './wire.ts';
 
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const PAGE_STATES: ReadonlyMap<number, PeerProbe['pages']> = new Map([
 	[401, 'signed'],
 	[200, 'open'],
@@ -22,16 +24,26 @@ export interface PeerProbeRead {
 	catalog_read: 'none' | 'not-json' | 'json';
 }
 
-/** The catalog a `__catalog` body holds, or null when it holds none. */
+/** Whether `value` is a list of strings. */
+export function is_names(value: unknown): value is string[] {
+	return Array.isArray(value) && value.every((n) => typeof n === 'string');
+}
+
+/** The catalog a `__catalog` body holds, or null when it holds none (names that are not strings,
+ *  or a widget whose `props` is not a list of strings). */
 export function catalog_of(body: unknown): PeerProbe['catalog'] {
 	const doc = body as { names?: unknown; widgets?: unknown } | null;
 	if (!doc || typeof doc !== 'object') return null;
-	if (!Array.isArray(doc.names) || !doc.names.every((n) => typeof n === 'string')) return null;
+	if (!is_names(doc.names)) return null;
 	const widgets =
 		doc.widgets && typeof doc.widgets === 'object'
-			? (doc.widgets as Record<string, { props?: string[] }>)
+			? (doc.widgets as Record<string, { props?: unknown } | null>)
 			: {};
-	return { names: doc.names as string[], widgets };
+	for (const w of Object.values(widgets)) {
+		const props = w && typeof w === 'object' ? w.props : undefined;
+		if (props !== undefined && !is_names(props)) return null;
+	}
+	return { names: doc.names, widgets: widgets as Record<string, { props?: string[] }> };
 }
 
 /** `probePeer`, and how its catalog read went. */
@@ -40,7 +52,10 @@ export async function probe_peer(
 	options: { timeout?: number; signal?: AbortSignal } = {}
 ): Promise<PeerProbeRead> {
 	const at = new URL(origin).origin;
-	const timeout = options.timeout ?? 10_000;
+	const asked = options.timeout ?? 10_000;
+	if (!Number.isFinite(asked))
+		throw new OgygiaError('federation_tools_bad_option', { name: 'timeout', value: String(asked) });
+	const timeout = Math.min(Math.max(asked, 0), MAX_TIMER_MS);
 	const { signal } = options;
 	signal?.throwIfAborted();
 	const call = scope();

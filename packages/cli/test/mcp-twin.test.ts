@@ -149,7 +149,9 @@ describe('ogygia_scan and ogygia_flags', () => {
 	});
 	afterAll(() => rmSync(root, { recursive: true, force: true }));
 	const run = async (tool: string, args: Record<string, unknown>) =>
-		said(await dispatch_tool(tool, args)).replaceAll(root, '<root>');
+		said(await dispatch_tool(tool, args))
+			.replaceAll(root, '<root>')
+			.replaceAll(process.cwd(), '<cwd>');
 
 	for (const dir of ['app/src', 'app/src/lib', 'plain/src', 'empty'])
 		it(`ogygia_scan over ${dir}`, async () => {

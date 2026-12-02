@@ -610,6 +610,24 @@
 		},
 		{
 			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:0",
+			"reason": "a base that is not a path on the page's origin is refused before any request, so the key cannot go to another host or port",
+			"test": "packages/devtools/test/profile-page-options.test.ts",
+			"name": "a base that names a port sends nothing, and no key, to the server on that port"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > ask > throw:0",
+			"reason": "a request whose URL leaves the page's origin is refused, never sent",
+			"test": "packages/devtools/test/profile-page-options.test.ts",
+			"name": "a base that extends the host name sends nothing to that other host"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > finite > throw:0",
+			"reason": "runs or a timeout that is not a finite number is refused before any request",
+			"test": "packages/devtools/test/profile-page-options.test.ts",
+			"name": "runs or a timeout that is not a finite number is refused before any request"
+		},
+		{
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:1",
 			"reason": "a profiler that is not mounted is refused before anything is recorded",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a profiler that is not mounted is refused before anything is recorded"
@@ -621,25 +639,25 @@
 			"name": "says the profiler is locked and asks for its secret when no key is given"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:1",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:2",
 			"reason": "a live holder of the recorder is left alone: the call is busy, nothing is reset (#290)",
 			"test": "packages/devtools/test/profile-page-busy.test.ts",
 			"name": "leaves a live window alone and says the profiler is busy"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:2",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:3",
 			"reason": "a holder that stays after one stale reset is busy: the recorder is reset only once",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a holder that stays after its stale reset is busy, and it is reset only once"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:3",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:4",
 			"reason": "a record refused with 401 or 403 is locked, not a profiler that answered something odd",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a record refused with 401 or 403 is locked, the key named as given"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:4",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:5",
 			"reason": "an answer that is not JSON is devtools_profiler_not_json, quoting the page's words only (#1370)",
 			"test": "packages/devtools/test/profile-page-html-error.test.ts",
 			"name": "quotes an HTML error page by its words only"
@@ -651,7 +669,7 @@
 			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:5",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:6",
 			"reason": "a request the deadline aborted is devtools_profiler_timeout, not the fetch's abort error",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a profiler that does not answer in time is a timeout, and the request is let go"
@@ -663,7 +681,7 @@
 			"name": "a profiler that redirects its record to another origin never sends that origin the key, and the call is refused"
 		},
 		{
-			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:6",
+			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > throw:7",
 			"reason": "a coded refusal from inside the call passes through the catch unchanged",
 			"test": "packages/devtools/test/profile-page.test.ts",
 			"name": "a profiler that is not mounted is refused before anything is recorded"
@@ -730,6 +748,18 @@
 		},
 		{
 			"site": "packages/federation/src/peer-probe.ts > probe_peer > throw:0",
+			"reason": "a timeout that is not a finite number is refused before any request",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a timeout that is not a finite number is refused before any request"
+		},
+		{
+			"site": "packages/federation/src/tools.ts > widgetStubs > throw:0",
+			"reason": "a widget whose props is not a list of names is refused with a code, never a TypeError",
+			"test": "packages/federation/test/tools.test.ts",
+			"name": "a catalog whose props are not a list of names is refused with a code, not a TypeError"
+		},
+		{
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > throw:1",
 			"reason": "a catalog read that fails for a reason other than its JSON rejects with that error",
 			"test": "packages/federation/test/tools.test.ts",
 			"name": "a catalog body that fails to read for a reason other than its JSON rejects with it"

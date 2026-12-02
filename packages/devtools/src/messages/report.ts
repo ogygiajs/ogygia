@@ -26,6 +26,16 @@ export const DEVTOOLS_REPORT_ERRORS = {
 			\`base\`.
 		`
 	},
+	devtools_profiler_bad_option: {
+		text: (a: { name: string; value: string; want: string }): string =>
+			`profilePage() refused \`${a.name}: ${a.value}\`: ${a.want}. Nothing was sent.`,
+		details: (): string => prose`
+			\`profilePage()\` checks its options before it sends anything. \`base\` is the profiler's
+			path on the page's own origin, so it starts with exactly one \`/\` (\`/__profiler\`):
+			anything else could move the request, and the profiler's key with it, to another host
+			or port. \`runs\` and \`timeout\` are finite numbers.
+		`
+	},
 	devtools_profiler_redirected: {
 		text: (a: { origin: string; to: string }): string => prose`
 			The profiler on ${a.origin} redirected to ${a.to}. profilePage() does not follow it, so
@@ -76,7 +86,7 @@ export const DEVTOOLS_REPORT_ERRORS = {
 		details: (): string => prose`
 			\`profilePage()\` asked for a page profile and the answer was not the profiler's JSON
 			report: an error page, a proxy in front of the app, or a path the app does not serve. The
-			message quotes the start of the answer's words.
+			message quotes the start of the answer's words; the link never carries them.
 		`
 	},
 	devtools_profiler_timeout: {

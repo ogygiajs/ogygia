@@ -1,6 +1,6 @@
 // The errors `profilePage` throws, worded as a Node script prints them: each refusal (not mounted,
-// redirected, locked with and without a key, busy, not JSON with and without a body, too slow) and
-// its page's details.
+// redirected, locked with and without a key, busy, not JSON with and without a body, too slow, an
+// option refused) and its page's details.
 import { bench } from '@bench/heisenbench/bench';
 import { DEVTOOLS_REPORT_ERRORS } from '../src/messages/report.ts';
 
@@ -20,6 +20,11 @@ bench(
 				body: i % 2 ? 'Bad Gateway' : ''
 			}).length;
 			n += e.devtools_profiler_timeout.text({ route: '/', origin, ms: 90_000 }).length;
+			n += e.devtools_profiler_bad_option.text({
+				name: 'base',
+				value: `:${4000 + i}/x`,
+				want: 'a path on the page’s origin, starting with exactly one /'
+			}).length;
 		}
 		for (const m of Object.values(e)) n += m.details().length;
 		return n;

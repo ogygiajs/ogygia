@@ -85,7 +85,8 @@ export async function scanRegions(
 	dir: string,
 	options: { maxFiles?: number } = {}
 ): Promise<RegionScan> {
-	const max = Math.max(0, options.maxFiles ?? 1500);
+	const asked = options.maxFiles ?? 1500;
+	const max = Math.max(0, Number.isFinite(asked) ? asked : 1500);
 	const root = path.resolve(dir);
 	const walked = walk_svelte(root, max);
 	const files = walked.slice(0, max);

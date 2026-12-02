@@ -6,7 +6,8 @@
  */
 import { generateKeyPairSync } from 'node:crypto';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { probe_peer } from './peer-probe.ts';
+import { is_names, probe_peer } from './peer-probe.ts';
+import { OgygiaError } from './tools-messages.ts';
 
 /** A caller's Ed25519 signing pair: {@link mintKeys}. */
 export interface MintedKeys {
@@ -36,11 +37,12 @@ export interface PeerProbe {
 
 const ENV_NAME_RE = /[^A-Z0-9]+/g;
 const ENV_TRIM_RE = /^_|_$/g;
+const DIGIT_FIRST_RE = /^\d/;
 
 /**
  * Mint one Ed25519 signing pair for a federation caller, in the exact format `federate()` reads
  * (base64 PKCS8 DER private, base64 SPKI DER public). `name` (default `'ogygia'`) names the env
- * lines, upper-cased. It writes no file and keeps nothing: store the signing key in your secret
+ * lines, upper-cased, with `OGYGIA_` before a name that starts with a digit (a shell name cannot). It writes no file and keeps nothing: store the signing key in your secret
  * store, never in the repository.
  *
  * ```ts
@@ -50,7 +52,9 @@ const ENV_TRIM_RE = /^_|_$/g;
  */
 export function mintKeys(name?: string): MintedKeys {
 	const raw = name || 'ogygia';
-	const env_name = raw.toUpperCase().replace(ENV_NAME_RE, '_').replace(ENV_TRIM_RE, '') || 'OGYGIA';
+	const cleaned = raw.toUpperCase().replace(ENV_NAME_RE, '_').replace(ENV_TRIM_RE, '');
+	let env_name = cleaned || 'OGYGIA';
+	if (DIGIT_FIRST_RE.test(env_name)) env_name = `OGYGIA_${env_name}`;
 	const { publicKey, privateKey } = generateKeyPairSync('ed25519');
 	const signingKey = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
 	const public_key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
@@ -90,7 +94,8 @@ export async function probePeer(
  * The typed stubs for a peer's widget catalog, as a module's source: a `WidgetName` union, the
  * `WIDGET_NAMES` list and each widget's `WidgetProps`. Commit it, and compare it with a fresh one
  * in CI: a renamed or removed widget then fails the build, not a page in production. The header
- * names `origin` by its origin only (a URL that does not parse throws).
+ * names `origin` by its origin only (a URL that does not parse throws). A widget whose `props` is
+ * not a list of strings is refused (`federation_catalog_invalid`).
  *
  * ```ts
  * import { readFileSync } from 'node:fs';
@@ -102,6 +107,11 @@ export async function probePeer(
  */
 export function widgetStubs(catalog: NonNullable<PeerProbe['catalog']>, origin: string): string {
 	const { names, widgets } = catalog;
+	for (const n of names) {
+		const props: unknown = widgets?.[n]?.props;
+		if (props !== undefined && !is_names(props))
+			throw new OgygiaError('federation_catalog_invalid', { widget: n });
+	}
 	const union = names.length ? names.map((n) => JSON.stringify(n)).join(' | ') : 'never';
 	const props_iface = names
 		.map((n) => {
