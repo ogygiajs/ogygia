@@ -32,7 +32,6 @@ on:
       - 'packages/devtools/**'
       - 'packages/router/**'
       - 'packages/testing/**'
-      - 'packages/cli/**'
       - 'packages/machine/**'
       - 'packages/insights/**'
       - 'packages/rewrite/**'
@@ -108,7 +107,7 @@ jobs:
     # so no published package keeps its own version beside the others'.
     env:
       PREVIEW_PACKAGES: >-
-        ogygia core compiler flags postrender federation content devtools router testing cli
+        ogygia core compiler flags postrender federation content devtools router testing
         machine barrels insights bake image datashake jumpstart rewrite
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

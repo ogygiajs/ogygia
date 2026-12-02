@@ -1,6 +1,0 @@
-# ogygia fragment probe — <origin>
-
-- routes endpoint (`/og/fragment/page`): 🔒 signature-verified — an unsigned request is rejected (good)
-
-## Widgets (`__catalog`)
-Catalog mounted, zero widgets declared.

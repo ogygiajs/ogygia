@@ -1,7 +1,7 @@
 /**
  * Federation's keys for a simulated world: an Ed25519 pair per app, made from the seed, so a run's
  * signatures replay (Ed25519 signs deterministically; only the key is random, and here it is the
- * seed's). Encoded as `npx ogygia keys` prints them: the private key PKCS#8 DER, the public SPKI DER,
+ * seed's). Encoded as `mintKeys()` makes them: the private key PKCS#8 DER, the public SPKI DER,
  * both base64.
  */
 import { createPrivateKey, createPublicKey } from 'node:crypto';

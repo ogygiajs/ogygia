@@ -3,7 +3,6 @@
 		"packages": [
 			"bake",
 			"barrels",
-			"cli",
 			"compiler",
 			"config",
 			"content",
@@ -22,7 +21,7 @@
 			"tsdown-plugin-svelte"
 		],
 		"exclude": [],
-		"build_time": ["bake", "barrels", "cli", "config", "tooling", "tsdown-plugin-svelte"]
+		"build_time": ["bake", "barrels", "config", "tooling", "tsdown-plugin-svelte"]
 	},
 	"fired": [
 		{
@@ -775,60 +774,6 @@
 			"reason": "the in-page scroll walk pauses at each 400px step, then goes back to the top",
 			"test": "packages/testing/test/trace.test.ts",
 			"name": "walks the page down in 400px steps, pausing at each, then back to the top"
-		},
-		{
-			"site": "packages/cli/src/cli.ts > federation_tools > catch:0",
-			"reason": "an app without @ogygia/federation is told to install it, with exit 1",
-			"test": "packages/cli/test/keys-command.test.ts",
-			"name": "ogygia keys in an app without @ogygia/federation says to install it on stderr, never stdout"
-		},
-		{
-			"site": "packages/cli/src/cli.ts > federation_tools > import:0",
-			"reason": "the app's own @ogygia/federation/tools is loaded, and a load that throws says why",
-			"test": "packages/cli/test/keys-command.test.ts",
-			"name": "ogygia keys whose federation tools fail to load says why on stderr and exits 1"
-		},
-		{
-			"site": "packages/cli/src/cli.ts > (module) > .catch:6",
-			"reason": "a keys run that fails prints its error and exits 1",
-			"test": "packages/cli/test/keys-command.test.ts",
-			"name": "ogygia keys whose federation tools fail to load says why on stderr and exits 1"
-		},
-		{
-			"site": "packages/cli/src/mcp.ts > from_app > run > import:0",
-			"reason": "a module is loaded from the app the server runs in, and a failed load is tried again on the next call (#295)",
-			"test": "packages/cli/test/mcp-report-load.test.ts",
-			"name": "a failed load of the report reading is tried again once the plugin is installed"
-		},
-		{
-			"site": "packages/cli/src/mcp.ts > load_from_app > catch:0",
-			"reason": "a module the app does not have reads as null (each tool says to install it), and is not kept",
-			"test": "packages/cli/test/mcp-report-load.test.ts",
-			"name": "a failed load of the report reading is tried again once the plugin is installed"
-		},
-		{
-			"site": "packages/cli/src/mcp.ts > tool_debug > catch:3",
-			"reason": "a trace that fails (no devtools in the page) is a tool error with the coded message, and the browser is still closed",
-			"test": "packages/cli/test/mcp-debug-absent.test.ts",
-			"name": "ogygia_debug on a page without devtools says so with the coded message, and closes the browser"
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > serve > abort:0",
-			"reason": "the readiness loop stops asking once its spawning visit is over; proved by hand: the check made never true turns the test red (the loop asks on), twice",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "a server that exits at once fails at once, with its output"
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > serve > throw:1",
-			"reason": "a server that exits before it answers fails as cli_server_exited_early, not as one that never got ready; proved by hand: the throw removed turns the test red, twice",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "a server that exits at once fails at once, with its output"
-		},
-		{
-			"site": "packages/cli/src/perf/measure.ts > measure > throw:2",
-			"reason": "a 409 says the profiler is busy on that server; proved by hand: the throw removed turns the test red (a plain 'answered 409'), twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "drives the profiler over HTTP with the key, one page at a time, and explains failures"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > refuse_unknown_attributes > throw:0",
@@ -3915,78 +3860,6 @@
 			"name": "kill() resolves once the server is gone: the port is free right after"
 		},
 		{
-			"site": "packages/cli/src/cli.ts > globHasSvx > catch:0",
-			"reason": "`catch { continue; // ok: a folder that cannot be read adds nothing to…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/site-cli.test.ts",
-			"name": "scaffolds the full site and wires configs correctly"
-		},
-		{
-			"site": "packages/cli/src/perf/bisect.ts > bisect > catch:0",
-			"reason": "`catch { value = null; // ok: a sha that cannot be measured is skipped…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "a range with no regression names no culprit; a measure that throws counts as a skip"
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > group_alive > catch:0",
-			"reason": "`catch (error) { return (error as NodeJS.ErrnoException).code === 'EPE…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "stop then serve again on the same port: the answer is the new server, never the old one"
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > serve > throw:0",
-			"reason": "`throw new OgygiaError('cli_server_port_busy', { url, port, ms: ready_…`: proved: the throw removed turns the test red, twice",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "a port someone else holds is refused, naming the port"
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > serve > signal_group > catch:0",
-			"reason": "`catch { // ok: the group already exited (ESRCH), which is what the si…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "a server that exits at once fails at once, with its output"
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > serve > catch:0",
-			"reason": "`catch { // ok: not up yet; the loop asks again until the timeout says…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "stop then serve again on the same port: the answer is the new server, never the old one"
-		},
-		{
-			"site": "packages/cli/src/perf/measure.ts > measure > throw:0",
-			"reason": "`throw new Error(`page must be a path on the site: ${page}`);`: proved: the throw removed turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "drives the profiler over HTTP with the key, one page at a time, and explains failures"
-		},
-		{
-			"site": "packages/cli/src/perf/measure.ts > measure > not-ok:0",
-			"reason": "`!res.ok`: proved: the !ok check made never true turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "drives the profiler over HTTP with the key, one page at a time, and explains failures"
-		},
-		{
-			"site": "packages/cli/src/perf/measure.ts > measure > throw:3",
-			"reason": "`throw new Error( `${page}: the profiler answered ${res.status}${res.s…`: proved: the throw removed turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "drives the profiler over HTTP with the key, one page at a time, and explains failures"
-		},
-		{
-			"site": "packages/cli/src/perf/measure.ts > measure > catch:1",
-			"reason": "`catch { throw new Error( `${page}: the profiler's answer was not JSON…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "drives the profiler over HTTP with the key, one page at a time, and explains failures"
-		},
-		{
-			"site": "packages/cli/src/perf/measure.ts > measure > throw:4",
-			"reason": "`throw new Error( `${page}: the profiler's answer was not JSON — is ${…`: proved: the throw removed turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "drives the profiler over HTTP with the key, one page at a time, and explains failures"
-		},
-		{
-			"site": "packages/cli/src/perf/report.ts > markdown > not-ok:0",
-			"reason": "`!v.ok`: proved: the !ok check made never true turns the test red, twice",
-			"test": "packages/cli/test/perf.test.ts",
-			"name": "the markdown comment and the terminal summary carry the verdict"
-		},
-		{
 			"site": "packages/bake/src/bake.ts > scan > throw:0",
 			"reason": "`throw new OgygiaError('macro_bake_arity', { file: id, line: line_of(s…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/bake/test/bake.test.ts",
@@ -6135,12 +6008,6 @@
 			"name": "a source that never answers holds no request: past its deadline the flags fall to their native rule, and it is said"
 		},
 		{
-			"site": "packages/cli/src/perf/cli.ts > serve > stop > timer:0",
-			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
-			"test": "packages/cli/test/serve.test.ts",
-			"name": "a server that ignores SIGTERM is killed after the grace time"
-		},
-		{
 			"site": "packages/testing/src/index.ts > Ogygia > wait > timer:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the timer's callback made to do nothing turns the test red",
 			"test": "packages/testing/test/driver-engine.test.ts",
@@ -6365,12 +6232,6 @@
 	],
 	"impossible": [
 		{
-			"site": "packages/cli/src/mcp.ts > load_from_app > stale:0",
-			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. from_app builds each flights with no world, and load_from_app, its only reader, calls a bare get(): no drop, dispose, fresh or signal reaches it. So no load from the app is ever STALE.",
-			"by": "packages/cli/src/mcp.ts",
-			"name": "load_from_app"
-		},
-		{
 			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
 			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
 			"by": "packages/content/test/search-sections.test.ts",
@@ -6469,14 +6330,6 @@
 			"why": "the wait is STALE when its deadline closes it or its request ends. The await is the try block's last statement: without the check the call goes on to the finally, as the check's return does, and the finally is all that follows. Nothing anyone can see differs."
 		},
 		{
-			"site": "packages/cli/src/perf/cli.ts > sleep > .catch:0",
-			"why": "node's timers/promises setTimeout rejects only when its signal aborts, and the one sleep given a signal runs inside serve's m.scope.task, whose signal aborts only as the scope closes. Rethrowing there rejects the task's work after the close, which the task turns into the STALE it already gave: no unhandled rejection, and nobody reads the loop's answer."
-		},
-		{
-			"site": "packages/cli/src/perf/cli.ts > sleep > abort:0",
-			"why": "the same sleep: a rejection only comes with an aborted signal, so the check never sees a live signal. Taking it away rethrows inside serve's task after its scope closed, which the task turns into the STALE it already gave."
-		},
-		{
 			"site": "packages/core/src/server/page-stream.ts > stream_page_deferred > start > stream_one > stale:0",
 			"why": "the owner's task is STALE only when the stream's owner closed. Without the check, STALE.ok is undefined, so it is pushed as a failure, and push drops anything once the owner is closed: nothing reaches the stream, and nothing nested is staged."
 		},
@@ -6545,60 +6398,6 @@
 		"packages/bake/src/bake.ts > evaluate > import:0",
 		"packages/bake/src/bake.ts > evaluate > stale:0",
 		"packages/bake/src/bake.ts > evaluate > throw:0",
-		"packages/cli/src/cli.ts > preflight > parse:0",
-		"packages/cli/src/cli.ts > preflight > catch:0",
-		"packages/cli/src/cli.ts > ai_install > catch:0",
-		"packages/cli/src/cli.ts > ai_install > parse:0",
-		"packages/cli/src/cli.ts > ai_install > catch:1",
-		"packages/cli/src/cli.ts > fragments_stub > fetch:0",
-		"packages/cli/src/cli.ts > fragments_stub > timer:0",
-		"packages/cli/src/cli.ts > fragments_stub > not-ok:0",
-		"packages/cli/src/cli.ts > fragments_stub > catch:0",
-		"packages/cli/src/cli.ts > (module) > .catch:0",
-		"packages/cli/src/cli.ts > (module) > .catch:1",
-		"packages/cli/src/cli.ts > (module) > import:0",
-		"packages/cli/src/cli.ts > (module) > .catch:2",
-		"packages/cli/src/cli.ts > (module) > import:1",
-		"packages/cli/src/cli.ts > (module) > .catch:3",
-		"packages/cli/src/cli.ts > (module) > .catch:4",
-		"packages/cli/src/cli.ts > (module) > .catch:5",
-		"packages/cli/src/mcp.ts > tool_debug > import:0",
-		"packages/cli/src/mcp.ts > tool_debug > catch:0",
-		"packages/cli/src/mcp.ts > tool_debug > catch:1",
-		"packages/cli/src/mcp.ts > tool_debug > catch:2",
-		"packages/cli/src/mcp.ts > fetch_timeout > abort:0",
-		"packages/cli/src/mcp.ts > fetch_timeout > timer:0",
-		"packages/cli/src/mcp.ts > fetch_timeout > fetch:0",
-		"packages/cli/src/mcp.ts > find_local_profiler > catch:0",
-		"packages/cli/src/mcp.ts > tool_profile > catch:0",
-		"packages/cli/src/mcp.ts > tool_profile_open > catch:0",
-		"packages/cli/src/mcp.ts > tool_profile_open > catch:1",
-		"packages/cli/src/mcp.ts > tool_fragment > catch:0",
-		"packages/cli/src/mcp.ts > handle > .catch:0",
-		"packages/cli/src/mcp.ts > runMcp > parse:0",
-		"packages/cli/src/mcp.ts > runMcp > catch:0",
-		"packages/cli/src/mcp.ts > runMcp > catch:1",
-		"packages/cli/src/perf/cli.ts > read_json > parse:0",
-		"packages/cli/src/perf/cli.ts > runPerf > catch:0",
-		"packages/cli/src/perf/cli.ts > sleep > throw:0",
-		"packages/cli/src/perf/cli.ts > port_held > timer:0",
-		"packages/cli/src/perf/cli.ts > serve > on_exit > refused:0",
-		"packages/cli/src/perf/cli.ts > serve > on_exit > refused:1",
-		"packages/cli/src/perf/cli.ts > serve > on_exit > refused:2",
-		"packages/cli/src/perf/cli.ts > serve > on_exit > refused:3",
-		"packages/cli/src/perf/cli.ts > serve > stop > refused:0",
-		"packages/cli/src/perf/cli.ts > serve > stop > refused:1",
-		"packages/cli/src/perf/cli.ts > serve > fetch:0",
-		"packages/cli/src/perf/cli.ts > serve > timer:0",
-		"packages/cli/src/perf/cli.ts > serve > refused:0",
-		"packages/cli/src/perf/cli.ts > serve > throw:2",
-		"packages/cli/src/perf/cli.ts > runBisect > measure_sha > catch:0",
-		"packages/cli/src/perf/cli.ts > runBisect > measure_sha > catch:1",
-		"packages/cli/src/perf/cli.ts > runBisect > measure_sha > catch:2",
-		"packages/cli/src/perf/measure.ts > measure > abort:0",
-		"packages/cli/src/perf/measure.ts > measure > timer:0",
-		"packages/cli/src/perf/measure.ts > measure > catch:0",
-		"packages/cli/src/perf/measure.ts > measure > throw:1",
 		"packages/config/src/sim.ts > macrotask > message:0",
 		"packages/config/src/sim.ts > macrotask > message:1",
 		"packages/config/src/sim.ts > Run > fetch > fetch_stub > abort:0",
@@ -7281,7 +7080,6 @@
 		"packages/machine/src/ports/timers.ts > keep > timer:0",
 		"packages/machine/src/ports/timers.ts > timeout > abort:0",
 		"packages/machine/src/stage.ts > Staged > constructor > refused:0",
-		"packages/ogygia/src/cli.ts > installed > catch:0",
 		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > fetch:0",
 		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > not-ok:0",
 		"packages/postrender/src/adapters/akamai.ts > AkamaiEdge > signed_post > throw:0",

@@ -77,7 +77,6 @@
 		{
 			"files": [
 				"packages/compiler/src/**",
-				"packages/cli/src/**",
 				"packages/tooling/src/**",
 				"packages/config/src/**",
 				"packages/testing/src/**",
@@ -92,7 +91,6 @@
 		{
 			"files": [
 				"packages/compiler/src/**",
-				"packages/cli/src/**",
 				"packages/tooling/src/**",
 				"packages/config/src/**",
 				"packages/testing/src/index.ts",

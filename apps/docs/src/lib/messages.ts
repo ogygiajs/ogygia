@@ -23,7 +23,8 @@ import * as machine from '@ogygia/machine';
 import * as postrender from '@ogygia/postrender/internal/messages';
 import * as rewrite from '@ogygia/rewrite/internal/messages';
 import * as testing from '@ogygia/testing/internal/messages';
-import * as cli from '@ogygia/cli/internal/messages';
+import * as command from 'ogygia/internal/messages';
+import * as perf from 'ogygia-internal-perf/messages';
 
 export type Kind = 'error' | 'warning';
 /** A run of a paragraph: plain text, or `code`. */
@@ -70,8 +71,10 @@ const TABLES: Array<[Kind, Table]> = [
 	['warning', rewrite.REWRITE_WARNINGS],
 	['error', testing.TESTING_ERRORS],
 	['warning', testing.TESTING_WARNINGS],
-	['error', cli.CLI_ERRORS],
-	['warning', cli.CLI_WARNINGS]
+	['error', command.OGYGIA_ERRORS],
+	['warning', command.OGYGIA_WARNINGS],
+	['error', perf.PERF_ERRORS],
+	['warning', perf.PERF_WARNINGS]
 ];
 
 function all(): Map<string, { kind: Kind; entry: MessageEntry<never> }> {
