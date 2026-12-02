@@ -91,7 +91,8 @@ test.describe('POSTRENDER handle order: misordered = dev error / production warn
 			app: dir,
 			env: { POSTRENDER_HOOKS: 'misordered' },
 			url: `${base}/api/state`,
-			timeout_ms: 120_000
+			timeout_ms: 120_000,
+			ready: (res) => res.status === 500
 		});
 		try {
 			const res = await fetch(`${base}/fr/fr/c/order`);
