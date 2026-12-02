@@ -43,8 +43,10 @@ process.stdout.write(mintKeys(process.argv[2]).env);
 ```
 
 ```sh
-node scripts/keys.ts shell   # SHELL_SIGNING_KEY stays here, SHELL_PUBLIC_KEY goes to the apps that call you
+node scripts/keys.ts shell >> .env   # SHELL_SIGNING_KEY stays here, SHELL_PUBLIC_KEY goes to the apps that call you
 ```
+
+The signing key is a secret: keep `.env` out of git (list it in `.gitignore`), and in production put the key in your host's secret store.
 
 ## A first shell
 

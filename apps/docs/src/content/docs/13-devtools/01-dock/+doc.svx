@@ -219,7 +219,7 @@ Three sinks come ready-made. `install_window_sink()` publishes `window.__ogygia_
 
 ## Reading profiler reports in code
 
-`@ogygia/devtools/report` reads a [profiler](/docs/devtools/profiler/overview) report outside the profiler, on Node. It is what `ogygia mcp` loads from your app to open a downloaded report, and you can use it for your own tooling, for example a CI step that checks an exported report:
+`@ogygia/devtools/report` reads a [profiler](/docs/devtools/profiler/overview) report outside the profiler, on Node. You can use it for your own tooling, for example a CI step that checks an exported report:
 
 ```ts
 import { readFile } from 'node:fs/promises';
