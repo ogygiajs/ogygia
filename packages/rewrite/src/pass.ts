@@ -747,11 +747,6 @@ async function rewrite_chunk(
 	return { html: out.join(''), head: head.join(''), body };
 }
 
-/** What ogygia writes into a chunk outside every template (sheets, the stand-in style, the
- *  first-load meta), each where the document applies it: before the element that needs it when
- *  that element is outside every template, else right after the template around it closes. What
- *  no point in the chunk can take waits in `res.outside` for the next chunk's first such point,
- *  ahead of that chunk's own. */
 class Outside {
 	readonly #res: Response;
 	readonly #spans: readonly Span[];
@@ -774,7 +769,6 @@ class Outside {
 		this.#put(at, waiting);
 	}
 
-	/** `text`, for the element at `index` of the chunk */
 	add(text: string, index: number): void {
 		if (text === '' || index === -1) return;
 		const span = this.#spans[index];
@@ -793,7 +787,6 @@ class Outside {
 		else this.#puts.push({ at, text });
 	}
 
-	/** `html` from `from` to `to`, with what goes in between */
 	write(html: string, from: number, to: number, out: string[]): void {
 		let pos = from;
 		const here = this.#puts.filter((p) => p.at >= from && p.at <= to);
