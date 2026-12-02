@@ -228,6 +228,7 @@
 		"@sveltejs/kit": "catalog:",
 		"@types/node": "catalog:",
 		"@typescript/native": "catalog:tsgo",
+		"svelte": "catalog:",
 		"tsdown": "catalog:",
 		"typescript": "catalog:"
 	},

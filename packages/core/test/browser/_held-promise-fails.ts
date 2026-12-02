@@ -54,7 +54,17 @@ class HeldPromiseFailure {
 	}
 }
 
-export function held_promise_failure_suite(held: Held): void {
+/** How a failure with no boundary reaches the page through `control`, or as an unhandled rejection. */
+async function page_hears(control: Held | undefined): Promise<Reached['kind'][]> {
+	if (!control) return ['unhandledrejection'];
+	const failure = new HeldPromiseFailure();
+	await failure.run(control, false, false);
+	await failure.end();
+	return failure.reached.map((r) => r.kind);
+}
+
+/** `control`: plain Svelte whose unbounded failure the held region's must reach the page like. */
+export function held_promise_failure_suite(held: Held, control?: Held): void {
 	test('a held region whose promise rejects: the nearest <svelte:boundary> shows the error', async () => {
 		const failure = new HeldPromiseFailure();
 		await failure.run(held, true, false);
@@ -63,12 +73,14 @@ export function held_promise_failure_suite(held: Held): void {
 		await failure.end();
 	});
 
-	test('a held region whose promise rejects with no boundary: the page gets its own error as an unhandled rejection, once', async () => {
+	test('a held region whose promise rejects with no boundary: the page gets its own error, once', async () => {
 		const failure = new HeldPromiseFailure();
 		await failure.run(held, false, false);
-		expect(failure.reached.map((r) => r.kind)).toEqual(['unhandledrejection']);
-		expect(failure.reached[0]!.reason).toBe(failure.error);
 		await failure.end();
+		const expected = await page_hears(control);
+		expect(expected).toHaveLength(1);
+		expect(failure.reached.map((r) => r.kind)).toEqual(expected);
+		expect(failure.reached[0]!.reason).toBe(failure.error);
 	});
 
 	test('a held region that left the page before its promise rejected: nothing reaches the page', async () => {
