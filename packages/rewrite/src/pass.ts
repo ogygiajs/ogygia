@@ -507,6 +507,7 @@ async function run_steps(
 		}
 		if (!targets.length) continue;
 		const out = await render_targets(step.render, targets, ctx, res);
+		const declared = new Map<Unit, RewriteSheet[]>();
 		for (let t = targets.length - 1; t >= 0; t--) {
 			const r = out[t];
 			if (!r || (r.html === targets[t].element.html && !r.sheets?.length)) continue;
@@ -529,8 +530,13 @@ async function run_steps(
 			if (RULES) after_cancel(ctx.signal, `<${element.name}>'s render was written`);
 			unit.cur = unit.cur.slice(0, start) + html + unit.cur.slice(end);
 			unit.changed = true;
-			if (r.sheets?.length) (unit.sheets ??= []).unshift(...r.sheets);
+			if (r.sheets?.length) {
+				const step_sheets = declared.get(unit);
+				if (step_sheets) step_sheets.unshift(...r.sheets);
+				else declared.set(unit, [...r.sheets]);
+			}
 		}
+		for (const [unit, sheets] of declared) (unit.sheets ??= []).push(...sheets);
 	}
 }
 
