@@ -305,6 +305,62 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > installed_now",
+			"reason": "the preprocessor's own memo of app_identity: one read on its first compile, then the kept answer; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > app_identity",
+			"reason": "build time, once per preprocessor or snippet env: install_identity at the bridge's Vite root (file system work, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/snippets.ts > snippet_macros > env_for",
+			"reason": "keeps one snippet env per markdown config: a compare, else one code_env; proven in packages/content/test/macros-in-pages.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > on_a_branch_or_tag",
+			"reason": "build time, once per pinned sha's first checkout: one git fetch and one for-each-ref (process and network work, no step count to measure); proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > on_a_branch_or_tag > safe:0~2c8fdb",
+			"reason": "the for-each-ref call of on_a_branch_or_tag above; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~e190cb",
+			"reason": "build time, per module that imports folder from @ogygia/content and globs: the import scan of stamp_folder_roots; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > walk:1~3f965a",
+			"reason": "build time, the call scan of stamp_folder_roots, one visit per AST node of such a module; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > stamp_folder_roots > sort:0~3f1f91",
+			"reason": "orders a module's stamp edits back to front, one compare per pair of folder() calls; constant work for one call"
+		},
+		{
+			"id": "packages/content/src/vite/folder-roots.ts > content_folder_roots",
+			"reason": "makes the Vite plugin once per content() call; constant work"
+		},
+		{
+			"id": "packages/content/src/vite/folder-roots.ts > content_folder_roots > transform",
+			"reason": "Vite's transform hook: one extension test, then stamp_folder_roots (proven in packages/content/test/folder-root.test.ts)"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_sha_unreachable > text",
+			"reason": "an error's wording, built once when a pinned sha is refused; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_sha_unreachable > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_folder_root_unknown > text",
+			"reason": "a dev warning's wording, said once per folder() with no glob root; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_folder_root_unknown > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
 			"id": "packages/content/src/vite/index.ts > calls_in_component",
 			"reason": "build time, only for a non-script module that names loader or regions: one macro scan over its script regions; proven in packages/content/test/macro-warnings.test.ts"
 		},
