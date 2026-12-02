@@ -305,6 +305,42 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
+			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity",
+			"reason": "build time, once per config value per preprocessor and memoized per function (hashes a function's source with node:crypto, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity > map:0~08777e",
+			"reason": "the parts of one object's identity, as cache_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity > map:0~da4df5",
+			"reason": "the parts of one array's identity, as cache_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > install_identity",
+			"reason": "build time, reads the lockfile and config files from disk (file system work, no step count to measure), once per preprocessor; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/cache-identity.ts > install_identity > find:0~668c8b",
+			"reason": "one existsSync per lockfile name per directory walked, as install_identity above; proven in packages/content/test/markdown-cache-identity.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/code.ts > rewrite_code > regions_of",
+			"reason": "the default region reader: one call into the compiler's og_js_regions, which its own benches measure; proven in packages/content/test/constructs-stress.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/snippets.ts > snippet_macros > handler > rewrite_code:4~65d81b",
+			"reason": "hands rewrite_code the regions the pipeline gives every macro (a copy of one array), build time, once per module that calls code() or md(); proven in packages/content/test/macros-in-pages.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_regions_in_component > text",
+			"reason": "a warning's wording, built once when the warning is said; proven in packages/content/test/macros-in-pages.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_WARNINGS > content_regions_in_component > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
 			"id": "packages/content/src/markdown/shiki.ts > normalize_shiki > named",
 			"reason": "names an unnamed theme object for Shiki: a spread of a theme object, constant work; proven in packages/content/test/shiki-highlighters.test.ts"
 		},
