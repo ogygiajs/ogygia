@@ -6284,6 +6284,12 @@
 			"name": "a sub-request a handler starts and never awaits fails without an unhandled rejection, as with Kit’s own fetch"
 		},
 		{
+			"site": "packages/router/src/visitor.ts > anonymousVisitor > throw:0",
+			"reason": "a cookie error that is not an after-answer refusal (a name or size Kit rejects) is the app's to see, so it is rethrown as the store threw it; proved on the code before the rethrow, which swallowed it: the test was red",
+			"test": "packages/router/test/router-visitor.test.ts",
+			"name": "lets a cookie error other than \"the answer left\" through, as the store threw it"
+		},
+		{
 			"site": "packages/router/src/visitor.ts > anonymousVisitor > catch:0",
 			"reason": "a new visitor id that can no longer be stored (the answer left) still serves the render, and dev says visitor_not_saved; proved by hand: the catch made to rethrow turns both tests (hook and catch-all) red, twice",
 			"test": "packages/router/test/router-hook-order.test.ts",
