@@ -91,10 +91,12 @@ describe('the markdown cache follows the fence pipeline', () => {
 		type Parser = (f: { source: string }) => { source: string };
 		const page = async (parser: Parser) =>
 			(
-				(await ogygiaPreprocess({ code: { meta: [parser] } } as MarkdownOptions).markup!({
-					content: fence,
-					filename: '/app/src/content/m.md'
-				})) as { code: string }
+				(await ogygiaPreprocess({ code: { meta: [parser] } } as unknown as MarkdownOptions).markup!(
+					{
+						content: fence,
+						filename: '/app/src/content/m.md'
+					}
+				)) as { code: string }
 			).code;
 		expect(await page((f) => ({ ...f, source: f.source.replace('a', 'first_name') }))).toContain(
 			'first_name'

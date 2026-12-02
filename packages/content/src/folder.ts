@@ -41,11 +41,6 @@ function common_prefix(keys: string[]): string {
 	return prefix;
 }
 
-/**
- * The folder a hand-written glob starts at, when no loader said: the directory its files share. When
- * every page sits right in that directory as a folder page (each would have no id), the glob's
- * folder is the one above: its pages are that directory's children, not its root.
- */
 function root_of(keys: string[], page_rx: RegExp): string {
 	const prefix = common_prefix(keys);
 	const pages = keys.filter((k) => page_rx.test(norm(k)));

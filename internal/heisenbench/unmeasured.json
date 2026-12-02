@@ -305,6 +305,38 @@
 			"reason": "build time, reads one package's shipped folder from disk (no step count to measure: file system work), three calls per process; proven in packages/content/test/markdown-cache-reader.test.ts (#2075)"
 		},
 		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component",
+			"reason": "build time, only for a non-script module that names loader or regions: one macro scan over its script regions; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component > some:0~06fde8",
+			"reason": "the markup-extension check of calls_in_component above, one endsWith per extension; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component > some:0~81c2dd",
+			"reason": "the per-region step of calls_in_component above; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/vite/index.ts > calls_in_component > some:0~81c2dd > some:0~cc31b7",
+			"reason": "the per-call name check of calls_in_component above; proven in packages/content/test/macro-warnings.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/git.ts > parse_git_spec > some:0~4236bd",
+			"reason": "build time, once per git() spec: one compare per path segment; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/macros/loaders.ts > static_base > findIndex:0~ca2c0a",
+			"reason": "build time, once per folder()/git() call: one regex test per glob segment; proven in packages/content/test/folder-root.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_short_sha > text",
+			"reason": "an error's wording, built once when a short sha fails to fetch; proven in packages/content/test/git-checkout.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_git_short_sha > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
 			"id": "packages/content/src/markdown/cache-identity.ts > cache_identity",
 			"reason": "build time, once per config value per preprocessor and memoized per function (hashes a function's source with node:crypto, no step count to measure); proven in packages/content/test/markdown-cache-identity.test.ts"
 		},

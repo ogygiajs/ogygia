@@ -255,6 +255,30 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/macros/git.ts > parse_git_spec > throw:1",
+			"reason": "a git() path that starts with '-' or climbs out with '..' is refused as an invalid spec, before git sees it",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a path that starts with a dash, or climbs out of the checkout, is not a spec"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > materialize > catch:0",
+			"reason": "a failed git() fetch is caught only to name a short sha; every other failure is thrown on as git's own error",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a ref the repository does not have fails the build with git’s own error"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > materialize > throw:1",
+			"reason": "a git() fetch of a short sha fails: the build says content_git_short_sha, asking for the full 40-character sha, instead of git's own error",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a short sha is told to be the full 40-character sha"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > materialize > throw:2",
+			"reason": "a git() fetch that fails for any reason but a short sha: git's own error goes on as the build's error (a short sha gets content_git_short_sha first)",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a ref the repository does not have fails the build with git’s own error"
+		},
+		{
 			"site": "packages/content/src/site/server.ts > bake_in_site > import:0",
 			"reason": "core, loaded only when a page remote bakes a component body in its site; a load that fails rejects the remote with that error, so the page fails out loud and no unscoped body is sent",
 			"test": "packages/content/test/site-remotes-reads.test.ts",

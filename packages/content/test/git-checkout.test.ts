@@ -123,6 +123,12 @@ describe('git loaders on one repo', () => {
 		);
 	});
 
+	it('a ref the repository does not have fails the build with git’s own error', () => {
+		expect(() => materialize(parse_git_spec('a/b@no-such-branch:api'), { root, base_url })).toThrow(
+			/Command failed: git fetch/
+		);
+	});
+
 	it('a checkout of +doc.svx pages (00-a, 01-b) yields the entries a and b, as folder() reads them', async () => {
 		materialize(parse_git_spec('a/b:site'), { root, base_url });
 		const { code } = rewrite_loaders(`import.meta.og.loader.git('a/b:site')`);
