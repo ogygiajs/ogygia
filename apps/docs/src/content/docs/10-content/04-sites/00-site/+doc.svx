@@ -13,19 +13,12 @@ You give `site()` your collections and an arrangement, and it creates small, bro
 
 ## From zero
 
-You can scaffold the whole thing (the site module, a content folder, routes and a `DocsShell` layout) with one command:
+A coding agent can scaffold the whole thing (the site module, a content folder, routes and a `DocsShell` layout) for you. The `ogygia` package ships an agent skill with a "Scaffold a docs site" section that lists every file. Give your agent the skill once, then ask it to scaffold a docs site:
 
-::: code-group
-
-```bash [npm]
-npx ogygia site init
+```bash
+mkdir -p .claude/skills/ogygia
+cp node_modules/ogygia/skill/SKILL.md .claude/skills/ogygia/
 ```
-
-```bash [pnpm]
-pnpm dlx ogygia site init
-```
-
-:::
 
 The scaffold is ordinary app code that you own: a `folder()` collection, a `site()` next to it, a catch-all route and a layout that mounts the shell. The rest of this page explains what those few files do.
 

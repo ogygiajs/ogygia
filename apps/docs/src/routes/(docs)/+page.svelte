@@ -440,7 +440,8 @@
 	</div>
 
 	<p class="content-lead">
-		Start with everything: <code>npx ogygia site init</code>. Keep only what you use.
+		Start with everything: ask your agent to scaffold a docs site from the ogygia skill. Keep only
+		what you use.
 	</p>
 </section>
 
