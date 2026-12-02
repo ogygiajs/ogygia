@@ -6047,6 +6047,12 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
+			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
+			"by": "packages/content/test/search-sections.test.ts",
+			"name": "two collected headings with one text pair with two headings in the source, never one twice"
+		},
+		{
 			"site": "packages/core/src/runtime/import-again.ts > import_file > stale:0",
 			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. The island files' flights has no world, and its type, FileLoads, is a get by URL alone: no drop, no dispose, no fresh, no signal compiles. So no island file's load is ever STALE.",
 			"by": "packages/core/src/runtime/import-again.ts",

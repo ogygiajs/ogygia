@@ -2109,38 +2109,6 @@
 			"reason": "worker only: hands out the index flight (its answer is the built engine, not cloneable), constant work; run by packages/content/test/search-client.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > collecting_heading_lines:1~e79e57",
-			"reason": "build time, once per content file: hands the mdsvex call to the heading-line scope (its answer is a preprocessor result, not cloneable); run by packages/content/test/search-sections.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > map:0~d78491",
-			"reason": "build time, once per content file with both tab groups and containers: one array lookup per output line (a closure over the tab rewrite's map); run by packages/content/test/search-sections.test.ts"
-		},
-		{
-			"id": "packages/content/src/formats.ts > markdown_format > every:0~198c49",
-			"reason": "once per compiled page read: checks each heading line is a whole number or null, constant work per heading; run by packages/content/test/content.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/heading-lines.ts > collecting_heading_lines",
-			"reason": "build time, once per content file: runs one compile in an AsyncLocalStorage scope, constant work; run by packages/content/test/search-sections.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/heading-lines.ts > CompileHeadings > source_lines",
-			"reason": "build time, once per content file: one array lookup per collected heading; run by packages/content/test/search-sections.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/heading-lines.ts > CompileHeadings > source_lines > map:0~ddfbb8",
-			"reason": "build time: one array lookup per collected heading; run by packages/content/test/search-sections.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/heading-lines.ts > remarkHeadingLines",
-			"reason": "build time, once per markdown config: returns the remark transformer, constant work; run by packages/content/test/search-sections.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/heading-lines.ts > remarkHeadingLines > <anonymous>~e85028",
-			"reason": "build time, once per content file: hands the collector's array to the running compile (its input is a unified tree and vfile, not replayable), constant work; run by packages/content/test/search-sections.test.ts"
-		},
-		{
 			"id": "packages/content/src/site/search-client.ts > SearchClient > #connect > onerror",
 			"reason": "browser only: a worker's crash event, one Error made and the client failed, constant work; run by packages/content/test/search-client.test.ts"
 		},
@@ -2362,6 +2330,14 @@
 		},
 		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_query_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > text",
 			"reason": "a message table entry: wording only"
 		},
 		{

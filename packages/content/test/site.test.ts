@@ -24,7 +24,6 @@ import {
 	strip_prose
 } from '../src/site/search.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { heading_lines } from '../src/heading-lines.ts';
 
 type Meta = { headings: Heading[] };
 
@@ -97,12 +96,6 @@ function docsFixture() {
 }
 
 /** A source-bearing fixture (entries carry raw markdown) for the search projection + engine. */
-/** Headings with the source line each starts on, as a compiled markdown page carries them. */
-function lined(headings: Heading[], lines: number[]): Heading[] {
-	heading_lines.set(headings, lines);
-	return headings;
-}
-
 function searchable() {
 	return content({
 		loader: fromArray([
@@ -110,7 +103,7 @@ function searchable() {
 				id: 'start/install',
 				filePath: 'content/docs/00-start/00-install/+doc.svx',
 				data: { title: 'Install' },
-				meta: { headings: lined([{ depth: 2, id: 'setup', text: 'Setup' }], [4]) },
+				meta: { headings: [{ depth: 2, id: 'setup', text: 'Setup' }] },
 				source: async () =>
 					dedent`
 						# Install
@@ -796,25 +789,9 @@ describe('search — projection', () => {
 			{ depth: 2 as const, id: 'setup', text: 'Setup' },
 			{ depth: 2 as const, id: 'usage', text: 'Usage' }
 		];
-		heading_lines.set(headings, [4, 8]);
 		const chunks = split_sections(source, headings);
 		expect(chunks.map((c) => c.heading?.id ?? null)).toEqual([null, 'setup', 'usage']);
 		expect(chunks[1].text).toContain('Run the installer');
-	});
-
-	it('a page whose headings carry no source lines is one section', () => {
-		const headings = [{ depth: 2 as const, id: 'setup', text: 'Setup' }];
-		const chunks = split_sections(
-			dedent`
-				Lead.
-
-				## Setup
-
-				Run it.
-			`,
-			headings
-		);
-		expect(chunks).toEqual([{ heading: null, text: 'Lead. Setup Run it.' }]);
 	});
 
 	it('build_docs makes one document per section, with slug + anchor', async () => {

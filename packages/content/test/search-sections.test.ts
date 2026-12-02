@@ -1,19 +1,17 @@
 // The search index splits a page into sections where the markdown parser found its headings, never
-// where a line merely looks like one (#2281). A page is compiled through the real markdown pipeline;
-// its source is split by the heading lines the compile carries, and every section keeps its own
-// anchor and text.
+// where a line merely looks like one (#2281). A page is compiled through the real markdown pipeline
+// for its collected headings, then its source is split as the search index splits it, and every
+// section keeps its own anchor and text.
 import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { split_sections } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
-import { heading_lines } from '../src/heading-lines.ts';
 import { warm_shiki } from './_shiki-warm.ts';
 
 warm_shiki();
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
-const LINES_RE = /export const __ogygia_heading_lines = (\[[^\]]*\]);/;
 
 /** The page compiled as `/x/page.svx`, then split as the search index splits it: [anchor, text]. */
 async function sections(source: string, options?: MarkdownOptions) {
@@ -23,8 +21,6 @@ async function sections(source: string, options?: MarkdownOptions) {
 	});
 	const code = (out as { code: string }).code;
 	const { headings } = JSON.parse(METADATA_RE.exec(code)![1]) as { headings: Heading[] };
-	const lines = LINES_RE.exec(code);
-	if (lines) heading_lines.set(headings, JSON.parse(lines[1]));
 	return split_sections(source, headings).map((c) => [c.heading?.id ?? null, c.text]);
 }
 
@@ -85,6 +81,18 @@ describe('search sections in `:::` blocks (#2281)', () => {
 	});
 });
 
+const PAGE = dedent`
+	Lead.
+
+	## Setup
+
+	Run it.
+
+	## Usage
+
+	Use it.
+`;
+
 describe('split_sections on any source (#2281)', () => {
 	const headings = (): Heading[] => [
 		{ depth: 2, id: 'setup', text: 'Setup' },
@@ -117,7 +125,7 @@ describe('split_sections on any source (#2281)', () => {
 			{ depth: 2, id: 'gone', text: 'Gone' },
 			{ depth: 2, id: 'usage', text: 'Usage' }
 		];
-		expect(split('Lead.\n\n## Setup\n\nRun it.\n\n## Usage\n\nUse it.\n', hs)).toEqual([
+		expect(split(PAGE, hs)).toEqual([
 			[null, 'Lead.'],
 			['setup', 'Run it.'],
 			['gone', ''],
@@ -125,9 +133,34 @@ describe('split_sections on any source (#2281)', () => {
 		]);
 	});
 
+	it('two collected headings with one text pair with two headings in the source, never one twice', () => {
+		const hs: Heading[] = [
+			{ depth: 2, id: 'setup', text: 'Setup' },
+			{ depth: 2, id: 'setup-1', text: 'Setup' },
+			{ depth: 2, id: 'usage', text: 'Usage' }
+		];
+		expect(split(PAGE, hs)).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.'],
+			['setup-1', ''],
+			['usage', 'Use it.']
+		]);
+	});
+
 	it('an explicit `{#id}` pairs a heading whose text the id does not spell', () => {
 		const hs: Heading[] = [{ depth: 2, id: 'start', text: 'Getting started' }];
-		expect(split('Lead.\n\n## Getting started {#start}\n\nGo.\n', hs)).toEqual([
+		expect(
+			split(
+				dedent`
+					Lead.
+
+					## Getting started {#start}
+
+					Go.
+				`,
+				hs
+			)
+		).toEqual([
 			[null, 'Lead.'],
 			['start', 'Go.']
 		]);

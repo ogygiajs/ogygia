@@ -21,12 +21,7 @@ export type SearchClientOptions = {
 	limit?: number;
 };
 
-const SEARCH_RECONNECT: Policy = policy({
-	attempts: Number.MAX_SAFE_INTEGER,
-	backoff: [0, 1000, 5000, 30_000],
-	jitter: 0.2,
-	deadline: Infinity
-});
+const SEARCH_RECONNECT: Policy = policy({ backoff: [0, 1000, 5000, 30_000], jitter: 0.2 });
 
 type Link = { worker: Worker; life: Scope };
 

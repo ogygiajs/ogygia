@@ -79,11 +79,9 @@ export function has_tabs(src: string): boolean {
 
 /**
  * Rewrite `::: code-group` / `::: tabs` blocks to `<TabGroup>`/`<Tab>`. `used` flags whether any fired
- * (so the caller injects the component import only when needed). Never throws. `origin`, when
- * given, is filled with the source line (0-based) each output line comes from: a block's lines with
- * the line that opens it.
+ * (so the caller injects the component import only when needed). Never throws.
  */
-export function transform_tabs(src: string, origin?: number[]): TabsResult {
+export function transform_tabs(src: string): TabsResult {
 	if (!has_tabs(src)) return { code: src, used: false };
 
 	// Normalize line endings up front: split on CRLF / lone CR / LF so every downstream regex sees a
@@ -94,11 +92,8 @@ export function transform_tabs(src: string, origin?: number[]): TabsResult {
 	let top_fence: Fence | null = null; // a fence at the TOP level — pass its lines through untouched
 	let auto = 0; // per-block group counter for `::: tabs`
 	let used = false;
-	let from = 0;
 
 	for (let i = 0; i < lines.length; i++) {
-		if (origin) while (origin.length < out.length) origin.push(from);
-		from = i;
 		const line = lines[i];
 
 		// Inside a top-level code fence: pass through, watching only for its close. A `::: code-group`
@@ -135,7 +130,6 @@ export function transform_tabs(src: string, origin?: number[]): TabsResult {
 		}
 		i = end; // resume after the close line (or at EOF)
 	}
-	if (origin) while (origin.length < out.length) origin.push(from);
 
 	return { code: out.join('\n'), used };
 }

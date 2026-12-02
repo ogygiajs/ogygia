@@ -43,10 +43,9 @@ export function has_containers(src: string): boolean {
  * one paragraph, works too: the wrapper the theme styles (`.og-admonition`) gets a blank line on each
  * side of the body, so Markdown still renders inside. The title is written into the `.svx` source as
  * Svelte markup, braces escaped (#469). A `:::` inside fenced code is left as it is. Containers nest,
- * and one the author never closed is closed at the end. Only `:::` lines change. `origin`, when
- * given, is filled with the source line (0-based) each output line comes from.
+ * and one the author never closed is closed at the end. Only `:::` lines change.
  */
-export function transform_containers(src: string, origin?: number[]): string {
+export function transform_containers(src: string): string {
 	if (!has_containers(src)) return src;
 
 	const lines = src.split('\n');
@@ -54,9 +53,7 @@ export function transform_containers(src: string, origin?: number[]): string {
 	const open_kinds: string[] = [];
 	let fence: string | null = null;
 
-	for (let i = 0; i < lines.length; i++) {
-		if (origin) while (origin.length < out.length) origin.push(i - 1);
-		const line = lines[i];
+	for (const line of lines) {
 		const fm = FENCE.exec(line);
 		if (fm) {
 			const ch = fm[2][0];
@@ -105,12 +102,10 @@ export function transform_containers(src: string, origin?: number[]): string {
 		out.push(line);
 	}
 
-	if (origin) while (origin.length < out.length) origin.push(lines.length - 1);
 	while (open_kinds.length) {
 		const kind = open_kinds.pop()!;
 		out.push('', kind === 'details' ? '</details>' : '</div>', '');
 	}
-	if (origin) while (origin.length < out.length) origin.push(lines.length - 1);
 
 	return out.join('\n');
 }
