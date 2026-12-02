@@ -1,4 +1,0 @@
-How this page behaves at runtime:
-
-• ./Counter.svelte: an island. Its own hydration root; JS wakes on visible. Props cross by value (devalue) — functions never cross, captured host state is a snapshot.
-• ./Box.svelte: a lake — heavy static subtree frozen to server HTML inside an island; ships no JS of its own.

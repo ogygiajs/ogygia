@@ -1,0 +1,27 @@
+{
+	"name": "ogygia-internal-perf",
+	"version": "0.0.0",
+	"private": true,
+	"description": "SSR perf budgets and commit bisect over the profiler, parked here when the ogygia command was removed in 0.18 until they become a profiler API. Never published.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		"./messages": "./src/messages.ts",
+		"./package.json": "./package.json"
+	},
+	"scripts": {
+		"perf": "node src/main.ts perf",
+		"bisect": "node src/main.ts bisect",
+		"check": "tsc -p . && vitest run",
+		"test": "vitest run"
+	},
+	"dependencies": {
+		"@ogygia/core": "workspace:*",
+		"@ogygia/machine": "workspace:*"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

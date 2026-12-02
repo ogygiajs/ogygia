@@ -6,11 +6,10 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-130 entries.
+129 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
-| `packages/cli/src/cli.ts` | `site_init` | `searchParams('q')` | 1 |
 | `packages/core/src/contract/switch.ts` | `switch_in_url` | `searchParams(DEVTOOLS_PARAM)` | 1 |
 | `packages/core/src/contract/switch.ts` | `testing_lean` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
@@ -143,14 +142,10 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-129 entries.
+125 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
-| `packages/cli/src/cli.ts` | `ai_install` | `JSON.parse` | 1 |
-| `packages/cli/src/cli.ts` | `preflight` | `JSON.parse` | 1 |
-| `packages/cli/src/mcp.ts` | `runMcp` | `JSON.parse` | 1 |
-| `packages/cli/src/perf/cli.ts` | `read_json` | `JSON.parse` | 1 |
 | `packages/compiler/src/build-cache.ts` | `get` | `JSON.parse` | 1 |
 | `packages/compiler/src/fouc-css.ts` | `foucRelFromId` | `decodeURIComponent` | 1 |
 | `packages/compiler/src/kit-patches.ts` | `package_name` | `JSON.parse` | 1 |
@@ -313,12 +308,10 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
 
-26 entries.
+24 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
-| `packages/cli/src/perf/cli.ts` | `runBisect` | `env OGYGIA_PROFILER_SECRET` | 1 |
-| `packages/cli/src/perf/cli.ts` | `runPerf` | `env OGYGIA_PROFILER_SECRET` | 1 |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
 | `packages/core/src/plugin/testing.ts` | `TEST_KEY_FP` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `TEST_SIGNER` | `createHmac` | 1 |
@@ -346,11 +339,10 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Routes: paths ogygia answers on its own
 
-13 entries.
+12 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
-| `packages/cli/src/cli.ts` | `fragments_stub` | `/og/fragment/__catalog` | 1 |
 | `packages/core/src/server/endpoint.ts` | `DEFAULT_ISLANDS_ENDPOINT` | `/__ogygia__` | 1 |
 | `packages/core/src/server/speculation.ts` | `mpaSpeculationRules` | `/__ogygia__` | 1 |
 | `packages/devtools/src/build/dev-meta.ts` | `META_PATH` | `/__ogygia_devtools_meta` | 1 |

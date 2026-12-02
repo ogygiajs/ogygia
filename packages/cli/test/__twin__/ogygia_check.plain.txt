@@ -1,1 +1,0 @@
-✅ passes ogygia rules — the transform accepts this component.

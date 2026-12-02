@@ -70,7 +70,7 @@ export const FEDERATION_WARNINGS = {
 			\`federate()\` exposes pages or widgets to other apps, but none of its peers has a public
 			\`key\`, so no inbound call can be checked: anyone could call the endpoint.
 
-			Add each calling app as a peer with its public \`key\` (\`ogygia keys\` mints a pair). If
+			Add each calling app as a peer with its public \`key\` (\`mintKeys()\` from \`@ogygia/federation/tools\` mints a pair). If
 			the endpoint is meant to be open, because something in front of it (mTLS, a service
 			mesh) already checks the caller, pass \`open: true\`.
 		`

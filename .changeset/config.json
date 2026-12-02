@@ -16,7 +16,6 @@
 			"@ogygia/content",
 			"@ogygia/devtools",
 			"@ogygia/testing",
-			"@ogygia/cli",
 			"@ogygia/router",
 			"@ogygia/machine",
 			"@ogygia/barrels",

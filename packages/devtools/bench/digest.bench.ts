@@ -1,10 +1,10 @@
 // A profile's digest, as an agent or a script reads it: the plan, the slow patterns with their
 // lines, the drill-down, the ledger and what changed since the last profile, over the six report
-// shapes the MCP's twin test pins (one with everything, parent chains, a forecast, a since that is
-// the same and one that reorders, and an older report with none of it), plus loads whose fills no
-// page reads, each found at its first source line.
+// shapes in reports.json (one with everything, parent chains, a forecast, a since that is the same
+// and one that reorders, and an older report with none of it), plus loads whose fills no page
+// reads, each found at its first source line.
 import { bench } from '@bench/heisenbench/bench';
-import reports from '../../cli/test/__twin__/reports.json' with { type: 'json' };
+import reports from './reports.json' with { type: 'json' };
 import { profileDigest, type ProfileReport } from '../src/report.ts';
 
 const UNREAD = {

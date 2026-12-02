@@ -82,8 +82,7 @@ list each plugin beside `ogygia()`, as in `plugins: [ogygia(), flags(), svelteki
   values, pages stored on their first request, server-side experiments and pages shared between apps.
 - **[Devtools](/docs/devtools/overview)** shows each region on the page and profiles server
   renders, and **[Testing](/docs/testing/overview)** turns the same data into test checks.
-- **[CLI](/docs/cli/overview)** is the `ogygia` command, and **[Core](/docs/core/overview)** is
-  the shared base that plugin authors build on.
+- **[Core](/docs/core/overview)** is the shared base that plugin authors build on.
 
 ## Start here
 
