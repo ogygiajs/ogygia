@@ -766,7 +766,7 @@
 		"id": "rewrite-sheets-lost-in-template",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "Outside > put",
-		"code": "if (at === -1) this.#res.outside += text;",
+		"code": "if (at === -1) {",
 		"operator": "statement",
 		"from": "if (at === -1)",
 		"to": "if (false)"

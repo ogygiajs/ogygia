@@ -221,6 +221,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/pass.ts > Outside > #put",
+			"reason": "at most three calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > render_targets > map:0~cc83b3",
 			"reason": "one lookup per repeat whose render took an id (none when ids are not used); its targets hold live units (not replayable); test/context-id.test.ts proves each repeat renders apart"
 		},

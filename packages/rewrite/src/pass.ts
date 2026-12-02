@@ -783,17 +783,22 @@ class Outside {
 	}
 
 	#put(at: number, text: string): void {
-		if (at === -1) this.#res.outside += text;
-		else this.#puts.push({ at, text });
+		if (at === -1) {
+			this.#res.outside += text;
+			return;
+		}
+		let i = this.#puts.length;
+		while (i > 0 && this.#puts[i - 1].at > at) i--;
+		this.#puts.splice(i, 0, { at, text });
 	}
 
 	write(html: string, from: number, to: number, out: string[]): void {
 		let pos = from;
-		const here = this.#puts.filter((p) => p.at >= from && p.at <= to);
-		for (const p of here.sort((a, b) => a.at - b.at)) {
-			out.push(html.slice(pos, p.at), p.text);
-			pos = p.at;
-		}
+		for (const p of this.#puts)
+			if (p.at >= from && p.at <= to) {
+				out.push(html.slice(pos, p.at), p.text);
+				pos = p.at;
+			}
 		out.push(html.slice(pos, to));
 	}
 }
