@@ -1,6 +1,6 @@
 // A site's remotes and search read as the site does: under the site's base, and (per request, in
 // query mode) in the read context the site derives from the request (#2282).
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as v from 'valibot';
 import { content } from '../src/index.ts';
 import type { Heading, Source, SourceEntry } from '../src/index.ts';
@@ -97,6 +97,41 @@ describe('a body crossing the page remote renders inside the site', () => {
 		const html = String((await remotes(s).page('install'))?.entry.body?.html);
 		expect(html).toContain('href="/docs/usage#more"');
 		expect(html).toContain('<strong data-shout');
+	});
+});
+
+async function page_without(lost: string): Promise<void> {
+	vi.resetModules();
+	vi.doMock(lost, () => {
+		throw new Error('chunk lost');
+	});
+	try {
+		const { remotes: fresh } = await import('../src/site/server.ts');
+		const s = site({
+			outline: content({
+				loader: fromArray([
+					{
+						...page('install', 0, { title: 'Install' }),
+						body: region(OverrideBody, {})
+					} as unknown as SourceEntry<Meta>
+				]),
+				schema: v.object({ title: v.string() })
+			})
+		});
+		await expect(fresh(s).page('install')).rejects.toThrow(/chunk lost|mocking/);
+	} finally {
+		vi.doUnmock(lost);
+		vi.resetModules();
+	}
+}
+
+describe('a body the page remote cannot scope', () => {
+	it('a @ogygia/core that does not load rejects the page, and never sends an unscoped body', async () => {
+		await page_without('@ogygia/core');
+	});
+
+	it('a body scope that does not load rejects the page, and never sends an unscoped body', async () => {
+		await page_without('../src/site/components/BodyScope.svelte');
 	});
 });
 

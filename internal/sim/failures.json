@@ -255,6 +255,18 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/site/server.ts > bake_in_site > import:0",
+			"reason": "core, loaded only when a page remote bakes a component body in its site; a load that fails rejects the remote with that error, so the page fails out loud and no unscoped body is sent",
+			"test": "packages/content/test/site-remotes-reads.test.ts",
+			"name": "a @ogygia/core that does not load rejects the page, and never sends an unscoped body"
+		},
+		{
+			"site": "packages/content/src/site/server.ts > bake_in_site > import:1",
+			"reason": "the body scope component, loaded on the same use; as above, a failed load rejects the remote",
+			"test": "packages/content/test/site-remotes-reads.test.ts",
+			"name": "a body scope that does not load rejects the page, and never sends an unscoped body"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > wake_again > timer:0",
 			"reason": "island code that failed with no response while online waits its backoff on this timer, then wakes again (#2271); the sim's network model breaks a download only while offline, so no seed reaches it yet. The test's island wakes only after this timer fires",
 			"test": "packages/core/test/browser/island-code-online-retry.test.ts",
