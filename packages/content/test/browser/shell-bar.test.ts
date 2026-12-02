@@ -197,3 +197,32 @@ describe('a link picked in the mobile sheet', () => {
 		expect(await stays_open(0, {}, true)).toBe(true);
 	});
 });
+
+describe('the mobile sheet carries the header chrome', () => {
+	it('its nav view shows the top links and every switcher axis', async () => {
+		const target = document.createElement('div');
+		document.body.append(target);
+		const switcher = [
+			{
+				axis: 'channel',
+				label: 'Channel',
+				current: 'beta',
+				options: [
+					{ value: 'stable', href: '/a', current: false, missing: false },
+					{ value: 'beta', href: '/beta/a', current: true, missing: false }
+				]
+			}
+		];
+		const app = mount(ShellBar, {
+			target,
+			props: { nav, links: [{ text: 'Blog', href: '/blog' }], switcher }
+		});
+		flushSync();
+		(await until(() => target.querySelector<HTMLButtonElement>('.og-cbar-menu'))).click();
+		const sheet = await until(() => document.querySelector<HTMLElement>('.og-sheet'));
+		const blog = sheet.querySelector('a[href="/blog"]')?.textContent;
+		const channel = sheet.querySelector('.og-sw-trigger')?.textContent?.trim();
+		await unmount(app);
+		expect([blog, channel]).toEqual(['Blog', 'beta']);
+	});
+});
