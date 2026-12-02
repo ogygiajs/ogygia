@@ -10,7 +10,7 @@
 	},
 	"dependencies": {
 		"@corp/contracts": "workspace:*",
-		"@ogygia/data-shake": "workspace:*",
+		"@ogygia/datashake": "workspace:*",
 		"@ogygia/federation": "workspace:*",
 		"@ogygia/flags": "workspace:*",
 		"@ogygia/postrender": "workspace:*",

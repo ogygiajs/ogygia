@@ -9,7 +9,7 @@
 	},
 	"dependencies": {
 		"@ogygia/compiler": "workspace:*",
-		"@ogygia/data-shake": "workspace:*"
+		"@ogygia/datashake": "workspace:*"
 	},
 	"devDependencies": {
 		"@types/node": "catalog:",

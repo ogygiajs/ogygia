@@ -152,10 +152,10 @@ function boot_server(runtime: 'node' | 'bun'): (bind: Bind) => Promise<Booted> {
 			cmd: runtime,
 			args: ['build/index.js'],
 			cwd: APP,
+			app: null,
 			env: { PORT: String(port), HOST: '127.0.0.1', ORIGIN: base },
 			url: base,
-			timeout_ms: 30_000,
-			ready: (res) => res.status < 500
+			timeout_ms: 30_000
 		});
 		return { url: base, stop: () => srv.kill() };
 	};
@@ -194,10 +194,10 @@ async function boot_cloudflare({ port, base }: Bind): Promise<Booted> {
 		cmd: bin,
 		args,
 		cwd: APP,
+		app: null,
 		env: { CI: '1', WRANGLER_SEND_METRICS: 'false' },
 		url: base,
-		timeout_ms: 60_000,
-		ready: (res) => res.status < 500
+		timeout_ms: 60_000
 	});
 	return { url: base, stop: () => srv.kill() };
 }
