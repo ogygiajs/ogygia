@@ -108,6 +108,14 @@ it('scanRegions: more files than maxFiles stops the walk and says so', async () 
 	expect(scan.truncated).toBe(true);
 });
 
+it('scanRegions: a maxFiles that is not a number scans as the default does', async () => {
+	const scan = await scanRegions(app({ 'A.svelte': '<p/>', 'B.svelte': '<p/>' }), {
+		maxFiles: Number.NaN
+	});
+	expect(scan.files).toBe(2);
+	expect(scan.truncated).toBe(false);
+});
+
 it('scanRegions: build output, node_modules and dot folders are not scanned', async () => {
 	const scan = await scanRegions(
 		app({
