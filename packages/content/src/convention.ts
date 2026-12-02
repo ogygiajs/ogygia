@@ -58,6 +58,7 @@ export function read_meta(data: Record<string, unknown>): MetaDecoration {
 /**
  * The pluggable filename convention. `folder()` uses the blessed {@link numbered} instance unless you
  * hand it your own — pass a partial to keep the blessed behavior for the pieces you don't override.
+ * `label` names each directory's group when its `+meta.json` gives none.
  */
 export interface Convention {
 	/** One raw source segment → its structural meaning. Blessed: `02-data-state` → slug + order 2. */

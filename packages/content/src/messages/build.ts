@@ -50,11 +50,11 @@ export const CONTENT_BUILD_ERRORS = {
 	},
 	content_highlight_unconfigured: {
 		text: (): string =>
-			'highlight() needs markdown() in svelte.config, or pass options as the third argument',
+			'highlight() needs content({ markdown }) in vite.config, or pass options as the third argument',
 		details: (): string => prose`
 			\`highlight()\` uses the code-highlighting settings the markdown config set up. None is
-			set up in this process: configure markdown in svelte.config, or pass the highlighting
-			options to \`highlight()\` as its third argument.
+			set up in this process: pass \`markdown\` to \`content({ markdown })\` in vite.config, or
+			pass the highlighting options to \`highlight()\` as its third argument.
 		`
 	},
 	content_mdsvex_missing: {

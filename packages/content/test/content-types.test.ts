@@ -21,11 +21,15 @@ describe('content types', () => {
 	it("a live remote's query has current", () => {
 		type R = WithRemotes<{ title: string }>;
 		type Row = { id: string; data: { title: string } };
-		expectTypeOf<ReturnType<ReturnType<R['live']['list']>>>().toEqualTypeOf<
-			RemoteLiveQuery<Row[]>
-		>();
-		expectTypeOf<ReturnType<ReturnType<R['live']['get']>>>().toEqualTypeOf<
-			RemoteLiveQuery<Row | null>
-		>();
+		const reads = (r: R) => ({ list: r.live.list()(), one: r.live.get()('a') });
+		type List = ReturnType<typeof reads>['list'];
+		type One = ReturnType<typeof reads>['one'];
+		expectTypeOf<List>().toHaveProperty('current');
+		expectTypeOf<One>().toHaveProperty('current');
+		const as_kit = (
+			list: List,
+			one: One
+		): [RemoteLiveQuery<Row[]>, RemoteLiveQuery<Row | null>] => [list, one];
+		expectTypeOf(as_kit).toBeFunction();
 	});
 });

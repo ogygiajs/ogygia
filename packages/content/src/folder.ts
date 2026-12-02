@@ -2,12 +2,11 @@ import {
 	numbered,
 	read_meta,
 	strip_order_prefix,
-	title_case,
 	type Convention,
 	type MetaDecoration
 } from './convention.ts';
 import { flights, STALE } from '@ogygia/machine';
-import { markdown } from './formats.ts';
+import { markdown, type MarkdownMeta } from './formats.ts';
 import { OgygiaError } from './messages/runtime.ts';
 import type { GlobMap, RawRecord, RawSource, Source } from './source.ts';
 
@@ -19,8 +18,9 @@ export type FolderOptions<Meta> = {
 	page?: RegExp;
 	/** Which keys are directory sidecars. Default: `+meta.json`. `false` = no sidecars. */
 	meta?: RegExp | false;
-	/** The sibling-ordering convention. Default {@link numbered}. */
-	convention?: Convention;
+	/** The sibling-ordering convention. Default {@link numbered}; a partial one keeps `numbered()`'s
+	 *  pieces it leaves out. */
+	convention?: Partial<Convention>;
 	/** The format builder wrapping the page files. Default {@link markdown}. */
 	format?: (input: RawSource<unknown>) => Source<Meta>;
 };
@@ -64,13 +64,13 @@ function unwrap(value: unknown): Record<string, unknown> {
  * content({ loader: folder(map, { format: (raw) => blocks(raw, registry) }) })   // any format; default markdown
  * ```
  */
-export function folder<Meta = Record<string, never>>(
+export function folder<Meta = MarkdownMeta>(
 	map: GlobMap,
 	opts: FolderOptions<Meta> = {}
 ): Source<Meta> {
 	const page_rx = opts.page ?? DEFAULT_PAGE;
 	const meta_rx = opts.meta ?? DEFAULT_META;
-	const conv = opts.convention ?? numbered();
+	const conv: Convention = { ...numbered(), ...opts.convention };
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 
 	const prefix = common_prefix(Object.keys(map));
@@ -134,9 +134,11 @@ export function folder<Meta = Record<string, never>>(
 				decorations.set(dir, deco);
 			}
 			const group_map = new Map<string, { label?: string }>();
-			for (const { dir } of meta_entries) {
+			const dirs = new Set([...meta_entries.map((m) => m.dir), ...siblings.keys()]);
+			for (const dir of dirs) {
+				if (!dir) continue;
 				const last = dir.split('/').pop() ?? '';
-				group_map.set(dir, { label: decorations.get(dir)?.label ?? title_case(last) });
+				group_map.set(dir, { label: decorations.get(dir)?.label ?? conv.label(last) });
 			}
 			return { decorations, group_map };
 		}
