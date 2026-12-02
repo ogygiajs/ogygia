@@ -141,11 +141,8 @@ describe('hold', () => {
 			expect(out).toBe(html);
 		});
 
-	for (const [what, inner] of [
-		['text', 'junk'],
-		['an element', '<b>junk</b>']
-	] as const)
-		it(`a mark the render wrote ${what} into fails the element, said as rewrite_element_failed`, async () => {
+	it('a mark the render wrote text or an element into fails the element, said as rewrite_element_failed', async () => {
+		for (const inner of ['junk', '<b>junk</b>']) {
 			const { pass, failed } = response([
 				card(undefined, (h) =>
 					h.replace('<og-held og-i="0"></og-held>', `<og-held og-i="0">${inner}</og-held>`)
@@ -156,7 +153,8 @@ describe('hold', () => {
 			expect(failed.map((f) => [f.code, f.error])).toEqual([
 				['rewrite_element_failed', 'held mark 0 must stay empty: the render wrote into it']
 			]);
-		});
+		}
+	});
 
 	it('a mark written as one self-closed tag is put back like an empty one', async () => {
 		const out = await response([

@@ -59,6 +59,8 @@ export interface Held {
 }
 
 const HOLDER = 'og-hc';
+const HOLDER_IN = /og-hc/i;
+const MARK_END = /^<\/og-held\s*>/i;
 
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
@@ -196,7 +198,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	const holders: number[] = Array.from({ length: parts.length }, () => -1);
 	const moved: number[] = [];
 	const stack: { name: string; holds: number }[] = [];
-	const any_content = parts.some((p) => p.content);
+	const any_content = parts.some((p) => p.content) || HOLDER_IN.test(html);
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
@@ -243,6 +245,12 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 			);
 		if (placed[n]) return lost(`the render wrote held mark ${n} more than once`);
 		placed[n] = 1;
+		if (html.charCodeAt(at.end - 2) !== 47 && !MARK_END.test(html.slice(at.end, at.end + 16)))
+			return {
+				ok: false,
+				lost: false,
+				error: `held mark ${n} must stay empty: the render wrote into it`
+			};
 		if (holder !== null)
 			return {
 				ok: false,
