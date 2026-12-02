@@ -1,5 +1,5 @@
 import type { LinkRef } from '../index.ts';
-import { href_of, type Outline } from './outline.ts';
+import { href_of, reader_of, type Outline, type Reader } from './outline.ts';
 import type { ReadContext } from './site.ts';
 import { warn } from '../messages/runtime.ts';
 
@@ -56,6 +56,7 @@ function has_link_data(meta: unknown): boolean {
 }
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const FILE_EXT_RE = /\.[a-z0-9]+$/i;
 const TRAILING_SLASHES_RE = /\/+$/;
 const EDGE_SLASHES_G = /^\/+|\/+$/g;
 
@@ -73,7 +74,9 @@ export type LinkOptions = {
 /**
  * The link audit as a check value. Validates each page's in-prose markdown links (`meta.links`,
  * collected by the markdown format) against the site's own address space — missing pages, missing
- * anchors, and stale redirect links. A blocks/CMS corpus that collects no `meta.links` is warned
+ * anchors, and stale redirect links. A root-relative href (`/docs/x`) and a bare page id (`x`, read
+ * as `Link` reads it, in the page's own coordinate) are judged; a link to a file (`diagram.png`,
+ * `./x`) is not. A blocks/CMS corpus that collects no `meta.links` is warned
  * about once (dev), then passes (any format can fill `meta.links` to opt in).
  *
  *   site({ outline: docs, checks: [links()] })
@@ -106,6 +109,7 @@ export function links(opts: LinkOptions = {}): Check {
 
 			let path: string;
 			let frag: string | undefined;
+			let reader: Pick<Reader, 'resolve' | 'alias'> = cx.outline;
 			if (href.startsWith('#')) {
 				path = slug;
 				frag = href.slice(1);
@@ -119,9 +123,14 @@ export function links(opts: LinkOptions = {}): Check {
 				const [p, f] = rest.split('#');
 				path = p.replace(EDGE_SLASHES_G, '');
 				frag = f;
-			} else {
+			} else if (href.startsWith('.') || FILE_EXT_RE.test(href.split('#')[0]!)) {
 				// @why a relative link (a colocated asset) is not judged (test: test/site-checks.test.ts › a relative link (a colocated asset) is not judged)
 				continue;
+			} else {
+				const [p, f] = href.split('#');
+				path = p!.replace(EDGE_SLASHES_G, '');
+				frag = f;
+				reader = reader_of(cx.outline, slug);
 			}
 
 			const at = {
@@ -130,7 +139,7 @@ export function links(opts: LinkOptions = {}): Check {
 				...(file ? { file } : {}),
 				...(link.line !== undefined ? { line: link.line } : {})
 			};
-			const hit2 = await cx.outline.resolve(path, cx.ctx);
+			const hit2 = await reader.resolve(path, cx.ctx);
 			if (hit2) {
 				if (frag && anchors) {
 					const target = await hit2.collection.get(hit2.record.entryId, cx.ctx);
@@ -144,7 +153,7 @@ export function links(opts: LinkOptions = {}): Check {
 				}
 				continue;
 			}
-			const canonical = await cx.outline.alias(path, cx.ctx);
+			const canonical = await reader.alias(path, cx.ctx);
 			if (canonical) {
 				if (redirected_policy !== 'ok') {
 					findings.push({

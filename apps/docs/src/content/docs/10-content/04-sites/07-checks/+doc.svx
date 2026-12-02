@@ -19,7 +19,7 @@ Pass `checks` to `site()`, and `links()` resolves every markdown link in every b
 export const docs = site({ outline: docs, checks: [links()] });
 ```
 
-A link to a page that does not exist, or to an `#anchor` that no heading produces, is a finding. This site runs the audit, so every cross-link in this section was verified by it; while one of these pages linked to a sibling that had not been written yet, the build refused to pass until the sibling existed.
+A link to a page that does not exist, or to an `#anchor` that no heading produces, is a finding. It judges a root-relative link (`/docs/routing`) and a bare page id (`routing`, `routing#load`), the way a [bare prose link](/docs/content/sites/dimensions) resolves; a link to a file (`diagram.png`, `./x`) is left alone. This site runs the audit, so every cross-link in this section was verified by it; while one of these pages linked to a sibling that had not been written yet, the build refused to pass until the sibling existed.
 
 It reports in two places:
 

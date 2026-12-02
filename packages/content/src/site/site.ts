@@ -98,7 +98,8 @@ export type SiteOptions = {
 	 * paths). Reaches the compiled `SiteSlot` via context. Built-in default: `a → Link`.
 	 */
 	components?: Record<string, Component<Record<string, unknown>>>;
-	/** Full-text search config. The default engine is Orama (optional peer); swap via `engine`. */
+	/** Full-text search config. The default engine is Orama (a dependency, loaded on first use);
+	 *  swap via `engine`. */
 	search?: { engine?: SearchEngine };
 	/** Old addresses an entry declares for itself (redirect history). Default reads `data.redirect_from`. */
 	redirects?: (entry: ContentRef) => string[] | string | undefined;
@@ -170,8 +171,9 @@ export interface Site {
 		llms: (opts?: LlmsEmitOptions) => EmitHandler;
 		/** Per-page raw markdown from each entry's own lazy `source`. Mount at `[...slug].md`. */
 		raw: (opts?: { frontmatter?: 'keep' | 'strip' }) => RawEmit;
-		/** Prerendered `search.json` — the section documents the client worker indexes with Orama. */
-		search: (opts?: EmitOptions) => EmitHandler;
+		/** Prerendered `search.json` — the section documents the client worker indexes with Orama.
+		 *  It takes no options: the documents hold slugs, and the client adds its own mount. */
+		search: () => EmitHandler;
 		/** RSS 2.0 over dated items (the blog genre's feed). `items` typically maps a collection's
 		 *  refs; hrefs are root-relative and absolutized against the origin at emit time. */
 		rss: (opts: RssEmitOptions) => EmitHandler;
@@ -201,6 +203,7 @@ class OgygiaSite implements Site {
 
 	constructor(opts: SiteOptions) {
 		const source = opts.outline;
+		if (is_outline(source) && opts.redirects) warn('content_site_redirects_ignored');
 		this.outline = is_outline(source)
 			? source
 			: outline(

@@ -47,19 +47,7 @@ Both paths use the same engine (`docs.search`), the same section documents and t
 
 The server renders only the trigger, which is a real link to the fallback page. On the first sign of _intent_ (⌘K, `/` or a click) it loads the palette and starts an [Orama](https://orama.com) worker that fetches and indexes the static file **off the main thread**. Ranking highlights matched terms and boosts title matches. No server ever sees a query, and nothing heavy loads for a visitor who never searches.
 
-Orama is an **optional peer dependency** that the scaffold installs and that loads only on the search path:
-
-::: code-group
-
-```bash [npm]
-npm i @orama/orama
-```
-
-```bash [pnpm]
-pnpm add @orama/orama
-```
-
-:::
+Orama is a **dependency** of `@ogygia/content`, so it installs with the package; it loads only on the search path.
 
 ## The server path, rendered
 

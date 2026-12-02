@@ -59,7 +59,7 @@ export type SearchHit = {
 
 /** The engine adapter: build documents into a queryable index. Must run in node AND the browser. */
 export type SearchEngine = {
-	/** Lazy-load the engine library (optional peer). Called before every build, so it must be cheap
+	/** Lazy-load the engine library. Called before every build, so it must be cheap
 	 *  once loaded. */
 	init?(): Promise<void>;
 	build(docs: SearchDoc[]): Promise<SearchIndex>;
@@ -319,7 +319,7 @@ export function rerank(hits: SearchHit[], query: string): SearchHit[] {
 }
 
 /**
- * The default engine: Orama (an optional peer, loaded on first use) over the section documents,
+ * The default engine: Orama (a dependency, loaded on first use) over the section documents,
  * title and heading boosted, then `rerank`ed. It fetches three times the limit, so `rerank` can lift
  * a page whose title is the query above a section the engine scored higher. Each document goes in
  * under its row, so two that share an id are both indexed.

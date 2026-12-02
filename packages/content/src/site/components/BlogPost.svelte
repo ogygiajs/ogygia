@@ -28,7 +28,7 @@ post. Writes the title (with the site's), summary, author and date into the head
 
 	const shell = get_shell_context();
 	const data = $derived(view.entry.data);
-	const title = $derived(data.title ?? view.slug);
+	const title = $derived(data.title ?? view.entry.id);
 	const doc_title = $derived(document_title(title, shell));
 	const iso = $derived(data.date ?? '');
 	const pretty = $derived(

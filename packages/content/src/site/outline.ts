@@ -59,7 +59,7 @@ export type Collection = ContentHandle<Record<string, unknown>, unknown>;
 
 type Ent = ContentRef<Record<string, unknown>, unknown>;
 
-const SELECTION: unique symbol = Symbol.for('ogygia.pharos.selection');
+const SELECTION: unique symbol = Symbol.for('ogygia.content.selection');
 
 /** A subset of one collection, in resolution order — produced by `pick()`. */
 export type Selection = {
@@ -206,7 +206,7 @@ export function ctx_key(ctx: ReadContext | undefined): string {
 	return JSON.stringify(keys.map((k) => [k, ctx[k]]));
 }
 
-/** The public Outline — collection-like over arrangement. Mostly consumed through `pharos()`. */
+/** The public Outline — collection-like over arrangement. Mostly consumed through `site()`. */
 export interface Outline {
 	/** The full nav tree, hrefs resolved for `base` (default `''`), in read context `ctx` (default public). */
 	tree(base?: string, ctx?: ReadContext): Promise<NavTree>;
@@ -656,7 +656,7 @@ async function materialize(
 	}
 
 	if (errors.length)
-		throw new Error(`[ogygia/pharos] outline could not be built:\n  - ${errors.join('\n  - ')}`);
+		throw new OgygiaError('content_outline_invalid', { issues: errors.join('\n  - ') });
 
 	return { tree, order, by_slug, slug_of, aliases, collections, read };
 }
@@ -671,7 +671,7 @@ function describe(node: unknown): string {
 	return typeof node;
 }
 
-/** Resolve a raw entry (for `site.doc`) — exposed so `pharos` can pull the body without re-resolving. */
+/** Resolve a raw entry (for `site.page`) — exposed so the site can pull the body without re-resolving. */
 export type ResolvedEntry<
 	Data extends Record<string, unknown> = Record<string, unknown>,
 	Meta = unknown

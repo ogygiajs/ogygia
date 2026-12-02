@@ -231,11 +231,21 @@ export const CONTENT_ERRORS = {
 	},
 	content_search_engine_missing: {
 		text: (): string =>
-			`search needs the optional peer dependency "@orama/orama". Install it:\n  npm i @orama/orama   (or the pnpm / yarn / bun equivalent)`,
+			`search could not load its engine, "@orama/orama" (a dependency of @ogygia/content)`,
 		details: (): string => prose`
-			The docs site's default search engine is an optional peer dependency, so it is not
-			installed with \`@ogygia/content\`. Install \`@orama/orama\` in the app, or give the
-			site a search engine of its own.
+			The docs site's default search engine, \`@orama/orama\`, is a dependency of
+			\`@ogygia/content\` and installs with it, yet it did not load. A package manager that
+			skipped it, or a bundle that left it out, are the usual causes: install
+			\`@ogygia/content\` again, or give the site a search engine of its own.
+		`
+	},
+	content_outline_invalid: {
+		text: (a: { issues: string }): string => `outline could not be built:\n  - ${a.issues}`,
+		details: (): string => prose`
+			The outline found problems in how it arranges the collections: a \`pick\` id or pattern
+			that matches nothing, two entries at one address, entries placed nowhere, an old address
+			(\`redirect_from\`) that shadows a page or is claimed twice, or a node it does not know.
+			Each one is listed. Fix the outline or the content.
 		`
 	},
 	content_check_failed: {
@@ -288,6 +298,17 @@ export const CONTENT_WARNINGS = {
 			\`meta.links\`, which only the markdown format collects. This page's collection has
 			none, so its links are not checked. Fill \`meta.links\` in the collection's format to
 			check them. Said once per collection.
+		`
+	},
+	content_site_redirects_ignored: {
+		text: (): string =>
+			'site({ redirects }) is not used: the outline was already built by outline() or dimensions()',
+		details: (): string => prose`
+			\`redirects\` tells \`site()\` how to read old addresses when it builds the outline
+			itself, from a collection or a list of nodes. This site was given an outline that is
+			already built, which reads its old addresses its own way. Pass the option to
+			\`outline(spec, { redirects })\` instead (inside \`resolve\` for \`dimensions()\`), and
+			drop it from \`site()\`.
 		`
 	},
 	content_check_warned: {
