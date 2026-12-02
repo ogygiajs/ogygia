@@ -59,7 +59,7 @@ rewrite({ match: 'x-', hold: ['x-panel'], render });
 ```
 
 - Before `render`, each outermost held element inside a matched one (never the matched element itself) is swapped for `<og-held og-i="N"></og-held>`, N from 0 in each element. So `el.html` is the same whatever the held elements hold, and a cache can key on it.
-- After `render`, each element goes back where its mark is, wherever the render moved it (into a slot, say). Attributes the render wrote on the mark go on the element: the render's value wins, and `class` tokens are joined. A mark may not carry `on…` handlers or ogygia's marks (refused like a sheet's `attrs`, `rewrite_element_failed`), and stays empty: a render that writes into one fails the element the same way. An `og-hc` the render wrote where no content is held fails it with `rewrite_held_lost`.
+- After `render`, each element goes back where its mark is, wherever the render moved it (into a slot, say). Attributes the render wrote on the mark go on the element: the render's value wins, and `class` tokens are joined. A mark may not carry `on…` handlers or ogygia's marks (refused like a sheet's `attrs`, `rewrite_element_failed`), and stays empty (whitespace aside; `<og-held og-i="0"/>` with or without its end tag counts as empty): a render that writes into one fails the element the same way. An `og-hc` where no content is held, written by the render or already in the page's own markup, fails it with `rewrite_held_lost`.
 - A mark the render dropped, wrote twice or made up fails the element: it goes out as ogygia rendered it, said as `rewrite_held_lost`.
 - A later rewrite sees the held element back in place, and may render it.
 

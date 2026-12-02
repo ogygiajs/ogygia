@@ -110,13 +110,15 @@ export const REWRITE_WARNINGS = {
 			attribute and one such mark as its only child, and its children go back into it. This
 			render dropped a mark, wrote one twice, or wrote one ogygia did not make; or it dropped or
 			repeated the holding element (the one with \`og-hc\`), or closed it on itself
-			(\`<x-panel og-hc="0"/>\`), so held markup would be lost or doubled. The element went out
-			as ogygia rendered it, and renders in the browser. Said once per response and element
-			name, in every build.
+			(\`<x-panel og-hc="0"/>\`), so held markup would be lost or doubled. Or the element holds
+			an \`og-hc\` ogygia did not make: one the render wrote, or one already in the page's own
+			markup. The element went out as ogygia rendered it, and renders in the browser. Said once
+			per response and element name, in every build.
 
 			Keep each mark exactly once in the render's output (move it where the element belongs, a
 			slot for one), and leave its \`og-i\` as it is. Keep each holding element exactly once,
-			with its \`og-hc\` and an end tag.
+			with its \`og-hc\` and an end tag. \`og-hc\` is ogygia's: neither the page nor the render
+			may write one.
 		`
 	},
 	rewrite_element_split: {
