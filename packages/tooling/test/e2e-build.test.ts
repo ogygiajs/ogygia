@@ -113,6 +113,23 @@ describe('e2e build', () => {
 		expect(log.mock.calls.join('\n')).toContain(dir);
 	});
 
+	it("as a globalSetup, an app the specs serve in dev (metadata.dev) gets the tsconfig it extends, and no build: a fresh checkout's dev server under the e2e env writes Kit's into .svelte-kit-e2e only", () => {
+		vi.stubEnv('E2E_NO_BUILD', '');
+		vi.stubEnv('OGYGIA_E2E_OUT_DIR', E2E_OUT_DIR);
+		vi.spyOn(console, 'log').mockImplementation(() => {});
+		const dir = temp();
+		stand_ins(dir, "require('node:fs').writeFileSync('built.txt', 'yes');");
+		global_build({ metadata: { dev: dir } } as unknown as FullConfig);
+		expect(existsSync(join(dir, '.svelte-kit/tsconfig.json'))).toBe(true);
+		expect(existsSync(join(dir, 'built.txt'))).toBe(false);
+	});
+
+	it('as a globalSetup with no app named it throws', () => {
+		expect(() => global_build({ metadata: {} } as unknown as FullConfig)).toThrow(
+			'the config names no app'
+		);
+	});
+
 	it('run as a command it builds the app in the current directory', () => {
 		const dir = temp();
 		const r = spawnSync(process.execPath, [SCRIPT], {
