@@ -310,6 +310,17 @@ export const CONTENT_WARNINGS = {
 			carries.
 		`
 	},
+	content_outline_slug_for_unread: {
+		text: (): string =>
+			"a custom outline's slug_for is no longer read: Outline has no slug_for, so its pages get no related links",
+		details: (): string => prose`
+			\`slug_for\` left the public \`Outline\`: the site maps related entries to slugs through
+			its own outlines, in the reader's version and language. A custom outline (one you wrote
+			against \`Outline\`) that still has \`slug_for\` is not asked, so its pages show no
+			related links. Build the arrangement with \`outline()\` or \`dimensions()\`, which the site
+			reads related links from, or render related links yourself.
+		`
+	},
 	content_tree_coordinate_in_context: {
 		text: (a: { axes: string }): string =>
 			`tree(base, ctx) on a dimensions() outline got a read context with the axis ${a.axes}; it reads the default coordinate`,

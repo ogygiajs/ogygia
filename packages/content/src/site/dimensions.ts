@@ -138,6 +138,7 @@ class Dimensions implements Dimensioned {
 
 	readonly #spec: DimensionsSpec;
 	readonly #names: string[];
+	readonly #told_axes = new Set<string>();
 	readonly #cache = flights.keyed<{ key: string; full: Coordinate }>()({
 		name: 'content dimension outline',
 		key: ['key'],
@@ -430,7 +431,10 @@ class Dimensions implements Dimensioned {
 
 	tree(base = '', ctx: ReadContext = {}): Promise<NavTree> {
 		if (import.meta.env?.DEV) {
-			const axes = Object.keys(ctx).filter((k) => this.#names.includes(k));
+			const axes = Object.keys(ctx).filter(
+				(k) => this.#names.includes(k) && !this.#told_axes.has(k)
+			);
+			for (const a of axes) this.#told_axes.add(a);
 			if (axes.length) warn('content_tree_coordinate_in_context', { axes: axes.join(', ') });
 		}
 		return this.#tree_at({}, base, ctx);

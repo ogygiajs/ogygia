@@ -3,7 +3,7 @@ import type { Crumb, NavItem, NavLeaf, NavRef, NavTree, Resolved } from './types
 import { title_case } from '../convention.ts';
 import type { GroupMeta } from '../index.ts';
 import { catalog_fresh, catalog_loaded, catalog_version } from '../collection-base.ts';
-import { OgygiaError } from '../messages/runtime.ts';
+import { OgygiaError, warn } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 
 /**
@@ -34,6 +34,8 @@ export type Reader = {
 	alias(address: string, ctx: ReadContext): Promise<string | undefined>;
 	slug_for(collection: Collection, entryId: string, ctx: ReadContext): Promise<string | undefined>;
 };
+
+const SLUG_FOR_WARNED = new WeakSet<object>();
 
 type ReaderSource = {
 	[READER]?: (from: string) => Reader;
@@ -84,6 +86,15 @@ export function reader_of(ol: Outline, from: string): Reader {
 	const src = ol as Outline & ReaderSource;
 	const own = src[READER];
 	if (own) return own.call(ol, from);
+	if (
+		import.meta.env?.DEV &&
+		!src[SLUG_FOR] &&
+		typeof (ol as { slug_for?: unknown }).slug_for === 'function' &&
+		!SLUG_FOR_WARNED.has(ol)
+	) {
+		SLUG_FOR_WARNED.add(ol);
+		warn('content_outline_slug_for_unread');
+	}
 	return {
 		tree: (base, ctx) => ol.tree(base, ctx),
 		resolve: (address, ctx) => ol.resolve(address, ctx),

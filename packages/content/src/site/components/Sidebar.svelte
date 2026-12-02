@@ -9,10 +9,12 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 	import { untrack, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { scope, storage } from '@ogygia/machine';
-	import { get_shell_context } from '../context.ts';
+	import { get_shell_context, page_reader } from '../context.ts';
 	import { roving } from './roving.ts';
 	import type { Site } from '../site.ts';
 	import type { NavLeaf, NavTree } from '../types.ts';
+
+	const TRAILING_SLASHES_RE = /\/+$/;
 
 	let {
 		site,
@@ -31,16 +33,19 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 	const the_base = $derived(base ?? ctx?.base ?? '');
 	const fetched: NavTree = await untrack(() => {
 		const from = site ?? ctx?.site;
-		return nav || !from ? [] : from.nav({ base: the_base });
+		if (nav || !from) return [];
+		const reader = page_reader(from, page.params.slug ?? '');
+		return from.nav({ base: the_base, slug: reader.slug, context: reader.ctx ?? {} });
 	});
 	// @why a kept sidebar gets each page's tree as a new `nav` prop, without a re-mount (test: apps/docs/e2e/sidebar-keep.spec.ts › the sidebar is the same element after a navigation to another section, with the new tree)
 	const tree: NavTree = $derived(nav ?? fetched);
 
-	const path = $derived(page.url.pathname);
+	const path = $derived(page.url.pathname.replace(TRAILING_SLASHES_RE, ''));
+	const here = (href: string): boolean => href.replace(TRAILING_SLASHES_RE, '') === path;
 
-	function holds(list: NavTree, at: string): boolean {
+	function holds(list: NavTree): boolean {
 		return list.some((n) =>
-			n.kind === 'group' ? holds(n.items, at) : n.kind === 'leaf' && n.href === at
+			n.kind === 'group' ? holds(n.items) : n.kind === 'leaf' && here(n.href)
 		);
 	}
 
@@ -107,7 +112,7 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 		{#each list as node (node.kind === 'link' ? `L${node.href}` : node.kind === 'group' ? `G${node.label}` : node.slug)}
 			{#if node.kind === 'group' && node.collapsed !== undefined}
 				<li class="og-nav-group">
-					<details class="og-nav-fold" open={!node.collapsed || holds(node.items, path)}>
+					<details class="og-nav-fold" open={!node.collapsed || holds(node.items)}>
 						<summary class="og-nav-label"
 							>{node.label}{#if node.badge}<span class="og-badge">{node.badge}</span>{/if}</summary
 						>
@@ -126,16 +131,16 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 					<a class="og-nav-link og-nav-external" href={node.href}>{node.label}</a>
 				</li>
 			{:else if item}
-				<li>{@render item(node, path === node.href)}</li>
+				<li>{@render item(node, here(node.href))}</li>
 			{:else}
 				<li>
 					<a
 						class="og-nav-link"
-						class:og-active={path === node.href}
-						aria-current={path === node.href ? 'page' : undefined}
+						class:og-active={here(node.href)}
+						aria-current={here(node.href) ? 'page' : undefined}
 						href={node.href}
 					>
-						{#if path === node.href}<span class="og-nav-chip" aria-hidden="true"></span>{/if}
+						{#if here(node.href)}<span class="og-nav-chip" aria-hidden="true"></span>{/if}
 						{node.title}{#if node.badge}<span class="og-badge">{node.badge}</span>{/if}
 					</a>
 				</li>

@@ -76,7 +76,7 @@ A fallback page belongs to the coordinate that serves it. It shows in that coord
 
 ## Links stay in the reader's coordinate
 
-Every link a page shows stays in the version and language of the page. A `related` page, the "keep reading" cards and a bare prose link (`[Routing](routing)`) all go to `/docs/v1/routing` when the reader is on a `v1` page, even when `v1` and `v2` share one collection. A bare link that names a coordinate (`[v1 routing](v1/routing)`) goes to that coordinate.
+Every link a page shows stays in the version and language of the page. A `related` page, the "keep reading" cards and a bare prose link (`[Routing](routing)`) all go to `/docs/v1/routing` when the reader is on a `v1` page, even when `v1` and `v2` share one collection. A bare link that names a coordinate (`[v1 routing](v1/routing)`) goes to that coordinate. A bare link cannot name the default coordinate, which has no prefix, so from a non-default page link to the default with a root-relative href (`/docs/routing`).
 
 `docs.outline` is still an ordinary `Outline`: `tree(base, ctx)` gives the default coordinate's tree in read context `ctx`. For another coordinate's tree, call `docs.nav({ slug })`. A read context with a key named like an axis (`tree(base, { locale: 'fr' })`) warns `content_tree_coordinate_in_context` in dev, since it is most often a coordinate passed the old way.
 

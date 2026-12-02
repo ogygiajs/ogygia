@@ -15,7 +15,7 @@ title), so components inside find the site without passing it down. Starts with 
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { set_shell_context } from '../context.ts';
+	import { page_reader, set_reader_context, set_shell_context } from '../context.ts';
 	import { mountBase, type Site } from '../site.ts';
 	import type { NavTree } from '../types.ts';
 	import Sidebar from './Sidebar.svelte' with { wake: 'load' };
@@ -53,8 +53,14 @@ title), so components inside find the site without passing it down. Starts with 
 	});
 
 	// svelte-ignore state_referenced_locally
+	const reader = page_reader(site, page.params.slug ?? '');
+	set_reader_context(reader);
+
+	// svelte-ignore state_referenced_locally
 	const tree: NavTree =
-		sidebar === undefined ? await site.nav({ base: the_base, slug: page.params.slug ?? '' }) : [];
+		sidebar === undefined
+			? await site.nav({ base: the_base, slug: reader.slug, context: reader.ctx ?? {} })
+			: [];
 </script>
 
 <div class="og-shell">

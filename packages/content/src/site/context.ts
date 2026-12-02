@@ -1,6 +1,7 @@
 import type { Component } from 'svelte';
 import { getContext, setContext } from 'svelte';
-import type { Site } from './site.ts';
+import { requestEvent } from '@ogygia/core';
+import { request_context, type Site } from './site.ts';
 
 const KEY = Symbol.for('ogygia.content.shell');
 
@@ -32,6 +33,12 @@ export function set_reader_context(ctx: ReaderContext): void {
 
 export function get_reader_context(): ReaderContext | undefined {
 	return getContext<ReaderContext | undefined>(READER_KEY);
+}
+
+/** The reader a render of the page at `slug` reads as: the one a frame around it set, else the
+ *  page's own (its slug, in the read context `site` derives from the request). */
+export function page_reader(site: Site | undefined, slug: string): ReaderContext {
+	return get_reader_context() ?? { slug, ctx: site ? request_context(site, requestEvent()) : {} };
 }
 
 /** A page's document title: its own, then the shell's site name when there is one. */
