@@ -13,11 +13,11 @@ const SCAN_COUNT = 250;
  *  them apart once, by `sAdd`, and calls each the way it reads its arguments. */
 export interface ValkeyLike {
 	get(key: string): Promise<string | null>;
-	/** ioredis: `set(key, value, 'EX', ttl)`; node-redis v4: `set(key, value, { EX: ttl })`. */
+	/** ioredis: `set(key, value, 'EX', ttl)`; node-redis v4 and v5: `set(key, value, { EX: ttl })`. */
 	set(key: string, value: string, ...args: unknown[]): Promise<unknown>;
-	/** ioredis: `del(...keys)`; node-redis v4: `del(keys[])`. */
+	/** ioredis: `del(...keys)`; node-redis v4 and v5: `del(keys[])`. */
 	del(...keys: string[]): Promise<unknown>;
-	/** ioredis: `scan(cursor, 'MATCH', p, 'COUNT', n)`; node-redis v4: `scan(cursor, { MATCH, COUNT })`. */
+	/** ioredis: `scan(cursor, 'MATCH', p, 'COUNT', n)`; node-redis v4 and v5: `scan(cursor, { MATCH, COUNT })`, the cursor a string. */
 	scan(cursor: string | number, ...args: unknown[]): Promise<unknown>;
 	sadd?(key: string, ...members: string[]): Promise<unknown>;
 	sAdd?(key: string, members: string | string[]): Promise<unknown>;
@@ -71,12 +71,12 @@ function node_redis(client: NodeRedis): Dialect {
 	const c = client as unknown as {
 		set(key: string, value: string, options: { EX: number }): Promise<unknown>;
 		del(keys: string[]): Promise<unknown>;
-		scan(cursor: number, options: { MATCH: string; COUNT: number }): Promise<unknown>;
+		scan(cursor: string, options: { MATCH: string; COUNT: number }): Promise<unknown>;
 	};
 	return {
 		set: (key, value, ttl) => c.set(key, value, { EX: ttl }),
 		del: (keys) => c.del(keys),
-		scan: (cursor, pattern) => c.scan(Number(cursor), { MATCH: pattern, COUNT: SCAN_COUNT }),
+		scan: (cursor, pattern) => c.scan(cursor, { MATCH: pattern, COUNT: SCAN_COUNT }),
 		sadd: (key, member) => client.sAdd(key, member),
 		smembers: (key) => client.sMembers(key)
 	};
