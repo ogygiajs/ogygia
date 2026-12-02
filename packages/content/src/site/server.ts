@@ -1,9 +1,8 @@
 import { getRequestEvent, prerender, query } from '$app/server';
 import type { ContentMode } from '../server.ts';
-import { region, type InlineRegion } from '@ogygia/core';
+import type { InlineRegion } from '@ogygia/core';
 import type { Component } from 'svelte';
 import { mountBase, request_context, type Site, type SiteMeta } from './site.ts';
-import BodyScope from './components/BodyScope.svelte';
 import type { SearchHit } from './search.ts';
 import type { PageView, NavTree } from './types.ts';
 
@@ -37,6 +36,10 @@ async function bake_in_site(
 	const inline = body as Partial<InlineRegion>;
 	if (inline.kind !== 'inline' || typeof inline.html === 'string' || !inline.component)
 		return await body;
+	const [{ region }, { default: BodyScope }] = await Promise.all([
+		import('@ogygia/core'),
+		import('./components/BodyScope.svelte')
+	]);
 	const scoped = await region(BodyScope as unknown as Component<Record<string, unknown>>, {
 		component: inline.component,
 		props: inline.props ?? {},
