@@ -33,7 +33,7 @@ function corpus(meta_by_id: Record<string, Meta>) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('site({ redirects }) over an outline already woven', () => {
-	it('says the redirects are not used', () => {
+	it('tells the app its redirects are not used', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		site({ outline: outline(corpus({ a: {} })), redirects: () => undefined });
 		expect(

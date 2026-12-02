@@ -1,6 +1,6 @@
 // A page reads links in its own read context too, and what would read silently wrong says so: a read
 // context in a remote taken from the remote's URL, a coordinate passed as a read context, a bare id
-// with a dot, a git() checkout whose pages the folder names its own way (review of #2341).
+// with a dot, a git() checkout whose pages the folder names its own way.
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -88,7 +88,7 @@ describe('a bare prose link reads in the page’s read context', () => {
 });
 
 describe('a read context a query remote takes from the URL', () => {
-	it('warns content_remote_context_url: a query remote’s URL is its endpoint, not the page', async () => {
+	it('a site context that reads a query remote’s URL (its endpoint, not the page) is told so', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const s = site({
 			outline: drafts(),
@@ -103,12 +103,13 @@ describe('a read context a query remote takes from the URL', () => {
 });
 
 describe('a coordinate passed to tree() as a read context', () => {
-	it('warns content_tree_coordinate_in_context', async () => {
+	it('is told so, once per outline and axis', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const d = dimensions({
 			axes: { locale: { values: ['en', 'fr'], default: 'en' } },
 			resolve: () => drafts()
 		});
+		await d.tree('/docs', { locale: 'fr' });
 		await d.tree('/docs', { locale: 'fr' });
 		expect(
 			warn.mock.calls.filter((c) => String(c[0]).includes('content_tree_coordinate_in_context'))
