@@ -4677,6 +4677,30 @@
 			"reason": "one constant-time compare and a budget charge (a profiler instance, not cloneable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts"
 		},
 		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #budget",
+			"reason": "picks a trusted device's budget or the address's (a profiler instance and a RequestEvent, not cloneable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #budget_spent",
+			"reason": "one #budget pick and one bucket read (a profiler instance, not cloneable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #device_cookie",
+			"reason": "a random id, a clock read and one HMAC (random and clock, not replayable), constant work, once per trusted device; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #device_id",
+			"reason": "per device cookie value: one bounded regex, a clock read and one HMAC compared in constant time (reads the clock, not replayable), linear in the cookie values sent, like #session_ok; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #device_mac",
+			"reason": "one HMAC-SHA256 under a cached derived key (WebCrypto, async, not replayable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #follow_cookie",
+			"reason": "profiler UI responses only: at most one cookie read per kind and one Set-Cookie (a RequestEvent, not cloneable), constant work; proven in packages/devtools/test/profiler.test.ts and profiler-login-guard.test.ts (#2307)"
+		},
+		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #session_mac",
 			"reason": "one HMAC under a key derived once (node:crypto, a profiler instance), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts"
 		},

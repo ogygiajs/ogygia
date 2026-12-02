@@ -134,7 +134,7 @@ describe('profiler login: wrong keys per address', () => {
 });
 
 describe('profiler login: a trusted device keeps its own count', () => {
-	const burn = async (login: (k: string, ip?: string, c?: string) => Promise<Response>) => {
+	const burn = async (login: ReturnType<typeof prod>['login']) => {
 		for (let i = 0; i < 10; i++) await login(`stranger-${i}`);
 		expect((await login(SECRET)).status).toBe(429);
 	};
@@ -185,7 +185,7 @@ describe('profiler login: a trusted device keeps its own count', () => {
 
 		const rotated = prod({ secret: `${SECRET}-rotated` });
 		await burn(rotated.login);
-		expect((await rotated.login(SECRET + '-rotated', undefined, real)).status).toBe(429);
+		expect((await rotated.login(`${SECRET}-rotated`, undefined, real)).status).toBe(429);
 	});
 
 	it('a device cookie past its lifetime counts on the address', async () => {

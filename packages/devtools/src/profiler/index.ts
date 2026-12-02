@@ -66,6 +66,7 @@ import {
 import { ogp_encode, ogp_decode, is_ogp, recover_ogp_bytes, OGP_MAX_UNPACKED } from './crypto.ts';
 import {
 	AFTER_LOGIN_PARAM,
+	DEVICE_COOKIE,
 	SESSION_COOKIE,
 	describe_cookie_diagnosis,
 	raw_cookie_values,
@@ -1138,6 +1139,10 @@ const MAX_REVOKED = 4096;
 const SESSION_RE = /^s1\.([A-Za-z0-9_-]{24})\.(\d{13})\.([0-9a-f]{64})$/;
 /** The beacon flag: `f1.<its session's id>.<that session's expiry>.<HMAC of the three>`. */
 const FLAG_RE = /^f1\.([A-Za-z0-9_-]{24})\.(\d{13})\.([0-9a-f]{64})$/;
+/** A trusted device's life: a browser that logged in keeps its own wrong-key count this long. */
+const DEVICE_MS = 90 * 24 * 60 * 60 * 1000;
+/** A trusted device: `d1.<random id>.<expiry, ms>.<HMAC of the three>`. */
+const DEVICE_RE = /^d1\.([A-Za-z0-9_-]{24})\.(\d{13})\.([0-9a-f]{64})$/;
 
 /**
  * Page mode renders the SAME page N times, so its outbound calls are the same handful repeated N
@@ -1189,6 +1194,10 @@ class Profiler {
 	/** Wrong keys per address (the login form and the key headers): a spent budget is refused
 	 *  before any compare; a right key spends nothing. */
 	readonly #key_fails = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
+	/** Wrong keys per trusted device: a browser that logged in before spends its own budget, so a
+	 *  stranger who spent its address's cannot lock it out. */
+	readonly #device_fails = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
+	#device_key: Promise<CryptoKey> | null = null;
 	/** Sessions ended by a logout before their expiry (session id → its expiry), at most
 	 *  {@link MAX_REVOKED}; each is dropped once it would have expired anyway. */
 	readonly #revoked = new Map<string, number>();
@@ -2775,16 +2784,62 @@ class Profiler {
 		}
 	}
 
+	/** The budget a key attempt spends: a trusted device's own, else its address's. */
+	async #budget(event: RequestEvent): Promise<{ fails: RateLimiter; id: string }> {
+		const device = await this.#device_id(event);
+		return device !== null
+			? { fails: this.#device_fails, id: device }
+			: { fails: this.#key_fails, id: this.#address(event) };
+	}
+
+	/** Has the request's budget been spent (nothing is compared until its window passes)? */
+	async #budget_spent(event: RequestEvent): Promise<boolean> {
+		const { fails, id } = await this.#budget(event);
+		return fails.over(id);
+	}
+
 	/** Is this the secret (the login form, `x-profiler-key`, `x-profile`)? A wrong key spends the
-	 *  address's budget; once it is spent, nothing is compared until the window passes. */
+	 *  request's budget (#budget); once it is spent, nothing is compared until the window passes. */
 	async #key_ok(provided: string | null | undefined, event: RequestEvent): Promise<boolean> {
 		if (this.dev) return true;
 		if (!this.secret || !this.#secret_ok || !provided) return false;
-		const ip = this.#address(event);
-		if (this.#key_fails.over(ip)) return false;
+		const { fails, id } = await this.#budget(event);
+		if (fails.over(id)) return false;
 		const ok = await same_key(provided, this.secret);
-		if (!ok) this.#key_fails.limited(ip);
+		if (!ok) fails.limited(id);
 		return ok;
+	}
+
+	/** The device MAC (hex): HMAC-SHA256 under a key derived from the secret for devices alone, so
+	 *  a changed secret ends every trusted device. */
+	async #device_mac(nonce: string, exp: string): Promise<string> {
+		this.#device_key ??= mac_key(this.secret, 'ogygia-profiler-device-v1');
+		return mac_hex(await this.#device_key, `d1|${nonce}|${exp}`);
+	}
+
+	/** The id of the trusted device the request carries, or null: signed by this profiler, not
+	 *  expired. */
+	async #device_id(event: RequestEvent): Promise<string | null> {
+		if (!this.secret || !this.#secret_ok) return null;
+		const now = Date.now();
+		for (const value of session_cookie_values(event, DEVICE_COOKIE)) {
+			const m = DEVICE_RE.exec(value);
+			if (!m) continue;
+			const [, nonce, exp, mac] = m as unknown as [string, string, string, string];
+			const at = Number(exp);
+			if (!(at > now && at <= now + DEVICE_MS)) continue;
+			if (same_text(await this.#device_mac(nonce, exp), mac)) return nonce;
+		}
+		return null;
+	}
+
+	/** Set-Cookie value for a new trusted device. */
+	async #device_cookie(event: RequestEvent): Promise<string> {
+		const nonce = random_id(18);
+		const exp = String(Date.now() + DEVICE_MS);
+		const value = `d1.${nonce}.${exp}.${await this.#device_mac(nonce, exp)}`;
+		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		return `${DEVICE_COOKIE}=${value}; Path=${this.base}; HttpOnly; SameSite=Strict${secure}; Max-Age=${DEVICE_MS / 1000}`;
 	}
 
 	/** The session MAC (hex): HMAC-SHA256 under a key derived from the secret for sessions alone. */
@@ -2877,7 +2932,7 @@ class Profiler {
 		const key = String(body?.key ?? '');
 		const next = this.#safe_next(String(body?.next ?? this.base)); // no open redirect
 		// (an address that spent its wrong keys waits out the window, whatever it sends now)
-		if (!this.dev && this.#key_fails.over(this.#address(ctx.event!)))
+		if (!this.dev && (await this.#budget_spent(ctx.event!)))
 			return ctx.json({ ok: false }, { status: 429, headers: { 'retry-after': '900' } });
 		if (!(await this.#key_ok(key, ctx.event!))) return ctx.json({ ok: false }, { status: 401 });
 		// `next` carries the after-login marker: if the navigation it drives still arrives without a
@@ -2892,7 +2947,7 @@ class Profiler {
 		// ONE Set-Cookie per response: some serverless hosts (a Lambda adapter turning the headers
 		// into a plain object) keep only the last of several, and with the beacon flag last, the
 		// session was the one lost ("logged in, but no og_profiler arrived"). The flag follows on the
-		// next response (#flag_cookie).
+		// next response (#follow_cookie).
 		res.headers.append('set-cookie', this.#session_cookie(await this.#new_session(), ctx.event!));
 		return res;
 	}
@@ -2937,21 +2992,27 @@ class Profiler {
 		const res =
 			(await this.#router().fetch(event.request, event)) ??
 			new Response('Not found', { status: 404 });
-		return this.#flag_cookie(event, await gzip_large(event.request, res));
+		return this.#follow_cookie(event, await gzip_large(event.request, res));
 	}
 
-	/** THE BEACON FLAG follows the session, one response later: set on the first response to a
-	 *  browser whose session cookie is good and that lacks the flag, cleared on one to a browser with
-	 *  the flag and no session. Never beside another Set-Cookie (the login's, the logout's): a host
-	 *  that keeps one per response must not lose the session for it. */
-	async #flag_cookie(event: RequestEvent, res: Response): Promise<Response> {
+	/** THE COOKIES THAT FOLLOW THE SESSION, one per response, one response later each. First the
+	 *  beacon flag: set on the first response to a browser whose session cookie is good and that
+	 *  lacks the flag, cleared on one to a browser with the flag and no session. Then the trusted
+	 *  device: set on the next response to a browser with a good session and no good device. Never
+	 *  beside another Set-Cookie (the login's, the logout's): a host that keeps one per response
+	 *  must not lose the session for it. */
+	async #follow_cookie(event: RequestEvent, res: Response): Promise<Response> {
 		if (this.dev || !this.secret || res.headers.has('set-cookie')) return res;
-		// (a flag for another session, an ended one, or an older form is replaced on the next response)
 		const session = await this.#live_session(event);
 		const flag = await this.#flag_session(event);
-		if (session ? flag === session.nonce : !event.cookies.get('og_profiler_beacon')) return res;
+		const flag_due = session ? flag !== session.nonce : !!event.cookies.get('og_profiler_beacon');
+		let cookie: string | null = null;
+		if (flag_due) cookie = await this.#beacon_cookie(session, event);
+		else if (session && (await this.#device_id(event)) === null)
+			cookie = await this.#device_cookie(event);
+		if (cookie === null) return res;
 		const out = new Response(res.body, res);
-		out.headers.append('set-cookie', await this.#beacon_cookie(session, event));
+		out.headers.append('set-cookie', cookie);
 		return out;
 	}
 
@@ -4610,7 +4671,7 @@ class Profiler {
 	async #logout(ctx: RouteCtx): Promise<Response> {
 		await this.#revoke_sessions(ctx.event!);
 		const res = ctx.redirect(this.base);
-		// (one Set-Cookie: the beacon flag is cleared on the next response, #flag_cookie)
+		// (one Set-Cookie: the beacon flag is cleared on the next response, #follow_cookie)
 		res.headers.append('set-cookie', this.#session_cookie('', ctx.event!));
 		return res;
 	}

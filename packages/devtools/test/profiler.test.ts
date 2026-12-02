@@ -3307,8 +3307,14 @@ describe('the ogygia / svelte / kit round: islands, seed, holes, lanes, markup v
 			const flag_on = await next(`og_profiler=${token}`);
 			expect(flag_on).toEqual([expect.stringMatching(/^og_profiler_beacon=f1\.[^;]+; Path=\/;/)]);
 			const mine = flag_on[0].slice('og_profiler_beacon='.length, flag_on[0].indexOf(';'));
-			// flag and session both there: nothing to set; a flag for another session is replaced
-			expect(await next(`og_profiler=${token}; og_profiler_beacon=${mine}`)).toEqual([]);
+			// flag and session both there: the trusted device follows, alone; with it too, nothing to
+			// set; a flag for another session is replaced
+			const device_on = await next(`og_profiler=${token}; og_profiler_beacon=${mine}`);
+			expect(device_on).toEqual([
+				expect.stringMatching(/^og_profiler_device=d1\.[^;]+; Path=\/__profiler;/)
+			]);
+			const device = device_on[0].slice(0, device_on[0].indexOf(';'));
+			expect(await next(`og_profiler=${token}; og_profiler_beacon=${mine}; ${device}`)).toEqual([]);
 			expect(await next(`og_profiler=${token}; og_profiler_beacon=${FLAG}`)).toHaveLength(1);
 			const logout = await handle({
 				event: make_event(
@@ -6591,6 +6597,7 @@ describe('the deep pictures on the host: visits, keep, the byte strip, nested tr
 			resolve: async (e) => {
 				await e.fetch('https://up.example.com/api/reviews?token=s3cret&ms=60#frag');
 				await e.fetch('/hell/api/session?token=s3cret');
+				await e.fetch('http://[::1/not-a-url?token=s3cret#frag');
 				return new Response('ok');
 			}
 		});
@@ -6598,6 +6605,7 @@ describe('the deep pictures on the host: visits, keep, the byte strip, nested tr
 		const t = decode_trace(raw)!;
 		expect(t.top!.map((x) => x.url).sort()).toEqual([
 			'/hell/api/session',
+			'http://[::1/not-a-url',
 			'up.example.com/api/reviews'
 		]);
 		expect(Buffer.from(raw, 'base64').toString('utf8')).not.toContain('token=');
