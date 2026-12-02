@@ -122,8 +122,8 @@ const yes = flags.has('-y') || flags.has('--yes');
 const noInstall = flags.has('--no-install');
 
 // ── small helpers ────────────────────────────────────────────────────────────
-function die(msg: string): never {
-	stdout.write(`\n${bad('✗')} ${msg}\n`);
+function die(msg: string, out: { write(text: string): unknown } = stdout): never {
+	out.write(`\n${bad('✗')} ${msg}\n`);
 	process.exit(1);
 }
 
@@ -863,7 +863,10 @@ async function federation_tools(
 	try {
 		spec = from_app.resolve('@ogygia/federation/tools');
 	} catch {
-		die(`\`ogygia ${command}\` needs @ogygia/federation in this app: install it, then retry.`);
+		die(
+			`\`ogygia ${command}\` needs @ogygia/federation in this app: install it, then retry.`,
+			process.stderr
+		);
 	}
 	return (await import(pathToFileURL(spec).href)) as typeof import('@ogygia/federation/tools');
 }
@@ -949,7 +952,7 @@ if (command === 'fragments') {
 		.then((code) => process.exit(code))
 		.catch((err) => die(err?.message ?? String(err)));
 } else if (command === 'keys') {
-	keys_mint().catch((err) => die(err?.message ?? String(err)));
+	keys_mint().catch((err) => die(err?.message ?? String(err), process.stderr));
 } else if (command === 'mcp') {
 	// `./mcp.js` is a sibling in dist (its own library-built module, NOT bundled into this CLI — the
 	// computed URL keeps rolldown from inlining the whole compiler here). It imports the compiler at

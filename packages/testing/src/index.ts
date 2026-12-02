@@ -68,6 +68,8 @@ import type { DevtoolsEvent } from '@ogygia/core/contract';
 import { OgygiaError, warn } from './messages.ts';
 import { render_story, restore_section } from './story.ts';
 
+const MAX_SCROLL_STEPS = 100;
+
 let engine_source: string | undefined;
 /** The testing engine as one script (scripts/engine-script.ts builds it beside this file's build). */
 function engine_script(): string {
@@ -553,7 +555,8 @@ export class Ogygia {
 	 * It waits for the page's devtools (`devtools()` from `@ogygia/devtools/vite` beside `ogygia()`;
 	 * on a build, `?og-devtools=on` or `turnOnDevtools`) up to the `timeout` option, then lets the
 	 * page settle `wait` ms (default 2500, 200 to 8000), scrolls it to wake `visible` regions
-	 * (`scroll: false` to not), and clicks `click` (a CSS selector: pointerover, pointerdown, click,
+	 * (`scroll: false` to not; at most 100 steps of 400px, so a page that grows as it scrolls ends
+	 * the walk too), and clicks `click` (a CSS selector: pointerover, pointerdown, click,
 	 * dispatched in the page) to wake an `interaction` one.
 	 *
 	 * ```ts
@@ -582,14 +585,15 @@ export class Ogygia {
 		}
 		await this.#wait(settle);
 		if (options.scroll !== false) {
-			await this.#in_page(async () => {
-				for (let y = 0; y <= document.body.scrollHeight; y += 400) {
+			await this.#in_page(async (max_steps: number) => {
+				for (let y = 0, step = 0; y <= document.body.scrollHeight && step < max_steps; y += 400) {
+					step++;
 					window.scrollTo(0, y);
 					// oxlint-disable-next-line ogygia/owned-effects -- runs in the page (sent as source, no imports): a pause inside the scroll walk it awaits, which ends itself
 					await new Promise((r) => setTimeout(r, 120));
 				}
 				window.scrollTo(0, 0);
-			}, null);
+			}, MAX_SCROLL_STEPS);
 			await this.#wait(500);
 		}
 		let clicked: boolean | null = null;

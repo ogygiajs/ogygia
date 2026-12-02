@@ -23,7 +23,7 @@ import { inspectRegions, scanRegions, type InspectedRegion } from '@ogygia/compi
 import { line } from './messages.ts';
 
 type FlagsInventory = typeof import('@ogygia/flags/inventory');
-type FederationTools = typeof import('@ogygia/federation/tools');
+type FederationTools = typeof import('@ogygia/federation/internal/tools');
 type Testing = typeof import('@ogygia/testing');
 type ProfilerReading = typeof import('@ogygia/devtools/report');
 
@@ -62,7 +62,10 @@ const reading_load = from_app<ProfilerReading>(
 	'@ogygia/devtools/report'
 );
 const inventory_load = from_app<FlagsInventory>('flag inventory', '@ogygia/flags/inventory');
-const federation_load = from_app<FederationTools>('federation tools', '@ogygia/federation/tools');
+const federation_load = from_app<FederationTools>(
+	'federation tools',
+	'@ogygia/federation/internal/tools'
+);
 const testing_load = from_app<Testing>('testing', '@ogygia/testing');
 
 /** The profiler's report reading, or null when the project has no `@ogygia/devtools`. */
@@ -652,6 +655,8 @@ async function tool_flags(args: Args): Promise<ToolResult> {
 		manifest_note = `\n\n> No build manifest yet — node_modules/.ogygia/flags-manifest.json appears after a client build.`;
 	else if (inv.stale.length)
 		manifest_note = `\n\n> ⚠️ In the last build's manifest but NOT in source now (deleted or renamed since): ${inv.stale.join(', ')}. Rebuild to refresh.`;
+	if (inv.truncated)
+		manifest_note += `\n\n> ⚠️ More than ${inv.files} source files: only the first ${inv.files} were read, so this list may be incomplete.`;
 
 	return text(dedent`
 		# ogygia flags — ${dir}
@@ -688,10 +693,12 @@ async function tool_fragment(args: Args): Promise<ToolResult> {
 		return fail(
 			`Probing a peer needs @ogygia/federation in ${process.cwd()} (the project this server runs in): install it, then retry.${tools ? ` (${tools.message})` : ''}`
 		);
-	const probe = await tools.probePeer(origin);
+	const { probe, catalog_read } = await tools.probe_peer(origin);
 	const posture = PAGE_POSTURE.get(probe.pages) ?? `HTTP ${probe.pages}`;
 	let widgets_block =
-		'No widget catalog (federate({ widgets }) not declared, or not an ogygia fragment origin).';
+		catalog_read === 'not-json'
+			? '__catalog returned non-JSON — not an ogygia widget catalog.'
+			: 'No widget catalog (federate({ widgets }) not declared, or not an ogygia fragment origin).';
 	if (probe.catalog) {
 		const { names, widgets } = probe.catalog;
 		const listed = names
