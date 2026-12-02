@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { bridge } from '../bridge.ts';
 
 const LOCKFILES: readonly string[] = [
 	'pnpm-lock.yaml',
@@ -20,7 +21,6 @@ const CONFIGS: readonly string[] = [
 ];
 
 const fn_ids = new WeakMap<object, string>();
-const installed = new Map<string, string>();
 
 function hash(text: string | Buffer): string {
 	return createHash('sha256').update(text).digest('hex').slice(0, 16);
@@ -57,12 +57,11 @@ export function cache_identity(value: unknown, seen: WeakSet<object> = new WeakS
 /**
  * What the app installed and how it configured it: the nearest lockfile up from `from`, and the
  * Vite and Svelte config files in `from`. A plugin or Shiki upgrade changes the lockfile; an option
- * a plugin keeps in a closure changes the config file. Read once per folder in a process: a build
- * reads its app once, and a dev server restarts when its config or installs change.
+ * a plugin keeps in a closure changes the config file. Reads the disk on each call: its caller (a
+ * preprocessor, a snippet renderer) reads it once and keeps the answer for its own life, so a dev
+ * server that restarts after a config edit reads it again.
  */
-export function install_identity(from: string = process.cwd()): string {
-	const known = installed.get(from);
-	if (known !== undefined) return known;
+export function install_identity(from: string): string {
 	const parts: string[] = [];
 	for (const name of CONFIGS) {
 		const file = path.join(from, name);
@@ -76,7 +75,11 @@ export function install_identity(from: string = process.cwd()): string {
 		}
 		if (path.dirname(dir) === dir) break;
 	}
-	const identity = parts.join(',');
-	installed.set(from, identity);
-	return identity;
+	return parts.join(',');
+}
+
+/** The app's install identity for the app being built: at the Vite root the `content()` plugin
+ *  saw, else the process's folder (a preprocessor run outside Vite). */
+export function app_identity(): string {
+	return install_identity(bridge.root ?? process.cwd());
 }

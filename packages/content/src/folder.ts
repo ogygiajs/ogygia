@@ -7,7 +7,7 @@ import {
 } from './convention.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { markdown, type MarkdownMeta } from './formats.ts';
-import { OgygiaError } from './messages/runtime.ts';
+import { OgygiaError, warn } from './messages/runtime.ts';
 import { FOLDER_GLOB_KEY, type FolderGlob } from './folder-own-glob.ts';
 import type { GlobMap, RawRecord, RawSource, Source } from './source.ts';
 
@@ -39,16 +39,6 @@ function common_prefix(keys: string[]): string {
 			prefix = prefix.slice(0, prefix.slice(0, -1).lastIndexOf('/') + 1);
 	}
 	return prefix;
-}
-
-function root_of(keys: string[], page_rx: RegExp): string {
-	const prefix = common_prefix(keys);
-	const pages = keys.filter((k) => page_rx.test(norm(k)));
-	const all_at_root =
-		pages.length > 0 &&
-		pages.every((k) => `/${norm(k).slice(prefix.length)}`.replace(page_rx, '') === '');
-	if (!all_at_root || prefix.length <= 1) return prefix;
-	return prefix.slice(0, prefix.slice(0, -1).lastIndexOf('/') + 1);
 }
 
 function unwrap(value: unknown): Record<string, unknown> {
@@ -94,10 +84,13 @@ export function folder<Meta = MarkdownMeta>(
 	const conv: Convention = { ...numbered(), ...opts.convention };
 	const build = opts.format ?? (markdown as unknown as (input: RawSource<unknown>) => Source<Meta>);
 
-	const prefix =
-		glob?.root !== undefined
-			? norm(glob.root).replace(TRAILING_SLASH_RE, '/')
-			: root_of(Object.keys(map), page_rx);
+	let prefix: string;
+	if (glob?.root !== undefined) prefix = norm(glob.root).replace(TRAILING_SLASH_RE, '/');
+	else {
+		prefix = common_prefix(Object.keys(map));
+		if (import.meta.env?.DEV && Object.keys(map).length)
+			warn('content_folder_root_unknown', { root: prefix });
+	}
 	const rel = (key: string) => `/${norm(key).slice(prefix.length)}`;
 
 	const page_map: GlobMap = {};

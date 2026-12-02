@@ -32,12 +32,22 @@ export function parse_git_spec(spec: string): GitSpec {
 	const m = SPEC_RE.exec(spec.trim());
 	if (!m) throw new OgygiaError('content_git_spec_invalid', { spec });
 	const sub = (m[4] ?? '').replace(EDGE_SLASHES_G, '');
-	if (sub.startsWith('-') || sub.split('/').some((seg) => seg === '..' || seg === '.'))
+	const ref = m[3] ?? 'HEAD';
+	if (
+		sub.startsWith('-') ||
+		GLOB_CHARS_RE.test(sub) ||
+		sub.split('/').some((seg) => seg === '..' || seg === '.') ||
+		(ref.startsWith('refs/') && !OWN_REFS_RE.test(ref))
+	)
 		throw new OgygiaError('content_git_spec_invalid', { spec });
-	return { owner: m[1]!, repo: m[2]!, ref: m[3] ?? 'HEAD', sub };
+	return { owner: m[1]!, repo: m[2]!, ref, sub };
 }
 
 const SHORT_SHA_RE = /^[0-9a-f]{7,39}$/i;
+const FULL_SHA_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+const OWN_REFS_RE = /^refs\/(?:heads|tags)\//;
+const GLOB_CHARS_RE = /[*?[\]{}!()\\]/;
+const NO_REMOTE_REF_RE = /couldn't find remote ref/i;
 
 /** A slug part: plain letters, digits, `.` and `-` stay, every other character is `_<hex>_`, so a
  *  part never holds the `~` that joins them and two different parts never spell one slug. */
@@ -128,13 +138,21 @@ export function materialize(
 		git(['remote', 'add', '--', 'origin', url], dir);
 		if (spec.sub) git(['sparse-checkout', 'init', '--cone'], dir);
 	}
+	if (FULL_SHA_RE.test(spec.ref) && !on_a_branch_or_tag(dir, spec.ref)) {
+		fs.rmSync(dir, { recursive: true, force: true });
+		throw new OgygiaError('content_git_sha_unreachable', {
+			repo: `${spec.owner}/${spec.repo}`,
+			sha: spec.ref
+		});
+	}
 	try {
 		git(
 			['fetch', '--depth', '1', '--filter=blob:none', '--end-of-options', 'origin', spec.ref],
 			dir
 		);
 	} catch (error) {
-		if (SHORT_SHA_RE.test(spec.ref))
+		const said = `${String((error as { stderr?: unknown }).stderr ?? '')}${(error as Error).message}`;
+		if (SHORT_SHA_RE.test(spec.ref) && NO_REMOTE_REF_RE.test(said))
 			throw new OgygiaError('content_git_short_sha', {
 				repo: `${spec.owner}/${spec.repo}`,
 				ref: spec.ref
@@ -146,6 +164,27 @@ export function materialize(
 	const sha = git(['rev-parse', 'HEAD'], dir);
 	write_sha(slug, sha);
 	return { dir, sha };
+}
+
+// @why a forge serves any commit of a repository's fork network by sha (a pull request's, a fork's), so a pinned sha must be one the repository's own branches or tags reach (test: test/git-checkout.test.ts › a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed)
+function on_a_branch_or_tag(dir: string, sha: string): boolean {
+	git(
+		[
+			'fetch',
+			'-q',
+			'--filter=tree:0',
+			'--no-tags',
+			'--end-of-options',
+			'origin',
+			'+refs/heads/*:refs/og-check/heads/*',
+			'+refs/tags/*:refs/og-check/tags/*'
+		],
+		dir
+	);
+	const holders = safe(() =>
+		git(['for-each-ref', '--format=%(refname)', '--contains', sha, '--', 'refs/og-check'], dir)
+	);
+	return !!holders;
 }
 
 function safe<T>(fn: () => T): T | null {

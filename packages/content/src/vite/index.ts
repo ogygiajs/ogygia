@@ -29,6 +29,7 @@ import { rewrite_regions } from '../macros/regions.ts';
 import { materialize } from '../macros/git.ts';
 import { content_hmr, type ContentHmrOptions } from './hmr.ts';
 import { content_leaks } from './leaks.ts';
+import { content_folder_roots } from './folder-roots.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { say, type Say } from '@ogygia/machine';
 
@@ -95,6 +96,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 		name: '@ogygia/content',
 		build(b) {
 			root = b.root;
+			bridge.root = b.root;
 			routes_dir = b.routesDir;
 			b.files({ root: path.dirname(LIB_DIR), dirs: [path.join(LIB_DIR, 'site', 'components')] });
 			// each content() call is owned by the run of the module that makes it (dev: core marks it)
@@ -133,6 +135,7 @@ export function content(options: ContentOptions = {}): [OgygiaPlugin, ...VitePlu
 	});
 	return [
 		plugin,
+		content_folder_roots(),
 		content_hmr(hmr),
 		content_checks(() => root, exts),
 		content_leaks(() => routes_dir)

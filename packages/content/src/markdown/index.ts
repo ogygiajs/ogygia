@@ -28,7 +28,7 @@ import { rehypeTextLt } from './rehype-text-lt.ts';
 import { parse_yaml } from './frontmatter.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
 import { DEFAULT_OVERRIDE_TAGS, rehypeOverrides, SLOT_TAG } from './rehype-overrides.ts';
-import { cache_identity, install_identity } from './cache-identity.ts';
+import { app_identity, cache_identity } from './cache-identity.ts';
 import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
 import {
 	configure_shiki,
@@ -409,14 +409,16 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 	// and a `node_modules`-cached CI build recompile-free. Alongside it, `regions` stores each
 	// region-emitted document's serialized `{ html }` — content as data-with-an-address, the artifact
 	// future layers (incremental builds, edge, on-demand baking) consume directly.
-	const installed = install_identity();
-	const remark_identity = cache_identity([remark_staged.pre, remark_staged.post]);
+	let installed: string | null = null;
+	const installed_now = (): string => (installed ??= app_identity());
+	let fixed_sig: string | null = null;
+	const rehype_ids = new WeakMap<Staged, string>();
 	const doc_cache = new BuildCache<{ code: string; deps?: string[]; reads?: string[] }>('markup');
 	// The document REGION rides ogygia's core RegionStore — markdown is one producer harnessing the
 	// shared currency, not the owner of a private format. Same address as the module-code entry.
 	const docs_store = new RegionStore('docs');
-	const doc_sig = (rehype_now: Staged, extensions_now: readonly MarkdownExtension[]) =>
-		[
+	const doc_sig = (rehype_now: Staged, extensions_now: readonly MarkdownExtension[]) => {
+		fixed_sig ??= [
 			String(region_mode),
 			String(headingIds),
 			JSON.stringify(headings),
@@ -425,26 +427,34 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			String(tabs),
 			String(headingAnchors),
 			String(codeIds),
-			remark_identity,
-			// generator-plugin cache identities (a directive expander over a .d.ts set, …) — dynamic, so
-			// an input edit re-keys every doc that could have expanded it (read late, like the variants)
-			[...remark_staged.cache_keys, ...rehype_now.cache_keys].map((k) => k()).join(','),
-			cache_identity([rehype_now.pre, rehype_now.post]),
+			cache_identity([remark_staged.pre, remark_staged.post]),
 			'text-lt2',
 			cfg.lightName,
 			cfg.darkName,
 			String(cfg.defaultColor),
 			String(cfg.wrapperClass),
 			cache_identity(cfg.transformers),
-			installed,
+			installed_now(),
 			cache_identity(pipeline.meta),
+			pipeline.variants.map((g) => `${g.pref.name}:${cache_identity(g.generate)}`).join(','),
+			code?.cacheSalt ?? ''
+		].join('\0');
+		let rehype_id = rehype_ids.get(rehype_now);
+		if (rehype_id === undefined) {
+			rehype_id = cache_identity([rehype_now.pre, rehype_now.post]);
+			rehype_ids.set(rehype_now, rehype_id);
+		}
+		return [
+			fixed_sig,
+			rehype_id,
+			// generator-plugin cache identities (a directive expander over a .d.ts set, …) — dynamic, so
+			// an input edit re-keys every doc that could have expanded it (read late, like the variants)
+			[...remark_staged.cache_keys, ...rehype_now.cache_keys].map((k) => k()).join(','),
 			// variant cache_keys are dynamic (a getter that includes the loaded TS version) — read late
-			pipeline.variants
-				.map((g) => `${g.pref.name}:${g.cache_key ?? ''}:${cache_identity(g.generate)}`)
-				.join(','),
-			code?.cacheSalt ?? '',
+			pipeline.variants.map((g) => g.cache_key ?? '').join(','),
 			extensions_now.map((e) => `${e.name}:${e.cache_key()}`).join(',')
 		].join('\0');
+	};
 
 	const mdsvex_opts: MdsvexOptions = {
 		extensions: exts,
@@ -462,10 +472,12 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			...remark_staged.post
 		] as MdsvexOptions['remarkPlugins'],
 		highlight: {
-			highlighter: create_mdsvex_highlighter(cfg, pipeline, code?.cacheSalt) as Extract<
-				MdsvexOptions['highlight'],
-				object
-			>['highlighter']
+			highlighter: create_mdsvex_highlighter(
+				cfg,
+				pipeline,
+				code?.cacheSalt,
+				installed_now
+			) as Extract<MdsvexOptions['highlight'], object>['highlighter']
 		},
 		// Use OUR frontmatter parser, not mdsvex's default js-yaml. It's a frontmatter parser first and
 		// a YAML parser second: a brace-wrapped title like `{@const}` / `{#each}` (Svelte docs source)

@@ -4,7 +4,7 @@
  * registers these in a build.
  */
 import type { MarkdownOptions } from '../markdown/index.ts';
-import { render_snippet } from '../markdown/snippet.ts';
+import { code_env, render_snippet, type CodeEnv } from '../markdown/snippet.ts';
 import { render_markdown } from '../markdown/render-md.ts';
 import type { JsRegion } from '@ogygia/compiler';
 import { rewrite_code } from './code.ts';
@@ -27,6 +27,11 @@ export interface SnippetMacro {
  * share one rewrite, so whichever runs first bakes both.
  */
 export function snippet_macros(config: () => MarkdownOptions | null | undefined): SnippetMacro[] {
+	let env: { for: MarkdownOptions | null | undefined; value: CodeEnv } | null = null;
+	const env_for = (cfg: MarkdownOptions | null | undefined): CodeEnv => {
+		if (env === null || env.for !== cfg) env = { for: cfg, value: code_env(cfg) };
+		return env.value;
+	};
 	const handler: SnippetMacro['handler'] = (code, m) => {
 		const cfg = config();
 		return rewrite_code(
@@ -35,7 +40,7 @@ export function snippet_macros(config: () => MarkdownOptions | null | undefined)
 			m.markupExts,
 			async (call) => {
 				if (call.kind === 'md') return render_markdown(cfg, call.source);
-				return (await render_snippet(cfg, call.source, call.lang, call.meta)).html;
+				return (await render_snippet(cfg, call.source, call.lang, call.meta, env_for(cfg))).html;
 			},
 			(src) => {
 				const r = m.regions(src);

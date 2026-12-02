@@ -221,7 +221,19 @@ export const CONTENT_BUILD_ERRORS = {
 		details: (): string => prose`
 			\`import.meta.og.loader.git()\` takes a repository as \`owner/repo\`, optionally with a
 			ref (\`@main\`, a tag, a full sha) and a folder inside it (\`:docs\`). No part may start
-			with \`-\`, and the folder may not climb out of the repository with \`..\`.
+			with \`-\`; a ref under \`refs/\` must be a branch (\`refs/heads/…\`) or a tag
+			(\`refs/tags/…\`); the folder may not climb out with \`..\` or hold glob characters.
+		`
+	},
+	content_git_sha_unreachable: {
+		text: (a: { repo: string; sha: string }): string =>
+			`git(${a.repo}): commit ${a.sha} is not on any branch or tag of ${a.repo}; refusing it`,
+		details: (): string => prose`
+			A forge serves every commit of a repository's fork network by sha, including a pull
+			request's or a fork's that the repository never took. A pinned sha must be reachable
+			from one of the repository's own branches or tags, so a build reads only what the
+			repository holds. Pin a commit that was merged, or name the branch or tag. The checkout
+			is removed.
 		`
 	},
 	content_git_short_sha: {

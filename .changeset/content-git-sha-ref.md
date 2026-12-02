@@ -2,4 +2,4 @@
 '@ogygia/content': patch
 ---
 
-`import.meta.og.loader.git('owner/repo@<sha>:path')` checks out that commit: every checkout now fetches the ref (a branch, a tag or a full sha) instead of cloning a branch, which refused a sha. A short sha fails with `content_git_short_sha`, which asks for the full 40-character one. A spec with no `:path` checks out the whole repository. A spec whose owner, repo, ref or path starts with `-`, or whose path climbs out with `..`, is refused as invalid, and every value the spec gives git is passed after `--end-of-options`.
+`import.meta.og.loader.git('owner/repo@<sha>:path')` checks out that commit: every checkout fetches the ref (a branch, a tag or a full sha) instead of cloning a branch, which refused a sha. A sha is taken only when one of the repository's own branches or tags reaches it (checked once, on its first checkout); a commit only a pull request or a fork holds fails with `content_git_sha_unreachable`.

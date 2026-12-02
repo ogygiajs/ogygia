@@ -276,6 +276,18 @@ export const CONTENT_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const CONTENT_WARNINGS = {
+	content_folder_root_unknown: {
+		text: (a: { root: string }): string =>
+			`folder(): no glob root is known, so ids are taken below the folder its files share ('${a.root}')`,
+		details: (): string => prose`
+			A \`folder()\` collection takes its ids below its root. The content plugin knows the root
+			of \`loader.folder()\`, \`git()\` and a \`folder(import.meta.glob('<folder>/…'))\` written
+			in a module, from the glob's static base. This one got no root: a glob that starts with
+			\`*\`, or a map built by hand. Its ids are taken below the folder its files share, so
+			adding a file elsewhere can change every id. Pass a glob with a fixed folder before its
+			first \`*\` (\`'./docs/**/+doc.svx'\`), or use \`loader.folder('./docs')\`.
+		`
+	},
 	content_block_unregistered: {
 		text: (a: { type: string }): string => prose`
 			blocks: no block registered for type ${a.type} — skipped. Add it to your registry, or fix

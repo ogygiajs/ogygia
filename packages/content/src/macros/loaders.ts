@@ -367,6 +367,74 @@ function static_base(pattern: string): string {
 	return `${segs.slice(0, at < 0 ? segs.length - 1 : at).join('/')}/`;
 }
 
+/**
+ * Stamp each hand-written `folder(import.meta.glob(…))` (with `folder` imported from
+ * `@ogygia/content`) with its glob's static base, through the folder-glob mark `loader.folder()`
+ * sets, so every folder source has a real root. A glob with no static base (it starts with magic)
+ * is left alone: `folder()` then says it guesses. Returns null when nothing changed.
+ */
+export function stamp_folder_roots(src: string, id: string): string | null {
+	if (!src.includes('@ogygia/content') || !src.includes('import.meta.glob')) return null;
+	const { program, ok } = parse_module(src, id);
+	if (!ok || !program) return null;
+	const locals = new Set<string>();
+	walk(program as Node, (n) => {
+		if (n.type !== 'ImportDeclaration') return;
+		if ((n.source as { value?: unknown } | undefined)?.value !== '@ogygia/content') return;
+		for (const s of (n.specifiers as Node[] | undefined) ?? []) {
+			const imported = (s.imported as { name?: unknown } | undefined)?.name;
+			const local = (s.local as { name?: unknown } | undefined)?.name;
+			if (imported === 'folder' && typeof local === 'string') locals.add(local);
+		}
+	});
+	if (!locals.size) return null;
+	const edits: { at: number; end: number; text: string }[] = [];
+	walk(program as Node, (n) => {
+		if (n.type !== 'CallExpression') return;
+		const callee = n.callee as Node & { name?: unknown };
+		if (callee.type !== 'Identifier' || !locals.has(callee.name as string)) return;
+		const [glob, opts] = (n.arguments as Node[] | undefined) ?? [];
+		if (!glob || !is_import_meta_glob(glob)) return;
+		const first = first_glob_literal(glob);
+		if (first === null) return;
+		const root = static_base(first);
+		if (root === '/' || GLOB_MAGIC.test(first.split('/')[0]!)) return;
+		const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify({ root })} }`;
+		if (!opts) {
+			edits.push({ at: glob.end, end: glob.end, text: `, Object.assign(${mark})` });
+			return;
+		}
+		const text = src.slice(opts.start, opts.end);
+		if (text.includes(FOLDER_GLOB_KEY)) return;
+		edits.push({ at: opts.start, end: opts.end, text: `Object.assign(${mark}, ${text})` });
+	});
+	if (!edits.length) return null;
+	let out = src;
+	for (const e of edits.sort((a, b) => b.at - a.at))
+		out = out.slice(0, e.at) + e.text + out.slice(e.end);
+	return out;
+}
+
+function is_import_meta_glob(n: Node): boolean {
+	if (n.type !== 'CallExpression') return false;
+	const callee = n.callee as ChainNode | undefined;
+	return (
+		callee?.type === 'MemberExpression' &&
+		callee.property?.name === 'glob' &&
+		callee.object?.type === 'MetaProperty'
+	);
+}
+
+function first_glob_literal(call: Node): string | null {
+	const arg = ((call.arguments as Node[] | undefined) ?? [])[0] as
+		| (Node & { value?: unknown; elements?: Array<Node & { value?: unknown }> })
+		| undefined;
+	if (!arg) return null;
+	if (typeof arg.value === 'string') return arg.value;
+	const el = arg.elements?.[0];
+	return el && typeof el.value === 'string' ? el.value : null;
+}
+
 function folder_opts(glob: FolderGlob, clean: string | null | undefined): string {
 	const mark = `{ [Symbol.for(${JSON.stringify(FOLDER_GLOB_KEY)})]: ${JSON.stringify(glob)} }`;
 	return `, Object.assign(${mark}${clean ? `, ${clean}` : ''})`;

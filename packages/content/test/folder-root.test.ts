@@ -2,6 +2,7 @@
 // pages happen to share. One page, or pages all in one subfolder, keep the folders between the root
 // and the page.
 import { describe, expect, it, vi } from 'vitest';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { folder } from '../src/folder.ts';
 import { rewrite_loaders } from '../src/macros/loaders.ts';
 import { stamp_folder_roots } from '../src/vite/folder-roots.ts';
@@ -33,7 +34,10 @@ describe('a folder with one page', () => {
 
 /** Runs a hand-written `folder(import.meta.glob(…))` module as the content plugin builds it. */
 async function hand_written(glob: string, keys: string[]): Promise<string[]> {
-	const src = `import { folder } from '@ogygia/content';\nexport const src = folder(import.meta.glob(${JSON.stringify(glob)}));\n`;
+	const src = `${dedent`
+		import { folder } from '@ogygia/content';
+		export const src = folder(import.meta.glob(${JSON.stringify(glob)}));
+	`}\n`;
 	const code = stamp_folder_roots(src, '/app/src/lib/docs.server.ts') ?? src;
 	const expr = code
 		.slice(code.indexOf('export const src = ') + 19)

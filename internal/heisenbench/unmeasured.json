@@ -350,7 +350,7 @@
 		},
 		{
 			"id": "packages/content/src/markdown/cache-identity.ts > install_identity",
-			"reason": "build time, reads the lockfile and config files from disk (file system work, no step count to measure) once per folder per process, then answers from a memo; proven in packages/content/test/markdown-cache-identity.test.ts"
+			"reason": "build time, reads the lockfile and config files from disk (file system work, no step count to measure); each preprocessor and snippet renderer reads it once and keeps the answer for its own life; proven in packages/content/test/markdown-cache-identity.test.ts"
 		},
 		{
 			"id": "packages/content/src/markdown/cache-identity.ts > install_identity > find:0~668c8b",

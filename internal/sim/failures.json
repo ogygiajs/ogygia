@@ -268,12 +268,18 @@
 		},
 		{
 			"site": "packages/content/src/macros/git.ts > materialize > throw:1",
-			"reason": "a git() fetch of a short sha fails: the build says content_git_short_sha, asking for the full 40-character sha, instead of git's own error",
+			"reason": "a pinned sha that none of the repository's own branches or tags reaches is refused with content_git_sha_unreachable, and its checkout removed",
+			"test": "packages/content/test/git-checkout.test.ts",
+			"name": "a sha on no branch or tag of the repo (a pull request’s) is refused, and its checkout removed"
+		},
+		{
+			"site": "packages/content/src/macros/git.ts > materialize > throw:2",
+			"reason": "a git() fetch of a short sha the remote cannot find fails: the build says content_git_short_sha, asking for the full 40-character sha, instead of git's own error",
 			"test": "packages/content/test/git-checkout.test.ts",
 			"name": "a short sha is told to be the full 40-character sha"
 		},
 		{
-			"site": "packages/content/src/macros/git.ts > materialize > throw:2",
+			"site": "packages/content/src/macros/git.ts > materialize > throw:3",
 			"reason": "a git() fetch that fails for any reason but a short sha: git's own error goes on as the build's error (a short sha gets content_git_short_sha first)",
 			"test": "packages/content/test/git-checkout.test.ts",
 			"name": "a ref the repository does not have fails the build with git’s own error"
