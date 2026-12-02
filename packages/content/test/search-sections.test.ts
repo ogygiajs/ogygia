@@ -347,9 +347,21 @@ describe('search sections follow the parsed headings (#2281)', () => {
 
 	it('an indented heading line is a heading, as the page compiles it, and later anchors stay put', async () => {
 		expect(
-			await sections(
-				'Lead\n\n    ## Install\n\n    install text\n\n## Usage\n\nusage text\n\n## Install\n\nsecond install\n'
-			)
+			await sections(dedent`
+				Lead
+
+				    ## Install
+
+				    install text
+
+				## Usage
+
+				usage text
+
+				## Install
+
+				second install
+			`)
 		).toEqual([
 			[null, 'Lead'],
 			['install', 'install text'],
@@ -360,9 +372,23 @@ describe('search sections follow the parsed headings (#2281)', () => {
 
 	it('a tab-indented heading inside a component starts its own section', async () => {
 		expect(
-			await sections(
-				'Lead\n\n<Tabs>\n<Tab>\n\n\t## Alpha\n\n\tAlpha text\n\n</Tab>\n</Tabs>\n\n## After\n\nAfter text\n'
-			)
+			await sections(dedent`
+				Lead
+
+				<Tabs>
+				<Tab>
+
+					## Alpha
+
+					Alpha text
+
+				</Tab>
+				</Tabs>
+
+				## After
+
+				After text
+			`)
 		).toEqual([
 			[null, 'Lead'],
 			['alpha', 'Alpha text'],
