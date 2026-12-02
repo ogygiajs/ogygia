@@ -96,26 +96,28 @@ Pair it with a head script that applies the stored theme before first paint, wit
 </button>
 
 <style>
-	/* Self-contained: works with OR without theme.css (colors inherit; sizing is intrinsic). */
-	.og-theme-toggle {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 2rem;
-		height: 2rem;
-		padding: 0;
-		border: 1px solid transparent;
-		border-radius: 8px;
-		background: none;
-		color: inherit;
-		cursor: pointer;
-	}
-	.og-tt {
-		display: none;
-	}
-	:global(:root:not([data-theme])) .og-tt-system,
-	:global(:root[data-theme='light']) .og-tt-light,
-	:global(:root[data-theme='dark']) .og-tt-dark {
-		display: inline;
+	@layer ogygia {
+		/* Self-contained: works with OR without theme.css (colors inherit; sizing is intrinsic). */
+		.og-theme-toggle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 2rem;
+			height: 2rem;
+			padding: 0;
+			border: 1px solid transparent;
+			border-radius: 8px;
+			background: none;
+			color: inherit;
+			cursor: pointer;
+		}
+		.og-tt {
+			display: none;
+		}
+		:global(:root:not([data-theme])) .og-tt-system,
+		:global(:root[data-theme='light']) .og-tt-light,
+		:global(:root[data-theme='dark']) .og-tt-dark {
+			display: inline;
+		}
 	}
 </style>

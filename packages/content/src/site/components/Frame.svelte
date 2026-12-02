@@ -2,9 +2,10 @@
 @component
 The page frame: a sidebar beside the main content, with an optional header and footer. For each
 region, pass a component to replace it, `false` or `null` to remove it, or nothing for the default
-(the `Sidebar` with the site's nav tree; no header or footer). Sets the shell context (the site and
-its mount base), so components inside find the site without passing it down. Starts with a skip
-link to `<main>`.
+(the `Sidebar` with the site's nav tree; no header or footer). Sets the shell context (the site, its
+mount base, and its `data.title`, which a `<Doc>` or `<BlogPost>` inside adds to the document
+title), so components inside find the site without passing it down. Starts with a skip link to
+`<main>`.
 
 ```svelte
 <Frame {site}>{@render children()}</Frame>
@@ -44,7 +45,12 @@ link to `<main>`.
 	// svelte-ignore state_referenced_locally
 	const the_base = base ?? mountBase(page.url, page.params.slug ?? '');
 	// svelte-ignore state_referenced_locally
-	set_shell_context({ site, base: the_base, components: site.components });
+	set_shell_context({
+		site,
+		base: the_base,
+		components: site.components,
+		...(site.data?.title ? { title: site.data.title } : {})
+	});
 
 	// svelte-ignore state_referenced_locally
 	const tree: NavTree =

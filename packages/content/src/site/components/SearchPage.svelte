@@ -17,6 +17,7 @@ export const load = async ({ url }) => {
 ```
 -->
 <script lang="ts">
+	import { document_title, get_shell_context } from '../context.ts';
 	import type { SearchHit } from '../search.ts';
 
 	let {
@@ -33,7 +34,14 @@ export const load = async ({ url }) => {
 		/** Form GET target. Default: submit to the current URL (`/search?q=…`). */
 		action?: string;
 	} = $props();
+
+	const shell = get_shell_context();
+	const doc_title = $derived(document_title(title, shell));
 </script>
+
+<svelte:head>
+	<title>{doc_title}</title>
+</svelte:head>
 
 <div class="og-article og-searchpage">
 	<h1 class="og-title">{title}</h1>

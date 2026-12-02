@@ -21,6 +21,11 @@ export function set_shell_context(ctx: ShellContext): void {
 	setContext(KEY, ctx);
 }
 
+/** A page's document title: its own, then the shell's site name when there is one. */
+export function document_title(title: string, shell: ShellContext | undefined): string {
+	return shell?.title ? `${title} — ${shell.title}` : title;
+}
+
 /** The shell's context, for a brick inside `<Shell>`: the site without passing it down as props.
  *  The shell sets it once; a brick given explicit props (used outside a shell) needs none. */
 export function get_shell_context(): ShellContext | undefined {

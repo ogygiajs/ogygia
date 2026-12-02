@@ -194,6 +194,16 @@ export const CONTENT_ERRORS = {
 			the next change. Fix the content, or the outline.
 		`
 	},
+	content_search_section_starts: {
+		text: (a: { detail: string }): string =>
+			`a page's search sections are out of order: ${a.detail}`,
+		details: (): string => prose`
+			The search index splits each page into sections at its headings, in the order the page
+			lists them. Two headings found on one line, or a later one found above an earlier one,
+			would hand one section's text to another. This is a bug in ogygia: please report it with
+			the page's source.
+		`
+	},
 	content_search_index_fetch_failed: {
 		text: (a: { url: string; status: number }): string =>
 			`could not load the search index at ${a.url} (HTTP ${a.status}). Did you mount site.emit.search()?`,
