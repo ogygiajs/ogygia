@@ -372,6 +372,7 @@ describe('sheet order', () => {
 		const region_open = '<ogygia-region entry="./a.js" data-og-fp="f1">';
 		const A = '<style data-og-head="A">.A{}</style>';
 		const B = '<style data-og-head="B">.B{}</style>';
+		const META = '<meta name="ogygia-first-load">';
 
 		it('a sheet held back by a template goes right after it closes, in its own chunk, not at the end of the body: a later chunk’s element of the key streams after it', async () => {
 			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
@@ -404,6 +405,47 @@ describe('sheet order', () => {
 			await chunk(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
 			const two = await chunk('<x-b>b</x-b></template></x-host><p>p</p>', { done: false });
 			expect(two.html).toBe(`<x-b>b</x-b></template>${A}${B}</x-host><p>p</p>`);
+		});
+
+		it('a template inside a template: the sheet waits for the outer one to close, not the inner', async () => {
+			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
+			await chunk(head_part, { done: false });
+			const out = await chunk(
+				'<template><x-host><template shadowrootmode="open"><x-a>a</x-a></template></x-host></template><p>p</p>',
+				{ done: false }
+			);
+			expect(out.html).toBe(
+				`<template><x-host><template shadowrootmode="open"><x-a>a</x-a></template></x-host></template>${META}${A}<p>p</p>`
+			);
+		});
+
+		it('a stray end tag inside a template does not end it: the sheet waits for the template’s own close', async () => {
+			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
+			await chunk(head_part, { done: false });
+			const out = await chunk('<div><template></div><x-a>a</x-a></template><p>p</p>', {
+				done: false
+			});
+			expect(out.html).toBe(`<div><template></div><x-a>a</x-a></template>${META}${A}<p>p</p>`);
+		});
+
+		it('a body chunk whose template never closes writes the waiting sheets ahead of the restore script that needs them', async () => {
+			const { chunk } = response([
+				card('x-b', '<i>b</i>', [], 'own'),
+				with_sheets('x-a', [page_sheet('A')])
+			]);
+			await chunk(head_part, { done: false });
+			await chunk(`${region_open}<x-b>b</x-b>`, { done: false });
+			const out = await chunk('<template><x-a>a</x-a></body></html>');
+			expect(out.body.startsWith(A)).toBe(true);
+			expect(out.body).toContain('<script');
+			expect(out.html).not.toContain(A);
+		});
+
+		it('the last chunk ending with sheets still waiting, and no script to go before, writes them at its end', async () => {
+			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
+			await chunk(head_part, { done: false });
+			const out = await chunk('<template><x-a>a</x-a>');
+			expect(out.html).toBe(`<template><x-a>a</x-a>${META}${A}`);
 		});
 	});
 

@@ -80,6 +80,16 @@ describe('hold', () => {
 		);
 	});
 
+	it('class tokens join on HTML whitespace only: a held class with a no-break space stays one token', async () => {
+		const styled = card(undefined, (h) =>
+			h.replace('<og-held og-i="0">', '<og-held class="c" og-i="0">')
+		);
+		const out = await response([styled]).pass.region(
+			'<x-card><x-panel class="a b">p</x-panel></x-card>'
+		);
+		expect(out).toContain('<x-panel og-c="0.0" class="a b c"');
+	});
+
 	it('a mark that writes an attribute twice counts the first, as a browser parses it', async () => {
 		const twice = card(undefined, (h) =>
 			h.replace('<og-held og-i="0">', '<og-held og-i="0" og-i="1" title="a" title="b">')
@@ -142,7 +152,7 @@ describe('hold', () => {
 		});
 
 	it('a mark the render wrote text or an element into fails the element, said as rewrite_element_failed', async () => {
-		for (const inner of ['junk', '<b>junk</b>']) {
+		for (const inner of ['junk', '<b>junk</b>', ' ', '   ']) {
 			const { pass, failed } = response([
 				card(undefined, (h) =>
 					h.replace('<og-held og-i="0"></og-held>', `<og-held og-i="0">${inner}</og-held>`)
