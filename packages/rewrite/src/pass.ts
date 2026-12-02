@@ -103,7 +103,6 @@ interface Unit {
 	el: string;
 	cur: string;
 	record: MarkRecord | null;
-	sheets: RewriteSheet[] | null;
 	changed: boolean;
 }
 
@@ -145,7 +144,9 @@ function sheet_tag(s: RewriteSheet): string {
 
 const SHEET_INVALID = 'a sheet needs a key, its css, and a scope of page or shadow';
 const USED_BY_INVALID = "a sheet's usedBy is a tag name, a .class or '*', or a list of them";
-const USED_BY_ENTRY = /^(\*|[a-zA-Z][\w-]*|\.[^\s.]+)$/;
+const SHEET_KEY_SPACE = "a sheet's key has no whitespace: og-shadow lists keys split by spaces";
+const USED_BY_ENTRY = /^(\*|[a-zA-Z][\w.-]*|\.[^\s.]+)$/;
+const SPACE = /\s/;
 
 function used_by_error(used: unknown): string | null {
 	if (used === undefined) return null;
@@ -183,6 +184,7 @@ function valid_sheets(v: unknown): readonly RewriteSheet[] | null | string {
 			(o.scope !== 'page' && o.scope !== 'shadow')
 		)
 			return SHEET_INVALID;
+		if (SPACE.test(o.key)) return SHEET_KEY_SPACE;
 		const bad = sheet_attrs_error(o.attrs) ?? used_by_error(o.usedBy);
 		if (bad) return bad;
 	}
@@ -478,8 +480,8 @@ async function run_steps(
 	res: Response,
 	ctx: RewriteContext,
 	whole: { kind: RewriteKind; csr: boolean } | null
-): Promise<Declared[]> {
-	const order: Declared[] = [];
+): Promise<RewriteSheet[]> {
+	const order: RewriteSheet[] = [];
 	for (const step of res.steps) {
 		if (cancelled(res)) return order;
 		if (step.page) {
@@ -539,7 +541,7 @@ async function run_steps(
 		}
 		for (const unit of units) {
 			const sheets = declared.get(unit);
-			if (sheets) for (const sheet of sheets) order.push({ unit, sheet });
+			if (sheets) order.push(...sheets);
 		}
 	}
 	return order;
@@ -574,19 +576,15 @@ function page_failed(res: Response, ctx: RewriteContext, error: string, thrown: 
 	console.error(e, thrown ?? '');
 }
 
-interface Declared {
-	unit: Unit;
-	sheet: RewriteSheet;
-}
-
-function choose_sheets(order: readonly Declared[], res: Response): void {
-	const won = new Set<string>();
-	for (const { unit, sheet } of order) {
-		if (res.sent.has(sheet.key) || won.has(sheet.key)) continue;
-		won.add(sheet.key);
-		(unit.sheets ??= []).push(sheet);
+function choose_sheets(order: readonly RewriteSheet[], res: Response): RewriteSheet[] {
+	const chosen: RewriteSheet[] = [];
+	for (const sheet of order) {
+		if (res.sent.has(sheet.key)) continue;
+		res.sent.add(sheet.key);
+		chosen.push(sheet);
 		if (sheet.usedBy !== undefined) res.used.push(used_sheet(sheet));
 	}
+	return chosen;
 }
 
 function used_sheet(s: RewriteSheet): UsedSheet {
@@ -604,15 +602,11 @@ function named_sheets(html: string, res: Response): string {
 	return res.used.length ? with_used_sheets(html, res.used) : html;
 }
 
-function sheets_for(unit: Unit, res: Response, head: string[] | null): string {
-	if (!unit.sheets) return '';
+function sheet_tags(chosen: readonly RewriteSheet[], head: string[] | null): string {
 	let inline = '';
-	for (const s of unit.sheets) {
-		if (res.sent.has(s.key)) continue;
-		res.sent.add(s.key);
-		if (head && res.head_open) head.push(sheet_tag(s));
+	for (const s of chosen)
+		if (head) head.push(sheet_tag(s));
 		else inline += sheet_tag(s);
-	}
 	return inline;
 }
 
@@ -685,12 +679,15 @@ async function rewrite_chunk(
 			el,
 			cur: marked ? marked.html : el,
 			record: marked ? marked.record : null,
-			sheets: null,
 			changed: false
 		};
 	});
-	choose_sheets(await run_steps(units, res, res.ctx('document', page.csr, page.answer), null), res);
+	const chosen = choose_sheets(
+		await run_steps(units, res, res.ctx('document', page.csr, page.answer), null),
+		res
+	);
 	const head: string[] = [];
+	let lead = sheet_tags(chosen, res.head_open ? head : null);
 	const out: string[] = [];
 	let pos = 0;
 	let restored = 0;
@@ -707,7 +704,10 @@ async function rewrite_chunk(
 		const slot = out.push('', '') - 2;
 		if (style_at === -1 && s.stand_ins) style_at = slot;
 		if (meta_at === -1 && s.first_load) meta_at = slot + 1;
-		if (units[i].changed) out.push(sheets_for(units[i], res, head));
+		if (lead && units[i].changed) {
+			out.push(lead);
+			lead = '';
+		}
 		out.push(s.html);
 		pos = span.end;
 		restored += s.restored;
@@ -764,15 +764,14 @@ async function rewrite_whole(
 		el: html,
 		cur: marked ? marked.html : html,
 		record: marked ? marked.record : null,
-		sheets: null,
 		changed: false
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
-	choose_sheets(order, res);
+	const chosen = choose_sheets(order, res);
 	const region = kind === 'region';
 	const head: string[] = [];
-	const lead = sheets_for(unit, res, region ? null : head);
+	const lead = sheet_tags(chosen, region || !res.head_open ? null : head);
 	if (!marked) return { html: lead + unit.cur, head: head.join(''), body: '' };
 	const s = settle(named_sheets(unit.cur, res), marked.record, { dev: res.dev });
 	if (region)

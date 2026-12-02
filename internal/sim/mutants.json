@@ -738,20 +738,29 @@
 	{
 		"id": "rewrite-sheet-never-sent",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "sheets_for",
-		"code": "if (res.sent.has(s.key)) continue;",
+		"in": "choose_sheets",
+		"code": "if (res.sent.has(sheet.key)) continue;",
 		"operator": "statement",
-		"from": "if (res.sent.has(s.key))",
+		"from": "if (res.sent.has(sheet.key))",
 		"to": "if (true)"
 	},
 	{
 		"id": "rewrite-sheets-not-placed",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "rewrite_chunk",
-		"code": "if (units[i].changed) out.push(sheets_for(units[i], res, head));",
+		"code": "if (lead && units[i].changed) {",
 		"operator": "statement",
-		"from": "if (units[i].changed)",
+		"from": "if (lead && units[i].changed)",
 		"to": "if (false)"
+	},
+	{
+		"id": "rewrite-sheets-against-page-order",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "run_steps",
+		"code": "if (step_sheets) step_sheets.unshift(...r.sheets);",
+		"operator": "statement",
+		"from": "step_sheets.unshift(",
+		"to": "step_sheets.push("
 	},
 	{
 		"id": "rewrite-stand-in-style-dropped",
