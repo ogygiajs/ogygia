@@ -49,13 +49,14 @@ describe('usedBy', () => {
 
 	it('a class names the elements that carry it, a tag name matches in any case, and a sheet that names nothing there is left out', async () => {
 		const out = await response([
-			card('x-card', '<span class="a sc-x-icon b">i</span><X-Badge>2</X-Badge>', [
+			card('x-card', '<span class="a sc-x-icon b">i</span><X-Badge>2</X-Badge><x-chip>c</x-chip>', [
 				sheet('icon', '.sc-x-icon'),
 				sheet('badge', ['x-badge']),
+				sheet('chip', 'X-Chip'),
 				sheet('menu', ['x-menu', '.sc-x-menu'])
 			])
 		]).pass.region('<x-card>hi</x-card>');
-		expect(shadow_of(out, 'x-card')).toBe('x-card.shadow icon badge');
+		expect(shadow_of(out, 'x-card')).toBe('x-card.shadow icon badge chip');
 	});
 
 	it('the children Svelte gave the host are its light DOM: an element there never counts', async () => {
@@ -142,6 +143,30 @@ describe('usedBy', () => {
 		const b = await chunk(`${island('<x-card>second</x-card>')}</body></html>`);
 		expect(shadow_of(a.html, 'x-card')).toBe('own early');
 		expect(shadow_of(b.html, 'x-card')).toBe('own early late');
+	});
+
+	it('two rewrites over one host: keys come in rewrite order, the earlier rewrite’s first', async () => {
+		const later: ElementRewrite = {
+			match: ['x-card'],
+			render: (els) => els.map((el) => ({ html: el.html, sheets: [sheet('b', 'x-b')] }))
+		};
+		const out = await response([
+			card('x-card', '<x-a>a</x-a><x-b>b</x-b>', [sheet('a', 'x-a')], 'own'),
+			later
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(out, 'x-card')).toBe('own a b');
+	});
+
+	it('two rewrites declaring one key: the earlier rewrite’s sheet is the first, and its usedBy is the one that counts', async () => {
+		const later: ElementRewrite = {
+			match: ['x-card'],
+			render: (els) => els.map((el) => ({ html: el.html, sheets: [sheet('k', 'x-b')] }))
+		};
+		const out = await response([
+			card('x-card', '<x-b>b</x-b>', [sheet('k', 'x-a')], 'own'),
+			later
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(out, 'x-card')).toBe('own');
 	});
 
 	it('a key an earlier chunk sent without usedBy keeps that sheet: a later chunk’s usedBy for the key adds nothing', async () => {

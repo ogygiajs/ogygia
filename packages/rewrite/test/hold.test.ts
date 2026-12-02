@@ -169,6 +169,17 @@ describe('hold', () => {
 		]);
 	});
 
+	it('a self-closed mark with its own end tag, and a mark holding only whitespace, are empty marks, as a browser reads them', async () => {
+		for (const mark of ['<og-held og-i="0"/></og-held>', '<og-held og-i="0">\n\t </og-held>']) {
+			const { pass, failed } = response([
+				card(undefined, (h) => h.replace('<og-held og-i="0"></og-held>', mark))
+			]);
+			const out = await pass.region('<x-card><x-panel>p</x-panel></x-card>');
+			expect(failed).toEqual([]);
+			expect(out).toContain('<slot><x-panel og-c="0.0">p</x-panel></slot>');
+		}
+	});
+
 	it('a mark written as one self-closed tag is put back like an empty one', async () => {
 		const out = await response([
 			card(undefined, (h) => h.replace('<og-held og-i="0"></og-held>', '<og-held og-i="0"/>'))
