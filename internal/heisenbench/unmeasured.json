@@ -2333,6 +2333,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/content/src/site/search.ts > section_starts_rise",
+			"reason": "a dev and rules-build check, folded out of production: one compare per heading of a page; run by packages/content/test/search-rules.test.ts"
+		},
+		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > details",
 			"reason": "a message table entry: wording only"
 		},
