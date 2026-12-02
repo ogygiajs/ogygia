@@ -1,6 +1,6 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
-import { decode, tag_name, VOID } from './reversible.ts';
+import { decode, HTML_SPACE, tag_name, VOID } from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
@@ -60,8 +60,7 @@ export interface Held {
 
 const HOLDER = 'og-hc';
 const HOLDER_IN = /og-hc/i;
-const MARK_END = /^<\/og-held\s*>/i;
-const SPACE = /\s/;
+const MARK_END = new RegExp(`^</og-held${HTML_SPACE.source}*>`, 'i');
 
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
@@ -173,7 +172,7 @@ function mark_attrs(html: string, ne: number) {
 		if (lower === HELD_INDEX) index = value;
 		else if (lower === HOLDER) {
 			let from = ns;
-			while (from > ne && /\s/.test(html[from - 1])) from--;
+			while (from > ne && HTML_SPACE.test(html[from - 1])) from--;
 			let to = ne_;
 			if (vq !== -1) to = vq === 0 ? ve : ve + 1;
 			holder = { value, from, to };
@@ -255,7 +254,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 		if (placed[n]) return lost(`the render wrote held mark ${n} more than once`);
 		placed[n] = 1;
 		let body = at.end;
-		while (body < html.length && SPACE.test(html[body])) body++;
+		while (body < html.length && HTML_SPACE.test(html[body])) body++;
 		if (MARK_END.test(html.slice(body, body + 16))) mark_end = body;
 		else if (html.charCodeAt(at.end - 2) === 47) body = at.end;
 		else
@@ -325,7 +324,7 @@ function with_attrs(part: string, attrs: readonly MarkAttr[]): string {
 		if (!names.has(lower)) return;
 		if (!own.has(lower)) own.set(lower, vq === -1 ? '' : decode(part.slice(vs, ve)));
 		let from = ns;
-		while (from > at.ne && /\s/.test(part[from - 1])) from--;
+		while (from > at.ne && HTML_SPACE.test(part[from - 1])) from--;
 		cut.push({ from, to: end });
 	});
 	const pieces: string[] = [];
@@ -340,8 +339,8 @@ function with_attrs(part: string, attrs: readonly MarkAttr[]): string {
 		const mine = own.get(lower);
 		let value = a.value;
 		if (lower === 'class' && mine !== undefined) {
-			const tokens = mine.split(/\s+/).filter(Boolean);
-			for (const t of a.value.split(/\s+/)) if (t && !tokens.includes(t)) tokens.push(t);
+			const tokens = mine.split(HTML_SPACE).filter(Boolean);
+			for (const t of a.value.split(HTML_SPACE)) if (t && !tokens.includes(t)) tokens.push(t);
 			value = tokens.join(' ');
 		}
 		pieces.push(` ${a.name}="${escapeAttr(value)}"`);

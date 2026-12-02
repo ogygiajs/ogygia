@@ -7,6 +7,7 @@ import { buggify, random } from '@ogygia/machine';
 import {
 	check_script,
 	closes_all,
+	HTML_SPACE,
 	LocalMarks,
 	mark,
 	mark_with,
@@ -148,7 +149,6 @@ const USED_BY_INVALID = "a sheet's usedBy is a tag name, a .class or '*', or a l
 const SHEET_KEY_SPACE =
 	"a sheet's key has no HTML whitespace (space, tab, line feed, form feed, carriage return): og-shadow lists keys split by it";
 const USED_BY_ENTRY = /^(\*|[a-zA-Z][\w.-]*|\.[^\s.]+)$/;
-const SPACE = /[ \t\n\f\r]/;
 
 function used_by_error(used: unknown): string | null {
 	if (used === undefined) return null;
@@ -186,7 +186,7 @@ function valid_sheets(v: unknown): readonly RewriteSheet[] | null | string {
 			(o.scope !== 'page' && o.scope !== 'shadow')
 		)
 			return SHEET_INVALID;
-		if (SPACE.test(o.key)) return SHEET_KEY_SPACE;
+		if (HTML_SPACE.test(o.key)) return SHEET_KEY_SPACE;
 		const bad = sheet_attrs_error(o.attrs) ?? used_by_error(o.usedBy);
 		if (bad) return bad;
 	}
@@ -461,7 +461,7 @@ function outer_mark(html: string): { html: string; attr: string } | null {
 	const a = root_attr(html, 'og-c');
 	if (a === null) return null;
 	let from = a.start;
-	while (from > 0 && /\s/.test(html[from - 1])) from--;
+	while (from > 0 && HTML_SPACE.test(html[from - 1])) from--;
 	return {
 		html: `${html.slice(0, from)}${html.slice(a.end)}`,
 		attr: ` ${html.slice(a.start, a.end)}`
@@ -712,7 +712,7 @@ async function rewrite_chunk(
 	}
 	const head: string[] = [];
 	const sheets = sheet_tags(chosen, res.head_open ? head : null);
-	const outside = new Outside(res, scanned, units);
+	const outside = new Outside(res, scanned);
 	const style = stand_ins && !res.stand_ins ? `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>` : '';
 	const meta = first_load && !res.first_load ? FIRST_LOAD : '';
 	res.stand_ins ||= style !== '';
@@ -753,26 +753,20 @@ class Outside {
 	readonly #frees: readonly number[];
 	readonly #puts: { at: number; text: string }[] = [];
 
-	constructor(res: Response, scanned: Scanned, units: readonly Unit[] = []) {
+	constructor(res: Response, scanned: Scanned) {
 		this.#res = res;
 		this.#spans = scanned.spans;
 		this.#frees = scanned.frees;
 		if (res.outside === '') return;
-		let at = this.#frees.length ? this.#frees[0] : -1;
-		for (let i = 0; i < units.length; i++)
-			if (units[i].changed && !in_template(this.#spans[i])) {
-				if (at === -1 || this.#spans[i].start < at) at = this.#spans[i].start;
-				break;
-			}
 		const waiting = res.outside;
 		res.outside = '';
-		this.#put(at, waiting);
+		this.#put(this.#frees.length ? this.#frees[0] : -1, waiting);
 	}
 
 	add(text: string, index: number): void {
 		if (text === '' || index === -1) return;
 		const span = this.#spans[index];
-		if (!in_template(span)) return this.#put(span.start, text);
+		if (!span.template) return this.#put(span.start, text);
 		let at = -1;
 		for (const f of this.#frees)
 			if (f >= span.end) {
@@ -801,10 +795,6 @@ class Outside {
 			}
 		out.push(html.slice(pos, to));
 	}
-}
-
-function in_template(span: Span): boolean {
-	return span.context.includes('template');
 }
 
 function left_at_end(res: Response): string {

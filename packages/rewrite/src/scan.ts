@@ -102,6 +102,8 @@ export interface Span {
 	context: readonly string[];
 	/** it sits in a declarative shadow root the page opened */
 	shadow: boolean;
+	/** it sits in a `<template>`, by the same count the chunk's free points read */
+	template: boolean;
 }
 
 export interface Scanned {
@@ -172,6 +174,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let raw_from = -1;
 	let context: readonly string[] = [];
 	let shadow = false;
+	let template = false;
 	const frees: number[] = [];
 	for (const at = new MarkupCursor(html); at.next();) {
 		carry_from = -1;
@@ -200,12 +203,14 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				context = state.tags.map((t) => t.name);
 				shadow = false;
 				for (const t of state.tags) if (t.shadow) shadow = true;
+				template = state.templates > 0;
 			} else page_open(state.tags, html, name, at.ne, html.charCodeAt(at.end - 2) === 47);
 		} else if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
 			if (open !== null) {
 				if (name === open.name && --open.depth === 0) {
-					if (start !== -1) spans.push({ start, end: at.end, name, owned, context, shadow });
+					if (start !== -1)
+						spans.push({ start, end: at.end, name, owned, context, shadow, template });
 					open = null;
 					start = -1;
 				}

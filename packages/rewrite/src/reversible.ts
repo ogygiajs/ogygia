@@ -1166,7 +1166,9 @@ interface TreeHost {
 	hits: Uint8Array;
 }
 
-const HTML_SPACES = /[ \t\n\f\r]+/;
+/** One HTML whitespace character: what the parser splits attribute values and tags on (never a
+ *  no-break space). */
+export const HTML_SPACE: RegExp = /[ \t\n\f\r]/;
 
 /**
  * Each planned host's `og-shadow` (a render's output, before {@link settle}) with the key of every
@@ -1220,7 +1222,7 @@ export function with_used_sheets(html: string, used: readonly UsedSheet[]): stri
 	const out: string[] = [];
 	let pos = 0;
 	for (const h of hosts) {
-		const keys = h.shadow.value.split(HTML_SPACES).filter(Boolean);
+		const keys = h.shadow.value.split(HTML_SPACE).filter(Boolean);
 		const before = keys.length;
 		for (let u = 0; u < used.length; u++)
 			if ((used[u].all || h.hits[u]) && !keys.includes(used[u].key)) keys.push(used[u].key);
@@ -1248,7 +1250,7 @@ function need_sheets(
 			continue;
 		}
 		if (!s.classes.size) continue;
-		classes ??= (attrs.find((a) => a.name === 'class')?.value ?? '').split(HTML_SPACES);
+		classes ??= (attrs.find((a) => a.name === 'class')?.value ?? '').split(HTML_SPACE);
 		for (const c of classes)
 			if (s.classes.has(c)) {
 				hits[u] = 1;

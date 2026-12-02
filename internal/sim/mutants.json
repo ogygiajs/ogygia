@@ -636,7 +636,7 @@
 		"id": "rewrite-split-element-rendered",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (start !== -1) spans.push({ start, end: at.end, name, owned, context, shadow });",
+		"code": "if (start !== -1)",
 		"operator": "statement",
 		"from": "if (start !== -1)",
 		"to": "if (start !== -2)",
@@ -748,7 +748,7 @@
 		"id": "rewrite-sheets-not-placed",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "Outside > add",
-		"code": "if (!in_template(span)) return this.#put(span.start, text);",
+		"code": "if (!span.template) return this.#put(span.start, text);",
 		"operator": "statement",
 		"from": "return this.#put(span.start, text);",
 		"to": "return;"
@@ -756,11 +756,38 @@
 	{
 		"id": "rewrite-sheets-in-template",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "in_template",
-		"code": "return span.context.includes('template');",
+		"in": "Outside > add",
+		"code": "if (!span.template) return this.#put(span.start, text);",
 		"operator": "statement",
-		"from": "span.context.includes('template')",
-		"to": "false"
+		"from": "!span.template",
+		"to": "true"
+	},
+	{
+		"id": "rewrite-outside-at-inner-template",
+		"file": "packages/rewrite/src/scan.ts",
+		"in": "read",
+		"code": "if (state.templates === 0 && at.end > offset) frees.push(at.end - offset);",
+		"operator": "statement",
+		"from": "state.templates === 0 && ",
+		"to": ""
+	},
+	{
+		"id": "rewrite-outside-after-script",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "place",
+		"code": "const now = `${res.outside}${all}`;",
+		"operator": "statement",
+		"from": "`${res.outside}${all}`",
+		"to": "all"
+	},
+	{
+		"id": "rewrite-outside-lost-at-end",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "left_at_end",
+		"code": "const left = `${res.outside}${res.waiting}`;",
+		"operator": "statement",
+		"from": "`${res.outside}${res.waiting}`",
+		"to": "res.waiting"
 	},
 	{
 		"id": "rewrite-sheets-lost-in-template",
