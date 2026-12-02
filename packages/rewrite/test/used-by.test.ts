@@ -169,6 +169,36 @@ describe('usedBy', () => {
 		expect(shadow_of(out, 'x-card')).toBe('own');
 	});
 
+	it('a document chunk orders sheets like a region answer: rewrite order, then page order, though the page has the later rewrite’s element first', async () => {
+		const css = (key: string, text: string, usedBy: string): RewriteSheet => ({
+			key,
+			css: text,
+			scope: 'shadow',
+			usedBy
+		});
+		const first: ElementRewrite = {
+			match: ['x-other'],
+			render: (els) =>
+				els.map((el) => ({
+					html: el.html,
+					sheets: [css('one', '.one{}', 'x-a'), css('k', '.FIRST{}', 'x-a')]
+				}))
+		};
+		const second = card('x-card', '<x-a>a</x-a>', [
+			css('two', '.two{}', 'x-a'),
+			css('k', '.SECOND{}', 'x-zzz')
+		]);
+		const inner = '<x-card>c</x-card><x-other>o</x-other>';
+		const answer = await response([first, second]).pass.region(inner);
+		const page = await response([first, second]).chunk(doc(island(inner)));
+		const page_html = `${page.head}${page.html}${page.body}`;
+		for (const out of [answer, page_html]) {
+			expect(shadow_of(out, 'x-card')).toBe('x-card.shadow one k two');
+			expect(out).toContain('.FIRST{}');
+			expect(out).not.toContain('.SECOND{}');
+		}
+	});
+
 	it('a key an earlier chunk sent without usedBy keeps that sheet: a later chunk’s usedBy for the key adds nothing', async () => {
 		const own = card('x-card', '<x-button>b</x-button>', [], 'own');
 		const rw: ElementRewrite = {
