@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url';
 
 export const REPO_ROOT: string = fileURLToPath(new URL('../../../', import.meta.url));
 
-interface HeisenbenchPin {
+export interface HeisenbenchPin {
 	repo: string;
 	ref: string;
 }
@@ -63,8 +63,11 @@ export function heisenbench_dir(): string {
 			throw new Error(`HEISENBENCH_DIR=${from_env} is not a Heisenbench package (no src/cli.ts)`);
 		return dir;
 	}
-	const pin = read_pin();
-	const cache = join(REPO_ROOT, '.heisenbench');
+	return heisenbench_checkout(join(REPO_ROOT, '.heisenbench'), read_pin());
+}
+
+/** The Heisenbench package directory of a bench checkout at `pin`, kept in `cache` and fetched when needed. */
+export function heisenbench_checkout(cache: string, pin: HeisenbenchPin): string {
 	const clone = join(cache, 'bench');
 	const stamp = join(cache, 'ready');
 	const ready = existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === pin.ref;
