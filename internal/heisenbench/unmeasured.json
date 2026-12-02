@@ -3033,11 +3033,11 @@
 			"reason": "the handle per request (a RequestEvent and resolve: not recorded): files its step under the request, constant work; test/plugin.test.ts proves it"
 		},
 		{
-			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~3803ef > html",
+			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~04f545 > html",
 			"reason": ".html(str): the app's page function on a plain string, ogygia's own work constant; test/rewrite.test.ts proves it"
 		},
 		{
-			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~3803ef > html > page:1~5cefae > id",
+			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~04f545 > html > page:1~34a8ed > id",
 			"reason": "ctx.id() of .html(str): one counter step per call the app makes (stateful: not replayable); test/context-id.test.ts proves it"
 		},
 		{
