@@ -512,6 +512,19 @@ warnings.ok('sink'); // …it works again: the next failure is said again
 - **Edge, not level.** A thing is said when it starts, not every time it is still true. One constant key says it once ever; a key from the thing (a URL, an id) says it once per thing; `ok(key)` ends a failing streak.
 - **Bounded.** The least recently said key is let go past `max`, and is said again if it comes back. A long-lived server never grows with every distinct message.
 
+## One-use keys
+
+```ts
+import { nonces } from '@ogygia/machine';
+
+const seen = nonces({ max: 100_000 }); // the most live keys it holds at once
+seen.take(nonce, expires_at, now); // 'taken' the first time; 'seen' again until expires_at
+```
+
+- **Once each.** A key is taken once while it could still be presented, and remembered until then. A key whose time is up makes room.
+- **Full refuses, never forgets.** With `max` live keys held, a new key is `'full'`: refused, while every live key stays. Forgetting one would let it be taken twice. `capability({ replay })` keeps its nonces in one.
+- **Cheap when full.** Keys wait in a heap by when they expire: a take never walks every key.
+
 ## Watching
 
 `observe((name, from, to, machine) => …)` hears every move of every machine, flights included (`to` is `null` when one stops). Devtools and tests use it. It costs one check per move while nothing listens.

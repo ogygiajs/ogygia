@@ -64,6 +64,7 @@ export { policy, backoffAfter, type Policy } from './policy.ts';
 export { stage, type Stage, type StageOptions, type Staging } from './stage.ts';
 export { world, type World } from './world.ts';
 export { say, type Say, type SayOptions } from './say.ts';
+export { nonces, type Nonces, type NoncesOptions, type Take } from './nonces.ts';
 export {
 	capability,
 	type Capability,

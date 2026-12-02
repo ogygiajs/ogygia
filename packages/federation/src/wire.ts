@@ -29,7 +29,8 @@ import {
 } from '@ogygia/core/internal/server';
 import { cache } from '@ogygia/machine';
 import { attr, decodeText, html, srcsetCandidates, type Html } from '@ogygia/core/plugin/utils';
-import { capability, clock, random, type Capability } from '@ogygia/machine';
+import { capability, clock, nonces, random, say, type Capability } from '@ogygia/machine';
+import { warn } from './messages.ts';
 
 // ── paths the handle serves ──────────────────────────────────────────────────────────────────
 /** The exposed route table: `GET|POST|… /og/fragment/page?path=…&search=…`. */
@@ -54,30 +55,27 @@ export const DEFAULT_SKEW_MS = 120_000;
 export const DEFAULT_MAX_BODY: number = 1024 * 1024;
 
 // ── replay defense ───────────────────────────────────────────────────────────────────────────
-// A signature is unique per (key, payload) and the payload carries `ts`, so a byte-identical
-// REPLAY reuses the same signature — reject one already seen inside its freshness window. Only
-// VERIFIED signatures are recorded (an attacker can't grow this without the private key); each is
-// kept until its freshness window closes, and at most MAX_SEEN_SIGS (the oldest go first), so it
-// stays bounded to (legit rate × window). Process-local by design: audience binding is the
-// cross-instance guarantee, this is the same-instance backstop.
-const MAX_SEEN_SIGS = 100_000;
-const seen_sigs = cache<string, number>({
-	name: 'federation replay guard',
-	max: MAX_SEEN_SIGS,
-	// wall: a signature's expiry is a wall timestamp the signer set
-	keep: (expires_at) => expires_at - clock.wall()
-});
-function replay_seen(sig: string, expires_at: number, now: number): boolean {
-	if (seen_sigs.has(sig)) return true;
-	// (a signature whose window already closed is not kept: no replay of it can pass the ts check)
-	if (expires_at > now) seen_sigs.set(sig, expires_at);
-	return false;
-}
+/** The most calls the replay memory holds at once: every call accepted inside its window. */
+const MAX_LIVE_CALLS = 100_000;
+/** Every call this process accepted, while it could still be presented: by its nonce, which a
+ *  call signed both ways carries in both (`sign_headers`), or by its signature when it has none.
+ *  Only verified calls are kept, so a caller without a trusted key cannot fill it. Full, it
+ *  refuses a new call and forgets none (#2312). Process-local: audience binding is the guarantee
+ *  between instances. */
+const calls = nonces({ max: MAX_LIVE_CALLS });
+const full = say({ max: 1 });
 
-/** Has a call with this nonce been accepted, by its capability or its legacy signature? Records
- *  it when not: a call signed both ways carries one nonce (`sign_headers`). */
-const nonce_seen = (nonce: string, expires_at: number, now: number): boolean =>
-	nonce !== '' && replay_seen(`n:${nonce}`, expires_at, now);
+/** Is this the first time the call is presented while it is live (until `until`, wall ms)?
+ *  Remembers it when so. */
+function first_time(key: string, until: number, now: number): boolean {
+	const took = calls.take(key, until, now);
+	if (took === 'full') {
+		full.once('full', () => warn('federation_replay_full', { max: MAX_LIVE_CALLS }));
+		return false;
+	}
+	full.ok('full');
+	return took === 'taken';
+}
 
 /** Visitor claims — who is BROWSING (the caller signature says who is CALLING). Bound into the
  *  signed payload: forging claims means forging the Ed25519 signature. They never transit the
@@ -150,9 +148,8 @@ function public_key(b64: string) {
 // as the legacy headers' was. Proved in test/federation.test.ts › "the call capability".
 const CALL = { name: 'federation.call', version: 1, ttl: { max: 1 } } as const;
 
-/** A token's nonce and expiry (`v<version>.<expiry ms>.<nonce>.<signature>`, @ogygia/machine). */
+/** A token's nonce (`v<version>.<expiry ms>.<nonce>.<signature>`, @ogygia/machine). */
 const cap_nonce = (token: string): string => token.split('.')[2] ?? '';
-const cap_expiry = (token: string): number => Number(token.split('.')[1]);
 
 /** The mint side, one per private key (as cached as its KeyObject). */
 const minters = cache<string, Capability>({
@@ -175,9 +172,8 @@ function minter(b64: string): Capability {
 	return cap;
 }
 
-/** The check side, one per window (its replay memory is the process's, whatever keys a check
- *  trusts): each token checks once, and a memory full of live ones refuses new calls rather than
- *  forget one. */
+/** The check side, one per window. It keeps no replay memory: an accepted call is the process's
+ *  `calls`, whichever window or signature checked it. */
 const checkers = cache<number, Capability>({
 	name: 'federation checkers',
 	max: 8
@@ -188,7 +184,6 @@ function checker(skew: number): Capability {
 		cap = capability({
 			...CALL,
 			skew,
-			replay: { max: MAX_SEEN_SIGS },
 			signer: { sign: () => '', verify: () => false } // (every check brings its keys)
 		});
 		checkers.set(skew, cap);
@@ -335,16 +330,13 @@ export function verify_signed_request(
 	if (token !== null) {
 		const fields = call_fields(request.method, pathq, bhash, user_b64);
 		const verify = any_key(cfg.publicKeys);
-		let checked = false;
-		for (const aud of audiences)
-			if (checker(skew).check(token, aud, fields, verify).ok) {
-				checked = true;
-				break;
-			}
-		if (!checked) return null;
-		// the same call, already accepted by its legacy signature (#822)
-		if (nonce_seen(cap_nonce(token), cap_expiry(token) + skew, clock.wall())) return null;
-		return claims_of(user_b64);
+		for (const aud of audiences) {
+			const r = checker(skew).check(token, aud, fields, verify);
+			if (!r.ok) continue;
+			if (!first_time(r.nonce, r.exp + skew, clock.wall())) return null;
+			return claims_of(user_b64);
+		}
+		return null;
 	}
 	const ts = request.headers.get(TS_HEADER);
 	const sig = request.headers.get(SIG_HEADER);
@@ -362,9 +354,7 @@ export function verify_signed_request(
 			try {
 				const key = public_key(pk);
 				if (!ed_verify(null, payload, key, sig_buf)) continue;
-				if (replay_seen(sig, ts_n + skew, now)) return null;
-				// the same call, already accepted by its capability (#822)
-				if (nonce_seen(nonce, ts_n + skew, now)) return null;
+				if (!first_time(nonce === '' ? `s:${sig}` : nonce, ts_n + skew + 1, now)) return null;
 				return claims_of(user_b64);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a malformed key entry verifies nothing; the next is tried, and none verifying refuses the call
 			} catch {}

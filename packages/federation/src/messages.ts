@@ -41,6 +41,22 @@ export const FEDERATION_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const FEDERATION_WARNINGS = {
+	federation_replay_full: {
+		text: (a: { max: number }): string => prose`
+			federation: this server is holding ${a.max} signed calls that are still inside their
+			window, so it refused new signed calls with a 401 until older ones expire.
+		`,
+		details: (): string => prose`
+			Every signed call an app accepts is remembered until its window (\`skewMs\`, 2 minutes by
+			default) closes, so a copy of it sent again is refused. The memory has a fixed size. When
+			it is full of calls that are still live, a new call is refused rather than an old one
+			forgotten: forgetting one would let a captured call be accepted a second time.
+
+			This server took more signed calls than its memory holds inside one window. Spread the
+			calls over more server instances, or lower \`skewMs\` so each call is remembered for a
+			shorter time (the clocks of the two apps must still agree within it).
+		`
+	},
 	federation_unregistered: {
 		text: (a: { path: string }): string => prose`
 			federation: ${a.path} came in before this server ran federate(), so it was answered as a

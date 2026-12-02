@@ -3613,12 +3613,16 @@
 			"reason": "says federation_unregistered once per process for a federation path served before any federate(), constant work"
 		},
 		{
-			"id": "packages/federation/src/wire.ts > checker > capability:0~070b09 > signer > sign",
-			"reason": "the check side's signer stub: it never signs (every check brings its own keys), no work"
+			"id": "packages/federation/src/messages.ts > FEDERATION_WARNINGS > federation_replay_full > text",
+			"reason": "a warning's wording, constant text; said in packages/federation/test/replay-memory-full.test.ts"
 		},
 		{
-			"id": "packages/federation/src/wire.ts > checker > capability:0~070b09 > signer > verify",
-			"reason": "the check side's signer stub: every check brings its own keys, so this always refuses, no work"
+			"id": "packages/federation/src/messages.ts > FEDERATION_WARNINGS > federation_replay_full > details",
+			"reason": "a warning's longer wording for its error page, constant text"
+		},
+		{
+			"id": "packages/federation/src/wire.ts > first_time > once:1~494671",
+			"reason": "says federation_replay_full once per full streak, constant work; said in packages/federation/test/replay-memory-full.test.ts"
 		},
 		{
 			"id": "packages/federation/src/wire.ts > minter > capability:0~81c9d6 > signer > verify",
