@@ -227,3 +227,93 @@ describe('hold', () => {
 		expect(r.restored).toBe(0);
 	});
 });
+
+describe('holdContent', () => {
+	const box = (edit: (html: string) => string = (h) => h, seen?: RewriteElement[]) => ({
+		...card(seen, edit),
+		hold: ['x-icon'],
+		holdContent: ['x-panel']
+	});
+
+	it('render sees the holding element with one mark as its only child, numbered with hold’s marks', async () => {
+		const seen: RewriteElement[] = [];
+		await response([box(undefined, seen)]).pass.region(
+			'<x-card><x-icon>i</x-icon><x-panel class="p"><b>held</b> text<x-icon>in</x-icon></x-panel></x-card>'
+		);
+		expect(seen[0].html).toBe(
+			'<x-card og-h="0"><og-held og-i="0"></og-held><x-panel og-hc="1" og-c="0.1" og-h="1" class="p"><og-held og-i="1"></og-held></x-panel></x-card>'
+		);
+	});
+
+	it('the content goes back in place of its mark, and the holder’s og-hc goes', async () => {
+		const out = await response([box()]).pass.region(
+			'<x-card><x-panel class="p"><b>held</b> text</x-panel></x-card>'
+		);
+		expect(out).toContain('<x-panel og-c="0.0" class="p"><b>held</b> text</x-panel>');
+		expect(out).not.toContain('og-hc');
+		expect(out).not.toContain('og-held');
+	});
+
+	it('a mark the render moved out of its holder: the content still goes back into the holder, and the moved mark goes', async () => {
+		const moved = box((h) =>
+			h
+				.replace('<og-held og-i="0"></og-held>', '')
+				.replace('<div class="frame">', '<div class="frame"><og-held og-i="0"></og-held>')
+		);
+		const out = await response([moved]).pass.region(
+			'<x-card><x-panel><b>held</b></x-panel></x-card>'
+		);
+		expect(out).toContain('<div class="frame"><slot><x-panel og-c="0.0"><b>held</b></x-panel>');
+		expect(out).not.toContain('og-held');
+	});
+
+	for (const [what, edit, error] of [
+		[
+			'its holder dropped',
+			(h: string) => h.replace(' og-hc="0"', ''),
+			'dropped the element that holds content 0'
+		],
+		[
+			'its mark dropped',
+			(h: string) => h.replace('<og-held og-i="0"></og-held>', ''),
+			'dropped held mark 0'
+		],
+		[
+			'its holder written twice',
+			(h: string) => h.replace('</slot>', '<i og-hc="0"></i></slot>'),
+			'holder of held content 0 more than once'
+		]
+	] as const)
+		it(`held content with ${what}: the element goes out as ogygia rendered it, said as rewrite_held_lost`, async () => {
+			const { pass, failed } = response([box(edit)]);
+			const html = '<x-card><x-panel>p</x-panel></x-card>';
+			expect(await pass.region(html)).toBe(html);
+			expect(failed.map((f) => f.code)).toEqual(['rewrite_held_lost']);
+			expect(failed[0].error).toContain(error);
+		});
+
+	it('a content mark carrying attributes fails the element: content takes no relocation attributes', async () => {
+		const { pass, failed } = response([
+			box((h) => h.replace('<og-held og-i="0">', '<og-held og-i="0" slot="side">'))
+		]);
+		await pass.region('<x-card><x-panel>p</x-panel></x-card>');
+		expect(failed.map((f) => [f.code, f.error])).toEqual([
+			[
+				'rewrite_element_failed',
+				'held mark 0 stands for content, which goes back into its own element: it carries no attributes'
+			]
+		]);
+	});
+
+	it('its test gets el.restored too', async () => {
+		const seen: RewriteElement[] = [];
+		const rw = (want: boolean): ElementRewrite => ({
+			...card(seen),
+			hold: undefined,
+			holdContent: (name, el) => name === 'x-panel' && el.restored === want
+		});
+		await response([rw(false)]).pass.region('<x-card><x-panel>p</x-panel></x-card>');
+		await response([rw(true)]).pass.region('<x-card><x-panel>p</x-panel></x-card>');
+		expect(seen.map((el) => el.html.includes('og-hc="0"'))).toEqual([false, true]);
+	});
+});

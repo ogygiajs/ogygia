@@ -79,6 +79,15 @@ export interface ElementRewrite {
 		| string
 		| readonly string[]
 		| ((name: string, el: { readonly restored: boolean }) => boolean);
+	/** Elements whose CHILDREN `render` never sees (the forms of `hold`). The element stays, with
+	 *  one `<og-held og-i="N"></og-held>` as its only child (numbered with `hold`'s marks) and an
+	 *  `og-hc` mark of ogygia's to carry along; after `render` its children go back inside it, in
+	 *  place of the mark, or at its start when the render moved the mark away (the moved mark goes).
+	 *  A dropped element or mark fails the element (`rewrite_held_lost`). */
+	holdContent?:
+		| string
+		| readonly string[]
+		| ((name: string, el: { readonly restored: boolean }) => boolean);
 	/** Renders a batch: one result per element, in order. Called once per chunk of the page with
 	 *  that chunk's elements, and once per region answer. */
 	render(

@@ -75,6 +75,8 @@ Before `render`, each outermost held element inside a matched one (never the mat
 
 After `render`, each held element goes back where its mark is, wherever the render moved it, into a slot for example. Attributes the render wrote on the mark go on the element: the render's value wins, and `class` tokens are joined. A mark may not carry an `on…` handler or one of ogygia's marks (refused like a sheet's `attrs`, `rewrite_element_failed`). A mark the render dropped, wrote twice or made up fails the element: it goes out as ogygia rendered it, with `rewrite_held_lost`. A later rewrite sees the held element back in place.
 
+`holdContent` takes the same forms and holds an element's children instead, leaving the element itself to `render`. The element keeps an `og-hc="N"` mark of ogygia's (carry it along) and gets one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away, and the moved mark goes. A group of children takes no attributes, so a mark that carries one fails the element (`rewrite_element_failed`). A dropped element or mark fails it with `rewrite_held_lost`. Nothing inside held content is held again.
+
 ### The page streams
 
 A streamed page goes chunk by chunk. Each chunk's matches are rendered in one call and sent with that chunk. An element that starts in one chunk and ends in a later one (an `{#await}` inside it) goes out unrendered, and dev says `rewrite_element_split`.

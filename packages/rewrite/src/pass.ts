@@ -20,7 +20,7 @@ import {
 	type UsedSheet
 } from './reversible.ts';
 import { restore_roots, restore_with } from './restore.ts';
-import { hold_in, hold_out, holds, refused_attr, type Holds } from './hold.ts';
+import { hold_in, hold_out, holds, refused_attr, type HeldPart, type Holds } from './hold.ts';
 import {
 	matcher,
 	scan,
@@ -42,17 +42,24 @@ import type {
 
 /** A rewrite as the pass runs it. */
 export type Step =
-	| { page: null; match: Matcher; hold: Holds | null; render: ElementRewrite['render'] }
-	| { page: PageRewrite['page']; match: null; hold: null; render: null };
+	| {
+			page: null;
+			match: Matcher;
+			hold: Holds | null;
+			content: Holds | null;
+			render: ElementRewrite['render'];
+	  }
+	| { page: PageRewrite['page']; match: null; hold: null; content: null; render: null };
 
 export function step_of(def: ElementRewrite | PageRewrite): Step {
 	if ('page' in def && typeof def.page === 'function')
-		return { page: def.page.bind(def), match: null, hold: null, render: null };
+		return { page: def.page.bind(def), match: null, hold: null, content: null, render: null };
 	const el = def as ElementRewrite;
 	return {
 		page: null,
 		match: matcher(el.match),
 		hold: el.hold === undefined ? null : holds(el.hold),
+		content: el.holdContent === undefined ? null : holds(el.holdContent),
 		render: el.render.bind(el)
 	};
 }
@@ -106,7 +113,7 @@ interface Target {
 	end: number;
 	element: RewriteElement;
 	local: LocalMarks;
-	held: readonly string[] | null;
+	held: readonly HeldPart[] | null;
 	outer: string | null;
 }
 
@@ -441,7 +448,7 @@ async function run_steps(
 				const raw = unit.cur.slice(span.start, span.end);
 				const outer = outer_mark(raw);
 				const bare = outer ? outer.html : raw;
-				const held = step.hold ? hold_out(bare, step.hold) : null;
+				const held = step.hold || step.content ? hold_out(bare, step.hold, step.content) : null;
 				const local = new LocalMarks(held ? held.html : bare);
 				targets.push({
 					unit,

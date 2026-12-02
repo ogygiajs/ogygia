@@ -23,9 +23,12 @@ const scoped = (els: readonly RewriteElement[]) =>
 async function respond(
 	chunks: readonly string[],
 	render: ElementRewrite['render'],
-	hold?: ElementRewrite['hold']
+	hold?: ElementRewrite['hold'],
+	holdContent?: ElementRewrite['holdContent']
 ): Promise<number> {
-	const pass = rewrite_pass([step_of({ match: 'x-', hold, render })], EVENT, { dev: false });
+	const pass = rewrite_pass([step_of({ match: 'x-', hold, holdContent, render })], EVENT, {
+		dev: false
+	});
 	let bytes = 0;
 	for (let i = 0; i < chunks.length; i++) {
 		const out = await pass.document(chunks[i], {
@@ -135,6 +138,13 @@ bench(
 bench(
 	'rewrite hold: a scoped render of cards that hold their icons, each put back where its mark went',
 	async ({ chunks }) => respond(chunks, scoped, ['x-icon']),
+	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
+);
+
+bench(
+	'rewrite holdContent: a scoped render of cards whose titles hold their text, put back into each title',
+	async ({ chunks }) =>
+		respond(chunks, scoped, undefined, (name, el) => name === 'h3' && !el.restored),
 	{ setup: () => ({ chunks: streamed() }), scale: (_ctx, k) => ({ chunks: streamed(k) }) }
 );
 

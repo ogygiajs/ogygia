@@ -44,27 +44,41 @@ export function refused_attr(name: string, on: string): string | null {
 	return null;
 }
 
-/** A matched element with its held elements swapped for marks: the html `render` gets, and each
- *  held element's markup by its `og-i`. */
-export interface Held {
+/** One held part: a held element (`content: false`) or the children of an element that holds its
+ *  content. */
+export interface HeldPart {
+	content: boolean;
 	html: string;
-	parts: readonly string[];
 }
 
+/** A matched element with its held parts swapped for marks: the html `render` gets, and each held
+ *  part by its `og-i`. */
+export interface Held {
+	html: string;
+	parts: readonly HeldPart[];
+}
+
+/** The attribute that names the element holding content `N`, so its content goes back into it. */
+const HOLDER = 'og-hc';
+
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
- *  element itself) for a mark, numbered from 0. `null` when there is none. */
-export function hold_out(html: string, hold: Holds): Held | null {
+ *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
+ *  inside it (the element named by `og-hc`), numbered from 0 together. `null` when there is none. */
+export function hold_out(html: string, hold: Holds | null, content: Holds | null): Held | null {
 	const out: string[] = [];
-	const parts: string[] = [];
+	const parts: HeldPart[] = [];
 	let pos = 0;
 	let root = true;
 	let foreign = 0;
-	let held: { name: string; start: number; depth: number } | null = null;
-	const take = (start: number, end: number) => {
-		out.push(html.slice(pos, start), `<${HELD} ${HELD_INDEX}="${parts.length}"></${HELD}>`);
-		parts.push(html.slice(start, end));
-		pos = end;
-	};
+	let held: {
+		name: string;
+		start: number;
+		ne: number;
+		end: number;
+		depth: number;
+		content: number;
+	} | null = null;
+	const mark = (n: number) => `<${HELD} ${HELD_INDEX}="${n}"></${HELD}>`;
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 1) {
 			const name = tag_name(html, at.start + 1, at.ne);
@@ -78,9 +92,18 @@ export function hold_out(html: string, hold: Holds): Held | null {
 				if (name === held.name && !closed) held.depth++;
 				continue;
 			}
-			if (hold.test(name, hold.asks ? { restored: carries_og_h(html, at.ne) } : NOT_ASKED)) {
-				if (closed) take(at.start, at.end);
-				else held = { name, start: at.start, depth: 1 };
+			const el = hold?.asks || content?.asks ? { restored: carries_og_h(html, at.ne) } : NOT_ASKED;
+			if (hold?.test(name, el)) {
+				if (closed) {
+					out.push(html.slice(pos, at.start), mark(parts.length));
+					parts.push({ content: false, html: html.slice(at.start, at.end) });
+					pos = at.end;
+				} else held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: -1 };
+				continue;
+			}
+			if (!closed && content?.test(name, el)) {
+				held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: parts.length };
+				parts.push({ content: true, html: '' });
 				continue;
 			}
 			if ((name === 'svg' || name === 'math') && !self) foreign++;
@@ -88,7 +111,21 @@ export function hold_out(html: string, hold: Holds): Held | null {
 			const name = tag_name(html, at.start + 2, at.ne);
 			if (held !== null) {
 				if (name === held.name && --held.depth === 0) {
-					take(held.start, at.end);
+					if (held.content === -1) {
+						out.push(html.slice(pos, held.start), mark(parts.length));
+						parts.push({ content: false, html: html.slice(held.start, at.end) });
+						pos = at.end;
+					} else {
+						const n = held.content;
+						out.push(
+							html.slice(pos, held.ne),
+							` ${HOLDER}="${n}"`,
+							html.slice(held.ne, held.end),
+							mark(n)
+						);
+						parts[n].html = html.slice(held.end, at.start);
+						pos = at.start;
+					}
 					held = null;
 				}
 				continue;
@@ -96,14 +133,15 @@ export function hold_out(html: string, hold: Holds): Held | null {
 			if ((name === 'svg' || name === 'math') && foreign > 0) foreign--;
 		}
 	}
+	if (held !== null && held.content !== -1) parts.length = held.content;
 	if (!parts.length) return null;
 	out.push(html.slice(pos));
 	return { html: out.join(''), parts };
 }
 
-/** What putting the held elements back gave: the HTML, or why it could not. `lost`: a mark was
- *  dropped, repeated or unknown (`rewrite_held_lost`); otherwise the mark carried an attribute
- *  ogygia refuses. */
+/** What putting the held parts back gave: the HTML, or why it could not. `lost`: a mark or a
+ *  holding element was dropped, repeated or unknown (`rewrite_held_lost`); otherwise a mark carried
+ *  an attribute ogygia refuses. */
 export type PutBack = { ok: true; html: string } | { ok: false; lost: boolean; error: string };
 
 interface MarkAttr {
@@ -111,51 +149,135 @@ interface MarkAttr {
 	value: string;
 }
 
+interface Edit {
+	from: number;
+	to: number;
+	text: string;
+}
+
+const lost = (error: string): PutBack => ({ ok: false, lost: true, error });
+
+/** The marks' and holders' attributes of the start tag whose name ends at `ne`, the first of each
+ *  name: `og-i` / `og-hc` by themselves, the rest as written. */
+function mark_attrs(html: string, ne: number) {
+	let index: string | null = null;
+	let holder: { value: string; from: number; to: number } | null = null;
+	const attrs: MarkAttr[] = [];
+	const seen = new Set<string>();
+	visit_attrs(html, ne, (ns, ne_, vs, ve, vq) => {
+		const name = html.slice(ns, ne_);
+		const lower = name.toLowerCase();
+		if (seen.has(lower)) return;
+		seen.add(lower);
+		const value = vq === -1 ? '' : decode(html.slice(vs, ve));
+		if (lower === HELD_INDEX) index = value;
+		else if (lower === HOLDER) {
+			let from = ns;
+			while (from > ne && /\s/.test(html[from - 1])) from--;
+			let to = ne_;
+			if (vq !== -1) to = vq === 0 ? ve : ve + 1;
+			holder = { value, from, to };
+		} else attrs.push({ name, value });
+	});
+	return { index, holder, attrs } as {
+		index: string | null;
+		holder: { value: string; from: number; to: number } | null;
+		attrs: MarkAttr[];
+	};
+}
+
+const part_index = (value: string | null, parts: readonly HeldPart[]): number =>
+	value !== null && /^\d+$/.test(value) && Number(value) < parts.length ? Number(value) : -1;
+
 /** Put each held element back where `html` (a render's output) has its mark, with the attributes
- *  the render wrote on the mark. */
-export function hold_in(html: string, parts: readonly string[]): PutBack {
-	const out: string[] = [];
+ *  the render wrote on the mark, and each held content back into the element that held it: in
+ *  place of its mark when the mark is still that element's child, else at the element's start
+ *  (the moved mark goes). */
+export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
+	const edits: Edit[] = [];
 	const placed = new Uint8Array(parts.length);
-	let pos = 0;
+	const holders: number[] = Array.from({ length: parts.length }, () => -1);
+	const moved: number[] = [];
+	const stack: { name: string; holds: number }[] = [];
+	const any_content = parts.some((p) => p.content);
 	for (const at = new MarkupCursor(html); at.next();) {
-		if (at.kind !== 1 && at.kind !== 2) continue;
-		if (tag_name(html, at.start + at.kind, at.ne) !== HELD) continue;
-		out.push(html.slice(pos, at.start));
-		pos = at.end;
-		if (at.kind === 2) continue;
-		let index = '';
-		let has_index = false;
-		const attrs: MarkAttr[] = [];
-		const seen = new Set<string>();
-		visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
-			const name = html.slice(ns, ne);
-			const lower = name.toLowerCase();
-			if (seen.has(lower)) return;
-			seen.add(lower);
-			const value = vq === -1 ? '' : decode(html.slice(vs, ve));
-			if (lower === HELD_INDEX) {
-				index = value;
-				has_index = true;
-			} else attrs.push({ name, value });
-		});
-		const n = has_index && /^\d+$/.test(index) ? Number(index) : -1;
-		if (n < 0 || n >= parts.length)
-			return {
-				ok: false,
-				lost: true,
-				error: `the render wrote a held mark ogygia did not make (${HELD_INDEX}=${JSON.stringify(index)})`
-			};
-		if (placed[n])
-			return { ok: false, lost: true, error: `the render wrote held mark ${n} more than once` };
+		if (at.kind === 2) {
+			const name = tag_name(html, at.start + 2, at.ne);
+			if (name === HELD) edits.push({ from: at.start, to: at.end, text: '' });
+			else
+				for (let k = stack.length - 1; k >= 0; k--)
+					if (stack[k].name === name) {
+						stack.length = k;
+						break;
+					}
+			continue;
+		}
+		if (at.kind !== 1) continue;
+		const name = tag_name(html, at.start + 1, at.ne);
+		if (name !== HELD) {
+			let holds = -1;
+			if (any_content) {
+				const { holder } = mark_attrs(html, at.ne);
+				if (holder !== null) {
+					holds = part_index(holder.value, parts);
+					if (holds === -1 || !parts[holds].content)
+						return lost(
+							`the render wrote a holder ogygia did not make (${HOLDER}=${JSON.stringify(holder.value)})`
+						);
+					if (holders[holds] !== -1)
+						return lost(`the render wrote the holder of held content ${holds} more than once`);
+					holders[holds] = at.end;
+					edits.push({ from: holder.from, to: holder.to, text: '' });
+				}
+			}
+			const self = html.charCodeAt(at.end - 2) === 47;
+			if (!VOID.has(name) && !self) stack.push({ name, holds });
+			continue;
+		}
+		const { index, attrs } = mark_attrs(html, at.ne);
+		const n = part_index(index, parts);
+		if (n === -1)
+			return lost(
+				`the render wrote a held mark ogygia did not make (${HELD_INDEX}=${JSON.stringify(index ?? '')})`
+			);
+		if (placed[n]) return lost(`the render wrote held mark ${n} more than once`);
 		placed[n] = 1;
 		for (const a of attrs) {
 			const refused = refused_attr(a.name, `held mark ${n}`);
 			if (refused) return { ok: false, lost: false, error: refused };
 		}
-		out.push(attrs.length ? with_attrs(parts[n], attrs) : parts[n]);
+		const part = parts[n];
+		if (!part.content) {
+			edits.push({
+				from: at.start,
+				to: at.end,
+				text: attrs.length ? with_attrs(part.html, attrs) : part.html
+			});
+			continue;
+		}
+		if (attrs.length)
+			return {
+				ok: false,
+				lost: false,
+				error: `held mark ${n} stands for content, which goes back into its own element: it carries no attributes`
+			};
+		const home = stack[stack.length - 1]?.holds === n;
+		edits.push({ from: at.start, to: at.end, text: home ? part.html : '' });
+		if (!home) moved.push(n);
 	}
-	for (let n = 0; n < parts.length; n++)
-		if (!placed[n]) return { ok: false, lost: true, error: `the render dropped held mark ${n}` };
+	for (let n = 0; n < parts.length; n++) {
+		if (!placed[n]) return lost(`the render dropped held mark ${n}`);
+		if (parts[n].content && holders[n] === -1)
+			return lost(`the render dropped the element that holds content ${n}`);
+	}
+	for (const n of moved) edits.push({ from: holders[n], to: holders[n], text: parts[n].html });
+	edits.sort((a, b) => a.from - b.from || a.to - b.to);
+	const out: string[] = [];
+	let pos = 0;
+	for (const e of edits) {
+		out.push(html.slice(pos, e.from), e.text);
+		pos = e.to;
+	}
 	out.push(html.slice(pos));
 	return { ok: true, html: out.join('') };
 }

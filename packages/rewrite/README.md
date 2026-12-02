@@ -63,6 +63,8 @@ rewrite({ match: 'x-', hold: ['x-panel'], render });
 - A mark the render dropped, wrote twice or made up fails the element: it goes out as ogygia rendered it, said as `rewrite_held_lost`.
 - A later rewrite sees the held element back in place, and may render it.
 
+`holdContent` (the same forms) holds an element's children instead, and leaves the element to `render`: it keeps an `og-hc="N"` mark of ogygia's (carry it along) and one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away (the moved mark goes). A group of children takes no attributes, so a mark that carries one fails the element (`rewrite_element_failed`). A dropped element or mark fails it with `rewrite_held_lost`. Inside held content nothing is held again.
+
 ### For some requests only
 
 Rewrites are recorded per request, so a handle that calls the rewrite only when it applies is all it takes:
