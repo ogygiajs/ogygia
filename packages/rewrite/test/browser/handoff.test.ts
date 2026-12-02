@@ -1261,3 +1261,28 @@ test('ogygia:handoff for a replace host nested inside another shadow root: compo
 	]);
 	expect(deep.shadowRoot!.querySelector('b')).toBeNull();
 });
+
+test('ogygia:handoff: a host that handed off before the morph copies it never hands off again, and its copy’s next writes stay', async () => {
+	const fragment = await answer(
+		'<demo-early-told> hi </demo-early-told>',
+		plan('demo-early-told', ' og-handoff="replace"')
+	);
+	document.adoptNode(fragment);
+	define_painting('demo-early-told');
+	customElements.upgrade(fragment);
+	const original = fragment.querySelector('demo-early-told') as Painting;
+	original.paint();
+	await microtask();
+	expect(original.shadowRoot!.innerHTML).toBe('<i>own</i>');
+	const region = region_with_fallback();
+	const heard = await handoffs_during(async () => {
+		morph_children(region, Array.from(fragment.childNodes));
+		restore_adopt();
+		const copy = region.querySelector('demo-early-told') as Painting;
+		expect(copy).not.toBe(original);
+		copy.paint();
+		await microtask();
+		expect(copy.shadowRoot!.innerHTML).toBe('<i>own</i><i>own</i>');
+	});
+	expect(heard).toEqual([]);
+});
