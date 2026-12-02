@@ -36,9 +36,13 @@ export function get_reader_context(): ReaderContext | undefined {
 }
 
 /** The reader a render of the page at `slug` reads as: the one a frame around it set, else the
- *  page's own (its slug, in the read context `site` derives from the request). */
+ *  page's own (its slug, in the read context `site` derives from the request). A render with no
+ *  request (a client render) reads the public projection: there is no request to derive from. */
 export function page_reader(site: Site | undefined, slug: string): ReaderContext {
-	return get_reader_context() ?? { slug, ctx: site ? request_context(site, requestEvent()) : {} };
+	const set = get_reader_context();
+	if (set) return set;
+	const event = site ? requestEvent() : null;
+	return { slug, ctx: site && event ? request_context(site, event) : {} };
 }
 
 /** A page's document title: its own, then the shell's site name when there is one. */

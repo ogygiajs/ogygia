@@ -317,7 +317,7 @@
 			"reason": "the outline's slug_for read from the default coordinate, one delegation to #slug_for_at (measured in packages/content/bench/site-reader.bench.ts)"
 		},
 		{
-			"id": "packages/content/src/site/dimensions.ts > Dimensions > tree > filter:0~d08558",
+			"id": "packages/content/src/site/dimensions.ts > Dimensions > tree > filter:0~4be371",
 			"reason": "dev only: one includes() per read-context key, folded out of production; proven in packages/content/test/reader-context.test.ts"
 		},
 		{
@@ -366,6 +366,18 @@
 		},
 		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_tree_coordinate_in_context > details",
+			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/site/context.ts > page_reader",
+			"reason": "one Svelte getContext, else one call of the app's context function, once per shell, frame or sidebar render; proven in packages/content/test/page-reader.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_outline_slug_for_unread > text",
+			"reason": "a dev warning's wording, said once per outline; proven in packages/content/test/page-reader.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_WARNINGS > content_outline_slug_for_unread > details",
 			"reason": "a warning's long wording, read only by the message page and the CLI's explain; constant text"
 		},
 		{
