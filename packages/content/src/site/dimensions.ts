@@ -92,10 +92,6 @@ function leaf_slugs(items: NavTree, into = new Set<string>()): Set<string> {
 	return into;
 }
 
-/**
- * A fallback coordinate's tree: its own tree as it stands, with each page only the fallback
- * coordinate has placed beside the page it follows there (in its group, when the group is here).
- */
 function graft(own: NavTree, fb: NavTree): NavTree {
 	const have = leaf_slugs(own);
 	const prune = (g: NavGroup): NavGroup | null => {
@@ -195,7 +191,6 @@ class Dimensions implements Dimensioned {
 		return { coord, rest: parts.slice(i).join('/'), named };
 	}
 
-	/** An address as a page at `coord` writes it: in that coordinate, but for the axes it names. */
 	#locate(coord: Coordinate, address: string): { coord: Coordinate; rest: string } {
 		const p = this.#peel(address);
 		const at: Coordinate = { ...coord };

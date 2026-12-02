@@ -113,6 +113,24 @@ describe('a bare prose link stays in the reader’s coordinate', () => {
 		const { body } = await render(Link, { props: { href: 'guide/b#x', children }, context });
 		expect(body.match(/<a href="([^"]*)"/)?.[1]).toBe('/docs/fr/guide/b#x');
 	});
+
+	it('a bare link that names a coordinate goes to that coordinate', async () => {
+		const en = collection([page('guide/a', 0, { title: 'A' })]);
+		const fr = collection([page('guide/b', 1, { title: 'B' })]);
+		const s = site({
+			outline: dimensions({
+				axes: { locale: { values: ['en', 'fr'], default: 'en' } },
+				resolve: ({ locale }) => (locale === 'fr' ? fr : en)
+			})
+		});
+		const children = createRawSnippet(() => ({ render: () => '<span>x</span>' }));
+		const context = new Map<unknown, unknown>([
+			[SHELL, { site: s, base: '/docs' }],
+			[READER, { slug: 'guide/a' }]
+		]);
+		const { body } = await render(Link, { props: { href: 'fr/guide/b', children }, context });
+		expect(body.match(/<a href="([^"]*)"/)?.[1]).toBe('/docs/fr/guide/b');
+	});
 });
 
 describe('a dimensions outline keeps the Outline.tree contract', () => {
@@ -196,6 +214,35 @@ describe('a fallback page belongs to its coordinate', () => {
 			['B fr', '/fr/guide/b'],
 			['C en', '/fr/guide/c'],
 			['D en', '/fr/guide/d']
+		]);
+	});
+
+	it('joins its own group in its coordinate, or brings its group when the coordinate has none', async () => {
+		const en = collection([
+			page('guide/a', 0, { title: 'A en' }),
+			page('guide/b', 1, { title: 'B en' }),
+			{
+				...page('ref/x', 0, { title: 'X en' }),
+				filePath: 'docs/01-ref/00-x/+doc.svx',
+				order: [1, 0]
+			}
+		]);
+		const fr = collection([page('guide/a', 0, { title: 'A fr' })]);
+		const s = site({
+			outline: dimensions({
+				axes: { locale: { values: ['en', 'fr'], default: 'en', fallback: true } },
+				resolve: ({ locale }) => (locale === 'fr' ? fr : en)
+			})
+		});
+		const tree = await s.nav({ slug: 'fr/guide/a' });
+		expect(
+			tree.map((g) => [
+				g.kind === 'group' ? g.label : '',
+				leaves(g.kind === 'group' ? g.items : []).map((l) => l.href)
+			])
+		).toEqual([
+			['Guide', ['/fr/guide/a', '/fr/guide/b']],
+			['Ref', ['/fr/ref/x']]
 		]);
 	});
 
