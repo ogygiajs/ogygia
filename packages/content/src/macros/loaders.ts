@@ -29,7 +29,7 @@
  */
 import { find_og_calls, split_first_string, parse_module, type OgCall } from '@ogygia/compiler';
 import { parse_git_spec, git_glob_patterns, type GitSpec } from './git.ts';
-import { OWN_GLOB_KEY } from '../folder.ts';
+import { OWN_GLOB_KEY } from '../folder-own-glob.ts';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
 

@@ -9,6 +9,7 @@ import {
 import { flights, STALE } from '@ogygia/machine';
 import { markdown } from './formats.ts';
 import { OgygiaError } from './messages/runtime.ts';
+import { OWN_GLOB_KEY } from './folder-own-glob.ts';
 import type { GlobMap, RawRecord, RawSource, Source } from './source.ts';
 
 const BACKSLASH = /\\/g;
@@ -24,10 +25,6 @@ export type FolderOptions<Meta> = {
 	/** The format builder wrapping the page files. Default {@link markdown}. */
 	format?: (input: RawSource<unknown>) => Source<Meta>;
 };
-
-/** Internal: on a `folder()` options object, marks a glob ogygia wrote (a `git()` checkout's), whose
- *  files the page and sidecar patterns pick from rather than all having to match. */
-export const OWN_GLOB_KEY = 'ogygia.content.folder-own-glob';
 
 const DEFAULT_PAGE = /\/(\+doc|index)\.[^./]+$/;
 const DEFAULT_META = /\/\+meta\.json$/;
