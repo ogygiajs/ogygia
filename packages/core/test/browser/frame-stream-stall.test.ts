@@ -68,7 +68,7 @@ describe('a stalled batch stream', () => {
 			expect(outcome).toBe('waiting');
 			expect(own).not.toHaveBeenCalled();
 			// quiet for long: the stream is given up, and the hole it never carried fetches on its own
-			await vi.advanceTimersByTimeAsync(10_000);
+			await vi.advanceTimersByTimeAsync(policies.stream.deadline);
 		} finally {
 			off();
 		}
@@ -108,7 +108,7 @@ describe('a stalled batch stream', () => {
 			// a few quiet seconds are a server still rendering
 			await vi.advanceTimersByTimeAsync(5_000);
 			expect(aborted).toBe(false);
-			await vi.advanceTimersByTimeAsync(10_000);
+			await vi.advanceTimersByTimeAsync(policies.stream.deadline);
 			// (the holes it never carried fetch on their own)
 			expect(await Promise.all(outcomes)).toEqual(['answered', 'answered']);
 			expect(await ended, 'a batch given up while sending ends, never a rejection').toBe('ended');
@@ -180,7 +180,7 @@ describe('a stalled batch stream', () => {
 			const ended = streamFrames([ep('s1'), ep('s2')]);
 			for (const e of [ep('s1'), ep('s2')])
 				void ensure(frameAddress(e), async () => 'own').catch(() => {}); // ok: only the report is checked
-			await vi.advanceTimersByTimeAsync(15_000);
+			await vi.advanceTimersByTimeAsync(policies.stream.deadline + 1);
 			await ended;
 		} finally {
 			hear_none();
