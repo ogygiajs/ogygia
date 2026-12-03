@@ -847,8 +847,9 @@ export function hydrate_live(
 				context: nested_context(provided_ctx, region)
 			});
 			catcher.mounted();
-			catcher.woke();
 			out = handle(app, unmount_app, guarded_push(pushed, entry));
+			out.mount_failure = () => catcher.mount_failure();
+			out.woke = () => catcher.woke();
 		}
 	} finally {
 		set_current_region(null);

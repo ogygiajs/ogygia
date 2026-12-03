@@ -1499,6 +1499,7 @@ class OgygiaRegion extends HTMLElement {
 			dom_ready,
 			kit_boot_failed,
 			say_island_failed,
+			told_failed: (el, error) => (el as OgygiaRegion).#tell_failed(error, now_ms(), undefined),
 			client_region_mount: regionMount ? client_region_mount : nothing
 		};
 	}
