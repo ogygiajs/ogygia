@@ -118,9 +118,12 @@ and an entry in the model's `bugs`: its name, the one property it must break, an
 would get wrong, in plain words. `pnpm formal` runs the design once with no bug (everything must
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run. A
-design asks `Bug("name")` only by a bug's name, never reads `Bugs`, and plants nothing in `Init`,
-so each planted run starts where the design's own run does; and a run with no bug that finds no
-state fails, since it checks nothing. Each is refused by name.
+design reads `Bug` only as `Bug("name")`, by a bug's name (never passed to another operator), and
+never reads `Bugs`; each is refused by name. Each planted run starts from the design's own initial
+states: the run checks, by meaning, that every initial state with the bug planted is one of the
+design's with no bug (`StartsAsTheDesign`, the design instanced with `Bugs <- {}`, over `Init`
+alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. A run
+with no bug that finds no state fails too, since it checks nothing.
 
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never
@@ -215,10 +218,11 @@ bug yet, tracked in #2375:
 - **Scope:** a close runs its children first, then aborts its signal, then the rest; it throws what
   cleanups threw, after all ran.
 - **Not modelled at all:** `stage` (a close before the commit runs every `discard`, newest first;
-  the commit is one step, refused until ready, once closed and after a first one; one that throws
-  runs its `undo` steps, then the `discard` steps), `world` (a stamp only moves forward; a keyed
-  bump puts out of date only what read its keys; the key floor errs one way), caches (always
-  bounded; the expired, then the least recently used, go first; a pinned value never goes for
-  size; an older stamp never replaces a newer; each eviction heard once, in order), registries
+  a build that lands later has its steps run at once; the commit is one step, refused until ready,
+  once closed and after a first one; one that throws runs its `undo` steps, then the `discard`
+  steps), `world` (a stamp only moves forward; a keyed bump puts out of date only what read its
+  keys; the key floor errs one way), caches (always bounded; the expired, then the least recently
+  used, go first; a pinned value never goes for size; an older stamp never replaces a newer; each
+  eviction heard once, in order; a notice that throws is reported and the rest still run), registries
   (refused once the owner ended; an owner's end takes only its own; walk-safe) and `policy` (the
   wait before each try, and tries stop at `attempts` or the deadline).

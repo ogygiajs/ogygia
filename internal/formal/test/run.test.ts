@@ -151,11 +151,16 @@ describe('pnpm formal', () => {
 		]);
 	});
 
-	it('fails a design that plants a bug in its Init, and says so', () => {
+	it('fails a bug planted in Init that leaves its run no state, and says so', () => {
 		const out = check_models([model('Lock')], lock_init('~Bug("lifo")'));
 		assert.deepEqual(out.failures, [
-			'Lock: Lock.tla plants a bug in Init: every run starts where the design starts, so a run with no bug planted checks the states each planted bug starts from'
+			'Lock: planted bug lifo leaves the design no state to start from (0 states): its run checks nothing'
 		]);
+	});
+
+	it('runs a design that reads Bug in Init where it changes no initial state', () => {
+		const out = check_models([model('Lock')], lock_init('Bug("lifo") \\/ TRUE'));
+		assert.deepEqual(out.failures, []);
 	});
 
 	/** Lock, with its `Init` line `asks = 0` made `asks \in IF <gate> THEN {0, 1} ELSE {0}`. */
@@ -203,7 +208,7 @@ describe('pnpm formal', () => {
 			edited('Lock', (text) => text.replace('Bug("lifo")', 'Bug(o)'))
 		);
 		assert.deepEqual(out.failures, [
-			'Lock: Lock.tla asks Bug(o): a design asks Bug("name") of one of its planted bugs, by name'
+			'Lock: Lock.tla reads Bug other than as Bug("name") (Bug(o)): a design asks Bug("name") of one of its planted bugs, by name'
 		]);
 	});
 

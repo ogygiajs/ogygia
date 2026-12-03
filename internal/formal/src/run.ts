@@ -6,6 +6,8 @@
  *   so must `HELD`: what each one it owes started ends, only the app starts work, an owed step is
  *   only ever of work that started, and while any work is started an owed step can be taken. A run
  *   that finds no state fails: it checks nothing.
+ * - Each planted bug starts from the design's own initial states: every initial state of its run is
+ *   one of the design's with no bug planted (`StartsAsTheDesign`), and there is at least one.
  * - Each planted bug is checked alone, against the one property it names (or `GoesOnOrRests`
  *   alone, for a bug that leaves the design stuck): the checker must find it broken, or the
  *   property checks nothing. Its counterexample is written, in plain words, to
@@ -59,8 +61,10 @@ const FAIRNESS = /\b[WS]F_/;
 const ENABLED = /\bENABLED\b/;
 const PLANTED = 'Planted';
 const BUGS = /\bBugs\b/;
-const BUG = /\bBug\(([^)]*)\)/g;
-const INIT = /^Init\s*==[^]*?(?=^\S)/m;
+const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
+const BY_NAME = /^Bug\("\w+"\)$/;
+const STARTS = 'StartsAsTheDesign';
+const INIT_ONLY = 'InitOnly';
 
 /** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
  *  extend (and, unless `extended_only`, instance), on down. */
@@ -88,10 +92,9 @@ function defines(text: string, names: readonly string[]): string | null {
 }
 
 /** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
- *  reads `Bugs`, asks `Bug` of anything but a bug's name, or plants a bug in
- *  `Init` (so each planted bug starts where the design's own run does); or its design, or a module
- *  it extends, defines what the run builds (the checker would take either definition without a
- *  word). */
+ *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
+ *  names); or its design, or a module it extends, defines what the run builds (the checker would
+ *  take either definition without a word). */
 function refused(m: Model, modules: Record<string, string>): string | null {
 	for (const name of read_by(m, modules)) {
 		const text = modules[name]!;
@@ -103,16 +106,11 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 		if (name === PLANTED) continue;
 		if (BUGS.test(text))
 			return `${m.name}: ${name}.tla reads Bugs: only ${PLANTED}.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs`;
-		for (const asked of text.matchAll(BUG)) {
-			const arg = asked[1]!.trim();
-			if (!/^"\w+"$/.test(arg))
-				return `${m.name}: ${name}.tla asks Bug(${arg}): a design asks Bug("name") of one of its planted bugs, by name`;
-		}
-		const init = INIT.exec(text);
-		if (init !== null && /\bBug\(/.test(init[0]))
-			return `${m.name}: ${name}.tla plants a bug in Init: every run starts where the design starts, so a run with no bug planted checks the states each planted bug starts from`;
+		for (const [read] of text.matchAll(BUG))
+			if (!BY_NAME.test(read))
+				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
-	const built = [...root_of(m).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
+	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
 		const defined = defines(modules[name]!, built);
 		if (defined !== null)
@@ -122,8 +120,9 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 }
 
 /** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
- *  `Rests`, `Next` and `Spec` built from it, and `HELD`. */
-function root_of(m: Model): { name: string; text: string } {
+ *  `Rests`, `Next` and `Spec` built from it, and `HELD`; and, for a run of its initial states
+ *  alone (`from_init`), the design with no bug planted, whose `Init` each planted run must keep. */
+function root_of(m: Model, from_init: boolean): { name: string; text: string } {
 	const over =
 		m.over === undefined
 			? ''
@@ -143,6 +142,13 @@ function root_of(m: Model): { name: string; text: string } {
 			`
 		)
 		.join('\n');
+	const init = from_init
+		? dedent`
+				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
+				${STARTS} == NoBug!Init
+				${INIT_ONLY} == Init /\\ [][FALSE]_vars
+			`
+		: '';
 	const name = `Run_${m.name}`;
 	const text = dedent`
 		---- MODULE ${name} ----
@@ -159,6 +165,7 @@ function root_of(m: Model): { name: string; text: string } {
 		${ENDS} == \\A o \\in Owers : Busy(o) ~> ~Busy(o)
 		OwesSomething == Owers # {}
 		OwesNothing == Owers = {}
+		${init}
 		====
 	`;
 	return { name, text: `${text}\n` };
@@ -198,7 +205,7 @@ function check_model(
 	properties: readonly string[],
 	spec = 'Spec'
 ): Checked {
-	const root = root_of(m);
+	const root = root_of(m, spec === INIT_ONLY);
 	const cfg = config(m, bugs, invariants, properties, spec);
 	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg);
 }
@@ -316,6 +323,19 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			if (b.breaks !== DEADLOCK && !all.includes(b.breaks)) {
 				failures.push(
 					`${m.name}: planted bug ${b.name} names ${b.breaks}, not one of its properties`
+				);
+				continue;
+			}
+			const start = check_model(m, modules, [b.name], [STARTS], [], INIT_ONLY);
+			if (start.result.status !== 'ok') {
+				failures.push(
+					`${m.name}: planted bug ${b.name} starts from a state the design with no bug planted never starts from (${said(start)}): each planted run starts from the design's own initial states`
+				);
+				continue;
+			}
+			if (start.result.distinct === 0) {
+				failures.push(
+					`${m.name}: planted bug ${b.name} leaves the design no state to start from (0 states): its run checks nothing`
 				);
 				continue;
 			}
