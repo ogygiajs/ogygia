@@ -88,6 +88,14 @@ export function render_cache_clear(): void {
 	renders.drop(() => true);
 }
 
+/** A render no cache keeps, in its own read set all the same. */
+function render_alone(
+	render_body: (signal?: AbortSignal) => string | null | Promise<string | null>,
+	signal: AbortSignal | undefined
+): string | null | Promise<string | null> {
+	return trace_reads(() => render_body(signal)).value;
+}
+
 /**
  * THE shared cache-fronted render (G2) — the ONE seam both the deferred-region endpoint
  * (#render_component) and the inline-island page render (Region.svelte) call. A hit returns the
@@ -107,6 +115,9 @@ export function render_cache_clear(): void {
  * A {@link render_cache_clear} while a call waits makes it render again (or join the call that got
  * there first).
  *
+ * Every render runs in a read set of its own, a kept one or not: what it reads and what its islands
+ * ask of its page are its own, not those of another render in the same request (a batch).
+ *
  * @param report told what happened: `hit` (served without rendering: the memo, or the render in
  *   flight it joined), `miss` (rendered and stored), `none` (not cached, or the render failed).
  * @param signal aborts when this call's request has gone: it leaves the render, and gives up with
@@ -119,7 +130,7 @@ export async function cached_render(
 	signal?: AbortSignal
 ): Promise<string | null> {
 	if (cache === undefined || cache.ttl <= 0) {
-		const body = await render_body(signal);
+		const body = await render_alone(render_body, signal);
 		report?.('none');
 		return body;
 	}
@@ -146,7 +157,7 @@ export async function cached_render(
 			// Another visitor's render (it read what the key does not cover, a flag say): this call
 			// renders its own, kept by nobody
 			if (r.unkeyed_read !== null && outcome === 'hit') {
-				const body = await render_body(signal);
+				const body = await render_alone(render_body, signal);
 				report?.('none');
 				return body;
 			}

@@ -131,13 +131,13 @@ A client build fails (`secret_in_client_chunk`) when a chunk or asset holds a si
 
 ## HOLE-CACHE-FACTS — a kept render names the page facts it read
 
-**What:** A cached hole that reads `page.data` is keyed by its page and by the tag of the facts this visitor's lookup gave (a SHA-256 of the data answer's text). The key is built after the lookup, so a cache hit pays a lookup too. A render that read looked-up facts its key does not name is never kept: facts read by another hole's lookup in the same batch, the empty page of a failed lookup, and facts that stream (later chunks are not in the text) included. The facts an answer carries in its facts script, and the version a nested hole's address takes from them, are reads of them too.
+**What:** A cached hole that reads `page.data` is keyed by its page and by the tag of the facts this visitor's lookup gave (a SHA-256 of the data answer's text). The key is built after the lookup, so a cache hit pays a lookup too. A render that read looked-up facts its key does not name is never kept: facts read by another hole's lookup in the same batch, the empty page of a failed lookup, and facts that stream (later chunks are not in the text) included. The facts an answer carries in its facts script, and the version a nested hole's address takes from them, are reads of them too. The keys an answer's facts script carries are the ones its own islands asked for: each hole render keeps its islands' asks in its own read set, so a hole that reads no page data, batched beside one whose islands ask, carries no facts and stays kept.
 
 **Why:** A lookup runs the page's loads with the visitor's inputs (cookies, `authorization`, `accept-language`, the client address, `platform`). A layout that sets the locale from `accept-language`, or the user from a cookie, makes facts that differ per visitor even with no session cookie. Keyed by the page URL alone, a kept render served one visitor's page data to the next (#2371).
 
 **Do not:** Key a page-reading render by its page URL alone. Keep a render made from a failed lookup. Hash the facts by re-serializing them (a streamed promise or a transport type would hash the same for different values).
 
-**Enforced by:** `rule_kept_unkeyed_read`, `packages/core/test/hole-cache-page-visitor.test.ts > second in a batch is never served to the next visitor`, `packages/core/test/render-cache-page-identity.test.ts > is not kept when it reads the empty page a failed lookup left`
+**Enforced by:** `rule_kept_unkeyed_read`, `packages/core/test/hole-cache-page-visitor.test.ts > second in a batch is never served to the next visitor (it shares the first hole’s lookup)`, `packages/core/test/hole-cache-page-visitor.test.ts > is still kept, and carries no page data of the other hole’s islands`, `packages/core/test/render-cache-page-identity.test.ts > is not kept when it reads the empty page a failed lookup left`
 
 ---
 

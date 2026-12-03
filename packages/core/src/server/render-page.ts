@@ -34,12 +34,13 @@ import {
 import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
 import { createHash } from 'node:crypto';
-import { open_reads, UNNAMED_FACTS } from '../plugin/reads.ts';
+import { open_reads, UNNAMED_FACTS, type Reads } from '../plugin/reads.ts';
+import { facts_of as request_facts } from '../plugin/facts.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
 import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
-import { merge_seed_ask, shape_page_data, type SeedAsk, type SeedKeys } from './seed-shape.ts';
+import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
 import { line, warn } from '../messages/server.ts';
 import { note_hole_page_read } from './rules.ts';
@@ -487,27 +488,27 @@ export function render_page_version(
 // wrong content), and a wider tag would re-tag every hole on deploy for no correctness gain
 const fnv1a = (text: string): string => bucket32(text).toString(36);
 
-const asks_of = new WeakMap<Request, SeedKeys>();
+/** The read set of the render running now (a hole render's own), else the request's. */
+const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;
 
 /**
  * An island rendering FOR a page asks for the `page.data` keys its client reads (Region.svelte's
- * record, the build's answer): kept for the answer's facts. `true` when the request renders for a
- * page — the ask is this model's, never a page render's snapshot.
+ * record, the build's answer): kept in the read set of the render it is in, for that answer's
+ * facts. `true` when the request renders for a page — the ask is this model's, never a page
+ * render's snapshot.
  */
 export function note_render_page_ask(event: RequestEvent, seed: SeedAsk): boolean {
 	if (!renders_for_a_page(event)) return false;
-	if (seed !== false) {
-		const merged = merge_seed_ask(asks_of.get(event.request) ?? null, seed);
-		if (merged) asks_of.set(event.request, merged);
-	}
+	if (seed !== false) reads_now(event.request).ask(seed);
 	return true;
 }
 
 /**
  * ONE PAGE, NOT TWO: what an answer rendered FOR a page carries — the looked-up `page.data` keys its
- * islands read, so they hydrate against the values their HTML was rendered from (the runtime merges
- * them into the page store: seeds.ts). `''` when no island in it reads the page, the page was not
- * looked up, or a value does not serialize (a still-streaming promise).
+ * own islands read (another hole's in the same batch are not its), so they hydrate against the
+ * values their HTML was rendered from (the runtime merges them into the page store: seeds.ts). `''`
+ * when no island in it reads the page, the page was not looked up, or a value does not serialize (a
+ * still-streaming promise).
  */
 export function render_page_facts_script(
 	event: RequestEvent | undefined,
@@ -515,7 +516,7 @@ export function render_page_facts_script(
 ): string {
 	if (!event || !renders_for_a_page(event)) return '';
 	const facts = facts_of(event.request);
-	const keys = asks_of.get(event.request);
+	const keys = reads_now(event.request).pageKeys;
 	if (!facts || !keys) return '';
 	note_facts_read(event.request);
 	const encoders: Record<string, (v: unknown) => unknown> = {};

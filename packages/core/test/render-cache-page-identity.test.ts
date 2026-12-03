@@ -132,8 +132,10 @@ describe('a cached hole render and the page it renders for (#1031)', () => {
 		await prepare_render_page(event, undefined, true);
 		const tag = render_page_facts_tag(event);
 		expect(tag).toMatch(/^[0-9a-f]{64}$/);
-		note_render_page_ask(event, ['title']);
-		const tail = trace_reads(() => render_page_facts_script(event, undefined));
+		const tail = trace_reads(() => {
+			note_render_page_ask(event, ['title']);
+			return render_page_facts_script(event, undefined);
+		});
 		expect(tail.value).toContain('"T"');
 		expect(tail.reads.pageFacts).toBe(tag);
 		const version = trace_reads(() => render_page_version(event, undefined));

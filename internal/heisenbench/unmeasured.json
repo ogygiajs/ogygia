@@ -2589,6 +2589,26 @@
 			"reason": "a field read: one per kept-or-not decision of a cached render; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
+			"id": "packages/core/src/plugin/reads.ts > ReadSet > get pageKeys",
+			"reason": "a field read: one per facts script of an answer rendered for a page; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
+			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > reads_now",
+			"reason": "one async-context read and one WeakMap read, per island ask and per facts script in a render for a page; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-cache.ts > render_alone",
+			"reason": "once per hole render no cache keeps: one AsyncLocalStorage run and one read set around a whole Svelte render (an async render body, not cloneable); proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-cache.ts > render_alone > trace_reads:0~ecd5f1",
+			"reason": "the arrow render_alone hands trace_reads: one call of the caller's render body; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
 			"reason": "once per lookup data request ogygia's handle answers (a Kit resolve promise, not cloneable): one map read, one then, constant work; proven in packages/core/test/handle-failures.test.ts"
 		},
