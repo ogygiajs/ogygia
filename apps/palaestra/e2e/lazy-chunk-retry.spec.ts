@@ -579,6 +579,48 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check('the island was kept (its count stayed)', text.includes('count is 1'), text);
 	});
 
+	test('two kept regions, a navigation makes the first one’s value fail: the first is taken down and says so once, and the one after it keeps updating on that navigation and the next (#2296)', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await drop(page, 'class module', 1_000);
+		await page.goto('/lazy-retry-class-pair', { waitUntil: 'networkidle' });
+		check('the reader hydrated', await stamp_hydrated(page, 'reader'));
+		check('the region beside it hydrated', await stamp_hydrated(page, 'beside'));
+		const beside = page.locator('[data-stamp-counter="beside"] button');
+		await expect(beside).toContainText('round a');
+		await page.locator('[data-to-b]').click();
+		await page.waitForSelector('#pair-b-heading', { timeout: 10_000 });
+		await expect(beside, 'the region beside it updated on the failing navigation').toContainText(
+			'round b',
+			{ timeout: 15_000 }
+		);
+		const failed = async () =>
+			(await all_logged(logged)).filter((t) => t.includes('region_render_failed'));
+		await expect.poll(async () => (await failed()).length, { timeout: 15_000 }).toBe(1);
+		await expect(
+			stamp_region(page, 'reader').locator('button'),
+			'the reader was taken down'
+		).toHaveCount(0);
+		await page.locator('[data-to-c]').click();
+		await page.waitForSelector('#pair-c-heading', { timeout: 10_000 });
+		await expect(beside, 'the region beside it updated on the next navigation').toContainText(
+			'round c',
+			{ timeout: 10_000 }
+		);
+		await page.waitForTimeout(1_000);
+		const lines = await failed();
+		check('the reader said its failure once', lines.length === 1, lines.join('\n'));
+		check(
+			'the reader’s failure carries the class’s own error',
+			lines.every((t) => t.includes('transportable_class_missing')),
+			lines.join('\n')
+		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
 	test('invalidateAll brings a seed that holds it, dropped every time: the island that reads it fails at its read, and the page says it once (#2296)', async ({
 		page,
 		context

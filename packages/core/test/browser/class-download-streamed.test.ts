@@ -26,6 +26,14 @@ wire_loaders['test/streamed-class'] = [
 	null,
 	import.meta.url
 ];
+const LATE = 'test/streamed-late#Stamp';
+wire_loaders['test/streamed-late'] = [
+	async () => {
+		loaded.push('test/streamed-late');
+	},
+	null,
+	import.meta.url
+];
 
 const { link_boot } = await import('../../src/runtime/boot-link.ts');
 const { init } = await import('../../src/runtime/lazy-link.ts');
@@ -58,7 +66,6 @@ await load_devalue();
 ) => unknown;
 
 test('a streamed page value holding a class no island loaded yet reads with its class: the page loads it first (#2326)', async () => {
-	prepare_spa_document();
 	const unmark = mark_live_head();
 	const seed = document.createElement('script');
 	seed.type = 'application/ogygia-page';
@@ -81,6 +88,44 @@ test('a streamed page value holding a class no island loaded yet reads with its 
 		expect(loaded, 'its class was loaded').toContain('test/streamed-class');
 		expect(value?.stamp?.label).toBe('streamed');
 	} finally {
+		unmark();
+		seed.remove();
+	}
+});
+
+test('a streamed value of the page a navigation swapped out loads nothing for the page on screen and says nothing: the stream is its own document’s page’s (#2326)', async () => {
+	const unmark = mark_live_head();
+	const seed = document.createElement('script');
+	seed.type = 'application/ogygia-page';
+	seed.setAttribute('data-og-mark', TEST_MARK);
+	seed.textContent = stringify({ data: { round: 'a' } });
+	document.body.append(seed);
+	const said: unknown[] = [];
+	const error = console.error;
+	console.error = (...args: unknown[]) => void said.push(...args);
+	try {
+		seed_page_once();
+		const { runtime_session } = await import('../../src/runtime/session.ts');
+		prepare_spa_document(runtime_session.next_visit());
+		(globalThis as unknown as Record<string, (i: number, o: boolean, e: string) => void>)[
+			PAGE_DEFER_GLOBAL
+		](
+			8,
+			true,
+			stringify({ stamp: new Sent('late') }, { [REF_WIRE_KEY]: ref_reducer() }).replaceAll(
+				SENT,
+				LATE
+			)
+		);
+		await create_deferred(8);
+		await new Promise((r) => setTimeout(r, 50));
+		expect(loaded, 'nothing loaded for the page on screen').not.toContain('test/streamed-late');
+		expect(
+			said.filter((s) => String(s).includes('transportable_class_missing')),
+			'nothing said'
+		).toEqual([]);
+	} finally {
+		console.error = error;
 		unmark();
 		seed.remove();
 	}
