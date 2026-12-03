@@ -49,9 +49,11 @@ function stub(
 
 /** Where the peer's redirect points: another origin, which must never be asked. */
 const elsewhere = stub(() => ({ status: 200, headers: { 'content-type': 'application/json' } }));
-/** The peer: every request is answered with a 302 to `elsewhere`. */
+/** The redirect status the peer answers with. */
+let redirect_status = 302;
+/** The peer: every request is answered with a redirect to `elsewhere`. */
 const peer = stub((req) => ({
-	status: 302,
+	status: redirect_status,
 	headers: { location: `http://localhost:${new URL(elsewhere.origin).port}${req.url ?? '/'}` }
 }));
 
@@ -66,7 +68,9 @@ afterAll(async () => {
 let warned: string[] = [];
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 	set_federation(null);
+	redirect_status = 302;
 	peer.asked.length = 0;
 	elsewhere.asked.length = 0;
 });
@@ -122,5 +126,39 @@ describe('a signed request a peer answers with a redirect to another origin', ()
 		await new Promise((r) => setTimeout(r, 100));
 		expect(peer.asked[0]).toMatchObject({ method: 'POST', url: '/og/thaw', signed: true });
 		expect(elsewhere.asked).toEqual([]);
+	});
+
+	for (const status of [307, 308])
+		it(`a post the peer answers with a ${status} (which keeps the method and body): nothing is sent on`, async () => {
+			listen();
+			redirect_status = status;
+			const body = new TextEncoder().encode('a=1').buffer as ArrayBuffer;
+			const e = await handle()
+				.postDoc('/p', '', body, 'application/x-www-form-urlencoded')
+				.catch((err: unknown) => err);
+			expect(peer.asked).toMatchObject([{ method: 'POST', signed: true }]);
+			expect(elsewhere.asked).toEqual([]);
+			expect(isHttpError(e) && e.status).toBe(502);
+			expect(warned.some((w) => w.includes(`a ${status} redirect`))).toBe(true);
+		});
+});
+
+describe('an opaque redirect (status 0, as a browser fetch gives one in manual mode)', () => {
+	it('is a failed hop, said as a redirect', async () => {
+		listen();
+		vi.stubGlobal('fetch', async () => {
+			const res = new Response(null, { status: 200 });
+			Object.defineProperty(res, 'type', { value: 'opaqueredirect' });
+			Object.defineProperty(res, 'status', { value: 0 });
+			Object.defineProperty(res, 'ok', { value: false });
+			return res;
+		});
+		const e = await handle()
+			.doc('/p', '')
+			.catch((err: unknown) => err);
+		expect(isHttpError(e) && e.status).toBe(502);
+		expect(
+			warned.some((w) => w.includes('federation_peer_answer_invalid') && w.includes('a redirect'))
+		).toBe(true);
 	});
 });

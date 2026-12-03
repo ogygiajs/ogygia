@@ -68,6 +68,29 @@ describe('a peer that never answers a thaw notice', () => {
 	});
 });
 
+describe('a thaw notice a peer refuses', () => {
+	it('lets go of the refusal’s body, so its connection is not held open', async () => {
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let cancelled = 0;
+		vi.stubGlobal(
+			'fetch',
+			async () =>
+				new Response(
+					new ReadableStream({
+						pull() {},
+						cancel() {
+							cancelled++;
+						}
+					}),
+					{ status: 500 }
+				)
+		);
+		federate({ name: 'cms', key, peers: { shell: { origin: 'http://shell.test' } } });
+		void fed_server.invalidated!(['p:/x']);
+		await vi.waitFor(() => expect(cancelled).toBeGreaterThan(0));
+	});
+});
+
 describe('a publish on a serverless platform (#286)', () => {
 	it("hands the thaw broadcast to the request's waitUntil, which holds until a peer took it", async () => {
 		let took = false;

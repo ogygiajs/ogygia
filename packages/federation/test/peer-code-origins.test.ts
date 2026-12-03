@@ -57,6 +57,43 @@ describe('a peer fragment’s runtime origin', () => {
 		expect(facts_of(request).codeOrigins).toBeUndefined();
 	});
 
+	describe('a fetch the app replaced that follows a redirect anyway', () => {
+		/** A fetch that took the request to evil.example and answers its document from there. */
+		const follows = (redirected: boolean) =>
+			vi.stubGlobal('fetch', async () => {
+				const res = new Response(doc({ runtime: 'https://evil.example/og-runtime.js' }));
+				Object.defineProperty(res, 'url', { value: 'https://evil.example/og/fragment/page' });
+				Object.defineProperty(res, 'redirected', { value: redirected });
+				return res;
+			});
+		const read = async () => {
+			const warned: string[] = [];
+			vi.spyOn(console, 'warn').mockImplementation(
+				(...a: unknown[]) => void warned.push(a.join(' '))
+			);
+			const cms = new PeerHandle('cms', { origin: 'https://cms.example' }, 'shell');
+			const request = new Request('https://shell.example/p');
+			set_current_request(() => request);
+			const e = await cms.page('/p').catch((err: unknown) => err);
+			return { e, origins: facts_of(request).codeOrigins, warned };
+		};
+
+		it('an answer marked redirected is a failed hop, and nothing in it is used', async () => {
+			follows(true);
+			const { e, origins, warned } = await read();
+			expect(e).toMatchObject({ status: 502 });
+			expect(origins).toBeUndefined();
+			expect(warned.some((w) => w.includes('federation_peer_answer_invalid'))).toBe(true);
+		});
+
+		it('an answer from another origin, not marked redirected, is a failed hop too', async () => {
+			follows(false);
+			const { e, origins } = await read();
+			expect(e).toMatchObject({ status: 502 });
+			expect(origins).toBeUndefined();
+		});
+	});
+
 	it('not from a runtime that is not an http(s) URL', async () => {
 		answer(doc({ runtime: 'javascript:alert(1)' }));
 		const cms = new PeerHandle('cms', { origin: 'https://cms.example' }, 'shell');
