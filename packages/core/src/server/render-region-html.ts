@@ -16,6 +16,28 @@ import { held_root_context, kit_page_facts_tail, kit_page_ready } from './kit-co
 import { OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { nested_context } from '../nested.ts';
 
+/** Whether `props` hold code the caller wrote: a function (a callback, a snippet), an accessor, or
+ *  an object that is not plain data (its methods), at any depth. The build's answer covers the
+ *  region's own tree, never that code, so such props keep the page lookup. */
+function holds_code(props: Record<string, unknown>): boolean {
+	const todo: unknown[] = [props];
+	const seen = new Set<object>();
+	while (todo.length > 0) {
+		const value = todo.pop();
+		if (typeof value === 'function') return true;
+		if (value === null || typeof value !== 'object' || seen.has(value)) continue;
+		seen.add(value);
+		const proto: unknown = Object.getPrototypeOf(value);
+		if (proto !== Object.prototype && proto !== Array.prototype && proto !== null) return true;
+		for (const key of Reflect.ownKeys(value)) {
+			const own = Object.getOwnPropertyDescriptor(value, key)!;
+			if (own.get || own.set) return true;
+			todo.push(own.value);
+		}
+	}
+	return false;
+}
+
 export async function render_region_html(
 	component: Component<Record<string, unknown>>,
 	module_url: string,
@@ -24,7 +46,7 @@ export async function render_region_html(
 	wakes = false,
 	region_id: string | null = null
 ): Promise<string> {
-	await kit_page_ready(null, region_id);
+	await kit_page_ready(null, region_id !== null && holds_code(props) ? null : region_id);
 	// (its HTML reaches the page opaque to Kit — fetched, or morphed in — and its head is dropped
 	// but for its region-CSS links: a held region's root, as region.ts's inline render is)
 	const base = held_root_context();
