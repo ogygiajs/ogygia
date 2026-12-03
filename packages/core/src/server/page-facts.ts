@@ -40,14 +40,15 @@ export function lookup_opened(hold: Scope): string {
 
 /** ogygia's handle answering the data request of the lookup `id`: `work` is its answer, and the
  *  lookup's place is held until it settles. Returns `work`. */
-export function answering_lookup<T>(id: string | null, work: Promise<T>): Promise<T> {
+export function answering_lookup<T>(id: string | null, work: T | Promise<T>): Promise<T> {
+	const answer = Promise.resolve(work);
 	const open = id === null ? undefined : open_lookups.get(id);
 	if (open) {
 		open.answering = true;
 		const done = () => open.hold.close();
-		void work.then(done, done);
+		void answer.then(done, done);
 	}
-	return work;
+	return answer;
 }
 
 /** The lookup `id`'s fetch has settled: its place goes back now, unless ogygia's handle is still

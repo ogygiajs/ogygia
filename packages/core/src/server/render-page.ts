@@ -111,7 +111,7 @@ class Lookups {
 	static reset(): void {
 		const held = Lookups.#held;
 		Lookups.#held = undefined;
-		held?.#life.close();
+		if (held) held.#life.close();
 	}
 	readonly #life: Scope = scope();
 	readonly #places: Queue<Waiter> = plainQueue<Waiter>({
