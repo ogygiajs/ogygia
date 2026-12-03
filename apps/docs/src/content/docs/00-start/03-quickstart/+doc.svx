@@ -55,7 +55,7 @@ The counter below is a real island on this page, and it hydrates on `load` in th
 </script>
 
 <div class="doc-demo-row">
-  <div class="doc-demo"><LoadLive /></div>
+  <div class="doc-demo"><LoadLive/></div>
 </div>
 
 <style>

@@ -7,7 +7,7 @@ related:
   - regions/held-regions
 ---
 
-Some parts of a page depend on the request but don't need to be interactive: a personal greeting, a "you have 3 unread" count, or a panel backed by a slow upstream that shouldn't hold up the first paint. Rendering them in the page's own pass would make the whole page personal and as slow as its slowest part. A **server island** leaves a hole in the page instead. The page ships with a placeholder, and the real HTML comes from the server _after_ the first load and swaps in on a schedule. Nothing hydrates it, because it is server HTML that arrives late, so it costs less than a client island.
+Some parts of a page depend on the request but don't need to be interactive: a personal greeting, a "you have 3 unread" count, or a panel backed by a slow upstream that shouldn't hold up the first paint. Rendering them in the page's own pass would make the whole page personal and as slow as its slowest part. A *server island* leaves a hole in the page instead. The page ships with a placeholder, and the real HTML comes from the server _after_ the first load and swaps in on a schedule. Nothing hydrates it, because it is server HTML that arrives late, so it costs less than a client island.
 
 You make one by marking the import with `render: 'deferred'`:
 
@@ -36,9 +36,9 @@ The demo below is a real server island on this page. Its timestamp is set when t
   </ServerGreeting>
 </div>
 
-To watch the round trip, click **Fetch again**. The hole returns to its fallback, fetches fresh server HTML and swaps it in. The timestamp changes every time, because a deferred hole is dynamic by default.
+To watch the round trip, click *Fetch again*. The hole returns to its fallback, fetches fresh server HTML and swaps it in. The timestamp changes every time, because a deferred hole is dynamic by default.
 
-<DeferredFrame />
+<DeferredFrame/>
 
 ## When it fetches: the `fetch` schedule
 
@@ -52,7 +52,7 @@ A deferred region fetches on its `fetch` schedule, which uses the same timing wo
 
 `fetch` decides when the HTML arrives, and `wake` decides when an island's JavaScript runs. A hole has no JavaScript, so it takes `fetch` and not `wake`. Pairing `render: 'deferred'` with `wake` fails the build, with the `fetch` to write instead.
 
-With `fetch: 'interaction'` the hole is **on demand**. This suits content that is large, rendered on the server and only needed once the visitor reaches for it, such as the third and fourth levels of a nav menu, a filter panel or a details drawer. The fallback is what the page shows in the meantime, which for a menu would be its first two levels. The trigger is the first hover, focus or touch inside the region. Hover is detected with `pointerover`, which fires before any click and bubbles up from whichever child the pointer moves over, so it works even though the hole's wrapper has no box of its own. As a result the HTML is usually there before the visitor opens anything, and it is **morphed** in rather than swapped, so a menu that is already open stays open and focus stays where it is.
+With `fetch: 'interaction'` the hole is *on demand*. This suits content that is large, rendered on the server and only needed once the visitor reaches for it, such as the third and fourth levels of a nav menu, a filter panel or a details drawer. The fallback is what the page shows in the meantime, which for a menu would be its first two levels. The trigger is the first hover, focus or touch inside the region. Hover is detected with `pointerover`, which fires before any click and bubbles up from whichever child the pointer moves over, so it works even though the hole's wrapper has no box of its own. As a result the HTML is usually there before the visitor opens anything, and it is *morphed* in rather than swapped, so a menu that is already open stays open and focus stays where it is.
 
 ```svelte
 <script>
@@ -69,7 +69,7 @@ With `fetch: 'interaction'` the hole is **on demand**. This suits content that i
 
 ## A fallback while it loads
 
-Pass an `ogygiaFallback` snippet, and it shows in the placeholder until the real HTML arrives. You need one line of setup for this: **declare the reserved snippet in the server island's own props**, so that svelte-check accepts it at call sites. The language tools type your original source, so no tool can inject that declaration for you.
+Pass an `ogygiaFallback` snippet, and it shows in the placeholder until the real HTML arrives. You need one line of setup for this: *declare the reserved snippet in the server island's own props*, so that svelte-check accepts it at call sites. The language tools type your original source, so no tool can inject that declaration for you.
 
 ```svelte
 <script lang="ts">
@@ -88,7 +88,7 @@ Pass an `ogygiaFallback` snippet, and it shows in the placeholder until the real
 
 ## Caching: dynamic by default
 
-A server island is **fresh on every request**. Its endpoint is served with `Cache-Control: no-store`, and a reload renders it again, which is the right default for a hole that shows a per-request clock or data personal to a cookie. To let a hole stay in the browser cache, give it a `maxAge` in a [preset](/docs/reference/api#ogygiavite-presets):
+A server island is *fresh on every request*. Its endpoint is served with `Cache-Control: no-store`, and a reload renders it again, which is the right default for a hole that shows a per-request clock or data personal to a cookie. To let a hole stay in the browser cache, give it a `maxAge` in a [preset](/docs/reference/api#ogygiavite-presets):
 
 ```ts title=vite.config.ts
 ogygia({ presets: { pricing: { render: 'deferred', fetch: 'load', maxAge: '1h' } } })
@@ -104,7 +104,7 @@ That hole is now served with `Cache-Control: private, max-age=3600`. The `maxAge
 
 ## Adding interactivity: nest an island
 
-A deferred region is **content only** and never ships JavaScript. When part of the fetched HTML has to be interactive, put an ordinary `wake` island _inside_ the server island's component. The hole delivers the content, and the island inside makes the buttons work:
+A deferred region is *content only* and never ships JavaScript. When part of the fetched HTML has to be interactive, put an ordinary `wake` island _inside_ the server island's component. The hole delivers the content, and the island inside makes the buttons work:
 
 ```svelte title=Cart.svelte
 <!-- the server island (personalized, fetched) -->
@@ -158,10 +158,10 @@ Call it as soon as you know, before any work the hole would otherwise do. It thr
 
 ## Do / don't
 
-- **Do** give a server island an `ogygiaFallback`, so the placeholder isn't an empty gap while the HTML loads.
-- **Do** use server islands freely when a page has several holes. Each hole fills on load, and an SPA navigation fetches all of them in one request, with no waterfall and no configuration. See [SPA router](/docs/app/spa-router#single-flight).
-- **Don't** use a server island for interactive UI; that is a [client island](/docs/regions/client-islands). For content that is both personal _and_ interactive, nest a `wake` island inside the server island.
-- **Do** remember that `render: 'deferred'` ships no JavaScript, so the fetched HTML stays inert until an island inside it wakes.
+- *Do* give a server island an `ogygiaFallback`, so the placeholder isn't an empty gap while the HTML loads.
+- *Do* use server islands freely when a page has several holes. Each hole fills on load, and an SPA navigation fetches all of them in one request, with no waterfall and no configuration. See [SPA router](/docs/app/spa-router#single-flight).
+- *Don't* use a server island for interactive UI; that is a [client island](/docs/regions/client-islands). For content that is both personal _and_ interactive, nest a `wake` island inside the server island.
+- *Do* remember that `render: 'deferred'` ships no JavaScript, so the fetched HTML stays inert until an island inside it wakes.
 
 <style>
   .doc-demo {

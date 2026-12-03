@@ -33,7 +33,7 @@ Then ask the agent to wire ogygia into the app. If your project already exports 
 
 ### Manual setup
 
-If you prefer to add the parts yourself, install the package, register the Vite plugin **before** `sveltekit()`, and add the server handle.
+If you prefer to add the parts yourself, install the package, register the Vite plugin *before* `sveltekit()`, and add the server handle.
 
 ::: code-group
 
@@ -74,7 +74,9 @@ export const handle = ogygia.handle();
 ```
 
 ::: warning In production
+
 Server islands and command or form POSTs go through Kit's CSRF protection, so set `ORIGIN` on your deployment. Without it, Kit rejects those POSTs.
+
 :::
 
 #### TypeScript types
@@ -89,7 +91,7 @@ Without it, `svelte-check` reports the virtual imports as unresolved, although t
 
 ## Transport (held regions over the wire)
 
-Held regions that render inline need no setup. Some held regions **cross the wire**, though, such as one returned from a search remote or a live content source, and those need the `transport` hook. Install it once in your universal hooks:
+Held regions that render inline need no setup. Some held regions *cross the wire*, though, such as one returned from a search remote or a live content source, and those need the `transport` hook. Install it once in your universal hooks:
 
 ```ts title=src/hooks.ts
 import * as ogygia from 'ogygia';
@@ -119,7 +121,7 @@ export default defineConfig({
 });
 ```
 
-Put `extensions` and `preprocess` in **`svelte.config.js`**, not inline on `sveltekit()`. Kit v2, `svelte-check` and the Svelte language server all read `svelte.config.js`, and if you pass the options inline, Kit ignores `svelte.config.js` and `svelte-check` never sees them:
+Put `extensions` and `preprocess` in *`svelte.config.js`*, not inline on `sveltekit()`. Kit v2, `svelte-check` and the Svelte language server all read `svelte.config.js`, and if you pass the options inline, Kit ignores `svelte.config.js` and `svelte-check` never sees them:
 
 ```js title=svelte.config.js
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
@@ -144,14 +146,14 @@ The content macros (`import.meta.og.loader`, `og.code`, `og.md`) bring their own
 
 The other features are set up the same way as markdown. Each is a package you install, with a plugin you list once beside `ogygia()` and before `sveltekit()`, for example `plugins: [ogygia(), flags(), sveltekit()]`:
 
-- **`@ogygia/flags`** (`flags()`): kill switches, rollouts and A/B tests, decided on the server. See [`@ogygia/flags`](/docs/flags/overview).
-- **`@ogygia/postrender`** (`postrender()`): pages stored whole on their first request and served as bytes. It requires `datashake()` from `@ogygia/datashake/vite` listed beside it. See [`@ogygia/postrender`](/docs/postrender/overview).
-- **`@ogygia/image`** (`image()`): responsive images made as pages ask for them (by the build, for a prerendered page), with a `srcset`, a blur placeholder, markdown images and share cards. See [Images](/docs/content/images).
-- **`@ogygia/jumpstart`** (`jumpstart()`): the server build in a few files, for a fast cold start on serverless hosts. See [`jumpstart()`](/docs/reference/api#ogygiavite-jumpstart).
-- **`@ogygia/federation`** (`federation()`): other teams' apps rendered into your pages. See [`@ogygia/federation`](/docs/federation/overview).
-- **`@ogygia/router`** (`router()`): routes declared as values in code. See [`@ogygia/router`](/docs/router/overview).
-- **`@ogygia/devtools`** (`devtools()`): the in-page devtools dock and the SSR profiler. See [`@ogygia/devtools`](/docs/devtools/overview).
-- **`@ogygia/testing`** (no plugin): Playwright helpers. See [`@ogygia/testing`](/docs/testing/overview).
+- *`@ogygia/flags`* (`flags()`): kill switches, rollouts and A/B tests, decided on the server. See [`@ogygia/flags`](/docs/flags/overview).
+- *`@ogygia/postrender`* (`postrender()`): pages stored whole on their first request and served as bytes. It requires `datashake()` from `@ogygia/datashake/vite` listed beside it. See [`@ogygia/postrender`](/docs/postrender/overview).
+- *`@ogygia/image`* (`image()`): responsive images made as pages ask for them (by the build, for a prerendered page), with a `srcset`, a blur placeholder, markdown images and share cards. See [Images](/docs/content/images).
+- *`@ogygia/jumpstart`* (`jumpstart()`): the server build in a few files, for a fast cold start on serverless hosts. See [`jumpstart()`](/docs/reference/api#ogygiavite-jumpstart).
+- *`@ogygia/federation`* (`federation()`): other teams' apps rendered into your pages. See [`@ogygia/federation`](/docs/federation/overview).
+- *`@ogygia/router`* (`router()`): routes declared as values in code. See [`@ogygia/router`](/docs/router/overview).
+- *`@ogygia/devtools`* (`devtools()`): the in-page devtools dock and the SSR profiler. See [`@ogygia/devtools`](/docs/devtools/overview).
+- *`@ogygia/testing`* (no plugin): Playwright helpers. See [`@ogygia/testing`](/docs/testing/overview).
 
 Some of these also need a line in `hooks.server.ts`, such as postrender's handle or the router's. Each package's overview gives its install command, Vite line and server wiring, and [Packages](/docs/start/packages) shows the order when several share `hooks.server.ts`.
 
@@ -177,14 +179,14 @@ An island does not need `csr = false`. Marked imports work on a `csr = true` Kit
 
 ### All-islands apps
 
-You can also remove the Kit client from the whole app. When **every** route has `csr = false`, Kit usually skips its client build, so ogygia detects this and runs a standalone islands build to keep your island chunks shipping.
+You can also remove the Kit client from the whole app. When *every* route has `csr = false`, Kit usually skips its client build, so ogygia detects this and runs a standalone islands build to keep your island chunks shipping.
 
-You do **not** need a keepalive route for this. When Kit would skip its client build, the Vite plugin injects a hidden route with no URL that exists only during the build and is removed afterwards, so islands work without any placeholder files in your project.
+You do *not* need a keepalive route for this. When Kit would skip its client build, the Vite plugin injects a hidden route with no URL that exists only during the build and is removed afterwards, so islands work without any placeholder files in your project.
 
 ## Do / don't
 
-| Do                                                                                                 | Don't                                                                                           |
-| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Start with your most static, highest-traffic route, where removing the Kit client gains the most.  | Don't set the whole app to `csr = false` on day one. Convert route by route and measure.        |
-| Register `ogygia()` **before** `sveltekit()`. Order matters, and the plugin sets `enforce: 'pre'`. | Don't add a placeholder `csr = true` page to keep an all-islands build alive. It is not needed. |
-| Keep truly app-like routes on `csr = true`. ogygia works alongside them.                           | Don't forget `ORIGIN` in production. Server-island and form POSTs need it.                      |
+| Do | Don't |
+| --- | --- |
+| Start with your most static, highest-traffic route, where removing the Kit client gains the most. | Don't set the whole app to `csr = false` on day one. Convert route by route and measure. |
+| Register `ogygia()` *before* `sveltekit()`. Order matters, and the plugin sets `enforce: 'pre'`. | Don't add a placeholder `csr = true` page to keep an all-islands build alive. It is not needed. |
+| Keep truly app-like routes on `csr = true`. ogygia works alongside them. | Don't forget `ORIGIN` in production. Server-island and form POSTs need it. |

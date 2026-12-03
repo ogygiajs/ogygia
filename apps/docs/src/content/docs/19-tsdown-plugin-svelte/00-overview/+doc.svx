@@ -9,20 +9,20 @@ related:
 
 `@ogygia/tsdown-plugin-svelte` lets a Svelte component library keep one build. Your `.ts` goes through [tsdown](https://tsdown.dev) as usual, and your `.svelte` components ship next to it, the way `svelte-package` ships them, with no second build step:
 
-| In `src/`       | In `dist/`                             | By          |
-| --------------- | -------------------------------------- | ----------- |
-| `index.ts`      | `index.mjs`, `index.d.mts`             | tsdown      |
+| In `src/` | In `dist/` | By |
+| --- | --- | --- |
+| `index.ts` | `index.mjs`, `index.d.mts` | tsdown |
 | `Button.svelte` | `Button.svelte` (plain JS, uncompiled) | this plugin |
-|                 | `Button.svelte.d.ts` (typed props)     | this plugin |
-| `theme.css`     | `theme.css` (copied)                   | this plugin |
+|  | `Button.svelte.d.ts` (typed props) | this plugin |
+| `theme.css` | `theme.css` (copied) | this plugin |
 
 It works for any Svelte library, not only for packages used in ogygia apps: nothing ogygia-specific ends up in what you ship. ogygia's own packages are built with it.
 
-- **Components ship uncompiled.** Each `.svelte` file lands in `dist` at the same path, as source. Your users' own Svelte compiles it, so your library never pins them to the Svelte version you built with.
-- **TypeScript everywhere, plain JS shipped.** TypeScript is removed from the `<script>` and from the template: `{item as Row}`, `{user!.name}` and `{#snippet row(item: Row)}` are all fine. Your users need no TypeScript setup.
-- **Typed props.** A `.svelte.d.ts` is generated beside every component with svelte2tsx, the engine `svelte-package` uses.
-- **Safe stripping.** Types are found with Svelte's own parser, not with patterns, so a string or a comment that only looks like a type is never touched.
-- **Styles come along.** Plain `.css` files under `src` are copied as they are.
+- *Components ship uncompiled.* Each `.svelte` file lands in `dist` at the same path, as source. Your users' own Svelte compiles it, so your library never pins them to the Svelte version you built with.
+- *TypeScript everywhere, plain JS shipped.* TypeScript is removed from the `<script>` and from the template: `{item as Row}`, `{user!.name}` and `{#snippet row(item: Row)}` are all fine. Your users need no TypeScript setup.
+- *Typed props.* A `.svelte.d.ts` is generated beside every component with svelte2tsx, the engine `svelte-package` uses.
+- *Safe stripping.* Types are found with Svelte's own parser, not with patterns, so a string or a comment that only looks like a type is never touched.
+- *Styles come along.* Plain `.css` files under `src` are copied as they are.
 
 ## Install
 

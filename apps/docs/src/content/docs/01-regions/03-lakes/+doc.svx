@@ -6,7 +6,7 @@ related:
   - regions/client-islands
 ---
 
-Static markup on a `csr = false` page already costs nothing, because unmarked markup ships no JavaScript. The cost appears once that markup sits _inside_ an island: everything in a hydrating component compiles into the island's client bundle, including long prose, a prerendered chart, a highlighted code block or an image gallery that will never change. A **lake** is static HTML inside an island that stays out of that bundle. The island around it is interactive, but the lake itself never ships JavaScript. You mark it with `wake: 'none'` inside the island's `.svelte` file.
+Static markup on a `csr = false` page already costs nothing, because unmarked markup ships no JavaScript. The cost appears once that markup sits _inside_ an island: everything in a hydrating component compiles into the island's client bundle, including long prose, a prerendered chart, a highlighted code block or an image gallery that will never change. A *lake* is static HTML inside an island that stays out of that bundle. The island around it is interactive, but the lake itself never ships JavaScript. You mark it with `wake: 'none'` inside the island's `.svelte` file.
 
 ```svelte
 <!-- inside an island -->
@@ -33,7 +33,7 @@ The island below is interactive, and its counter counts. The snapshot inside it 
 </script>
 
 <div class="doc-demo">
-  <LakeDemo />
+  <LakeDemo/>
 </div>
 
 ## Keeping a lake fresh: render: live
@@ -54,7 +54,7 @@ On a live lake, `wake` is the revalidation schedule (`load`, `idle`, `visible` o
 
 ## A lake on a Kit page (csr = true)
 
-A lake also works at the top of a page as site chrome, and it survives on a page that Kit hydrates. Mark the header import in a layout with `wake: 'none'`. On a `csr = false` page the header is plain server HTML. On a `csr = true` page Kit hydrates the document but **adopts** the lake, so the server element stays exactly as it was, byte for byte, and the header's code ships in no bundle, not even Kit's.
+A lake also works at the top of a page as site chrome, and it survives on a page that Kit hydrates. Mark the header import in a layout with `wake: 'none'`. On a `csr = false` page the header is plain server HTML. On a `csr = true` page Kit hydrates the document but *adopts* the lake, so the server element stays exactly as it was, byte for byte, and the header's code ships in no bundle, not even Kit's.
 
 ```svelte title=+layout.svelte
 <script>
@@ -71,11 +71,13 @@ Everything _inside_ the lake stays in ogygia's world on both kinds of page. A [s
 This gives you the usual shape of a static site header: static markup for the menu, holes for the personal parts and one small island for the search. Anonymous visitors download none of the header's JavaScript, and the same header keeps working on the few pages that need `csr = true`.
 
 ::: warning A lake needs server HTML
+
 A lake that Kit mounts fresh during a client-side navigation has no server HTML to adopt, so it renders empty and dev mode warns. Keep chrome lakes in a layout that persists across navigations, or serve that route with `csr = false`.
+
 :::
 
 ## Do / don't
 
-- **Do** put your heaviest static content (long prose, large charts, code) in a lake when it sits inside an island.
-- **Do** use `render: 'live'` when a lake's server HTML has to refresh in the background.
-- **Don't** put interactive UI in a lake. A lake ships no JavaScript, so buttons and inputs in it are inert; use a nested [client island](/docs/regions/client-islands) instead.
+- *Do* put your heaviest static content (long prose, large charts, code) in a lake when it sits inside an island.
+- *Do* use `render: 'live'` when a lake's server HTML has to refresh in the background.
+- *Don't* put interactive UI in a lake. A lake ships no JavaScript, so buttons and inputs in it are inert; use a nested [client island](/docs/regions/client-islands) instead.

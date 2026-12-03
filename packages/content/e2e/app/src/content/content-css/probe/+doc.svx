@@ -9,8 +9,8 @@ title: content css probe
 
 <div class="cssprobe" data-content-css-probe>content body css probe</div>
 
-<CssProbeChild />
-<CssProbeShared />
+<CssProbeChild/>
+<CssProbeShared/>
 
 <style>
 	/* A distinctive, unmistakable value: unstyled would be the browser default `rgb(0, 0, 0)` /

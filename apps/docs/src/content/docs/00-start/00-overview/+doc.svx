@@ -7,7 +7,7 @@ related:
   - start/install
 ---
 
-Most pages in a SvelteKit app are content with a few interactive parts on them: a cart button, a search box, a menu. Kit still sends its whole client to the browser and hydrates the entire component tree, so a page that needs JavaScript for one widget pays for all of it. ogygia is an islands architecture for SvelteKit that removes that cost. A page ships as **server HTML with no framework on it**, and the browser loads only a small shared runtime plus the code for the components you marked as interactive.
+Most pages in a SvelteKit app are content with a few interactive parts on them: a cart button, a search box, a menu. Kit still sends its whole client to the browser and hydrates the entire component tree, so a page that needs JavaScript for one widget pays for all of it. ogygia is an islands architecture for SvelteKit that removes that cost. A page ships as *server HTML with no framework on it*, and the browser loads only a small shared runtime plus the code for the components you marked as interactive.
 
 ```svelte
 <script>
@@ -42,14 +42,14 @@ Finally, the different kinds of region (client islands, server islands, lakes an
 
 ## How it works
 
-A normal SvelteKit page starts the Kit client, which hydrates the full tree, so every page carries the framework. ogygia turns this around. When you set `csr = false`, the page is **only HTML**: there is no Kit client and no full-page hydration.
+A normal SvelteKit page starts the Kit client, which hydrates the full tree, so every page carries the framework. ogygia turns this around. When you set `csr = false`, the page is *only HTML*: there is no Kit client and no full-page hydration.
 
 ```ts title=src/routes/+layout.ts
 // the whole page opts out of the Kit client
 export const csr = false;
 ```
 
-In its place ships a **runtime of about 7.6 KB**, which is a custom element (`<ogygia-region>`) plus an optional router. It loads code only for the components you marked, and that code attaches to the HTML already on the page instead of replacing it.
+In its place ships a *runtime of about 7.6 KB*, which is a custom element (`<ogygia-region>`) plus an optional router. It loads code only for the components you marked, and that code attaches to the HTML already on the page instead of replacing it.
 
 ## When events occur
 
@@ -61,28 +61,28 @@ The docs have one section per package. The switcher at the top of the sidebar (o
 
 This section covers `ogygia`, the package every app installs. Each part builds on the one before, so this is a good order to read them in:
 
-1. **[Regions](/docs/regions/regions).** Marking a component makes part of the page interactive.
+1. *[Regions](/docs/regions/regions).* Marking a component makes part of the page interactive.
    Islands, server islands, lakes and held regions are four settings of one primitive.
-2. **[The app layer](/docs/app/spa-router).** The SPA router swaps pages without a reload, sends all
+2. *[The app layer](/docs/app/spa-router).* The SPA router swaps pages without a reload, sends all
    server islands in one request, and prerenders the page you are about to click.
-3. **[Data and state](/docs/data-state/remote-functions).** Remote functions give islands a server,
+3. *[Data and state](/docs/data-state/remote-functions).* Remote functions give islands a server,
    and [shared state](/docs/data-state/state-context) lets one live object span many islands.
-4. **[Macros](/docs/macros/overview).** `import.meta.og.*` computes at build time any value that
+4. *[Macros](/docs/macros/overview).* `import.meta.og.*` computes at build time any value that
    does not change between requests.
-5. **[Constraints](/docs/reference/constraints).** The rules that keep all of this correct.
+5. *[Constraints](/docs/reference/constraints).* The rules that keep all of this correct.
 
 Everything else is a separate package with a section of its own. You install the ones you use and
 list each plugin beside `ogygia()`, as in `plugins: [ogygia(), flags(), sveltekit()]`;
 [Packages](/docs/start/packages) has the list:
 
-- **[Content](/docs/content/overview)** turns markdown, JSON or a CMS into typed collections, and
+- *[Content](/docs/content/overview)* turns markdown, JSON or a CMS into typed collections, and
   arranges them into a docs site with a nav tree and search. These docs are built with it.
-- **[Server router](/docs/router/overview)**, **[Postrender](/docs/postrender/overview)**,
-  **[Flags](/docs/flags/overview)** and **[Federation](/docs/federation/overview)** add routes as
+- *[Server router](/docs/router/overview)*, *[Postrender](/docs/postrender/overview)*,
+  *[Flags](/docs/flags/overview)* and *[Federation](/docs/federation/overview)* add routes as
   values, pages stored on their first request, server-side experiments and pages shared between apps.
-- **[Devtools](/docs/devtools/overview)** shows each region on the page and profiles server
-  renders, and **[Testing](/docs/testing/overview)** turns the same data into test checks.
-- **[Core](/docs/core/overview)** is the shared base that plugin authors build on.
+- *[Devtools](/docs/devtools/overview)* shows each region on the page and profiles server
+  renders, and *[Testing](/docs/testing/overview)* turns the same data into test checks.
+- *[Core](/docs/core/overview)* is the shared base that plugin authors build on.
 
 ## Start here
 

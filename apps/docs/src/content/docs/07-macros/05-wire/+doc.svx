@@ -7,7 +7,7 @@ related:
   - macros/overview
 ---
 
-What crosses between islands is a **serialized copy** of a prop, not a reference to it. A plain object survives that copy intact, but a live class instance such as a store or an orchestrator does not. A class opts in by declaring **how it travels**:
+What crosses between islands is a *serialized copy* of a prop, not a reference to it. A plain object survives that copy intact, but a live class instance such as a store or an orchestrator does not. A class opts in by declaring *how it travels*:
 
 ```ts title=cart.svelte.ts
 export class Cart {
@@ -21,11 +21,11 @@ export class Cart {
 }
 ```
 
-`encode` says what leaves and `decode` says how to rebuild it. You write both, so nothing happens behind your back. A `Cart` instance can now be passed to islands as a prop, and every island that holds it shares **one live object** whose `$state` is reactive across all of them. [Sharing state](/docs/data-state/state-context#sharing-state) explains how the object stays live and why the server never shares it between visitors.
+`encode` says what leaves and `decode` says how to rebuild it. You write both, so nothing happens behind your back. A `Cart` instance can now be passed to islands as a prop, and every island that holds it shares *one live object* whose `$state` is reactive across all of them. [Sharing state](/docs/data-state/state-context#sharing-state) explains how the object stays live and why the server never shares it between visitors.
 
 ## Why a call, not a key
 
-You might expect to write `static [import.meta.og.wire]` as a computed key, but TypeScript's grammar forbids it: a computed class key must be a plain dotted name, and `import.meta.og.wire` is meta-syntax, so it could never typecheck. The call form is the strict, typechecked equivalent. The macro **consumes the whole member** and writes the real symbol key into the compiled output:
+You might expect to write `static [import.meta.og.wire]` as a computed key, but TypeScript's grammar forbids it: a computed class key must be a plain dotted name, and `import.meta.og.wire` is meta-syntax, so it could never typecheck. The call form is the strict, typechecked equivalent. The macro *consumes the whole member* and writes the real symbol key into the compiled output:
 
 ```ts
 static [Symbol.for('ogygia.wire')] = { encode, decode };
@@ -35,7 +35,7 @@ The key never appears in your source, so there is nothing to import, alias or le
 
 ## One contract, strictly enforced
 
-`wire` is valid in exactly one position: a **static member named `wire`**, initialized with the call, inside a class body, with exactly one argument (the codec). Every other use is a build error that names the file, the line and the fix:
+`wire` is valid in exactly one position: a *static member named `wire`*, initialized with the call, inside a class body, with exactly one argument (the codec). Every other use is a build error that names the file, the line and the fix:
 
 - a bare value (`const k = import.meta.og.wire`)
 - a call outside a static member (an object property, a spread, an argument)

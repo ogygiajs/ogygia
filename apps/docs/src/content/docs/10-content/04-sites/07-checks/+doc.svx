@@ -7,7 +7,7 @@ related:
   - reference/constraints
 ---
 
-A broken internal link is a defect you would rather find yourself at build time than have a visitor find at runtime. Site checks run over the whole corpus as **data**, report what they find as named findings, and can fail the build. The link audit is built in, and you can add checks of your own.
+A broken internal link is a defect you would rather find yourself at build time than have a visitor find at runtime. Site checks run over the whole corpus as *data*, report what they find as named findings, and can fail the build. The link audit is built in, and you can add checks of your own.
 
 Any site with cross-references, which means any docs site, should turn on `links()`. It is what lets you rename and reorganize pages without worrying, because when you move a page, every stale link to it fails the build with a clear error.
 
@@ -23,8 +23,8 @@ A link to a page that does not exist, or to an `#anchor` that no heading produce
 
 It reports in two places:
 
-- **At prerender**, a broken link fails the build with the page, the link text and the target.
-- **In dev**, the same finding appears when you open the page, so you catch it while you write.
+- *At prerender*, a broken link fails the build with the page, the link text and the target.
+- *In dev*, the same finding appears when you open the page, so you catch it while you write.
 
 The audit knows the _whole_ address space, including [dimension](/docs/content/sites/dimensions) coordinates and declared redirects, so it can tell a genuinely dead link from one that resolves through an alias.
 
@@ -81,15 +81,17 @@ export const docs = site({ outline: docs, checks: [links(), requireSummary()] })
 Severity decides what happens. `'error'` throws from `load`, which fails the build at prerender and blocks the page in dev, while `'warn'` shows up in the `docs.check()` findings and never blocks a render.
 
 ::: details Checks vs. structural build errors
-These are two deliberately separate layers. **Structural invariants** (an orphan entry, a slug collision, an inconsistent `NN-` sequence) are [outline](/docs/content/sites/outline) build errors that are always on and cannot be configured away, because a site that has them is not well-formed. **Checks** are _content policy_: pluggable, per site and set by severity. `links()` is policy, so whether a deliberately dead link during a migration is allowed, tolerated as `warn` or forbidden is your decision.
+
+These are two deliberately separate layers. *Structural invariants* (an orphan entry, a slug collision, an inconsistent `NN-` sequence) are [outline](/docs/content/sites/outline) build errors that are always on and cannot be configured away, because a site that has them is not well-formed. *Checks* are _content policy_: pluggable, per site and set by severity. `links()` is policy, so whether a deliberately dead link during a migration is allowed, tolerated as `warn` or forbidden is your decision.
+
 :::
 
 ## Do / don't
 
-- **Do** run `links()` from the start. It costs nothing and makes every reorganization safe.
-- **Do** assert on `docs.check()` in CI for a dynamic site, where it stands in for the structural check the prerender crawler would otherwise give you.
-- **Don't** treat a finding as noise. A broken link or a missing anchor is a real defect that a reader would run into, so fix the link or the target.
-- **Don't** wait for production to find a dead cross-reference, when the build and your dev server can tell you first.
+- *Do* run `links()` from the start. It costs nothing and makes every reorganization safe.
+- *Do* assert on `docs.check()` in CI for a dynamic site, where it stands in for the structural check the prerender crawler would otherwise give you.
+- *Don't* treat a finding as noise. A broken link or a missing anchor is a real defect that a reader would run into, so fix the link or the target.
+- *Don't* wait for production to find a dead cross-reference, when the build and your dev server can tell you first.
 
 ---
 

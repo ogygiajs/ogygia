@@ -12,17 +12,17 @@ related:
 
 Some pages are not written by developers at all. A marketing team assembles a landing page in a visual editor, or a CMS decides which components appear on a page and in what order, and your app only has to render what it is given. When a developer writes the layout in a `.svelte` file you don't need any of this, because the components alone are enough.
 
-For the cases where content decides the layout, a **block** page is data: a tree of nodes in which each node names a component `type` and its `props`. `blocks()` renders that tree the same way `markdown()` renders `.svx`, as an entry `body` that you place with `<Region of={entry.body} />`. It is the rendering half of a visual page builder: your CMS (or a JSON file) owns the layout, and ogygia owns the rendering.
+For the cases where content decides the layout, a *block* page is data: a tree of nodes in which each node names a component `type` and its `props`. `blocks()` renders that tree the same way `markdown()` renders `.svx`, as an entry `body` that you place with `<Region of={entry.body} />`. It is the rendering half of a visual page builder: your CMS (or a JSON file) owns the layout, and ogygia owns the rendering.
 
 The panel below is a block tree (a `Hero`, a `Grid` of two `Feature`s, and one interactive `CounterBlock`) rendered live from the data shown further down this page.
 
 <div class="doc-demo">
-  <BlocksDemo />
+  <BlocksDemo/>
 </div>
 
 ## Register your blocks
 
-The registry maps a block `type` name to a component. A **static** block is a `with { region: 'raw' }` import, which renders inline and ships no JS but is still code-split, so a page loads the CSS (and, for interactive blocks, the JS) of only the block types it names. An **interactive** block uses `with { wake: … }` instead, which bakes in its schedule (`load`, `idle`, `visible` or a media query decides when it hydrates) and makes its JS **load only when a page names it**.
+The registry maps a block `type` name to a component. A *static* block is a `with { region: 'raw' }` import, which renders inline and ships no JS but is still code-split, so a page loads the CSS (and, for interactive blocks, the JS) of only the block types it names. An *interactive* block uses `with { wake: … }` instead, which bakes in its schedule (`load`, `idle`, `visible` or a media query decides when it hydrates) and makes its JS *load only when a page names it*.
 
 ```ts title=src/lib/blocks.ts
 // a .ts module: a `region`/`wake` mark here makes a held block
@@ -36,7 +36,7 @@ export const registry = { Hero, Grid, Feature, Counter };
 
 Both marks make the component a [held region](/docs/regions/held-regions), code-split and resolved to a region by the registry; `region: 'raw'` bakes in no schedule (static, HTML only) and `wake:` bakes one in (interactive). A plain import would also work, but its CSS would be folded into the page stylesheet, so a large registry would cost every page the styles of every block. The marks are what keep a page's cost limited to the blocks it renders.
 
-> Writing one `with { region: 'raw' }` line per block means N imports that quietly drift out of sync with the folder. The **[`regions()` macro](/docs/content/macros/regions)** collapses them into one line, `import.meta.og.regions('./blocks/*.svelte')`, which globs the folder and emits a raw-region import for each match, keyed by basename. Blocks that need a `wake:` schedule stay as manual imports spread on top.
+> Writing one `with { region: 'raw' }` line per block means N imports that quietly drift out of sync with the folder. The *[`regions()` macro](/docs/content/macros/regions)* collapses them into one line, `import.meta.og.regions('./blocks/*.svelte')`, which globs the folder and emits a raw-region import for each match, keyed by basename. Blocks that need a `wake:` schedule stay as manual imports spread on top.
 
 You decide which component each `type` means; there is no guessing and no auto-discovery. An unregistered `type` is skipped with a dev warning and is never rendered as something it is not.
 
@@ -68,7 +68,7 @@ export const pages = content({
 });
 ```
 
-You then render it exactly like a markdown body, with the same `get()` and the same `<Region>`. Call `get()` in a **universal** `+page.ts` load, or directly in the page component with `await`, so that its data reaches the render by reference within the same server pass.
+You then render it exactly like a markdown body, with the same `get()` and the same `<Region>`. Call `get()` in a *universal* `+page.ts` load, or directly in the page component with `await`, so that its data reaches the render by reference within the same server pass.
 
 ```ts title=+page.ts
 // universal, NOT +page.server.ts
@@ -86,14 +86,16 @@ export const load = async () => ({ page: await pages.get('landing') });
 ```
 
 ::: warning Not `+page.server.ts`
+
 A server load's data crosses a serialization boundary, and a `body` is a same-pass SSR value (a live render, not wire data), so it cannot cross. ogygia stops you with an error that says so. On a `csr = false` page a universal load never runs on the client, so it is server code without that boundary.
+
 :::
 
-The **CSS of each block travels with its render**. The page never imports `Hero` or `Feature`, so their styles are not in any page stylesheet. Instead, during the server pass the region links each rendered block's hashed stylesheet into `<head>`, deduplicated and only for the block types the page uses, so a registry of 100 blocks costs a page exactly the stylesheets of the blocks it renders.
+The *CSS of each block travels with its render*. The page never imports `Hero` or `Feature`, so their styles are not in any page stylesheet. Instead, during the server pass the region links each rendered block's hashed stylesheet into `<head>`, deduplicated and only for the block types the page uses, so a registry of 100 blocks costs a page exactly the stylesheets of the blocks it renders.
 
 ## No collection? A ten-line recipe
 
-The content source is the recommended path, but when you already have a tree in hand (a prop, a literal, a one-off CMS call), you don't need a collection. `blocks.resolve(tree, registry)` turns the tree into region nodes. It must run **on the server**, where the signing key lives, which means a `+page.server.ts` load, a remote, or the SSR pass of a `csr = false` page. You render the nodes with a small recomposer that you own:
+The content source is the recommended path, but when you already have a tree in hand (a prop, a literal, a one-off CMS call), you don't need a collection. `blocks.resolve(tree, registry)` turns the tree into region nodes. It must run *on the server*, where the signing key lives, which means a `+page.server.ts` load, a remote, or the SSR pass of a `csr = false` page. You render the nodes with a small recomposer that you own:
 
 ```svelte title=BlockTree.svelte
 <!-- yours to keep and tweak -->
@@ -120,7 +122,7 @@ That is all there is to it: `blocks.resolve` walks the tree from `type` to regio
 
 ## Data from a CMS (Builder.io)
 
-Builder is headless, meaning it serves your pages as JSON over an HTTP API. Write a **loader** that fetches them and render through `blocks()`. With your public key filled in, the following is a working Builder-driven site:
+Builder is headless, meaning it serves your pages as JSON over an HTTP API. Write a *loader* that fetches them and render through `blocks()`. With your public key filled in, the following is a working Builder-driven site:
 
 ```ts title=src/lib/builder.ts
 import { content, blocks, mapRaw } from '@ogygia/content';
@@ -158,7 +160,7 @@ export const pages = content({
 
 That is the whole integration. `get(slug)` fetches one page on demand, `list()` / `ids()` drive navigation or prerendering, and nothing else in your app changes, because it is a content collection like any other.
 
-The live demo on this site uses local JSON in exactly Builder's shape: **[/demo/builder/home](/demo/builder/home)** and **[/demo/builder/pricing](/demo/builder/pricing)** are full pages assembled as data and rendered as islands, and only the interactive block ships JS.
+The live demo on this site uses local JSON in exactly Builder's shape: *[/demo/builder/home](/demo/builder/home)* and *[/demo/builder/pricing](/demo/builder/pricing)* are full pages assembled as data and rendered as islands, and only the interactive block ships JS.
 
 ## Thousands of blocks, only a few shipped
 

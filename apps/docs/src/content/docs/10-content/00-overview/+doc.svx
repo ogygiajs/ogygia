@@ -7,7 +7,7 @@ related:
   - regions/held-regions
 ---
 
-`@ogygia/content` is where an ogygia app keeps what it publishes. A **collection** turns a folder of markdown, a JSON file or a CMS into typed entries, each with an `id`, its `data` (checked by your schema) and a `body`. The collection lives on the server, only plain data crosses the wire, and a body renders as a [region](/docs/regions/regions), so islands inside a markdown file hydrate like any other island.
+`@ogygia/content` is where an ogygia app keeps what it publishes. A *collection* turns a folder of markdown, a JSON file or a CMS into typed entries, each with an `id`, its `data` (checked by your schema) and a `body`. The collection lives on the server, only plain data crosses the wire, and a body renders as a [region](/docs/regions/regions), so islands inside a markdown file hydrate like any other island.
 
 On top of collections, `site()` arranges them into a site: a nav tree, prev/next, full-text search, a sitemap, `llms.txt` and a shell around each page. This docs site is built with it.
 
@@ -108,9 +108,9 @@ Everything here is static HTML, except this button: <Like />
 
 ## With other packages
 
-- **[@ogygia/postrender](/docs/postrender/overview).** A page built from a collection is usually the same for everyone, so postrender can store it on its first request. A CMS webhook calls `postrender.invalidate(path)` when an entry changes.
-- **[@ogygia/router](/docs/router/overview).** When paths come from the collection rather than from files, a route table can map them, and a page's `entries` lists the slugs to prerender: `'/blog/[slug]': page(Post, { load, entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })) })`.
-- **[@ogygia/devtools](/docs/devtools/overview).** The profiler shows how long the markdown pass and the shell take in a server render.
+- *[@ogygia/postrender](/docs/postrender/overview).* A page built from a collection is usually the same for everyone, so postrender can store it on its first request. A CMS webhook calls `postrender.invalidate(path)` when an entry changes.
+- *[@ogygia/router](/docs/router/overview).* When paths come from the collection rather than from files, a route table can map them, and a page's `entries` lists the slugs to prerender: `'/blog/[slug]': page(Post, { load, entries: async () => (await posts.refs()).map((p) => ({ slug: p.id })) })`.
+- *[@ogygia/devtools](/docs/devtools/overview).* The profiler shows how long the markdown pass and the shell take in a server render.
 
 ## Where to go next
 

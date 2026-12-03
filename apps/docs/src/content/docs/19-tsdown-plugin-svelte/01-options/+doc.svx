@@ -19,14 +19,14 @@ svelte({
 });
 ```
 
-| Option       | Default                            | What it does                                                                       |
-| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------- |
-| `root`       | `process.cwd()`                    | The package root that `src`, `out` and `tsconfig` are relative to.                 |
-| `src`        | `'src'`                            | Where your components and `.css` files live.                                       |
-| `out`        | `'dist'`                           | Where they are written. Match tsdown's `outDir`.                                   |
-| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors for the script and styles (one or a list).                    |
-| `dts`        | `true`                             | Write a `.svelte.d.ts` beside each component. Needs `svelte2tsx` and `typescript`. |
-| `tsconfig`   | `'tsconfig.json'`                  | The tsconfig the component types are generated with.                               |
+| Option | Default | What it does |
+| --- | --- | --- |
+| `root` | `process.cwd()` | The package root that `src`, `out` and `tsconfig` are relative to. |
+| `src` | `'src'` | Where your components and `.css` files live. |
+| `out` | `'dist'` | Where they are written. Match tsdown's `outDir`. |
+| `preprocess` | `vitePreprocess({ script: true })` | Svelte preprocessors for the script and styles (one or a list). |
+| `dts` | `true` | Write a `.svelte.d.ts` beside each component. Needs `svelte2tsx` and `typescript`. |
+| `tsconfig` | `'tsconfig.json'` | The tsconfig the component types are generated with. |
 
 ## preprocess
 

@@ -7,45 +7,45 @@ related:
   - macros/bake
 ---
 
-Some of what an app does never changes between requests: which markdown files exist, how a class crosses an island boundary, what a code sample looks like once highlighted, or the nav tree computed from a corpus. That work belongs in the **build** rather than in every request, and `import.meta.og.*` is where ogygia puts it.
+Some of what an app does never changes between requests: which markdown files exist, how a class crosses an island boundary, what a code sample looks like once highlighted, or the nav tree computed from a corpus. That work belongs in the *build* rather than in every request, and `import.meta.og.*` is where ogygia puts it.
 
-Everything under `import.meta.og` is a **compile-time construct**. It reads like a normal call, but the ogygia Vite plugin rewrites it at build time, before your code runs, and there is no `import.meta.og` object at runtime. If a construct ever reached the browser without being rewritten, it would throw on its first line rather than half-work.
+Everything under `import.meta.og` is a *compile-time construct*. It reads like a normal call, but the ogygia Vite plugin rewrites it at build time, before your code runs, and there is no `import.meta.og` object at runtime. If a construct ever reached the browser without being rewritten, it would throw on its first line rather than half-work.
 
 ## The family
 
 `ogygia` compiles this one in every app:
 
-| Construct                                       | Turns into                             |
-| ----------------------------------------------- | -------------------------------------- |
+| Construct | Turns into |
+| --- | --- |
 | [`wire({ encode, decode })`](/docs/macros/wire) | the transportable-codec key on a class |
 
-`@ogygia/bake` adds [`bake(fn)`](/docs/macros/bake) when its `bake()` plugin is listed: the **result** of running `fn` at build, inlined.
+`@ogygia/bake` adds [`bake(fn)`](/docs/macros/bake) when its `bake()` plugin is listed: the *result* of running `fn` at build, inlined.
 
 A region is marked on its import, named or default (`import { Header } from '@company/ui' with { wake: 'load' }`), not with a macro: see [Client islands](/docs/regions/client-islands#named-and-barrel-imports).
 
 [`@ogygia/content`](/docs/content/overview) adds four more when its `content()` plugin is listed. They follow the same rules, and their pages live in the content section:
 
-| Construct                                                         | Turns into                                          |
-| ----------------------------------------------------------------- | --------------------------------------------------- |
-| [`loader.markdown/folder/json/git`](/docs/content/macros/loaders) | a content **source** for `content({ loader })`      |
-| [`code(source, lang, meta?)`](/docs/content/macros/code)          | a highlighted snippet, baked to a static **region** |
-| [`md(text)`](/docs/content/macros/md)                             | a Markdown string, rendered to a static **region**  |
-| [`regions(glob)`](/docs/content/macros/regions)                   | a block **registry** from a folder                  |
+| Construct | Turns into |
+| --- | --- |
+| [`loader.markdown/folder/json/git`](/docs/content/macros/loaders) | a content *source* for `content({ loader })` |
+| [`code(source, lang, meta?)`](/docs/content/macros/code) | a highlighted snippet, baked to a static *region* |
+| [`md(text)`](/docs/content/macros/md) | a Markdown string, rendered to a static *region* |
+| [`regions(glob)`](/docs/content/macros/regions) | a block *registry* from a folder |
 
 A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [Writing a plugin](/docs/core/plugins#the-build-context-b) describes it.
 
 ## Why it looks like `import.meta.glob`
 
-These constructs live on `import.meta` because they behave like Vite's own `import.meta.glob`, which is a call that never runs and that the bundler resolves at build time. Putting them there carries over the intuitions people already have for `import.meta.glob`: the arguments are **literals**, you don't alias the call or pass it around, and the build is what answers. It also gives you a single namespace and a single autocomplete entry, and because ogygia owns the namespace, nothing else can collide with it.
+These constructs live on `import.meta` because they behave like Vite's own `import.meta.glob`, which is a call that never runs and that the bundler resolves at build time. Putting them there carries over the intuitions people already have for `import.meta.glob`: the arguments are *literals*, you don't alias the call or pass it around, and the build is what answers. It also gives you a single namespace and a single autocomplete entry, and because ogygia owns the namespace, nothing else can collide with it.
 
-The test for whether something belongs here is **literal inputs and a result the build can determine**. A runtime wrapper around `import.meta.glob` is the pattern these constructs replace.
+The test for whether something belongs here is *literal inputs and a result the build can determine*. A runtime wrapper around `import.meta.glob` is the pattern these constructs replace.
 
 ## What they share
 
-- **Literal arguments.** A glob, a language or a repo spec is a plain string that the build can read. A template literal with `${…}` interpolation is a runtime value, so it is a build error that names the offending expression.
-- **Detection by parsing.** A construct is found by parsing the code rather than by searching its text, so the same words inside a comment or a string are never mistaken for a call.
-- **Errors at build time.** Misuse fails the build with an `[ogygia]` message that names the file, the line and the fix, rather than silently doing nothing or surprising you at runtime.
-- **No runtime cost.** The rewrite happens once, at build time, and what ships is only the result: a source, a region, a registry, a codec key or a constant.
+- *Literal arguments.* A glob, a language or a repo spec is a plain string that the build can read. A template literal with `${…}` interpolation is a runtime value, so it is a build error that names the offending expression.
+- *Detection by parsing.* A construct is found by parsing the code rather than by searching its text, so the same words inside a comment or a string are never mistaken for a call.
+- *Errors at build time.* Misuse fails the build with an `[ogygia]` message that names the file, the line and the fix, rather than silently doing nothing or surprising you at runtime.
+- *No runtime cost.* The rewrite happens once, at build time, and what ships is only the result: a source, a region, a registry, a codec key or a constant.
 
 Each construct has its own page with its full contract. If you have content, start with [loaders](/docs/content/macros/loaders); if you share state across islands, start with [`wire`](/docs/macros/wire); and for running something at build and shipping only the answer, see [`bake`](/docs/macros/bake).
 

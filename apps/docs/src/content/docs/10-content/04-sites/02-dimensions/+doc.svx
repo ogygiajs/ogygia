@@ -7,7 +7,7 @@ related:
   - content/collections
 ---
 
-Docs for `v1` and `v2`, a site in `en` and `de`, or a stable and a next channel usually share one structure: the same page exists in several editions. Building a second site for each edition duplicates the navigation, the search and every link. `dimensions()` treats a version or a locale as a **coordinate** on the same outline instead. It wraps N outlines (one per coordinate) into a single `Outline` that `site()` consumes, and parses the coordinate off the front of the slug.
+Docs for `v1` and `v2`, a site in `en` and `de`, or a stable and a next channel usually share one structure: the same page exists in several editions. Building a second site for each edition duplicates the navigation, the search and every link. `dimensions()` treats a version or a locale as a *coordinate* on the same outline instead. It wraps N outlines (one per coordinate) into a single `Outline` that `site()` consumes, and parses the coordinate off the front of the slug.
 
 If your versions are genuinely different content, they belong in different collections, and you don't need this page; dimensions are for one structure read at several coordinates.
 
@@ -50,11 +50,11 @@ export const docs = site({
 
 :::
 
-The **default** coordinate is served at the bare URL and the others are prefixed. `resolve` is called once per distinct coordinate and the result is memoized, so a version's outline is built lazily on its first visit.
+The *default* coordinate is served at the bare URL and the others are prefixed. `resolve` is called once per distinct coordinate and the result is memoized, so a version's outline is built lazily on its first visit.
 
 ## Fallback, not 404
 
-Missing translations are the most common failure on versioned docs sites. With dimensions, an untranslated page **renders the default coordinate's content at its own URL** instead of answering 404. Because every address is guaranteed to resolve, the switcher can always link the same slug across coordinates.
+Missing translations are the most common failure on versioned docs sites. With dimensions, an untranslated page *renders the default coordinate's content at its own URL* instead of answering 404. Because every address is guaranteed to resolve, the switcher can always link the same slug across coordinates.
 
 `docs.page()` reports what happened in its `fallback` field, so the page can show a "not yet translated" note:
 
@@ -70,7 +70,7 @@ Missing translations are the most common failure on versioned docs sites. With d
 {/if}
 ```
 
-Fallback is **opt-in per axis** (`fallback: true` on the axis). A locale usually wants it, but a version usually does not, because a page missing from `v1` most often means it _did not exist yet_, and that should be a 404.
+Fallback is *opt-in per axis* (`fallback: true` on the axis). A locale usually wants it, but a version usually does not, because a page missing from `v1` most often means it _did not exist yet_, and that should be a 404.
 
 A fallback page belongs to the coordinate that serves it. It shows in that coordinate's sidebar, beside the page it follows in the default coordinate. Its prev/next stay in that coordinate, and so do its old addresses: a `redirect_from` on the English page also redirects `/de/<old>` to `/de/<new>`.
 
@@ -88,9 +88,9 @@ You will rarely call it directly, because `docs.meta(slug)` bundles `{ nav, swit
 
 ## Nav and search across the matrix
 
-- **`nav(slug)`**: pass the slug so that the tree reflects that coordinate; the [remote](/docs/content/sites/remotes) passes it through for you. A bare coordinate prefix such as `'v1/'` works too.
-- **`docs.entries()`**: includes the **union** of addresses across the matrix, so a page that exists in only one coordinate still prerenders there.
-- **search**: indexes only the canonical addresses of the _default_ coordinate, so fallback pages under other coordinates don't show up as duplicate hits.
+- *`nav(slug)`*: pass the slug so that the tree reflects that coordinate; the [remote](/docs/content/sites/remotes) passes it through for you. A bare coordinate prefix such as `'v1/'` works too.
+- *`docs.entries()`*: includes the *union* of addresses across the matrix, so a page that exists in only one coordinate still prerenders there.
+- *search*: indexes only the canonical addresses of the _default_ coordinate, so fallback pages under other coordinates don't show up as duplicate hits.
 
 ## Coordinate as data
 
@@ -98,7 +98,7 @@ The coordinate is derived from the slug and passed along as data, never kept in 
 
 ## Do / don't
 
-- **Do** model versions and locales as axes on one outline, which keeps one structure instead of N parallel sites.
-- **Do** rely on the fallback for locales, so that a missing translation degrades to the default rather than breaking the URL.
-- **Don't** keep the coordinate in module state. Pass the slug, from which the coordinate is derived purely and safely per request.
-- **Don't** index every coordinate for search. The default's canonical set is the accurate result, since fallbacks are the same page.
+- *Do* model versions and locales as axes on one outline, which keeps one structure instead of N parallel sites.
+- *Do* rely on the fallback for locales, so that a missing translation degrades to the default rather than breaking the URL.
+- *Don't* keep the coordinate in module state. Pass the slug, from which the coordinate is derived purely and safely per request.
+- *Don't* index every coordinate for search. The default's canonical set is the accurate result, since fallbacks are the same page.

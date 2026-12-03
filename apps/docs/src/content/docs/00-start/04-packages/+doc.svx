@@ -9,17 +9,17 @@ related:
 
 The `ogygia` package is the region system: islands, lakes, holes, held regions, the SPA router and the server handle. Every other feature is a separate package, with its own section in these docs. You install only what you use, so an app that never reads a flag carries none of the flag code.
 
-| Package                                           | Plugin                           | What it is for                                                                                         |
-| ------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [`@ogygia/content`](/docs/content/overview)       | `content({ markdown, presets })` | Content collections, markdown with highlighted code, the docs and blog shells, search.                 |
-| [`@ogygia/image`](/docs/content/images)           | `image({ presets })`             | Responsive images made as pages ask: AVIF and WebP, a srcset, a blur placeholder, markdown, cards.     |
-| [`@ogygia/router`](/docs/router/overview)         | `router()`                       | The server router: pages, layouts, loads, actions and endpoints as one typed table.                    |
-| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })`   | Pages stored whole on their first request and served as bytes.                                         |
-| [`@ogygia/devtools`](/docs/devtools/overview)     | `devtools({ dock, profiler })`   | The in-page dock and the SSR profiler.                                                                 |
-| [`@ogygia/testing`](/docs/testing/overview)       | none                             | The devtools and the profiler as test primitives, for Playwright or any runner.                        |
-| [`@ogygia/flags`](/docs/flags/overview)           | `flags()`                        | Kill switches, rollouts and A/B tests, decided on the server.                                          |
-| [`@ogygia/federation`](/docs/federation/overview) | `federation()`                   | Other teams' apps rendered into your pages, as signed regions.                                         |
-| [`@ogygia/core`](/docs/core/overview)             | none                             | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write one. |
+| Package | Plugin | What it is for |
+| --- | --- | --- |
+| [`@ogygia/content`](/docs/content/overview) | `content({ markdown, presets })` | Content collections, markdown with highlighted code, the docs and blog shells, search. |
+| [`@ogygia/image`](/docs/content/images) | `image({ presets })` | Responsive images made as pages ask: AVIF and WebP, a srcset, a blur placeholder, markdown, cards. |
+| [`@ogygia/router`](/docs/router/overview) | `router()` | The server router: pages, layouts, loads, actions and endpoints as one typed table. |
+| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })` | Pages stored whole on their first request and served as bytes. |
+| [`@ogygia/devtools`](/docs/devtools/overview) | `devtools({ dock, profiler })` | The in-page dock and the SSR profiler. |
+| [`@ogygia/testing`](/docs/testing/overview) | none | The devtools and the profiler as test primitives, for Playwright or any runner. |
+| [`@ogygia/flags`](/docs/flags/overview) | `flags()` | Kill switches, rollouts and A/B tests, decided on the server. |
+| [`@ogygia/federation`](/docs/federation/overview) | `federation()` | Other teams' apps rendered into your pages, as signed regions. |
+| [`@ogygia/core`](/docs/core/overview) | none | The shared core that `ogygia` re-exports and every plugin builds on. You install it only to write one. |
 
 Every package takes `@ogygia/core` as a peer dependency, which `ogygia` already brings in. They all release together under one version number, so keep them on the same version as `ogygia`.
 
@@ -62,11 +62,11 @@ export default defineConfig({
 
 These rules hold for every plugin:
 
-- **Call the factory.** Write `flags()`, not `flags`; the build tells you if you forget.
-- **List each plugin once.** A plugin listed twice is a build error.
-- **Only alongside `ogygia()`.** A plugin listed without `ogygia()` fails the build with an explanation. The old `plugins` option of `ogygia()` has been removed, and passing it is a build error that names the new form.
-- **Options are plain JSON.** They reach the plugin's server half at run time. Live objects (a store client, a vendor SDK) are set up in `hooks.server.ts` through the package's own API.
-- **List it only where you want it.** The list is code, so a plugin can depend on the mode: `...(mode !== 'production' ? [devtools()] : [])`.
+- *Call the factory.* Write `flags()`, not `flags`; the build tells you if you forget.
+- *List each plugin once.* A plugin listed twice is a build error.
+- *Only alongside `ogygia()`.* A plugin listed without `ogygia()` fails the build with an explanation. The old `plugins` option of `ogygia()` has been removed, and passing it is a build error that names the new form.
+- *Options are plain JSON.* They reach the plugin's server half at run time. Live objects (a store client, a vendor SDK) are set up in `hooks.server.ts` through the package's own API.
+- *List it only where you want it.* The list is code, so a plugin can depend on the mode: `...(mode !== 'production' ? [devtools()] : [])`.
 
 ## Several packages in one app
 

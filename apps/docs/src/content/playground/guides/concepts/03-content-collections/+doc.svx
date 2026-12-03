@@ -10,7 +10,7 @@ A content collection is a typed view over a folder of files. You describe where 
 
 ## content()
 
-`content()` is the entry point. It takes a **source** (where the files are and how to read them) and an optional **schema** (what their metadata must contain).
+`content()` is the entry point. It takes a *source* (where the files are and how to read them) and an optional *schema* (what their metadata must contain).
 
 ```ts
 // src/content/config.ts
@@ -29,11 +29,11 @@ export const guides = content({
 
 The returned object is your query API. Every collection exposes the same handful of methods.
 
-| Method        | Returns                               |
-| ------------- | ------------------------------------- |
-| `get(id)`     | One compiled entry, or `undefined`.   |
-| `all()`       | Every entry, ordered by path.         |
-| `tree()`      | The nested sidebar structure.         |
+| Method | Returns |
+| --- | --- |
+| `get(id)` | One compiled entry, or `undefined`. |
+| `all()` | Every entry, ordered by path. |
+| `tree()` | The nested sidebar structure. |
 | `related(id)` | Entries named in the `related` field. |
 
 ## Sources
@@ -108,7 +108,7 @@ schema: z.object({
 })
 ```
 
-> **Why validate at build time?** Because content bugs are silent otherwise. A typo in a frontmatter key does not throw — it just renders an empty title. The schema turns that into a hard error you catch before deploy.
+> *Why validate at build time?* Because content bugs are silent otherwise. A typo in a frontmatter key does not throw — it just renders an empty title. The schema turns that into a hard error you catch before deploy.
 
 ## Ids from file paths
 

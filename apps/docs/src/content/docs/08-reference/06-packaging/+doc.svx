@@ -11,7 +11,7 @@ If you publish a package of Svelte components and want them to work as islands i
 
 ## How it works
 
-A `wake` mark is **local to the file it is written in**. The **consuming app's** build scans its own import graph and emits the island chunks, so your components become islands as soon as that app imports and marks them. As a library author, your only job is to make them importable, exactly as for a normal Svelte component library, and nothing ogygia-specific ships in your package.
+A `wake` mark is *local to the file it is written in*. The *consuming app's* build scans its own import graph and emits the island chunks, so your components become islands as soon as that app imports and marks them. As a library author, your only job is to make them importable, exactly as for a normal Svelte component library, and nothing ogygia-specific ships in your package.
 
 ## Ship your components
 
@@ -28,7 +28,7 @@ Export your `.svelte` files as subpaths, in the same shape that [`@sveltejs/pack
 
 If your library builds with tsdown, [`@ogygia/tsdown-plugin-svelte`](/docs/tsdown-plugin-svelte/overview) produces this shape in the same build as your `.ts`: the components ship uncompiled, with their TypeScript stripped and a `.svelte.d.ts` beside each. ogygia's own packages are built that way.
 
-The consumer then marks the strategy that fits **their** page:
+The consumer then marks the strategy that fits *their* page:
 
 ```svelte
 <script>
@@ -44,7 +44,7 @@ The [boundary rules](/docs/regions/timing-nesting) apply to a library component 
 
 ## Barrel exports
 
-When you re-export from an index, the consumer marks the named import, **on their side** in their build:
+When you re-export from an index, the consumer marks the named import, *on their side* in their build:
 
 ```ts
 import { Widget } from 'my-widgets' with { wake: 'visible' };
@@ -54,7 +54,7 @@ Region identity is keyed on the export name, the island imports `Widget` from yo
 
 ## Marks inside your package: `ogygia.files`
 
-Everything above assumes the **consumer** marks your components. Sometimes the mark belongs on **your** side instead, such as a `Panel.svelte` whose search box is an island by design in whatever app it lands in, or a whole route table that you ship for the consumer to spread into their [router](/docs/router/guide). Those marks live in files inside `node_modules`, where the consumer's build does not normally look.
+Everything above assumes the *consumer* marks your components. Sometimes the mark belongs on *your* side instead, such as a `Panel.svelte` whose search box is an island by design in whatever app it lands in, or a whole route table that you ship for the consumer to spread into their [router](/docs/router/guide). Those marks live in files inside `node_modules`, where the consumer's build does not normally look.
 
 Declare the paths that carry them in your own `package.json`:
 
@@ -67,14 +67,14 @@ Declare the paths that carry them in your own `package.json`:
 }
 ```
 
-The field works like npm's `"files"`: a bare directory includes everything under it, globs are allowed, and every path must stay inside the package. That is all you write, and the consumer configures **nothing**. Their ogygia plugin reads the declarations of their direct dependencies and treats your paths exactly like app source. They are scanned and compiled like the app's own `src/` (both `.svelte` _and_ `.ts`, so the marked imports of a shipped route table work), kept non-external on the server, and kept out of the dev prebundle.
+The field works like npm's `"files"`: a bare directory includes everything under it, globs are allowed, and every path must stay inside the package. That is all you write, and the consumer configures *nothing*. Their ogygia plugin reads the declarations of their direct dependencies and treats your paths exactly like app source. They are scanned and compiled like the app's own `src/` (both `.svelte` _and_ `.ts`, so the marked imports of a shipped route table work), kept non-external on the server, and kept out of the dev prebundle.
 
 Only declared packages are scanned, and only their declared paths, so there is no blind walk through `node_modules`. A dependency that uses marks _without_ a declaration gets a prominent build warning rather than islands that silently never wake.
 
 Declared paths follow these rules:
 
-- **Ship source.** Ship raw `.svelte`, and `.ts`/`.js` with the `with { … }` attributes intact, for the consumer's pipeline to compile. If you transpile, make sure your tool keeps import attributes.
-- **Depend on ogygia.** A declared surface is real ogygia code, so list `ogygia` as a dependency or peer dependency so that its imports resolve from your package. A route table also lists `@ogygia/router`, and the consumer lists its [`router()` plugin](/docs/router/overview).
+- *Ship source.* Ship raw `.svelte`, and `.ts`/`.js` with the `with { … }` attributes intact, for the consumer's pipeline to compile. If you transpile, make sure your tool keeps import attributes.
+- *Depend on ogygia.* A declared surface is real ogygia code, so list `ogygia` as a dependency or peer dependency so that its imports resolve from your package. A route table also lists `@ogygia/router`, and the consumer lists its [`router()` plugin](/docs/router/overview).
 - The placement rules for app code apply unchanged: no content corpora in components, and server-only modules stay server-only.
 
 A shipped route table is then an ordinary export that the consumer spreads:
@@ -96,14 +96,14 @@ const app = routes({ '/': page(Home), ...widget_table }, { base });
 
 ## If your package imports ogygia
 
-Everything above applies to packages that ship plain components. As soon as a package imports from `'ogygia'` **itself** (for example a shared workspace package that uses the drop-in `setContext` of the [context bridge](/docs/data-state/state-context)), one rule applies to every build that touches it:
+Everything above applies to packages that ship plain components. As soon as a package imports from `'ogygia'` *itself* (for example a shared workspace package that uses the drop-in `setContext` of the [context bridge](/docs/data-state/state-context)), one rule applies to every build that touches it:
 
-**ogygia must never be bundled into a library. It is an external, in the same category as `$app/*`.** The `ogygia` entry points resolve through virtual modules that exist only inside the final app's Vite pipeline, and the runtime keeps module-level registries that must be a single instance per app. A lib-mode build must therefore leave the import specifier intact. An `ogygia.files` package that ships raw source satisfies this automatically, because its specifiers reach the consumer untouched; the rule only matters when a build step **bundles**.
+*ogygia must never be bundled into a library. It is an external, in the same category as `$app/*`.* The `ogygia` entry points resolve through virtual modules that exist only inside the final app's Vite pipeline, and the runtime keeps module-level registries that must be a single instance per app. A lib-mode build must therefore leave the import specifier intact. An `ogygia.files` package that ships raw source satisfies this automatically, because its specifiers reach the consumer untouched; the rule only matters when a build step *bundles*.
 
-In a monorepo this spreads further than people expect. If your library builds **bundle** their workspace dependencies (Vite lib mode does by default), a single `import { setContext } from 'ogygia'` in one shared package appears in the bundle graph of _every_ package that depends on it. Each of those builds then needs `'ogygia'` in its `external` list as well, even though none of them import ogygia directly. There are two ways to handle this:
+In a monorepo this spreads further than people expect. If your library builds *bundle* their workspace dependencies (Vite lib mode does by default), a single `import { setContext } from 'ogygia'` in one shared package appears in the bundle graph of _every_ package that depends on it. Each of those builds then needs `'ogygia'` in its `external` list as well, even though none of them import ogygia directly. There are two ways to handle this:
 
-- **List it explicitly** by adding `'ogygia'` next to your existing `$app`/`$env` externals in each affected package's config. This is correct, but repetitive.
-- **Externalize all bare imports**, which is the usual convention for library builds and covers ogygia, `$app/*`, `$env/*` and everything else at once:
+- *List it explicitly* by adding `'ogygia'` next to your existing `$app`/`$env` externals in each affected package's config. This is correct, but repetitive.
+- *Externalize all bare imports*, which is the usual convention for library builds and covers ogygia, `$app/*`, `$env/*` and everything else at once:
 
 ```ts title=vite.config.ts
 build: {
@@ -115,5 +115,7 @@ build: {
 ```
 
 ::: tip Islands the consumer never imports
-An island that your library renders only from its **own** server code, and that the consumer never imports, is invisible to the consumer's import graph. The `ogygia.files` declaration above exists for exactly this case: declare the path, the consumer's build scans it like its own source, and the island's client chunk is emitted. ogygia's own profiler UI uses the same mechanism internally.
+
+An island that your library renders only from its *own* server code, and that the consumer never imports, is invisible to the consumer's import graph. The `ogygia.files` declaration above exists for exactly this case: declare the path, the consumer's build scans it like its own source, and the island's client chunk is emitted. ogygia's own profiler UI uses the same mechanism internally.
+
 :::

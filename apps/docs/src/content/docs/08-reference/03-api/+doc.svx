@@ -13,21 +13,21 @@ This page lists everything the `ogygia` package exposes, grouped by import path,
 
 This is the runtime surface. You can import the namespace (`import * as ogygia from 'ogygia'`) or named exports.
 
-| Export          | Kind       | What it is                                                                                                                                                                                                                       |
-| --------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Boundary`      | component  | Error boundary for island subtrees.                                                                                                                                                                                              |
-| `Region`        | component  | Renders a [held region](/docs/regions/held-regions): `<Region of={x} />`.                                                                                                                                                        |
-| `region`        | function   | Mints a held region: `region(Component, props)`.                                                                                                                                                                                 |
-| `isRegion`      | function   | Type guard for a held region value.                                                                                                                                                                                              |
-| `transport`     | hook value | The Kit `transport` entry that lets a held region cross the wire.                                                                                                                                                                |
-| `wire`          | macro      | Declare the codec of a transportable class with `static wire = import.meta.og.wire({ encode, decode })`. It is a compile-time macro, not an importable symbol. See [shared state](/docs/data-state/state-context#sharing-state). |
-| `script`        | function   | An inline `<script>` string: a self-contained function (`run`), or JSON / JSON-LD / an import map / speculation rules, with typed attributes. See [Pre-hydration scripts](#ogygia-pre-hydration-scripts).                        |
-| `preload`       | function   | Warm the HTML of a deferred/live region now, before its binder wakes: `preload(region(…))`. See [held regions](/docs/regions/held-regions).                                                                                      |
-| `preference`    | function   | A persisted, site-wide client choice that flips a CSS state with no shipped JS beyond one pre-paint script: the theme / code-language / tabs primitive.                                                                          |
-| `createContext` | function   | Svelte's `[get, set, has]` with a key that crosses into regions: `const [getX, setX] = createContext<T>('name')`, keyed by `Symbol.for(name)`. See [state & context](/docs/data-state/state-context).                            |
-| `Provide`       | component  | Provide context values to islands below it across the DOM: `<Provide values={[ctx(v)]}>`.                                                                                                                                        |
-| `setContext`    | function   | Drop-in for the `setContext` of Svelte, which also bridges string-keyed values to child islands (the flat page root).                                                                                                            |
-| `hydratedBy`    | function   | Which schedule woke this hydration root (for example `'interaction'`). Call it during setup, like `getContext`.                                                                                                                  |
+| Export | Kind | What it is |
+| --- | --- | --- |
+| `Boundary` | component | Error boundary for island subtrees. |
+| `Region` | component | Renders a [held region](/docs/regions/held-regions): `<Region of={x} />`. |
+| `region` | function | Mints a held region: `region(Component, props)`. |
+| `isRegion` | function | Type guard for a held region value. |
+| `transport` | hook value | The Kit `transport` entry that lets a held region cross the wire. |
+| `wire` | macro | Declare the codec of a transportable class with `static wire = import.meta.og.wire({ encode, decode })`. It is a compile-time macro, not an importable symbol. See [shared state](/docs/data-state/state-context#sharing-state). |
+| `script` | function | An inline `<script>` string: a self-contained function (`run`), or JSON / JSON-LD / an import map / speculation rules, with typed attributes. See [Pre-hydration scripts](#ogygia-pre-hydration-scripts). |
+| `preload` | function | Warm the HTML of a deferred/live region now, before its binder wakes: `preload(region(…))`. See [held regions](/docs/regions/held-regions). |
+| `preference` | function | A persisted, site-wide client choice that flips a CSS state with no shipped JS beyond one pre-paint script: the theme / code-language / tabs primitive. |
+| `createContext` | function | Svelte's `[get, set, has]` with a key that crosses into regions: `const [getX, setX] = createContext<T>('name')`, keyed by `Symbol.for(name)`. See [state & context](/docs/data-state/state-context). |
+| `Provide` | component | Provide context values to islands below it across the DOM: `<Provide values={[ctx(v)]}>`. |
+| `setContext` | function | Drop-in for the `setContext` of Svelte, which also bridges string-keyed values to child islands (the flat page root). |
+| `hydratedBy` | function | Which schedule woke this hydration root (for example `'interaction'`). Call it during setup, like `getContext`. |
 
 Types: `RegionValue`, `AwaitableRegion`, `InlineRegion`, `DualRegion`, `DeferredRegion`, `TransportCodec`.
 
@@ -35,20 +35,20 @@ Types: `RegionValue`, `AwaitableRegion`, `InlineRegion`, `DualRegion`, `Deferred
 
 These are written on a component import rather than called:
 
-| Attribute         | Makes                                                                        | Values                                                                       |
-| ----------------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `with { wake }`   | the schedule: when an island's JS runs (or when a `live` region revalidates) | `'load'` · `'idle'` · `'visible'` · `'interaction'` · `'(media)'` · `'none'` |
-| `with { fetch }`  | the schedule of a `render: 'deferred'` hole: when its HTML arrives           | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · `'(media)'`  |
-| `with { render }` | the delivery mode                                                            | `'static'` (default) · `'deferred'` (server island) · `'live'` (revalidates) |
-| `with { region }` | a held, server-chosen region marker                                          | `'raw'`                                                                      |
-| `with { keep }`   | keep the live island across SPA navigation                                   | a name                                                                       |
-| `with { preset }` | a named preset from plugin config                                            | any preset name                                                              |
+| Attribute | Makes | Values |
+| --- | --- | --- |
+| `with { wake }` | the schedule: when an island's JS runs (or when a `live` region revalidates) | `'load'` · `'idle'` · `'visible'` · `'interaction'` · `'(media)'` · `'none'` |
+| `with { fetch }` | the schedule of a `render: 'deferred'` hole: when its HTML arrives | `'load'` (default) · `'idle'` · `'visible'` · `'interaction'` · `'(media)'` |
+| `with { render }` | the delivery mode | `'static'` (default) · `'deferred'` (server island) · `'live'` (revalidates) |
+| `with { region }` | a held, server-chosen region marker | `'raw'` |
+| `with { keep }` | keep the live island across SPA navigation | a name |
+| `with { preset }` | a named preset from plugin config | any preset name |
 
 `render` sets the mode and `wake` the schedule. A `render: 'deferred'` hole takes `fetch` for its schedule instead of `wake`, and pairing `render: 'deferred'` with `wake` is a build error. [Regions](/docs/regions/regions) explains the concept.
 
 ### Pre-hydration scripts
 
-A csr=false page has no client until its islands wake, so anything that must run **before the first paint** has to be a plain inline `<script>` in the HTML. That includes setting the theme (to avoid a dark-mode flash), starting a deferred font, or reading a flag early. Writing that string by hand is awkward, because a literal `</script>` inside a Svelte component closes the component's own script, which is why people resort to tricks like `String.fromCharCode(60)`.
+A csr=false page has no client until its islands wake, so anything that must run *before the first paint* has to be a plain inline `<script>` in the HTML. That includes setting the theme (to avoid a dark-mode flash), starting a deferred font, or reading a flag early. Writing that string by hand is awkward, because a literal `</script>` inside a Svelte component closes the component's own script, which is why people resort to tricks like `String.fromCharCode(60)`.
 
 `script()` removes that problem. It takes ONE plain object containing exactly one payload key alongside the tag's attributes. A bare function followed by arguments is the shortcut for a plain classic script, so `script(fn, a, b)` means `{ run: fn, args: [a, b] }`. What you get back is a `<script>…</script>` string, and since it is only a string, you `{@html}` it wherever you want the tag, usually in `<svelte:head>`.
 
@@ -86,19 +86,19 @@ A csr=false page has no client until its islands wake, so anything that must run
 </svelte:head>
 ```
 
-| Payload key      | Tag                                    | What it is                                                |
-| ---------------- | -------------------------------------- | --------------------------------------------------------- |
-| `run` (+ `args`) | `<script>` or `<script type="module">` | A self-contained function, called with `args`.            |
-| `json`           | `type="application/json"`              | Data for code on the page (`JSON.parse(el.textContent)`). |
-| `ld`             | `type="application/ld+json"`           | Structured data for search engines.                       |
-| `importmap`      | `type="importmap"`                     | Bare specifiers for the module scripts of the page.       |
-| `speculation`    | `type="speculationrules"`              | The pages the browser may prefetch or prerender.          |
+| Payload key | Tag | What it is |
+| --- | --- | --- |
+| `run` (+ `args`) | `<script>` or `<script type="module">` | A self-contained function, called with `args`. |
+| `json` | `type="application/json"` | Data for code on the page (`JSON.parse(el.textContent)`). |
+| `ld` | `type="application/ld+json"` | Structured data for search engines. |
+| `importmap` | `type="importmap"` | Bare specifiers for the module scripts of the page. |
+| `speculation` | `type="speculationrules"` | The pages the browser may prefetch or prerender. |
 
 Attributes go in the same object. `id`, `nonce` and any `data-*` attribute work on every kind of script. `true` writes a bare attribute, while `false`, `null` and `undefined` leave it out, and all values are escaped. Because the object can be spread, a preset is a plain object: `script({ ...base, run })`.
 
 A `run` script is CLASSIC by default, which means it runs where it stands, before the parser continues, so in `<head>` it runs before the first paint. `type: 'module'` gives it its own scope and `import()`, and it then runs after the document is parsed. A module also accepts `async: true` (run as soon as it is ready) and `imports`, the modules it needs by name and URL (`imports: { carousel: url }`). These are written as static `import * as` lines before the call, and `run` receives them as ONE object first, followed by its `args`: `run: ({ carousel }, n) => …`. Declare a module there and never `import()` it inside `run`, because a bundler rewrites code that it compiles (Vite's SSR transform turns `import()` into a helper the browser does not have) but cannot touch a string, and `script()` throws when it detects such a rewrite. The first paint does not wait for a module, so code that must apply before paint should stay a classic script. `async` and `defer` have no effect on an inline classic script, so TypeScript rejects them there, and `blocking="render"` is not offered because it does not hold the paint for an inline module either. TypeScript also rejects `args` that don't match the parameters of `run`, an argument that JSON would alter (a `Date`, a `Map`, a function), and a data script that contains code or sets its own `type`.
 
-The function is inlined through `Function.prototype.toString`, so it must be **self-contained**: it can use browser globals only, with no imports and no closed-over variables, because those do not exist at runtime. An arrow function, a `function`, or a method on the object (`{ run() { … } }`) all work. Values you would otherwise close over go in `args`, where they are JSON-serialized and passed to the function as parameters. Every `<` in an argument or a data payload is escaped, and in the code every `</script` and every `<!--` is escaped (a `<!--` followed by `<script` would make the page swallow everything after the tag), so nothing can break out of the tag.
+The function is inlined through `Function.prototype.toString`, so it must be *self-contained*: it can use browser globals only, with no imports and no closed-over variables, because those do not exist at runtime. An arrow function, a `function`, or a method on the object (`{ run() { … } }`) all work. Values you would otherwise close over go in `args`, where they are JSON-serialized and passed to the function as parameters. Every `<` in an argument or a data payload is escaped, and in the code every `</script` and every `<!--` is escaped (a `<!--` followed by `<script` would make the page swallow everything after the tag), so nothing can break out of the tag.
 
 ## `ogygia/vite`
 
@@ -165,11 +165,11 @@ barrels({ keep: [/stores\/index\.ts$/] })        // never touch these
 
 What it does and does not do:
 
-- **Project modules need no listing.** Every file outside `node_modules` is a candidate, and purity decides. A barrel is _pure_ when every top-level statement is an import, a re-export, a type or `export {}`. A module with code of its own next to its re-exports is left alone unless it is listed in `force`, in which case its re-exported names move and a bare `import 'barrel'` is kept so that its own code still runs.
-- **Dependencies are opt-in** through `packages`, because Vite pre-bundles bare imports in dev, and a leaf import that skips the optimizer while another importer gets the pre-bundled copy produces two instances of one module. List a package when you know it is safe (for example an ESM component library that is excluded from `optimizeDeps`).
-- **Nested barrels, `export *` fan-outs, rename chains and `import … ; export { … }` bindings** are followed to the real leaf. A name that two `export *` statements disagree on, a name the barrel does not export, and a name behind something that cannot be parsed (JSON, CommonJS, a `?raw` import) stay on the barrel import.
-- **Import attributes and `type` modifiers are carried over** (`with { type: 'json' }`, `import { type T }`), and sourcemaps are emitted.
-- **Regions are left untouched.** An import that carries region marks (`with { wake }`, `render`, `preset`, `region`, or the app's `importKeys`) is never rewritten, default or named, so a marked import means exactly what it meant before: the region is keyed on that import.
+- *Project modules need no listing.* Every file outside `node_modules` is a candidate, and purity decides. A barrel is _pure_ when every top-level statement is an import, a re-export, a type or `export {}`. A module with code of its own next to its re-exports is left alone unless it is listed in `force`, in which case its re-exported names move and a bare `import 'barrel'` is kept so that its own code still runs.
+- *Dependencies are opt-in* through `packages`, because Vite pre-bundles bare imports in dev, and a leaf import that skips the optimizer while another importer gets the pre-bundled copy produces two instances of one module. List a package when you know it is safe (for example an ESM component library that is excluded from `optimizeDeps`).
+- *Nested barrels, `export *` fan-outs, rename chains and `import … ; export { … }` bindings* are followed to the real leaf. A name that two `export *` statements disagree on, a name the barrel does not export, and a name behind something that cannot be parsed (JSON, CommonJS, a `?raw` import) stay on the barrel import.
+- *Import attributes and `type` modifiers are carried over* (`with { type: 'json' }`, `import { type T }`), and sourcemaps are emitted.
+- *Regions are left untouched.* An import that carries region marks (`with { wake }`, `render`, `preset`, `region`, or the app's `importKeys`) is never rewritten, default or named, so a marked import means exactly what it meant before: the region is keyed on that import.
 - `import * as ns from 'barrel'`, `import 'barrel'` and dynamic imports are left as written.
 
 Options: `packages`, `force`, `keep` (matchers: a package name or specifier prefix, a `*` glob, a regex, or a function of the resolved id), `importers: { include, exclude }` (which files are rewritten; default project files), `followPackages` (walk `export *` into dependencies while mapping a barrel; default `true`), `report` (the end-of-build report: `true` = the eight biggest barrels and a count of the rest, `'all'` = every barrel, `false` = silent), `debug` (log every rewrite).
@@ -216,12 +216,12 @@ export default defineConfig({ plugins: [ogygia(), jumpstart({ external: ['sharp'
 
 A SvelteKit server build puts nearly every module in its own small file and leaves dependencies in `node_modules`, where Node loads them one file at a time. On a 0.7 CPU box with slow reads, that per-file cost is most of a cold start. With `jumpstart()` listed:
 
-- **Dependencies are bundled in** (Vite's `noExternal`), except the packages in `external`.
-- **The framework and every dependency go in one chunk**, `server`.
-- **Each region registry gets a chunk of its own**, `regions-<name>`. A registry is a `.ts` or `.js` module that marks region imports (a block registry). Its chunk holds the registry and the blocks it renders, and only a page that imports the registry loads it, so a page with no blocks starts as it did before.
-- **App code a registry shares with the rest of the app** goes in `shared`, so a page outside the registry never loads the registry. A component that a Svelte module also marks stays where the bundler puts it.
-- **The client build and dev are not touched**, and every page is served byte for byte as without it.
-- **Each module runs when it would without it**, whatever chunk it is in: a dependency that only some pages import runs when the first of them loads, not at server start. One that only a page's component imports does not run when Kit's build reads the routes either; one that a `+page.server.js` or `+page.js` imports runs then, as without jumpstart. The server build turns on Rolldown's `strictExecutionOrder` for this, which wraps each module in a small function its importer calls: on a 225-block app the server output is about a tenth larger, and the first request to its block page about 10 ms slower, than the same chunks without it.
+- *Dependencies are bundled in* (Vite's `noExternal`), except the packages in `external`.
+- *The framework and every dependency go in one chunk*, `server`.
+- *Each region registry gets a chunk of its own*, `regions-<name>`. A registry is a `.ts` or `.js` module that marks region imports (a block registry). Its chunk holds the registry and the blocks it renders, and only a page that imports the registry loads it, so a page with no blocks starts as it did before.
+- *App code a registry shares with the rest of the app* goes in `shared`, so a page outside the registry never loads the registry. A component that a Svelte module also marks stays where the bundler puts it.
+- *The client build and dev are not touched*, and every page is served byte for byte as without it.
+- *Each module runs when it would without it*, whatever chunk it is in: a dependency that only some pages import runs when the first of them loads, not at server start. One that only a page's component imports does not run when Kit's build reads the routes either; one that a `+page.server.js` or `+page.js` imports runs then, as without jumpstart. The server build turns on Rolldown's `strictExecutionOrder` for this, which wraps each module in a small function its importer calls: on a 225-block app the server output is about a tenth larger, and the first request to its block page about 10 ms slower, than the same chunks without it.
 
 The modules a page loads run in source order: each module's imports, in the order it lists them, before its own code, as Node runs unbundled ES modules. Two things differ from a build without it. Without jumpstart a page's dependencies are imported from `node_modules` and run before the page's own modules even when the page lists its own first; with it they run in the order the page lists them. And a dependency that awaits at its top level holds back the modules a page lists after it until it finishes, where without jumpstart they run while it waits.
 
@@ -257,7 +257,7 @@ Fields: `render` (`'static'` | `'deferred'` | `'live'`), `wake` (an island's sch
 
 #### `prefetch`: warm a `deferred` hole before it swaps
 
-A hole's `fetch` marks a single moment, when its HTML is fetched **and** swapped in, and `prefetch` separates the two. The HTML is warmed into the frame store on the `prefetch` schedule (`'load'` | `'idle'` | `'visible'` | a media query), while the swap still waits for `fetch`. An on-demand hole (`fetch: 'interaction'`) therefore already has its bytes before the first hover, and the gesture uses the warm frame instead of paying for a round trip to the origin:
+A hole's `fetch` marks a single moment, when its HTML is fetched *and* swapped in, and `prefetch` separates the two. The HTML is warmed into the frame store on the `prefetch` schedule (`'load'` | `'idle'` | `'visible'` | a media query), while the swap still waits for `fetch`. An on-demand hole (`fetch: 'interaction'`) therefore already has its bytes before the first hover, and the gesture uses the warm frame instead of paying for a round trip to the origin:
 
 ```ts
 ogygia({ presets: { menu: { render: 'deferred', fetch: 'interaction', prefetch: 'idle', maxAge: '1h' } } })
@@ -273,16 +273,18 @@ ogygia({ presets: { menu: { render: 'deferred', fetch: 'interaction', prefetch: 
 
 #### `maxAge`: caching a `deferred` hole
 
-A `render: 'deferred'` hole is **dynamic by default**: its endpoint is served with `Cache-Control: no-store`, so it renders again on every request (for a per-request clock or a personalized figure, for example). `maxAge` opts a hole into a browser cache instead, given as seconds (a number) or as a duration string (`'30s'` | `'5m'` | `'1h'`):
+A `render: 'deferred'` hole is *dynamic by default*: its endpoint is served with `Cache-Control: no-store`, so it renders again on every request (for a per-request clock or a personalized figure, for example). `maxAge` opts a hole into a browser cache instead, given as seconds (a number) or as a duration string (`'30s'` | `'5m'` | `'1h'`):
 
 ```ts
 ogygia({ presets: { pricing: { render: 'deferred', fetch: 'load', maxAge: '1h' } } })
 ```
 
-That hole's endpoint is then served with `Cache-Control: private, max-age=3600`. The `maxAge` is **signed into the hole's URL**, so a harvested capability cannot be redirected to a longer cache. `maxAge: 0`, or leaving it out, keeps the hole dynamic. With `render: 'live'`, `maxAge` instead sets how stale the client lets the region get before revalidating.
+That hole's endpoint is then served with `Cache-Control: private, max-age=3600`. The `maxAge` is *signed into the hole's URL*, so a harvested capability cannot be redirected to a longer cache. `maxAge: 0`, or leaving it out, keeps the hole dynamic. With `render: 'live'`, `maxAge` instead sets how stale the client lets the region get before revalidating.
 
 ::: warning A bare number changes units by context
-On a **deferred hole**, `maxAge: 60` means 60 **seconds**, because it becomes an HTTP `max-age`, which is measured in seconds. On a **live / remount lake**, `maxAge: 60` means 60 **milliseconds**, because it is client-side staleness and is measured in ms like every JS timer. The same key therefore uses two different clocks. Duration strings (`'30s'`, `'5m'`, `'1h'`) mean the same thing everywhere, so prefer them and the problem goes away.
+
+On a *deferred hole*, `maxAge: 60` means 60 *seconds*, because it becomes an HTTP `max-age`, which is measured in seconds. On a *live / remount lake*, `maxAge: 60` means 60 *milliseconds*, because it is client-side staleness and is measured in ms like every JS timer. The same key therefore uses two different clocks. Duration strings (`'30s'`, `'5m'`, `'1h'`) mean the same thing everywhere, so prefer them and the problem goes away.
+
 :::
 
 ### `importKeys`
@@ -348,10 +350,10 @@ export const handle = ogygia.handle();
 
 `handle(options)` is the SvelteKit server handle. It serves the signed region endpoint (per-hole loads and the single-flight navigation batch) and injects client seeds.
 
-| Option     | What it does                                                                                                                    |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `endpoint` | The region endpoint's path. Default `/__ogygia__`.                                                                              |
-| `secret`   | The secret that signs capability URLs. Takes precedence over `OGYGIA_SECRET`; see [`OGYGIA_SECRET`](#ogygiavite-ogygia-secret). |
+| Option | What it does |
+| --- | --- |
+| `endpoint` | The region endpoint's path. Default `/__ogygia__`. |
+| `secret` | The secret that signs capability URLs. Takes precedence over `OGYGIA_SECRET`; see [`OGYGIA_SECRET`](#ogygiavite-ogygia-secret). |
 
 An app's own pass over the HTML (a web-component server render) is not an option here: it is `rewrite()` from the `@ogygia/rewrite` package, listed before `ogygia.handle()`. See [Server transforms](/docs/app/server-transforms).
 
@@ -364,12 +366,12 @@ import { rewrite as rewritePlugin } from '@ogygia/rewrite/vite';
 
 A package of its own (`pnpm add @ogygia/rewrite`). Its Vite plugin, `rewrite()` from `@ogygia/rewrite/vite`, takes no options.
 
-| Export                        | What it is                                                                                                                                                                                                                                                                                                                                                                        |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rewrite({ match, render })`  | A Kit handle that renders the elements `match` picks, one batch per chunk (plus one call for repeats when the render took an id); `hold` keeps elements inside them from `render`, `holdContent` keeps their children; a sheet's `usedBy` adds its key to the `og-shadow` of each restored element whose own tree needs it. See [Server transforms](/docs/app/server-transforms). |
-| `rewrite({ page })`           | A Kit handle that rewrites the whole document or region answer; also has `.html(str)`.                                                                                                                                                                                                                                                                                            |
-| `.check(html, { kind, csr })` | On both: the whole round trip on one piece of markup, for a test (`html`, `head`, `restored`, `failed`, `dom`, `mismatches`).                                                                                                                                                                                                                                                     |
-| Types                         | `ElementRewrite`, `PageRewrite`, `Rewrite`, `WholePageRewrite`, `RewriteContext`, `RewriteElement`, `RewriteResult`, `RewriteSheet`, `RewriteKind`, `RewriteCheck`, `CheckOptions`.                                                                                                                                                                                               |
+| Export | What it is |
+| --- | --- |
+| `rewrite({ match, render })` | A Kit handle that renders the elements `match` picks, one batch per chunk (plus one call for repeats when the render took an id); `hold` keeps elements inside them from `render`, `holdContent` keeps their children; a sheet's `usedBy` adds its key to the `og-shadow` of each restored element whose own tree needs it. See [Server transforms](/docs/app/server-transforms). |
+| `rewrite({ page })` | A Kit handle that rewrites the whole document or region answer; also has `.html(str)`. |
+| `.check(html, { kind, csr })` | On both: the whole round trip on one piece of markup, for a test (`html`, `head`, `restored`, `failed`, `dom`, `mismatches`). |
+| Types | `ElementRewrite`, `PageRewrite`, `Rewrite`, `WholePageRewrite`, `RewriteContext`, `RewriteElement`, `RewriteResult`, `RewriteSheet`, `RewriteKind`, `RewriteCheck`, `CheckOptions`. |
 
 ## `ogygia/app`
 
@@ -387,16 +389,16 @@ Use these instead of `$app/navigation` inside islands. See [SPA router](/docs/ap
 
 Each feature below is a separate package that you install and list once beside `ogygia()` in your Vite config, as described in [Packages](/docs/start/packages). Each has its own section in these docs, with its own entry points and API pages.
 
-| Package                                           | Plugin                                                                                                  | Imports in app code                                                                                                                                            |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@ogygia/content`](/docs/content/overview)       | `content({ markdown, presets })`                                                                        | `@ogygia/content`, `/server`, `/markdown`, `/docs-shell`, `/slot`, `/theme.css`, `/shell.css`, `/types`; see [Entry points & config](/docs/content/api/config) |
-| [`@ogygia/image`](/docs/content/images)           | `image({ presets, markdown, encoder, theme, remote })`, `sharp({ effort })`, `cloudflare()`, `vercel()` | `Img`, `getImage`, `isImage`, `remoteImage` from `@ogygia/image`; `/Img.svelte`, `/types`; see [Images](/docs/content/images)                                  |
-| [`@ogygia/flags`](/docs/flags/overview)           | `flags()`                                                                                               | `flag`, `decide` from `@ogygia/flags`; `openfeature`, `ofrep` from `@ogygia/flags/openfeature`                                                                 |
-| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })`                                                                          | `postrender` and the store and CDN adapters from `@ogygia/postrender`                                                                                          |
-| [`@ogygia/federation`](/docs/federation/overview) | `federation()`                                                                                          | `federate`, `mount` from `@ogygia/federation`                                                                                                                  |
-| [`@ogygia/router`](/docs/router/overview)         | `router()`                                                                                              | `routes`, `page`, … from `@ogygia/router`; `api` from `@ogygia/router/api`                                                                                     |
-| [`@ogygia/devtools`](/docs/devtools/overview)     | `devtools({ dock, profiler })`                                                                          | `@ogygia/devtools` (event sinks), `/report`, `/profiler`, `/profiler/client`, `/profiler/storage/*`                                                            |
-| [`@ogygia/testing`](/docs/testing/overview)       | none (a test helper)                                                                                    | `@ogygia/testing`                                                                                                                                              |
-| [`@ogygia/core`](/docs/core/overview)             | none (for plugin authors)                                                                               | `@ogygia/core/plugin`, `/plugin/client`, `/plugin/utils`, …; see [Writing a plugin](/docs/core/plugins)                                                        |
+| Package | Plugin | Imports in app code |
+| --- | --- | --- |
+| [`@ogygia/content`](/docs/content/overview) | `content({ markdown, presets })` | `@ogygia/content`, `/server`, `/markdown`, `/docs-shell`, `/slot`, `/theme.css`, `/shell.css`, `/types`; see [Entry points & config](/docs/content/api/config) |
+| [`@ogygia/image`](/docs/content/images) | `image({ presets, markdown, encoder, theme, remote })`, `sharp({ effort })`, `cloudflare()`, `vercel()` | `Img`, `getImage`, `isImage`, `remoteImage` from `@ogygia/image`; `/Img.svelte`, `/types`; see [Images](/docs/content/images) |
+| [`@ogygia/flags`](/docs/flags/overview) | `flags()` | `flag`, `decide` from `@ogygia/flags`; `openfeature`, `ofrep` from `@ogygia/flags/openfeature` |
+| [`@ogygia/postrender`](/docs/postrender/overview) | `postrender({ ttl, default })` | `postrender` and the store and CDN adapters from `@ogygia/postrender` |
+| [`@ogygia/federation`](/docs/federation/overview) | `federation()` | `federate`, `mount` from `@ogygia/federation` |
+| [`@ogygia/router`](/docs/router/overview) | `router()` | `routes`, `page`, … from `@ogygia/router`; `api` from `@ogygia/router/api` |
+| [`@ogygia/devtools`](/docs/devtools/overview) | `devtools({ dock, profiler })` | `@ogygia/devtools` (event sinks), `/report`, `/profiler`, `/profiler/client`, `/profiler/storage/*` |
+| [`@ogygia/testing`](/docs/testing/overview) | none (a test helper) | `@ogygia/testing` |
+| [`@ogygia/core`](/docs/core/overview) | none (for plugin authors) | `@ogygia/core/plugin`, `/plugin/client`, `/plugin/utils`, …; see [Writing a plugin](/docs/core/plugins) |
 
 `@ogygia/tsdown-plugin-svelte` is not in the table, because nothing in an app imports it: it is a tsdown plugin for building component libraries. Its [section](/docs/tsdown-plugin-svelte/overview) has its options and API.

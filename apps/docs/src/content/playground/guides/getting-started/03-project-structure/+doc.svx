@@ -47,24 +47,24 @@ my-docs/
 
 ## What each folder is for
 
-| Path                        | Role                                          |
-| --------------------------- | --------------------------------------------- |
-| `src/content/config.ts`     | Declares your collections and their schemas.  |
-| `src/content/<collection>/` | Source files for one collection.              |
-| `+doc.svx`                  | The page body. One per folder.                |
-| `+meta.json`                | Optional. Sets the display label for a group. |
-| `src/lib/demos/`            | Reusable islands imported by many pages.      |
-| `src/routes/[...slug]/`     | The catch-all route that renders any doc.     |
-| `src/app.css`               | Global styles and the `--ph-*` design tokens. |
+| Path | Role |
+| --- | --- |
+| `src/content/config.ts` | Declares your collections and their schemas. |
+| `src/content/<collection>/` | Source files for one collection. |
+| `+doc.svx` | The page body. One per folder. |
+| `+meta.json` | Optional. Sets the display label for a group. |
+| `src/lib/demos/` | Reusable islands imported by many pages. |
+| `src/routes/[...slug]/` | The catch-all route that renders any doc. |
+| `src/app.css` | Global styles and the `--ph-*` design tokens. |
 
 ## File conventions
 
 A few naming rules do a lot of work. Learn these four and the rest follows.
 
-- **`+doc.svx` is a page.** A folder with a `+doc.svx` is a route. A folder without one is just a grouping container.
-- **Numeric prefixes order, then vanish.** `01-installation` sorts before `02-quick-start`, but the slug is `installation` and `quick-start`. The prefix never appears in the URL.
-- **`+meta.json` labels a group.** Folders do not carry titles, so a `+meta.json` supplies the human-readable name for the sidebar section.
-- **Co-locate components.** An island used by exactly one page lives next to it. An island used by several pages moves to `src/lib/demos`.
+- *`+doc.svx` is a page.* A folder with a `+doc.svx` is a route. A folder without one is just a grouping container.
+- *Numeric prefixes order, then vanish.* `01-installation` sorts before `02-quick-start`, but the slug is `installation` and `quick-start`. The prefix never appears in the URL.
+- *`+meta.json` labels a group.* Folders do not carry titles, so a `+meta.json` supplies the human-readable name for the sidebar section.
+- *Co-locate components.* An island used by exactly one page lives next to it. An island used by several pages moves to `src/lib/demos`.
 
 ### A group's meta file
 
@@ -81,7 +81,7 @@ A few naming rules do a lot of work. Learn these four and the rest follows.
 
 The id is everything ogygia knows a document by. It is deterministic, so two people who lay out the same files get the same URLs.
 
-> **Rule of thumb.** Start from the file path, drop the collection root and the `+doc.svx` leaf, then strip every `NN-` prefix. What remains is the slug.
+> *Rule of thumb.* Start from the file path, drop the collection root and the `+doc.svx` leaf, then strip every `NN-` prefix. What remains is the slug.
 
 ```ts
 // guides/concepts/01-islands/+doc.svx

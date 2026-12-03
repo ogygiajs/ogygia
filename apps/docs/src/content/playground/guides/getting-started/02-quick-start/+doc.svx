@@ -14,9 +14,9 @@ A tiny documentation site backed by files on disk. Each `.svx` file becomes a pa
 
 The whole thing is three files:
 
-1. A **collection** that describes where content lives and what shape its metadata has.
-2. A **catch-all route** that resolves a URL to a document.
-3. A **page component** that renders the document and its navigation.
+1. A *collection* that describes where content lives and what shape its metadata has.
+2. A *catch-all route* that resolves a URL to a document.
+3. A *page component* that renders the document and its navigation.
 
 ## 1. Create a collection
 
@@ -116,13 +116,13 @@ Run the dev server and visit `/getting-started/installation`.
 pnpm dev
 ```
 
-> **How ids work.** The slug is the file path minus the glob's fixed parts, minus numeric prefixes, minus the `+doc.svx` filename. It is stable: renaming `01-installation` to `02-installation` changes the order in the sidebar but not the URL.
+> *How ids work.* The slug is the file path minus the glob's fixed parts, minus numeric prefixes, minus the `+doc.svx` filename. It is stable: renaming `01-installation` to `02-installation` changes the order in the sidebar but not the URL.
 
 ## Where to go next
 
-| You want to                        | Read                                   |
-| ---------------------------------- | -------------------------------------- |
-| Understand the folder layout       | [project structure](project-structure) |
-| Make parts of the page interactive | [islands](../concepts/islands)         |
-| Add tabs, callouts, and code tabs  | [tabs & code](../guides/tabs-and-code) |
-| Style the whole thing              | [theming](../guides/theming)           |
+| You want to | Read |
+| --- | --- |
+| Understand the folder layout | [project structure](project-structure) |
+| Make parts of the page interactive | [islands](../concepts/islands) |
+| Add tabs, callouts, and code tabs | [tabs & code](../guides/tabs-and-code) |
+| Style the whole thing | [theming](../guides/theming) |

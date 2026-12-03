@@ -11,7 +11,7 @@ An island is a real boundary, and some things cross it while others quietly don'
 
 ## Props cross. Children and snippets do not.
 
-Props are serialized with devalue and cross into the island. Host children, snippets and callbacks **do not**, because they live in the host's scope rather than the island's, so you cannot give an island a snippet or a function from the page.
+Props are serialized with devalue and cross into the island. Host children, snippets and callbacks *do not*, because they live in the host's scope rather than the island's, so you cannot give an island a snippet or a function from the page.
 
 ```svelte
 <!-- ✗ the island never sees this snippet or callback -->
@@ -43,16 +43,16 @@ A value from the host that you read into island markup is a serialized snapshot 
 
 ogygia catches this mistake in two ways:
 
-| Guard       | When    | What                                                     |
-| ----------- | ------- | -------------------------------------------------------- |
+| Guard | When | What |
+| --- | --- | --- |
 | Build error | compile | captured-variable writes in island markup fail the build |
-| Dev proxy   | runtime | a deep proxy throws on mutation (dev only)               |
+| Dev proxy | runtime | a deep proxy throws on mutation (dev only) |
 
 Pass data in as props, and keep mutable state inside the island.
 
 ### Store reads are snapshots too
 
-A `$store` auto-subscription read inside a snippet that crosses an island boundary is captured the same way. The compiler evaluates the subscription in the host, where the `$` syntax is legal, passes the **value** across as a plain serialized prop, and rewrites the snippet's copy to use it. The build warns and traces each such read. In ordinary Svelte `$store` is live, but across the boundary it is a snapshot frozen at render time, and later store updates never reach the island.
+A `$store` auto-subscription read inside a snippet that crosses an island boundary is captured the same way. The compiler evaluates the subscription in the host, where the `$` syntax is legal, passes the *value* across as a plain serialized prop, and rewrites the snippet's copy to use it. The build warns and traces each such read. In ordinary Svelte `$store` is live, but across the boundary it is a snapshot frozen at render time, and later store updates never reach the island.
 
 ```svelte
 {#snippet children()}
@@ -61,7 +61,7 @@ A `$store` auto-subscription read inside a snippet that crosses an island bounda
 {/snippet}
 ```
 
-To make the snapshot explicit (and silence the warning), read the store in the host scope and use the plain value inside the snippet. The store **object** itself cannot cross, because the functions of a store declared in the host do not serialize, and the compiler warns about that too. For live state shared across the boundary, use a [wired class](/docs/data-state/state-context).
+To make the snapshot explicit (and silence the warning), read the store in the host scope and use the plain value inside the snippet. The store *object* itself cannot cross, because the functions of a store declared in the host do not serialize, and the compiler warns about that too. For live state shared across the boundary, use a [wired class](/docs/data-state/state-context).
 
 ## Page-level lifecycle is dead code
 
@@ -76,7 +76,7 @@ On a `csr = false` page the page module never runs on the client, so top-level `
 
 When you reach for `onMount`, what you actually want is an island, so move everything that has to run in the browser into one. For initialization, telemetry or listeners that render no UI, use a [boot island](/docs/regions/client-islands#the-boot-island-run-code-not-ui), a headless component whose only job is its `$effect`.
 
-Inline `<script>` tags in page markup are a related trap. They run **once**, on the first load, and not on each navigation, because the router swaps `<body>` without executing them. Code that should run per navigation belongs in an island; [the router](/docs/app/spa-router) explains why.
+Inline `<script>` tags in page markup are a related trap. They run *once*, on the first load, and not on each navigation, because the router swaps `<body>` without executing them. Code that should run per navigation belongs in an island; [the router](/docs/app/spa-router) explains why.
 
 ## Reach for an island, not a bare dynamic import
 
@@ -94,10 +94,10 @@ mount(Chart, { target, props });
 
 A subtree that needs interactivity is an island, and one that doesn't is a [lake](/docs/regions/lakes) or plain page HTML. Wrapping static content in an island "to be safe" only ships JS you didn't need, so decide up front:
 
-| Need                   | Boundary                                      |
-| ---------------------- | --------------------------------------------- |
-| Interactive            | island                                        |
-| Static but heavy       | [lake](/docs/regions/lakes)                   |
+| Need | Boundary |
+| --- | --- |
+| Interactive | island |
+| Static but heavy | [lake](/docs/regions/lakes) |
 | Request-dependent HTML | [server island](/docs/regions/server-islands) |
 
 Retrofitting the boundary later is the expensive path.

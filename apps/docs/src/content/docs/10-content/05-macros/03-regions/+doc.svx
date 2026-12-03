@@ -17,13 +17,13 @@ import Callout from './blocks/Callout.svelte' with { region: 'raw' };
 export const registry = { Hero, Prose, Callout };
 ```
 
-The macro reduces that to one line that **cannot** drift:
+The macro reduces that to one line that *cannot* drift:
 
 ```ts
 export const registry = import.meta.og.regions('./blocks/*.svelte');
 ```
 
-At build time it globs the pattern (relative to the module), emits one `with { region: 'raw' }` import for each match, and assembles a registry keyed by each file's **basename**, which is the name your CMS `type` field refers to. Each block is a raw held region, so islands nested inside a block still wake.
+At build time it globs the pattern (relative to the module), emits one `with { region: 'raw' }` import for each match, and assembles a registry keyed by each file's *basename*, which is the name your CMS `type` field refers to. Each block is a raw held region, so islands nested inside a block still wake.
 
 ## Keys are the basename, verbatim
 
@@ -31,7 +31,7 @@ A file named `Hero.svelte` becomes the key `"Hero"`, and `hero-banner.svelte` be
 
 ## Blocks that need a schedule
 
-`regions()` makes each match a **raw** region, rendered inline during SSR with no client JS unless something inside it wakes. A block that needs its own wake schedule (such as a Counter that hydrates when visible) stays a manual import, spread on top:
+`regions()` makes each match a *raw* region, rendered inline during SSR with no client JS unless something inside it wakes. A block that needs its own wake schedule (such as a Counter that hydrates when visible) stays a manual import, spread on top:
 
 ```ts
 import Counter from './blocks/Counter.svelte' with { wake: 'visible' };
@@ -44,7 +44,7 @@ export const registry = {
 
 ## The rules
 
-- **The glob is a literal string**, resolved relative to the module at build time. A non-literal argument is a build error.
-- **Server-only.** A block registry drives SSR, so it belongs in server code next to your [blocks collection](/docs/content/blocks).
+- *The glob is a literal string*, resolved relative to the module at build time. A non-literal argument is a build error.
+- *Server-only.* A block registry drives SSR, so it belongs in server code next to your [blocks collection](/docs/content/blocks).
 
 [Blocks](/docs/content/blocks) shows how a registry feeds `blocks()` and `blocks.resolve()` to turn a CMS tree into rendered regions.

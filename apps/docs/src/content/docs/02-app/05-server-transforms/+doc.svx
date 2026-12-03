@@ -52,9 +52,9 @@ import { components } from '$lib/server/components';
 export const handle = sequence(components, ogygia.handle());
 ```
 
-- **`match`** picks the elements: a tag prefix (`'my-'`), a list of tags (`['my-card', 'my-nav']`), or a test on the name. Only the outermost match is sent. A match inside it goes with it.
-- **`render(elements, ctx)`** is called once per chunk of the page, with every match in that chunk, and once per region answer. It returns one result per element, in order: `{ html, sheets }`, or just the HTML string.
-- **`ctx`** has `kind` (`'document'` or `'region'`), `csr` (Kit hydrates the page), `url`, `event`, `signal`, which fires when the request is cancelled, and `id()` (see [Ids](#rendering-custom-elements-ids)).
+- *`match`* picks the elements: a tag prefix (`'my-'`), a list of tags (`['my-card', 'my-nav']`), or a test on the name. Only the outermost match is sent. A match inside it goes with it.
+- *`render(elements, ctx)`* is called once per chunk of the page, with every match in that chunk, and once per region answer. It returns one result per element, in order: `{ html, sheets }`, or just the HTML string.
+- *`ctx`* has `kind` (`'document'` or `'region'`), `csr` (Kit hydrates the page), `url`, `event`, `signal`, which fires when the request is cancelled, and `id()` (see [Ids](#rendering-custom-elements-ids)).
 - A chunk with no match goes out byte for byte, and `render` is not called.
 
 Each element's `html` has ogygia's marks numbered from 0, so the same element has the same bytes on every page. A cache can key on it. Equal elements in one call are sent once.
@@ -101,10 +101,10 @@ An element `render` gets with `restored: true` carries `og-h`. ogygia puts it ba
 </my-button>
 ```
 
-- **`<slot>` wrappers.** Where the component would slot the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it were not there, so the page paints exactly like your scoped render.
-- **`og-shadow="key …"`** names the shadow sheets for the host's root (see [Sheets](#sheets)).
-- **`og-keep="attr …"`** (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
-- **`og-handoff="adopt" | "replace"`** (optional) says how the restored root is handed to the component. See [Handing the root to the component](#handing-the-root-to-the-component).
+- *`<slot>` wrappers.* Where the component would slot the host's children, wrap them in a real `<slot>` element. Outside a shadow root a `<slot>` renders as if it were not there, so the page paints exactly like your scoped render.
+- *`og-shadow="key …"`* names the shadow sheets for the host's root (see [Sheets](#sheets)).
+- *`og-keep="attr …"`* (optional) lists attributes you added that must survive the restore. A kept attribute must stay true of the live element, since a hole answer copies attributes onto live elements.
+- *`og-handoff="adopt" | "replace"`* (optional) says how the restored root is handed to the component. See [Handing the root to the component](#handing-the-root-to-the-component).
 
 An `og-h` element without `og-shadow` is left exactly as Svelte wrote it (`og-keep` and `og-handoff` are taken off it too). Every other `og-*` mark is ogygia's: carry it along wherever you move a node. Don't put a marker of your own between an ogygia mark comment and its node.
 
@@ -164,8 +164,8 @@ When the element is not defined yet, its root is a declarative one, so a later `
 
 Most component libraries look for a root before they make one (`this.shadowRoot ?? this.attachShadow(…)`). They find the restored root, with the server's tree in it, and render into it. The plan's `og-handoff` says what happens to the server's tree then:
 
-- **`adopt`** (the default, or no attribute): it stays. The component hydrates it or keeps it. A component that renders next to whatever its root holds shows it twice.
-- **`replace`**: it is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render's tree. That runs in a mutation observer's callback: after the write, in the microtask that follows it, so before paint. Only those nodes still directly in the root go. A component that wraps or moves the server's tree keeps it. The sheets stay, and so does anything else added to the root.
+- *`adopt`* (the default, or no attribute): it stays. The component hydrates it or keeps it. A component that renders next to whatever its root holds shows it twice.
+- *`replace`*: it is a placeholder. The first time the component writes into the root once it is upgraded, ogygia removes the nodes it moved in from your render's tree. That runs in a mutation observer's callback: after the write, in the microtask that follows it, so before paint. Only those nodes still directly in the root go. A component that wraps or moves the server's tree keeps it. The sheets stay, and so does anything else added to the root.
 
 ```html
 <my-card og-h="0" og-shadow="my-card.shadow" og-handoff="replace">…</my-card>

@@ -103,11 +103,11 @@ The reports are built by the page's testing engine, which ships with the site's 
 
 What each engine version detects:
 
-| Version   | Added                                                                                            | Detection                                                                                                           |
-| --------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| 1 (0.8.2) |                                                                                                  |                                                                                                                     |
-| 2         | instance `key`, `t0` / `done`, `navigations`, finding `names`, `counts.cls`                      | A router navigation that never swapped the page no longer starts a new page for `page()`. Hydration status as in 1. |
-| 3         | `attributesOnly`, `attributes`, `inputDuringHydration`, `ignoreAttributes`, `self`, lean testing | Hydration status as in 1 and 2. The new fields only say what kind of change it was.                                 |
+| Version | Added | Detection |
+| --- | --- | --- |
+| 1 (0.8.2) |  |  |
+| 2 | instance `key`, `t0` / `done`, `navigations`, finding `names`, `counts.cls` | A router navigation that never swapped the page no longer starts a new page for `page()`. Hydration status as in 1. |
+| 3 | `attributesOnly`, `attributes`, `inputDuringHydration`, `ignoreAttributes`, `self`, lean testing | Hydration status as in 1 and 2. The new fields only say what kind of change it was. |
 
 Since hydration status is detected the same way in every version, an island that reads `clean` on one engine and `changed` on another really did differ in that run. Input landing while it hydrated is the usual cause, and version 3 flags it.
 
@@ -136,31 +136,31 @@ A window that cannot run never costs you the session; `session.server` is then `
 
 ## Profiles for a CI check
 
-- **`engine.version`:** a profile names the ogygia version that produced it, the same number the page reports use. Its detectors change with that version, so compare profiles only within one version. A profile from 0.8.2 has no `engine`.
-- **`profile(path, { fields: ['requests', 'network', 'findings', 'assets', 'summary'] })`:** returns only those sections. A full report is hundreds of KB, mostly `stacks`, `hot_functions` and `drill`.
-- **`?weigh=full`:** weighs every file the page loads without a time budget (on a serverless host, within whatever time the request has left), so `assets.totals` stays stable from run to run. Each file it could not weigh says why in `assets.missed_why`: `budget`, `timeout`, `status 404`, `file cap` or `error`.
-- **`Document-Policy: js-profiling`:** a page with devtools switched on is sent this header, so the browser's CPU sampler runs without the app having to send it.
-- **`page().route`:** the SvelteKit route id the server rendered, on a build with devtools on.
-- **More CPU functions:** `ogygiaOptions: { cpuFunctions: 50 }` keeps more than the default 15 entries in `page().cpu.fns`.
-- **Session lists:** `session.failed` lists every request that answered with an error status. `session.by_element` gives the slowest interaction on each element the session touched, with 0 for a click too quick for the browser to time.
+- *`engine.version`:* a profile names the ogygia version that produced it, the same number the page reports use. Its detectors change with that version, so compare profiles only within one version. A profile from 0.8.2 has no `engine`.
+- *`profile(path, { fields: ['requests', 'network', 'findings', 'assets', 'summary'] })`:* returns only those sections. A full report is hundreds of KB, mostly `stacks`, `hot_functions` and `drill`.
+- *`?weigh=full`:* weighs every file the page loads without a time budget (on a serverless host, within whatever time the request has left), so `assets.totals` stays stable from run to run. Each file it could not weigh says why in `assets.missed_why`: `budget`, `timeout`, `status 404`, `file cap` or `error`.
+- *`Document-Policy: js-profiling`:* a page with devtools switched on is sent this header, so the browser's CPU sampler runs without the app having to send it.
+- *`page().route`:* the SvelteKit route id the server rendered, on a build with devtools on.
+- *More CPU functions:* `ogygiaOptions: { cpuFunctions: 50 }` keeps more than the default 15 entries in `page().cpu.fns`.
+- *Session lists:* `session.failed` lists every request that answered with an error status. `session.by_element` gives the slowest interaction on each element the session touched, with 0 for a click too quick for the browser to time.
 
 ## The matchers
 
-| Matcher                                    | Passes when                                                                                                                            |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Matcher | Passes when |
+| --- | --- |
 | `toHaveNoFindings({ severity?, ignore? })` | No finding at or above `severity` (`info`, `warn`, `error`), except the codes in `ignore`. Works on page, session and profile reports. |
-| `toMeetBudget(budget)`                     | Every line of the budget is met.                                                                                                       |
-| `toHydrateCleanly({ allow? })`             | No island failed, recovered, or changed its markup (`allow` lets some statuses through).                                               |
+| `toMeetBudget(budget)` | Every line of the budget is met. |
+| `toHydrateCleanly({ allow? })` | No island failed, recovered, or changed its markup (`allow` lets some statuses through). |
 
 A failing matcher says what missed and where: `Clock: changed — −rendered on the server +rendered on the browser`.
 
 The budget lines available for each report:
 
-| Report      | Lines                                                                                                                                                |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `page()`    | `lcp`, `fcp`, `cls`, `inp`, `ttfb`, `longTaskMs`, `islandWakeMs` (the slowest island's wake)                                                         |
-| `record()`  | `maxInteractionMs`, `slowInteractions`, `errors`, `cls` (shifts with no input), `longTaskMs`, `failedRequests`, `serverBusyMs` (with `server: true`) |
-| `profile()` | `score` (at least), `renderMs` (the median render), `jsBytes` (JS at start; a build only)                                                            |
+| Report | Lines |
+| --- | --- |
+| `page()` | `lcp`, `fcp`, `cls`, `inp`, `ttfb`, `longTaskMs`, `islandWakeMs` (the slowest island's wake) |
+| `record()` | `maxInteractionMs`, `slowInteractions`, `errors`, `cls` (shifts with no input), `longTaskMs`, `failedRequests`, `serverBusyMs` (with `server: true`) |
+| `profile()` | `score` (at least), `renderMs` (the median render), `jsBytes` (JS at start; a build only) |
 
 `checkBudget(report, budget)` returns the same lines as data, for your own logic.
 
@@ -178,18 +178,18 @@ console.log(toMarkdown(diff)); // what moved, per test
 
 For each test, the diff carries:
 
-- **Findings:** new and fixed, by code.
-- **Profiles:** score, server render and JS at start, with the files behind any change in JS.
-- **Hydration:** each island instance that stopped or started hydrating cleanly (`Carousel#2: clean → failed`).
-- **Sessions:** the counts that moved (errors, unexpected shifts, slow interactions, blocked navigations, the session's CLS).
-- **Vitals:** only those that moved by more than a run's noise. The defaults are 150 ms for LCP and FCP, 100 ms for TTFB and 50 ms for INP (each also at least 10 % of the base value), and 0.02 for CLS. Set your own with `compare(baseRun, headRun, { noise: { lcp: 300 } })`.
+- *Findings:* new and fixed, by code.
+- *Profiles:* score, server render and JS at start, with the files behind any change in JS.
+- *Hydration:* each island instance that stopped or started hydrating cleanly (`Carousel#2: clean → failed`).
+- *Sessions:* the counts that moved (errors, unexpected shifts, slow interactions, blocked navigations, the session's CLS).
+- *Vitals:* only those that moved by more than a run's noise. The defaults are 150 ms for LCP and FCP, 100 ms for TTFB and 50 ms for INP (each also at least 10 % of the base value), and 0.02 for CLS. Set your own with `compare(baseRun, headRun, { noise: { lcp: 300 } })`.
 
 ### Several runs a side
 
 Real pages are noisy, and comparing one run against one run turns that noise into false regressions, because a scripted session's errors, failed requests and interaction shifts depend on the path it happened to take. Give a test several runs per side, `{ test, runs: [reports, reports, reports] }`, and `compare` treats the signals differently:
 
-- **Load signals** (page vitals and findings, hydration, and the profile's score, render time and JS) are compared on the median of the runs. A finding or a broken island counts when most runs have it.
-- **Session signals** (the session's findings, errors, shifts, slow interactions and blocked navigations) count only when every head run has them and no base run does. A count moves only when every head run is above every base run, or every head run is below.
+- *Load signals* (page vitals and findings, hydration, and the profile's score, render time and JS) are compared on the median of the runs. A finding or a broken island counts when most runs have it.
+- *Session signals* (the session's findings, errors, shifts, slow interactions and blocked navigations) count only when every head run has them and no base run does. A count moves only when every head run is above every base run, or every head run is below.
 
 Three runs per side is a good starting point for the pages whose first pass shows a possible regression.
 
@@ -212,15 +212,15 @@ Make the `Ogygia` before the page's first load: it hands the testing engine to `
 
 The driver is an `OgygiaDriver`, and only `evaluate` is required. The other members let a driver do what the defaults cannot:
 
-| Member                       | What it does                                                                                                                                                                           | Without it                                    |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `evaluate(fn, arg)`          | Runs `fn(arg)` in the page and returns its JSON result.                                                                                                                                | required                                      |
-| `addInitScript(source)`      | Runs `source` in every page before the page's own scripts (Puppeteer's `evaluateOnNewDocument`). ogygia passes it the testing engine once, when the `Ogygia` is made.                  | the page must load the engine itself          |
-| `get(url, headers)`          | Makes a GET request relative to the app, for `profile()`. Returns `{ status, body }`.                                                                                                  | `fetch` inside the page                       |
-| `post(url, headers)`         | Makes a POST request relative to the app, for the server window of `record(…, { server: true })`.                                                                                      | `fetch` inside the page                       |
-| `wait(ms)`                   | Waits.                                                                                                                                                                                 | a timer                                       |
-| `blockNavigation()`          | Starts holding back the page's document loads, for `record(…, { blockNavigation: true })`. Returns `{ stop() }`, which lists them.                                                     | `record(…, { blockNavigation: true })` throws |
-| `tagRequests(header, value)` | Adds a header to every request the page makes to its own origin until the returned function is called, so a serverless deployment can tie the session's requests to its server window. | requests go untagged                          |
+| Member | What it does | Without it |
+| --- | --- | --- |
+| `evaluate(fn, arg)` | Runs `fn(arg)` in the page and returns its JSON result. | required |
+| `addInitScript(source)` | Runs `source` in every page before the page's own scripts (Puppeteer's `evaluateOnNewDocument`). ogygia passes it the testing engine once, when the `Ogygia` is made. | the page must load the engine itself |
+| `get(url, headers)` | Makes a GET request relative to the app, for `profile()`. Returns `{ status, body }`. | `fetch` inside the page |
+| `post(url, headers)` | Makes a POST request relative to the app, for the server window of `record(…, { server: true })`. | `fetch` inside the page |
+| `wait(ms)` | Waits. | a timer |
+| `blockNavigation()` | Starts holding back the page's document loads, for `record(…, { blockNavigation: true })`. Returns `{ stop() }`, which lists them. | `record(…, { blockNavigation: true })` throws |
+| `tagRequests(header, value)` | Adds a header to every request the page makes to its own origin until the returned function is called, so a serverless deployment can tie the session's requests to its server window. | requests go untagged |
 
 `new Ogygia(driver, options)` takes the same options as the fixture's `ogygiaOptions`, apart from `attach` and `lean`, which belong to the fixture.
 

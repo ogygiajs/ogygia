@@ -73,7 +73,7 @@ The table can also be mounted from a Kit catch-all route instead of the handle; 
 
 The marks of `ogygia` work in the components a table renders, exactly as on a Kit page: an import with `wake` is an island, one with `render: 'deferred'` is a server island.
 
-**[@ogygia/postrender](/docs/postrender/overview)** reads its `config` key from the table, at the same three levels as Kit (table, layout, page), so a route table decides which pages are stored:
+*[@ogygia/postrender](/docs/postrender/overview)* reads its `config` key from the table, at the same three levels as Kit (table, layout, page), so a route table decides which pages are stored:
 
 ```ts
 import { routes, layout, page } from '@ogygia/router';
@@ -86,7 +86,7 @@ export const router = routes({
 });
 ```
 
-**[@ogygia/flags](/docs/flags/overview)** gates a whole route with `when()`, and picks a page component per visitor:
+*[@ogygia/flags](/docs/flags/overview)* gates a whole route with `when()`, and picks a page component per visitor:
 
 ```ts
 import { when } from '@ogygia/router';
@@ -98,7 +98,7 @@ routes({
 });
 ```
 
-**[@ogygia/federation](/docs/federation/overview)** is built on this router: `mount(peer)` is a table entry that serves another team's app under your chrome.
+*[@ogygia/federation](/docs/federation/overview)* is built on this router: `mount(peer)` is a table entry that serves another team's app under your chrome.
 
 ## Where to go next
 

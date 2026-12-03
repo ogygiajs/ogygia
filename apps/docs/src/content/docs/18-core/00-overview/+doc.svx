@@ -25,7 +25,9 @@ In a plugin package, list it as a peer dependency, so the app's own copy (brough
 ```
 
 ::: warning First-party, not stable
+
 The plugin API is public so that you can read how the packages work, but it is first-party only for now, and its shape can change in any release.
+
 :::
 
 ## A first plugin

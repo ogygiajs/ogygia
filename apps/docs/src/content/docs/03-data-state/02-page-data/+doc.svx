@@ -21,7 +21,7 @@ The whole page object crosses the boundary: `data`, `params`, `url`, `route`, `s
 
 ## Streaming promises
 
-Kit lets `load` return a **promise** at any level of `data`, so the page goes out right away and the value follows when it resolves. On a normal Kit page the browser streams it in. A `csr = false` page has no page-level hydration, so Kit's own stream does nothing there, but an **island has a client**, and ogygia streams the promise into the island.
+Kit lets `load` return a *promise* at any level of `data`, so the page goes out right away and the value follows when it resolves. On a normal Kit page the browser streams it in. A `csr = false` page has no page-level hydration, so Kit's own stream does nothing there, but an *island has a client*, and ogygia streams the promise into the island.
 
 ```ts title=+page.server.ts
 export const load = () => ({
@@ -42,9 +42,9 @@ export const load = () => ({
 {/await}
 ```
 
-The page shell and the island's `Loading…` branch **paint immediately**, so the first paint never waits for the slowest promise. Each promise resolves on its own as it settles, fast ones first, and the island's `{#await}` switches to its result live, with no extra request.
+The page shell and the island's `Loading…` branch *paint immediately*, so the first paint never waits for the slowest promise. Each promise resolves on its own as it settles, fast ones first, and the island's `{#await}` switches to its result live, with no extra request.
 
-A promise that **rejects** streams as an error and shows the `{:catch}` branch. A promise that resolves to a value containing **more promises** streams those too, recursively, as in Kit.
+A promise that *rejects* streams as an error and shows the `{:catch}` branch. A promise that resolves to a value containing *more promises* streams those too, recursively, as in Kit.
 
 ## Custom types
 
@@ -68,9 +68,9 @@ export const transport = {
 
 ## Notes
 
-- **A component shared with a `csr = true` page** reads the correct page object on both kinds of page. On an island page the seed feeds it, and on a Kit-hydrated page ogygia passes Kit's own live `page` through to it, so reading `page.data` in a shared header or footer is safe everywhere without guards.
-- **A `form` action result** (`page.form`) and `page.error` reach islands the same way, so an island can render the outcome of a `<form method="POST">` without a prop.
-- **Client navigation** with the [SPA router](/docs/app/spa-router) cannot run streamed scripts in the middle of a swap, so on those loads a promise is awaited on the server and handed to the island already settled. `page.data.x` is still a promise you `{#await}`, so your island code is the same in both cases.
-- **Treat load data as visible to the client**, exactly as on a `csr = true` page, because it is serialized into the HTML. Don't put anything in `load` data that you wouldn't send to the browser.
-- A **server island** (`render: 'deferred'`) renders on its own endpoint, yet its components still read the page they are mounted on: ogygia looks that page up through Kit's own data request, and the answer carries the `page.data` keys the hole's islands read (see [A lake that can refresh](/docs/regions/held-regions#a-lake-that-can-refresh)).
-- **The seed is shaped to what is read, with [`datashake()`](/docs/reference/api#ogygiavite-datashake) listed.** Without it, an island that reads the page gets all of `page.data`. With it, the build reads every module that imports `$app/state` or `$app/stores` and records the top-level `page.data` keys it reaches, whether written as `page.data.x`, `$page?.data?.x`, `page.data['x']` or `const { x } = page.data`, including through aliases like `const v = get(page)` or `derived(page, ($p) => …)`. A page then ships only the keys its islands read, plus any node an island's props point into. A read the build cannot pin to a literal key ships everything, as before; that includes passing `page.data` to a function, aliasing it whole, spreading it, indexing it with a variable, calling `page.subscribe(…)` or passing on the whole `page`. So on a page whose load returns a large tree for the server render, read literal keys in islands to keep the seed small. Whenever a read forces the whole tree to ship, the build names the file and line.
+- *A component shared with a `csr = true` page* reads the correct page object on both kinds of page. On an island page the seed feeds it, and on a Kit-hydrated page ogygia passes Kit's own live `page` through to it, so reading `page.data` in a shared header or footer is safe everywhere without guards.
+- *A `form` action result* (`page.form`) and `page.error` reach islands the same way, so an island can render the outcome of a `<form method="POST">` without a prop.
+- *Client navigation* with the [SPA router](/docs/app/spa-router) cannot run streamed scripts in the middle of a swap, so on those loads a promise is awaited on the server and handed to the island already settled. `page.data.x` is still a promise you `{#await}`, so your island code is the same in both cases.
+- *Treat load data as visible to the client*, exactly as on a `csr = true` page, because it is serialized into the HTML. Don't put anything in `load` data that you wouldn't send to the browser.
+- A *server island* (`render: 'deferred'`) renders on its own endpoint, yet its components still read the page they are mounted on: ogygia looks that page up through Kit's own data request, and the answer carries the `page.data` keys the hole's islands read (see [A lake that can refresh](/docs/regions/held-regions#a-lake-that-can-refresh)).
+- *The seed is shaped to what is read, with [`datashake()`](/docs/reference/api#ogygiavite-datashake) listed.* Without it, an island that reads the page gets all of `page.data`. With it, the build reads every module that imports `$app/state` or `$app/stores` and records the top-level `page.data` keys it reaches, whether written as `page.data.x`, `$page?.data?.x`, `page.data['x']` or `const { x } = page.data`, including through aliases like `const v = get(page)` or `derived(page, ($p) => …)`. A page then ships only the keys its islands read, plus any node an island's props point into. A read the build cannot pin to a literal key ships everything, as before; that includes passing `page.data` to a function, aliasing it whole, spreading it, indexing it with a variable, calling `page.subscribe(…)` or passing on the whole `page`. So on a page whose load returns a large tree for the server render, read literal keys in islands to keep the seed small. Whenever a read forces the whole tree to ship, the build names the file and line.

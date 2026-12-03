@@ -30,7 +30,7 @@ This counter is a client island that reads a `query` and changes the value throu
 </script>
 
 <div class="doc-demo">
-  <CounterDemo />
+  <CounterDemo/>
 </div>
 
 ```ts title=counter.remote.ts
@@ -41,7 +41,7 @@ export const bump = command(async () => (count += 1));
 
 ## Forms and commands
 
-`form()` and `command()` POST to their endpoints and work from inside an island. On success, `form()` runs Kit's `invalidateAll`, which ogygia treats as a **soft seed refresh**: it fetches the current page again, merges `<head>` and refreshes the data seeds in place, without a view transition, a body swap, an island remount or clearing live queries.
+`form()` and `command()` POST to their endpoints and work from inside an island. On success, `form()` runs Kit's `invalidateAll`, which ogygia treats as a *soft seed refresh*: it fetches the current page again, merges `<head>` and refreshes the data seeds in place, without a view transition, a body swap, an island remount or clearing live queries.
 
 ```svelte
 <script>
@@ -60,17 +60,19 @@ A command can also return a held region, and the region on the page repaints fro
 
 ## Mutation guards
 
-Writing to a captured host variable from an island's markup is a mistake, because the value is a serialized snapshot rather than live state. In dev, ogygia wraps each snapshot in a **deep proxy** that logs a `console.warn` with the prop's path whenever you mutate it. The write still applies, since this is only a warning, but treat it as the signal to move that state into the island.
+Writing to a captured host variable from an island's markup is a mistake, because the value is a serialized snapshot rather than live state. In dev, ogygia wraps each snapshot in a *deep proxy* that logs a `console.warn` with the prop's path whenever you mutate it. The write still applies, since this is only a warning, but treat it as the signal to move that state into the island.
 
 ::: warning Dev is not prod
+
 In dev, SSR query seeding degrades to a refetch, and the mutation proxy only runs in dev. Check data flows against a production build.
+
 :::
 
 ## Do / don't
 
-- **Do** call `.refresh()` (or `submit().updates(q)` plus `requested(q).refreshAll()` on the server) when a mutation has to update a query. `updates` on its own does not fill the response.
-- **Do** test data flows against a production build, because seeding and the mutation guard behave differently in dev.
-- **Don't** mutate a captured host prop from an island's markup. It is a serialized snapshot, so move mutable state inside the island.
+- *Do* call `.refresh()` (or `submit().updates(q)` plus `requested(q).refreshAll()` on the server) when a mutation has to update a query. `updates` on its own does not fill the response.
+- *Do* test data flows against a production build, because seeding and the mutation guard behave differently in dev.
+- *Don't* mutate a captured host prop from an island's markup. It is a serialized snapshot, so move mutable state inside the island.
 
 ---
 

@@ -8,10 +8,12 @@ related:
 ---
 
 ::: warning Experimental
+
 The API can still change. The mechanics are covered by end-to-end tests, and `examples/mfe` in the repo is a working three-team demo.
+
 :::
 
-`@ogygia/federation` is for one page that several teams build, each with its own repository and deploy pipeline. It joins their apps **over HTTP at render time**: another team's server answers with a fragment, the shell bakes its HTML into the first paint, and the islands inside wake in the shell's page with their code loaded from the team that owns them. Teams share HTML and self-contained islands rather than JavaScript modules, so their Svelte versions and dependencies stay independent.
+`@ogygia/federation` is for one page that several teams build, each with its own repository and deploy pipeline. It joins their apps *over HTTP at render time*: another team's server answers with a fragment, the shell bakes its HTML into the first paint, and the islands inside wake in the shell's page with their code loaded from the team that owns them. Teams share HTML and self-contained islands rather than JavaScript modules, so their Svelte versions and dependencies stay independent.
 
 Each app declares one identity with `federate()`, and gets back typed handles for the peers it talks to.
 
@@ -83,7 +85,7 @@ A remote route (`peer.page(path)`) or a remote widget (`peer.widget(name, props)
 
 ## With other packages
 
-**[@ogygia/router](/docs/router/overview)** mounts a whole remote app as one table entry, under your chrome, and its visitor is the identity signed into each hop:
+*[@ogygia/router](/docs/router/overview)* mounts a whole remote app as one table entry, under your chrome, and its visitor is the identity signed into each hop:
 
 ```ts title=src/lib/router.ts
 import { routes, page } from '@ogygia/router';
@@ -96,9 +98,9 @@ export const router = routes(
 );
 ```
 
-- **[@ogygia/postrender](/docs/postrender/overview).** A publish or a deploy on one team clears every stored page, on every team, that baked its fragments ([cross-app thaw](/docs/federation/guide#cross-app-thaw)).
-- **[@ogygia/flags](/docs/flags/overview).** A mount carries the request's flag decisions, so the visitor gets the same variant in every team's part of the page.
-- **`@ogygia/federation/tools`.** `mintKeys()` makes key pairs, and `widgetStubs()` writes typed stubs for a peer's widgets ([typed stubs](/docs/federation/guide#widgets-and-the-catalog-typed-stubs-and-drift-checks)).
+- *[@ogygia/postrender](/docs/postrender/overview).* A publish or a deploy on one team clears every stored page, on every team, that baked its fragments ([cross-app thaw](/docs/federation/guide#cross-app-thaw)).
+- *[@ogygia/flags](/docs/flags/overview).* A mount carries the request's flag decisions, so the visitor gets the same variant in every team's part of the page.
+- *`@ogygia/federation/tools`.* `mintKeys()` makes key pairs, and `widgetStubs()` writes typed stubs for a peer's widgets ([typed stubs](/docs/federation/guide#widgets-and-the-catalog-typed-stubs-and-drift-checks)).
 
 ## Where to go next
 

@@ -8,20 +8,22 @@ related:
 ---
 
 ::: tip See it all live
-**[Playground ↗](/playground)** is a second site, built inside this one, that uses every feature on this page: four markdown corpora, an OpenAPI reference rendered from JSON data, a dated blog, a version × locale switcher, and search. Each of them is a `content()` collection.
+
+*[Playground ↗](/playground)* is a second site, built inside this one, that uses every feature on this page: four markdown corpora, an OpenAPI reference rendered from JSON data, a dated blog, a version × locale switcher, and search. Each of them is a `content()` collection.
+
 :::
 
 [Remote functions](/docs/data-state/remote-functions) move data, but on most sites the largest body of data is the writing itself: docs, blog posts, changelogs, product pages, or entries in a CMS. You usually want two things from that writing. You want a navigation or an index that the client can fetch, and you want full rendered bodies on the page, ideally with interactive islands inside them. `@ogygia/content` gives SvelteKit content collections that do both and fit the islands model. This docs site is built on it, and every page you read here is a `.svx` entry rendered through it.
 
 You define a collection once with `content({ loader, schema })`. The `loader` can point at a glob of markdown files, at a REST API or CMS, or at a source that pushes changes over time, and the way you read the collection (`refs`, `get`) stays the same whichever you choose.
 
-What you get back depends on where you read it, because **the boundary picks the representation**. On the server you get the full entry, including its body, and across the wire you get plain data:
+What you get back depends on where you read it, because *the boundary picks the representation*. On the server you get the full entry, including its body, and across the wire you get plain data:
 
-| read                     | returns                                               | where                |
-| ------------------------ | ----------------------------------------------------- | -------------------- |
-| `get(id)`                | `{ id, data, meta, body }`; the body is a held region | server only          |
-| `list({ map })`          | a mapped data array                                   | over the wire        |
-| `live.get` / `live.list` | mapped data, emitted again on each change             | over the wire (live) |
+| read | returns | where |
+| --- | --- | --- |
+| `get(id)` | `{ id, data, meta, body }`; the body is a held region | server only |
+| `list({ map })` | a mapped data array | over the wire |
+| `live.get` / `live.list` | mapped data, emitted again on each change | over the wire (live) |
 
 If your page is assembled from typed blocks rather than a single markdown body, use [Blocks](/docs/content/blocks), which is a separate, block-level API.
 
@@ -48,7 +50,7 @@ The `markdown` option turns the markdown pipeline on; a collection over JSON, a 
 
 ## Define the collection once, in a server module
 
-A collection's `loader` holds the compiled corpus, so define the collection in a **`.server.ts`** file (or a `.remote.ts`, or under `src/lib/server/`). Kit then guarantees that no client module can import it, which means the corpus can never end up in a browser bundle:
+A collection's `loader` holds the compiled corpus, so define the collection in a *`.server.ts`* file (or a `.remote.ts`, or under `src/lib/server/`). Kit then guarantees that no client module can import it, which means the corpus can never end up in a browser bundle:
 
 ```ts title=src/lib/collections.server.ts
 import { content } from '@ogygia/content';
@@ -63,13 +65,15 @@ export const docs = content({
 });
 ```
 
-> `import.meta.og.loader.*` is the standard way to point a collection at static files. It takes care of the `import.meta.glob` plumbing, so you only write a literal path. It comes in four kinds (`markdown`, `folder`, `json` and `git`), all described on the **[loader macro](/docs/content/macros/loaders)** page along with its rules. The runtime builders it rewrites to (`markdown()`, `folder()`, `json()`) remain exported for the rare source you build by hand.
+> `import.meta.og.loader.*` is the standard way to point a collection at static files. It takes care of the `import.meta.glob` plumbing, so you only write a literal path. It comes in four kinds (`markdown`, `folder`, `json` and `git`), all described on the *[loader macro](/docs/content/macros/loaders)* page along with its rules. The runtime builders it rewrites to (`markdown()`, `folder()`, `json()`) remain exported for the rare source you build by hand.
 
 ::: warning ogygia warns you
+
 If you define a collection outside a server module, the build prints a warning that names the file. A client component that imported it would silently pull the whole corpus into its bundle, which is frequently megabytes. Keep the definition on the server and create the wire crossing in a `.remote.ts`; that split is the whole defence.
+
 :::
 
-The collection _handle_ is safe for the browser at the **type** level, because `docs.refs` and `docs.get` have no `$app/server` in their signatures. The _module that defines it_ is server-only, though, because of the glob. You can import the handle's types anywhere, but import the module only from the server.
+The collection _handle_ is safe for the browser at the *type* level, because `docs.refs` and `docs.get` have no `$app/server` in their signatures. The _module that defines it_ is server-only, though, because of the glob. You can import the handle's types anywhere, but import the module only from the server.
 
 The collection applies `filter` on every read path: `refs`, `get`, `live`, the wire remotes and prerender inputs. A draft is therefore invisible everywhere, including at its direct URL. A per-remote filter can narrow this further but never widen it.
 
@@ -77,11 +81,11 @@ The collection applies `filter` on every read path: `refs`, `get`, `live`, the w
 
 `get(id)` is server-only and returns the full entry:
 
-- **`data`**: the validated frontmatter, typed from your `schema`.
-- **`meta`**: output from the collectors, for example `meta.headings` for a table of contents.
-- **`body`**: a [held region](/docs/regions/held-regions) that you render with `<Region>`.
+- *`data`*: the validated frontmatter, typed from your `schema`.
+- *`meta`*: output from the collectors, for example `meta.headings` for a table of contents.
+- *`body`*: a [held region](/docs/regions/held-regions) that you render with `<Region>`.
 
-`get` returns **`null`** when the id is unknown or filtered out, and it never throws, so the caller decides when to answer 404. Validate the slug in `load`:
+`get` returns *`null`* when the id is unknown or filtered out, and it never throws, so the caller decides when to answer 404. Validate the slug in `load`:
 
 ```ts title=src/routes/docs/[...slug]/+page.server.ts
 // clean 404 for a missing entry
@@ -93,7 +97,7 @@ export const load = async ({ params }) => {
 };
 ```
 
-Because the collection is server-only, the page component cannot import it. Instead it gets the entry from a `.remote.ts`, with a **baked body** that is allowed to cross the wire:
+Because the collection is server-only, the page component cannot import it. Instead it gets the entry from a `.remote.ts`, with a *baked body* that is allowed to cross the wire:
 
 ```ts title=src/lib/docs.remote.ts
 // mint a getter that bakes the body into a region ticket
@@ -149,7 +153,7 @@ export const docNav = withRemotes(docs).list({ map: (e) => ({ slug: e.id, title:
 
 ### Rendering an entry the client fetched
 
-A body from `get()` is a live component, so it stays in the SSR pass and renders with `<Region of={entry.body} />` as shown above. When the client has to render an entry it fetched **over the wire** (an index, a live feed, a search result), map the entry to a held region of one of your own `with { region }` components and return that instead; `<Region>` fetches and hydrates it. [Held regions](/docs/regions/held-regions) explains how this works.
+A body from `get()` is a live component, so it stays in the SSR pass and renders with `<Region of={entry.body} />` as shown above. When the client has to render an entry it fetched *over the wire* (an index, a live feed, a search result), map the entry to a held region of one of your own `with { region }` components and return that instead; `<Region>` fetches and hydrates it. [Held regions](/docs/regions/held-regions) explains how this works.
 
 ## Load markdown (`.svx` / `.md`)
 
@@ -187,7 +191,7 @@ The preprocessor collects `h2`–`h4` into `meta.headings` and generates a slug 
 <Region of={entry.body} />
 ```
 
-The **On this page** rail beside these docs is built from that array. Build your own table of contents from `entry.meta.headings` rather than parsing the body again.
+The *On this page* rail beside these docs is built from that array. Build your own table of contents from `entry.meta.headings` rather than parsing the body again.
 
 ### Islands inside markdown
 
@@ -207,12 +211,12 @@ That is how the live demos in these docs run inside the prose.
 
 A `loader` does not have to be a glob. Any object with `refs` / `get` is a source, so the same collection API covers a REST API or a CMS, and everything else (the schema, `filter`, the wire remotes) works exactly as it does for a file-backed collection.
 
-| Source                    | Write                                                                                                               |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Static files in repo      | the [`loader` macro](/docs/content/macros/loaders): `import.meta.og.loader.markdown` · `.folder` · `.json` · `.git` |
-| Blocks (CMS tree)         | [`blocks(source, registry)`](/docs/content/blocks) with a [`regions()`](/docs/content/macros/regions) registry      |
-| A REST API                | a `{ refs, get }` source that fetches                                                                               |
-| Something that **pushes** | add `live()` (a change signal) plus `live.list` / `live.get`                                                        |
+| Source | Write |
+| --- | --- |
+| Static files in repo | the [`loader` macro](/docs/content/macros/loaders): `import.meta.og.loader.markdown` · `.folder` · `.json` · `.git` |
+| Blocks (CMS tree) | [`blocks(source, registry)`](/docs/content/blocks) with a [`regions()`](/docs/content/macros/regions) registry |
+| A REST API | a `{ refs, get }` source that fetches |
+| Something that *pushes* | add `live()` (a change signal) plus `live.list` / `live.get` |
 
 A source is two async methods: `refs()` lists the corpus as light metadata, and `get(id)` fetches one full entry.
 
@@ -245,7 +249,7 @@ A source that fetches defaults to `query` mode, which means it is resolved at re
 
 ### `.yaml` / raw text (roll your own)
 
-ogygia ships `markdown()`, `json()` and `blocks()`, but **not** a `.yaml` or raw-text loader, and its built-in YAML support covers frontmatter only. Either one takes a few lines over a glob with `defineSource`, which is also how the built-in sources are made, so you can bring whichever parser you prefer:
+ogygia ships `markdown()`, `json()` and `blocks()`, but *not* a `.yaml` or raw-text loader, and its built-in YAML support covers frontmatter only. Either one takes a few lines over a glob with `defineSource`, which is also how the built-in sources are made, so you can bring whichever parser you prefer:
 
 ```ts
 import { content, defineSource, toRawSource } from '@ogygia/content';
@@ -269,13 +273,13 @@ export const snippets = content({
 });
 ```
 
-The second argument is a **format**, `(rawValue, id) => { data, meta?, body? }`, and that is the whole contract a source builder wraps.
+The second argument is a *format*, `(rawValue, id) => { data, meta?, body? }`, and that is the whole contract a source builder wraps.
 
 A source that reads its content at request time (a CMS or a database read on each call) sets `dynamic: true`. Then `withRemotes(collection).list()` defaults to `mode: 'query'`, so its remote reads per request instead of being baked at build, as it does for a `live` source.
 
 ## Live (push / SSE)
 
-Add `live()`, a change **signal**: yield whenever your feed changes, and the collection reads the source again. Pair it with `live.list` / `live.get`, which emit fresh mapped snapshots on each change:
+Add `live()`, a change *signal*: yield whenever your feed changes, and the collection reads the source again. Pair it with `live.list` / `live.get`, which emit fresh mapped snapshots on each change:
 
 ```ts
 let posts = [];
@@ -294,32 +298,32 @@ const press = content({
 export const headlines = withRemotes(press).live.list({ map: (e) => ({ id: e.id, title: e.data.title }) });
 ```
 
-Yielding any value makes the collection read the whole source again. If you yield a **`string[]` of changed ids** instead, it reloads incrementally by calling `get(id)` for each, which is the better choice for a large collection where listing everything again would be wasteful.
+Yielding any value makes the collection read the whole source again. If you yield a *`string[]` of changed ids* instead, it reloads incrementally by calling `get(id)` for each, which is the better choice for a large collection where listing everything again would be wasteful.
 
 ### Watch it push
 
-In the demo below, a `query.live` yields a rendered [held region](/docs/regions/held-regions) every second. The server renders each tick and pushes the HTML down the channel, and the client **morphs** it in place, with no client data code and no fetch per tick.
+In the demo below, a `query.live` yields a rendered [held region](/docs/regions/held-regions) every second. The server renders each tick and pushes the HTML down the channel, and the client *morphs* it in place, with no client data code and no fetch per tick.
 
 <script>
   import LivePartialDemo from '$lib/demos/LivePartialDemo.svelte' with { wake: 'load' };
 </script>
 
 <div class="doc-demo">
-  <LivePartialDemo />
+  <LivePartialDemo/>
 </div>
 
 > Live sources need a long-lived server. On short-lived serverless functions an in-memory stream exists only within one isolate, so if you deploy there, say so in your own docs, degrade gracefully, and don't promise continuity.
 
 ## Do / don't
 
-- **Do** define the collection once in a `.server.ts` module, reach it from server code (`get`), and create the wire crossings (`list` or a body-baking getter) in a `.remote.ts`.
-- **Do** answer 404 in `load` with `error()`, not in the component's top-level `await`.
-- **Do** start with `markdown: {}` at the defaults; the built-in code colors and heading collector cover most sites.
-- **Do** build your table of contents from `entry.meta.headings` instead of parsing the body again.
-- **Do** map wire entries to a held region of your own `with { region }` component when the client must render them, because `<Region>` is the one renderable that crosses the wire.
-- **Don't** register a separate mdsvex plugin; all configuration lives under `content({ markdown })`.
-- **Don't** expect a compiled body from a CMS row. Those sources deliver **data**, which you render through a held region.
-- **Don't** promise live continuity on serverless, where an in-memory stream exists only within one isolate.
+- *Do* define the collection once in a `.server.ts` module, reach it from server code (`get`), and create the wire crossings (`list` or a body-baking getter) in a `.remote.ts`.
+- *Do* answer 404 in `load` with `error()`, not in the component's top-level `await`.
+- *Do* start with `markdown: {}` at the defaults; the built-in code colors and heading collector cover most sites.
+- *Do* build your table of contents from `entry.meta.headings` instead of parsing the body again.
+- *Do* map wire entries to a held region of your own `with { region }` component when the client must render them, because `<Region>` is the one renderable that crosses the wire.
+- *Don't* register a separate mdsvex plugin; all configuration lives under `content({ markdown })`.
+- *Don't* expect a compiled body from a CMS row. Those sources deliver *data*, which you render through a held region.
+- *Don't* promise live continuity on serverless, where an in-memory stream exists only within one isolate.
 
 ---
 
