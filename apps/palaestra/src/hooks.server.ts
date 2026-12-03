@@ -3,6 +3,7 @@ import { redirect, type Handle } from '@sveltejs/kit';
 import { handle as ogygiaHandle, document } from 'ogygia/server';
 import { region } from 'ogygia';
 import DocTest from '$lib/doctest/DocTest.svelte';
+import { counts_of, looked_up_slug } from '$lib/page-facts-count/counts.ts';
 
 // A trivial second handle to prove `ogygia.handle()` composes with `sequence()`.
 const passthrough: Handle = async ({ event, resolve }) => resolve(event);
@@ -71,7 +72,15 @@ const proxy_front: Handle = async ({ event, resolve }) => {
 	return resolve(event);
 };
 
+/** The page-facts count lab (e2e/page-facts-count.spec.ts): each lookup of its page, counted. */
+const count_page_facts: Handle = async ({ event, resolve }) => {
+	const slug = looked_up_slug(event);
+	if (slug !== null) counts_of(slug).lookups++;
+	return resolve(event);
+};
+
 export const handle = sequence(
+	count_page_facts,
 	proxy_front,
 	doc_test,
 	auth_wall,

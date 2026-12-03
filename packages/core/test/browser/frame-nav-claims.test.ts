@@ -12,10 +12,11 @@ import { frameAddress } from '../../src/frame.ts';
 import { build_parcel } from '../../src/server/stream-regions.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { hear, hear_none } from '../_hooks.ts';
+import { stream } from '../../src/policies.ts';
 import type { HoleBatchMissedEvent } from '../../src/contract/runtime-hooks.ts';
 
 const ep = (sig: string) => `/__ogygia__?id=bbbbbbbbbbbb&props=${sig}&exp=9999999999&sig=${sig}`;
-const STALL_MS = 10_000;
+const STALL_MS = stream.deadline;
 const enc = (s: string) => new TextEncoder().encode(s);
 
 type Seen = { cancelled: boolean; aborted: boolean; bodies: string[] };

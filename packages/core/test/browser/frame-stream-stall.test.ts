@@ -8,7 +8,8 @@ import { observe } from '@ogygia/machine';
 import { streamFrames } from '../../src/runtime/frame-nav.ts';
 import { _reset, ensure } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
-import { build_parcel } from '../../src/server/stream-regions.ts';
+import { build_parcel, done_parcel } from '../../src/server/stream-regions.ts';
+import * as policies from '../../src/policies.ts';
 import { hear, hear_none } from '../_hooks.ts';
 
 const ep = (sig: string) => `/__ogygia__?id=bbbbbbbbbbbb&props=${sig}&exp=9999999999&sig=${sig}`;
@@ -67,7 +68,7 @@ describe('a stalled batch stream', () => {
 			expect(outcome).toBe('waiting');
 			expect(own).not.toHaveBeenCalled();
 			// quiet for long: the stream is given up, and the hole it never carried fetches on its own
-			await vi.advanceTimersByTimeAsync(10_000);
+			await vi.advanceTimersByTimeAsync(policies.stream.deadline);
 		} finally {
 			off();
 		}
@@ -107,7 +108,7 @@ describe('a stalled batch stream', () => {
 			// a few quiet seconds are a server still rendering
 			await vi.advanceTimersByTimeAsync(5_000);
 			expect(aborted).toBe(false);
-			await vi.advanceTimersByTimeAsync(10_000);
+			await vi.advanceTimersByTimeAsync(policies.stream.deadline);
 			// (the holes it never carried fetch on their own)
 			expect(await Promise.all(outcomes)).toEqual(['answered', 'answered']);
 			expect(await ended, 'a batch given up while sending ends, never a rejection').toBe('ended');
@@ -117,6 +118,50 @@ describe('a stalled batch stream', () => {
 		expect(steps).toContain('sending -> stalled');
 		expect(aborted, 'the request is aborted').toBe(true);
 		expect(own).toHaveBeenCalledTimes(2);
+	});
+
+	it('quiet while the server looks its page up and then renders, within both deadlines: read to its end, no hole asks alone', async () => {
+		vi.useFakeTimers({ toFake: FAKED });
+		const slowest = policies.page_facts.deadline + policies.render.deadline - 1;
+		let cancelled = false;
+		vi.spyOn(window, 'fetch').mockImplementation(
+			async () =>
+				new Response(
+					new ReadableStream<Uint8Array>({
+						cancel() {
+							cancelled = true;
+						},
+						start(controller) {
+							setTimeout(() => {
+								if (cancelled) return;
+								controller.enqueue(
+									new TextEncoder().encode(
+										build_parcel('q1', '<p>q1</p>') +
+											build_parcel('q2', '<p>q2</p>') +
+											done_parcel()
+									)
+								);
+								controller.close();
+							}, slowest);
+						}
+					}),
+					{ status: 200, headers: { 'content-type': 'text/html' } }
+				)
+		);
+		const missed: unknown[] = [];
+		hear({ holeBatchMissed: (e) => void missed.push(e) });
+		const own = vi.fn(async () => 'own');
+		try {
+			const ended = streamFrames([ep('q1'), ep('q2')]);
+			const answers = Promise.all([ep('q1'), ep('q2')].map((e) => ensure(frameAddress(e), own)));
+			await vi.advanceTimersByTimeAsync(slowest + 1);
+			await ended;
+			expect(await answers).toEqual(['<p>q1</p>', '<p>q2</p>']);
+		} finally {
+			hear_none();
+		}
+		expect(own).not.toHaveBeenCalled();
+		expect(missed).toEqual([]);
 	});
 
 	it('a batch given up while sending is reported missed with no answer status (0)', async () => {
@@ -135,7 +180,7 @@ describe('a stalled batch stream', () => {
 			const ended = streamFrames([ep('s1'), ep('s2')]);
 			for (const e of [ep('s1'), ep('s2')])
 				void ensure(frameAddress(e), async () => 'own').catch(() => {}); // ok: only the report is checked
-			await vi.advanceTimersByTimeAsync(15_000);
+			await vi.advanceTimersByTimeAsync(policies.stream.deadline + 1);
 			await ended;
 		} finally {
 			hear_none();
