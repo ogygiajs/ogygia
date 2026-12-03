@@ -15,8 +15,6 @@ const SAFE_FIELDS: ReadonlySet<string> = new Set([
 	'form',
 	'state'
 ]);
-/** The page fields a server render for a page gets only from looking its page up
- *  (core server/render-page.ts): no seed ships for them, but a server tree reading one needs it. */
 const LOOKED_UP_FIELDS: ReadonlySet<string> = new Set(['params', 'route']);
 const SKIP_KEYS: ReadonlySet<string> = new Set([
 	'start',
@@ -1028,8 +1026,6 @@ async function summarize_call(
 	};
 }
 
-/** What a helper the page is handed to reads of it: its `page.data` keys, and whether it reads
- *  `page.params` or `page.route`. */
 type HelperReads = { keys: PageKeys; route: boolean };
 
 function is_reexport(s: ExportSummary): s is { follow: string[]; imported: string } {
