@@ -1,0 +1,255 @@
+/**
+ * ogygia's own pass over a markdown document, as one mdsvex 1.x parse plugin: heading ids (an
+ * explicit `{#id}`, else a scoped slug), the `metadata.headings` outline, hover permalinks, the
+ * `metadata.links` audit list, a stable id per code fence, and the element overrides.
+ *
+ * What it collects stays in the plugin (never `ctx.add`), so a document with no plugin of the app's
+ * own compiles with no `plugin_data`, and a static page stays one static region.
+ */
+import type { NodeView, ParsePlugin } from 'mdsvex/compile';
+import { random } from '@ogygia/machine';
+import { fnv1a32 } from '@ogygia/core/plugin/utils';
+import type { Heading, LinkRef } from '../index.ts';
+import { OgygiaError } from '../messages/build.ts';
+import { slugify } from './slug.ts';
+
+const EXPLICIT_ID = /^\{#([A-Za-z0-9_:-]+)\}$/;
+const WS_G = /\s+/g;
+const MARKUP_G = /[&<]/g;
+const TEXT_G = /[&<{}"]/g;
+const ENTITY: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'{': '&#123;',
+	'}': '&#125;',
+	'"': '&quot;'
+};
+
+/** A code block's id hash (core's `fnv1a32`, base36). The code chrome's client fallback matches it. */
+export function hash_code(text: string): string {
+	return fnv1a32(text).toString(36);
+}
+
+/** The component the element overrides render through. */
+export const SLOT_TAG = 'Og__Slot';
+
+/** The curated default set: links, images, code. Widen via `markdown: { overrides: { tags } }`. */
+export const DEFAULT_OVERRIDE_TAGS = ['a', 'img', 'code'] as const;
+
+type Slotted = { type: string; depth?: number; ordered?: boolean };
+
+const SLOTTED: ReadonlyMap<string, Slotted> = new Map([
+	['a', { type: 'link' }],
+	['img', { type: 'image' }],
+	['code', { type: 'code_span' }],
+	['p', { type: 'paragraph' }],
+	['em', { type: 'emphasis' }],
+	['strong', { type: 'strong_emphasis' }],
+	['del', { type: 'strikethrough' }],
+	['sup', { type: 'superscript' }],
+	['sub', { type: 'subscript' }],
+	['blockquote', { type: 'block_quote' }],
+	['ul', { type: 'list', ordered: false }],
+	['ol', { type: 'list', ordered: true }],
+	['li', { type: 'list_item' }],
+	['table', { type: 'table' }],
+	['h1', { type: 'heading', depth: 1 }],
+	['h2', { type: 'heading', depth: 2 }],
+	['h3', { type: 'heading', depth: 3 }],
+	['h4', { type: 'heading', depth: 4 }],
+	['h5', { type: 'heading', depth: 5 }],
+	['h6', { type: 'heading', depth: 6 }]
+]);
+
+export type DocumentOptions = {
+	/** Read an explicit `## Title {#id}`. */
+	heading_ids: boolean;
+	/** Give every heading an id and collect `min`–`max` into the outline; null for neither. */
+	headings: { min: number; max: number } | null;
+	/** A hover permalink on every h2–h6 with an id. */
+	anchors: boolean;
+	/** A stable id per code fence. */
+	code_ids: boolean;
+	/** The element names rendered through the slot. */
+	overrides: readonly string[];
+};
+
+/** What one document's pass collected. */
+export type DocumentFacts = {
+	headings: Heading[];
+	links: LinkRef[];
+	/** A fence's code id, by its code, in document order. */
+	code_id: (code: string) => string | null;
+	/** mdsvex's output with each permalink's label in place, as static text. */
+	finish: (code: string) => string;
+};
+
+type View = NodeView;
+
+/** The tag names a node renders as, for the override table. */
+function tag_of(node: View, depth: number | undefined): string | null {
+	for (const [tag, s] of SLOTTED) {
+		if (s.type !== node.type) continue;
+		if (s.depth !== undefined && s.depth !== depth) continue;
+		if (s.ordered !== undefined && s.ordered !== Boolean(node.attrs.ordered)) continue;
+		return tag;
+	}
+	return null;
+}
+
+function escaped(text: string, chars: RegExp): string {
+	return text.replace(chars, (c) => ENTITY[c]!);
+}
+
+function slot(node: View, tag: string, alt: string | null): void {
+	const attributes: Record<string, string> = { tag };
+	for (const [k, v] of Object.entries(node.attrs)) {
+		if (typeof v === 'string' && k !== 'tag' && k !== 'attributes')
+			attributes[k] = escaped(v, MARKUP_G);
+	}
+	const code = node.type === 'code_span' ? node.text_content : null;
+	if (alt !== null) {
+		attributes.alt = escaped(alt, TEXT_G);
+		while (node.first_child) node.first_child.remove();
+	}
+	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
+	node.type = 'html';
+	node.attrs.tag = SLOT_TAG;
+	node.attrs.attributes = attributes;
+	if (code !== null) node.append('text', code);
+}
+
+/** The plugin for one document, and what it collects. `source` is the text mdsvex parses. */
+export function document_plugin(
+	source: string,
+	o: DocumentOptions
+): { plugin: ParsePlugin; facts: DocumentFacts } {
+	for (const tag of o.overrides) {
+		if (!SLOTTED.has(tag)) {
+			throw new OgygiaError('content_overrides_tag_unknown', {
+				tag,
+				known: [...SLOTTED.keys()].join(', ')
+			});
+		}
+	}
+	const slotted = new Set(o.overrides);
+	const headings: Heading[] = [];
+	const links: LinkRef[] = [];
+	const labels: string[] = [];
+	const label = `og-permalink-${random.uuid()}-`;
+	const code_ids = new Map<string, string[]>();
+	const stack: Array<{ depth: number; id: string }> = [];
+	const seen_code = new Set<string>();
+	let section: string | null = null;
+
+	const overridden = (node: View, alt: string | null = null): void => {
+		if (!slotted.size || node.pending) return;
+		const tag = tag_of(node, node.depth);
+		if (tag !== null && slotted.has(tag)) slot(node, tag, alt);
+	};
+
+	const plugin: ParsePlugin = {
+		name: 'ogygia',
+		heading: {
+			parse(node, ctx) {
+				return () => {
+					const depth = node.depth!;
+					let explicit: string | null = null;
+					const last = node.last_child;
+					const span = last?.type === 'mustache' ? last.position : undefined;
+					if (o.heading_ids && last && span?.end) {
+						const m = EXPLICIT_ID.exec(source.slice(span.start.offset, span.end.offset));
+						if (m) {
+							explicit = m[1]!;
+							last.remove();
+						}
+					}
+					const text = ctx.text(node).trim();
+					while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
+					let id: string | null = null;
+					if (explicit !== null) id = ctx.id(explicit, { fixed: true });
+					else if (o.headings) {
+						const own = slugify(text) || 'section';
+						const parent = stack.length ? stack[stack.length - 1]!.id : null;
+						id = ctx.id(parent ? `${parent}-${own}` : own);
+					}
+					if (id === null) return;
+					node.attrs.id = id;
+					section = id;
+					stack.push({ depth, id });
+					if (o.headings && depth >= o.headings.min && depth <= o.headings.max) {
+						headings.push({ depth: depth as Heading['depth'], id, text });
+					}
+					if (o.anchors && depth >= 2) {
+						node.attrs.class = node.attrs.class ? `${node.attrs.class} og-heading` : 'og-heading';
+						labels.push(text ? `Permalink to “${text}”` : 'Permalink to this section');
+						node.append('html', {
+							tag: 'a',
+							attributes: {
+								class: 'og-heading-anchor',
+								href: `#${id}`,
+								'aria-label': `${label}${labels.length - 1}`
+							}
+						});
+					}
+					overridden(node);
+				};
+			}
+		},
+		link: {
+			parse(node, ctx) {
+				return () => {
+					if (node.pending) return;
+					const href = node.attrs.href;
+					if (typeof href === 'string') {
+						const line = node.position?.start.line;
+						links.push({
+							href,
+							text: ctx.text(node).trim(),
+							...(line !== undefined ? { line } : {})
+						});
+					}
+					overridden(node);
+				};
+			}
+		},
+		image: { parse: (node, ctx) => () => overridden(node, ctx.text(node)) },
+		code_fence: {
+			parse(node) {
+				return () => {
+					if (!o.code_ids) return;
+					const code = node.text_content;
+					const h = hash_code(code.replace(WS_G, ' ').trim());
+					const base = section ? `${section}-code-${h}` : `code-${h}`;
+					let id = base;
+					for (let n = 2; seen_code.has(id); n++) id = `${base}-${n}`;
+					seen_code.add(id);
+					const queue = code_ids.get(code);
+					if (queue) queue.push(id);
+					else code_ids.set(code, [id]);
+				};
+			}
+		}
+	};
+	for (const tag of slotted) {
+		const type = SLOTTED.get(tag)!.type;
+		if (type === 'link' || type === 'image' || type === 'heading') continue;
+		(plugin as Record<string, unknown>)[type] = { parse: (node: View) => () => overridden(node) };
+	}
+
+	return {
+		plugin,
+		facts: {
+			headings,
+			links,
+			code_id: (code) => code_ids.get(code)?.shift() ?? null,
+			finish: (code) =>
+				labels.length === 0
+					? code
+					: code.replace(
+							new RegExp(` aria-label="${label}(\\d+)"`, 'g'),
+							(_, i: string) => ` aria-label="${escaped(labels[Number(i)]!, TEXT_G)}"`
+						)
+		}
+	};
+}

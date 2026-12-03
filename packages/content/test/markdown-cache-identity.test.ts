@@ -1,7 +1,8 @@
-// The on-disk markdown cache keys a page on everything its output depends on: which remark and
-// rehype plugins run and with what options, which meta parsers read its fences, and the
+// The on-disk markdown cache keys a page on everything its output depends on: which parse
+// plugins run and with what options, which meta parsers read its fences, and the
 // app's installed packages (#2279). A changed plugin never serves the output of the old one.
 import { afterAll, describe, expect, it } from 'vitest';
+import type { ParsePlugin } from 'mdsvex/compile';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,26 +19,26 @@ afterAll(() => {
 	fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-type Text = { type: string; value?: string; children?: Text[] };
-const stamp = (opts: { mark: string }) => () => (tree: Text) => {
-	const walk = (n: Text) => {
-		if (n.type === 'text' && n.value) n.value = [n.value, opts.mark].join(' ');
-		n.children?.forEach(walk);
-	};
-	walk(tree);
+const stamp = (opts: { mark: string }): ParsePlugin => ({
+	name: `stamp ${opts.mark}`,
+	paragraph: {
+		parse(node) {
+			return () => {
+				node.append('text', ` ${opts.mark}`);
+			};
+		}
+	}
+});
+const shout: ParsePlugin = {
+	name: 'shout',
+	paragraph: {
+		parse(node) {
+			return () => {
+				node.append('text', ' SHOUTED');
+			};
+		}
+	}
 };
-function shout() {
-	return (tree: Text) => {
-		const walk = (n: Text) => {
-			if (n.type === 'text' && n.value) n.value = n.value.toUpperCase();
-			n.children?.forEach(walk);
-		};
-		walk(tree);
-	};
-}
-function stamp_with(this: unknown, opts: { mark: string }) {
-	return stamp(opts)();
-}
 
 const content = `${dedent`
 	# Intro
@@ -150,17 +151,17 @@ describe('the markdown cache follows the fence pipeline', () => {
 });
 
 describe('the markdown cache follows the plugins', () => {
-	it("a remark plugin's changed options render the page again", async () => {
-		const one = await compile({ remark: [[stamp_with, { mark: 'one' }]] });
+	it("a parse plugin's changed options render the page again", async () => {
+		const one = await compile({ parse_plugins: [stamp({ mark: 'one' })] });
 		expect(one).toContain('plain words one');
-		const two = await compile({ remark: [[stamp_with, { mark: 'two' }]] });
+		const two = await compile({ parse_plugins: [stamp({ mark: 'two' })] });
 		expect(two).toContain('plain words two');
 	});
 
-	it('a swapped remark plugin renders the page again', async () => {
-		await compile({ remark: [stamp({ mark: 'kept' })] }, '/app/src/content/b.md');
-		const swapped = await compile({ remark: [shout] }, '/app/src/content/b.md');
-		expect(swapped).toContain('PLAIN WORDS');
+	it('a swapped parse plugin renders the page again', async () => {
+		await compile({ parse_plugins: [stamp({ mark: 'kept' })] }, '/app/src/content/b.md');
+		const swapped = await compile({ parse_plugins: [shout] }, '/app/src/content/b.md');
+		expect(swapped).toContain('plain words SHOUTED');
 	});
 
 	it('a meta parser with other code re-keys every fence', async () => {

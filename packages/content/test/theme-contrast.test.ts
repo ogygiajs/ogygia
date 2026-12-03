@@ -7,9 +7,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { highlight } from '../src/markdown/highlight.ts';
-import { warm_highlighter } from './_highlight-warm.ts';
-
-warm_highlighter();
 
 const SITE = fileURLToPath(new URL('../src/site/', import.meta.url));
 const THEMES: [string, string][] = [

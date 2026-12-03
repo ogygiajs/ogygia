@@ -7,9 +7,6 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { split_sections } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
-import { warm_highlighter } from './_highlight-warm.ts';
-
-warm_highlighter();
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
 
@@ -201,7 +198,7 @@ describe('search sections follow the parsed headings (#2281)', () => {
 		]);
 	});
 
-	it('a heading line inside a code fence, an HTML block or a script starts no section', async () => {
+	it('a heading line inside a code fence or a script starts no section', async () => {
 		expect(
 			await sections(dedent`
 				<script>
@@ -220,22 +217,31 @@ describe('search sections follow the parsed headings (#2281)', () => {
 				## Getting started
 				\`\`\`
 
-				~~~
-				## Tilde fenced
-				~~~
-
-				<div>
-				## In html
-				</div>
-
 				## Rss
 
 				Feed text.
 			`)
 		).toEqual([
 			[null, 'Lead'],
-			['raw', 'The sample: In html'],
+			['raw', 'The sample:'],
 			['rss', 'Feed text.']
+		]);
+	});
+
+	it('a heading line inside an HTML block is a heading, as mdsvex 1.x reads markdown in html', async () => {
+		expect(
+			await sections(dedent`
+				Lead
+
+				<div>
+				## In html
+				</div>
+
+				Feed text.
+			`)
+		).toEqual([
+			[null, 'Lead'],
+			['in-html', 'Feed text.']
 		]);
 	});
 

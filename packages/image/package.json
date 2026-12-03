@@ -97,6 +97,7 @@
 		"@types/node": "catalog:",
 		"@typescript/native": "catalog:tsgo",
 		"fast-check": "catalog:",
+		"mdsvex": "catalog:",
 		"ogygia": "workspace:*",
 		"satori": "catalog:",
 		"satori-html": "catalog:",

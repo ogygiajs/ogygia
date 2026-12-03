@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { run_module_macros, type MacroPipelineCtx } from '../src/macros/pipeline.ts';
 import type { Profiler } from '../src/driver.ts';
 import { dedent } from '@ogygia/core/contract';
+import { markdown_format } from './_markdown-format.ts';
 
 const NO_PROFILE = { P: false } as unknown as Profiler;
 const APP = '/app/src/lib/x.ts';
@@ -104,7 +105,12 @@ describe('a plugin macro without its plugin', () => {
 		`;
 		for (const file of ['/app/src/content/post.svx', '/app/src/routes/+page.md'])
 			await expect(
-				run_module_macros(page, file, { ...ctx(), markdownExts: ['.svx', '.md'] }, NO_PROFILE)
+				run_module_macros(
+					page,
+					file,
+					{ ...ctx(), markdown: [markdown_format('.svx', '.md')] },
+					NO_PROFILE
+				)
 			).rejects.toMatchObject({ code: 'macro_needs_plugin' });
 	});
 
@@ -120,7 +126,7 @@ describe('a plugin macro without its plugin', () => {
 						<Img of={import.meta.og.image('./x.jpg')} />
 					`,
 					'/app/src/routes/+page.svx',
-					{ ...ctx(), markdownExts: ['.svx'] },
+					{ ...ctx(), markdown: [markdown_format('.svx')] },
 					NO_PROFILE
 				),
 				title
@@ -143,7 +149,7 @@ describe('a plugin macro without its plugin', () => {
 			await run_module_macros(
 				svx,
 				'/app/src/content/+doc.svx',
-				{ ...ctx(), markdownExts: ['.svx', '.md'] },
+				{ ...ctx(), markdown: [markdown_format('.svx', '.md')] },
 				NO_PROFILE
 			)
 		).toEqual({ code: svx, touched: false, maps: [] });
@@ -196,7 +202,7 @@ describe('a plugin macro without its plugin', () => {
 			run_module_macros(
 				page,
 				'/app/src/routes/+page.svx',
-				{ ...ctx(), markdownExts: ['.svx'] },
+				{ ...ctx(), markdown: [markdown_format('.svx')] },
 				NO_PROFILE
 			)
 		).rejects.toMatchObject({ code: 'macro_needs_plugin' });
@@ -214,7 +220,7 @@ describe('a plugin macro without its plugin', () => {
 			await run_module_macros(
 				page,
 				'/app/src/routes/+page.svx',
-				{ ...ctx(), markdownExts: ['.svx'] },
+				{ ...ctx(), markdown: [markdown_format('.svx')] },
 				NO_PROFILE
 			)
 		).toEqual({ code: page, touched: false, maps: [] });
@@ -253,7 +259,10 @@ describe('a plugin macro without its plugin', () => {
 			run_module_macros(
 				page,
 				'/app/src/routes/+page.svx',
-				{ ...ctx([{ name: 'bake', handler: (code) => code }]), markdownExts: ['.svx'] },
+				{
+					...ctx([{ name: 'bake', handler: (code) => code }]),
+					markdown: [markdown_format('.svx')]
+				},
 				NO_PROFILE
 			)
 		).rejects.toMatchObject({
@@ -276,7 +285,10 @@ describe('a plugin macro without its plugin', () => {
 			run_module_macros(
 				page,
 				'/app/src/routes/+page.svx',
-				{ ...ctx([{ name: 'bake', handler: (code) => code }]), markdownExts: ['.svx'] },
+				{
+					...ctx([{ name: 'bake', handler: (code) => code }]),
+					markdown: [markdown_format('.svx')]
+				},
 				NO_PROFILE
 			)
 		).rejects.toMatchObject({
@@ -316,7 +328,7 @@ describe('a plugin macro without its plugin', () => {
 						}
 					}
 				]),
-				markdownExts: ['.svx']
+				markdown: [markdown_format('.svx')]
 			},
 			NO_PROFILE
 		);

@@ -15,12 +15,12 @@ import type {
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
-import type { StagedPlugin } from './index.ts';
+import type { ParsePlugin } from 'mdsvex/compile';
 
 export type { MarkdownFinish };
 
-/** A markdown extension another plugin offers (compiler's contract, with content's rehype entry). */
-export type MarkdownExtension = Offered<StagedPlugin>;
+/** A markdown extension another plugin offers (compiler's contract, with mdsvex parse plugins). */
+export type MarkdownExtension = Offered<ParsePlugin>;
 
 /** The Vite plugin `api` key an extension is offered under. */
 export const EXTENSION_API: typeof MARKDOWN_EXTENSION_API = 'ogygiaMarkdown';
@@ -31,7 +31,7 @@ function is_extension(value: unknown): value is MarkdownExtension {
 	return (
 		typeof v.name === 'string' &&
 		typeof v.cache_key === 'function' &&
-		(v.rehype === undefined || Array.isArray(v.rehype)) &&
+		(v.parse === undefined || Array.isArray(v.parse)) &&
 		(v.finish === undefined || typeof v.finish === 'function')
 	);
 }

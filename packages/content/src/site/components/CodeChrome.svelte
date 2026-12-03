@@ -80,7 +80,7 @@
 			return found;
 		}
 
-		// FNV-1a → base36 (mirrors the build-time `remark-code-ids` hash, so a fallback id matches).
+		// FNV-1a → base36 (mirrors the build-time `hash_code` of markdown/document.ts, so a fallback id matches).
 		function hash_code(text: string): string {
 			// oxlint-disable-next-line ogygia/one-hash -- a client island's own copy of core's fnv1a32 (no server module in its bundle)
 			let h = 2166136261;
@@ -91,7 +91,7 @@
 			return (h >>> 0).toString(36);
 		}
 
-		// Build-time `remark-code-ids` already gave every block a stable `slug-code-<hash>` id in the SSR
+		// The build's markdown pass already gave every block a stable `slug-code-<hash>` id in the SSR
 		// HTML — this only fires for blocks a live region inserts after load, matching the same scheme.
 		function assign_id(pre: Element): string {
 			if (pre.id) return pre.id;
@@ -206,7 +206,7 @@
 			attributeFilter: ['hidden', 'open']
 		});
 
-		// Heading permalinks (the rehype-added `.og-heading-anchor`) are plain `<a href="#id">` with no
+		// Heading permalinks (the build-added `.og-heading-anchor`) are plain `<a href="#id">` with no
 		// island of their own — delegate here so following one also focuses its heading, same as a code
 		// block. The hash nav handles the scroll; we just add the ring.
 		const on_click = (e: Event) => {

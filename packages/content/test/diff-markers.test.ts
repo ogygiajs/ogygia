@@ -1,16 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render_snippet } from '../src/markdown/snippet.ts';
-import { diff_markers } from '../src/markdown/diff.ts';
+import { diff_markers } from '../src/markdown/markers.ts';
 import { infostring } from '../src/markdown/code.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { warm_highlighter } from './_highlight-warm.ts';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// The `+++` / `---` fence dialect (svelte.dev's "change this code" prose form):
-// markers come out before the code is highlighted, lines class as og-diff-add/remove.
-// ─────────────────────────────────────────────────────────────────────────────
-
-warm_highlighter({}, 'js');
 
 const OPTS = { code: { meta: [infostring(), diff_markers()] } };
 const highlight = async (code: string, lang: string) =>

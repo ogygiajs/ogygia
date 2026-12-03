@@ -5,14 +5,13 @@ import { OgygiaError } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { escapeText as esc_html } from '@ogygia/core/plugin/utils';
 import { markup_text } from '@ogygia/core/internal/instruments';
-import { fromMarkdown } from 'mdast-util-from-markdown';
-import { slugify } from '../markdown/remark-headings.ts';
+import { compile, type ParsePlugin } from 'mdsvex/compile';
+import { slugify } from '../markdown/slug.ts';
 
 declare const __OGYGIA_RULES__: boolean | undefined;
 const RULES: boolean =
 	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
 
-const NO_INDENTED_CODE = { disable: { null: ['codeIndented'] } };
 const FRONTMATTER_BLOCK_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
 const CODE_FENCE_G = /(`{3,}|~{3,})[\s\S]*?\1/g;
 const INLINE_CODE_G = /`([^`]*)`/g;
@@ -95,40 +94,35 @@ export function strip_prose(src: string): string {
 		.trim();
 }
 
-type MdNode = {
-	type: string;
-	depth?: number;
-	value?: string;
-	children?: MdNode[];
-	position?: { start: { line: number }; end: { line: number } };
-};
-
 type ParsedHeading = { depth: number; key: string; id: string | null; start: number; end: number };
-
-function text_of(node: MdNode): string {
-	if (typeof node.value === 'string') return node.value;
-	return (node.children ?? []).map(text_of).join('');
-}
 
 function parsed_headings(source: string): ParsedHeading[] {
 	const body = source.replace(FRONTMATTER_BLOCK_RE, (fm) => fm.replace(NOT_LINE_END_G, ''));
 	const found: ParsedHeading[] = [];
-	const walk = (node: MdNode): void => {
-		if (node.type === 'heading' && node.position) {
-			const text = text_of(node).trim();
-			const explicit = EXPLICIT_ID_RE.exec(text);
-			found.push({
-				depth: node.depth ?? 0,
-				key: slugify(explicit ? text.slice(0, explicit.index) : text),
-				id: explicit ? explicit[1] : null,
-				start: node.position.start.line - 1,
-				end: node.position.end.line - 1
-			});
-			return;
+	const collect: ParsePlugin = {
+		name: 'search sections',
+		heading: {
+			parse(node, ctx) {
+				return () => {
+					const at = node.position;
+					if (!at?.end) return;
+					const last = node.last_child;
+					const tail = last?.type === 'mustache' ? last.position : undefined;
+					const explicit = tail?.end
+						? EXPLICIT_ID_RE.exec(body.slice(tail.start.offset, tail.end.offset))
+						: null;
+					found.push({
+						depth: node.depth ?? 0,
+						key: slugify(ctx.text(node).trim()),
+						id: explicit ? explicit[1]! : null,
+						start: at.start.line - 1,
+						end: at.end.line - 1
+					});
+				};
+			}
 		}
-		node.children?.forEach(walk);
 	};
-	walk(fromMarkdown(body, { extensions: [NO_INDENTED_CODE] }) as MdNode);
+	compile(body, { highlight: false, parse_plugins: [collect] });
 	return found;
 }
 

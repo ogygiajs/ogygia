@@ -6,7 +6,7 @@
  *
  * The two packages do not import each other. The image plugin offers a markdown extension on its
  * Vite plugin object (`api.ogygiaMarkdown`); `content()` holds it for as long as the config lists the
- * plugin, and its markdown preprocessor runs `rehype` inside mdsvex and `finish` on mdsvex's output.
+ * plugin, and its markdown preprocessor runs `parse` inside mdsvex and `finish` on mdsvex's output.
  * With no image plugin listed (or `markdown: false`) nothing is offered, and markdown images stay
  * plain `<img>`.
  *
@@ -28,42 +28,58 @@ import type {
 } from '@ogygia/compiler/vite';
 import type { ImagePluginOptions } from './options.ts';
 
-/** The rehype step: local `<img>` elements → `<Og__Img>`. */
-export type ImageRehype = () => (
-	tree: HastNode,
-	file: { path?: string; filename?: string }
-) => void;
+/** A node of an mdsvex 1.x parse, as far as the image step reads one. */
+export interface ImageNode {
+	type: string;
+	attrs: Record<string, unknown>;
+	readonly pending: boolean;
+	readonly first_child: ImageNode | null;
+	remove(): void;
+}
+
+/** The mdsvex 1.x parse plugin: a local (or listed remote) markdown image → `<Og__Img>`. */
+export interface ImageParse {
+	name: string;
+	image: {
+		parse(
+			node: ImageNode,
+			ctx: { text(node: ImageNode): string; readonly filename: string | undefined }
+		): () => void;
+	};
+}
 
 /** The markdown extension content reads (compiler's `MarkdownExtension`, the one contract both
  *  packages compile against). */
-export interface ImageMarkdownExtension extends MarkdownExtension<{
-	enforce: 'pre';
-	plugin: ImageRehype;
-}> {
-	/** One rehype entry, before content's own element overrides. */
-	rehype: readonly [{ enforce: 'pre'; plugin: ImageRehype }];
-	/** After mdsvex: frontmatter image paths → descriptors. Returns the module-script lines to add,
-	 *  whether the body now renders `<Og__Img>` (so it is a component, not static HTML), and every
-	 *  image file the document names (a kept compile whose file is gone is compiled again). */
+export interface ImageMarkdownExtension extends MarkdownExtension<ImageParse> {
+	/** One parse plugin, before content's own element overrides. */
+	parse: readonly [ImageParse];
+	/** After mdsvex: each image the parse marked → its import, frontmatter image paths →
+	 *  descriptors. Returns the module-script lines to add, whether the body now renders `<Og__Img>`
+	 *  (so it is a component, not static HTML), and every image file the document names (a kept
+	 *  compile whose file is gone is compiled again). */
 	finish: (code: string, filename: string) => MarkdownFinish & { files: string[] };
 }
 
 /** The Vite plugin `api` key content reads a markdown extension from. */
 export const EXTENSION_API: typeof MARKDOWN_EXTENSION_API = 'ogygiaMarkdown';
 
-type HastNode = {
-	type?: string;
-	tagName?: string;
-	value?: string;
-	properties?: Record<string, unknown>;
-	children?: HastNode[];
-};
-
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|avif|gif|svg|tiff?)$/i;
 const NOT_LOCAL_RE = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i;
-const IMPORTS_RE = /<!--og-image:([A-Za-z0-9_-]*)-->/;
+const MARK = 'og_image_spec';
+const MARKED_G = / og_image_spec="([A-Za-z0-9_-]+)"/g;
 const METADATA_RE = /export const metadata = (\{.*?\});(?=\s*(?:\n|<\/script>|$))/s;
 const COMPONENT = 'Og__Img';
+const STATIC_TEXT_G = /[&<{}]/g;
+const STATIC_TEXT: Readonly<Record<string, string>> = {
+	'&': '&amp;',
+	'<': '&lt;',
+	'{': '&#123;',
+	'}': '&#125;'
+};
+
+function static_text(text: string): string {
+	return text.replace(STATIC_TEXT_G, (c) => STATIC_TEXT[c]!);
+}
 
 function is_local_image(src: string): boolean {
 	return IMAGE_EXT_RE.test(src.split(/[?#]/)[0]!) && !NOT_LOCAL_RE.test(src);
@@ -71,15 +87,6 @@ function is_local_image(src: string): boolean {
 
 function is_frontmatter_image(value: string): boolean {
 	return (value.startsWith('./') || value.startsWith('../')) && IMAGE_EXT_RE.test(value);
-}
-
-function attr(value: string): string {
-	return value
-		.replace(/&/g, '&amp;')
-		.replace(/"/g, '&quot;')
-		.replace(/\{/g, '&#123;')
-		.replace(/\}/g, '&#125;')
-		.replace(/</g, '&lt;');
 }
 
 function path_of_url(filename: string, src: string): string {
@@ -149,66 +156,52 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 			: `${preset} width={${moving} ? undefined : ${width}}`;
 	};
 	const key = `${shipped_code()}:${JSON.stringify(opts)}`;
-	const rehype: ImageRehype = () => (tree, file) => {
-		const filename = file.filename ?? file.path;
-		if (!filename) return;
-		const imports: [string, string][] = [];
-		const visit = (node: HastNode): void => {
-			const children = node.children;
-			if (!children) return;
-			for (let i = 0; i < children.length; i++) {
-				const child = children[i]!;
-				if (child.type === 'raw' && child.value) refuse_html_images(filename, child.value);
-				const src = child.properties?.src;
-				if (
-					child.type === 'element' &&
-					child.tagName === 'img' &&
-					typeof src === 'string' &&
-					(is_local_image(src) || is_listed(src, hosts))
-				) {
-					const name = `__og_md_image_${imports.length}`;
+	const parse: ImageParse = {
+		name: '@ogygia/image',
+		image: {
+			parse(node, ctx) {
+				return () => {
+					const src = node.attrs.src;
+					const filename = ctx.filename;
+					if (node.pending || !filename || typeof src !== 'string') return;
+					if (!is_local_image(src) && !is_listed(src, hosts)) return;
 					const spec = is_local_image(src)
 						? image_specifier(local_specifier(filename, path_of_url(filename, src), src))
 						: image_specifier(remote_src(new URL(src).href));
-					imports.push([name, spec]);
-					const alt = typeof child.properties?.alt === 'string' ? child.properties.alt : '';
-					const title = child.properties?.title;
-					const extra = typeof title === 'string' ? ` title="${attr(title)}"` : '';
-					children[i] = {
-						type: 'raw',
-						value: `<${COMPONENT} of={${name}} alt="${attr(alt)}"${extra}${shown(name)} />`
+					const attributes: Record<string, string> = {
+						alt: static_text(ctx.text(node)),
+						[MARK]: Buffer.from(spec).toString('base64url')
 					};
-				} else visit(child);
+					if (typeof node.attrs.title === 'string')
+						attributes.title = static_text(node.attrs.title);
+					while (node.first_child) node.first_child.remove();
+					for (const k of Object.keys(node.attrs)) delete node.attrs[k];
+					node.type = 'html';
+					node.attrs.tag = COMPONENT;
+					node.attrs.attributes = attributes;
+				};
 			}
-		};
-		visit(tree);
-		if (imports.length) {
-			const payload = Buffer.from(JSON.stringify(imports)).toString('base64url');
-			(tree.children ??= []).unshift({ type: 'raw', value: `<!--og-image:${payload}-->` });
 		}
 	};
 	return {
 		name: '@ogygia/image',
 		cache_key: () => key,
-		rehype: [{ enforce: 'pre', plugin: rehype }],
+		parse: [parse],
 		finish: (code, filename) => {
 			const lines: string[] = [];
 			const files: string[] = [];
 			const file_of = (spec: string): string =>
 				path.resolve(path.dirname(filename), spec.slice(0, spec.lastIndexOf('?')));
-			const found = IMPORTS_RE.exec(code);
-			if (found) {
-				code = code.slice(0, found.index) + code.slice(found.index + found[0].length);
-				const imports = JSON.parse(Buffer.from(found[1]!, 'base64url').toString('utf8')) as [
-					string,
-					string
-				][];
-				lines.push(`import ${COMPONENT} from '@ogygia/image/Img.svelte';`);
-				for (const [name, spec] of imports) {
-					lines.push(`import ${name} from ${JSON.stringify(spec)};`);
-					if (!spec.startsWith(REMOTE_PREFIX)) files.push(file_of(spec));
-				}
-			}
+			refuse_html_images(filename, code);
+			let marked = 0;
+			code = code.replace(MARKED_G, (_, payload: string) => {
+				const spec = Buffer.from(payload, 'base64url').toString('utf8');
+				const name = `__og_md_image_${marked++}`;
+				lines.push(`import ${name} from ${JSON.stringify(spec)};`);
+				if (!spec.startsWith(REMOTE_PREFIX)) files.push(file_of(spec));
+				return ` of={${name}}${shown(name)}`;
+			});
+			if (marked) lines.unshift(`import ${COMPONENT} from '@ogygia/image/Img.svelte';`);
 			const meta = METADATA_RE.exec(code);
 			if (meta) {
 				let data: unknown;
@@ -216,7 +209,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 					data = JSON.parse(meta[1]!);
 					// oxlint-disable-next-line ogygia/no-silent-failures -- not JSON: mdsvex wrote something else, and frontmatter images are only read from its JSON form
 				} catch {
-					return { code, lines, dynamic: found !== null, files };
+					return { code, lines, dynamic: marked > 0, files };
 				}
 				let n = 0;
 				const names: string[] = [];
@@ -247,7 +240,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 				if (names.length)
 					code = `${code.slice(0, meta.index)}export const metadata = ${js};${code.slice(meta.index + meta[0].length)}`;
 			}
-			return { code, lines, dynamic: found !== null, files };
+			return { code, lines, dynamic: marked > 0, files };
 		}
 	};
 }

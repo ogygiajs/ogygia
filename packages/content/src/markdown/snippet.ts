@@ -2,10 +2,10 @@ import {
 	configure_highlight,
 	fence_config_key,
 	refuse_removed_options,
-	render_code_region,
+	render_code,
 	type ResolvedHighlight
 } from './highlight.ts';
-import { default_pipeline, type CodePipeline } from './code-render.ts';
+import { default_pipeline, type CodePipeline } from './code.ts';
 import type { MarkdownOptions } from './index.ts';
 import type { SerializedRegion } from '../region-store.ts';
 
@@ -38,5 +38,5 @@ export async function render_snippet(
 	env: CodeEnv = code_env(options)
 ): Promise<SerializedRegion> {
 	const { cfg, pipe, config_key } = env;
-	return render_code_region(cfg, pipe, config_key, source, lang, meta ?? '');
+	return { html: await render_code(cfg, pipe, config_key, source, lang, meta ?? '') };
 }

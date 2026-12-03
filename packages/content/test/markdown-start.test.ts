@@ -1,48 +1,50 @@
-// The markdown pipeline's lazy starts (#248): the highlighter and the mdsvex instance are made
-// on first use and kept. A start that fails (a language or a plugin that failed to load) is not
-// kept: the next render starts again. The real languages and mdsvex, each failing its first start.
+// The markdown pipeline's lazy starts (#248): the highlighter is made on first use and kept. A
+// start that fails (a language that failed to load) is not kept: the next render starts again. A
+// compile that fails keeps nothing either. The real languages and mdsvex, each failing once.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-const fail = vi.hoisted(() => ({ highlighter: 0, mdsvex: 0, highlighters: 0 }));
+const fail = vi.hoisted(() => ({ highlighter: 0, compile: 0, highlighters: 0 }));
 
-vi.mock('../src/markdown/languages.ts', async (importOriginal) => {
-	const real = await importOriginal<typeof import('../src/markdown/languages.ts')>();
+vi.mock('mdsvex/highlight', async (importOriginal) => {
+	const real = await importOriginal<typeof import('mdsvex/highlight')>();
 	return {
 		...real,
-		load_language: (name: string) => {
-			if (name === 'javascript') fail.highlighters++;
-			if (name === 'javascript' && fail.highlighter > 0) {
-				fail.highlighter--;
-				return Promise.reject(new Error('a grammar failed to load'));
+		language_loaders: {
+			...real.language_loaders,
+			javascript: () => {
+				fail.highlighters++;
+				if (fail.highlighter > 0) {
+					fail.highlighter--;
+					return Promise.reject(new Error('a grammar failed to load'));
+				}
+				return real.language_loaders.javascript!();
 			}
-			return real.load_language(name);
 		}
 	};
 });
 
-vi.mock('mdsvex', async (importOriginal) => {
-	const real = await importOriginal<typeof import('mdsvex')>();
+vi.mock('mdsvex/compile', async (importOriginal) => {
+	const real = await importOriginal<typeof import('mdsvex/compile')>();
 	return {
 		...real,
-		mdsvex: (...args: Parameters<typeof real.mdsvex>) => {
-			if (fail.mdsvex > 0) {
-				fail.mdsvex--;
-				throw new Error('a plugin failed to load');
+		compile_async: (...args: Parameters<typeof real.compile_async>) => {
+			if (fail.compile > 0) {
+				fail.compile--;
+				return Promise.reject(new Error('a plugin failed'));
 			}
-			return real.mdsvex(...args);
+			return real.compile_async(...args);
 		}
 	};
 });
 
 beforeEach(() => {
-	Object.assign(fail, { highlighter: 0, mdsvex: 0, highlighters: 0 });
+	Object.assign(fail, { highlighter: 0, compile: 0, highlighters: 0 });
 });
 
 describe('the highlighter never keeps a failed start (#248)', () => {
-	// (its own languages: a highlighter no other test in this file has started)
 	const opts = { langs: ['js', 'css'] };
 
 	it('the first start fails: the next highlight starts it again', async () => {
@@ -61,11 +63,10 @@ describe('the highlighter never keeps a failed start (#248)', () => {
 	});
 });
 
-describe('the markdown preprocessor never keeps a failed start (#248)', () => {
-	it('mdsvex fails to start: the next page renders', async () => {
-		fail.mdsvex = 1;
+describe('the markdown preprocessor never keeps a failed compile (#248)', () => {
+	it('mdsvex fails once: the build error is coded, and the next compile of the page renders', async () => {
+		fail.compile = 1;
 		const pp = ogygiaPreprocess();
-		// (a page no run has rendered before: a rendered page is kept in the build cache on disk)
 		const nonce = `${Date.now()}-${Math.random()}`;
 		const page = {
 			content: dedent`
@@ -75,7 +76,10 @@ describe('the markdown preprocessor never keeps a failed start (#248)', () => {
 		`,
 			filename: '/x/first.md'
 		};
-		await expect(pp.markup!(page)).rejects.toThrow('a plugin failed to load');
+		await expect(pp.markup!(page)).rejects.toMatchObject({
+			code: 'content_markdown_compile_failed',
+			message: expect.stringContaining('a plugin failed')
+		});
 		const out = (await pp.markup!(page)) as { code: string };
 		expect(out.code).toContain(`<p>The first page, ${nonce}.</p>`);
 	});

@@ -6,6 +6,7 @@ import type MagicString from 'magic-string';
 import type { Plugin as VitePlugin } from 'vite';
 import type { ExportMap, Policy } from '../exports/index.ts';
 import type { ClientRealmFile, ServerRealm } from '../link/caps.ts';
+import type { TextRanges } from '../parse/scan.ts';
 import {
 	RUNTIME_HOOK_NAMES,
 	SERVER_HOOK_NAMES,
@@ -64,6 +65,9 @@ export type { MacroContext, MacroResult, PrescanHook };
 export interface MarkupSource {
 	/** The format's file extensions (`['.svx', '.md']`). */
 	extensions: readonly string[];
+	/** Where the format's preprocessor reads a module's source as text (frontmatter, fenced code,
+	 *  code spans), never as Svelte: a macro call there is a sample, not a call. */
+	text: TextRanges;
 	/** Discover the format's islands up front (build start, dev included): read each file, turn it
 	 *  into Svelte, and hand that to `transform` so its islands are registered before chunks emit. */
 	scan?(ctx: { root: string; readFile: (abs: string) => string | null }): void | Promise<void>;
@@ -89,15 +93,15 @@ export interface MarkdownFinish {
 
 /** A markdown extension one plugin offers another's markdown pipeline (its Vite plugin's
  *  `api[MARKDOWN_EXTENSION_API]`): the one contract both sides compile against. `R` is the
- *  pipeline's rehype entry. */
+ *  pipeline's parse plugin (mdsvex 1.x). */
 export interface MarkdownExtension<R = unknown> {
 	/** Who offers it: one extension per name, the last config's. */
 	name: string;
 	/** What changes the compiled output besides the document and the pipeline's own settings: part
 	 *  of the document cache key. Read on every compile. */
 	cache_key: () => string;
-	/** Rehype entries, staged like the pipeline's own (after the app's own entries of each stage). */
-	rehype?: readonly R[];
+	/** Parse plugins, after the app's own and before the pipeline's. */
+	parse?: readonly R[];
 	/** After mdsvex, before the island transform: rewrite the compiled module. */
 	finish?: (code: string, filename: string) => MarkdownFinish;
 }

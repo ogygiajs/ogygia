@@ -56,7 +56,7 @@ export type SerializedRegion = {
 	islands?: Array<Record<string, unknown>>;
 };
 
-export class RegionStore {
+export class RegionStore<T = SerializedRegion> {
 	static #code: string | undefined;
 
 	/** The producers' code, read once: a change to any of it, released or not, is a new address. */
@@ -69,11 +69,11 @@ export class RegionStore {
 		return (RegionStore.#code = h.digest('hex'));
 	}
 
-	readonly #cache: BuildCache<SerializedRegion>;
+	readonly #cache: BuildCache<T>;
 
 	/** `namespace` is the store's directory inside the shared cache. */
 	constructor(namespace: string) {
-		this.#cache = new BuildCache<SerializedRegion>(namespace);
+		this.#cache = new BuildCache<T>(namespace);
 	}
 
 	/** A stable address from the parts that shape a region's content. */
@@ -87,11 +87,11 @@ export class RegionStore {
 		return h.digest('hex').slice(0, 40);
 	}
 
-	get(key: string): SerializedRegion | null {
+	get(key: string): T | null {
 		return this.#cache.get(key);
 	}
 
-	set(key: string, region: SerializedRegion): void {
+	set(key: string, region: T): void {
 		this.#cache.set(key, region);
 	}
 }

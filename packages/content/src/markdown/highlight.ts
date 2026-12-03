@@ -1,56 +1,31 @@
-const ESCAPE_BACKSLASH = /\\/g;
-const ESCAPE_BACKTICK = /`/g;
-const ESCAPE_INTERPOLATION = /\$\{/g;
-const LEADING_LF = /^\n/;
-const TRAILING_LF = /\n$/;
-const CODE_ID_META_RE = /ogygia-code-id=(\S+)/;
-const CODE_ID_META_STRIP_RE = /\s*ogygia-code-id=\S+/;
-
-import {
-	add,
-	del,
-	dim,
-	em,
-	err,
-	focus,
-	hl,
-	info,
-	mod,
-	warn as warn_marker
-} from '@twinkleplop/annotation';
-import { shiki_notation } from '@twinkleplop/annotation/shiki';
-import {
-	to_html,
-	type AnnotationIssue,
-	type LanguageFn,
-	type OverlayItem,
-	type RenderOptions,
-	type TokenizeResult
-} from '@twinkleplop/core';
-import { parse_meta } from '@twinkleplop/markdown-core';
+import type { PluginHighlightOptions } from 'mdsvex';
+import type { HighlightConfig, HighlightOptions, LanguageModule } from 'mdsvex/highlight';
+import { fence_meta } from 'mdsvex/compile';
 import { cache, flights, STALE } from '@ogygia/machine';
-import { attr } from '@ogygia/core/plugin/utils';
-import { render_fence, default_pipeline, type CodePipeline } from './code-render.ts';
-import { fence_key, fence_cache_get, fence_cache_set } from './fence-cache.ts';
-import type { SerializedRegion } from '../region-store.ts';
+import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
+import {
+	fence_key,
+	fence_cache_get,
+	fence_cache_set,
+	type HighlightedBlock
+} from './fence-cache.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
-import {
-	ALIASES,
-	canonical_language,
-	LANGUAGES,
-	load_language,
-	type LanguageModule
-} from './languages.ts';
-import { take_marks } from './marks.ts';
-import type { Fence } from './code.ts';
+import { take_marks } from './markers.ts';
+import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
 
-/** How markdown fences, snippets and remotes are highlighted (twinkleplop, at build time only). */
+const LEADING_LF = /^\n/;
+const TRAILING_LF = /\n$/;
+const BRACE_OPEN_G = /\{/g;
+const BRACE_CLOSE_G = /\}/g;
+
+/** How markdown fences, snippets and remotes are highlighted (mdsvex 1.x's twinkleplop, at build
+ *  time only). */
 export type MarkdownHighlightOptions = {
 	/**
-	 * The languages to highlight (default: every language the highlighter has). A fence in any
-	 * other language renders as plain code. Each language also answers to its usual aliases
-	 * (`ts`, `js`, `sh`, `yml`, `md`, …).
+	 * The languages to load (default: every language mdsvex's highlighter has). A fence in any
+	 * other language renders as plain code, with a warning. Each language also answers to its
+	 * usual aliases (`ts`, `js`, `sh`, `yml`, `md`, …).
 	 */
 	langs?: string[];
 	/**
@@ -58,118 +33,145 @@ export type MarkdownHighlightOptions = {
 	 * Pass `false` for the bare `<pre>`.
 	 */
 	wrapperClass?: string | false;
-};
-
-const DEFAULT_WRAPPER = 'code-only';
-const CLASS_NAME = 'twinkleplop';
-const LINE_CLASS = 'highlight';
-const WORD_CLASS = 'highlighted-word';
-const PLAIN: Pick<TokenizeResult, 'tokens' | 'token_types'> = {
-	tokens: new Uint32Array(0),
-	token_types: []
+	/**
+	 * mdsvex 1.x's own `highlight` options, passed through as mdsvex takes them: `languages` (more
+	 * languages, or aliases, by fence name), `default_language`, `on_unknown_language`,
+	 * `line_numbers`, `annotations` (mdsvex's default annotations when unset), `render`,
+	 * `parse_meta` and `twoslash` (install `@twinkleplop/twoslash`, and `@twinkleplop/twoslash-svelte`
+	 * for `{ svelte: true }`).
+	 */
+	highlight?: PluginHighlightOptions;
 };
 
 export type ResolvedHighlight = {
-	langs: string[];
+	langs: string[] | null;
 	wrapperClass: string | false;
+	highlight: PluginHighlightOptions;
 };
 
-type HighlightFn = (input: string, render?: RenderOptions) => string;
+type Context = Parameters<HighlightConfig['block']>[3];
+type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
 
-type Highlighter = { by_name: ReadonlyMap<string, HighlightFn> };
+const DEFAULT_WRAPPER = 'code-only';
+const MAX_HIGHLIGHTERS = 4;
 
 let active: ResolvedHighlight | null = null;
 
-const MAX_HIGHLIGHTERS = 4;
+/** The overlays the fence being highlighted adds to its meta's, read by `parse_meta` in the same
+ *  synchronous call. */
+let pending: Overlays | null = null;
 
-type HighlighterAsk = { key: string; cfg: ResolvedHighlight };
+function with_pending(
+	user: HighlightOptions['parse_meta']
+): NonNullable<HighlightOptions['parse_meta']> {
+	return (raw, parsed) => {
+		const own = user?.(raw, parsed) ?? parsed;
+		if (pending === null || pending.length === 0) return own;
+		return { ...own, overlays: [...(own.overlays ?? []), ...pending] };
+	};
+}
 
-function on_annotation_issue(issue: AnnotationIssue): void {
-	warn('content_code_annotation', {
-		kind: issue.kind,
-		message: issue.message,
-		line: issue.position.line
+async function optional<T>(load: () => Promise<T>, name: string): Promise<T> {
+	try {
+		return await load();
+	} catch (cause) {
+		throw new OgygiaError('content_twoslash_missing', { name, reason: String(cause) });
+	}
+}
+
+async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfig> {
+	const hl = await import('mdsvex/highlight');
+	let languages: Record<string, LanguageModule>;
+	if (cfg.langs === null) languages = await hl.load_default_languages();
+	else {
+		const names = cfg.langs.map((name) => {
+			const lang = hl.default_aliases[name] ?? name;
+			if (!Object.hasOwn(hl.language_loaders, lang)) {
+				throw new OgygiaError('content_langs_unknown', {
+					name,
+					known: Object.keys(hl.language_loaders).join(', ')
+				});
+			}
+			return lang;
+		});
+		const unique = [...new Set(names)];
+		const modules = await Promise.all(unique.map((n) => hl.language_loaders[n]!()));
+		languages = Object.fromEntries(unique.map((n, i) => [n, modules[i]!]));
+	}
+	const { twoslash, render, parse_meta, ...rest } = cfg.highlight;
+	let twoslash_map: HighlightOptions['twoslash'] = false;
+	if (twoslash) {
+		const ts = await optional(() => import('@twinkleplop/twoslash'), '@twinkleplop/twoslash');
+		twoslash_map = {
+			typescript: ts.create_highlighter({ lang: 'ts' }),
+			javascript: ts.create_highlighter({ lang: 'js' }),
+			tsx: ts.create_highlighter({ lang: 'tsx' })
+		};
+		if (typeof twoslash === 'object' && twoslash.svelte) {
+			const svelte = await optional(
+				() => import('@twinkleplop/twoslash-svelte'),
+				'@twinkleplop/twoslash-svelte'
+			);
+			twoslash_map.svelte = svelte.create_highlighter();
+		}
+	}
+	return hl.create_highlight({
+		...rest,
+		languages: { ...languages, ...rest.languages },
+		twoslash: twoslash_map,
+		render: { ...render, attributes: { tabindex: 0, ...render?.attributes } },
+		parse_meta: with_pending(parse_meta)
 	});
 }
 
-const ANNOTATIONS = {
-	annotation: {
-		plugins: [hl, em, focus, dim, add, del, mod, err, warn_marker, info, shiki_notation()],
-		on_error: on_annotation_issue
-	}
-};
+type HighlighterAsk = { key: string; cfg: ResolvedHighlight };
 
-async function start_highlighter(cfg: ResolvedHighlight): Promise<Highlighter> {
-	const wanted = new Set<string>();
-	for (const name of cfg.langs) {
-		const lang = canonical_language(name);
-		if (lang !== undefined) wanted.add(lang);
-	}
-	if (wanted.has('markdown')) wanted.add('yaml');
-	const names = [...wanted];
-	const modules = await Promise.all(names.map((n) => load_language(n)!));
-	const by_lang = new Map<string, LanguageModule>(names.map((n, i) => [n, modules[i]!]));
-	const fns = new Map<string, HighlightFn>();
-	const tokenizers: Record<string, LanguageFn> = {};
-	for (const [name, module] of by_lang) {
-		if (name === 'markdown') continue;
-		fns.set(name, module.language(ANNOTATIONS));
-		tokenizers[name] = module.tokenize(ANNOTATIONS);
-	}
-	const md = by_lang.get('markdown');
-	if (md) {
-		for (const [alias, lang] of aliases_for(by_lang)) tokenizers[alias] ??= tokenizers[lang]!;
-		fns.set(
-			'markdown',
-			md.language({ ...ANNOTATIONS, languages: tokenizers, front_matter: tokenizers.yaml })
-		);
-	}
-	return { by_name: fns };
-}
-
-function aliases_for(loaded: ReadonlyMap<string, unknown>): Array<[string, string]> {
-	return [...ALIASES].filter(([, lang]) => loaded.has(lang));
-}
-
-type HighlighterStarts = {
-	readonly get: (ask: HighlighterAsk) => Promise<Highlighter | typeof STALE>;
-};
-
-const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
+const highlighters = flights.keyed<HighlighterAsk>()({
 	name: 'code highlighter',
 	key: ['key'],
-	ignore: { cfg: 'every config with one key has the same languages' },
+	ignore: { cfg: 'every config with one key loads the same languages' },
 	keep: 0,
 	run: ({ cfg }) => start_highlighter(cfg)
 });
 
-const kept = cache<string, Highlighter>({
-	name: 'code highlighters',
-	max: MAX_HIGHLIGHTERS
-});
+const kept = cache<string, HighlightConfig>({ name: 'code highlighters', max: MAX_HIGHLIGHTERS });
 
 export function normalize_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
+	refuse_removed_options(options, 'markdown.');
 	return {
-		langs: [...(options.langs ?? LANGUAGES)],
-		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass
+		langs: options.langs ? [...options.langs] : null,
+		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
+		highlight: options.highlight ?? {}
 	};
 }
 
-const REMOVED_OPTIONS: readonly string[] = ['themes', 'defaultColor', 'transformers'];
+const REMOVED: ReadonlyMap<string, string> = new Map([
+	['themes', 'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'],
+	[
+		'defaultColor',
+		'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'
+	],
+	['transformers', 'Use `highlight.annotations`, mdsvex’s annotation plugins.'],
+	['remark', 'Use `parse_plugins`, mdsvex 1.x parse plugins.'],
+	['rehype', 'Use `parse_plugins`, mdsvex 1.x parse plugins.'],
+	['layout', 'Wrap the page in its route or template instead.']
+]);
 
-/** Refuse an option the Shiki highlighter took, so a config written for it fails loudly, not
- *  silently. */
+/** Refuse an option mdsvex 0.x, remark, rehype or Shiki took, so a config written for them fails
+ *  loudly, not silently. */
 export function refuse_removed_options(options: object | null | undefined, where: string): void {
 	if (!options) return;
-	for (const key of REMOVED_OPTIONS) {
+	for (const [key, instead] of REMOVED) {
 		if (Object.hasOwn(options, key)) {
-			throw new OgygiaError('content_highlight_option_removed', { option: `${where}${key}` });
+			throw new OgygiaError('content_highlight_option_removed', {
+				option: `${where}${key}`,
+				instead
+			});
 		}
 	}
 }
 
 export function configure_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
-	refuse_removed_options(options, 'markdown.');
 	active = normalize_highlight(options);
 	return active;
 }
@@ -178,148 +180,31 @@ export function get_highlight_config(): ResolvedHighlight | null {
 	return active;
 }
 
+const identity = new WeakMap<ResolvedHighlight, string>();
+
 /** What tells one highlighter config's output from another's. */
 export function highlight_key(cfg: ResolvedHighlight): string {
-	return `twinkleplop|${cfg.langs.join(',')}`;
+	let key = identity.get(cfg);
+	if (key === undefined) {
+		key = `mdsvex|${cfg.langs?.join(',') ?? '*'}|${cache_identity(cfg.highlight)}`;
+		identity.set(cfg, key);
+	}
+	return key;
 }
 
-async function get_highlighter(cfg: ResolvedHighlight): Promise<Highlighter> {
+/** The highlighter for a config, started once per config key. */
+export async function get_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfig> {
 	const key = highlight_key(cfg);
 	const have = kept.get(key);
 	if (have !== undefined) return have;
 	const h = await highlighters.get({ key, cfg });
-	if (h === STALE) return get_highlighter(cfg);
+	if (h === STALE) throw new OgygiaError('content_highlighter_dropped');
 	if (kept.peek(key) === undefined) kept.set(key, h);
 	return h;
 }
 
-export function wrap_html(html: string, wrapperClass: string | false): string {
-	if (!wrapperClass) return html;
-	return `<div class="${wrapperClass}">${html}</div>`;
-}
-
-/** Escape for embedding inside a Svelte `{@html \`…\`}` template (mdsvex highlighter). */
-export function escape_svelte(html: string): string {
-	return html
-		.replace(ESCAPE_BACKSLASH, '\\\\')
-		.replace(ESCAPE_BACKTICK, '\\`')
-		.replace(ESCAPE_INTERPOLATION, '\\${');
-}
-
-/** Wrap plain fence HTML in the svelte-embeddable form the COMPONENT path needs. The region emitter
- *  reverses this exactly (see `region-emit.ts` `unescape_svelte`) — the pair is a lossless codec. */
-export function fence_embed(plain_html: string) {
-	return `{@html \`${escape_svelte(plain_html)}\`}`;
-}
-
-function line_count(code: string): number {
-	let n = 1;
-	for (let i = 0; i < code.length; i++) if (code.charCodeAt(i) === 10) n++;
-	return n;
-}
-
-function occurrences(code: string, text: string): number[] {
-	const out: number[] = [];
-	if (!text) return out;
-	for (let at = code.indexOf(text); at !== -1; at = code.indexOf(text, at + text.length)) {
-		out.push(at);
-	}
-	return out;
-}
-
-function meta_render(code: string, lang: string, raw_meta: string): RenderOptions {
-	const fail = (reason: string): never => {
-		throw new OgygiaError('content_code_meta_invalid', { lang, meta: raw_meta, reason });
-	};
-	const meta = parse_meta(raw_meta, fail);
-	const overlays: OverlayItem[] = [];
-	const lines = line_count(code);
-	for (const group of meta.line_groups) {
-		for (const entry of group.lines) {
-			const [from, to] = typeof entry === 'number' ? [entry, entry] : entry;
-			if (from < 1 || to > lines)
-				fail(`line ${from < 1 ? from : to} is beyond the fence's ${lines} lines`);
-			if (to < from) fail(`line range ${from}-${to} runs backwards`);
-		}
-		overlays.push({ lines: group.lines, class: LINE_CLASS });
-	}
-	for (const group of meta.word_groups) {
-		const found = occurrences(code, group.text);
-		const last = Math.min(group.to ?? found.length, found.length);
-		for (let n = group.from ?? 1; n <= last; n++) {
-			const start = found[n - 1]!;
-			overlays.push({ start, end: start + group.text.length, class: WORD_CLASS });
-		}
-	}
-	return {
-		...(overlays.length ? { overlays } : {}),
-		...(meta.line_numbers !== undefined ? { line_numbers: meta.line_numbers } : {})
-	};
-}
-
-function render_block(
-	h: Highlighter,
-	source: string,
-	lang: string,
-	raw_meta: string,
-	fence_meta: Fence['meta'] | undefined
-): string {
-	const trimmed = source.replace(LEADING_LF, '').replace(TRAILING_LF, '');
-	const marked = take_marks(trimmed, lang, fence_meta);
-	const code = marked.source;
-	const from_meta = meta_render(code, lang, raw_meta);
-	const overlays = [...(from_meta.overlays ?? []), ...marked.overlays];
-	const render: RenderOptions = {
-		class_name: CLASS_NAME,
-		attributes: { tabindex: 0 },
-		...from_meta,
-		...(overlays.length ? { overlays } : {})
-	};
-	const name = canonical_language(lang);
-	const fn = name === undefined ? undefined : h.by_name.get(name);
-	return fn ? fn(code, render) : to_html(code, PLAIN as TokenizeResult, render);
-}
-
-/**
- * Highlight a code string. Uses the config from the last {@link markdown} call, or pass options
- * explicitly. `rawMeta` is the fence's infostring after the language: its conventions apply
- * (`{1,3-4}` line highlights, `/word/` highlights, `showLineNumbers`).
- */
-export async function highlight(
-	code: string,
-	lang: string = 'typescript',
-	options?: MarkdownHighlightOptions,
-	rawMeta?: string
-): Promise<string> {
-	return highlight_fence(code, lang, options ? normalize_highlight(options) : active, rawMeta);
-}
-
-async function highlight_fence(
-	code: string,
-	lang: string,
-	cfg: ResolvedHighlight | null,
-	raw_meta = '',
-	fence_meta?: Fence['meta']
-): Promise<string> {
-	if (!cfg) {
-		throw new OgygiaError('content_highlight_unconfigured');
-	}
-	return render_block(await get_highlighter(cfg), code, lang, raw_meta, fence_meta);
-}
-
-/** Pull the `ogygia-code-id=<id>` token that `remarkCodeIds` stashed on the fence meta. Returns the
- *  id (or null) so the highlighter can stamp it onto the `<pre>` — the build-time half of the stable
- *  `slug-code-<hash>` permalink id (see `remark-code-ids.ts`). Matches an unquoted, space-free id. */
-function pluck_code_id(meta: string | undefined | null): string | null {
-	if (!meta) return null;
-	const m = CODE_ID_META_RE.exec(meta);
-	return m ? m[1]! : null;
-}
-
-/** The config fingerprint that addresses a fence in the cache — everything that shapes output EXCEPT
- *  the per-fence (lang, meta, code): the languages, the meta parsers' and variant generators' code
- *  and options (`cache_identity`), each variant's `cache_key`, and the app's installs and config
- *  (`installed`, which its caller reads once). `cacheSalt` covers what none of those hold. */
+/** The config fingerprint that addresses a fence in the cache: everything that shapes output
+ *  except the fence itself. `cacheSalt` covers what none of these hold. */
 export function fence_config_key(
 	cfg: ResolvedHighlight,
 	pipe: CodePipeline,
@@ -338,64 +223,213 @@ export function fence_config_key(
 	];
 }
 
-export function create_mdsvex_highlighter(
+/** `html` inside a `<div class="wrapperClass">`, or as it is for `false`. */
+export function wrap_html(html: string, wrapperClass: string | false): string {
+	if (!wrapperClass) return html;
+	return `<div class="${wrapperClass}">${html}</div>`;
+}
+
+/** Markup Svelte reads as static text: every brace a character reference. */
+function escape_braces(markup: string): string {
+	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
+}
+
+/** A block as one HTML string. */
+export function block_html(b: HighlightedBlock): string {
+	const pre = b.attributes === null ? b.body : `<pre${b.attributes}>${b.body}</pre>`;
+	return `${b.before}${pre}${b.after}`;
+}
+
+function wrap(b: HighlightedBlock, wrapper: string | false): HighlightedBlock {
+	if (!wrapper) return b;
+	return { ...b, before: `<div class="${wrapper}">${b.before}`, after: `${b.after}</div>` };
+}
+
+/** The meta without its title: the code chrome's `data-file` label shows it in place of mdsvex's
+ *  figure title, so a block has one header. */
+function untitled(raw: string): string {
+	return fence_meta(`x ${raw}`)
+		.parts.filter((p) => !(p.startsWith('[') || p.startsWith('title=')))
+		.join(' ');
+}
+
+function one_variant(inner: HighlightConfig, fence: Fence, ctx: Context): HighlightedBlock | null {
+	const marked = take_marks({
+		...fence,
+		source: fence.source.replace(LEADING_LF, '').replace(TRAILING_LF, '')
+	});
+	pending = marked.overlays;
+	try {
+		return inner.block(
+			marked.source,
+			fence.lang,
+			typeof fence.meta.file === 'string' ? untitled(fence.raw_meta) : fence.raw_meta,
+			ctx
+		);
+	} finally {
+		pending = null;
+	}
+}
+
+/** One fence through the pipeline (meta, variants, highlighting) and the ogygia chrome: `data-lang`,
+ *  its code id and `data-file` on the `<pre>`, all variants inline in one switcher, and the wrapper
+ *  class around it. */
+function render_fence(
+	inner: HighlightConfig,
 	cfg: ResolvedHighlight,
-	pipeline?: CodePipeline,
-	cache_salt = '',
-	installed: () => string = app_identity
-) {
-	const pipe = pipeline ?? default_pipeline();
-	let config_key: string[] | null = null;
-	return async function content_mdsvex_highlighter(
-		code: string,
-		lang: string | undefined,
-		meta?: string | null
-	): Promise<string> {
-		config_key ??= fence_config_key(cfg, pipe, cache_salt, installed());
-		const { html } = await render_code_region(cfg, pipe, config_key, code, lang, meta);
-		return fence_embed(html);
-	};
+	pipe: CodePipeline,
+	code: string,
+	lang: string,
+	raw_meta: string,
+	id: string | null,
+	ctx: Context
+): HighlightedBlock | null {
+	const fence = run_meta(pipe.meta, { lang, raw_meta, meta: {}, source: code });
+	const file = typeof fence.meta.file === 'string' ? fence.meta.file : null;
+	const claimed = pipe.variants.length ? run_variants(pipe.variants, fence) : null;
+	if (!claimed || claimed.variants.length < 2) {
+		const b = one_variant(inner, fence, ctx);
+		if (b === null || b.attributes === null) return b === null ? null : wrap(b, cfg.wrapperClass);
+		const own = escape_braces(
+			`${String(attr('data-lang', lang || null))}${String(attr('id', id))}${String(attr('data-file', file))}`
+		);
+		return wrap({ ...b, attributes: `${own}${b.attributes}` }, cfg.wrapperClass);
+	}
+	const pref = claimed.by.pref;
+	const panels = claimed.variants
+		.map((v) => {
+			const b = one_variant(inner, v.fence, ctx);
+			const body =
+				b === null
+					? html`<pre><code>${v.fence.source}</code></pre>`
+					: trustedHtml(block_html(b), "mdsvex's own markup");
+			return String(html`<div class="og-variant" data-pref-value="${v.value}">${body}</div>`);
+		})
+		.join('');
+	const controls = claimed.variants
+		.map((v) =>
+			String(
+				html`<button type="button" class="og-variant-btn" data-pref="${pref.name}" data-pref-set="${v.value}"${attr('data-default', v.value === pref.default)}>${v.label}</button>`
+			)
+		)
+		.join('');
+	const open = String(
+		html`<div${attr('id', id)} class="og-code" data-pref="${pref.name}"${attr('data-file', file)}>`
+	);
+	const body = escape_braces(
+		`${open}<div class="og-code-controls" role="tablist">${controls}</div>${panels}</div>`
+	);
+	return wrap(
+		{
+			before: '',
+			attributes: null,
+			body,
+			after: '',
+			props: '',
+			code: fence.source,
+			code_template: null,
+			live: null,
+			dropped: null
+		},
+		cfg.wrapperClass
+	);
 }
 
 /**
- * The core fence → SERIALIZED REGION step — shared by the mdsvex highlighter (which then embeds the
- * html) and `import.meta.og.code()` (which inlines the `{ html }` as a prebaked region). Runs the
- * meta/variant/highlight pipeline, stamps `data-lang`/`data-file`/id onto the `<pre>`, and rides the
- * content-addressed fence cache — so the same snippet renders once across a whole build. `config_key`
- * is the config fingerprint (languages, pipeline, salt) already assembled by the caller.
+ * The highlighter one markdown compile hands mdsvex: mdsvex's own, through ogygia's fence pipeline
+ * and chrome, with each fence kept in the content-addressed fence cache. `id_of` gives a fence's
+ * code id (the document's parse plugin made them), or null.
  */
-export async function render_code_region(
+export function fence_highlighter(
+	inner: HighlightConfig,
+	cfg: ResolvedHighlight,
+	pipe: CodePipeline,
+	config_key: ReadonlyArray<string>,
+	id_of: (code: string) => string | null
+): HighlightConfig {
+	return {
+		block(code, lang, meta, ctx) {
+			const id = id_of(code);
+			const key = fence_key([...config_key, lang, meta, code, id ?? '']);
+			const cached = fence_cache_get(key);
+			if (cached !== null) return cached;
+			let warned = false;
+			const watched: Context = {
+				filename: ctx.filename,
+				open: ctx.open,
+				unknown_language: (name) => {
+					warned = true;
+					ctx.unknown_language(name);
+				},
+				warn: (code, message) => {
+					warned = true;
+					ctx.warn(code, message);
+				}
+			};
+			const b = render_fence(inner, cfg, pipe, code, lang, meta, id, watched);
+			if (b !== null && !warned) fence_cache_set(key, b);
+			return b;
+		},
+		inline: (code, lang, ctx) => inner.inline(code, lang, ctx)
+	};
+}
+
+/** A context for a fence highlighted outside a markdown compile: its warnings are coded. */
+function snippet_context(): Context {
+	return {
+		filename: undefined,
+		unknown_language: (name) =>
+			warn('content_markdown_warning', {
+				file: 'highlight()',
+				line: 1,
+				column: 0,
+				code: 'unknown_language',
+				message: `no highlighter for the language ${name}, its code renders plain`
+			}),
+		warn: (code, message) =>
+			warn('content_markdown_warning', { file: 'highlight()', line: 1, column: 0, code, message })
+	};
+}
+
+/** One fence (or snippet) as HTML, through the same path a markdown fence takes. */
+export async function render_code(
 	cfg: ResolvedHighlight,
 	pipe: CodePipeline,
 	config_key: ReadonlyArray<string>,
 	code: string,
-	lang: string | undefined,
-	meta?: string | null
-): Promise<SerializedRegion> {
-	const key = fence_key([...config_key, lang ?? '', meta ?? '', code]);
-	const cached = fence_cache_get(key);
-	if (cached != null) return cached;
-
-	const raw_meta = (meta ?? '').replace(CODE_ID_META_STRIP_RE, '').trim();
-	const hl = (fence: Fence) =>
-		highlight_fence(fence.source, fence.lang || 'text', cfg, fence.raw_meta, fence.meta);
-
-	const { html, count, file } = await render_fence(code, lang || 'text', raw_meta, pipe, hl);
-
-	const id = pluck_code_id(meta);
-	let plain: string;
-	if (count > 1) {
-		const tagged = id
-			? html.replace('<div class="og-code"', () => `<div${String(attr('id', id))} class="og-code"`)
-			: html;
-		plain = wrap_html(tagged, cfg.wrapperClass);
-	} else {
-		const lang_attr = attr('data-lang', lang && lang !== 'text' ? lang : null);
-		const attrs = `${String(lang_attr)}${String(attr('id', id))}${String(attr('data-file', file || null))}`;
-		const tagged = attrs ? html.replace('<pre ', () => `<pre${attrs} `) : html;
-		plain = wrap_html(tagged, cfg.wrapperClass);
+	lang: string,
+	meta = ''
+): Promise<string> {
+	await Promise.all(pipe.variants.map((g) => g.ready?.() ?? Promise.resolve()));
+	const h = fence_highlighter(await get_highlighter(cfg), cfg, pipe, config_key, () => null);
+	let b: HighlightedBlock | null;
+	try {
+		b = h.block(code, lang, meta, snippet_context());
+	} catch (e) {
+		if (e instanceof OgygiaError) throw e;
+		throw new OgygiaError('content_markdown_compile_failed', {
+			file: 'highlight()',
+			line: 1,
+			column: 0,
+			message: e instanceof Error ? e.message : String(e)
+		});
 	}
-	const out: SerializedRegion = { html: plain };
-	fence_cache_set(key, out);
-	return out;
+	return b === null ? '' : block_html(b);
+}
+
+/**
+ * Highlight a code string. Uses the config from the last `markdown` call, or pass options
+ * explicitly. `rawMeta` is the fence's infostring after the language: mdsvex's meta conventions
+ * apply (`{1,3-4}` line highlights, `/word/` highlights, `showLineNumbers`, a title).
+ */
+export async function highlight(
+	code: string,
+	lang: string = 'typescript',
+	options?: MarkdownHighlightOptions,
+	rawMeta?: string
+): Promise<string> {
+	const cfg = options ? normalize_highlight(options) : active;
+	if (!cfg) throw new OgygiaError('content_highlight_unconfigured');
+	const pipe = default_pipeline();
+	return render_code(cfg, pipe, fence_config_key(cfg, pipe), code, lang, rawMeta ?? '');
 }

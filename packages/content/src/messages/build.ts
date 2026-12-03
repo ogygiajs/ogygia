@@ -58,34 +58,67 @@ export const CONTENT_BUILD_ERRORS = {
 		`
 	},
 	content_highlight_option_removed: {
-		text: (a: { option: string }): string => prose`
-			${a.option} is gone: code is highlighted by twinkleplop now, not Shiki, so the option
-			does nothing. Remove it.
-		`,
+		text: (a: { option: string; instead: string }): string =>
+			`${a.option} is gone: markdown compiles with mdsvex 1.x and highlights with twinkleplop now. ${a.instead}`,
 		details: (): string => prose`
-			\`@ogygia/content\` no longer uses Shiki. Its Shiki options are gone: \`themes\` and
-			\`defaultColor\` (colors come from a stylesheet now: the ogygia theme, or a twinkleplop
-			theme such as \`@twinkleplop/theme-github\`), and \`transformers\` (the line and word
-			conventions, \`{1,3}\` and \`/word/\`, and \`// [!code ++]\` comments work with no
-			setup; the \`+++\` / \`---\` dialects are \`diff_markers()\` and \`inline_markers()\` in
-			\`code.meta\`). Remove the option the message names.
+			\`@ogygia/content\` compiles markdown with mdsvex 1.x, which has its own markdown parser
+			and highlights code with twinkleplop. Options that only meant something to mdsvex 0.x,
+			remark, rehype or Shiki are gone: \`remark\` and \`rehype\` (mdsvex parse plugins take
+			their place, in \`parse_plugins\`), \`layout\` (wrap the page in its route instead),
+			\`themes\` and \`defaultColor\` (colors come from a stylesheet, the ogygia theme or your
+			own), and \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place).
+			The message names the option and what to use.
 		`
 	},
-	content_code_meta_invalid: {
-		text: (a: { lang: string; meta: string; reason: string }): string =>
-			`a \`${a.lang}\` fence's meta \`${a.meta}\` does not read: ${a.reason}`,
+	content_markdown_compile_failed: {
+		text: (a: { file: string; line: number; column: number; message: string }): string =>
+			`${a.file}:${a.line}:${a.column}: the markdown does not compile: ${a.message}`,
 		details: (): string => prose`
-			A code fence's infostring (what follows the language) uses a highlight convention
-			wrongly: a \`{1,3-4}\` line past the end of the fence, a range that runs backwards, or
-			two titles. Fix the infostring the message names.
+			mdsvex could not compile a markdown page: a code fence's meta names a line past the end of
+			the fence, a heading id is given twice, a footnote has no definition, the frontmatter is
+			not valid, or something else its message says. Fix the page at the line it names.
 		`
 	},
-	content_mdsvex_missing: {
-		text: (): string =>
-			`Markdown content needs the optional peer dependency "mdsvex". Install it:\n  npm i -D mdsvex   (or the pnpm / yarn / bun equivalent)`,
+	content_markdown_metadata_unread: {
+		text: (): string => 'the frontmatter mdsvex exports is not where ogygia reads it',
 		details: (): string => prose`
-			Markdown is compiled with \`mdsvex\`, an optional peer dependency: it is not installed
-			with \`@ogygia/content\`, so an app that uses markdown installs it.
+			ogygia adds the outline and the links to the \`metadata\` mdsvex exports from a page's
+			frontmatter, and finds that export by its text. This mdsvex wrote it another way, so the
+			two do not fit: install the mdsvex version \`@ogygia/content\` names, or report it.
+		`
+	},
+	content_langs_unknown: {
+		text: (a: { name: string; known: string }): string =>
+			`markdown.langs names '${a.name}', which is not a language the highlighter has. It has: ${a.known}.`,
+		details: (): string => prose`
+			\`langs\` picks which of the highlighter's languages to load. One name in it is not one
+			of them, so fences in it would render as plain text. Fix the name, or give the language
+			to \`highlight.languages\` as a twinkleplop language package.
+		`
+	},
+	content_overrides_tag_unknown: {
+		text: (a: { tag: string; known: string }): string =>
+			`markdown.overrides.tags names '${a.tag}', which markdown does not render. It renders: ${a.known}.`,
+		details: (): string => prose`
+			\`overrides.tags\` picks which markdown elements render through the site's component
+			slot. One name in it is no element markdown writes, so nothing would ever render through
+			it. Fix the name, or drop it.
+		`
+	},
+	content_twoslash_missing: {
+		text: (a: { name: string; reason: string }): string =>
+			`markdown.highlight.twoslash needs ${a.name}, and it does not load: ${a.reason}`,
+		details: (): string => prose`
+			Twoslash hovers run through \`@twinkleplop/twoslash\` (and \`@twinkleplop/twoslash-svelte\`
+			for \`{ svelte: true }\`), optional peer dependencies of \`@ogygia/content\`. Install the
+			package the message names, or turn \`highlight.twoslash\` off.
+		`
+	},
+	content_highlighter_dropped: {
+		text: (): string => 'the code highlighter stopped starting before it was ready',
+		details: (): string => prose`
+			Nothing in \`@ogygia/content\` stops the highlighter from starting, so a start that ends
+			without one is a bug. Please report it with the page that was compiling.
 		`
 	},
 	content_preset_unknown_variant: {
@@ -217,7 +250,7 @@ export const CONTENT_BUILD_ERRORS = {
 			`the Vite plugin '${a.plugin}' offers a markdown extension content cannot read.`,
 		details: (): string => prose`
 			A plugin offers a markdown extension on its \`api.ogygiaMarkdown\`: a \`name\`, a
-			\`cache_key()\`, and optionally \`rehype\` entries and a \`finish\` step. This one is not
+			\`cache_key()\`, and optionally \`parse\` (mdsvex 1.x parse plugins) and a \`finish\` step. This one is not
 			shaped that way, so its markdown would compile without it. The plugin and this version of
 			\`@ogygia/content\` do not fit: update them together.
 		`
@@ -301,14 +334,19 @@ export const CONTENT_BUILD_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const CONTENT_BUILD_WARNINGS = {
-	content_code_annotation: {
-		text: (a: { kind: string; message: string; line: number }): string =>
-			`a code marker comment does not apply (${a.kind}, line ${a.line} of the code): ${a.message}`,
+	content_markdown_warning: {
+		text: (a: {
+			file: string;
+			line: number;
+			column: number;
+			code: string;
+			message: string;
+		}): string => `${a.file}:${a.line}:${a.column}: ${a.message} (${a.code})`,
 		details: (): string => prose`
-			A \`[!…]\` marker in a code fence's comment (\`// [!code ++]\`, \`// [!hl foo..bar]\`)
-			names something the code does not have: an anchor that is not on its line, a line past
-			the end, a close with no open. The fence still renders, without that marker's class.
-			Fix the marker, or escape it as \`\\[!\` to show it as written.
+			mdsvex compiled a markdown page with a warning: a fence in a language the highlighter does
+			not have (it renders as plain text), a \`[!…]\` marker in a code comment that does not
+			apply, an element a replacement could not take, or a warning from a parse plugin. The
+			page still builds. The code in brackets is mdsvex's own.
 		`
 	},
 	content_loader_in_component: {

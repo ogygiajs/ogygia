@@ -1,14 +1,22 @@
-// A markdown page's code (a fence, a code span) is text, not Svelte: mdsvex escapes its braces, so a
-// macro call written there is a sample, not a call. The compiler's markdown reading is checked against
-// mdsvex itself, the preprocessor that compiles the page: a `{call}` is an expression exactly when
-// mdsvex's output keeps it as one.
-import fc from 'fast-check';
-import { compile } from 'mdsvex';
+// A markdown page's code (a fence, a code span) and frontmatter are text, not Svelte: mdsvex escapes
+// their braces, so a macro call written there is a sample, not a call. The compiler reads a page
+// through the ranges content's `text_ranges` hands it, checked against mdsvex itself, the
+// preprocessor that compiles the page: a `{call}` is an expression exactly when mdsvex's output
+// keeps it as one.
+import { fc } from '@ogygia/config/sim';
+import { compile_async as compile } from 'mdsvex/compile';
 import { describe, expect, it } from 'vitest';
-import { run_module_macros, type MacroPipelineCtx } from '../src/macros/pipeline.ts';
-import { markdown_expressions, markdown_scripts } from '../src/parse/scan.ts';
-import type { Profiler } from '../src/driver.ts';
+import { run_module_macros, type MacroPipelineCtx } from '../../compiler/src/macros/pipeline.ts';
+import {
+	markdown_expressions as expressions_with,
+	markdown_scripts as scripts_with
+} from '../../compiler/src/parse/scan.ts';
+import type { Profiler } from '../../compiler/src/driver.ts';
 import { dedent } from '@ogygia/core/contract';
+import { text_ranges } from '../src/markdown/text-ranges.ts';
+
+const markdown_expressions = (page: string) => expressions_with(page, text_ranges);
+const markdown_scripts = (page: string) => scripts_with(page, text_ranges);
 
 const NO_PROFILE = { P: false } as unknown as Profiler;
 const CALL = `import.meta.og.image(hero)`;
@@ -117,7 +125,7 @@ const PAGES: Readonly<Record<string, readonly string[]>> = {
 };
 
 const page_of = (rows: readonly string[]): string => `${rows.join('\n')}\n`;
-const MODULE_SCRIPT_RE = /<script context="module">[\s\S]*?<\/script>/;
+const MODULE_SCRIPT_RE = /<script (?:context="module"|module)>[\s\S]*?<\/script>/;
 
 async function mdsvex_keeps(page: string): Promise<boolean> {
 	const out = await compile(page, {});
@@ -188,9 +196,9 @@ describe("a markdown page's code regions are the ones mdsvex escapes", () => {
 		);
 	});
 
-	it('known difference: a fence indented four columns outside any list never closes in mdsvex, so the page after it is code there; the compiler reads it closed, as CommonMark does', async () => {
+	it('a fence indented four columns outside any list closes, and the page after it is prose again', async () => {
 		const page = page_of([`    ${F}`, '    x', `    ${F}`, '', `text ${EXPR}`]);
-		expect(await mdsvex_keeps(page)).toBe(false);
+		expect(await mdsvex_keeps(page)).toBe(true);
 		expect(markdown_expressions(page).map((r) => r.code)).toEqual([CALL]);
 	});
 
@@ -242,7 +250,7 @@ describe("a markdown page's code regions are the ones mdsvex escapes", () => {
 			pkgRoot: '/og',
 			dollarHoists: new Map(),
 			ownSource: () => true,
-			markdownExts: ['.svx']
+			markdown: [{ extensions: ['.svx'], text: text_ranges }]
 		};
 		const image = { name: 'image', handler: (code: string) => code };
 		for (const ctx of [base, { ...base, macros: [image] }])

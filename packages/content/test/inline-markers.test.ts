@@ -1,16 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { render_snippet } from '../src/markdown/snippet.ts';
-import { inline_markers, type InlineMarkerOptions } from '../src/markdown/inline-markers.ts';
+import { inline_markers, type InlineMarkerOptions } from '../src/markdown/markers.ts';
 import { infostring } from '../src/markdown/code.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { warm_highlighter } from './_highlight-warm.ts';
-
-// ─────────────────────────────────────────────────────────────────────────────
-// The `+++added+++` / `---removed---` INLINE dialect (svelte.dev's span-level marks),
-// upstreamed from the svelte-dev stress-test app.
-// ─────────────────────────────────────────────────────────────────────────────
-
-warm_highlighter({}, 'js');
 
 const highlight = async (code: string, lang: string, options: InlineMarkerOptions = {}) =>
 	(await render_snippet({ code: { meta: [infostring(), inline_markers(options)] } }, code, lang))

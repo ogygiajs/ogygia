@@ -2,15 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { render_markdown } from '../src/markdown/render-md.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
-import { remarkLinks } from '../src/markdown/remark-links.ts';
+import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { warm_highlighter } from './_highlight-warm.ts';
-
-warm_highlighter({}, 'js');
 
 describe('md(): a markdown string rendered at build time', () => {
 	it('renders static prose to html', async () => {
-		const html = await render_markdown(null, 'Hello **there**.');
+		const html = await render_markdown(null, 'Hello *there*.');
 		expect(html).toContain('<strong>there</strong>');
 	});
 
@@ -46,36 +43,19 @@ describe('code(): a snippet rendered at build time', () => {
 	});
 });
 
-describe('remarkLinks', () => {
-	type Node = { type: string; url?: string; value?: string; children?: Node[] };
-	const collect = (tree: Node) => {
-		const file = { data: {} as Record<string, unknown> };
-		remarkLinks()(tree as never, file);
-		return (file.data.fm as { links: { href: string }[] }).links.map((l) => l.href);
-	};
-	const link = (url: string): Node => ({
-		type: 'link',
-		url,
-		children: [{ type: 'text', value: url }]
-	});
+describe('metadata.links', () => {
+	it('collects every markdown link, whatever it points at; raw <a> html is not a link', async () => {
+		const out = (await ogygiaPreprocess().markup?.({
+			filename: '/x/links.md',
+			content: dedent`
+				[a](https://example.com) [b](/docs/a) [c](#here) [d](mailto:a@example.com)
 
-	it('collects every markdown link, whatever it points at; raw <a> html is not a link node', () => {
-		const tree: Node = {
-			type: 'root',
-			children: [
-				{
-					type: 'paragraph',
-					children: [
-						link('https://example.com'),
-						link('/docs/a'),
-						link('#here'),
-						link('mailto:a@example.com'),
-						{ type: 'html', value: '<a href="/docs/raw">raw</a>' }
-					]
-				}
-			]
-		};
-		expect(collect(tree)).toEqual([
+				<a href="/docs/raw">raw</a>
+			`
+		})) as { code: string };
+		const m = /export const metadata = (\{.*?\});/s.exec(out.code);
+		const links = (JSON.parse(m![1]!) as { links: { href: string }[] }).links;
+		expect(links.map((l) => l.href)).toEqual([
 			'https://example.com',
 			'/docs/a',
 			'#here',

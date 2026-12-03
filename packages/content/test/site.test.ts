@@ -14,8 +14,7 @@ const mint_site = (
 	outlineArg: Parameters<typeof siteRaw>[0]['outline'],
 	opts: Partial<Parameters<typeof siteRaw>[0]> = {}
 ) => siteRaw({ outline: outlineArg, ...opts });
-import { remarkLinks } from '../src/markdown/remark-links.ts';
-import { rehypeOverrides, SLOT_TAG } from '../src/markdown/rehype-overrides.ts';
+import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import {
 	build_docs,
 	orama_engine,
@@ -1034,68 +1033,39 @@ describe('mountBase', () => {
 	});
 });
 
-describe('rehypeOverrides (element → slot rewrite)', () => {
-	it('rewrites configured tags to the slot with a `tag` prop; leaves others alone', () => {
-		const tree = {
-			type: 'root',
-			children: [
-				{
-					type: 'element',
-					tagName: 'a',
-					properties: { href: '/x' },
-					children: [{ type: 'text', value: 'link' }]
-				},
-				{
-					type: 'element',
-					tagName: 'p',
-					properties: {},
-					children: [
-						{ type: 'element', tagName: 'img', properties: { src: '/i.png' }, children: [] }
-					]
-				}
-			]
-		};
-		rehypeOverrides(['a', 'img'])(tree);
-		const a = tree.children[0] as { tagName: string; properties: Record<string, unknown> };
-		const img = (
-			tree.children[1] as { children: { tagName: string; properties: Record<string, unknown> }[] }
-		).children[0];
-		expect(a.tagName).toBe(SLOT_TAG);
-		expect(a.properties).toEqual({ href: '/x', tag: 'a' });
-		expect(img.tagName).toBe(SLOT_TAG);
-		expect(img.properties).toEqual({ src: '/i.png', tag: 'img' });
-		expect((tree.children[1] as { tagName: string }).tagName).toBe('p'); // untouched
+const compiled = async (content: string, options: MarkdownOptions = {}) =>
+	(
+		(await ogygiaPreprocess(options).markup!({ content, filename: '/x/site.md' })) as {
+			code: string;
+		}
+	).code;
+
+describe('element overrides (element → slot rewrite)', () => {
+	it('renders the configured tags through the slot with a `tag` prop; leaves others alone', async () => {
+		const code = await compiled('[link](/x) ![pic](/i.png)\n', {
+			region: false,
+			overrides: { tags: ['a', 'img'] }
+		});
+		expect(code).toContain('<Og__Slot tag="a" href="/x">link</Og__Slot>');
+		expect(code).toMatch(/<Og__Slot tag="img" src="\/i.png" alt="pic"\s*\/?>/);
+		expect(code).toContain('<p>');
 	});
 });
 
-describe('remarkLinks collector', () => {
-	it('collects every markdown link with text and line into fm.links', () => {
-		const tree = {
-			type: 'root',
-			children: [
-				{
-					type: 'paragraph',
-					children: [
-						{
-							type: 'link',
-							url: '/docs/a',
-							position: { start: { line: 4 } },
-							children: [{ type: 'text', value: 'A page' }]
-						},
-						{
-							type: 'link',
-							url: 'https://x.dev',
-							children: [{ type: 'inlineCode', value: 'code' }]
-						}
-					]
-				}
-			]
+describe('metadata.links', () => {
+	it('collects every markdown link with its text and line', async () => {
+		const code = await compiled(dedent`
+			# T
+
+
+			[A page](/docs/a) [\`code\`](https://x.dev)
+		`);
+		const meta = JSON.parse(/export const metadata = (\{.*?\});/s.exec(code)![1]!) as {
+			links: unknown;
 		};
-		const file = { data: {} as Record<string, unknown> };
-		remarkLinks()(tree, file);
-		expect((file.data.fm as { links: unknown }).links).toEqual([
+		expect(meta.links).toEqual([
 			{ href: '/docs/a', text: 'A page', line: 4 },
-			{ href: 'https://x.dev', text: 'code' }
+			{ href: 'https://x.dev', text: 'code', line: 4 }
 		]);
 	});
 });

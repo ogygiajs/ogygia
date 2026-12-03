@@ -1,17 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import {
-	escape_svelte,
-	extensions,
-	ogygiaPreprocess,
-	remarkHeadingId,
-	wrap_html
-} from '../src/markdown/index.ts';
+import { describe, expect, it, vi } from 'vitest';
+import type { ParsePlugin } from 'mdsvex/compile';
+import { compile } from 'svelte/compiler';
+import { extensions, ogygiaPreprocess, wrap_html } from '../src/markdown/index.ts';
 import { normalize_highlight } from '../src/markdown/highlight.ts';
-import { LANGUAGES } from '../src/markdown/languages.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { warm_highlighter } from './_highlight-warm.ts';
-
-warm_highlighter();
 
 describe('markdown preset', () => {
 	it('exposes .svx / .md extensions', () => {
@@ -25,48 +17,20 @@ describe('markdown preset', () => {
 		expect(typeof pp).toBe('object');
 	});
 
-	it('the highlighter defaults to every language it has, inside the code-only wrapper', () => {
+	it('the highlighter defaults to every language mdsvex has, inside the code-only wrapper', () => {
 		const cfg = normalize_highlight();
 		expect(cfg.wrapperClass).toBe('code-only');
-		expect(cfg.langs).toEqual([...LANGUAGES]);
-		expect(cfg.langs).toContain('svelte');
+		expect(cfg.langs).toBeNull();
 	});
 });
 
-describe('escape_svelte / wrap_html', () => {
-	it('escapes backticks and ${ for {@html}', () => {
-		expect(escape_svelte('`hi` ${x}')).toBe('\\`hi\\` \\${x}');
-	});
-
+describe('wrap_html', () => {
 	it('wraps with class or leaves bare', () => {
 		expect(wrap_html('<pre></pre>', 'code-only')).toBe('<div class="code-only"><pre></pre></div>');
 		expect(wrap_html('<pre></pre>', false)).toBe('<pre></pre>');
 	});
 });
 
-describe('remarkHeadingId', () => {
-	it('strips {#id} into hProperties.id', () => {
-		const tree = {
-			type: 'root',
-			children: [
-				{
-					type: 'heading',
-					depth: 2,
-					children: [{ type: 'text', value: 'Hello {#greet}' }]
-				}
-			]
-		};
-		remarkHeadingId()(tree);
-		const heading = tree.children[0] as {
-			children: Array<{ value: string }>;
-			data?: { hProperties?: { id?: string } };
-		};
-		expect(heading.children[0]?.value).toBe('Hello');
-		expect(heading.data?.hProperties?.id).toBe('greet');
-	});
-});
-
-// Run the REAL preprocessor (mdsvex + the full remark/rehype chain) and read back the emitted Svelte.
 const render = async (src: string): Promise<string> => {
 	const pp = ogygiaPreprocess();
 	const out = await pp.markup?.({ content: src, filename: '/x/page.md' });
@@ -83,14 +47,29 @@ const metadataOf = (
 };
 
 describe('code dialect', () => {
-	it('an option only Shiki took fails the build, naming it, never silently ignored', () => {
-		expect(() => ogygiaPreprocess({ code: { transformers: [] } } as never)).toThrow(
-			/markdown\.code\.transformers is gone/
-		);
-		expect(() => ogygiaPreprocess({ themes: {} } as never)).toThrow(/markdown\.themes is gone/);
-		expect(() => ogygiaPreprocess({ defaultColor: 'light' } as never)).toThrow(
-			/markdown\.defaultColor is gone/
-		);
+	it('an option mdsvex 1.x removed fails the build, naming it and what to use instead', () => {
+		for (const [options, name] of [
+			[{ code: { transformers: [] } }, 'transformers'],
+			[{ themes: {} }, 'themes'],
+			[{ defaultColor: 'light' }, 'defaultColor'],
+			[{ remark: [] }, 'remark'],
+			[{ rehype: [] }, 'rehype'],
+			[{ layout: './L.svelte' }, 'layout']
+		] as const) {
+			expect(() => ogygiaPreprocess(options as never), name).toThrow(
+				expect.objectContaining({
+					code: 'content_highlight_option_removed',
+					message: expect.stringContaining(name)
+				})
+			);
+		}
+	});
+
+	it('highlight() refuses an option mdsvex 1.x removed, as the markdown config does', async () => {
+		const { highlight } = await import('../src/markdown/highlight.ts');
+		await expect(highlight('x', 'js', { themes: {} } as never)).rejects.toMatchObject({
+			code: 'content_highlight_option_removed'
+		});
 	});
 
 	it('a variant generator produces a multi-variant switcher (both versions inline)', async () => {
@@ -176,61 +155,47 @@ describe('code dialect', () => {
 				`,
 				filename: `/x/page-${Date.now()}.md`
 			})
-		).rejects.toThrow(/`js` fence's meta `\{9\}` does not read: line 9 is beyond/);
+		).rejects.toMatchObject({
+			code: 'content_markdown_compile_failed',
+			message: expect.stringContaining('page-')
+		});
+	});
+
+	it('a fence in a language the highlighter lacks renders plain, with a coded warning', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const code = await render(dedent`
+				\`\`\`klingon
+				qapla
+				\`\`\`
+
+				\`\`\`klingon
+				batlh
+				\`\`\`
+			`);
+			expect(code).toContain('qapla');
+			const said = warn.mock.calls.map((c) => c.join(' ')).filter((s) => s.includes('klingon'));
+			expect(said).toHaveLength(1);
+			expect(said[0]).toContain('content_markdown_warning');
+		} finally {
+			warn.mockRestore();
+		}
 	});
 });
 
-describe('prose dialect — remark/rehype passthrough', () => {
-	it('runs a user remark plugin after the built-in passes', async () => {
-		// A tiny remark plugin that uppercases text nodes — proof the ecosystem contract is wired.
-		const shout = () => (tree: { children?: unknown[] }) => {
-			const walk = (n: { type?: string; value?: string; children?: unknown[] }) => {
-				if (n.type === 'text' && typeof n.value === 'string') n.value = n.value.toUpperCase();
-				(n.children as Array<typeof n> | undefined)?.forEach(walk);
-			};
-			walk(tree as { children?: unknown[] });
+describe('parse plugins', () => {
+	it("runs the app's own mdsvex parse plugin, before ogygia's pass", async () => {
+		const stamp: ParsePlugin = {
+			name: 'stamp',
+			heading: {
+				parse(node) {
+					return () => {
+						node.attrs['data-stamped'] = 'yes';
+					};
+				}
+			}
 		};
-		const pp = ogygiaPreprocess({ remark: [shout] });
-		const out = await pp.markup?.({ content: '# hello world', filename: '/x/page.md' });
-		expect((out as { code: string }).code).toContain('HELLO WORLD');
-	});
-
-	it('takes a plugin with its own this, a plugin with options, and a unified preset', async () => {
-		type Processor = { data(key?: string): unknown };
-		type Tree = { type?: string; value?: string; children?: Tree[] };
-		const map_text = (tree: Tree, f: (s: string) => string) => {
-			if (tree.type === 'text' && typeof tree.value === 'string') tree.value = f(tree.value);
-			tree.children?.forEach((c) => map_text(c, f));
-		};
-		function suffix(this: Processor, options?: { mark: string }) {
-			return (tree: Tree) => map_text(tree, (s) => `${s}${options?.mark ?? ''}`);
-		}
-		const prefix = (options: { mark: string }) => (tree: Tree) =>
-			map_text(tree, (s) => `${options.mark}${s}`);
-		const preset: {
-			plugins: Array<typeof suffix | [typeof prefix, { mark: string }]>;
-			settings: Record<string, unknown>;
-		} = { plugins: [[prefix, { mark: '<' }]], settings: {} };
-		const pp = ogygiaPreprocess({ remark: [[suffix, { mark: '>' }], preset] });
-		const out = await pp.markup?.({ content: '# hello', filename: '/x/page.md' });
-		expect((out as { code: string }).code).toContain('<h1 id="hello"><hello></h1>');
-	});
-
-	it('runs a user rehype plugin (adds an attribute to an element)', async () => {
-		const stamp = () => (tree: unknown) => {
-			const walk = (n: {
-				type?: string;
-				tagName?: string;
-				properties?: Record<string, unknown>;
-				children?: unknown[];
-			}) => {
-				if (n.type === 'element' && n.tagName === 'h1')
-					(n.properties ??= {})['data-stamped'] = 'yes';
-				(n.children as Array<typeof n> | undefined)?.forEach(walk);
-			};
-			walk(tree as Parameters<typeof walk>[0]);
-		};
-		const pp = ogygiaPreprocess({ rehype: [stamp] });
+		const pp = ogygiaPreprocess({ parse_plugins: [stamp] });
 		const out = await pp.markup?.({ content: '# hi', filename: '/x/page.md' });
 		expect((out as { code: string }).code).toContain('data-stamped="yes"');
 	});
@@ -305,6 +270,24 @@ describe('scoped heading ids', () => {
 		`);
 		expect(code).toContain('id="install"');
 		expect(code).toContain('id="install-1"');
+	});
+
+	it("a heading's permalink label is static text, whatever its code holds", async () => {
+		const code = await render('## The `{count}` prop & <x> "q"');
+		expect(code).toContain(
+			'aria-label="Permalink to “The &#123;count&#125; prop &amp; &lt;x> &quot;q&quot;”"'
+		);
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+
+	it('an overridden link or image keeps its text static: alt braces never open an expression', async () => {
+		const pp = ogygiaPreprocess({ region: false, overrides: { tags: ['a', 'img'] } });
+		const out = (await pp.markup!({
+			content: '[a](/x?a&b) ![He said "hi" \\{x\\} & \\<b>](/i.png)\n',
+			filename: '/x/slot.md'
+		})) as { code: string };
+		expect(out.code).toContain('href="/x?a&amp;b"');
+		expect(out.code).toContain('alt="He said &quot;hi&quot; &#123;x&#125; &amp; &lt;b>"');
 	});
 
 	it('a heading with inline code shows its braces in metadata.headings, not entities', async () => {

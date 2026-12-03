@@ -121,38 +121,8 @@
 	"dependencies": {
 		"@ogygia/machine": "workspace:^",
 		"@orama/orama": "^3.1.18",
-		"@twinkleplop/annotation": "catalog:",
-		"@twinkleplop/bash": "catalog:",
-		"@twinkleplop/c": "catalog:",
-		"@twinkleplop/core": "catalog:",
-		"@twinkleplop/cpp": "catalog:",
-		"@twinkleplop/css": "catalog:",
-		"@twinkleplop/diff": "catalog:",
-		"@twinkleplop/dockerfile": "catalog:",
-		"@twinkleplop/dotenv": "catalog:",
-		"@twinkleplop/go": "catalog:",
-		"@twinkleplop/graphql": "catalog:",
-		"@twinkleplop/html": "catalog:",
-		"@twinkleplop/http": "catalog:",
-		"@twinkleplop/ini": "catalog:",
-		"@twinkleplop/javascript": "catalog:",
-		"@twinkleplop/json": "catalog:",
-		"@twinkleplop/jsonc": "catalog:",
-		"@twinkleplop/markdown": "catalog:",
-		"@twinkleplop/markdown-core": "catalog:",
-		"@twinkleplop/powershell": "catalog:",
-		"@twinkleplop/python": "catalog:",
-		"@twinkleplop/rust": "catalog:",
-		"@twinkleplop/shellsession": "catalog:",
-		"@twinkleplop/sql": "catalog:",
-		"@twinkleplop/svelte": "catalog:",
-		"@twinkleplop/toml": "catalog:",
-		"@twinkleplop/tsx": "catalog:",
-		"@twinkleplop/typescript": "catalog:",
-		"@twinkleplop/yaml": "catalog:",
 		"bits-ui": "catalog:",
 		"magic-string": "catalog:",
-		"mdast-util-from-markdown": "catalog:",
 		"mdsvex": "catalog:"
 	},
 	"devDependencies": {
@@ -163,6 +133,8 @@
 		"@playwright/test": "catalog:",
 		"@sveltejs/kit": "catalog:",
 		"@sveltejs/vite-plugin-svelte": "catalog:",
+		"@twinkleplop/twoslash": "catalog:",
+		"@twinkleplop/twoslash-svelte": "catalog:",
 		"@types/node": "catalog:",
 		"@typescript/native": "catalog:tsgo",
 		"@vitest/browser": "catalog:",
@@ -180,7 +152,17 @@
 		"@ogygia/compiler": "workspace:^",
 		"@ogygia/core": "workspace:^",
 		"@sveltejs/kit": "catalog:peers",
+		"@twinkleplop/twoslash": "catalog:peers",
+		"@twinkleplop/twoslash-svelte": "catalog:peers",
 		"svelte": "catalog:peers",
 		"vite": "catalog:peers"
+	},
+	"peerDependenciesMeta": {
+		"@twinkleplop/twoslash": {
+			"optional": true
+		},
+		"@twinkleplop/twoslash-svelte": {
+			"optional": true
+		}
 	}
 }

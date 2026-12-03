@@ -9,7 +9,8 @@
 import { bench } from '@bench/heisenbench/bench';
 import { transform_containers } from '../src/markdown/containers.ts';
 import { parseFrontmatter } from '../src/markdown/frontmatter.ts';
-import { remarkHeadings } from '../src/markdown/remark-headings.ts';
+import { compile } from 'mdsvex/compile';
+import { document_plugin } from '../src/markdown/document.ts';
 import { transform_tabs } from '../src/markdown/tabs.ts';
 import { excerpt_of, split_sections, strip_prose } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
@@ -121,34 +122,13 @@ function sectioned(sections: number): { source: string; headings: Heading[] } {
 	return { source, headings };
 }
 
-interface MdNode {
-	type: string;
-	depth?: number;
-	value?: string;
-	children?: MdNode[];
-}
-
-/** An mdast-shaped tree of a page's headings and paragraphs (what remark hands the plugin). */
-function md_tree(source: string): MdNode {
-	const children: MdNode[] = [];
-	for (const line of source.split('\n')) {
-		let depth = 0;
-		while (line[depth] === '#') depth++;
-		if (depth > 0 && line[depth] === ' ') {
-			children.push({
-				type: 'heading',
-				depth,
-				children: [
-					{ type: 'text', value: line.slice(depth + 1) },
-					{ type: 'inlineCode', value: 'wake' }
-				]
-			});
-		} else if (line.trim() !== '') {
-			children.push({ type: 'paragraph', children: [{ type: 'text', value: line }] });
-		}
-	}
-	return { type: 'root', children };
-}
+const DOCUMENT = {
+	heading_ids: true,
+	headings: { min: 2, max: 4 },
+	anchors: true,
+	code_ids: true,
+	overrides: []
+} as const;
 
 bench(
 	'frontmatter: a 120-page docs site',
@@ -170,15 +150,15 @@ bench(
 );
 
 bench(
-	'headings: the TOC of a long page',
-	({ tree }) => {
-		const file = { data: {} as Record<string, unknown> };
-		remarkHeadings({ minDepth: 2, maxDepth: 4 })(tree as never, file);
-		return file.data;
+	'headings: the TOC of a long page, read in the parse',
+	({ source }) => {
+		const doc = document_plugin(source, DOCUMENT);
+		compile(source, { highlight: false, parse_plugins: [doc.plugin] });
+		return doc.facts.headings.length;
 	},
 	{
-		setup: () => ({ tree: md_tree(doc_page(2, 20)) }),
-		scale: (_ctx, k) => ({ tree: md_tree(doc_page(2, 20 * k)) })
+		setup: () => ({ source: doc_page(2, 20) }),
+		scale: (_ctx, k) => ({ source: doc_page(2, 20 * k) })
 	}
 );
 

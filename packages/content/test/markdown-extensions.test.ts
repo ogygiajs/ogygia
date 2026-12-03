@@ -1,5 +1,5 @@
 /**
- * Markdown extensions: another Vite plugin adds rehype entries and a post-mdsvex `finish` step to
+ * Markdown extensions: another Vite plugin adds mdsvex parse plugins and a post-mdsvex `finish` step to
  * content's markdown through its plugin object's `api.ogygiaMarkdown`. `content()` holds each offer
  * for as long as the resolved config lists it, and the preprocessor reads the live set per compile.
  */
@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { __set_build_cache_root } from '@ogygia/compiler';
+import type { NodeView } from 'mdsvex/compile';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import {
 	EXTENSION_API,
@@ -24,24 +25,20 @@ afterAll(() => {
 });
 afterEach(() => hold_markdown_extensions([]));
 
-type Hast = { type?: string; tagName?: string; value?: string; children?: Hast[] };
+function to_shout(node: NodeView): void {
+	while (node.first_child) node.first_child.remove();
+	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
+	node.type = 'html';
+	node.attrs.tag = 'Shout';
+	node.attrs.attributes = {};
+}
 
-/** An extension that turns every `<em>` into a `<Shout>` component and imports it. */
+/** An extension that turns every strong span into a `<Shout>` component and imports it. */
 function shout(salt = 'a'): MarkdownExtension {
-	const rehype = () => (tree: Hast) => {
-		const visit = (n: Hast): void => {
-			n.children?.forEach((c, i) => {
-				if (c.type === 'element' && c.tagName === 'em')
-					n.children![i] = { type: 'raw', value: '<Shout />' };
-				else visit(c);
-			});
-		};
-		visit(tree);
-	};
 	return {
 		name: 'shout',
 		cache_key: () => salt,
-		rehype: [{ enforce: 'pre', plugin: rehype }],
+		parse: [{ name: 'shout', strong_emphasis: { parse: (node) => () => to_shout(node) } }],
 		finish: (code) => ({
 			code,
 			lines: code.includes('<Shout') ? [`import Shout from './Shout.svelte';`] : [],
@@ -61,7 +58,7 @@ describe('markdown extensions', () => {
 	it('a plugin’s extension rewrites the body and adds its module lines', async () => {
 		hold_markdown_extensions([plugin(shout())]);
 		const code = await compile('/app/src/content/ext/a.md', 'Hello *there*.\n');
-		expect(code).toContain('<Shout />');
+		expect(code).toContain('<Shout');
 		expect(code).toContain(`import Shout from './Shout.svelte';`);
 	});
 
@@ -121,11 +118,13 @@ describe('markdown extensions', () => {
 		const tag = (name: string): MarkdownExtension => ({
 			name: 'tag',
 			cache_key: () => name,
-			rehype: [
+			parse: [
 				{
-					enforce: 'pre',
-					plugin: () => (tree: Hast) => {
-						tree.children?.push({ type: 'raw', value: `<i>${name}</i>` });
+					name: 'tag',
+					paragraph: {
+						parse: (node) => () => {
+							node.append('text', ` ${name}`);
+						}
 					}
 				}
 			]

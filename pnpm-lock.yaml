@@ -215,93 +215,12 @@ catalogs:
     '@sveltejs/vite-plugin-svelte':
       specifier: ^7.2.0
       version: 7.2.0
-    '@twinkleplop/annotation':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/bash':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/c':
-      specifier: ^0.2.4
-      version: 0.2.4
-    '@twinkleplop/core':
-      specifier: ^0.4.1
-      version: 0.4.1
-    '@twinkleplop/cpp':
-      specifier: ^0.2.4
-      version: 0.2.4
-    '@twinkleplop/css':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/diff':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/dockerfile':
-      specifier: ^0.2.4
-      version: 0.2.4
-    '@twinkleplop/dotenv':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/go':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/graphql':
-      specifier: ^0.2.4
-      version: 0.2.4
-    '@twinkleplop/html':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/http':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/ini':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/javascript':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/json':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/jsonc':
-      specifier: ^0.1.7
-      version: 0.1.7
-    '@twinkleplop/markdown':
-      specifier: ^0.2.4
-      version: 0.2.4
-    '@twinkleplop/markdown-core':
+    '@twinkleplop/twoslash':
       specifier: ^0.3.1
-      version: 0.3.1
-    '@twinkleplop/powershell':
-      specifier: ^0.2.4
-      version: 0.2.4
-    '@twinkleplop/python':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/rust':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/shellsession':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/sql':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/svelte':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/toml':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/tsx':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/typescript':
-      specifier: ^0.1.10
-      version: 0.1.10
-    '@twinkleplop/yaml':
-      specifier: ^0.1.10
-      version: 0.1.10
+      version: 0.3.4
+    '@twinkleplop/twoslash-svelte':
+      specifier: ^0.3.1
+      version: 0.3.4
     '@types/node':
       specifier: ^26.1.2
       version: 26.1.2
@@ -345,11 +264,8 @@ catalogs:
       specifier: ^2.0.2
       version: 2.0.3
     mdsvex:
-      specifier: ^0.12.8
-      version: 0.12.8
-    micromark:
-      specifier: ^4.0.2
-      version: 4.0.2
+      specifier: ^1.2.0
+      version: 1.2.0
     oxlint-tsgolint:
       specifier: 7.0.2005
       version: 7.0.2005
@@ -364,7 +280,7 @@ catalogs:
       version: 1.62.1
     rolldown:
       specifier: ^1.2.2
-      version: 1.3.4
+      version: 1.2.16
     satori:
       specifier: ^0.33.5
       version: 0.33.5
@@ -522,7 +438,7 @@ importers:
         version: 5.9.4
       mdsvex:
         specifier: 'catalog:'
-        version: 0.12.8(svelte@5.57.3)
+        version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2))(@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
       ogygia:
         specifier: workspace:*
         version: link:../../packages/ogygia
@@ -665,7 +581,7 @@ importers:
         version: 2.0.3(supports-color@8.1.1)
       mdsvex:
         specifier: 'catalog:'
-        version: 0.12.8(svelte@5.57.3)
+        version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@8.1.1))(@twinkleplop/twoslash@0.3.4(supports-color@8.1.1)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
       ogygia-internal-perf:
         specifier: workspace:*
         version: link:../../internal/perf
@@ -925,7 +841,7 @@ importers:
         version: 2.0.3(supports-color@8.1.1)
       mdsvex:
         specifier: 'catalog:'
-        version: 0.12.8(svelte@5.57.3)
+        version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@8.1.1))(@twinkleplop/twoslash@0.3.4(supports-color@8.1.1)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
       ogygia:
         specifier: workspace:*
         version: link:../../packages/ogygia
@@ -945,6 +861,12 @@ importers:
       '@sveltejs/vite-plugin-svelte':
         specifier: 'catalog:'
         version: 7.2.0(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
+      '@twinkleplop/twoslash':
+        specifier: 'catalog:'
+        version: 0.3.4(supports-color@8.1.1)(typescript@6.0.3)
+      '@twinkleplop/twoslash-svelte':
+        specifier: 'catalog:'
+        version: 0.3.4(supports-color@8.1.1)
       magic-string:
         specifier: 'catalog:'
         version: 1.4.5
@@ -1459,9 +1381,6 @@ importers:
       magic-string:
         specifier: 'catalog:'
         version: 1.4.5
-      micromark:
-        specifier: 'catalog:'
-        version: 4.0.2(supports-color@10.2.2)
       tinyglobby:
         specifier: ^0.2.17
         version: 0.2.17
@@ -1495,7 +1414,7 @@ importers:
         version: 30.1.3
       mdsvex:
         specifier: 'catalog:'
-        version: 0.12.8(svelte@5.57.3)
+        version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2))(@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
       rolldown:
         specifier: 'catalog:'
         version: 1.2.16
@@ -1572,105 +1491,15 @@ importers:
       '@orama/orama':
         specifier: ^3.1.18
         version: 3.1.18
-      '@twinkleplop/annotation':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/bash':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/c':
-        specifier: 'catalog:'
-        version: 0.2.4
-      '@twinkleplop/core':
-        specifier: 'catalog:'
-        version: 0.4.1
-      '@twinkleplop/cpp':
-        specifier: 'catalog:'
-        version: 0.2.4
-      '@twinkleplop/css':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/diff':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/dockerfile':
-        specifier: 'catalog:'
-        version: 0.2.4
-      '@twinkleplop/dotenv':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/go':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/graphql':
-        specifier: 'catalog:'
-        version: 0.2.4
-      '@twinkleplop/html':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/http':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/ini':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/javascript':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/json':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/jsonc':
-        specifier: 'catalog:'
-        version: 0.1.7
-      '@twinkleplop/markdown':
-        specifier: 'catalog:'
-        version: 0.2.4
-      '@twinkleplop/markdown-core':
-        specifier: 'catalog:'
-        version: 0.3.1
-      '@twinkleplop/powershell':
-        specifier: 'catalog:'
-        version: 0.2.4
-      '@twinkleplop/python':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/rust':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/shellsession':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/sql':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/svelte':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/toml':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/tsx':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/typescript':
-        specifier: 'catalog:'
-        version: 0.1.10
-      '@twinkleplop/yaml':
-        specifier: 'catalog:'
-        version: 0.1.10
       bits-ui:
         specifier: 'catalog:'
         version: 2.18.1(@internationalized/date@3.12.3)(@sveltejs/kit@2.70.2(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.2.0(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)))(svelte@5.57.3)(typescript@6.0.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)))(svelte@5.57.3)
       magic-string:
         specifier: 'catalog:'
         version: 1.4.5
-      mdast-util-from-markdown:
-        specifier: 'catalog:'
-        version: 2.0.3(supports-color@10.2.2)
       mdsvex:
         specifier: 'catalog:'
-        version: 0.12.8(svelte@5.57.3)
+        version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2))(@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
     devDependencies:
       '@ogygia/compiler':
         specifier: workspace:*
@@ -1693,6 +1522,12 @@ importers:
       '@sveltejs/vite-plugin-svelte':
         specifier: 'catalog:'
         version: 7.2.0(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
+      '@twinkleplop/twoslash':
+        specifier: 'catalog:'
+        version: 0.3.4(supports-color@10.2.2)(typescript@6.0.3)
+      '@twinkleplop/twoslash-svelte':
+        specifier: 'catalog:'
+        version: 0.3.4(supports-color@10.2.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.1.2
@@ -2153,6 +1988,9 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.2
+      mdsvex:
+        specifier: 'catalog:'
+        version: 1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2))(@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
       ogygia:
         specifier: workspace:*
         version: link:../ogygia
@@ -3015,6 +2853,10 @@ importers:
         version: 4.1.12(@opentelemetry/api@1.9.1)(@types/node@26.1.2)(@vitest/browser-playwright@4.1.12)(@vitest/browser-webdriverio@4.1.12)(@vitest/coverage-v8@4.1.12)(happy-dom@21.0.4)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0))
 
 packages:
+
+  '@ampproject/remapping@2.3.0':
+    resolution: {integrity: sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==}
+    engines: {node: '>=6.0.0'}
 
   '@asamuzakjp/css-color@7.2.0':
     resolution: {integrity: sha512-+JNLVlzePs1XiBT5s9aVkEjOePRoB//tk3bc69BGdzQCz7EICVSQuVPZu6tjc7vAJxBx5fama67LbOltwnXzPQ==}
@@ -3991,6 +3833,17 @@ packages:
 
   '@marijn/find-cluster-break@1.0.3':
     resolution: {integrity: sha512-FY+MKLBoTsLNJF/eLWaOsXGdz6uh3Iu1axjPf6TUq92IYumcTcXWHoS747JARLkcdlJ/Waiaxc5wQfFO8jC6NA==}
+
+  '@mdsvex/parse@1.2.0':
+    resolution: {integrity: sha512-I9OrivpH9aGrLVC+Psnb+YURockep6E47LmgHZ+OtPOfujHkt+gmCw25ceuDsn2dfZgZDDOI1NyoZaqJR2bCGA==}
+
+  '@mdsvex/render@1.2.0':
+    resolution: {integrity: sha512-tU2ye1bfQETBWuoUayhvslEp+NwLtCwHvIYmZpHAEcR7Vx/XHQ5MOnJ5hBKx4TPqBcLqeOAtZ1Gvx1AWM7w+eQ==}
+    peerDependencies:
+      svelte: ^5.7.0
+    peerDependenciesMeta:
+      svelte:
+        optional: true
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     resolution: {integrity: sha512-oTXEIha4SsuXdTA4Iyskj0kpdx2yVXdhd75c2v3xGrHFfVMsbhTPZU/nMPL4sWKo4pBHm3aucLaqGlF696dTyQ==}
@@ -5159,6 +5012,12 @@ packages:
   '@twinkleplop/tsx@0.1.10':
     resolution: {integrity: sha512-EDAN/RRsYFtas6fD7MwZujpIzPWlkb4bEnSUsMraxysqgu61WE3gLKj/L+3NC/fWi2QjHFQa7b9KNNo5akY+cw==}
 
+  '@twinkleplop/twoslash-svelte@0.3.4':
+    resolution: {integrity: sha512-Tb5NBvzZb4UtYwT3R0IVb1X8uCfk6nght0MJwdKht/s5H32XuSolqjWHd0wfFlxZNmRU9ERpuZXR5907S331jA==}
+
+  '@twinkleplop/twoslash@0.3.4':
+    resolution: {integrity: sha512-e+uRMVAW60lnSTYKgZ9I48mTY7Q7wm3xhkSXFSdZ8Buq6bYR7FBPO95nrsK23qMULwm/esswY2RfU9Yrz5ZPVA==}
+
   '@twinkleplop/typescript@0.1.10':
     resolution: {integrity: sha512-B8nt+6mO2jOvoIquYb3QJpEnJIbDg4hQx3vNlD9HriVmQ7Re6qHoBx2Cn+OrRuGG3VMJlg73beYhfrjQKy+H7Q==}
 
@@ -5338,6 +5197,11 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@typescript/vfs@1.6.6':
+    resolution: {integrity: sha512-gXw0+tpchiQUjTcbnNIPnyLFIhbwJ7M1VaxLQ1vXhjQxtTBK3sdDLY1ih0jxCu1I5K3V0dDxq8CkVZtIMspC3A==}
+    peerDependencies:
+      typescript: '*'
 
   '@vercel/nft@1.10.2':
     resolution: {integrity: sha512-w+WyX5Ulmj4dtTZrxaulqrjaLZHSbnPzx75SJsTNYmotKsqn1JlLnDJa+lz5hn90HJofhl/2MAtw0mCrgM3qYw==}
@@ -5983,6 +5847,9 @@ packages:
     resolution: {integrity: sha512-Zf5H2Kxt2xjTvbJvP2ZWLEICxA6j+hAmMzIlypy4xcBg1vKVnx89Wy0GbS+kf5cwCVFFzdCFh2XSCFNULS6csw==}
     engines: {node: '>= 0.4'}
 
+  es-module-lexer@1.7.0:
+    resolution: {integrity: sha512-jEQoCwk8hyb2AZziIOLhDqpm5+2ww5uIE6lkO/6jcOCusfk6LhMHpXXfBLXTZ7Ydyt0j4VoUQv6uGNYbdW+kBA==}
+
   es-module-lexer@2.3.1:
     resolution: {integrity: sha512-shc1dbU90Yl/xq1QrC7QRtfcwURZuVRfPhZbDoldJ1cn1gzDvBaBWlv0eFolj5+0znnPJz5TXLxsN77X/12KTA==}
 
@@ -6509,10 +6376,25 @@ packages:
   mdn-data@2.27.1:
     resolution: {integrity: sha512-9Yubnt3e8A0OKwxYSXyhLymGW4sCufcLG6VdiDdUGVkPhpqLxlvP5vl1983gQjJl3tqbrM731mjaZaP68AgosQ==}
 
-  mdsvex@0.12.8:
-    resolution: {integrity: sha512-v2sbRA9QWf0tpYWfREI5Kq7OqqrqoUzfmMKbgdOoWGfPDLc1JYU4EgDDF0N9WFhmjFW5agKrYwo/mDVutBKWKw==}
+  mdsvex@1.2.0:
+    resolution: {integrity: sha512-zlwLAi5hrc5P623n0R4DLF1L++LXCEye32vmMbjO8NmgfIC2Txm5rpB8gLBNL61u+Ysz9IytRs9zxf+vDl5dDA==}
     peerDependencies:
-      svelte: ^3.56.0 || ^4.0.0 || ^5.0.0-next.120
+      '@twinkleplop/twoslash': ^0.3.1
+      '@twinkleplop/twoslash-svelte': ^0.3.1
+      katex: '>=0.16.0'
+      svelte: ^5.7.0
+      vite: '>=6.0.0'
+    peerDependenciesMeta:
+      '@twinkleplop/twoslash':
+        optional: true
+      '@twinkleplop/twoslash-svelte':
+        optional: true
+      katex:
+        optional: true
+      svelte:
+        optional: true
+      vite:
+        optional: true
 
   micromark-core-commonmark@2.0.3:
     resolution: {integrity: sha512-RDBrHEMSxVFLg6xvnXmb1Ayr2WzLAWjeSATAoxwKYJV94TeNavgoIdA0a9ytzDSVzBy2YKFK+emCPOEibLeCrg==}
@@ -6810,13 +6692,6 @@ packages:
   postcss@8.5.34:
     resolution: {integrity: sha512-P1Qzj0XXZjMda74C7qiVnBG90UKNbyNUAOeQRBW8X63RsIMV57gevRqjnkELdwtZ/S2/uQFksJhmwuN8xShLPw==}
     engines: {node: ^10 || ^12 || >=14}
-
-  prism-svelte@0.4.7:
-    resolution: {integrity: sha512-yABh19CYbM24V7aS7TuPYRNMqthxwbvx6FF/Rw920YbyBWO3tnyPIqRMgHuSVsLmuHkkBS1Akyof463FVdkeDQ==}
-
-  prismjs@1.30.0:
-    resolution: {integrity: sha512-DEvV2ZF2r2/63V+tK8hQvrR2ZGn10srHbXviTlcv7Kpzw8jWiNTqbVgjO3IY8RxrrOUF8VPMQQFysYYYv0YZxw==}
-    engines: {node: '>=6'}
 
   process-nextick-args@2.0.1:
     resolution: {integrity: sha512-3ouUOpQhtgrbOa17J7+uxOTpITYWaGP7/AhoR3+A+/1e9skrzelGi/dXzEYyvbxubEF6Wn2ypscTKiKJFFn1ag==}
@@ -7307,6 +7182,10 @@ packages:
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
 
+  temml@0.14.0:
+    resolution: {integrity: sha512-tz1LW/5IZpThK8c7ZpdTSH/n56eAj+ThirLieErtKxYC3EKCIiB4sKdRUehAgH+fQmvIKqMfP3gqTLBdLpy9zw==}
+    engines: {node: '>=18.13.0'}
+
   text-decoder@1.2.7:
     resolution: {integrity: sha512-vlLytXkeP4xvEq2otHeJfSQIRyWxo/oZGEbXrtEEF9Hnmrdly59sUbzZ/QgyWuLYHctCHxFF4tRQZNQ9k60ExQ==}
 
@@ -7398,6 +7277,14 @@ packages:
     resolution: {integrity: sha512-3GJYwig8ygEI89oaOZdduJX8/aw6O9eRPYHoIt6T3FZl9hkKjiyIspufJoVgqXihPoJu8M5CSV0DlZvzfohBCw==}
     hasBin: true
 
+  twoslash-protocol@0.3.9:
+    resolution: {integrity: sha512-9/iwp+CXOnjFMPQuPL5PkuRbZnDoNpBvtJCLs9t8kDYkL3YHujbvnHfZA1i5fApDftVEdBw+T/4F+dH5kIzpYQ==}
+
+  twoslash@0.3.9:
+    resolution: {integrity: sha512-rDclk+OtzuTX+tnea7DYLCkqGQ3eP0IyfD+kzUJ7t46X/NzlaxwrhecmEBNuSCuEn3V+n1PhcjUUQQ7gUJzX5Q==}
+    peerDependencies:
+      typescript: ^5.5.0 || ^6.0.0
+
   type-fest@4.26.0:
     resolution: {integrity: sha512-OduNjVJsFbifKb57UqZ2EMP1i4u64Xwow3NYXUtBbD4vIwJdQd4+xl8YDou1dlm4DVrtwT/7Ky8z8WyCULVfxw==}
     engines: {node: '>=16'}
@@ -7405,6 +7292,11 @@ packages:
   type-fest@4.41.0:
     resolution: {integrity: sha512-TeTSQ6H5YHvpqVwBRcnLDCBnDOHWYu7IvGbHT6N8AOymcr9PJGjc1GTtiWZTYg0NCgYwvnYWEkVChQAr9bjfwA==}
     engines: {node: '>=16'}
+
+  typescript@5.9.3:
+    resolution: {integrity: sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==}
+    engines: {node: '>=14.17'}
+    hasBin: true
 
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
@@ -7450,20 +7342,8 @@ packages:
   unicode-trie@2.0.0:
     resolution: {integrity: sha512-x7bc76x0bm4prf1VLg79uhAzKw8DVboClSN5VxJuQ+LKDOVEW9CdH+VY7SP+vX7xCYQqzzgQpFqz15zeLvAtZQ==}
 
-  unist-util-is@4.1.0:
-    resolution: {integrity: sha512-ZOQSsnce92GrxSqlnEEseX0gi7GH9zTJZ0p9dtu87WRb/37mMPO2Ilx1s/t9vBHrFhbgweUwb+t7cIn5dxPhZg==}
-
-  unist-util-stringify-position@2.0.3:
-    resolution: {integrity: sha512-3faScn5I+hy9VleOq/qNbAd6pAx7iH5jYBMS9I1HgQVijz/4mv5Bvw5iw1sC/90CODiKo81G/ps8AJrISn687g==}
-
   unist-util-stringify-position@4.0.0:
     resolution: {integrity: sha512-0ASV06AAoKCDkS2+xw5RXJywruurpbC4JZSm7nr7MOt1ojAzvyyaO+UxZf18j8FCF6kmzCZKcAgN/yu2gm2XgQ==}
-
-  unist-util-visit-parents@3.1.1:
-    resolution: {integrity: sha512-1KROIZWo6bcMrZEwiH2UrXDyalAa0uqzWCxCJj6lPOvTve2WkfgCytoDTPaMnodXh1WrXOq0haVYHj99ynJlsg==}
-
-  unist-util-visit@2.0.3:
-    resolution: {integrity: sha512-iJ4/RczbJMkD0712mGktuGpm/U4By4FfDonL7N/9tATGIF4imikjOuagyMY53tnZq3NP6BcmlrHhEKAfGWjh7Q==}
 
   urlpattern-polyfill@10.1.0:
     resolution: {integrity: sha512-IGjKp/o0NL3Bso1PymYURCJxMPNAf/ILOpendP9f5B6e1rTJgdgiOvgfoT8VxCAdY+Wisb9uhGaJJf3yZ2V9nw==}
@@ -7489,9 +7369,6 @@ packages:
   verkit@0.5.0:
     resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
     engines: {node: '>=18.12.0'}
-
-  vfile-message@2.0.4:
-    resolution: {integrity: sha512-DjssxRGkMvifUOJre00juHoP9DPWuzjxKuMDrhNbk2TdaYYBNMStsNhEOt3idrtI12VQYM/1+iM0KOzXi4pxwQ==}
 
   vite-imagetools@12.0.0:
     resolution: {integrity: sha512-OafPbvTNTaWy/IDKfjO58rNIPL4+yazyd/6A9qqL5h/ThmDiCjWTOxPgQxbBmmmhFjbGOTvsO63qGrapXZCD0A==}
@@ -7878,6 +7755,11 @@ packages:
     engines: {node: '>=18'}
 
 snapshots:
+
+  '@ampproject/remapping@2.3.0':
+    dependencies:
+      '@jridgewell/gen-mapping': 0.3.13
+      '@jridgewell/trace-mapping': 0.3.31
 
   '@asamuzakjp/css-color@7.2.0':
     dependencies:
@@ -8656,6 +8538,14 @@ snapshots:
       - supports-color
 
   '@marijn/find-cluster-break@1.0.3': {}
+
+  '@mdsvex/parse@1.2.0': {}
+
+  '@mdsvex/render@1.2.0(svelte@5.57.3)':
+    dependencies:
+      '@mdsvex/parse': 1.2.0
+    optionalDependencies:
+      svelte: 5.57.3
 
   '@napi-rs/lzma-linux-x64-gnu@1.5.1':
     optional: true
@@ -9676,6 +9566,74 @@ snapshots:
       '@twinkleplop/javascript': 0.1.10
       '@twinkleplop/typescript': 0.1.10
 
+  '@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2)':
+    dependencies:
+      '@jridgewell/sourcemap-codec': 1.6.0
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/svelte': 0.1.10
+      '@twinkleplop/twoslash': 0.3.4(supports-color@10.2.2)(typescript@5.9.3)
+      '@volar/language-core': 2.4.28
+      svelte: 5.57.3
+      svelte2tsx: 0.7.60(svelte@5.57.3)(typescript@5.9.3)
+      twoslash: 0.3.9(supports-color@10.2.2)(typescript@5.9.3)
+      twoslash-protocol: 0.3.9
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - '@typescript-eslint/types'
+      - supports-color
+
+  '@twinkleplop/twoslash-svelte@0.3.4(supports-color@8.1.1)':
+    dependencies:
+      '@jridgewell/sourcemap-codec': 1.6.0
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/svelte': 0.1.10
+      '@twinkleplop/twoslash': 0.3.4(supports-color@8.1.1)(typescript@5.9.3)
+      '@volar/language-core': 2.4.28
+      svelte: 5.57.3
+      svelte2tsx: 0.7.60(svelte@5.57.3)(typescript@5.9.3)
+      twoslash: 0.3.9(supports-color@8.1.1)(typescript@5.9.3)
+      twoslash-protocol: 0.3.9
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - '@typescript-eslint/types'
+      - supports-color
+
+  '@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@5.9.3)':
+    dependencies:
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/typescript': 0.1.10
+      twoslash: 0.3.9(supports-color@10.2.2)(typescript@5.9.3)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
+  '@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3)':
+    dependencies:
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/typescript': 0.1.10
+      twoslash: 0.3.9(supports-color@10.2.2)(typescript@6.0.3)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
+  '@twinkleplop/twoslash@0.3.4(supports-color@8.1.1)(typescript@5.9.3)':
+    dependencies:
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/typescript': 0.1.10
+      twoslash: 0.3.9(supports-color@8.1.1)(typescript@5.9.3)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
+  '@twinkleplop/twoslash@0.3.4(supports-color@8.1.1)(typescript@6.0.3)':
+    dependencies:
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/typescript': 0.1.10
+      twoslash: 0.3.9(supports-color@8.1.1)(typescript@6.0.3)
+    transitivePeerDependencies:
+      - supports-color
+      - typescript
+
   '@twinkleplop/typescript@0.1.10':
     dependencies:
       '@twinkleplop/core': 0.4.1
@@ -9796,6 +9754,34 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@typescript/vfs@1.6.6(supports-color@10.2.2)(typescript@5.9.3)':
+    dependencies:
+      debug: 4.4.3(supports-color@10.2.2)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  '@typescript/vfs@1.6.6(supports-color@10.2.2)(typescript@6.0.3)':
+    dependencies:
+      debug: 4.4.3(supports-color@10.2.2)
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
+
+  '@typescript/vfs@1.6.6(supports-color@8.1.1)(typescript@5.9.3)':
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  '@typescript/vfs@1.6.6(supports-color@8.1.1)(typescript@6.0.3)':
+    dependencies:
+      debug: 4.4.3(supports-color@8.1.1)
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
 
   '@vercel/nft@1.10.2(rollup@4.62.4)(supports-color@10.2.2)':
     dependencies:
@@ -10051,10 +10037,8 @@ snapshots:
   '@volar/language-core@2.4.28':
     dependencies:
       '@volar/source-map': 2.4.28
-    optional: true
 
-  '@volar/source-map@2.4.28':
-    optional: true
+  '@volar/source-map@2.4.28': {}
 
   '@vue/compiler-core@3.5.44':
     dependencies:
@@ -10654,6 +10638,8 @@ snapshots:
 
   es-errors@1.3.0: {}
 
+  es-module-lexer@1.7.0: {}
+
   es-module-lexer@2.3.1: {}
 
   esbuild@0.25.12:
@@ -11246,23 +11232,6 @@ snapshots:
     dependencies:
       semver: 7.8.5
 
-  mdast-util-from-markdown@2.0.3(supports-color@10.2.2):
-    dependencies:
-      '@types/mdast': 4.0.4
-      '@types/unist': 3.0.3
-      decode-named-character-reference: 1.3.0
-      devlop: 1.1.0
-      mdast-util-to-string: 4.0.0
-      micromark: 4.0.2(supports-color@10.2.2)
-      micromark-util-decode-numeric-character-reference: 2.0.2
-      micromark-util-decode-string: 2.0.1
-      micromark-util-normalize-identifier: 2.0.1
-      micromark-util-symbol: 2.0.1
-      micromark-util-types: 2.0.2
-      unist-util-stringify-position: 4.0.0
-    transitivePeerDependencies:
-      - supports-color
-
   mdast-util-from-markdown@2.0.3(supports-color@8.1.1):
     dependencies:
       '@types/mdast': 4.0.4
@@ -11286,15 +11255,89 @@ snapshots:
 
   mdn-data@2.27.1: {}
 
-  mdsvex@0.12.8(svelte@5.57.3):
+  mdsvex@1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@10.2.2))(@twinkleplop/twoslash@0.3.4(supports-color@10.2.2)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)):
     dependencies:
-      '@types/mdast': 4.0.4
-      '@types/unist': 2.0.11
-      prism-svelte: 0.4.7
-      prismjs: 1.30.0
+      '@ampproject/remapping': 2.3.0
+      '@mdsvex/parse': 1.2.0
+      '@mdsvex/render': 1.2.0(svelte@5.57.3)
+      '@twinkleplop/annotation': 0.1.10
+      '@twinkleplop/bash': 0.1.10
+      '@twinkleplop/c': 0.2.4
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/cpp': 0.2.4
+      '@twinkleplop/css': 0.1.10
+      '@twinkleplop/diff': 0.1.10
+      '@twinkleplop/dockerfile': 0.2.4
+      '@twinkleplop/dotenv': 0.1.10
+      '@twinkleplop/go': 0.1.10
+      '@twinkleplop/graphql': 0.2.4
+      '@twinkleplop/html': 0.1.10
+      '@twinkleplop/http': 0.1.10
+      '@twinkleplop/ini': 0.1.10
+      '@twinkleplop/javascript': 0.1.10
+      '@twinkleplop/json': 0.1.10
+      '@twinkleplop/jsonc': 0.1.7
+      '@twinkleplop/markdown': 0.2.4
+      '@twinkleplop/markdown-core': 0.3.1
+      '@twinkleplop/powershell': 0.2.4
+      '@twinkleplop/python': 0.1.10
+      '@twinkleplop/rust': 0.1.10
+      '@twinkleplop/shellsession': 0.1.10
+      '@twinkleplop/sql': 0.1.10
+      '@twinkleplop/svelte': 0.1.10
+      '@twinkleplop/toml': 0.1.10
+      '@twinkleplop/tsx': 0.1.10
+      '@twinkleplop/typescript': 0.1.10
+      '@twinkleplop/yaml': 0.1.10
+      es-module-lexer: 1.7.0
+      temml: 0.14.0
+    optionalDependencies:
+      '@twinkleplop/twoslash': 0.3.4(supports-color@10.2.2)(typescript@6.0.3)
+      '@twinkleplop/twoslash-svelte': 0.3.4(supports-color@10.2.2)
       svelte: 5.57.3
-      unist-util-visit: 2.0.3
-      vfile-message: 2.0.4
+      vite: 8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)
+
+  mdsvex@1.2.0(@twinkleplop/twoslash-svelte@0.3.4(supports-color@8.1.1))(@twinkleplop/twoslash@0.3.4(supports-color@8.1.1)(typescript@6.0.3))(svelte@5.57.3)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)):
+    dependencies:
+      '@ampproject/remapping': 2.3.0
+      '@mdsvex/parse': 1.2.0
+      '@mdsvex/render': 1.2.0(svelte@5.57.3)
+      '@twinkleplop/annotation': 0.1.10
+      '@twinkleplop/bash': 0.1.10
+      '@twinkleplop/c': 0.2.4
+      '@twinkleplop/core': 0.4.1
+      '@twinkleplop/cpp': 0.2.4
+      '@twinkleplop/css': 0.1.10
+      '@twinkleplop/diff': 0.1.10
+      '@twinkleplop/dockerfile': 0.2.4
+      '@twinkleplop/dotenv': 0.1.10
+      '@twinkleplop/go': 0.1.10
+      '@twinkleplop/graphql': 0.2.4
+      '@twinkleplop/html': 0.1.10
+      '@twinkleplop/http': 0.1.10
+      '@twinkleplop/ini': 0.1.10
+      '@twinkleplop/javascript': 0.1.10
+      '@twinkleplop/json': 0.1.10
+      '@twinkleplop/jsonc': 0.1.7
+      '@twinkleplop/markdown': 0.2.4
+      '@twinkleplop/markdown-core': 0.3.1
+      '@twinkleplop/powershell': 0.2.4
+      '@twinkleplop/python': 0.1.10
+      '@twinkleplop/rust': 0.1.10
+      '@twinkleplop/shellsession': 0.1.10
+      '@twinkleplop/sql': 0.1.10
+      '@twinkleplop/svelte': 0.1.10
+      '@twinkleplop/toml': 0.1.10
+      '@twinkleplop/tsx': 0.1.10
+      '@twinkleplop/typescript': 0.1.10
+      '@twinkleplop/yaml': 0.1.10
+      es-module-lexer: 1.7.0
+      temml: 0.14.0
+    optionalDependencies:
+      '@twinkleplop/twoslash': 0.3.4(supports-color@8.1.1)(typescript@6.0.3)
+      '@twinkleplop/twoslash-svelte': 0.3.4(supports-color@8.1.1)
+      svelte: 5.57.3
+      vite: 8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)
 
   micromark-core-commonmark@2.0.3:
     dependencies:
@@ -11406,28 +11449,6 @@ snapshots:
   micromark-util-symbol@2.0.1: {}
 
   micromark-util-types@2.0.2: {}
-
-  micromark@4.0.2(supports-color@10.2.2):
-    dependencies:
-      '@types/debug': 4.1.13
-      debug: 4.4.3(supports-color@10.2.2)
-      decode-named-character-reference: 1.3.0
-      devlop: 1.1.0
-      micromark-core-commonmark: 2.0.3
-      micromark-factory-space: 2.0.1
-      micromark-util-character: 2.1.1
-      micromark-util-chunked: 2.0.1
-      micromark-util-combine-extensions: 2.0.1
-      micromark-util-decode-numeric-character-reference: 2.0.2
-      micromark-util-encode: 2.0.1
-      micromark-util-normalize-identifier: 2.0.1
-      micromark-util-resolve-all: 2.0.1
-      micromark-util-sanitize-uri: 2.0.1
-      micromark-util-subtokenize: 2.1.0
-      micromark-util-symbol: 2.0.1
-      micromark-util-types: 2.0.2
-    transitivePeerDependencies:
-      - supports-color
 
   micromark@4.0.2(supports-color@8.1.1):
     dependencies:
@@ -11704,10 +11725,6 @@ snapshots:
       nanoid: 3.3.20
       picocolors: 1.1.1
       source-map-js: 1.2.4
-
-  prism-svelte@0.4.7: {}
-
-  prismjs@1.30.0: {}
 
   process-nextick-args@2.0.1: {}
 
@@ -12237,6 +12254,13 @@ snapshots:
     transitivePeerDependencies:
       - '@sveltejs/kit'
 
+  svelte2tsx@0.7.60(svelte@5.57.3)(typescript@5.9.3):
+    dependencies:
+      dedent-js: 1.0.1
+      scule: 1.3.0
+      svelte: 5.57.3
+      typescript: 5.9.3
+
   svelte2tsx@0.7.60(svelte@5.57.3)(typescript@6.0.3):
     dependencies:
       dedent-js: 1.0.1
@@ -12351,6 +12375,8 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
+  temml@0.14.0: {}
+
   text-decoder@1.2.7:
     dependencies:
       b4a: 1.9.0
@@ -12428,9 +12454,45 @@ snapshots:
       '@turbo/windows-64': 2.11.10
       '@turbo/windows-arm64': 2.11.10
 
+  twoslash-protocol@0.3.9: {}
+
+  twoslash@0.3.9(supports-color@10.2.2)(typescript@5.9.3):
+    dependencies:
+      '@typescript/vfs': 1.6.6(supports-color@10.2.2)(typescript@5.9.3)
+      twoslash-protocol: 0.3.9
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  twoslash@0.3.9(supports-color@10.2.2)(typescript@6.0.3):
+    dependencies:
+      '@typescript/vfs': 1.6.6(supports-color@10.2.2)(typescript@6.0.3)
+      twoslash-protocol: 0.3.9
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
+
+  twoslash@0.3.9(supports-color@8.1.1)(typescript@5.9.3):
+    dependencies:
+      '@typescript/vfs': 1.6.6(supports-color@8.1.1)(typescript@5.9.3)
+      twoslash-protocol: 0.3.9
+      typescript: 5.9.3
+    transitivePeerDependencies:
+      - supports-color
+
+  twoslash@0.3.9(supports-color@8.1.1)(typescript@6.0.3):
+    dependencies:
+      '@typescript/vfs': 1.6.6(supports-color@8.1.1)(typescript@6.0.3)
+      twoslash-protocol: 0.3.9
+      typescript: 6.0.3
+    transitivePeerDependencies:
+      - supports-color
+
   type-fest@4.26.0: {}
 
   type-fest@4.41.0: {}
+
+  typescript@5.9.3: {}
 
   typescript@6.0.3: {}
 
@@ -12485,26 +12547,9 @@ snapshots:
       pako: 0.2.9
       tiny-inflate: 1.0.3
 
-  unist-util-is@4.1.0: {}
-
-  unist-util-stringify-position@2.0.3:
-    dependencies:
-      '@types/unist': 2.0.11
-
   unist-util-stringify-position@4.0.0:
     dependencies:
       '@types/unist': 3.0.3
-
-  unist-util-visit-parents@3.1.1:
-    dependencies:
-      '@types/unist': 2.0.11
-      unist-util-is: 4.1.0
-
-  unist-util-visit@2.0.3:
-    dependencies:
-      '@types/unist': 2.0.11
-      unist-util-is: 4.1.0
-      unist-util-visit-parents: 3.1.1
 
   urlpattern-polyfill@10.1.0: {}
 
@@ -12519,11 +12564,6 @@ snapshots:
   varint@6.0.0: {}
 
   verkit@0.5.0: {}
-
-  vfile-message@2.0.4:
-    dependencies:
-      '@types/unist': 2.0.11
-      unist-util-stringify-position: 2.0.3
 
   vite-imagetools@12.0.0(@types/node@26.1.2)(rollup@4.62.4)(vite@8.3.5(@types/node@26.1.2)(esbuild@0.28.1)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.104.1)(yaml@2.9.0)):
     dependencies:
