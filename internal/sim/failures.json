@@ -4359,15 +4359,57 @@
 		},
 		{
 			"site": "packages/core/src/class-downloads.ts > page_value_reviver > catch:0",
-			"reason": "a class given up reads as missing in a page value: the catch made to rethrow leaves the context root unread, and the test's value is not missing but the whole root",
+			"reason": "a class that did not load reads as a failed value in a page value: the catch made to rethrow leaves the context root unread, and the test's other key is not there",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page context root whose class was given up reads with that value missing, and the rest of it"
+			"name": "a page context root whose class was given up fails only where that value is read: the other keys read (#2296)"
 		},
 		{
 			"site": "packages/core/src/class-downloads.ts > page_value_reviver > throw:0",
-			"reason": "a class the page never gave up is the decode's failure, as before: without the rethrow its value reads as missing and the rest of the root reads, and the test sees the root",
+			"reason": "a decode that fails for any reason but a class that did not load is the decode's failure, as before: without the rethrow the value reads as nothing and the rest of the root reads, and the test sees the root",
 			"test": "packages/core/test/browser/class-download-seeds.test.ts",
-			"name": "a page context root whose class the page never gave up reads as before: its decode fails, and provides nothing"
+			"name": "a page context root whose decode fails for another reason than a class provides nothing, as before"
+		},
+		{
+			"site": "packages/core/src/class-downloads.ts > fail_read > throw:0",
+			"reason": "a failed value throws its decode's error on any use: without the throw a read gives `undefined` and nothing fails",
+			"test": "packages/core/test/browser/class-download-seeds.test.ts",
+			"name": "a page seed whose class was given up fails only where that value is read: the rest of it reads (#2296)"
+		},
+		{
+			"site": "packages/core/src/runtime/import-again.ts > status_told > fetch:0",
+			"reason": "a WebKit retry's status is read from the file: without the read a 404 reads as a file that came, and the loader is stuck",
+			"test": "packages/core/test/import-again.test.ts",
+			"name": "a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325)"
+		},
+		{
+			"site": "packages/core/src/runtime/import-again.ts > status_told > reject:0",
+			"reason": "a status read that got no response tells nothing: the retry is asked for again, never stuck",
+			"test": "packages/core/test/import-again.test.ts",
+			"name": "a status read that gets no response leaves the loader asking again, never stuck (#2325)"
+		},
+		{
+			"site": "packages/core/src/runtime/import-again.ts > status_told > timer:0",
+			"reason": "a status read is called off after its wait: without the timer a read that never answers holds the loader's verdict, and every later call, for good",
+			"test": "packages/core/test/import-again.test.ts",
+			"name": "a status read that gets no answer in its wait, and is called off leaves the loader asking again, never stuck (#2325)"
+		},
+		{
+			"site": "packages/core/src/runtime/import-again.ts > status_told > abort:0",
+			"reason": "the wait's end calls the read off: without the abort the read never settles and the loader's verdict waits for good",
+			"test": "packages/core/test/import-again.test.ts",
+			"name": "a status read that gets no answer in its wait, and is called off leaves the loader asking again, never stuck (#2325)"
+		},
+		{
+			"site": "packages/core/src/runtime/seeds.ts > same_json > catch:0",
+			"reason": "a Kit page value JSON cannot write counts as older: without the catch the facts' merge fails and dev names no key",
+			"test": "packages/core/test/browser/page-facts-visit.test.ts",
+			"name": "on a Kit page a value JSON cannot write (a BigInt, a value whose class did not load) still counts as older: dev names its key"
+		},
+		{
+			"site": "packages/core/src/runtime/page-defer.ts > install_page_defer > read > catch:0",
+			"reason": "a mangled streamed chunk settles null, never hangs its `{#await}`",
+			"test": "packages/core/test/page-defer.test.ts",
+			"name": "a mangled streamed chunk settles its promise with null, never leaving its {#await} pending"
 		},
 		{
 			"site": "packages/core/src/runtime/wire-classes.ts > attempt > timer:0",
@@ -6734,7 +6776,6 @@
 		"packages/core/src/runtime/morph.ts > carry_shadows > catch:0",
 		"packages/core/src/runtime/nav-handle.ts > (module) > import:0",
 		"packages/core/src/runtime/nav-handle.ts > invalidate_all > stale:0",
-		"packages/core/src/runtime/page-defer.ts > install_page_defer > live > catch:0",
 		"packages/core/src/runtime/region-endpoint-url.ts > capability_expired > catch:0",
 		"packages/core/src/runtime/region-endpoint-url.ts > deny_of > catch:0",
 		"packages/core/src/runtime/region-sheets.ts > sheet_of > error-event:0",

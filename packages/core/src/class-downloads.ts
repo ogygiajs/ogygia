@@ -2,9 +2,13 @@ import type { Life } from '@ogygia/machine';
 
 /** How a class module's loads failed for good: no response came on any try (`dropped`), a
  *  download got an answer and the module still did not load (`failed`: an error status, or a
- *  module it imports that failed), or its loader could not tell which (`unknown`: a module that
- *  shares its chunk). */
-export type ClassFailure = 'dropped' | 'failed' | 'unknown';
+ *  module it imports that failed), its file came and its code threw as it ran (`threw`), or its
+ *  loader could not tell which (`unknown`: a module that shares its chunk). */
+export type ClassFailure = 'dropped' | 'failed' | 'threw' | 'unknown';
+
+/** The failures no later try heals, so a give-up for them lasts for the tab: the server answered,
+ *  or the code itself threw. */
+export const FOR_TAB: ReadonlySet<ClassFailure> = new Set<ClassFailure>(['failed', 'threw']);
 
 type GivenUp = { readonly failure: ClassFailure; readonly until: Life | null };
 
@@ -56,8 +60,9 @@ export function give_up_class(tag: string, failure: ClassFailure, until: Life | 
 }
 
 /** How the module of the class `tag` was given up ({@link give_up_class}) for `owner` (a page's
- *  visit): by that page, or for the tab; `null` when it was not. With no `owner`, by any page
- *  still open (a decode of a page value, which runs once its own page settled the class). */
+ *  visit): by that page, or for the tab; `null` when it was not. With no `owner`, by any holder
+ *  still open, a navigation in flight included: never what a page reads by, only what a look at
+ *  the whole record asks. */
 export function class_give_up(tag: string, owner?: Life | null): ClassFailure | null {
 	for (const given of open_give_ups(path_of(tag)))
 		if (owner === undefined || given.until === null || given.until === owner) return given.failure;
@@ -76,18 +81,51 @@ function open_give_ups(path: string): GivenUp[] {
 	return open;
 }
 
+/** What reading a failed value does: throw its decode's error. */
+const fail_read = (error: unknown) => (): never => {
+	throw error;
+};
+
 /**
- * A page value's reviver (the page seed, a provided context) over `inner`, the hub's: an instance
- * of a class whose module was given up ({@link give_up_class}) reads as `undefined`, the failure
- * said already; any other failure is the decode's.
+ * A value that could not be read (`error`, its decode's): any use of it (a property read, `in`,
+ * its keys, its prototype, a write) throws `error`, so exactly the code that reads it fails, and
+ * a page value around it (the rest of the page seed, the other context keys) reads as normal.
+ */
+function failed_value(error: unknown): object {
+	const fail = fail_read(error);
+	return new Proxy(
+		{},
+		{
+			get: fail,
+			set: fail,
+			has: fail,
+			ownKeys: fail,
+			getOwnPropertyDescriptor: fail,
+			defineProperty: fail,
+			deleteProperty: fail,
+			getPrototypeOf: fail,
+			setPrototypeOf: fail,
+			isExtensible: fail,
+			preventExtensions: fail
+		}
+	);
+}
+
+/**
+ * A page value's reviver (the page seed, page facts, a streamed page value, a remote seed, a
+ * provided context) over `inner`, the hub's: an instance whose class is not loaded (its module
+ * failed, or was never loaded here) reads as a failed value, which throws the decode's
+ * `transportable_class_missing` where it is read (#2296). The page said its give-up already
+ * (../runtime/wire-classes.ts); a region that reads it fails with it. Any other failure is the
+ * decode's.
  */
 export function page_value_reviver(inner: (ref: never) => unknown): (ref: never) => unknown {
 	return (ref) => {
 		try {
 			return inner(ref);
 		} catch (error) {
-			const tag = (ref as { t?: unknown } | null)?.t;
-			if (typeof tag === 'string' && class_given_up(tag)) return undefined;
+			if ((error as { code?: unknown } | null)?.code === 'transportable_class_missing')
+				return failed_value(error);
 			throw error;
 		}
 	};

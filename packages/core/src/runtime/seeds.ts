@@ -7,15 +7,14 @@ import { capture_region_ids } from './region-ids.ts';
 import { kit_page_thread } from './kit-page-thread.svelte.ts';
 import { boot_link } from './lazy-link.ts';
 import { remote_seeds, remote_seeds_on } from 'ogygia:boot/remote-seeds';
+import { page_value_decoders } from './page-decoders.ts';
 import {
-	L_PAGE_VALUE_REVIVER,
 	L_ROUTER,
 	L_RUNTIME_SESSION,
 	L_SERVER_CHANNEL,
 	L_WITH_DEVALUE
 } from './boot-link-index.ts';
 import { warn } from '../messages/lazy.ts';
-import { REF_WIRE_KEY } from '../ref-key.ts';
 import { PAGE_SEED_SELECTOR } from '../page-seed-selector.ts';
 import { OGYGIA_PAGE_UNSHIPPED } from '../wire-markup.ts';
 import { page_hook } from '../page-globals.ts';
@@ -55,21 +54,14 @@ export function seed_parse_count(): number {
 	return parses;
 }
 
-function seed_revivers(): Record<string, (payload: never) => unknown> {
-	const revivers = page_defer_revivers(transport_decoders);
-	const wired = revivers[REF_WIRE_KEY];
-	const lenient = boot_link()[L_PAGE_VALUE_REVIVER];
-	if (wired && lenient) revivers[REF_WIRE_KEY] = lenient(wired);
-	return revivers;
-}
-
 function parse_page_seed(el: Element): PageSeed | null {
 	parses++;
 	try {
-		install_page_defer(transport_decoders);
+		const decoders = page_value_decoders(transport_decoders);
+		install_page_defer(decoders);
 		const raw = capture_region_ids(
 			el.ownerDocument,
-			() => parse_sidecar_text(el, seed_revivers()) as PageSeed
+			() => parse_sidecar_text(el, page_defer_revivers(decoders)) as PageSeed
 		);
 		if (boot_link()[L_ROUTER] && !DEVTOOLS) el.textContent = '';
 		watch_unshipped(raw, el.getAttribute(OGYGIA_PAGE_UNSHIPPED));
@@ -167,13 +159,27 @@ function absorb_page_facts(): void {
 	);
 }
 
+/** Whether `a` and `b` write the same JSON; a value that cannot be written (a failed value, which
+ *  throws where it is read) is never the same. */
+function same_json(a: unknown, b: unknown): boolean {
+	try {
+		return JSON.stringify(a) === JSON.stringify(b);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a value that cannot be written is told apart: it counts as newer, and the warning names its key
+	} catch {
+		return false;
+	}
+}
+
 function merge_page_facts(): void {
 	const queued = session().visit.facts.splice(0);
 	let merged: Record<string, unknown> | null = null;
 	for (const text of queued) {
 		let facts: Record<string, unknown>;
 		try {
-			facts = parse_wire_text(text, false, transport_decoders) as Record<string, unknown>;
+			facts = parse_wire_text(text, false, page_value_decoders(transport_decoders)) as Record<
+				string,
+				unknown
+			>;
 		} catch (e) {
 			if (import.meta.env.DEV) warn('page_payload_unreadable', { what: 'facts' }, e);
 			continue;
@@ -187,7 +193,7 @@ function merge_page_facts(): void {
 		if (import.meta.env.DEV) {
 			const data = (kit.page.data ?? {}) as Record<string, unknown>;
 			const older = Object.keys(merged).filter(
-				(k) => data[k] !== merged![k] && JSON.stringify(data[k]) !== JSON.stringify(merged![k])
+				(k) => data[k] !== merged![k] && !same_json(data[k], merged![k])
 			);
 			if (older.length) warn('region_newer_page_data', { keys: older.join(', ') });
 		}

@@ -146,8 +146,18 @@ it('a page context root whose class no page gave up still provides its other key
 
 	const read = collect_provided_context(null);
 	expect(read?.get('theme')).toBe('dark');
-	const error = thrown_by(() => (read?.get('stamp') as { label?: unknown }).label);
+	const stamp = read?.get('stamp') as { label?: unknown };
+	const error = thrown_by(() => stamp.label);
 	expect(error?.code).toBe('transportable_class_missing');
+});
+
+it('a page context root whose decode fails for another reason than a class provides nothing, as before', () => {
+	script(
+		{ type: 'application/ogygia-ctx', 'data-ogygia-provide-page': '' },
+		'[{"theme":1,"other":5},["OgygiaRef",2],{"k":3,"i":4},"no-such-kind","x1","dark"]'
+	);
+
+	expect(collect_provided_context(null)?.get('other')).toBeUndefined();
 });
 
 it('a class a navigation still in flight gave up is not read as given up by the page on screen: its value fails when read, with its own cause (#2326)', () => {

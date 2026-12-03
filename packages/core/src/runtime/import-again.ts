@@ -23,7 +23,7 @@
  * imports nothing of the boot (only `@ogygia/machine`, which the boot runs on); the boot hands it
  * its message (`on_reload_needed`).
  */
-import { buggify, noop, registry, say, STALE } from '@ogygia/machine';
+import { buggify, net, noop, registry, say, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import * as life from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -205,6 +205,32 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
+/** How long a read of a file's status ({@link status_told}) waits for its answer. */
+const STATUS_WAIT_MS = 5000;
+
+/**
+ * The status of `url`'s download, `landed` being what its timing said: as it is when the timing
+ * held a status (or no response came), else (`0`: a response came, the engine does not say its
+ * status, WebKit) the status a `HEAD` request for the file gets now (headers only: the file is
+ * not downloaded again), `null` when that request gets none in
+ * {@link STATUS_WAIT_MS}. A response start alone cannot tell a 404 from a file that came: read as
+ * "the file came", a 404 left the loader stuck and asked for a reload (#2325).
+ */
+function status_told(url: string, landed: number | null): Promise<number | null> {
+	if (landed !== 0) return Promise.resolve(landed);
+	const wait = life.rootLife();
+	const ask = new AbortController();
+	wait.later(() => ask.abort(), STATUS_WAIT_MS);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a read that got no response tells nothing: the retry reads as one whose file did not come, so it is asked for again
+	return net
+		.fetch(url, { method: 'HEAD', cache: 'no-store', signal: ask.signal })
+		.then(
+			(response) => response.status,
+			() => null
+		)
+		.finally(() => wait.close());
+}
+
 /** What the page says when a chunk cannot load until it reloads: the boot's message (./core.ts). */
 let say_reload_needed: (url: string, error: unknown) => void = noop;
 /** Said once per page (for the first such chunk: one reload loads them all). */
@@ -271,13 +297,15 @@ export function import_again<T>(
 						error,
 						landed.then((status) => status === null)
 					);
-				const verdict: Promise<void> = landed.then((status) => {
-					// its own file came, and it still failed: a dependency's failure, which no URL fixes
-					if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
-						reload.once('reload', () => say_reload_needed(url, error));
-					// (only a failed state holds a verdict)
-					else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
-				});
+				const verdict: Promise<void> = landed
+					.then((status) => status_told(url, status))
+					.then((status) => {
+						// its own file came, and it still failed: a dependency's failure, which no URL fixes
+						if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
+							reload.once('reload', () => say_reload_needed(url, error));
+						// (only a failed state holds a verdict)
+						else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
+					});
 				wait(verdict);
 				throw error;
 			});

@@ -10,7 +10,7 @@
  * request it held. A hole's fetch and an island's code both follow {@link next_try}.
  */
 import { backoffAfter, type Policy } from '@ogygia/machine';
-import { import_dropped, import_unknown } from './import-again.ts';
+import { import_dropped, import_unknown, is_failed_import } from './import-again.ts';
 
 /** The browser says it has no network (`navigator.onLine` is false). */
 export function browser_offline(): boolean {
@@ -40,9 +40,10 @@ export function next_try(network: boolean, tries: number, rule: Policy): number 
 }
 
 /** How a failed download went: no response came, or the browser is offline (`dropped`); a response
- *  came (`answered`: an error status, a stuck loader, or a first load its caller gave up on); or its
- *  loader knows no file to ask, so it cannot tell (`unknown`: a module that shares its chunk). */
-export type DownloadVerdict = 'dropped' | 'answered' | 'unknown';
+ *  came (`answered`: an error status, a stuck loader, or a first load its caller gave up on); its
+ *  file came and its code threw as it ran (`threw`: no failed import at all); or its loader knows
+ *  no file to ask, so it cannot tell (`unknown`: a module that shares its chunk). */
+export type DownloadVerdict = 'dropped' | 'answered' | 'threw' | 'unknown';
 
 /**
  * THE rule for a download `error` that failed after `tries` tries of `rule`: an island's code (its
@@ -60,5 +61,6 @@ export async function download_next(
 	let verdict: DownloadVerdict = 'answered';
 	if (browser_offline() || (await import_dropped(error))) verdict = 'dropped';
 	else if (import_unknown(error)) verdict = 'unknown';
+	else if (!is_failed_import(error)) verdict = 'threw';
 	return { verdict, next: verdict === 'dropped' ? next_try(true, tries, rule) : GIVE_UP };
 }

@@ -298,6 +298,66 @@ describe('import_again', () => {
 		}
 	});
 
+	it('a status read that gets no response leaves the loader asking again, never stuck (#2325)', () =>
+		asks_again_after('no-response', () => Promise.reject(new TypeError('Load failed'))));
+
+	it('a status read that gets no answer in its wait, and is called off leaves the loader asking again, never stuck (#2325)', () =>
+		asks_again_after(
+			'no-answer',
+			(_url: unknown, init?: RequestInit) =>
+				new Promise<Response>((_, reject) =>
+					init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))
+				)
+		));
+
+	/** A loader whose WebKit-timed retries get `answer` when their status is read: never stuck, and
+	 *  each call asks again. */
+	async function asks_again_after(
+		label: string,
+		answer: (url: unknown, init?: RequestInit) => Promise<Response>
+	): Promise<void> {
+		{
+			const entries = vi
+				.spyOn(performance, 'getEntriesByName')
+				.mockImplementation(
+					(name) =>
+						(name.includes('og-retry')
+							? [{ responseStart: 1 }]
+							: []) as unknown as PerformanceEntryList
+				);
+			const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(answer as typeof fetch);
+			const moves: string[] = [];
+			const off = observe((name, from, to) => {
+				if (name === 'import-again') moves.push(`${from.kind} -> ${to ? to.kind : 'stopped'}`);
+			});
+			vi.useFakeTimers();
+			try {
+				const file = `https://shop.test/_app/immutable/chunks/no-status-${label}.js`;
+				const asked: string[] = [];
+				const load = import_again(
+					() => Promise.reject(SAFARI),
+					async (url: string) => {
+						asked.push(url);
+						throw SAFARI;
+					},
+					file
+				);
+				await expect(load()).rejects.toBe(SAFARI);
+				await expect(load()).rejects.toBe(SAFARI);
+				const next = expect(load()).rejects.toBe(SAFARI);
+				await vi.runAllTimersAsync();
+				await next;
+				expect(moves, 'never stuck').not.toContain('failed -> stuck');
+				expect(asked).toEqual([`${file}?og-retry=1`, `${file}?og-retry=2`]);
+			} finally {
+				vi.useRealTimers();
+				off();
+				entries.mockRestore();
+				fetched.mockRestore();
+			}
+		}
+	}
+
 	it('a retry whose own file came (timed as WebKit does) and still failed is stuck once a read of the file says it is there: a dependency failed (#2325)', async () => {
 		const moves: string[] = [];
 		const off = observe((name, from, to) => {

@@ -13,7 +13,7 @@
 // runtime asks for a failed lazy chunk again under a fresh URL (runtime/import-again.ts). A failed
 // chunk SHARED with others (imported statically) cannot be asked for again at all.
 // Usage: pnpm exec playwright test lazy-chunk-retry
-import { expect, test, type ConsoleMessage, type Page } from '@playwright/test';
+import { expect, test, type ConsoleMessage, type Page, type Route } from '@playwright/test';
 import { check, moves, replayed_once, while_open } from '@ogygia/tooling/e2e';
 import { console_text } from '@ogygia/tooling/e2e/browsers.ts';
 
@@ -86,6 +86,16 @@ async function drop(page: Page, chunk: Chunk | { file: string }, times: number) 
 	);
 	return seen;
 }
+
+/** The body of the file a route asks for, read with `GET` whatever its method: the runtime reads a
+ *  file's status with `HEAD` where the engine's timing does not say it (WebKit), and that request
+ *  must be routed as the file's. */
+async function file_body(route: Route): Promise<string> {
+	return (await route.fetch({ method: 'GET' })).text();
+}
+
+/** Whether the route is a download of the file (`GET`), not a read of its status (`HEAD`). */
+const downloads_file = (route: Route): boolean => route.request().method() === 'GET';
 
 /** The page's uncaught errors (an unhandled rejection is one). */
 function errors(page: Page): string[] {
@@ -335,9 +345,8 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 		await page.route(
 			(url) => url.pathname.endsWith('.js'),
 			while_open(async (route) => {
-				const response = await route.fetch();
-				if (CHUNKS['class module'].test(await response.text())) {
-					seen.missing++;
+				if (CHUNKS['class module'].test(await file_body(route))) {
+					if (downloads_file(route)) seen.missing++;
 					// (the server's own 404, not a fulfilled one: WebKit gives a fulfilled response a
 					// timing entry with no response start)
 					return route.continue({
@@ -363,14 +372,17 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 // returns in the page seed. Every island's wake reads both, whether it reads the class or not. The
 // page owns the class's tries: a module that drops while online is tried again on `region_fetch`'s
 // backoff, and waits for the network while offline; one that never comes, or that got an answer and
-// still failed, is said once for the page, and every region (a live one too) wakes with the value
-// missing: none fails for a value only one of them reads. A navigation or a refresh that brings a
-// seed holding one settles it the same way before it reads the seed, and the next page tries a
-// dropped class afresh.
+// still failed, is said once for the page, and its value fails where it is read (#2296): a region
+// that reads it does not wake (a live one fails at its read), and every other region wakes. A
+// navigation or a refresh that brings a seed holding one settles it the same way before it reads the
+// seed, and the next page tries a dropped class afresh.
 test.describe('a class in the page context or seed whose module drops is tried again (#2289)', () => {
 	/** The errors said for the class, each a line: the page's, and each region's that failed for it. */
 	const said = async (logged: string[]) =>
 		(await all_logged(logged)).filter((t) => t.includes('transportable_class_missing'));
+	/** The lines the page said for the class (not a region's failure that carries it). */
+	const page_said = async (logged: string[]) =>
+		(await said(logged)).filter((t) => !t.includes('island_hydrate_failed'));
 	/** The regions that failed to wake for the class, each a line. */
 	const readers_failed = async (logged: string[]) =>
 		(await all_logged(logged)).filter(
@@ -409,9 +421,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.route(
 			(url) => url.pathname.endsWith('.js'),
 			while_open(async (route) => {
-				const response = await route.fetch();
-				if (CHUNKS['class module'].test(await response.text())) {
-					asked.n++;
+				if (CHUNKS['class module'].test(await file_body(route))) {
+					if (downloads_file(route)) asked.n++;
 					return route.continue({
 						url: new URL('/no-such-class-2289.js', route.request().url()).href
 					});
@@ -537,7 +548,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		});
 	}
 
-	test('a navigation to a seed that holds it, dropped every time: the kept island reads the next page’s data with the value missing, said once', async ({
+	test('a navigation to a seed that holds it, dropped every time: the kept island that reads it fails at its read, and the page says it once (#2296)', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -554,18 +565,21 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			() => (window as unknown as { __same_doc?: boolean }).__same_doc === true
 		);
 		check('a router navigation (no full load)', same_doc);
-		const button = page.locator('[data-stamp-counter="kept"] button');
-		await expect(button).toContainText('round b', { timeout: 10_000 });
-		const text = await button.innerText();
-		check('the island was kept (its count stayed)', text.includes('count is 1'), text);
-		check('the value is missing', text.includes('no stamp'), text);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await expect.poll(() => thrown.length, { timeout: 10_000 }).toBeGreaterThan(0);
 		await page.waitForTimeout(1_500);
-		const lines = await said(logged);
-		check('said exactly once', lines.length === 1, lines.join('\n'));
-		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		const lines = await page_said(logged);
+		check('said exactly once for the page', lines.length === 1, lines.join('\n'));
+		check(
+			'the kept island failed where it read the value, with the class’s own error, and nothing else failed',
+			thrown.every((t) => t.includes('transportable_class_missing')),
+			thrown.join('\n')
+		);
+		const text = await page.locator('[data-stamp-counter="kept"] button').innerText();
+		check('the island was kept (its count stayed)', text.includes('count is 1'), text);
 	});
 
-	test('invalidateAll brings a seed that holds it, dropped every time: the page takes the new data with the value missing, said once', async ({
+	test('invalidateAll brings a seed that holds it, dropped every time: the island that reads it fails at its read, and the page says it once (#2296)', async ({
 		page,
 		context
 	}) => {
@@ -590,14 +604,16 @@ test.describe('a class in the page context or seed whose module drops is tried a
 				)
 		);
 		check('the refresh ran', refreshed === 'ok', refreshed);
-		const button = page.locator('[data-stamp-counter="refresh"] button');
-		await expect(button).toContainText('round 1', { timeout: 10_000 });
-		const text = await button.innerText();
-		check('the value is missing', text.includes('no stamp'), text);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await expect.poll(() => thrown.length, { timeout: 10_000 }).toBeGreaterThan(0);
 		await page.waitForTimeout(1_500);
-		const lines = await said(logged);
-		check('said exactly once', lines.length === 1, lines.join('\n'));
-		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		const lines = await page_said(logged);
+		check('said exactly once for the page', lines.length === 1, lines.join('\n'));
+		check(
+			'the island failed where it read the value, with the class’s own error, and nothing else failed',
+			thrown.every((t) => t.includes('transportable_class_missing')),
+			thrown.join('\n')
+		);
 	});
 
 	test('a dropped class is given up for its page only: the next page that holds it tries it afresh, and says it again', async ({
@@ -608,49 +624,54 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		page.on('console', (m) => log_error(m, logged));
 		const seen = await class_downloads(page, () => true);
 		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
 		await page.locator('[data-to-a]').click();
 		await page.waitForSelector('[data-to-b]', { timeout: 10_000 });
 		const before = seen.at.length;
 		await page.locator('[data-to-b]').click();
 		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(2);
 		check(
 			'the next page tried the class again',
 			seen.at.length > before,
 			JSON.stringify({ before, seen })
 		);
-		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		check(
+			'nothing uncaught but a read of the value',
+			thrown.every((t) => t.includes('transportable_class_missing')),
+			thrown.join('\n')
+		);
 	});
 
-	test('a dropped class, page to page that both hold it (b → b2 → b): each page tries it afresh, says it once, and reads its own data', async ({
+	test('a dropped class, page to page that both hold it (b → b2 → b): each page tries it afresh and says it once', async ({
 		page
 	}) => {
 		const thrown = errors(page);
 		const logged: string[] = [];
 		page.on('console', (m) => log_error(m, logged));
 		const seen = await class_downloads(page, () => true);
-		const button = page.locator('[data-stamp-counter="kept"] button');
 		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
 		const on_b = seen.at.length;
 		await page.locator('[data-to-b2]').click();
 		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
-		await expect(button).toContainText('round b2', { timeout: 15_000 });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(2);
 		check('b2 tried the class again', seen.at.length > on_b, JSON.stringify(seen));
 		const on_b2 = seen.at.length;
 		await page.locator('[data-to-b]').click();
 		await page.waitForSelector('#nav-b-heading', { timeout: 15_000 });
-		await expect(button).toContainText('round b,', { timeout: 15_000 });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(3);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(3);
 		check('back on b, it tried the class again', seen.at.length > on_b2, JSON.stringify(seen));
 		await page.waitForTimeout(1_500);
-		check('said once per page', (await said(logged)).length === 3, logged.join('\n'));
-		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		check('said once per page', (await page_said(logged)).length === 3, logged.join('\n'));
+		check(
+			'nothing uncaught but a read of the value',
+			thrown.every((t) => t.includes('transportable_class_missing')),
+			thrown.join('\n')
+		);
 	});
 
-	test('the class in the page seed and in an island’s own props, dropped every time: said exactly twice, once for each', async ({
+	test('the class in the page seed and in an island’s own props, dropped every time: said exactly three times, once for the page and once for each island that holds or reads it (#2296)', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -666,28 +687,31 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		});
 		const seen = await class_downloads(page, () => true);
 		await page.goto('/lazy-retry-class-both');
-		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
-		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(2);
+		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(3);
 		const downloads = seen.at.length;
-		// (a little longer, so a late third report is heard too)
+		// (a little longer, so a late fourth report is heard too)
 		await page.waitForTimeout(3_000);
 		const lines = await said(logged);
-		check('said exactly twice', lines.length === 2, lines.join('\n'));
-		const [first, second] = when.sort((a, b) => a.at - b.at);
+		check('said exactly three times', lines.length === 3, lines.join('\n'));
+		const [first, , third] = when.sort((a, b) => a.at - b.at);
 		check(
-			'the island whose props hold it failed at once once the page gave it up: no tries of its own',
+			'the islands failed at once once the page gave it up: no tries of their own',
 			first !== undefined &&
-				second !== undefined &&
+				third !== undefined &&
 				first.text.includes('failure=dropped') &&
-				second.at - first.at < 1_000,
+				third.at - first.at < 1_000,
 			JSON.stringify(when)
 		);
 		check('nothing more asked for', seen.at.length === downloads, JSON.stringify(seen));
 		check(
-			'once for the page, once for the island',
-			lines.some((t) => t.includes('failure=dropped')) &&
-				lines.some((t) => t.includes('failure=load')),
+			'once for the page, once for each island',
+			lines.filter((t) => t.includes('failure=dropped')).length === 1 &&
+				lines.filter((t) => t.includes('failure=load')).length === 2,
 			lines.join('\n')
+		);
+		check(
+			'the island that reads the seed did not hydrate',
+			!(await stamp_hydrated(page, 'seed', 500))
 		);
 		check(
 			'the island whose props hold it did not hydrate',
@@ -696,7 +720,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('the class in the page seed and in two islands’ own props, dropped every time: said exactly three times, once for the page and once per island', async ({
+	test('the class in the page seed and in two islands’ own props, dropped every time: said exactly four times, once for the page and once per island that holds or reads it (#2296)', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -704,17 +728,20 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		page.on('console', (m) => log_error(m, logged));
 		await class_downloads(page, () => true);
 		await page.goto('/lazy-retry-class-three');
-		check('the island that reads the seed hydrated', await stamp_hydrated(page, 'seed', 15_000));
-		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(3);
-		// (a little longer, so a late fourth report is heard too)
+		await expect.poll(async () => (await said(logged)).length, { timeout: 20_000 }).toBe(4);
+		// (a little longer, so a late fifth report is heard too)
 		await page.waitForTimeout(3_000);
 		const lines = await said(logged);
-		check('said exactly three times', lines.length === 3, lines.join('\n'));
+		check('said exactly four times', lines.length === 4, lines.join('\n'));
 		check(
-			'once for the page, once per island whose props hold it',
+			'once for the page, once per island',
 			lines.filter((t) => t.includes('failure=dropped')).length === 1 &&
-				lines.filter((t) => t.includes('failure=load')).length === 2,
+				lines.filter((t) => t.includes('failure=load')).length === 3,
 			lines.join('\n')
+		);
+		check(
+			'the island that reads the seed did not hydrate',
+			!(await stamp_hydrated(page, 'seed', 500))
 		);
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
@@ -731,10 +758,9 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.route(
 			(url) => url.pathname.endsWith('.js') || url.pathname.endsWith('.css'),
 			while_open(async (route) => {
-				const response = await route.fetch();
-				const body = await response.text();
+				const body = await file_body(route);
 				if (CHUNKS['class module'].test(body)) {
-					class_asked.n++;
+					if (downloads_file(route)) class_asked.n++;
 					return route.continue({
 						url: new URL('/no-such-class-2289.js', route.request().url()).href
 					});
@@ -767,7 +793,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.waitForTimeout(1_500);
 		check(
 			'nothing said for the page that never showed',
-			(await said(logged)).length === 0,
+			(await page_said(logged)).length === 0,
 			logged.join('\n')
 		);
 		// the same page again: the called-off navigation left no give-up, so this page tries the class
@@ -782,7 +808,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		const asked_before = class_asked.n;
 		await nav_to('/lazy-retry-class-nav/called-off');
 		await page.waitForSelector('.called-off-mark', { timeout: 10_000 });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 10_000 }).toBe(1);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 10_000 }).toBe(1);
 		await page.waitForTimeout(1_500);
 		const tried_after = await page_class_tries();
 		check(
@@ -803,10 +829,14 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		);
 		check(
 			'said once, by the page that showed',
-			(await said(logged)).length === 1,
+			(await page_said(logged)).length === 1,
 			logged.join('\n')
 		);
-		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		check(
+			'nothing uncaught but a read of the value',
+			thrown.every((t) => t.includes('transportable_class_missing')),
+			thrown.join('\n')
+		);
 	});
 
 	test('a class whose download got an answer, page to page that both hold it (b → b2): given up once for the tab, said once on each page', async ({
@@ -816,16 +846,14 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		const logged: string[] = [];
 		page.on('console', (m) => log_error(m, logged));
 		const asked = await answer_404(page);
-		const button = page.locator('[data-stamp-counter="kept"] button');
 		await page.goto('/lazy-retry-class-nav/b', { waitUntil: 'networkidle' });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(1);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
 		const on_b = asked.n;
 		await page.locator('[data-to-b2]').click();
 		await page.waitForSelector('#nav-b2-heading', { timeout: 15_000 });
-		await expect(button).toContainText('round b2', { timeout: 15_000 });
-		await expect.poll(async () => (await said(logged)).length, { timeout: 15_000 }).toBe(2);
+		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(2);
 		await page.waitForTimeout(1_500);
-		const lines = await said(logged);
+		const lines = await page_said(logged);
 		check('said once on each page', lines.length === 2, lines.join('\n'));
 		check('b asked for the class', on_b > 0, JSON.stringify({ on_b }));
 		check(
@@ -838,7 +866,11 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			lines.every((t) => t.includes('failure=failed')),
 			lines.join('\n')
 		);
-		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+		check(
+			'nothing uncaught but a read of the value',
+			thrown.every((t) => t.includes('transportable_class_missing')),
+			thrown.join('\n')
+		);
 	});
 
 	test('a navigation while offline waits for the network to load the class, never giving it up, then reads it', async ({
@@ -968,7 +1000,7 @@ function js_requests(page: Page): string[] {
 	const out: string[] = [];
 	page.on('request', (r) => {
 		const u = new URL(r.url());
-		if (u.pathname.endsWith('.js'))
+		if (u.pathname.endsWith('.js') && r.method() === 'GET')
 			out.push(u.pathname.slice(u.pathname.lastIndexOf('/') + 1) + u.search);
 	});
 	return out;
