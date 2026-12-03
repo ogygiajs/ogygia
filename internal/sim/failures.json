@@ -5894,6 +5894,12 @@
 			"name": "wraps Kit's event.fetch: a same-origin call dispatched in-process is recorded like any other"
 		},
 		{
+			"site": "packages/devtools/src/profiler/net.ts > upstream_name > catch:0",
+			"reason": "a test reaches its recovery path: an upstream address that does not parse is named by the text before its query",
+			"test": "packages/devtools/test/profiler.test.ts",
+			"name": "nested traces: the answer names an upstream by host and path, never its query or fragment"
+		},
+		{
 			"site": "packages/devtools/src/profiler/net.ts > decode_trace > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch made to rethrow turns the test red",
 			"test": "packages/devtools/test/profiler.test.ts",
@@ -6986,7 +6992,6 @@
 		"packages/devtools/src/profiler/index.ts > Profiler > handle > catch:2",
 		"packages/devtools/src/profiler/index.ts > Profiler > handle > run > catch:0",
 		"packages/devtools/src/profiler/index.ts > Profiler > handle > run > catch:1",
-		"packages/devtools/src/profiler/index.ts > Profiler > handle > run > catch:2",
 		"packages/devtools/src/profiler/index.ts > Profiler > handle > catch:3",
 		"packages/devtools/src/profiler/index.ts > Profiler > sink_post > fetch:0",
 		"packages/devtools/src/profiler/index.ts > Profiler > sink_post > timer:0",

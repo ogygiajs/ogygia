@@ -4749,6 +4749,22 @@
 			"reason": "one constant-time compare and a budget charge (a profiler instance, not cloneable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts"
 		},
 		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #budget",
+			"reason": "picks a trusted device's budget or the address's (a profiler instance and a RequestEvent, not cloneable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #device_cookie",
+			"reason": "a random id, a clock read and one HMAC (random and clock, not replayable), constant work, once per trusted device; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #device_id",
+			"reason": "at most four device cookie values, each one bounded regex, a clock read and one HMAC compared in constant time (reads the clock, not replayable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
+			"id": "packages/devtools/src/profiler/index.ts > Profiler > #device_mac",
+			"reason": "one HMAC-SHA256 under a cached derived key (WebCrypto, async, not replayable), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts (#2307)"
+		},
+		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #session_mac",
 			"reason": "one HMAC under a key derived once (node:crypto, a profiler instance), constant work; proven in packages/devtools/test/profiler-login-guard.test.ts"
 		},
@@ -6475,6 +6491,10 @@
 		{
 			"id": "packages/devtools/src/devtools/highlight.ts > Highlighter > set_root",
 			"reason": "browser only: keeps the dock's shadow root, constant work"
+		},
+		{
+			"id": "packages/devtools/src/profiler/net.ts > upstream_name",
+			"reason": "profiler only: runs on a request that exposes Server-Timing or asks for a trace, one URL parse per named upstream (at most eight); proven in packages/devtools/test/profiler.test.ts (#2307)"
 		},
 		{
 			"id": "packages/devtools/src/profiler/net.ts > AnswerKeep > diff",

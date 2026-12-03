@@ -94,8 +94,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('content-type')` | 1 |
 | `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('location')` | 1 |
 | `packages/devtools/src/profiler/profile-page.ts` | `sends_to_login` | `headers.get('location')` | 1 |
-| `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `cookies.get(SESSION_COOKIE)` | 1 |
-| `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `headers.get('cookie')` | 1 |
+| `packages/devtools/src/profiler/session-cookie.ts` | `(module)` | `cookies.get(name)` | 1 |
+| `packages/devtools/src/profiler/session-cookie.ts` | `(module)` | `headers.get('cookie')` | 1 |
 | `packages/devtools/src/server.ts` | `dock_measures` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/federation/src/mount.ts` | `(module)` | `headers.get('content-type')` | 1 |
 | `packages/federation/src/mount.ts` | `(module)` | `headers.get('traceparent')` | 4 |

@@ -1,6 +1,9 @@
 import type { RequestEvent } from '@sveltejs/kit';
 
 export const SESSION_COOKIE = 'og_profiler';
+/** The trusted-device cookie: a browser that logged in before, whose wrong keys count on its own
+ *  budget, never on its address's. It grants nothing else. */
+export const DEVICE_COOKIE = 'og_profiler_device';
 /** Marks the navigation the login page makes right after a successful unlock: if THAT request still
  *  carries no session, the guard explains instead of sending the browser back to the login page. It
  *  carries no secret — only "a login just succeeded". */
@@ -47,13 +50,15 @@ export function raw_cookie_values(header: string, name: string): string[] {
  * whole cookie jar; the session is still found behind a stale same-named cookie, or past a
  * neighbour Kit's parser could not read.
  */
-export function session_cookie_values(event: RequestEvent): string[] {
+export function session_cookie_values(
+	event: RequestEvent,
+	name: string = SESSION_COOKIE
+): string[] {
 	const out: string[] = [];
-	const parsed = event.cookies.get(SESSION_COOKIE);
+	const parsed = event.cookies.get(name);
 	if (parsed) out.push(parsed);
 	const raw = event.request.headers.get('cookie');
-	if (raw)
-		for (const v of raw_cookie_values(raw, SESSION_COOKIE)) if (v && !out.includes(v)) out.push(v);
+	if (raw) for (const v of raw_cookie_values(raw, name)) if (v && !out.includes(v)) out.push(v);
 	return out;
 }
 
