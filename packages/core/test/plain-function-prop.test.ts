@@ -9,6 +9,10 @@ import { createRawSnippet, type Snippet } from 'svelte';
 import * as fixture from './fixtures/BareSnippet.svelte';
 
 const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
+const SVELTE_SERVER: string = 'svelte/internal/server';
+const { invalid_default_snippet } = (await import(SVELTE_SERVER)) as {
+	invalid_default_snippet: () => void;
+};
 
 SnippetRender.install();
 
@@ -55,6 +59,15 @@ describe('a plain function passed as an island prop', () => {
 		const html = (v: unknown) => (v as { __ogRegion?: { h: string } }).__ogRegion?.h;
 		expect(html(out.compiled)).toBe('<h2>hi</h2>');
 		expect(html(out.raw)).toBe('<p>raw</p>');
+	});
+
+	it("Svelte's invalid_default_snippet children keep Svelte's own reason, not the plain-function one", () => {
+		expect(() => prepare_region_props({ children: invalid_default_snippet })).toThrow(
+			/invalid_default_snippet/
+		);
+		expect(() => prepare_region_props({ children: invalid_default_snippet })).not.toThrow(
+			/takes no arguments/
+		);
 	});
 
 	it('a real region snippet (branded) passes through untouched', () => {
