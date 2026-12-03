@@ -200,8 +200,7 @@ export async function expected(
 ): Promise<{ modules: Map<string, string>; failures: string[] }> {
 	const { found, unreadable } = await definitions(root);
 	const failures = unreadable.map(
-		(u) =>
-			`${u.file}:${u.line}: a machine definition the models cannot read (${u.why}); write it as data, in place or as a const of its module`
+		(u) => `${u.file}:${u.line}: a machine definition the models cannot read: ${u.why}`
 	);
 	const modules = new Map<string, string>();
 	for (const f of found) {

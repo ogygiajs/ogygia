@@ -147,7 +147,19 @@ interface Definers {
 	readonly definers: ReadonlyMap<string, string>;
 	readonly made: ReadonlyMap<string, string>;
 	readonly followed: ReadonlySet<string>;
+	/** Each namespace import of `@ogygia/machine` (`import * as fsm from '@ogygia/machine'`). The
+	 *  machine package's own modules are its implementation, read by their names alone. */
+	readonly namespaces: ReadonlySet<string>;
 }
+
+/** The package the definers come from. */
+const MACHINE_PACKAGE = '@ogygia/machine';
+
+/** The runtime's maker of a definition from a config it is handed at run time. */
+const RUN_DEF = 'runDef';
+
+/** Whether an import or export source is the package the definers come from. */
+const may_hold_definers = (source: string | null): boolean => source === MACHINE_PACKAGE;
 
 /** The node under `as const`, `satisfies`, parentheses and type arguments given with no call. */
 function bare_value(n: unknown): unknown {
@@ -175,9 +187,14 @@ function definers_of(ast: unknown): Definers {
 	const definers = new Map<string, string>([...DEFINERS].map((d) => [d, d]));
 	const made = new Map<string, string>();
 	const followed = new Set<string>();
+	const namespaces = new Set<string>();
 	for (const s of (ast as Node).body as Node[])
 		if (is(s, 'ImportDeclaration'))
 			for (const spec of s.specifiers as Node[]) {
+				if (is(spec, 'ImportNamespaceSpecifier') && may_hold_definers(literal(s.source))) {
+					namespaces.add((spec.local as Node).name as string);
+					continue;
+				}
 				const imported = spec.imported as Node | undefined;
 				const name = is(imported, 'Identifier') ? (imported.name as string) : literal(imported);
 				if (is(spec, 'ImportSpecifier') && name !== null && DEFINERS.has(name)) {
@@ -207,7 +224,7 @@ function definers_of(ast: unknown): Definers {
 			grew = true;
 		}
 	}
-	return { definers, made, followed };
+	return { definers, made, followed, namespaces };
 }
 
 /** The definer of a `definer<S>()({ ... })` or `made({ ... })` call (by its own name), or null. */
@@ -232,6 +249,7 @@ function not_a_use(parent: Node, key: string): boolean {
 	if (type === 'MemberExpression') return key === 'property' && parent.computed !== true;
 	if (NAMED_BY_KEY.has(type)) return key === 'key' && parent.computed !== true;
 	if (type === 'VariableDeclarator') return key === 'id';
+	if (type === 'ExportSpecifier') return key === 'exported';
 	return type.startsWith('Import') || (type.startsWith('TS') && !WRAPPERS.has(type));
 }
 
@@ -270,11 +288,8 @@ const called = (up: readonly At[], i: number): boolean =>
 /** Whether a use of `name` (with `up` above it, nearest first) is one the reader follows. */
 function followed_use(name: string, up: readonly At[], d: Definers): boolean {
 	const first = up[0]!;
-	if (is(first.node, 'ExportSpecifier')) {
-		const exported = first.node.exported as Node;
-		const as = is(exported, 'Identifier') ? (exported.name as string) : literal(exported);
-		return as === (d.definers.get(name) ?? d.made.get(name));
-	}
+	if (is(first.node, 'ExportSpecifier'))
+		return exported_as_definer(first.node, d.definers.get(name));
 	const i = holder(up, 0);
 	if (d.made.has(name)) return called(up, i);
 	if (kept(up, i, d)) return true;
@@ -283,14 +298,53 @@ function followed_use(name: string, up: readonly At[], d: Definers): boolean {
 	return called(up, j) || kept(up, j, d);
 }
 
+/** The name an import or export specifier takes, gives or binds (`key`). */
+function spec_name(spec: Node, key: 'local' | 'exported' | 'imported'): string | null {
+	const n = spec[key] as Node;
+	return is(n, 'Identifier') ? (n.name as string) : literal(n);
+}
+
+/** Whether an export specifier gives `definer` on under a definer's name, so a module that
+ *  imports it still makes machines by a name the reader knows. A kept definer (`made`) is never
+ *  given on. */
+const exported_as_definer = (spec: Node, definer: string | undefined): boolean =>
+	definer !== undefined && DEFINERS.has(spec_name(spec, 'exported') ?? '');
+
+/** Why a use of the namespace `ns` (with `up` above it, nearest first) is not one the reader
+ *  follows, or null when it is: `ns.name`, and a definer of it only called in place
+ *  (`ns.machine<S>()({ ... })`). */
+function namespace_use(ns: string, up: readonly At[]): string | null {
+	const i = holder(up, 0);
+	const at = up[i];
+	if (
+		at === undefined ||
+		!is(at.node, 'MemberExpression') ||
+		at.key !== 'object' ||
+		at.node.computed === true ||
+		!is(at.node.property, 'Identifier')
+	)
+		return `${ns} holds the machine definers, and is used here other than as ${ns}.name: write ${ns}.machine<S>()({ ... }) in place, or import { machine } from '${MACHINE_PACKAGE}'`;
+	const name = at.node.property.name as string;
+	if (name === RUN_DEF) return RUN_DEF_WHY;
+	if (!DEFINERS.has(name)) return null;
+	const j = holder(up, i + 1);
+	if (called(up, j) && called(up, holder(up, j + 1))) return null;
+	return `${ns}.${name} makes machines, and is used here in a way the reader cannot follow: write ${ns}.${name}<S>()({ ... }) in place, or import { ${name} } and keep it in a const`;
+}
+
+const RUN_DEF_WHY = `${RUN_DEF} makes a definition from a config handed to it at run time, which the reader cannot see: write machine<S>()({ ... }) instead`;
+
 /**
- * Each use of a definer the module bound that the reader cannot follow: anything but a definition
- * (`definer<S>()({ ... })`, `made({ ... })`), a const that keeps it (`const make = definer<S>()`,
- * `const alias = definer`) or a re-export under its own name. Such a use could make a machine the
- * reader never sees.
+ * Each way the module reaches a definer that the reader cannot follow. The reader follows only the
+ * plain forms: a definition (`definer<S>()({ ... })`, `made({ ... })`, `ns.definer<S>()({ ... })`),
+ * a const that keeps a definer (`const make = definer<S>()`, `const alias = definer`) and a
+ * re-export of a definer under a definer's name. Anything else (the namespace passed on, read by a
+ * computed key or taken apart, a dynamic import of the package, a definer kept in an exported
+ * const or exported under another name, `runDef`) could make a machine the reader never sees.
  */
 function unfollowed(ast: unknown, d: Definers): Unread[] {
 	const out: Unread[] = [];
+	const say = (n: Node, why: string): void => void out.push({ at: n.start as number, why });
 	const visit = (n: unknown, up: At[]): void => {
 		if (Array.isArray(n)) {
 			for (const c of n) visit(c, up);
@@ -298,17 +352,57 @@ function unfollowed(ast: unknown, d: Definers): Unread[] {
 		}
 		if (typeof n !== 'object' || n === null) return;
 		const node = n as Node;
+		if (is(node, 'ImportDeclaration'))
+			for (const spec of node.specifiers as Node[])
+				if (is(spec, 'ImportSpecifier') && spec_name(spec, 'imported') === RUN_DEF)
+					say(spec, RUN_DEF_WHY);
+		if (is(node, 'ImportExpression') && literal(node.source) === MACHINE_PACKAGE)
+			say(
+				node,
+				`a dynamic import of ${MACHINE_PACKAGE} hands its definers on where the reader cannot follow them: import { machine } from '${MACHINE_PACKAGE}' at the top of the module`
+			);
 		if (
-			is(node, 'Identifier') &&
-			up.length > 0 &&
-			d.followed.has(node.name as string) &&
-			!not_a_use(up[0]!.node, up[0]!.key) &&
-			!followed_use(node.name as string, up, d)
+			is(node, 'ExportAllDeclaration') &&
+			node.exported != null &&
+			may_hold_definers(literal(node.source))
 		)
-			out.push({
-				at: node.start as number,
-				why: `${node.name as string} makes machines, and is used here in a way the reader cannot follow: call it in place, or keep it in a const`
-			});
+			say(
+				node,
+				`a namespace that may hold the machine definers is exported under a name: export { machine } under its own name`
+			);
+		if (is(node, 'ExportNamedDeclaration') && node.source != null) {
+			if (may_hold_definers(literal(node.source)))
+				for (const spec of node.specifiers as Node[]) {
+					const local = spec_name(spec, 'local') ?? '';
+					if (local === RUN_DEF) say(spec, RUN_DEF_WHY);
+					else if (DEFINERS.has(local) && !exported_as_definer(spec, local))
+						say(
+							spec,
+							`${local} makes machines, and is exported here as ${spec_name(spec, 'exported') ?? '?'}, a name the reader does not know: export it under its own name`
+						);
+				}
+			return;
+		}
+		if (
+			is(node, 'VariableDeclarator') &&
+			is(node.id, 'Identifier') &&
+			d.followed.has(node.id.name as string) &&
+			is(up[1]?.node, 'ExportNamedDeclaration')
+		)
+			say(
+				node,
+				`${node.id.name as string} keeps a definer and is exported, so a module that imports it makes machines the reader cannot follow: export the definer under its own name, and keep the const in this module`
+			);
+		if (is(node, 'Identifier') && up.length > 0 && !not_a_use(up[0]!.node, up[0]!.key)) {
+			const name = node.name as string;
+			if (d.followed.has(name) && !followed_use(name, up, d))
+				say(
+					node,
+					`${name} makes machines, and is used here in a way the reader cannot follow: call it in place, or keep it in a const`
+				);
+			const why = d.namespaces.has(name) ? namespace_use(name, up) : null;
+			if (why !== null) say(node, why);
+		}
 		for (const [key, v] of Object.entries(node))
 			if (typeof v === 'object' && v !== null) {
 				if (typeof node.type !== 'string') visit(v, up);
@@ -320,10 +414,12 @@ function unfollowed(ast: unknown, d: Definers): Unread[] {
 	return out;
 }
 
-/** Whether a source file may define a machine or a flights: it names a definer or a flights maker
- *  somewhere (a renamed import still names it, and a call needs no type arguments). */
+/** Whether a source file may define a machine or a flights: it names a definer, `runDef` or a
+ *  flights maker somewhere (a renamed import still names it, and a call needs no type
+ *  arguments). */
 export function may_define(source: string): boolean {
 	for (const name of DEFINERS) if (source.includes(name)) return true;
+	if (source.includes(RUN_DEF)) return true;
 	return source.includes('flights') || source.includes('Flights');
 }
 
@@ -343,26 +439,25 @@ export function read_definitions(ast: unknown): { defs: ReadDefinition[]; unread
 	const definers = definers_of(ast);
 	const defs: ReadDefinition[] = [];
 	const unread: Unread[] = [];
+	const not_data = (at: number, what: string): void =>
+		void unread.push({
+			at,
+			why: `${what}: write it as data, in place or as a const of its module`
+		});
 	walk(ast, (n) => {
 		if (!is(n, 'CallExpression') || definer_of(n, definers) === null) return;
 		const at = n.start as number;
 		const config = bare((n.arguments as unknown[])[0]);
-		if (!is(config, 'ObjectExpression'))
-			return void unread.push({ at, why: 'its config is not an object literal' });
+		if (!is(config, 'ObjectExpression')) return not_data(at, 'its config is not an object literal');
 		const name = literal(prop(config, 'name'));
-		if (name === null) return void unread.push({ at, why: 'its name is not a string literal' });
+		if (name === null) return not_data(at, 'its name is not a string literal');
 		const initial = literal(prop(config, 'initial'));
-		if (initial === null)
-			return void unread.push({ at, why: `${name}: its initial is not a string literal` });
+		if (initial === null) return not_data(at, `${name}: its initial is not a string literal`);
 		const steps = steps_of(prop(config, 'steps'), consts);
 		if (steps === null)
-			return void unread.push({
-				at,
-				why: `${name}: its steps are not an object literal of string lists (in place, or a const of the module)`
-			});
+			return not_data(at, `${name}: its steps are not an object literal of string lists`);
 		const after = after_of(prop(config, 'after'), consts);
-		if (after === null)
-			return void unread.push({ at, why: `${name}: its after is not an object literal` });
+		if (after === null) return not_data(at, `${name}: its after is not an object literal`);
 		defs.push({ name, initial, steps, after, at });
 	});
 	unread.push(...unfollowed(ast, definers));
