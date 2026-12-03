@@ -836,16 +836,30 @@ const WARNED = {
 	},
 	kit_env_unpatched: {
 		text: (a: { file: string }): string => prose`
-			${a.file}: SvelteKit's browser \`$app/env/public\` module is not in the shape ogygia knows,
+			${a.file}: SvelteKit's browser \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`) module is not in the shape ogygia knows,
 			so it still reads only Kit's boot payload. A region that imports it on a \`csr = false\`
 			page will fail to hydrate. ${BUG}
 		`,
 		details: (): string => prose`
-			SvelteKit's browser module for \`$app/env/public\` reads its dynamic public variables
+			SvelteKit's browser module for \`$app/env/public\` (on Kit 2, also \`$env/dynamic/public\`) reads its dynamic public variables
 			from the payload Kit's client boot writes. A \`csr = false\` page never boots Kit's
 			client, so ogygia makes that module fall back to the env the server writes into the
 			page. This time it could not: the module did not read the payload the way ogygia
 			expects. A newer SvelteKit may have changed the module.
+		`
+	},
+	kit_env_server_missing: {
+		text: (a: { kit: string }): string => prose`
+			SvelteKit 2 at ${a.kit} has no \`src/runtime/shared-server.js\`, where ogygia reads the
+			public env Kit sends to the browser, so a region on a \`csr = false\` page that imports
+			\`$env/dynamic/public\` reads an empty env. ${BUG}
+		`,
+		details: (): string => prose`
+			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env
+			into the page for the regions that import \`$env/dynamic/public\`. On SvelteKit 2 it reads
+			that env from Kit's own \`public_env\`, in \`src/runtime/shared-server.js\` of the Kit the
+			app root resolves. That file was not there: a newer SvelteKit 2 may have moved it, or the
+			app root resolves another copy of Kit than the one its build runs.
 		`
 	},
 	kit_env_version_unread: {

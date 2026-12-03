@@ -11,7 +11,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as devalue from 'devalue';
 import { dedent } from '@ogygia/core/contract';
-import { clientBuildWillSkip, resolve_kit_paths, route_reader } from '../../src/kit.ts';
+import {
+	clientBuildWillSkip,
+	kit_shared_server,
+	resolve_kit_paths,
+	route_reader
+} from '../../src/kit.ts';
 import {
 	KIT_PATCHES,
 	KIT_PUBLIC_ENV_CLIENT_RE,
@@ -61,14 +66,17 @@ const CONFIG: Internal = {
 };
 
 const PATCHES: Internal = {
-	upstream: "SvelteKit's generated browser modules (its client app, Kit 3's `$app/env/public`)",
+	upstream:
+		"SvelteKit's generated browser modules (its client app, Kit 3's `$app/env/public`, Kit 2's `$env/dynamic/public` and explicit `$app/env/public`)",
 	used_by: ['packages/compiler/src/kit-patches.ts (KIT_PATCHES)'],
 	issue: 2177
 };
 const PUBLIC_ENV: Internal = {
-	upstream: "SvelteKit 3's rendered public env (`rendered_env`, what its payload sends as `env`)",
+	upstream:
+		"SvelteKit's rendered public env (Kit 3's `rendered_env`; Kit 2's `public_env`, or `rendered_env` under explicit env variables: what its payload sends as `env`)",
 	used_by: [
 		'packages/compiler/src/kit-patches.ts (kit_public_env_module)',
+		'packages/compiler/src/kit.ts (kit_shared_server)',
 		'packages/core/src/server/env-seed.ts (env_seed_script)'
 	],
 	issue: 2177
@@ -93,34 +101,54 @@ const REGION_DEFAULT = 'canary region';
 const PRIVATE_DEFAULT = 'canary private value';
 const STATIC_DEFAULT = 'canary static value';
 
-/** Kit 3 only: a dynamic public variable (`src/env.js`) and a csr=true page that reads it, so Kit
- *  sends its public env in its payload there. */
-function with_public_env(app: KitApp): KitApp {
-	if (app.major < 3) return app;
-	fs.writeFileSync(
-		path.join(app.dir, 'src/env.js'),
-		dedent`
-			import { defineEnvVars } from '@sveltejs/kit/env';
-			export const variables = defineEnvVars({
-				PUBLIC_REGION: { public: true, static: false, schema: (v) => v ?? ${JSON.stringify(REGION_DEFAULT)} },
-				SECRET_TOKEN: { public: false, static: false, schema: (v) => v ?? ${JSON.stringify(PRIVATE_DEFAULT)} },
-				PUBLIC_BUILT_IN: { public: true, static: true, schema: (v) => v ?? ${JSON.stringify(STATIC_DEFAULT)} }
-			});
-		`
-	);
+/** A dynamic public variable and a csr=true page that reads it, so Kit sends its public env in its
+ *  payload there: Kit 3's (or Kit 2's under `explicit`) `src/env.js` read through `$app/env/public`;
+ *  Kit 2's `.env` read through `$env/dynamic/public`. */
+function with_public_env(app: KitApp, explicit = app.major >= 3): KitApp {
 	fs.mkdirSync(path.join(app.dir, 'src/pages/env'), { recursive: true });
-	fs.writeFileSync(
-		path.join(app.dir, 'src/pages/env/+page.svelte'),
-		dedent`
-			<script>
-				import { PUBLIC_REGION } from '$app/env/public';
-			</script>
-			<p data-region>{PUBLIC_REGION}</p>
-		`
-	);
+	if (explicit) {
+		fs.writeFileSync(
+			path.join(app.dir, 'src/env.js'),
+			dedent`
+				import { defineEnvVars } from '@sveltejs/kit/env';
+				const or = ${app.major < 3 ? `(d) => ({ '~standard': { version: 1, vendor: 'canary', validate: (v) => ({ value: v ?? d }) } })` : '(d) => (v) => v ?? d'};
+				export const variables = defineEnvVars({
+					PUBLIC_REGION: { public: true, static: false, schema: or(${JSON.stringify(REGION_DEFAULT)}) },
+					SECRET_TOKEN: { public: false, static: false, schema: or(${JSON.stringify(PRIVATE_DEFAULT)}) },
+					PUBLIC_BUILT_IN: { public: true, static: true, schema: or(${JSON.stringify(STATIC_DEFAULT)}) }
+				});
+			`
+		);
+		fs.writeFileSync(
+			path.join(app.dir, 'src/pages/env/+page.svelte'),
+			dedent`
+				<script>
+					import { PUBLIC_REGION } from '$app/env/public';
+				</script>
+				<p data-region>{PUBLIC_REGION}</p>
+			`
+		);
+	} else {
+		fs.writeFileSync(
+			path.join(app.dir, '.env'),
+			`${dedent`
+				PUBLIC_REGION=${REGION_DEFAULT}
+				SECRET_TOKEN=${PRIVATE_DEFAULT}
+			`}\n`
+		);
+		fs.writeFileSync(
+			path.join(app.dir, 'src/pages/env/+page.svelte'),
+			dedent`
+				<script>
+					import { env } from '$env/dynamic/public';
+				</script>
+				<p data-region>{env.PUBLIC_REGION}</p>
+			`
+		);
+	}
 	fs.writeFileSync(
 		path.join(app.dir, 'src/lib/kit-env.js'),
-		kit_public_env_module(app.major, 'canary-build')
+		kit_public_env_module(app.major, 'canary-build', kit_shared_server(app.dir)?.file ?? null)
 	);
 	app.export_from('kit_public_env', './kit-env.js');
 	app.export_from('kit_env_build', './kit-env.js');
@@ -148,9 +176,28 @@ async function ogygia_env(app: KitApp): Promise<{ env: Record<string, unknown>; 
 	}>;
 }
 
+/** The browser text Kit's Vite plugin loads for its virtual module `id` in a build: its own `load`,
+ *  called on the config Vite resolves for a build of the app. */
+async function built_virtual_module(app: KitApp, id: string): Promise<string> {
+	return JSON.parse(
+		await app.node(`
+			import { resolveConfig } from 'vite';
+			const config = await resolveConfig({}, 'build');
+			const plugin = config.plugins.find((p) => p.name === 'vite-plugin-sveltekit-virtual-modules');
+			const load = typeof plugin.load === 'function' ? plugin.load : plugin.load.handler;
+			const out = await load.call({}, ${JSON.stringify(id)}, { ssr: false });
+			console.log(JSON.stringify(typeof out === 'string' ? out : (out?.code ?? '')));
+		`)
+	) as string;
+}
+
 /** Each row of the patch table whose module this Kit generates for `mode` finds Kit's text where
  *  it reads it, in the module Kit wrote. */
-function expect_patches_apply(app: KitApp, mode: 'dev' | 'build'): void {
+async function expect_patches_apply(
+	app: KitApp,
+	mode: 'dev' | 'build',
+	explicit = app.major >= 3
+): Promise<void> {
 	const dir = path.join(app.out_dir, 'generated');
 	const files = (fs.readdirSync(dir, { recursive: true }) as string[])
 		.map((f) => path.join(dir, f).split(path.sep).join('/'))
@@ -160,9 +207,27 @@ function expect_patches_apply(app: KitApp, mode: 'dev' | 'build'): void {
 	);
 	expect(rows.length).toBeGreaterThan(0);
 	for (const row of rows) {
-		const file = files.find((f) => row.id.test(f));
-		expect(file, broke(PATCHES, `Kit generated no module for "${row.name}"`)).toBeDefined();
-		const code = fs.readFileSync(file!, 'utf8');
+		let file: string | undefined;
+		let code: string;
+		if (row.virtual === undefined) {
+			file = files.find((f) => row.id.test(f));
+			expect(file, broke(PATCHES, `Kit generated no module for "${row.name}"`)).toBeDefined();
+			code = fs.readFileSync(file!, 'utf8');
+		} else {
+			file = row.virtual;
+			expect(row.id.test(file), row.name).toBe(true);
+			code =
+				mode === 'dev'
+					? await app.text(`/@id/${file.replace('\0', '__x00__')}`)
+					: await built_virtual_module(app, file);
+			if (row.explicit_env && !explicit) {
+				expect(
+					code.replace(/^\/\/# sourceMappingURL=.*$/m, '').trim(),
+					broke(PATCHES, `"${row.name}" without explicit env`)
+				).toBe('');
+				continue;
+			}
+		}
 		const patched = row.patch(code, file!);
 		expect(
 			patched,
@@ -186,10 +251,28 @@ function expect_no_private_or_static(env: string | Record<string, unknown> | und
 		expect(text, broke(PUBLIC_ENV, `Kit's rendered public env holds ${name}`)).not.toContain(value);
 }
 
-/** What Kit 3 puts in its payload as `env` on a csr=true page, read from the page. */
+/** What Kit puts in its payload as `env` on a csr=true page, read from the page. */
 async function payload_env(app: KitApp): Promise<string | undefined> {
 	const html = await app.text('/env');
 	return /\benv:\s*(\{[^}]*\})/.exec(html)?.[1];
+}
+
+/** ogygia's server module renders the env Kit sends in a csr=true page's payload, and neither holds
+ *  a private or static variable. */
+async function expect_ogygia_env_is_kit_env(app: KitApp): Promise<void> {
+	const payload = await payload_env(app);
+	expect(payload, broke(PUBLIC_ENV, 'Kit sends no env in its payload')).toBeDefined();
+	expect_no_private_or_static(payload);
+	// oxlint-disable-next-line typescript/no-implied-eval -- Kit's payload env is a JS literal (JSON on Kit 2, devalue's uneval under explicit env)
+	const sent = (new Function(`return (${payload});`) as () => Record<string, unknown>)();
+	expect(sent).toMatchObject({ PUBLIC_REGION: REGION_DEFAULT });
+	const { env, channel } = await ogygia_env(app);
+	expect_no_private_or_static(channel);
+	expect(
+		env,
+		broke(PUBLIC_ENV, "ogygia's server module renders another env than Kit sends")
+	).toEqual(sent);
+	expect(devalue.parse(channel)).toEqual({ build: 'canary-build', env: sent });
 }
 
 describe.each(Object.entries(KITS))('%s', (_, root) => {
@@ -198,8 +281,12 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 		beforeAll(() => app.start());
 		afterAll(() => app.stop());
 
-		it('generates every module the patch table patches, in the text each row reads', () => {
-			expect_patches_apply(app, 'dev');
+		it('generates every module the patch table patches, in the text each row reads', async () => {
+			await expect_patches_apply(app, 'dev');
+		});
+
+		it("ogygia's server module renders the env Kit sends in a csr=true page's payload", async () => {
+			await expect_ogygia_env_is_kit_env(app);
 		});
 
 		it.skipIf(app.major < 3)(
@@ -262,8 +349,12 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 			).toContain(JSON.stringify(keys[0]));
 		});
 
-		it('generates every module the patch table patches, in the text each row reads (build)', () => {
-			expect_patches_apply(app, 'build');
+		it('generates every module the patch table patches, in the text each row reads (build)', async () => {
+			await expect_patches_apply(app, 'build');
+		});
+
+		it("ogygia's server module renders the env Kit sends in a csr=true page's payload (build)", async () => {
+			await expect_ogygia_env_is_kit_env(app);
 		});
 
 		it.skipIf(app.major < 3)(
@@ -428,4 +519,25 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 			).toBe(100_000);
 		});
 	});
+
+	const major = Number.parseInt(
+		(JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string })
+			.version,
+		10
+	);
+	if (major < 3)
+		for (const mode of ['dev', 'build'] as const)
+			describe(`served from ${mode}, Kit 2's experimental explicit env variables`, () => {
+				const app = with_public_env(new KitApp(root, mode, { explicit_env: true }), true);
+				beforeAll(() => app.start());
+				afterAll(() => app.stop());
+
+				it('generates every module the patch table patches, in the text each row reads', async () => {
+					await expect_patches_apply(app, mode, true);
+				});
+
+				it("ogygia's server module renders the env Kit sends in a csr=true page's payload", async () => {
+					await expect_ogygia_env_is_kit_env(app);
+				});
+			});
 });
