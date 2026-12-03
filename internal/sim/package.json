@@ -21,6 +21,7 @@
 		"fast-check": "catalog:",
 		"ogygia-internal-macros": "workspace:*",
 		"parse5": "catalog:sim",
+		"periscopic": "catalog:",
 		"rolldown": "catalog:",
 		"typescript": "catalog:tsgo",
 		"vitest": "catalog:"

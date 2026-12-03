@@ -1283,6 +1283,9 @@ importers:
       parse5:
         specifier: catalog:sim
         version: 7.3.0
+      periscopic:
+        specifier: 'catalog:'
+        version: 4.0.3
       rolldown:
         specifier: 'catalog:'
         version: 1.2.16

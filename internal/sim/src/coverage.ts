@@ -14,6 +14,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
+import { analyze, type Scope } from 'periscopic';
 import { parseAst } from 'rolldown/parseAst';
 
 /** One machine's definition, as its source spells it. */
@@ -147,6 +148,46 @@ interface Definers {
 	readonly definers: ReadonlyMap<string, string>;
 	readonly made: ReadonlyMap<string, string>;
 	readonly followed: ReadonlySet<string>;
+	/** Each name a use of `id` reads is the module's own definer, not a binding that shadows it. */
+	readonly reads_definer: (id: Node) => boolean;
+}
+
+/**
+ * Whether each identifier of a module reads a binding of the module, or of a const that keeps a
+ * definer (one of `kept`'s declarators), and not a parameter or other local of the same name: a
+ * name bound in a function or a block, by anything but a const the reader follows, is the app's
+ * own, whatever its name.
+ */
+function binding_reader(ast: unknown, kept: ReadonlySet<Node>): (id: Node) => boolean {
+	const program = ast as Node;
+	// @why periscopic opens a scope for `export { x } from '…'` and never leaves it, so every later declaration lands in it (test: test/coverage.test.ts › reads a parameter or local named like a definer, after a re-export, as the app's own, and still says the definer itself)
+	const { map, scope: root } = analyze({
+		...program,
+		body: (program.body as Node[]).filter(
+			(n) => !is(n, 'ExportNamedDeclaration') || n.source == null
+		)
+	} as never);
+	const scope_of = new Map<Node, Scope>();
+	const visit = (n: unknown, s: Scope): void => {
+		if (Array.isArray(n)) {
+			for (const c of n) visit(c, s);
+			return;
+		}
+		if (typeof n !== 'object' || n === null) return;
+		const here = map.get(n as never) ?? s;
+		if (is(n, 'Identifier')) scope_of.set(n as Node, here);
+		for (const v of Object.values(n)) if (typeof v === 'object') visit(v, here);
+	};
+	visit(program.body, root);
+	return (id) => {
+		const name = id.name as string;
+		const owner = scope_of.get(id)?.find_owner(name) ?? null;
+		if (owner === null || owner === root) return true;
+		const decl = owner.declarations.get(name) as Node | undefined;
+		return (
+			is(decl, 'VariableDeclaration') && (decl.declarations as Node[]).some((d) => kept.has(d))
+		);
+	};
 }
 
 /** The package the definers come from. */
@@ -182,9 +223,11 @@ function bare_value(n: unknown): unknown {
 
 /** The definer a `definer` expression names, by its own name, or null. A definer is only ever
  *  reached by a name the module binds: one read off an object is refused (`unfollowed`). */
-function named_definer(n: unknown, definers: ReadonlyMap<string, string>): string | null {
+function named_definer(n: unknown, d: Definers): string | null {
 	const b = bare_value(n);
-	return is(b, 'Identifier') ? (definers.get(b.name as string) ?? null) : null;
+	return is(b, 'Identifier') && d.reads_definer(b)
+		? (d.definers.get(b.name as string) ?? null)
+		: null;
 }
 
 function definers_of(ast: unknown): Definers {
@@ -202,36 +245,39 @@ function definers_of(ast: unknown): Definers {
 					followed.add(local);
 				}
 			}
-	const declared: Array<{ id: string; init: unknown }> = [];
+	const declared: Array<{ node: Node; id: string; init: unknown }> = [];
 	walk(ast, (n) => {
 		if (is(n, 'VariableDeclarator') && is(n.id, 'Identifier'))
-			declared.push({ id: n.id.name as string, init: n.init });
+			declared.push({ node: n, id: n.id.name as string, init: n.init });
 	});
+	const kept = new Set<Node>();
+	const reads_definer = binding_reader(ast, kept);
+	const definer_named = (n: unknown): string | null =>
+		is(n, 'Identifier') && reads_definer(n) ? (definers.get(n.name as string) ?? null) : null;
 	for (let grew = true; grew;) {
 		grew = false;
-		for (const { id, init } of declared) {
-			if (definers.has(id) || made.has(id)) continue;
-			const value = bare_value(init);
+		for (const { node, id, init } of declared) {
+			if (kept.has(node)) continue;
 			const call = bare(init);
-			const callee = is(call, 'CallExpression') ? bare_value(call.callee) : null;
-			const alias = is(value, 'Identifier') ? (definers.get(value.name as string) ?? null) : null;
-			const given = is(callee, 'Identifier') ? (definers.get(callee.name as string) ?? null) : null;
+			const alias = definer_named(bare_value(init));
+			const given = is(call, 'CallExpression') ? definer_named(bare_value(call.callee)) : null;
 			if (alias !== null) definers.set(id, alias);
 			else if (given !== null) made.set(id, given);
 			else continue;
+			kept.add(node);
 			followed.add(id);
 			grew = true;
 		}
 	}
-	return { definers, made, followed };
+	return { definers, made, followed, reads_definer };
 }
 
 /** The definer of a `definer<S>()({ ... })` or `made({ ... })` call (by its own name), or null. */
 function definer_of(n: Node, d: Definers): string | null {
 	const callee = bare_value(n.callee);
 	if (is(callee, 'Identifier') && d.made.has(callee.name as string))
-		return d.made.get(callee.name as string)!;
-	return is(callee, 'CallExpression') ? named_definer(callee.callee, d.definers) : null;
+		return d.reads_definer(callee) ? d.made.get(callee.name as string)! : null;
+	return is(callee, 'CallExpression') ? named_definer(callee.callee, d) : null;
 }
 
 /** Node types whose non-computed `key` (or `property`) is a name, not a value. */
@@ -352,11 +398,15 @@ function definer_key(n: unknown, up: readonly At[], bound: ReadonlySet<string>):
 	return null;
 }
 
+/** Whether an import or export carries types only (`import type`, `export type`): no value, so
+ *  no definer, passes through it. */
+const type_only = (n: Node): boolean => n.importKind === 'type' || n.exportKind === 'type';
+
 /** The names a module imports from where the definers come from (`from`: its path). */
 function bound_names(ast: unknown, from: string | undefined): Set<string> {
 	const out = new Set<string>();
 	for (const s of (ast as Node).body as Node[])
-		if (is(s, 'ImportDeclaration') && may_hold_definers(literal(s.source), from))
+		if (is(s, 'ImportDeclaration') && !type_only(s) && may_hold_definers(literal(s.source), from))
 			for (const spec of s.specifiers as Node[]) out.add((spec.local as Node).name as string);
 	return out;
 }
@@ -385,6 +435,7 @@ function unfollowed(ast: unknown, d: Definers, own: boolean, from: string | unde
 		}
 		if (typeof n !== 'object' || n === null) return;
 		const node = n as Node;
+		if (type_only(node)) return;
 		if (is(node, 'ImportDeclaration'))
 			for (const spec of node.specifiers as Node[]) {
 				if (is(spec, 'ImportSpecifier') && spec_name(spec, 'imported') === RUN_DEF)
@@ -443,7 +494,7 @@ function unfollowed(ast: unknown, d: Definers, own: boolean, from: string | unde
 			);
 		if (is(node, 'Identifier') && up.length > 0 && !not_a_use(up[0]!.node, up[0]!.key)) {
 			const name = node.name as string;
-			if (d.followed.has(name) && !followed_use(name, up, d, own))
+			if (d.followed.has(name) && d.reads_definer(node) && !followed_use(name, up, d, own))
 				say(
 					node,
 					`${name} makes machines, and is used here in a way the reader cannot follow: call it in place, or keep it in a const`
