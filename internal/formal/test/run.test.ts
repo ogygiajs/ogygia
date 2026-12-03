@@ -158,6 +158,45 @@ describe('pnpm formal', () => {
 		]);
 	});
 
+	/** Lock, with its `Init` line `asks = 0` made `asks \in IF <gate> THEN {0, 1} ELSE {0}`. */
+	const lock_asks_from = (gate: string, before = '') =>
+		edited('Lock', (text) =>
+			text
+				.replace(/^Init ==$/m, `${before}Init ==`)
+				.replace(/^ {4}\/\\ asks = 0$/m, `    /\\ asks \\in IF ${gate} THEN {0, 1} ELSE {0}`)
+		);
+
+	const STARTS_ELSEWHERE =
+		"Lock: planted bug lifo starts from a state the design with no bug planted never starts from (invariant-init StartsAsTheDesign): each planted run starts from the design's own initial states";
+
+	it('fails a bug planted in Init through a definition, and says so', () => {
+		const out = check_models([model('Lock')], lock_asks_from('Gate', 'Gate == Bug("lifo")\n\n'));
+		assert.deepEqual(out.failures, [STARTS_ELSEWHERE]);
+	});
+
+	it('fails a bug planted in Init after a comment at the start of a line, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) =>
+				text.replace(
+					/^ {4}\/\\ asks = 0$/m,
+					'\\* the asks a run starts with\n    /\\ asks \\in IF Bug("lifo") THEN {0, 1} ELSE {0}'
+				)
+			)
+		);
+		assert.deepEqual(out.failures, [STARTS_ELSEWHERE]);
+	});
+
+	it('fails a design that passes Bug to another operator, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			lock_asks_from('Apply(Bug, "lifo")', 'Apply(F(_), v) == F(v)\n\n')
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads Bug other than as Bug("name") (Bug,): a design asks Bug("name") of one of its planted bugs, by name'
+		]);
+	});
+
 	it('fails a design that asks Bug of anything but a bug by name, and says so', () => {
 		const out = check_models(
 			[model('Lock')],
