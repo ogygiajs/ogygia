@@ -127,26 +127,29 @@ function paths(g: Graph, may: (e: number) => boolean = () => true) {
 }
 
 /**
- * The shortest walk from a start to step `e` by the steps `may` allows, then `e`, then on by any
- * steps to the nearest state `ends_at` allows; null when `may` gives no way there.
+ * For each step `e` asked of it: the shortest walk from a start to `e` by the steps `may` allows,
+ * then `e`, then on by any steps to the nearest state `ends_at` allows; null when `may` gives no
+ * way there. (The steps out of each state are listed once, for every step asked.)
  */
-export function walk_through(
+export function walks_through(
 	g: Graph,
-	e: number,
 	may: (e: number) => boolean,
 	ends_at: (s: State) => boolean
-): number[] | null {
-	const [from, to] = g.edges[e]!;
+): (e: number) => number[] | null {
 	const before = paths(g, may);
-	for (const start of g.init) {
-		const there = before.path_to(start, (s) => s === from);
-		if (there === null) continue;
-		const home = paths(g).path_to(to, (s) => ends_at(g.states[s]!)) ?? [];
-		const walk = [start];
-		for (const step of [...there, e, ...home]) walk.push(g.edges[step]![1]);
-		return walk;
-	}
-	return null;
+	const after = paths(g);
+	return (e) => {
+		const [from, to] = g.edges[e]!;
+		for (const start of g.init) {
+			const there = before.path_to(start, (s) => s === from);
+			if (there === null) continue;
+			const home = after.path_to(to, (s) => ends_at(g.states[s]!)) ?? [];
+			const walk = [start];
+			for (const step of [...there, e, ...home]) walk.push(g.edges[step]![1]);
+			return walk;
+		}
+		return null;
+	};
 }
 
 export function walks(g: Graph, ends_at: (s: State) => boolean = () => true): number[][] {

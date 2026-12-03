@@ -9,7 +9,8 @@ Java, nothing to install past `pnpm install`.
 ## Run them
 
 ```bash
-pnpm formal          # every model at its small sizes, and every planted bug (a few seconds)
+pnpm formal          # every model at its small sizes, and every planted bug (about 20 s; a turbo
+                     # task, replayed when internal/formal is unchanged)
 pnpm formal:write    # make the generated machine modules again, after a machine() changes
 pnpm lint            # includes the check that the generated modules match the code
 ```
@@ -29,7 +30,7 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 | `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                         |
 | `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                             |
 | `internal/formal/src/graph.ts`    | A design's state graph, as the checker prints it, and the walks that take every step of it.                                                                                                |
-| `internal/formal/src/rigs.ts`     | The rigs: which designs a browser test drives the real code along, at what sizes, and which planted bugs no step of it can tell.                                                           |
+| `internal/formal/src/rigs.ts`     | The rigs' plans: the walks a browser test drives the real code along (each model's `rig`, in `models.ts`, says at what sizes, and which planted bugs no step of it can tell).              |
 
 ## Add a model
 
@@ -108,7 +109,9 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    back, throw, return). The run checks, in every state inside, that each move that applies can be
    taken (`AppMay_<move>`). A design that narrows what the app may do in its own code (an `AppActs`
    that is false inside a mount, a component that can never throw) fails by the move's name, so a
-   design cannot pass by letting the app do less than the docs allow.
+   design cannot pass by letting the app do less than the docs allow. And some state the design
+   reaches must be inside app code (`NeverInAppCode`, `~inside`, must fail), so a design that never
+   calls app code cannot pass every `AppMay_<move>` by holding of nothing.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -167,10 +170,13 @@ state graph, and after each step compares what the code shows with the design's 
   design. `walks` covers it: walks from the start that, between them, take every step, each ending
   in a state the rig says is a rest (nothing of the code's half done), so the next walk starts
   clean.
-- `src/rigs.ts` lists the rigs. A rig's sizes are smaller than its model's: the model checks
-  thousands of states in a second, the browser takes each step for real.
+- A model's `rig`, in `src/models.ts`, is its rig; `src/rigs.ts` draws the rigs' plans. A rig's
+  sizes are smaller than its model's: the model checks thousands of states in a second, the
+  browser takes each step for real.
 - The browser test reads the plan through a browser command (`formal_rig` in
-  `packages/core/vitest.config.ts`), and turns each step of the design into what the app or the
+  `packages/core/vitest.config.ts`, drawn in a worker thread, `src/rig-worker.ts`: a graph takes
+  seconds, and the test runner's own thread serves every test's modules), and turns each step of
+  the design into what the app or the
   code does: put a region on the page, take it off, touch it, let its module land (each entry waits
   on a gate the rig opens), give it its turn. Every piece of app code the design calls is the rig's
   own code, run by the runtime: the entry's top-level code (`rig-entry.ts`), the component's code
@@ -191,10 +197,17 @@ state graph, and after each step compares what the code shows with the design's 
   gives no turn but the one the rig names, through its own bookkeeping, so a turn comes exactly
   where the design takes it), `turn_waiting` and `turn_loading` (a turn asked for, and code in
   flight holding the islands below the fold, compared once the code settles). Moves are counted
-  with `observe()`; a failure is said when the console has an `OgygiaError` with the code
-  `island_hydrate_failed` or `island_load_failed` whose link names that lifetime's entry (another
-  code, such as `interaction_hydrate_failed`, never stands in). Once every walk ran, the drain is
-  let go and must have no turn left to give.
+  with `observe()`. Islands mounted and let go are counted by the probe itself, per lifetime: its
+  effects count a mount, and its own teardown (`$effect.pre`'s cleanup, run when Svelte unmounts
+  it) counts each island let go, compared with the design's `app` going from true to false (and a
+  component that returned off the page, let go at once), so a teardown that drops the island
+  without unmounting it is seen. A failure is said when the console has an `OgygiaError` with the
+  code `island_hydrate_failed` or `island_load_failed` whose link names that lifetime's entry
+  (another code, such as `interaction_hydrate_failed`, never stands in), counted per lifetime, so
+  one said twice is seen. Any other warning than those of a component the design throws in (Svelte's
+  failed hydration, the runtime's `hydration_discarded` naming the strict attempt's throw) is a
+  difference, so Svelte's warning for an island unmounted twice is seen. Once every walk ran, the
+  drain is let go and must have no turn left to give.
 - Of HydrateDrain, the rig covers what giving a turn does (the drain's own `retire`, `stop_loading`
   and `stop_snapshot`, and a teardown dropping a region's turns), never the drain's order: which
   turn it gives first, one per task, and its timers are HydrateDrain's alone.
@@ -207,13 +220,22 @@ state graph, and after each step compares what the code shows with the design's 
 | RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave in all | 6946   | 11874 | 2111  |
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
-in `src/rigs.ts`): `no_detached_check` at 2 leaves, so a region taken off twice before one
-checkpoint is walked. For each planted bug, the rig also walks the design without it, at the bug's
-sizes, through every step it takes from each state where the bug adds one, and the code must take
-those as the design does: so a bug the code has is seen, not only told apart from the planted one
-(a code that tears down twice throws where the design ends once). Beside the design's state, a
-walk fails on an error nothing caught, and on anything said on the console's error channel with a
-code no step of the design says.
+in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
+checkpoint is walked. The rig also walks the design without the bugs, at each bug's sizes, through
+every step it takes from each state where a bug adds one (`rig_clean_plans`: a step out of a fork
+is walked once however many bugs fork there), and the code must take those as the design does: so
+a bug the code has is seen, not only told apart from the planted one (a code that tears down twice
+throws where the design ends once). Beside the design's state, a walk fails on an error nothing
+caught, on anything said on the console's error channel with a code no step of the design says,
+and on a warning no step gives.
+
+Two test files hold a rig. The design's walks, `today` planted and at each bug's sizes
+(`formal-region-wake.test.ts`), run on every pull request in every engine, with core's browser
+project: they find code bugs. The walks that tell the code apart from each planted bug
+(`formal-region-wake-apart.test.ts`, the rig's `apart`) check the rig itself, so they run in
+Chromium only, in their own job (e2e.yml `formal-apart`, part of `ci ok` when it runs): nightly,
+and when the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts` `formal_apart`).
+Every other run leaves the file out (`OGYGIA_FORMAL_APART=1` lets it in).
 
 ### `today`
 
@@ -223,6 +245,12 @@ planted bug, it walks to each step the bug adds (from a state the design without
 to a rest, and the code must differ somewhere on the way. A bug no step of the rig can tell is
 listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
 really has cannot sit outside `today`.
+
+Only a model with a `rig` has its `today` held to the code. Every other model says why it has none
+(`unrigged`), and its `today` is what was read from the code by hand, which nothing checks. The
+type says it (a model has a `rig` or an `unrigged`, never both, never neither), and `pnpm formal`
+prints which, per model. Today only RegionWake has a rig: the machine models, RegionHole and
+HydrateDrain are unrigged.
 
 ## Read a trace
 

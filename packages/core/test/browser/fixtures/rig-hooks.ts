@@ -2,9 +2,12 @@
 // own module instance): each entry's gate, by name, and what the rig does when the runtime runs the
 // app's code (a module's top-level code, a component's code, its effects).
 export type AppCode = 'module' | 'mount' | 'effects';
+/** What the rig does as app code runs (it may throw); for a component's code, what it does once
+ *  that component is let go (unmounted). */
+export type OnCall = (code: AppCode) => (() => void) | undefined;
 type Rig = {
 	gates: Record<string, PromiseWithResolvers<void>>;
-	called: ((code: AppCode) => void) | null;
+	called: OnCall | null;
 };
 
 function rig(): Rig {
@@ -19,12 +22,14 @@ export function rig_gate(name: string): PromiseWithResolvers<void> {
 }
 
 /** What runs as the app's code runs (it may throw). */
-export function rig_on_call(run: ((code: AppCode) => void) | null): void {
+export function rig_on_call(run: OnCall | null): void {
 	rig().called = run;
 }
 
+const nothing = (): void => {};
+
 /** Called by the app's code the rig stands in for: the entry's top-level code, `RigProbe`'s
- *  component code and its effects. */
-export function rig_called(code: AppCode): void {
-	rig().called?.(code);
+ *  component code and its effects. Gives what to call once that component is unmounted. */
+export function rig_called(code: AppCode): () => void {
+	return rig().called?.(code) ?? nothing;
 }

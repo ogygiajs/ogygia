@@ -1,74 +1,32 @@
 /**
  * THE RIGS: a design a browser test drives the real code along, step by step, over every step of
  * its state graph at the rig's sizes (smaller than the model's), comparing what the code shows with
- * the design's state after each one (internal/notes/FORMAL.md).
- *
- * - `sizes`: the rig's constants.
- * - `rests`: a state a walk may end in (nothing of the code's half done, so the next walk starts
- *   clean).
- * - `test`: the browser test that drives it, from the repository root.
- * - `bug_sizes`: for a planted bug that needs more of something than the rig's sizes give, the
- *   sizes its walks are drawn at instead (only its own walks: the rig's own stay small).
- * - `unseen`: the planted bugs no step of the rig can tell from the design, each with why. Every
- *   other planted bug the rig must tell: walked along the graph of the design with that bug
- *   planted, the code differs from it at some step.
+ * the design's state after each one (internal/notes/FORMAL.md). Each is its model's `rig`, in
+ * src/models.ts.
  */
-import { state_graph, walk_through, walks, type Graph, type State } from './graph.ts';
-import { MODELS } from './models.ts';
-
-export interface Rig {
-	readonly name: string;
-	readonly sizes: Readonly<Record<string, string>>;
-	readonly rests: (s: State) => boolean;
-	readonly test: string;
-	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
-	readonly unseen: Readonly<Record<string, string>>;
-}
-
-type ByRegion<T> = Readonly<Record<string, T>>;
-
-/** RegionWake: microtasks the runtime queued and has not run (the design's `Pending`). */
-function wake_pending(s: State): boolean {
-	const any = <T>(v: unknown, is: (x: T) => boolean) => Object.values(v as ByRegion<T>).some(is);
-	return (
-		any<number>(s.checks, (c) => c > 0) ||
-		any<string>(s.run, (r) => ['asking', 'landed', 'broke', 'returned', 'threw'].includes(r)) ||
-		any<boolean>(s.fx, (f) => f) ||
-		any<unknown[]>(s.owed_say, (o) => o.length > 0)
-	);
-}
-
-export const RIGS: readonly Rig[] = [
-	{
-		name: 'RegionWake',
-		sizes: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '1' },
-		rests: (s) =>
-			(s.call as { kind: string }).kind === 'none' &&
-			!wake_pending(s) &&
-			Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0),
-		test: 'packages/core/test/browser/formal-region-wake.test.ts',
-		bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
-		unseen: {
-			throw_keeps_stack:
-				'the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)'
-		}
-	}
-];
+import { state_graph, walks, walks_through, type Graph, type State } from './graph.ts';
+import { MODELS, type Rig } from './models.ts';
 
 export interface Plan extends Graph {
 	readonly walks: number[][];
 	readonly bugs: readonly string[];
-	/** For a planted bug's plan: the design without it, at the bug's sizes, walked through every
-	 *  step it takes from each state where the bug adds one. The code must take these as the design
-	 *  does, so a bug the code has is seen at the bug's sizes too, not only told apart. */
-	readonly clean?: Graph & { readonly walks: number[][] };
 }
 
-function rig_of(name: string): { rig: Rig; today: string[] } {
-	const rig = RIGS.find((r) => r.name === name);
+/** `name`'s rig and `today`, its planted bugs, and the ones its rig cannot tell, by name. */
+export function rig_of(name: string): {
+	rig: Rig;
+	today: string[];
+	planted: string[];
+	unseen: string[];
+} {
 	const model = MODELS.find((m) => m.name === name);
-	if (rig === undefined || model === undefined) throw new Error(`formal: no rig ${name}`);
-	return { rig, today: model.today.map((t) => t.bug) };
+	if (model?.rig === undefined) throw new Error(`formal: no rig ${name}`);
+	return {
+		rig: model.rig,
+		today: model.today.map((t) => t.bug),
+		planted: model.bugs.map((b) => b.name),
+		unseen: Object.keys(model.rig.unseen)
+	};
 }
 
 /** What a rig walks: the graph of its design at its sizes with the model's `today` planted, and
@@ -79,6 +37,68 @@ export function rig_plan(name: string): Plan {
 	return { ...g, walks: walks(g, rig.rests), bugs: today };
 }
 
+/** The design without the bug (`today` planted) at some sizes: its graph, each state's key, and
+ *  its steps by their states' keys. */
+interface Clean {
+	readonly g: Graph;
+	readonly keys: readonly string[];
+	readonly known: ReadonlySet<string>;
+	readonly steps: ReadonlySet<string>;
+}
+
+function clean_at(name: string, sizes: Readonly<Record<string, string>>, today: string[]): Clean {
+	const g = state_graph(name, sizes, today);
+	const keys = g.states.map((s) => JSON.stringify(s));
+	return {
+		g,
+		keys,
+		known: new Set(keys),
+		steps: new Set(g.edges.map(([a, b]) => `${keys[a]}>${keys[b]}`))
+	};
+}
+
+/** With `bug` planted beside `today`: its graph, a walk to each step it adds (from a state the
+ *  design without it shares) on to a rest, and the states it forks at, by key. */
+function forked(
+	name: string,
+	rig: Rig,
+	sizes: Readonly<Record<string, string>>,
+	planted: string[],
+	clean: Clean
+): { g: Graph; walks: number[][]; forks: Set<string> } {
+	const g = state_graph(name, sizes, planted);
+	const keys = g.states.map((s) => JSON.stringify(s));
+	const olds = g.edges.map(([a, b]) => clean.steps.has(`${keys[a]}>${keys[b]}`));
+	const old = (e: number) => olds[e]!;
+	const forks = new Set<string>();
+	const to_new = walks_through(g, old, rig.rests);
+	const out = g.edges.flatMap((edge, e) => {
+		if (old(e) || !clean.known.has(keys[edge[0]]!)) return [];
+		const walk = to_new(e);
+		if (walk === null) return [];
+		forks.add(keys[edge[0]]!);
+		return [walk];
+	});
+	return { g, walks: out, forks };
+}
+
+/** The design without the bug walked through every step it takes from each of `forks`. */
+function from_forks(rig: Rig, clean: Clean, forks: ReadonlySet<string>) {
+	const to_clean = walks_through(clean.g, () => true, rig.rests);
+	const out = clean.g.edges.flatMap((edge, e) => {
+		if (!forks.has(clean.keys[edge[0]]!)) return [];
+		const walk = to_clean(e);
+		return walk === null ? [] : [walk];
+	});
+	return trim(clean.g, out);
+}
+
+/** The planted bugs a rig must tell apart: neither in `today` nor `unseen`. */
+function told(name: string): string[] {
+	const { today, planted, unseen } = rig_of(name);
+	return planted.filter((b) => !today.includes(b) && !unseen.includes(b));
+}
+
 /**
  * Where a rig looks for `bug`: the graph of the design with it planted beside `today`, and a walk
  * to each step of it the design without it never takes (from a state the two share), on to a rest.
@@ -87,32 +107,34 @@ export function rig_plan(name: string): Plan {
 export function rig_bug_plan(name: string, bug: string): Plan {
 	const { rig, today } = rig_of(name);
 	const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
-	const clean = state_graph(name, sizes, today);
-	const known = new Set(clean.states.map((s) => JSON.stringify(s)));
-	const steps = new Set(
-		clean.edges.map(
-			([a, b]) => `${JSON.stringify(clean.states[a])}>${JSON.stringify(clean.states[b])}`
-		)
-	);
 	const planted = [...today, bug];
-	const g = state_graph(name, sizes, planted);
-	const key = (s: number) => JSON.stringify(g.states[s]);
-	const olds = g.edges.map(([a, b]) => steps.has(`${key(a)}>${key(b)}`));
-	const old = (e: number) => olds[e]!;
-	const forks = new Set<string>();
-	const out = g.edges.flatMap((edge, e) => {
-		if (old(e) || !known.has(key(edge[0]))) return [];
-		const walk = walk_through(g, e, old, rig.rests);
-		if (walk === null) return [];
-		forks.add(key(edge[0]));
-		return [walk];
+	const f = forked(name, rig, sizes, planted, clean_at(name, sizes, today));
+	return { ...trim(f.g, f.walks), bugs: planted };
+}
+
+/**
+ * The design without the bugs, at each planted bug's sizes, walked through every step it takes
+ * from each state where a bug (one the rig must tell) adds one: one plan per sizes, each step out
+ * of a fork walked once however many bugs fork there. The code must take these as the design does,
+ * so a bug the code has is seen at the bugs' sizes too, not only told apart.
+ */
+export function rig_clean_plans(name: string): Plan[] {
+	const { rig, today } = rig_of(name);
+	const by_sizes = new Map<string, { sizes: Record<string, string>; bugs: string[] }>();
+	for (const bug of told(name)) {
+		const sizes = { ...rig.sizes, ...rig.bug_sizes?.[bug] };
+		const key = JSON.stringify(sizes);
+		const group = by_sizes.get(key) ?? { sizes, bugs: [] };
+		group.bugs.push(bug);
+		by_sizes.set(key, group);
+	}
+	return [...by_sizes.values()].map(({ sizes, bugs }) => {
+		const clean = clean_at(name, sizes, today);
+		const forks = new Set<string>();
+		for (const bug of bugs)
+			for (const k of forked(name, rig, sizes, [...today, bug], clean).forks) forks.add(k);
+		return { ...from_forks(rig, clean, forks), bugs: today };
 	});
-	const clean_walks = clean.edges.flatMap((edge, e) => {
-		if (!forks.has(JSON.stringify(clean.states[edge[0]]))) return [];
-		const walk = walk_through(clean, e, () => true, rig.rests);
-		return walk === null ? [] : [walk];
-	});
-	return { ...trim(g, out), bugs: planted, clean: trim(clean, clean_walks) };
 }
 
 /** `g` cut down to what `walks` go through (a browser command sends it whole): its states, and no

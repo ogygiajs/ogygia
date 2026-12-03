@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import {
 	browser_packages,
 	cheap_plan,
+	formal_apart,
 	format_lint_inputs,
 	to_run,
 	turbo_scope
@@ -72,4 +73,28 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 	assert.deepEqual(to_run(tasks, 'affected'), [tasks[1]]);
 	assert.deepEqual(turbo_scope('everything'), []);
 	assert.deepEqual(turbo_scope('affected'), ['--affected']);
+});
+
+test('the formal rigs are told apart from their planted bugs nightly and when the formal area or a rig changes', () => {
+	for (const f of [
+		'internal/formal/designs/RegionWake.tla',
+		'internal/formal/src/rigs.ts',
+		'packages/core/test/browser/formal-rig.ts',
+		'packages/core/test/browser/formal-region-wake-apart.test.ts',
+		'packages/core/test/browser/fixtures/rig-hooks.ts',
+		'packages/core/test/browser/fixtures/RigProbe.svelte',
+		'packages/core/vitest.config.ts'
+	])
+		assert.equal(formal_apart('pull_request', 'affected', [f]), true, f);
+	assert.equal(
+		formal_apart('pull_request', 'affected', ['packages/core/src/runtime/core.ts']),
+		false
+	);
+	assert.equal(
+		formal_apart('pull_request', 'affected', ['packages/core/test/browser/x.test.ts']),
+		false
+	);
+	assert.equal(formal_apart('schedule', 'affected', []), true);
+	assert.equal(formal_apart('push', 'everything', []), true);
+	assert.equal(formal_apart('push', 'affected', []), false);
 });

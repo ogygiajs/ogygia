@@ -18,7 +18,9 @@
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
  * - A design that calls app code says what the app may do there (`app_calls`): in every state
  *   inside it, each move the docs allow that applies can be taken (`AppMay_<move>`), checked with
- *   the design, so a design that lets the app do less in its own code fails by the move's name.
+ *   the design, so a design that lets the app do less in its own code fails by the move's name. And
+ *   some state the design reaches is inside it (`NeverInAppCode` must fail), so a design that never
+ *   calls app code cannot pass every `AppMay_<move>` by holding of nothing.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -68,6 +70,7 @@ const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
 const APP_MAY = 'AppMay_';
+const NEVER_IN_APP = 'NeverInAppCode';
 const INIT_ONLY = 'InitOnly';
 
 /** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
@@ -146,12 +149,13 @@ export function root_of(m: Model, from_init: boolean): { name: string; text: str
 			`
 		)
 		.join('\n');
-	const may = Object.entries(m.app_calls?.moves ?? {})
-		.map(
+	const may = [
+		...Object.entries(m.app_calls?.moves ?? {}).map(
 			([move, { when, step }]) =>
 				`${APP_MAY}${move} == (${m.app_calls!.inside} /\\ (${when})) => ENABLED <<${step}>>_vars`
-		)
-		.join('\n');
+		),
+		...(m.app_calls === undefined ? [] : [`${NEVER_IN_APP} == ~(${m.app_calls.inside})`])
+	].join('\n');
 	const init = from_init
 		? dedent`
 				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
@@ -268,10 +272,12 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			continue;
 		}
 		const may = Object.keys(m.app_calls?.moves ?? {}).map((move) => `${APP_MAY}${move}`);
-		if (m.app_calls !== undefined && may.length === 0)
+		if (m.app_calls !== undefined && may.length === 0) {
 			failures.push(
 				`${m.name}: app_calls names app code the design calls, and no move the app may take there: the run checks nothing of it`
 			);
+			continue;
+		}
 		const owes = m.owes_nothing === undefined;
 		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
@@ -307,8 +313,15 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
 			for (const line of steps(design)) failures.push(`    ${line}`);
 		}
+		if (m.app_calls !== undefined) {
+			const reached = check_model(m, modules, [], [NEVER_IN_APP], []);
+			if (reached.result.name !== NEVER_IN_APP)
+				failures.push(
+					`${m.name}: app_calls says the design calls app code (${m.app_calls.inside}), and no state it reaches is inside it (${said(reached)}): every AppMay_ move holds of nothing`
+				);
+		}
 		lines.push(
-			`formal: ${m.name}: ${design.result.status}, ${design.result.distinct} states, ${all.length} properties (${Math.round(design.ms)} ms)`
+			`formal: ${m.name}: ${design.result.status}, ${design.result.distinct} states, ${all.length} properties (${Math.round(design.ms)} ms); ${m.rig === undefined ? 'today read by hand, no rig' : 'today held by its rig'}`
 		);
 		for (const [p, set] of Object.entries(m.fair_only_on ?? {})) {
 			if (!m.liveness.includes(p)) {

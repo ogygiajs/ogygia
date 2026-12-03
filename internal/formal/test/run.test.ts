@@ -16,6 +16,16 @@ function edited(design: string, edit: (text: string) => string): Record<string, 
 
 const model = (name: string): Model => MODELS.find((m) => m.name === name)!;
 
+/** RegionWake with one leave in all (its rig's size): the app-code checks need no more, and its
+ *  run takes a fraction of the model's. */
+const small_wake = (): Model => {
+	const wake = model('RegionWake');
+	return { ...wake, constants: { ...wake.constants, MaxLeaves: '1' } };
+};
+
+/** `m`, and RegionWake at one leave in all, for a test that asks only whether the design holds. */
+const small = (m: Model): Model => (m.name === 'RegionWake' ? small_wake() : m);
+
 /** A design's `Busy`, made `to` for every one it owes. */
 const busy_is = (to: string) => (text: string) =>
 	text.replace(/^Busy\((\w+)\) ==\n?(?:.*\n)(?: {4}.*\n)*/m, `Busy($1) == ${to}\n`);
@@ -61,7 +71,8 @@ const made = (name: string, bugs: Model['bugs'] = [], liveness: string[] = []): 
 	properties: [],
 	liveness,
 	bugs,
-	today: []
+	today: [],
+	unrigged: 'a design written in a test'
 });
 
 describe('pnpm formal', () => {
@@ -88,7 +99,7 @@ describe('pnpm formal', () => {
 
 		if (m.owes_nothing === undefined) {
 			it(`fails ${m.name} when nothing is ever busy, though owed steps are taken`, () => {
-				const out = check_models([m], edited(m.name, busy_is('FALSE')));
+				const out = check_models([small(m)], edited(m.name, busy_is('FALSE')));
 				assert.match(
 					out.failures[0] ?? '',
 					new RegExp(`^${m.name}: the design does not hold: invariant(-init)? BusyWhileOwed`)
@@ -96,7 +107,7 @@ describe('pnpm formal', () => {
 			});
 
 			it(`fails ${m.name} when everything is always busy`, () => {
-				const out = check_models([m], edited(m.name, busy_is('TRUE')));
+				const out = check_models([small(m)], edited(m.name, busy_is('TRUE')));
 				assert.match(out.failures[0] ?? '', new RegExp(`^${m.name}: the design does not hold`));
 			});
 		}
@@ -461,7 +472,7 @@ describe('pnpm formal', () => {
 	});
 	it('fails a design whose app can do nothing inside its own code, by the move it cannot take', () => {
 		const out = check_models(
-			[model('RegionWake')],
+			[small_wake()],
 			edited('RegionWake', (text) =>
 				text.replace(/^AppActs == .*$/m, 'AppActs == call.kind = "none" /\\ ~Pending')
 			)
@@ -474,7 +485,7 @@ describe('pnpm formal', () => {
 
 	it('fails a design whose component can never throw, by the move it cannot take', () => {
 		const out = check_models(
-			[model('RegionWake')],
+			[small_wake()],
 			edited('RegionWake', (text) =>
 				text.replace(/^Mounts\(r, ok\) ==$/m, 'Mounts(r, ok) ==\n    /\\ ok')
 			)
@@ -486,10 +497,26 @@ describe('pnpm formal', () => {
 	});
 
 	it('fails a model that names app code it calls and no move the app may take there', () => {
-		const wake = model('RegionWake');
-		const out = check_models([{ ...wake, app_calls: { inside: 'InAppCall', moves: {} } }], MODULES);
+		const out = check_models(
+			[{ ...small_wake(), app_calls: { inside: 'InAppCall', moves: {} } }],
+			MODULES
+		);
+		assert.deepEqual(out.failures, [
+			'RegionWake: app_calls names app code the design calls, and no move the app may take there: the run checks nothing of it'
+		]);
+	});
+
+	it('fails a design that never reaches the app code it says it calls', () => {
+		const out = check_models(
+			[small_wake()],
+			edited('RegionWake', (text) => text.replace(/^InAppCall == .*$/m, 'InAppCall == FALSE'))
+		);
 		assert.ok(
-			out.failures.some((f) => f.startsWith('RegionWake: app_calls names app code')),
+			out.failures.some((f) =>
+				f.startsWith(
+					'RegionWake: app_calls says the design calls app code (InAppCall), and no state it reaches is inside it'
+				)
+			),
 			out.failures.join('\n')
 		);
 	});

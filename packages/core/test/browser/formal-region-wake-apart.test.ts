@@ -1,0 +1,24 @@
+// THE REGION WAKE RIG, TOLD APART (internal/notes/FORMAL.md): each planted bug of RegionWake not in
+// `today`, walked along to each step it adds, the code must differ from it somewhere on the way. It
+// checks the rig itself (that it sees what each bug changes), so it runs when the formal area or the
+// rig changes, and nightly, in Chromium (e2e.yml `formal-apart`), and only with
+// OGYGIA_FORMAL_APART=1 (vitest.config.ts leaves it out of every other run).
+import { afterAll, beforeAll, expect, test } from 'vitest';
+import { commands } from 'vitest/browser';
+import { NAME, rig_setup, rig_teardown, walks } from './formal-rig.ts';
+
+beforeAll(rig_setup);
+afterAll(rig_teardown);
+
+test('each planted bug not in today, walked along, the code is told apart from', async () => {
+	const { planted, today, unseen } = await commands.formal_rig_bugs(NAME);
+	const told = planted.filter((bug) => !today.includes(bug) && !unseen.includes(bug));
+	const missed: string[] = [];
+	let next = told.length > 0 ? commands.formal_rig(NAME, told[0]!) : null;
+	for (const [i, bug] of told.entries()) {
+		const plan = await next!;
+		next = i + 1 < told.length ? commands.formal_rig(NAME, told[i + 1]!) : null;
+		if ((await walks(plan, true)).length === 0) missed.push(bug);
+	}
+	expect(missed, 'planted bugs the code walked along without differing').toEqual([]);
+}, 600_000);

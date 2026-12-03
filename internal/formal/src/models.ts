@@ -17,7 +17,69 @@ export interface Bug {
 	readonly what: string;
 }
 
-export interface Model {
+/**
+ * A model is held to the code one of two ways, said in the type: a rig (`rig`, a browser test that
+ * walks the real code along every step of the design, internal/notes/FORMAL.md) holds its `today`
+ * to the code; with none, `unrigged` says why, and its `today` is what was read from the code by
+ * hand, which nothing checks. So a `today` no rig walks can never pass for one a rig does.
+ */
+export type Model = ModelOf & (Rigged | Unrigged);
+
+interface Rigged {
+	/** The rig that holds this design's `today` to the code. */
+	readonly rig: Rig;
+	readonly unrigged?: undefined;
+}
+
+interface Unrigged {
+	readonly rig?: undefined;
+	/** Why no rig walks the code along this design: its `today` is read by hand, unchecked. */
+	readonly unrigged: string;
+}
+
+/**
+ * A browser test that drives the real code along its design, step by step, over every step of its
+ * state graph at the rig's sizes (smaller than the model's), comparing what the code shows with the
+ * design's state after each one (src/rigs.ts).
+ *
+ * - `sizes`: the rig's constants.
+ * - `rests`: a state a walk may end in (nothing of the code's half done, so the next walk starts
+ *   clean).
+ * - `test`: the browser test that drives it, from the repository root; `apart`: the one that walks
+ *   each planted bug to tell the code apart from it.
+ * - `bug_sizes`: for a planted bug that needs more of something than the rig's sizes give, the
+ *   sizes its walks are drawn at instead (only its own walks: the rig's own stay small).
+ * - `unseen`: the planted bugs no step of the rig can tell from the design, each with why. Every
+ *   other planted bug the rig must tell: walked along the graph of the design with that bug
+ *   planted, the code differs from it at some step.
+ */
+export interface Rig {
+	readonly sizes: Readonly<Record<string, string>>;
+	readonly rests: (s: Readonly<Record<string, unknown>>) => boolean;
+	readonly test: string;
+	readonly apart: string;
+	readonly bug_sizes?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+	readonly unseen: Readonly<Record<string, string>>;
+}
+
+/** No rig drives @ogygia/machine's code along its designs yet. */
+const MACHINE_UNRIGGED =
+	'no rig drives @ogygia/machine along this design yet: its `today` is read from the code by hand';
+
+type ByRegion<T> = Readonly<Record<string, T>>;
+
+/** RegionWake: microtasks the runtime queued and has not run (the design's `Pending`). */
+function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
+	const any = <T>(v: unknown, is: (x: T) => boolean) => Object.values(v as ByRegion<T>).some(is);
+	return (
+		any<number>(s.checks, (c) => c > 0) ||
+		any<string>(s.run, (r) => ['asking', 'landed', 'broke', 'returned', 'threw'].includes(r)) ||
+		any<boolean>(s.fx, (f) => f) ||
+		any<unknown[]>(s.owed_say, (o) => o.length > 0)
+	);
+}
+
+interface ModelOf {
 	/** The design's module, in `designs/`. */
 	readonly name: string;
 	/** The code it stands for, from the repository root. */
@@ -105,7 +167,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a move made inside another move goes round without returning, so neither move ever ends'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Waits',
@@ -154,7 +217,8 @@ export const MODELS: readonly Model[] = [
 		],
 		owes_nothing:
 			"every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Whole',
@@ -185,7 +249,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a wait whose parts all settled, one of them STALE, never settles while its scope stays open'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Scope',
@@ -236,7 +301,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
 			}
 		],
-		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }]
+		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Flights',
@@ -277,7 +343,8 @@ export const MODELS: readonly Model[] = [
 				what: 'the work of a flight two callers share never lands, so neither caller hears it'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Queue',
@@ -344,7 +411,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a release() while jobs wait is refused, so the place is never handed on'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Outbox',
@@ -402,7 +470,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Lock',
@@ -454,7 +523,8 @@ export const MODELS: readonly Model[] = [
 				what: "the holder's free() is refused while others wait, so the lock is never handed on"
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'Mailbox',
@@ -505,7 +575,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a handler whose wait settled while another handler holds the turn is never queued, so it never gets its turn back'
 			}
 		],
-		today: []
+		today: [],
+		unrigged: MACHINE_UNRIGGED
 	},
 	{
 		name: 'RegionWake',
@@ -600,7 +671,21 @@ export const MODELS: readonly Model[] = [
 				what: 'a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs'
 			}
 		],
-		today: []
+		today: [],
+		rig: {
+			sizes: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '1' },
+			rests: (s) =>
+				(s.call as { kind: string }).kind === 'none' &&
+				!wake_pending(s) &&
+				Object.values(s.late as ByRegion<unknown[]>).every((l) => l.length === 0),
+			test: 'packages/core/test/browser/formal-region-wake.test.ts',
+			apart: 'packages/core/test/browser/formal-region-wake-apart.test.ts',
+			bug_sizes: { no_detached_check: { MaxLeaves: '2' } },
+			unseen: {
+				throw_keeps_stack:
+					'the rig gives each turn by hand, so a drain that would give no later turn is not one it sees (the model holds it, by DEADLOCK)'
+			}
+		}
 	},
 	{
 		name: 'RegionHole',
@@ -667,7 +752,9 @@ export const MODELS: readonly Model[] = [
 				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
 			}
 		],
-		today: []
+		today: [],
+		unrigged:
+			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand'
 	},
 	{
 		name: 'HydrateDrain',
@@ -703,6 +790,8 @@ export const MODELS: readonly Model[] = [
 				what: 'a turn asked for queues no drain, so it waits with nothing to give it'
 			}
 		],
-		today: []
+		today: [],
+		unrigged:
+			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand"
 	}
 ];

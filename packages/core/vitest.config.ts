@@ -11,6 +11,8 @@ import {
 } from '@ogygia/config/vitest';
 import { heisenbench_record } from '../../internal/heisenbench/src/record.ts';
 import { core_macros } from './macros.config.ts';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 import type {} from '@vitest/browser-playwright';
 // (the compiler's build plugin, from its source, as core's tests read devtools' own)
@@ -156,22 +158,38 @@ const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.li
 
 /** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
  *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
-const formal_rig: BrowserCommand<[name: string, bug?: string]> = async (_ctx, name, bug) => {
-	const { rig_plan, rig_bug_plan } = await import('../../internal/formal/src/rigs.ts');
-	return bug === undefined ? rig_plan(name) : rig_bug_plan(name, bug);
-};
+const formal_rig: BrowserCommand<[name: string, bug?: string]> = (_ctx, name, bug) =>
+	rig_worker({ name, bug });
+/** A formal rig's design walked from each state where a planted bug it must tell forks, at each
+ *  bug's sizes: one plan per sizes. */
+const formal_rig_clean: BrowserCommand<[name: string]> = (_ctx, name) =>
+	rig_worker({ name, clean: true });
+
+/** Plans are drawn in a worker (internal/formal/src/rig-worker.ts): a graph takes seconds, and this
+ *  thread serves every test's modules. */
+const rig_worker = (data: { name: string; bug?: string; clean?: boolean }): Promise<unknown> =>
+	new Promise((resolve, reject) => {
+		const worker = new Worker(
+			fileURLToPath(new URL('../../internal/formal/src/rig-worker.ts', import.meta.url)),
+			{ workerData: data }
+		);
+		worker.once('message', resolve);
+		worker.once('error', reject);
+		worker.once('exit', (code) => {
+			if (code !== 0) reject(new Error(`formal rig: its plan's worker stopped with ${code}`));
+		});
+	});
 /** A formal rig's planted bugs: every one of its model's, the ones `today` names, and the ones it
  *  cannot tell, by name. */
 const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
-	const { RIGS } = await import('../../internal/formal/src/rigs.ts');
-	const { MODELS } = await import('../../internal/formal/src/models.ts');
-	const model = MODELS.find((m) => m.name === name)!;
-	return {
-		planted: model.bugs.map((b) => b.name),
-		today: model.today.map((t) => t.bug),
-		unseen: Object.keys(RIGS.find((r) => r.name === name)!.unseen)
-	};
+	const { rig_of } = await import('../../internal/formal/src/rigs.ts');
+	const { planted, today, unseen } = rig_of(name);
+	return { planted, today, unseen };
 };
+
+/** The formal rigs' walks that tell the code apart from each planted bug (they check the rig
+ *  itself): left out of every project unless this run is theirs (e2e.yml `formal-apart`). */
+const FORMAL_APART_FILES = ['test/browser/formal-*-apart.test.ts'];
 
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
@@ -184,7 +202,8 @@ const GRID = {
 /** Region's grid files, left out of every project unless this run is the grid's (core's `e2e`). */
 const NOT_GRID = [
 	...configDefaults.exclude,
-	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES)
+	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES),
+	...(process.env.OGYGIA_FORMAL_APART === '1' ? [] : FORMAL_APART_FILES)
 ];
 
 /** The hydration grid's server HTML for one kind at one place (test/_region-grid-ssr.ts), rendered
@@ -299,6 +318,7 @@ export default defineConfig({
 							region_grid_ssr_specs,
 							formal_rig,
 							formal_rig_bugs,
+							formal_rig_clean,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}
