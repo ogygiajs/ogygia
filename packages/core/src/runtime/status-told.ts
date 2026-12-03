@@ -10,18 +10,18 @@ import type { Life, net as Net } from '@ogygia/machine';
 const STATUS_WAIT_MS = 5000;
 
 // @why WebKit's resource timing has no responseStatus, and a 404 has a response start, so the timing alone cannot tell a 404 from a file that came (test: test/import-again.test.ts › a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325))
-/** The status the server answers `url` with, asked once with a `HEAD` through `fetch` (at most 5 s,
- *  `wait` its owner, closed once it settles); `null` when the ask gets no response (a dropped
- *  request, a code origin that answers without CORS). */
+/** The status the server answers `url` with, asked once with a `HEAD` through `send` (the network
+ *  port's `fetch`; at most 5 s, `wait` its owner, closed once it settles); `null` when the ask gets
+ *  no response (a dropped request, a code origin that answers without CORS). */
 export function status_told(
 	url: string,
-	fetch: typeof Net.fetch,
+	send: typeof Net.fetch,
 	wait: Life
 ): Promise<number | null> {
 	const ask = new AbortController();
 	wait.later(() => ask.abort(), STATUS_WAIT_MS);
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a read that got no response tells nothing: the retry reads as one whose file did not come, so it is asked for again
-	return fetch(url, { method: 'HEAD', cache: 'no-store', signal: ask.signal })
+	return send(url, { method: 'HEAD', cache: 'no-store', signal: ask.signal })
 		.then(
 			(response) => response.status,
 			() => null
