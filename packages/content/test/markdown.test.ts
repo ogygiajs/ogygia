@@ -292,6 +292,12 @@ describe('scoped heading ids', () => {
 		expect(out.code).toContain('alt="He said &quot;hi&quot; &#123;x&#125; &amp; &lt;b>"');
 	});
 
+	it('a heading of an expression slugs it as written: `# {title}` is `title`, not `section`', async () => {
+		const code = await render('# {title}\n\n## Step {n} of {total}');
+		expect(code).toContain('id="title"');
+		expect(code).toContain('id="title-step-n-of-total"');
+	});
+
 	it('a heading with inline code shows its braces in metadata.headings, not entities', async () => {
 		const code = await render('## The `{count}` prop');
 		expect(metadataOf(code).headings).toEqual([
