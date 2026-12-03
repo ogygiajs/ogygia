@@ -33,7 +33,7 @@ import {
 } from '@ogygia/core/contract';
 import { island_sourcemaps_plugin } from './sourcemaps.ts';
 import { lazy_files } from './lazy-files.ts';
-import { graph_compiled } from './graph-compiled.ts';
+import { graph_compiled, WAIT_LIMITS } from './graph-compiled.ts';
 import { install_dev_client_maps, install_dev_maps, install_dev_page_keys } from './dev-maps.ts';
 import { is_island_path, normalize_import_keys } from '../region/transform.ts';
 
@@ -913,41 +913,47 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			},
 
 			async resolveId(source, importer) {
-				if (OGYGIA_INJECTED_IMPORTS.has(source)) return OGYGIA_INJECTED_FILES[source];
+				const own = async () => {
+					if (OGYGIA_INJECTED_IMPORTS.has(source)) return OGYGIA_INJECTED_FILES[source];
 
-				if (svelte_async) {
-					const awaiting = async_twin_redirect(source, importer, OGYGIA_REGION_MODULES);
-					if (awaiting) return awaiting;
-				}
-
-				const ssr = leg_of(this).server;
-
-				if (core_halves.asks(source, importer)) {
-					const found = await this.resolve(source, importer, { skipSelf: true });
-					if (found) {
-						const id = core_halves.for_leg(found.id, ssr);
-						return id === found.id ? found : { ...found, id };
+					if (svelte_async) {
+						const awaiting = async_twin_redirect(source, importer, OGYGIA_REGION_MODULES);
+						if (awaiting) return awaiting;
 					}
-				}
-				if (!ssr && (source === '__sveltekit/remote' || names_kit_remote(source, importer))) {
-					if (!kit_remote_index) throw new OgygiaError('kit_remote_src_missing');
-					return importer !== undefined && real_posix(importer) === real_posix(QUERY_MAKERS)
-						? kit_remote_index
-						: QUERY_MAKERS;
-				}
-				if (!ssr && importer && importer.includes('/remote-functions/')) {
-					if (KIT_REMOTE_CLIENT.test(source)) return STUB_CLIENT;
-					if (KIT_REMOTE_STATE.test(source)) return STUB_STATE;
-					if (source === '#app/paths') return STUB_PATHS;
-					if (source === '#app/state/client') return STUB_STATE;
-				}
-				if (!ssr && source === '$app/paths/internal/client') return STUB_PATHS;
 
-				return compiler_of(session, 'resolveId').resolve_id(source, importer, {
-					ssr,
-					resolve: (s, i, o) => this.resolve(s, i, o),
-					importers_of: importers_in(this)
-				});
+					const ssr = leg_of(this).server;
+
+					if (core_halves.asks(source, importer)) {
+						const found = await this.resolve(source, importer, { skipSelf: true });
+						if (found) {
+							const id = core_halves.for_leg(found.id, ssr);
+							return id === found.id ? found : { ...found, id };
+						}
+					}
+					if (!ssr && (source === '__sveltekit/remote' || names_kit_remote(source, importer))) {
+						if (!kit_remote_index) throw new OgygiaError('kit_remote_src_missing');
+						return importer !== undefined && real_posix(importer) === real_posix(QUERY_MAKERS)
+							? kit_remote_index
+							: QUERY_MAKERS;
+					}
+					if (!ssr && importer && importer.includes('/remote-functions/')) {
+						if (KIT_REMOTE_CLIENT.test(source)) return STUB_CLIENT;
+						if (KIT_REMOTE_STATE.test(source)) return STUB_STATE;
+						if (source === '#app/paths') return STUB_PATHS;
+						if (source === '#app/state/client') return STUB_STATE;
+					}
+					if (!ssr && source === '$app/paths/internal/client') return STUB_PATHS;
+
+					return compiler_of(session, 'resolveId').resolve_id(source, importer, {
+						ssr,
+						resolve: (s, i, o) => this.resolve(s, i, o),
+						importers_of: importers_in(this)
+					});
+				};
+				const answer = await own();
+				if (!is_build || typeof answer !== 'object' || answer === null) return answer;
+				const leg = leg_of(this);
+				return leg.server ? leg.waits.answered(answer) : answer;
 			},
 
 			async load(id) {
@@ -989,7 +995,11 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					exports: css_walk_index(this.environment.name),
 					kitCodec: kit_transport_init,
 					via: () => import_chain(id, importers_in(this), root),
-					...(is_build && ssr ? { compiled: (skip) => graph_compiled(this, skip) } : {})
+					...(is_build && ssr
+						? {
+								compiled: (skip) => graph_compiled(this, skip, WAIT_LIMITS, leg_of(this).waits)
+							}
+						: {})
 				});
 			},
 
