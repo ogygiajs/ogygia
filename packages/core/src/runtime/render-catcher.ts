@@ -7,7 +7,7 @@
  * hands it to the region's owner, which takes the region down. Without it, Svelte would drop the
  * whole update, and every region after it would stop updating.
  */
-import { OgygiaError } from '../messages/core.ts';
+import { OgygiaError } from '../messages/lazy.ts';
 
 export class RenderCatcher {
 	#armed = false;
