@@ -4,14 +4,15 @@
 // first copy's tick does not end it early.
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, expect, it } from 'vitest';
+import { dedent } from '../../../core/src/contract/dedent.ts';
 import CodeChrome from '../../src/site/components/CodeChrome.svelte';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function page() {
+function page(code = '<code>let a = 1;</code>') {
 	const doc = document.createElement('div');
 	doc.className = 'og-doc';
-	doc.innerHTML = '<div class="og-body"><pre data-lang="js"><code>let a = 1;</code></pre></div>';
+	doc.innerHTML = `<div class="og-body"><pre data-lang="js">${code}</pre></div>`;
 	const target = document.createElement('div');
 	doc.append(target);
 	document.body.append(doc);
@@ -65,6 +66,28 @@ it('a clipboard that refuses is no unhandled rejection, and shows no tick', asyn
 	} finally {
 		window.removeEventListener('unhandledrejection', on_unhandled);
 	}
+});
+
+it('a block with line numbers copies its code, not its line numbers', async () => {
+	const copied: string[] = [];
+	restore = clipboard((text) => {
+		copied.push(text);
+		return Promise.resolve();
+	});
+	const line = (n: number, code: string) =>
+		`<span class="l"><span class="ln">${n}</span><span class="tok">${code}</span></span>`;
+	const { copy, done } = page(
+		`<code>${[line(1, 'let a = 1;'), line(2, 'a++;')].join('\n')}</code>`
+	);
+	copy.click();
+	await sleep(50);
+	expect(copied).toEqual([
+		dedent`
+			let a = 1;
+			a++;
+		`
+	]);
+	await done();
 });
 
 it('a second copy within the tick keeps the tick for its full time', async () => {
