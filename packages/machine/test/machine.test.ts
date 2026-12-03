@@ -700,6 +700,23 @@ describe('observe', () => {
 		expect(seen).toEqual(['idle>fetching', 'fetching>applying']);
 		expect(m.now.kind).toBe('applying');
 	});
+
+	it('a move made inside an observer is heard by every observer after the move it was told, in order', () => {
+		const first: string[] = [];
+		const second: string[] = [];
+		const m = hole.create();
+		const off_first = observe((_, from, to) => {
+			first.push(`${from.kind}>${to?.kind}`);
+			if (to?.kind === 'fetching') m.go('applying');
+		});
+		const off_second = observe((_, from, to) => void second.push(`${from.kind}>${to?.kind}`));
+		m.go('fetching', { attempt: 1 });
+		off_first();
+		off_second();
+		expect(first).toEqual(['idle>fetching', 'fetching>applying']);
+		expect(second).toEqual(['idle>fetching', 'fetching>applying']);
+		expect(m.now.kind).toBe('applying');
+	});
 });
 
 describe('machines are independent', () => {
