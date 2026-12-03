@@ -119,6 +119,19 @@ describe("the build's identity on Kit's env channel (KIT-PUBLIC-ENV)", () => {
 		);
 	});
 
+	it("Kit 2's server module bears it too, and reads the env Kit 2 puts in its payload: its public env, or its rendered env under explicit env variables (#2211)", () => {
+		const build = id_of();
+		const shared = '/k/src/runtime/shared-server.js';
+		const code = kit_public_env_module(2, build, shared);
+		expect(server_build(code)).toBe(build);
+		expect(code).toContain(`import { public_env } from ${JSON.stringify(shared)};`);
+		expect(code).toContain(`import { rendered_env } from '__sveltekit/env';`);
+		expect(code).toContain(
+			'return __SVELTEKIT_EXPERIMENTAL_EXPLICIT_ENVIRONMENT_VARIABLES__ ? rendered_env : public_env;'
+		);
+		expect(kit_public_env_module(2, build, null)).toContain('return null;');
+	});
+
 	it('differs for another app: another package name, base or app dir', () => {
 		const host = id_of();
 		expect(id_of({ name: 'peer-app' })).not.toBe(host);

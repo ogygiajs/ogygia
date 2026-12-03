@@ -901,10 +901,14 @@ describe('transform', () => {
 		const IMPORT_RE = /^import \{ (\w+)(?: as (\w+))? \} from .*$/gm;
 		/** The module run as the browser would: Kit's payload (`{}` where Kit never started) and the
 		 *  env the server sent (`kit_env`) handed in for its imports. */
-		const evaluate = (code: string, kit: Record<string, unknown> | null, sent: unknown) => {
+		const evaluate = (
+			code: string,
+			kit: Record<string, unknown> | null,
+			sent: unknown,
+			global: Record<string, unknown> = kit ? { __sveltekit_dev: kit } : {}
+		) => {
 			const out: Record<string, unknown> = {};
 			const given: Record<string, unknown> = { payload: kit ?? {}, kit_env: () => sent };
-			const global = kit ? { __sveltekit_dev: kit } : {};
 			const body = code.replace(
 				IMPORT_RE,
 				(_, name: string, local?: string) => `const ${local ?? name} = given.${name};`
@@ -1099,6 +1103,62 @@ describe('transform', () => {
 			});
 		}
 
+		describe("Kit 2's $env/dynamic/public and explicit $app/env/public (#2211)", () => {
+			const GLOBAL = { dev: 'globalThis.__sveltekit_dev', build: 'globalThis.__sveltekit_1x2y3z' };
+			const DYNAMIC = '\0virtual:env/dynamic/public';
+			const EXPLICIT = '\0virtual:__sveltekit/env/public/client';
+			const kit2_module = (id: string, mode: 'dev' | 'build') =>
+				id === DYNAMIC
+					? `export const env = ${GLOBAL[mode]}.env;`
+					: dedent`
+							const env = ${GLOBAL[mode]}.env;
+
+							export const PUBLIC_GREETING = "hello";
+							export const PUBLIC_REGION = env.PUBLIC_REGION;
+						`;
+			const run_kit2 = (code: string, mode: 'dev' | 'build', kit: unknown, sent: unknown) => {
+				const name = GLOBAL[mode].slice('globalThis.'.length);
+				const global = kit === undefined ? {} : { [name]: kit };
+				return evaluate(code, null, sent, global);
+			};
+			const patched2 = async (id: string, mode: 'dev' | 'build', leg: Leg = 'client') => {
+				const code = kit2_module(id, mode);
+				app();
+				const { p } = await setup(mode === 'dev' ? 'serve' : 'build');
+				if (mode === 'build') await begin(p, leg);
+				const out = (await p.transform.call(hook_this(leg), code, id, {
+					ssr: leg === 'ssr'
+				})) as { code: string } | null;
+				return out?.code ?? code;
+			};
+			const read_env = (out: Record<string, unknown>, id: string) =>
+				id === DYNAMIC ? (out.env as Record<string, unknown>) : out;
+
+			for (const mode of ['dev', 'build'] as const)
+				for (const id of [DYNAMIC, EXPLICIT]) {
+					const name = id === DYNAMIC ? '$env/dynamic/public' : 'explicit $app/env/public';
+
+					it(`${mode}: ${name} reads on a document Kit never boots (csr=false), with the env the server sent`, async () => {
+						const out = run_kit2(await patched2(id, mode), mode, undefined, { PUBLIC_REGION: 'eu' });
+						expect(read_env(out, id).PUBLIC_REGION).toBe('eu');
+					});
+
+					it(`${mode}: ${name} reads Kit's own payload where Kit boots (csr=true)`, async () => {
+						const out = run_kit2(
+							await patched2(id, mode),
+							mode,
+							{ env: { PUBLIC_REGION: 'us' } },
+							{ PUBLIC_REGION: 'eu' }
+						);
+						expect(read_env(out, id).PUBLIC_REGION).toBe('us');
+					});
+
+					it(`${mode}: ${name} is left as Kit wrote it on the server`, async () => {
+						expect(await patched2(id, mode, 'ssr')).toBe(kit2_module(id, mode));
+					});
+				}
+		});
+
 		const kit3_app = () => {
 			app();
 			write(
@@ -1202,7 +1262,26 @@ describe('transform', () => {
 			}
 		});
 
-		it('an app on a Kit with no env channel (before 3) has no identity, and says nothing of a version.name', async () => {
+		it("an app on Kit 2 bears one identity in its server module and its browser reader, and the server reads Kit 2's public env (#2211)", async () => {
+			app();
+			write(
+				'node_modules/@sveltejs/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
+			);
+			const shared = write('node_modules/@sveltejs/kit/src/runtime/shared-server.js', '');
+			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
+			const { p } = await kit3_setup('build', kit_setup('1700000000000'));
+			await begin(p, 'ssr', 'client');
+			const server = (await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '';
+			const id = server_id(server);
+			expect(id, server).toBeDefined();
+			expect(server).toContain(JSON.stringify(realpathSync(shared)));
+			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
+				`read(${JSON.stringify(id)})`
+			);
+		});
+
+		it('an app with no Kit has no identity, and says nothing of a version.name', async () => {
 			app();
 			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
 			try {
