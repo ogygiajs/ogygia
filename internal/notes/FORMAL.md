@@ -198,7 +198,10 @@ Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no proper
 bug yet, tracked in #2375:
 
 - **Queue:** a `start` that throws gives its place back, and the jobs after it still start;
-  `cancel(job)` leaves a started job untouched.
+  `cancel(job)` leaves a started job untouched; a `stale` that throws is reported, and the other
+  waiting jobs still go stale; the lines with more rules (`priority`, `ready`, `windows`,
+  `budget`), and a drain never stalls (a `yield` that throws is reported and the drain goes on; a
+  rule that throws ends the drain, and the next push, release or `recheck()` drains again).
 - **Outbox:** a put of an id still out joins it; the mode that is not `inOrder`; the deadline.
 - **Mailbox:** a queued handler that throws is reported and the box goes on; `ask` gives `STALE`
   when its handler is dropped; `turn.wait(work)` outside a turn; a handler that loops on
@@ -206,6 +209,16 @@ bug yet, tracked in #2375:
   then queues for a turn again", so the box serves the rest meanwhile). The model bounds each
   handler to `MaxWaits` waits, so every handler's work ends, and cannot say this.
 - **Flights:** `fresh`; retries; priority is never lowered; every caller of a failed flight gets
-  the failure.
+  the failure; an answer whose world moved while it was out is `STALE` for every caller and never
+  kept; a caller with no signal holds the flight until it lands; `max` and `weigh` let the least
+  recently used go first.
 - **Scope:** a close runs its children first, then aborts its signal, then the rest; it throws what
   cleanups threw, after all ran.
+- **Not modelled at all:** `stage` (a close before the commit runs every `discard`, newest first;
+  the commit is one step, refused until ready, once closed and after a first one; one that throws
+  runs its `undo` steps, then the `discard` steps), `world` (a stamp only moves forward; a keyed
+  bump puts out of date only what read its keys; the key floor errs one way), caches (always
+  bounded; the expired, then the least recently used, go first; a pinned value never goes for
+  size; an older stamp never replaces a newer; each eviction heard once, in order), registries
+  (refused once the owner ended; an owner's end takes only its own; walk-safe) and `policy` (the
+  wait before each try, and tries stop at `attempts` or the deadline).
