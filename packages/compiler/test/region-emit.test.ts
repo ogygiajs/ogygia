@@ -88,9 +88,9 @@ describe('the island wrapper', () => {
 });
 
 describe('the held binding', () => {
-	it('renders through the shared helper and tells it whether the region wakes', () => {
+	it('renders through the shared helper and tells it whether the region wakes, and which region it is', () => {
 		expect(held().bindingSsrSource).toContain(
-			`__renderHtml: (props, wakes) => __ogRegionHtml(__ogRegionComp, "${URL}", props, wakes)`
+			`__renderHtml: (props, wakes) => __ogRegionHtml(__ogRegionComp, "${URL}", props, wakes, "abc123")`
 		);
 	});
 
@@ -108,6 +108,12 @@ describe('the wake binding', () => {
 		expect(r.bindingSsrSource).toContain('__component: __ogRegionComp, __sign: __ogRegionSign');
 		for (const banned of ['ogygia/internal/server', '__sign', '__component', COMPONENT])
 			expect(r.bindingClientSource).not.toContain(banned);
+	});
+
+	it('its server render names its region, so the build’s page-data answer for it is found', () => {
+		expect(wake('load').bindingSsrSource).toContain(
+			`__renderHtml: (props, wakes) => __ogRegionHtml(__ogRegionComp, "${URL}", props, wakes, "abc123")`
+		);
 	});
 
 	it('bakes a margin only for the visible schedule', () => {

@@ -1,0 +1,130 @@
+/**
+ * A REMOTE CALL LOOKS ITS PAGE UP ONLY FOR A REGION THAT READS IT (#2371). A region a remote call
+ * renders (`render_region_html`, a held region's `__renderHtml`) reads its page's `page.data` from a
+ * lookup of that page: Kit's data request, which runs every server `load` of the page again. The
+ * build knows, per region, whether its server tree reads `page.data`. A region it proves reads none
+ * renders without the lookup; a region it says reads, or one it knows nothing about, looks up once.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as devalue from 'devalue';
+import { with_request_store } from '@sveltejs/kit/internal/server';
+import type { Component } from 'svelte';
+
+vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
+vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
+vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
+vi.mock('ogygia:server/server-plugins', () => ({ plugins: [], plugin_count: 0, measures: 0 }));
+
+const { READS, PLAIN, UNLISTED } = vi.hoisted(() => ({
+	READS: 'abcdef0123d1',
+	PLAIN: 'abcdef0123d2',
+	UNLISTED: 'abcdef0123d3'
+}));
+
+vi.mock('ogygia:server/server-manifest', () => ({
+	load_server_regions: async () => ({ regions: {} }),
+	region_url: {},
+	region_name: {},
+	region_render: {},
+	render_region: {},
+	region_reads_page_data: { [READS]: true, [PLAIN]: false }
+}));
+
+const { handle } = await import('../src/hooks.ts');
+const { render_region_html } = await import('../src/server/render-region-html.ts');
+const { kit_render_context } = await import('../src/server/kit-context.ts');
+const { reset_page_lookups } = await import('../src/server/render-page.ts');
+
+const ORIGIN = 'https://app.test';
+const PAGE = `${ORIGIN}/landing`;
+
+/** A region that renders whom its page's data says the visitor is. */
+const who = ((renderer: { push(s: string): void }) => {
+	const request = kit_render_context().get('__request__') as {
+		page: { data: { who?: string } };
+	};
+	renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+
+/** A region that renders from its props alone. */
+const plain = ((renderer: { push(s: string): void }) => {
+	renderer.push('<p>menu</p>');
+}) as unknown as Component<Record<string, unknown>>;
+
+/** A remote call from the landing page: each `render` runs inside it, as a remote function's body
+ *  does. Answers the page lookups it made. */
+async function remote_call(
+	...renders: ((event: unknown) => Promise<string>)[]
+): Promise<{ lookups: number; html: string[] }> {
+	let lookups = 0;
+	const request = new Request(`${ORIGIN}/_app/remote/abc/header`, {
+		headers: { referer: PAGE, 'sec-fetch-site': 'same-origin' }
+	});
+	const event = {
+		url: new URL(request.url),
+		request,
+		getClientAddress: () => '198.51.100.4',
+		cookies: { get: () => undefined, getAll: () => [] },
+		route: { id: null },
+		params: {},
+		isDataRequest: false,
+		isRemoteRequest: true,
+		setHeaders() {},
+		platform: undefined,
+		locals: {},
+		fetch: async () => {
+			lookups++;
+			return new Response(
+				`${JSON.stringify({
+					type: 'data',
+					nodes: [{ type: 'data', data: JSON.parse(devalue.stringify({ who: 'alice' })), uses: {} }]
+				})}\n`
+			);
+		}
+	};
+	const html: string[] = [];
+	await with_request_store({ event, state: {} } as never, () =>
+		handle()({
+			event,
+			resolve: async () => {
+				for (const render of renders) html.push(await render(event));
+				return new Response('{}');
+			}
+		} as never)
+	);
+	return { lookups, html };
+}
+
+afterEach(() => {
+	reset_page_lookups();
+});
+
+describe('a region a remote call renders', () => {
+	it('whose tree reads no page.data does not look its page up', async () => {
+		const out = await remote_call(() => render_region_html(plain, '/plain.js', {}, false, PLAIN));
+		expect(out.html[0]).toContain('<p>menu</p>');
+		expect(out.lookups).toBe(0);
+	});
+
+	it('whose tree reads page.data looks its page up exactly once, for every render of the call', async () => {
+		const out = await remote_call(
+			() => render_region_html(who, '/who.js', {}, false, READS),
+			() => render_region_html(who, '/who.js', {}, true, READS)
+		);
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.html[1]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it('with no region id looks its page up (unknown reads as reads)', async () => {
+		const out = await remote_call(() => render_region_html(who, '/who.js', {}));
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it('the build has no answer for looks its page up (unknown reads as reads)', async () => {
+		const out = await remote_call(() => render_region_html(who, '/who.js', {}, false, UNLISTED));
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+});
