@@ -16,9 +16,6 @@ import { held_root_context, kit_page_facts_tail, kit_page_ready } from './kit-co
 import { OGYGIA_REGION_CSS } from '../wire-markup.ts';
 import { nested_context } from '../nested.ts';
 
-/** Whether `props` hold code the caller wrote: a function (a callback, a snippet), an accessor, or
- *  an object that is not plain data (its methods), at any depth. The build's answer covers the
- *  region's own tree, never that code, so such props keep the page lookup. */
 function holds_code(props: Record<string, unknown>): boolean {
 	const todo: unknown[] = [props];
 	const seen = new Set<object>();
