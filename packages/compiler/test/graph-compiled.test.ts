@@ -134,6 +134,8 @@ interface Held {
 	resolve_self?: (source: string) => ResolveIdResult;
 	/** another plugin's transform of each module */
 	transform?: (ctx: { load(o: { id: string }): Promise<unknown> }, id: string) => Promise<void>;
+	/** the build's record of its waits, which the waiting plugin's resolveId answers go through */
+	build?: BuildWaits;
 }
 type ResolveIdResult =
 	| string
@@ -165,14 +167,16 @@ async function held_build(o: Held): Promise<string> {
 				name: 'held',
 				resolveId(source) {
 					if (source === 'virtual:word') return '\0virtual:word';
-					return o.resolve_self?.(source) ?? null;
+					const answer = o.resolve_self?.(source) ?? null;
+					o.build?.answered(answer);
+					return answer;
 				},
 				async load(id) {
 					if (id !== '\0virtual:word') return null;
 					await parsed.promise;
 					if (o.after) await new Promise((settle) => setTimeout(settle, o.after));
 					const limits = o.quiet === undefined ? undefined : { quiet: o.quiet, patience: o.quiet };
-					await graph_compiled(this, (m) => m === id, limits);
+					await graph_compiled(this, (m) => m === id, limits, o.build);
 					return 'export const word = 1;\n';
 				},
 				async moduleParsed(info) {
@@ -310,7 +314,29 @@ test('a waiting module that another plugin loads from its own transform ends the
 	]);
 }, 20_000);
 
-test('a waiting module whose own plugin marks an import external, which its resolve skips, ends the build with a coded warning instead of waiting forever', async () => {
+test('a module a wait gives up on is named from the app root, not by its absolute path', async () => {
+	const lines = await warned(() =>
+		held_build({
+			files: {
+				'main.js': dedent`
+					import { a } from './a.js';
+					console.log(a);
+				`,
+				'a.js': 'export const a = 1;'
+			},
+			quiet: 300,
+			build: new BuildWaits((abs) => path.relative(dir, abs)),
+			transform: async (ctx, id) => {
+				if (id.endsWith('a.js')) await ctx.load({ id: '\0virtual:word' });
+			}
+		})
+	);
+	const gave_up = lines.filter((l) => l.includes('server_wait_gave_up'));
+	expect(gave_up).toEqual([expect.stringContaining('a.js')]);
+	expect(gave_up[0]).not.toContain(dir);
+}, 20_000);
+
+test("an external the waiting plugin's resolveId answers without recording it, which the wait's resolve skips, is bounded by the limit and ends the build with a coded warning", async () => {
 	let code = '';
 	const lines = await warned(async () => {
 		code = await held_build({
@@ -325,6 +351,21 @@ test('a waiting module whose own plugin marks an import external, which its reso
 	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
 		expect.stringContaining('ext-thing')
 	]);
+}, 20_000);
+
+test("an external the waiting plugin's resolveId answers through the build's record stops the build at once with server_wait_own_external", async () => {
+	const started = performance.now();
+	await expect(
+		held_build({
+			files: ext_main,
+			quiet: 5_000,
+			after: 300,
+			build: new BuildWaits(),
+			resolve_self: (source) =>
+				source === 'ext-thing' ? { id: 'ext-thing', external: true } : null
+		})
+	).rejects.toThrow('server_wait_own_external');
+	expect(performance.now() - started).toBeLessThan(3_000);
 }, 20_000);
 
 test('a module the wait gave up on is walked once the bundler begins it, not left out for good', async () => {
