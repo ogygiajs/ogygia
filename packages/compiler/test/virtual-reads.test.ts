@@ -256,7 +256,8 @@ describe('core’s session parts', () => {
 			'router_css_roots',
 			'routes_dir',
 			'plugins',
-			'kit_env_build'
+			'kit_env_build',
+			'kit_shared_server'
 		];
 		expect(Object.keys(CORE_PARTS).sort()).toEqual([...keys].sort());
 		expect(CORE_PARTS.routes_dir).toBe('routes');
@@ -264,5 +265,6 @@ describe('core’s session parts', () => {
 		expect(CORE_PARTS.router_css_roots).toBe('styles');
 		expect(CORE_PARTS.program).toBe('regions');
 		expect(CORE_PARTS.kit_env_build).toBe('options');
+		expect(CORE_PARTS.kit_shared_server).toBe('options');
 	});
 });
