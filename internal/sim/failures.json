@@ -6270,6 +6270,78 @@
 			"reason": "an early file that fails to download (a dropped connection, a 404 from a deploy that moved on) only frees its place for the next; the runtime's own import fetches and reports it; proved: the error listener removed turns the test red (the held files are answered 404: the window never moves on)",
 			"test": "packages/core/test/browser/early-code.test.ts",
 			"name": "after first paint: a low-priority modulepreload per file, a few at a time, none for a file already linked"
+		},
+		{
+			"site": "packages/router/src/router.ts > outcome > reject:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the rejection handler made to rethrow turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a layout load’s error skips that layout’s own error page: the one above renders, without the failed layout"
+		},
+		{
+			"site": "packages/router/src/router.ts > outcome > result:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the failed result made ok turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > dispatch > catch:1",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
+			"test": "packages/router/test/router-hook.test.ts",
+			"name": "a cookie an action sets reaches its thrown redirect"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > render_page > not-ok:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the not-ok branch never taken turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > render_page > throw:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "a page load’s error renders the innermost error page inside every layout, with their data"
+		},
+		{
+			"site": "packages/router/src/router.ts > routes > handle_thrown > not-ok:0",
+			"reason": "a test reaches its recovery path; proved by the autopilot: the not-ok branch never taken turns the test red",
+			"test": "packages/router/test/router-dispatch.test.ts",
+			"name": "an action’s error whose error page needs a layout load that fails renders above that layout, with the later error"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > refused:0",
+			"reason": "a request's cookies go out with the first answer only: a second send for the same request is refused and adds none again; with the refusal removed the second answer carries them twice and the test turns red",
+			"test": "packages/router/test/router-hook.test.ts",
+			"name": "a second answer for the same request carries no cookie again"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > send > set > throw:0",
+			"reason": "a cookie set after the answer left is refused with cookie_after_answer, as Kit refuses one after its response, and stays refused after the stream ended; proved by hand: the throw removed turns both tests red, twice (the router's tests load core's build, which the autopilot's probes do not reach)",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "refuses a cookie set after the streamed answer ended, with a code"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > read_value > catch:0",
+			"reason": "a request cookie that is not URI-encoded is read as it came, as Kit reads it, so the dev check never fails the answer; proved by hand: the catch made to rethrow turns the test red, twice",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "reads a request cookie that is not URI-encoded as it came, and still answers"
+		},
+		{
+			"site": "packages/core/src/server/cookie-carry.ts > CookieCarry > start > fetch > .catch:0",
+			"reason": "a sub-request a handler starts and never awaits rejects to its caller, never as an unhandled rejection, as with Kit's own fetch; proved by hand: the catch removed turns the test red, twice",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "a sub-request a handler starts and never awaits fails without an unhandled rejection, as with Kit’s own fetch"
+		},
+		{
+			"site": "packages/router/src/visitor.ts > anonymousVisitor > throw:0",
+			"reason": "a cookie error that is not an after-answer refusal (a name or size Kit rejects) is the app's to see, so it is rethrown as the store threw it; proved on the code before the rethrow, which swallowed it: the test was red",
+			"test": "packages/router/test/router-visitor.test.ts",
+			"name": "lets a cookie error other than \"the answer left\" through, as the store threw it"
+		},
+		{
+			"site": "packages/router/src/visitor.ts > anonymousVisitor > catch:0",
+			"reason": "a new visitor id that can no longer be stored (the answer left) still serves the render, and dev says visitor_not_saved; proved by hand: the catch made to rethrow turns both tests (hook and catch-all) red, twice",
+			"test": "packages/router/test/router-hook-order.test.ts",
+			"name": "served from the hook, renders with its id and says in dev the id was not saved"
 		}
 	],
 	"impossible": [

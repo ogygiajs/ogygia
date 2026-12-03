@@ -36,10 +36,11 @@ export interface Ctx<
 	fetch: typeof fetch;
 	cookies?: RequestEvent['cookies'];
 	locals?: RequestEvent['locals'];
-	/** Set response headers from a load/action/handler. ALWAYS works: the router applies these to
-	 *  the Response IT builds — Kit's own `event.setHeaders` only affects `resolve()`-built
-	 *  responses, and a router-rendered document bypasses resolve (found when a mount load's
-	 *  Server-Timing silently vanished). */
+	/** Set response headers from a load, action or handler, on the response the router builds (Kit's
+	 *  own `event.setHeaders` reaches only responses `resolve()` builds). Served from the hook, a
+	 *  header the response already carries is kept; from a catch-all, Kit sets them on top. Set each
+	 *  header once per request (Kit answers 500 on a repeat, `server-timing` aside), and never
+	 *  `set-cookie`: use `cookies`. */
 	setHeaders?: RequestEvent['setHeaders'];
 	/** @internal headers collected via setHeaders — the dispatcher merges them onto the response. */
 	collected_headers?: Map<string, string>;

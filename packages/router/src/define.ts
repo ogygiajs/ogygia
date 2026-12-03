@@ -16,12 +16,14 @@ export interface ComponentPick {
 	__ogpick: (c: { request: Request; url: URL }) => unknown;
 }
 
-/** TYPE helper for a pulled-out or inline load — annotate a bare function so its `c` (and `c.params`)
- *  are typed without the `load()` value wrapper: `const l: Load<'/docs/[slug]'> = async (c) => …`.
- *  Pass it straight to `page(Comp, { load: l })`. Use the `load()` VALUE wrapper only when a load must
- *  be SHARED across loads (`await other(c)` — memoized per request). */
+/** TYPE helper for a load written outside its table. Check it with `satisfies`, which types `c` (and
+ *  `c.params`) and keeps the load's own return type, the data `$infer` reads:
+ *  `const l = (async (c) => …) satisfies Load<'/docs/[slug]'>`. A `: Load<…>` annotation would erase
+ *  that data to `unknown`. Pass it straight to `page(Comp, { load: l })`. Use the `load()` VALUE
+ *  wrapper only when a load must be SHARED across loads (`await other(c)` — memoized per request). */
 export type Load<P extends string = string> = (c: Ctx<Params<P>>) => unknown;
-/** TYPE helper for a pulled-out or inline action (mirrors {@link Load}). */
+/** TYPE helper for an action written outside its table, checked with `satisfies` (mirrors
+ *  {@link Load}). */
 export type Action<P extends string = string> = (c: Ctx<Params<P>>) => unknown;
 /** TYPE helper for an endpoint handler written OUTSIDE its table. `In` (a schema output) types
  *  `c.input` — the validated JSON body of a `POST`/`PUT`/`PATCH`. Verb-agnostic (the method doesn't

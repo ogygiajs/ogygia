@@ -57,6 +57,34 @@ export const SERVER_ERRORS = {
 			report it with the page that shows it.
 		`
 	},
+	region_not_baked: {
+		text: (): string => 'a region a streamed page yielded did not bake to html',
+		details: (): string => prose`
+			A streamed page (\`page(async function* …)\`) yielded a region that resolved without its
+			html: its component's import is not marked, so it has no identity and no client leg. Mark
+			the import (\`with { region: 'raw' }\`, or a wake). The slot shows this code in place of
+			the part.
+		`
+	},
+	stream_yield_invalid: {
+		text: (): string =>
+			'a streamed page yielded something that is neither a region nor an html string',
+		details: (): string => prose`
+			A streamed page (\`page(async function* …)\`) yields regions (\`region(C, props)\`,
+			\`htmlRegion(html)\`) or html strings, and anything that resolves to one. The slot shows
+			this code in place of the part.
+		`
+	},
+	cookie_after_answer: {
+		text: (a: { name: string }): string =>
+			`cookie ${a.name} was set after the response went out, so it cannot reach the browser`,
+		details: (): string => prose`
+			A cookie was set or deleted after the response that would carry it had left: in a late
+			region's promise, in a streamed page after its first part, or in a hook after
+			\`resolve()\` came back. Kit refuses the same with its own error. Set the cookie in a load
+			or an action, before the page goes out.
+		`
+	},
 	browser_only_on_server: {
 		text: (a: { what: string }): string =>
 			`the server was asked to ${a.what}, which only a browser does.`,
@@ -203,6 +231,39 @@ export const SERVER_WARNINGS = {
 			A region's server render threw, so the islands endpoint answered 500 and the page keeps
 			the region's fallback. The error follows the message, in the server's log only: the
 			visitor's answer says nothing of it.
+		`
+	},
+	cookie_set_before_handle: {
+		text: (a: { names: string }): string =>
+			`cookies set before ogygia's handle ran never reach this response: ${a.names}`,
+		details: (): string => prose`
+			Dev only. A hook earlier in \`sequence()\` than \`ogygia.handle()\` set or deleted a cookie,
+			and a table from \`@ogygia/router\` answered from the hook. Kit adds a request's cookies
+			only to the responses \`resolve()\` builds, so the router sends them itself, but it sees
+			only the cookies set once \`ogygia.handle()\` ran. Put \`ogygia.handle()\` first in
+			\`sequence()\`.
+		`
+	},
+	visitor_not_saved: {
+		text: (a: { cookie: string }): string =>
+			`a new visitor id could not be saved in the ${a.cookie} cookie, because the answer had already gone out:`,
+		details: (): string => prose`
+			Dev only. \`anonymousVisitor()\` met a visitor with no id cookie for the first time in a
+			part of the page streamed after the answer left (a late region, or a streamed page after
+			its first part), so the cookie could not go with it. The id still serves this render, but
+			the next request gets a new one, and an experiment may put the visitor in another group.
+			Read \`c.visitor\` before the answer leaves (in a load, or the page's first part) so the
+			cookie goes with it.
+		`
+	},
+	late_region_failed: {
+		text: (): string => 'a part of a streamed page failed after the page went out:',
+		details: (): string => prose`
+			A late region's promise rejected, or a streamed page threw after its first part was sent.
+			The status and headers had gone out already, so the slot shows an error card in place of
+			that part. The card shows the visitor no detail: only an \`error(status, message)\` the
+			code threw on purpose shows its message. The error follows this message, in the server's
+			log only.
 		`
 	},
 	rate_limit_shared_address: {

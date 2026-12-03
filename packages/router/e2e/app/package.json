@@ -12,6 +12,7 @@
 	},
 	"dependencies": {
 		"@ogygia/datashake": "workspace:*",
+		"@ogygia/devtools": "workspace:*",
 		"@ogygia/router": "workspace:*",
 		"ogygia": "workspace:*",
 		"repro-island-pkg": "workspace:*"
