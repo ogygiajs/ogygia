@@ -128,14 +128,19 @@ describe('the markdown preprocessor never keeps a failed compile (#248)', () => 
 });
 
 describe('the macro check’s text ranges', () => {
-	it('a page mdsvex refuses gives no ranges and does not throw: its own compile names the fault', () => {
+	it('a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges', () => {
 		const page = dedent`
 			\`\`\`js
 			let a = 1;
 			\`\`\`
 		`;
 		fail.sync_compile = 1;
-		expect(text_ranges(page)).toEqual([]);
-		expect(text_ranges(page)).toHaveLength(1);
+		expect(() => text_ranges(page, '/x/a.md')).toThrow(
+			expect.objectContaining({
+				code: 'content_markdown_compile_failed',
+				message: expect.stringContaining('/x/a.md:1:0: the markdown does not compile: a plugin failed')
+			})
+		);
+		expect(text_ranges(page, '/x/a.md')).toHaveLength(1);
 	});
 });

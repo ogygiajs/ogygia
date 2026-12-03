@@ -15,8 +15,9 @@ import type { Profiler } from '../../compiler/src/driver.ts';
 import { dedent } from '@ogygia/core/contract';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
 
-const markdown_expressions = (page: string) => expressions_with(page, text_ranges);
-const markdown_scripts = (page: string) => scripts_with(page, text_ranges);
+const PAGE_ID = '/app/src/routes/+page.svx';
+const markdown_expressions = (page: string) => expressions_with(page, text_ranges, PAGE_ID);
+const markdown_scripts = (page: string) => scripts_with(page, text_ranges, PAGE_ID);
 
 const NO_PROFILE = { P: false } as unknown as Profiler;
 const CALL = `import.meta.og.image(hero)`;

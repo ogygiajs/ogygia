@@ -293,8 +293,9 @@ export function og_js_regions(
 const LINE_LEAD_RE = /^ {0,3}$/;
 
 /** The ranges of a markdown page's source its preprocessor reads as text, never as Svelte: its
- *  frontmatter, fenced code and code spans, as `[start, end)` offsets. */
-export type TextRanges = (src: string) => ReadonlyArray<readonly [number, number]>;
+ *  frontmatter, fenced code and code spans, as `[start, end)` offsets. `file` is the page's id, for
+ *  the error a page its preprocessor refuses fails with. */
+export type TextRanges = (src: string, file: string) => ReadonlyArray<readonly [number, number]>;
 
 /** A markdown format: its file extensions, and where its preprocessor reads text. */
 export type MarkdownFormat = { readonly extensions: readonly string[]; readonly text: TextRanges };
@@ -304,8 +305,8 @@ export type MarkdownFormat = { readonly extensions: readonly string[]; readonly 
  * script, so a block that starts a line outside code. What `text` reads as text is blanked before
  * the walk, so a `<script>` written in a fence is never a block. Offsets are the source's.
  */
-export function markdown_scripts(src: string, text: TextRanges): JsRegion[] {
-	return new MarkdownPage(src, text).scripts();
+export function markdown_scripts(src: string, text: TextRanges, file: string): JsRegion[] {
+	return new MarkdownPage(src, text, file).scripts();
 }
 
 /** One markdown page's text, parsed at most once: its {@link markdown_scripts} and its
@@ -313,15 +314,17 @@ export function markdown_scripts(src: string, text: TextRanges): JsRegion[] {
 export class MarkdownPage {
 	readonly src: string;
 	readonly #text: TextRanges;
+	readonly #file: string;
 	#prose: string | null = null;
 
-	constructor(src: string, text: TextRanges) {
+	constructor(src: string, text: TextRanges, file: string) {
 		this.src = src;
 		this.#text = text;
+		this.#file = file;
 	}
 
 	#read(): string {
-		return (this.#prose ??= markdown_prose(this.src, this.#text(this.src)));
+		return (this.#prose ??= markdown_prose(this.src, this.#text(this.src, this.#file)));
 	}
 
 	/** The page's `<script>` blocks, as {@link markdown_scripts}. */
@@ -346,8 +349,8 @@ const COMMENT_RE = /<!--[\s\S]*?(?:-->|$)/g;
  * comments and the page's `<script>` / `<style>` blocks are not prose; a `\{` is text. Offsets are
  * the source's.
  */
-export function markdown_expressions(src: string, text: TextRanges): JsRegion[] {
-	return new MarkdownPage(src, text).expressions();
+export function markdown_expressions(src: string, text: TextRanges, file: string): JsRegion[] {
+	return new MarkdownPage(src, text, file).expressions();
 }
 
 function prose_expressions(src: string, read: string): JsRegion[] {

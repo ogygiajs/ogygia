@@ -13,7 +13,7 @@
 
 import fs from 'node:fs';
 import type { PreprocessorGroup } from 'svelte/compiler';
-import { compile_async, highlight_error_at, type ParsePlugin } from 'mdsvex/compile';
+import { compile_async, type ParsePlugin } from 'mdsvex/compile';
 import { BuildCache, content_css_key } from '@ogygia/compiler';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
@@ -21,6 +21,7 @@ import { RegionStore } from '../region-store.ts';
 import { transform_containers } from './containers.ts';
 import { transform_tabs } from './tabs.ts';
 import { parse_yaml } from './frontmatter.ts';
+import { error_at } from './text-ranges.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
@@ -199,18 +200,6 @@ function with_metadata(
 	const at = code.indexOf(theirs);
 	if (at === -1) throw new OgygiaError('content_markdown_metadata_unread');
 	return `${code.slice(0, at)}${line}${code.slice(at + theirs.length)}`;
-}
-
-function where(e: unknown): { line: number; column: number } {
-	const at = highlight_error_at(e);
-	if (at) return at;
-	const o = e as { line?: unknown; column?: unknown; start?: { line?: unknown; column?: unknown } };
-	const line = typeof o.line === 'number' ? o.line : o.start?.line;
-	const column = typeof o.column === 'number' ? o.column : o.start?.column;
-	return {
-		line: typeof line === 'number' ? line : 1,
-		column: typeof column === 'number' ? column : 0
-	};
 }
 
 function register_island_scanner(
@@ -398,7 +387,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				if (e instanceof OgygiaError) throw e;
 				throw new OgygiaError('content_markdown_compile_failed', {
 					file: path,
-					...where(e),
+					...error_at(e),
 					message: e instanceof Error ? e.message : String(e)
 				});
 			}
