@@ -230,4 +230,17 @@ describe('a cached hole that reads no page data, batched beside a hole whose isl
 		expect(b).toContain('<p>static</p>');
 		expect(b).not.toContain('alice');
 	});
+
+	it('is still kept, and carries no page data of the other hole’s islands', async () => {
+		const asks = mint_server_region(ASKS, {}, 60);
+		const fixed = mint_server_region(STATIC, {}, 60);
+		counts.statics = 0;
+		const a = await batch([asks, fixed], { headers: { cookie: 'who=alice' }, page: by_cookie });
+		const [, answer] = a.split('<p>static</p>');
+		expect(answer).not.toContain('application/ogygia-page-facts');
+		await batch([asks, fixed], { headers: { cookie: 'who=bob' }, page: by_cookie });
+		const b = await hole(fixed, { headers: { cookie: 'who=carol' }, page: by_cookie });
+		expect(b).toBe('<!--[--><p>static</p><!--]-->');
+		expect(counts.statics).toBe(1);
+	});
 });
