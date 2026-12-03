@@ -292,7 +292,7 @@ type Kept = { code: string; deps?: string[]; stamps?: number[] };
  * preprocess: [vitePreprocess(), ...preprocess()],
  * ```
  *
- * Pass options directly to override (`ogygiaPreprocess({ langs })`).
+ * Pass options directly to override (`ogygiaPreprocess({ headingAnchors: false })`).
  */
 export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 	const {

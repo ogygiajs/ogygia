@@ -5,13 +5,6 @@ import { OgygiaError } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { escapeText as esc_html } from '@ogygia/core/plugin/utils';
 import { markup_text } from '@ogygia/core/internal/instruments';
-import { compile, type ParsePlugin } from 'mdsvex/compile';
-import { slugify } from '../markdown/slug.ts';
-
-declare const __OGYGIA_RULES__: boolean | undefined;
-const RULES: boolean =
-	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
-
 const FRONTMATTER_BLOCK_RE = /^﻿?---\r?\n[\s\S]*?\r?\n---\r?\n?/;
 const CODE_FENCE_G = /(`{3,}|~{3,})[\s\S]*?\1/g;
 const INLINE_CODE_G = /`([^`]*)`/g;
@@ -22,9 +15,6 @@ const HEADING_HASHES_G = /^#{1,6}\s+/gm;
 const MD_MARKS_G = /[*_~>]/g;
 const WS_G = /\s+/g;
 const WS_RE = /\s+/;
-const LINE_END_RE = /\r\n|\r|\n/;
-const NOT_LINE_END_G = /[^\r\n]/g;
-const EXPLICIT_ID_RE = /\s*\{#([^}]+)\}$/;
 
 /** One searchable document — a page SECTION (split by heading), or the page lead. Mount-independent:
  *  stores `slug` + `anchor`, so href is computed per query with the caller's `base`. */
@@ -94,99 +84,6 @@ export function strip_prose(src: string): string {
 		.trim();
 }
 
-type ParsedHeading = { depth: number; key: string; id: string | null; start: number; end: number };
-
-function parsed_headings(source: string): ParsedHeading[] {
-	const body = source.replace(FRONTMATTER_BLOCK_RE, (fm) => fm.replace(NOT_LINE_END_G, ''));
-	const found: ParsedHeading[] = [];
-	const collect: ParsePlugin = {
-		name: 'search sections',
-		heading: {
-			parse(node, ctx) {
-				return () => {
-					const at = node.position;
-					if (!at?.end) return;
-					const last = node.last_child;
-					const tail = last?.type === 'mustache' ? last.position : undefined;
-					const explicit = tail?.end
-						? EXPLICIT_ID_RE.exec(body.slice(tail.start.offset, tail.end.offset))
-						: null;
-					found.push({
-						depth: node.depth ?? 0,
-						key: slugify(ctx.text(node).trim()),
-						id: explicit ? explicit[1]! : null,
-						start: at.start.line - 1,
-						end: at.end.line - 1
-					});
-				};
-			}
-		}
-	};
-	try {
-		compile(body, { highlight: false, strict_directives: false, parse_plugins: [collect] });
-	} catch (e) {
-		throw new OgygiaError('content_search_page_refused', {
-			message: e instanceof Error ? e.message : String(e)
-		});
-	}
-	return found;
-}
-
-function pair_headings(headings: Heading[], parsed: ParsedHeading[]): (ParsedHeading | null)[] {
-	let from = 0;
-	return headings.map((h) => {
-		const key = slugify(h.text);
-		for (let i = from; i < parsed.length; i++) {
-			const p = parsed[i];
-			if (p.depth === h.depth && (p.id === h.id || p.key === key)) {
-				from = i + 1;
-				return p;
-			}
-		}
-		return null;
-	});
-}
-
-/** The rule a page's section starts keep: each on a later line than the one before (null: kept). */
-export function section_starts_rise(starts: readonly number[]): string | null {
-	for (let i = 1; i < starts.length; i++)
-		if (starts[i] <= starts[i - 1])
-			return `heading ${i + 1} starts on line ${starts[i]}, not after heading ${i} (line ${starts[i - 1]})`;
-	return null;
-}
-
-/**
- * Split a page's source into `{ heading, text }` chunks: the lead, then one per collected heading,
- * from where the markdown parser finds it in the source to the next one. A collected heading the
- * source does not show keeps its chunk, with no text.
- */
-export function split_sections(
-	source: string,
-	headings: Heading[]
-): { heading: Heading | null; text: string }[] {
-	const lines = source.split(LINE_END_RE);
-	const paired = pair_headings(headings, parsed_headings(source));
-	const starts = paired.flatMap((p) => (p ? [p.start] : []));
-	if (RULES) {
-		const broken = section_starts_rise(starts);
-		if (broken) throw new OgygiaError('content_search_section_starts', { detail: broken });
-	}
-	const text = (from: number, to: number) => strip_prose(lines.slice(from, to).join('\n'));
-	const chunks: { heading: Heading | null; text: string }[] = [
-		{ heading: null, text: text(0, starts[0] ?? lines.length) }
-	];
-	let next = 0;
-	paired.forEach((p, i) => {
-		if (!p) {
-			chunks.push({ heading: headings[i], text: '' });
-			return;
-		}
-		next++;
-		chunks.push({ heading: headings[i], text: text(p.end + 1, starts[next] ?? lines.length) });
-	});
-	return chunks.filter((c) => c.text || c.heading);
-}
-
 /**
  * Build every searchable document for the outline's leaves (optionally scoped to collections): one
  * per section, keyed `slug#anchor` (the bare slug for the heading-less part, all of it in one
@@ -207,6 +104,7 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 		const headings = extract_headings(entry.meta);
 
 		if (entry.source) {
+			const { split_sections } = await import('./search-sections.ts');
 			const chunks = split_sections(await entry.source(), headings);
 			const by_key = new Map<string, SearchDoc>();
 			for (const c of chunks) {

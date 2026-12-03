@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
-import { split_sections } from '../src/site/search.ts';
+import { split_sections } from '../src/site/search-sections.ts';
 import type { Heading } from '../src/index.ts';
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;

@@ -34,12 +34,12 @@ vi.mock('mdsvex/compile', async (importOriginal) => {
 	const real = await importOriginal<typeof import('mdsvex/compile')>();
 	return {
 		...real,
-		compile: (...args: Parameters<typeof real.compile>) => {
+		compile_inputs: (...args: Parameters<typeof real.compile_inputs>) => {
 			if (fail.sync_compile > 0) {
 				fail.sync_compile--;
 				throw new Error('a plugin failed');
 			}
-			return real.compile(...args);
+			return real.compile_inputs(...args);
 		},
 		compile_async: async (...args: Parameters<typeof real.compile_async>) => {
 			if (fail.compile > 0) {

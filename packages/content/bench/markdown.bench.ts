@@ -12,7 +12,8 @@ import { parseFrontmatter } from '../src/markdown/frontmatter.ts';
 import { compile } from 'mdsvex/compile';
 import { document_plugin } from '../src/markdown/document.ts';
 import { transform_tabs } from '../src/markdown/tabs.ts';
-import { excerpt_of, split_sections, strip_prose } from '../src/site/search.ts';
+import { excerpt_of, strip_prose } from '../src/site/search.ts';
+import { split_sections } from '../src/site/search-sections.ts';
 import type { Heading } from '../src/index.ts';
 
 const F = '```';

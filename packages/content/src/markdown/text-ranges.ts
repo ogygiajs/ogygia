@@ -1,7 +1,6 @@
-import { compile, highlight_error_at, type NodeView, type ParsePlugin } from 'mdsvex/compile';
+import { highlight_error_at } from 'mdsvex/compile';
 import { OgygiaError } from '../messages/build.ts';
-
-const FRONTMATTER_CLOSE_G = /^---[ \t]*\r?$/gm;
+import { page_parse, type PageParse } from './page-parse.ts';
 
 function source_offset(src: string): (offset: number) => number {
 	const crlf: number[] = [];
@@ -40,28 +39,9 @@ export function error_at(e: unknown): { line: number; column: number } {
  * naming `file`, as its compile would.
  */
 export function text_ranges(src: string, file: string): Array<readonly [number, number]> {
-	const ranges: Array<readonly [number, number]> = [];
-	const source = source_offset(src);
-	const code = {
-		parse: (node: NodeView) => () => {
-			const at = node.position;
-			if (at?.end) ranges.push([source(at.start.offset), source(at.end.offset)]);
-		}
-	};
-	const reader: ParsePlugin = { name: 'ogygia text ranges', code_fence: code, code_span: code };
-	let front = false;
+	let parsed: PageParse;
 	try {
-		compile(src, {
-			highlight: false,
-			strict_directives: false,
-			parse_plugins: [reader],
-			frontmatter: {
-				parse: () => {
-					front = true;
-					return {};
-				}
-			}
-		});
+		parsed = page_parse(src);
 	} catch (e) {
 		throw new OgygiaError('content_markdown_compile_failed', {
 			file,
@@ -69,10 +49,7 @@ export function text_ranges(src: string, file: string): Array<readonly [number, 
 			message: e instanceof Error ? e.message : String(e)
 		});
 	}
-	if (front) {
-		FRONTMATTER_CLOSE_G.lastIndex = src.indexOf('\n') + 1;
-		const close = FRONTMATTER_CLOSE_G.exec(src);
-		if (close) ranges.push([0, close.index + close[0].length]);
-	}
-	return ranges;
+	const source = source_offset(src);
+	const ranges = parsed.frontmatter ? [...parsed.code, parsed.frontmatter] : parsed.code;
+	return ranges.map(([start, end]) => [source(start), source(end)] as const);
 }

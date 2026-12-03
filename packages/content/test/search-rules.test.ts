@@ -1,7 +1,7 @@
 // A page's section starts are unique and rising (#2281): two headings on one line would make one
 // overwrite the other, so the rule names it instead.
 import { describe, expect, it } from 'vitest';
-import { section_starts_rise } from '../src/site/search.ts';
+import { section_starts_rise } from '../src/site/search-sections.ts';
 
 describe('the section-starts rule', () => {
 	it('holds for unique rising lines', () => {
