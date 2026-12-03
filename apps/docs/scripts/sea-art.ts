@@ -453,6 +453,38 @@ const ISLAND: Record<'light' | 'dark', Tones> = {
 		SHEEN: '#e0fff2'
 	}
 };
+/** The night sky's moon: a full moon in level lines, like the sea it lights, with its dark seas in a
+ *  duller tone. It sits up and to the left of the palm, where the light on everything comes from. */
+function moon(tones: Tones) {
+	const r = rng(5);
+	const R = 46;
+	const lines: string[] = [];
+	const mare: string[] = [];
+	const seas: [number, number, number, number][] = [
+		[40, 36, 15, 10],
+		[60, 44, 11, 9],
+		[44, 62, 13, 8],
+		[64, 64, 7, 6]
+	];
+	const dark = (x: number, y: number) =>
+		seas.some(([cx, cy, rx, ry]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1);
+	for (let y = 50 - R + 1.4; y < 50 + R; y += 1.7 + r() * 0.4) {
+		const hw = Math.sqrt(R * R - (y - 50) ** 2) - 0.6;
+		if (hw < 1.5) continue;
+		let x = 50 - hw;
+		while (x < 50 + hw) {
+			const x2 = Math.min(50 + hw, x + 2 + r() * 3);
+			const amp = 0.25 * r();
+			const d = `M${f1(x)} ${f1(y)}Q${f1((x + x2) / 2)} ${f1(y - amp)} ${f1(x2)} ${f1(y)}`;
+			const path = `<path d="${d}" stroke-width="${f1(0.75 + r() * 0.35)}"/>`;
+			(dark((x + x2) / 2, y) ? mare : lines).push(path);
+			x = x2 + (dark((x + x2) / 2, y) ? 0.6 : 0.3);
+		}
+	}
+	return svg([0, 0, 100, 100], tones, group('moon', lines.join('')) + group('mare', mare.join('')));
+}
+/** The moon shines on the night sea only. */
+const MOON: Tones = { moon: '#eef6e6', mare: '#a9c2ae', SHEEN: '#ffffff' };
 /** Kelp and the reef always sit in deep water, so they have one set of tones for both themes. */
 const DEEP: Tones = {
 	kelp: '#5fae6a',
@@ -510,5 +542,6 @@ await bake('reef', reef(DEEP), [1440, 2880]);
 await bake('kelp', kelp_bed(DEEP), [380]);
 await bake('coral', coral(DEEP), [480]);
 await bake('fan', fan(DEEP), [720]);
+await bake('moon', moon(MOON), [160, 320]);
 for (const look of ['light', 'dark'] as const)
 	await bake(`waves-${look}`, waves(ISLAND[look]), [1440, 2880]);

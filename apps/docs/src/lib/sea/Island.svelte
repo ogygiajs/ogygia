@@ -34,7 +34,15 @@
 				style="--ocean:image-set(url({url(`ocean-${look}-1440`)}) 1x, url({url(
 					`ocean-${look}-2880`
 				)}) 2x)"
-			></div>
+			>
+				{#if look === 'dark'}<div class="glint"></div>{/if}
+			</div>
+			{#if look === 'dark'}
+				<div
+					class="moon"
+					style="--moon:image-set(url({url('moon-160')}) 1x, url({url('moon-320')}) 2x)"
+				></div>
+			{/if}
 			<img
 				class="base"
 				src={url(`island-${look}-1440`)}
@@ -87,6 +95,48 @@
 	/* @why a background is fetched as soon as styles apply and only when its look is shown, where a lazy image waits for the first paint in Firefox and Safari and an eager one is fetched for both looks (test: apps/docs/e2e/home-sea-load.spec.ts › on a dark device, the sea is asked for before the page first paints, and the other theme's sea is never fetched) */
 	.sea {
 		background: var(--ocean) center / 100% 100% no-repeat;
+	}
+
+	/* the night: a full moon up and to the left of the palm, where the art's light comes from, and
+	   its light laid on the swells beneath it, widening toward the viewer */
+	.moon {
+		position: absolute;
+		left: 70%;
+		top: -60%;
+		width: 5.4%;
+		aspect-ratio: 1;
+		translate: -50% 0;
+		background: var(--moon) center / contain no-repeat;
+	}
+	.moon::before {
+		content: '';
+		position: absolute;
+		inset: -140%;
+		z-index: -1;
+		background: radial-gradient(
+			circle,
+			rgb(224 255 242 / 0.14),
+			rgb(224 255 242 / 0.05) 30%,
+			transparent 62%
+		);
+	}
+	.glint {
+		position: absolute;
+		inset: 0;
+		background: radial-gradient(
+			ellipse 11% 140% at 70% 0%,
+			rgb(238 255 244 / 0.42),
+			rgb(238 255 244 / 0.14) 45%,
+			transparent 75%
+		);
+		mask: var(--ocean) center / 100% 100% no-repeat;
+		mix-blend-mode: screen;
+	}
+	/* a tablet or a phone has no open sky beside the words: the moon sits low, in the picture's own sky */
+	@media (max-width: 1000px) {
+		.moon {
+			top: 8%;
+		}
 	}
 	/* the theme picks one look: dark unless the page is light (app.css has the same three cases) */
 	.light {
