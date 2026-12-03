@@ -119,6 +119,24 @@ describe('the generated machines', () => {
 		);
 	});
 
+	it('go red, naming the file and the line, on a namespace import of the machine package', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const ns = join(root, 'packages/demo/src/ns.ts');
+		mkdirSync(dirname(ns), { recursive: true });
+		writeFileSync(
+			ns,
+			dedent`
+				const keep = 1;
+				import * as fsm from '@ogygia/machine';
+				export const life = fsm.rootLife();
+			`
+		);
+		const failures = await drift(root, dir);
+		assert.equal(failures.length, 1);
+		assert.match(failures[0]!, /^packages\/demo\/src\/ns\.ts:2: /);
+	});
+
 	it('go red on a machine definition that is not data', async () => {
 		const { root, dir } = await copy_of(STAGE);
 		made.push(root);
