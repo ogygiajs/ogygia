@@ -1283,6 +1283,48 @@ describe('transform', () => {
 			);
 		});
 
+		it("an app on a Kit 2 whose shared-server module is not where ogygia reads it says kit_env_server_missing once, naming Kit's folder, and its server reads no env (#2211)", async () => {
+			app();
+			const kit = write(
+				'node_modules/@sveltejs/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '2.70.4' })
+			);
+			write('package.json', JSON.stringify({ name: 'my-app', private: true }));
+			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			try {
+				const { p } = await kit3_setup('build', kit_setup('1700000000000'));
+				await begin(p, 'ssr');
+				const server = (await load(p, 'ogygia:server/kit-env', 'ssr')) ?? '';
+				expect(server).toContain('return null;');
+				await load(p, 'ogygia:server/kit-env', 'ssr');
+				const said = warned.mock.calls.flat().join(' ');
+				expect(said.split('kit_env_server_missing').length - 1).toBe(1);
+				expect(said).toContain(path.dirname(realpathSync(kit)));
+			} finally {
+				warned.mockRestore();
+			}
+		});
+
+		it('an app with no Kit (a standalone compile) has no identity and no env, and says nothing of a version.name', async () => {
+			app();
+			write(
+				'node_modules/@sveltejs/kit/package.json',
+				JSON.stringify({ name: '@sveltejs/kit', version: '2.0.0', exports: { '.': './index.js' } })
+			);
+			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			try {
+				const { p } = await setup('build');
+				await begin(p, 'ssr', 'client');
+				const server = await load(p, 'ogygia:server/kit-env', 'ssr');
+				expect(server).toContain('kit_env_build() { return ""; }');
+				expect(server).toContain('kit_public_env() { return null; }');
+				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('read("")');
+				expect(warned).not.toHaveBeenCalled();
+			} finally {
+				warned.mockRestore();
+			}
+		});
+
 		it('dev: the server module bears the identity its browser reader is bound to from the start, before the app has any dynamic public variable', async () => {
 			kit3_app();
 			const { p } = await kit3_setup('serve', kit_setup('1700000000000'));

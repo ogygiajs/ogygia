@@ -176,6 +176,21 @@ async function ogygia_env(app: KitApp): Promise<{ env: Record<string, unknown>; 
 	}>;
 }
 
+/** The browser text Kit's Vite plugin loads for its virtual module `id` in a build: its own `load`,
+ *  called on the config Vite resolves for a build of the app. */
+async function built_virtual_module(app: KitApp, id: string): Promise<string> {
+	return JSON.parse(
+		await app.node(`
+			import { resolveConfig } from 'vite';
+			const config = await resolveConfig({}, 'build');
+			const plugin = config.plugins.find((p) => p.name === 'vite-plugin-sveltekit-virtual-modules');
+			const load = typeof plugin.load === 'function' ? plugin.load : plugin.load.handler;
+			const out = await load.call({}, ${JSON.stringify(id)}, { ssr: false });
+			console.log(JSON.stringify(typeof out === 'string' ? out : (out?.code ?? '')));
+		`)
+	) as string;
+}
+
 /** Each row of the patch table whose module this Kit generates for `mode` finds Kit's text where
  *  it reads it, in the module Kit wrote. */
 async function expect_patches_apply(
@@ -188,10 +203,7 @@ async function expect_patches_apply(
 		.map((f) => path.join(dir, f).split(path.sep).join('/'))
 		.filter((f) => !f.includes(`/generated/${mode === 'dev' ? 'build' : 'dev'}/`));
 	const rows = KIT_PATCHES.filter(
-		(row) =>
-			row.kits.includes(app.major) &&
-			(row.mode ?? mode) === mode &&
-			(row.virtual === undefined || mode === 'dev')
+		(row) => row.kits.includes(app.major) && (row.mode ?? mode) === mode
 	);
 	expect(rows.length).toBeGreaterThan(0);
 	for (const row of rows) {
@@ -204,7 +216,10 @@ async function expect_patches_apply(
 		} else {
 			file = row.virtual;
 			expect(row.id.test(file), row.name).toBe(true);
-			code = await app.text(`/@id/${file.replace('\0', '__x00__')}`);
+			code =
+				mode === 'dev'
+					? await app.text(`/@id/${file.replace('\0', '__x00__')}`)
+					: await built_virtual_module(app, file);
 			if (row.explicit_env && !explicit) {
 				expect(
 					code.replace(/^\/\/# sourceMappingURL=.*$/m, '').trim(),
@@ -511,17 +526,18 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 		10
 	);
 	if (major < 3)
-		describe("served from dev, Kit 2's experimental explicit env variables", () => {
-			const app = with_public_env(new KitApp(root, 'dev', { explicit_env: true }), true);
-			beforeAll(() => app.start());
-			afterAll(() => app.stop());
+		for (const mode of ['dev', 'build'] as const)
+			describe(`served from ${mode}, Kit 2's experimental explicit env variables`, () => {
+				const app = with_public_env(new KitApp(root, mode, { explicit_env: true }), true);
+				beforeAll(() => app.start());
+				afterAll(() => app.stop());
 
-			it('generates every module the patch table patches, in the text each row reads', async () => {
-				await expect_patches_apply(app, 'dev', true);
-			});
+				it('generates every module the patch table patches, in the text each row reads', async () => {
+					await expect_patches_apply(app, mode, true);
+				});
 
-			it("ogygia's server module renders the env Kit sends in a csr=true page's payload", async () => {
-				await expect_ogygia_env_is_kit_env(app);
+				it("ogygia's server module renders the env Kit sends in a csr=true page's payload", async () => {
+					await expect_ogygia_env_is_kit_env(app);
+				});
 			});
-		});
 });
