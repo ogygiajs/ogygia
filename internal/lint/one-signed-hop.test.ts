@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { dedent } from '../../packages/core/src/contract/dedent.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const OXLINT = path.join(ROOT, 'node_modules/.bin/oxlint');
@@ -76,7 +77,10 @@ test('a header constant read or removed (a received request’s own header) is n
 	assert.deepEqual(
 		reported(
 			'packages/federation/src/serve.ts',
-			'fwd.headers.delete(USER_HEADER_NAME);\nconst h = req.headers.get(USER_HEADER_NAME);\n'
+			dedent`
+				fwd.headers.delete(USER_HEADER_NAME);
+				const h = req.headers.get(USER_HEADER_NAME);
+			`
 		),
 		[]
 	);
