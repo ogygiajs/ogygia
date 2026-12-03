@@ -2,8 +2,10 @@
 	/**
 	 * The homepage's island: the sea, the sand and the trunk as one picture, and the palm's fronds
 	 * laid over it one by one (scripts/sea-art.ts bakes them all), so each frond can sway on its own
-	 * in the breeze. Plain HTML and CSS: no client code.
+	 * in the breeze. Its pieces wait for each other: a small inline script holds the shown look back
+	 * until every one of its pictures is in, then it fades in whole. Without script it shows at once.
 	 */
+	import * as ogygia from 'ogygia';
 	import palm from './palm.json';
 
 	const files = import.meta.glob<string>('./*.webp', {
@@ -20,6 +22,24 @@
 		return files[key];
 	};
 	const looks = ['light', 'dark'] as const;
+	const pair = (prefix: string) => `${url(`${prefix}-1440`)} 1x, ${url(`${prefix}-2880`)} 2x`;
+
+	const together = ogygia.script(() => {
+		const isle = document.currentScript?.previousElementSibling as HTMLElement | null;
+		if (!isle) return;
+		const look = [...isle.children].find((l) => getComputedStyle(l).display !== 'none');
+		if (!look) return;
+		isle.classList.add('waiting');
+		const waits: Promise<void>[] = [...look.querySelectorAll('img')].map((i) => i.decode());
+		for (const el of look.querySelectorAll<HTMLElement>('[data-srcset]')) {
+			const i = new Image();
+			i.srcset = el.dataset.srcset ?? '';
+			waits.push(i.decode());
+		}
+		const show = () => isle.classList.remove('waiting');
+		void Promise.allSettled(waits).then(show);
+		setTimeout(show, 4000);
+	});
 </script>
 
 <div
@@ -31,6 +51,7 @@
 		<div class="look {look}">
 			<div
 				class="sea"
+				data-srcset={pair(`ocean-${look}`)}
 				style="--ocean:image-set(url({url(`ocean-${look}-1440`)}) 1x, url({url(
 					`ocean-${look}-2880`
 				)}) 2x)"
@@ -40,6 +61,7 @@
 			{#if look === 'dark'}
 				<div
 					class="moon"
+					data-srcset="{url('moon-160')} 1x, {url('moon-320')} 2x"
 					style="--moon:image-set(url({url('moon-160')}) 1x, url({url('moon-320')}) 2x)"
 				></div>
 			{/if}
@@ -66,6 +88,7 @@
 		</div>
 	{/each}
 </div>
+{@html together}
 
 <style>
 	.isle {
@@ -79,6 +102,14 @@
 	.crown {
 		position: absolute;
 		inset: 0;
+	}
+	.isle:global(.waiting) .look {
+		opacity: 0;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.look {
+			transition: opacity 0.7s ease-out;
+		}
 	}
 	.base {
 		position: relative;
