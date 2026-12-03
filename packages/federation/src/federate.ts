@@ -1,4 +1,4 @@
-import { outbox, policy, type Outbox } from '@ogygia/machine';
+import { noop, outbox, policy, type Outbox } from '@ogygia/machine';
 import type { ServerApp } from '@ogygia/core/plugin';
 import { fed_app } from './app.ts';
 import { peer_fetch } from './hop.ts';
@@ -124,7 +124,11 @@ async function post_thaw(t: Thaw, signal: AbortSignal): Promise<void> {
 		timeout: PEER_TRY_MS,
 		signal
 	});
-	if (!res.ok) throw new Error(`${t.peer_name} answered ${res.status}`);
+	if (!res.ok) {
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the refusal is not read, only let go
+		res.body?.cancel().then(undefined, noop);
+		throw new Error(`${t.peer_name} answered ${res.status}`);
+	}
 }
 
 function thaw_outbox(name: string, say: boolean): Outbox<Thaw> {

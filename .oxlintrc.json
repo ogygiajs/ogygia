@@ -59,6 +59,7 @@
 		"ogygia/tests-read-source": "error",
 		"ogygia/fake-timers-whole": "error",
 		"ogygia/downloads-heard": "error",
+		"ogygia/one-signed-hop": "error",
 		"ogygia/prefer-class-for-state": "warn"
 	},
 	"overrides": [
@@ -126,33 +127,6 @@
 		},
 		{
 			"files": ["packages/core/src/server/kit-request-store.ts"],
-			"rules": { "no-restricted-imports": "off" }
-		},
-		{
-			"files": ["packages/federation/src/**"],
-			"rules": {
-				"no-restricted-imports": [
-					"error",
-					{
-						"paths": [
-							{
-								"name": "./wire.ts",
-								"importNames": ["sign_headers"],
-								"message": "A signed request to a peer leaves only through peer_fetch (packages/federation/src/hop.ts), which never follows a redirect, so its signature goes nowhere but the peer (#2367)"
-							}
-						],
-						"patterns": [
-							{
-								"group": ["@sveltejs/kit/internal", "@sveltejs/kit/internal/*"],
-								"message": "Kit's private modules are imported only by packages/core/src/server/kit-request-store.ts (#1724): read the event through server/live-event.ts (Kit's public getRequestEvent), or add the read there with its canary"
-							}
-						]
-					}
-				]
-			}
-		},
-		{
-			"files": ["packages/federation/src/hop.ts", "packages/federation/src/index.ts"],
 			"rules": { "no-restricted-imports": "off" }
 		},
 		{

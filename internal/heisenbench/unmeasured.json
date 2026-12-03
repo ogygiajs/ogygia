@@ -2677,6 +2677,14 @@
 			"reason": "makes one outbox at module load (functions and a policy, not cloneable), constant work; the outbox itself is benched in packages/machine/bench/machine.bench.ts"
 		},
 		{
+			"id": "packages/federation/src/hop.ts > Redirected > constructor",
+			"reason": "an error made only on a failed hop (a redirect), off the hot path: one template string, constant work; proven in packages/federation/test/peer-redirect.test.ts"
+		},
+		{
+			"id": "packages/federation/src/hop.ts > moved",
+			"reason": "reads a Response (not cloneable, so its inputs cannot be recorded): four field reads and at most one URL parse per hop; proven in packages/federation/test/peer-redirect.test.ts and peer-code-origins.test.ts"
+		},
+		{
 			"id": "packages/federation/src/hop.ts > peer_fetch",
 			"reason": "signs a request (sign_headers, benched in packages/federation/bench/wire.bench.ts) and sends it over the network (not recorded); proven in packages/federation/test/peer-redirect.test.ts"
 		},

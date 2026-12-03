@@ -3296,6 +3296,18 @@
 			"name": "a hop the peer never answers gives up after its timeout, on the realm's timers"
 		},
 		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > throw:0",
+			"reason": "`throw new Redirected(u.href, res.status);`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/peer-redirect.test.ts",
+			"name": "a page read: the redirect is not followed, the read is a 502, and it is said"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > answer > throw:4",
+			"reason": "`throw new HopFailed('answered a redirect', 502);`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/property-peer-answer.test.ts",
+			"name": "%s: a widget shows the card, a page read is a 502, and the code is said"
+		},
+		{
 			"site": "packages/federation/src/mount.ts > mount_fn > resolve_peer > throw:0",
 			"reason": "`throw new OgygiaError('federation_mount_no_peer', { via: typeof targe…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/router-when.test.ts",
@@ -6488,6 +6500,14 @@
 		{
 			"site": "packages/federation/src/peer-probe.ts > probe_peer > .catch:1",
 			"why": "it cancels the body of a catalog that answered not ok, of which only the status is read (the catalog is null). A cancel that fails leaves that body to the request's own end: the probe answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > reject:0",
+			"why": "it cancels the body of a redirect, of which nothing is read: the hop fails with Redirected either way. A cancel that fails leaves that body to the request's own end (its timeout or the asking request aborts it): the hop answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/federate.ts > post_thaw > reject:0",
+			"why": "it cancels the body of a thaw notice a peer refused, of which only the status is read: the send fails and is retried either way. A cancel that fails leaves that body to the request's own end (the try's timeout aborts it): the notice is handled the same either way."
 		},
 		{
 			"site": "packages/core/src/runtime/wire-classes.ts > attempt > stale:0",

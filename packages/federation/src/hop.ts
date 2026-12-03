@@ -1,4 +1,4 @@
-import { net, timers } from '@ogygia/machine';
+import { net, noop, timers } from '@ogygia/machine';
 import { sign_headers, type Claims } from './wire.ts';
 
 /** One request to a peer, as {@link peer_fetch} sends it. */
@@ -18,19 +18,43 @@ export interface Hop {
 	signal?: AbortSignal;
 }
 
+/** A peer's answer that was a redirect, or came from somewhere a redirect led: never the peer's
+ *  own answer. `asked`: the URL the request was sent to. */
+export class Redirected extends Error {
+	override name = 'Redirected';
+	readonly asked: string;
+	/** What the peer answered, as its warning says it. */
+	readonly what: string;
+	constructor(asked: string, status: number) {
+		const what = `${status >= 300 && status < 400 ? `a ${status} redirect` : 'a redirect'}, which is never followed`;
+		super(`answered ${what}`);
+		this.asked = asked;
+		this.what = what;
+	}
+}
+
+/** Whether `res` is a redirect, or the answer of a fetch that followed one away from `u`. */
+function moved(res: Response, u: URL): boolean {
+	if (res.type === 'opaqueredirect' || res.redirected) return true;
+	if (res.status >= 300 && res.status < 400) return true;
+	if (!res.url) return false;
+	return !URL.canParse(res.url) || new URL(res.url).origin !== u.origin;
+}
+
 /**
  * The one way a request leaves for a peer's fragment, widget or thaw handle: signed when there is a
  * key, and never past a redirect. A peer's document carries its page's redirect (`location`), so a
- * 3xx on the wire is no answer of the peer's: it comes back as it is, an error status its caller
- * fails the hop on, and its target is never asked, so the signature and the visitor's claims go
- * nowhere but the peer. Test: test/peer-redirect.test.ts (#2367).
+ * 3xx on the wire is no answer of the peer's: it is sent with `redirect: 'manual'`, so its target is
+ * never asked and the signature and the visitor's claims go nowhere but the peer. A redirect, or an
+ * answer a replaced `fetch` brought back from elsewhere anyway, is thrown as {@link Redirected},
+ * its body let go. Test: test/peer-redirect.test.ts (#2367).
  */
-export function peer_fetch(u: URL, hop: Hop): Promise<Response> {
+export async function peer_fetch(u: URL, hop: Hop): Promise<Response> {
 	const method = hop.method ?? 'GET';
 	const signed = hop.key
 		? sign_headers(hop.key, method, u, hop.body, hop.claims, hop.audience)
 		: {};
-	return net.fetch(u, {
+	const res = await net.fetch(u, {
 		method,
 		body: hop.body,
 		redirect: 'manual',
@@ -41,4 +65,10 @@ export function peer_fetch(u: URL, hop: Hop): Promise<Response> {
 			...(hop.traceparent ? { traceparent: hop.traceparent } : {})
 		}
 	});
+	if (moved(res, u)) {
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
+		res.body?.cancel().then(undefined, noop);
+		throw new Redirected(u.href, res.status);
+	}
+	return res;
 }
