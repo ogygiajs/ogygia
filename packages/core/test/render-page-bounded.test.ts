@@ -99,6 +99,16 @@ describe('a page lookup', () => {
 		await vi.advanceTimersByTimeAsync(0);
 	});
 
+	it("marks its data request with the page-facts header set to exactly '1', as apps that skip work for a lookup compare it", async () => {
+		let asked: Headers | undefined;
+		const event = hole_request(((_: string, init?: RequestInit) => {
+			asked = new Headers(init?.headers);
+			return Promise.resolve(new Response(kit_data({})));
+		}) as RequestEvent['fetch']);
+		await prepare_render_page(event, undefined, true);
+		expect(asked?.get(page_facts.PAGE_FACTS_HEADER)).toBe('1');
+	});
+
 	it('whose request ends settles at once, without waiting for its page load, and aborts its data request', async () => {
 		let answer: (() => void) | undefined;
 		let signal: AbortSignal | undefined;
