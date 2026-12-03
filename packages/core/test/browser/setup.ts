@@ -14,6 +14,7 @@ import type { Component } from 'svelte';
 import { stringify } from 'devalue';
 import { TEST_MARK_ATTR } from './_response-mark.ts';
 import Counter from './fixtures/Counter.svelte';
+import ThrowsOnClick from './fixtures/ThrowsOnClick.svelte';
 import Heavy from './fixtures/Heavy.svelte';
 import Label from './fixtures/Label.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
@@ -37,6 +38,7 @@ import { set_island_css } from '../_stubs/server.region-deps.ts';
 import HtmlBesideServer from './fixtures/HtmlBesideServer.svelte';
 
 const COUNTER = '/test/browser/fixtures/Counter.svelte';
+const THROWS_ON_CLICK = '/test/browser/fixtures/ThrowsOnClick.svelte';
 const HEAVY = '/test/browser/fixtures/Heavy.svelte';
 const HELD_HOLE_CARD = '/test/browser/fixtures/HeldHoleCard.svelte';
 const HEAD_STYLE = '/test/browser/fixtures/HeadStyle.svelte';
@@ -121,6 +123,8 @@ declare module 'vitest' {
 		counter_seedref_ssr_b64: string;
 		/** A `wake: 'load'` Counter island, SSR'd with `start: 3` — base64 of the HTML. */
 		counter_ssr_b64: string;
+		/** A `wake: 'load'` island whose render throws once its button was clicked — base64. */
+		throws_on_click_ssr_b64: string;
 		/** `render(Counter, { start: 5 })` and `render(Label, { text: 'one' })` bodies as they are
 		 *  (a deferred answer's and a live region's shape) — base64. */
 		counter_render_b64: string;
@@ -230,6 +234,10 @@ export default async function setup(project: TestProject) {
 	// Root-relative: the browser project's Vite server serves the package root, and the svelte plugin
 	// compiles the `.svelte` on import — a real `import(entry)` through `island_module_url`.
 	project.provide('counter_ssr_b64', b64(island(COUNTER, body, props)));
+	project.provide(
+		'throws_on_click_ssr_b64',
+		b64(island(THROWS_ON_CLICK, render(ThrowsOnClick).body, {}))
+	);
 	project.provide('counter_render_b64', b64(render(Counter, { props: { start: 5 } }).body));
 	project.provide('label_render_b64', b64(render(Label, { props: { text: 'one' } }).body));
 	// two islands with a <svelte:head> style each: the page head holds their blocks in this order
