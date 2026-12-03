@@ -10950,23 +10950,91 @@
 		},
 		{
 			"id": "packages/core/src/runtime/import-again.ts > status_told",
-			"reason": "browser only (#2325): a retry's status when its timing said only that a response came (WebKit): one read of the file through the network port (a Response: not cloneable), bounded by its wait; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > status_told > finally:0~4a8350",
-			"reason": "browser only (#2325): ends the status read's wait, constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > status_told > later:0~8aacab",
-			"reason": "browser only (#2325): a status read that got no answer in its wait is called off, constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/import-again.ts > status_told > then:0~f44402",
-			"reason": "browser only (#2325): the status of the read's response (a Response: not cloneable), constant work; proven in packages/core/test/import-again.test.ts"
+			"reason": "browser only (#2325): a retry's status when its timing said only that a response came (WebKit): loads the status read on use (an import: not replayable), constant work; proven in packages/core/test/import-again.test.ts and packages/core/test/import-again-status-lost.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/import-again.ts > status_told > then:1~ae0427",
+			"reason": "browser only (#2325): a status read whose own code did not load tells nothing, constant work; proven in packages/core/test/import-again-status-lost.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/status-told.ts > status_told",
+			"reason": "browser only (#2325): one read of the file's status through the network port (a Response: not cloneable), bounded by its wait; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/status-told.ts > status_told > finally:0~4a8350",
+			"reason": "browser only (#2325): ends the status read's wait, constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/status-told.ts > status_told > later:0~8aacab",
+			"reason": "browser only (#2325): a status read that got no answer in its wait is called off, constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/status-told.ts > status_told > then:0~f44402",
+			"reason": "browser only (#2325): the status of the read's response (a Response: not cloneable), constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/status-told.ts > status_told > then:1~ae0427",
 			"reason": "browser only (#2325): a status read that got no response tells nothing, constant work; proven in packages/core/test/import-again.test.ts"
+		},
+		{
+			"id": "packages/core/src/class-downloads.ts > say_unimported",
+			"reason": "dev only (#2296): says a page value's class no region imports, once per class (console output: not replayable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/class-downloads.ts > say_unimported > once:1~c06b05",
+			"reason": "dev only (#2296): the warning itself (console output: not replayable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_render_failed > text",
+			"reason": "message text, a template string over its args: runs only when a woken region's render threw (#2296); proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_render_failed > details",
+			"reason": "message details, a constant string (#2296)"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > static #wake_link > render_failed",
+			"reason": "browser only (#2296): takes a woken region down (a custom element and its island: not cloneable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > arm",
+			"reason": "browser only (#2296): arms the region's boundary once it woke, one write; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > root_markers",
+			"reason": "browser only (#2296): puts the region root's four markers in its envelope (DOM nodes: not cloneable), one walk of the region's children; proven in packages/core/test/browser/hydrate-direct.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > rooted",
+			"reason": "browser only (#2296): the region root's props, one object (a component and a catcher: not cloneable), constant work; proven in packages/core/test/browser/hydrate-direct.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > wake_island > hydrate_island:5~9ae357",
+			"reason": "browser only (#2296): hands a woken region's render failure to its element, constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/network.ts > refused",
+			"reason": "one property read of an error's code (#2326), constant work; proven in packages/core/test/network-next-try.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/page-decoders.ts > page_value_decoders",
+			"reason": "browser only (#2296): the page's decoders with the boot's lenient reviver over the ref one (a map of functions: not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > constructor",
+			"reason": "browser only (#2296): a region's catcher, two fields (a callback: not cloneable), constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > arm",
+			"reason": "browser only (#2296): one write, constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > get failed",
+			"reason": "browser only (#2296): the boundary's onerror, or null while the region hydrates, constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > #fail",
+			"reason": "browser only (#2296): says the region's failure once and hands it on (console output and a callback: not replayable), constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
 		},
 		{
 			"id": "packages/devtools/src/client-amondin.ts > BEACON_HOOKS > holeAnswered",
