@@ -238,8 +238,8 @@ Kit-first invariants, in force from v1:
    no import paths) and reach `PharosSlot` via shell context. `PharosSlot` renders the mapped
    component, else falls back to the plain element (broad wrapping is safe). Built-in default
    `a → Link`. This is the seam for a future `img → ogygia/image` (sharp/srcset/blur-up) default,
-   `Aside`, `Tabs`, live-demo blocks. Code override needs shiki OFF to receive raw source (shiki
-   runs at compile time). Dogfood: playground `overrides: true`, welcome page uses PLAIN markdown
+   `Aside`, `Tabs`, live-demo blocks. Code override needs the highlighter OFF to receive raw
+   source (mdsvex's twinkleplop runs at compile time). Dogfood: playground `overrides: true`, welcome page uses PLAIN markdown
    `[setup](intro/setup)` → resolves at render.
    NOT YET: per-collection component maps (roadmap; currently global via markdown config flag);
    id-form link REWRITE is done via the slot, not a separate remark pass.

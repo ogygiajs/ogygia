@@ -27,7 +27,7 @@ The result is a region, which you render with `<Region of={…} />`. It ships as
 ## The three arguments
 
 - *`source`* is the code, as a static string or template literal. A template literal is usually the convenient choice, because code is full of quotes and `<`, none of which need escaping inside one. A `${…}` interpolation is a build error, since it is a runtime value.
-- *`lang`* is the language, written exactly as the first word of a fence infostring: `'ts'`, `'svelte'`, `'bash'`, or anything else your `langs` include.
+- *`lang`* is the language, written exactly as the first word of a fence infostring: `'ts'`, `'svelte'`, `'bash'`, or any other language the highlighter has (add one with `highlight.languages`).
 - *`meta`* is optional and holds the *raw fence infostring*, so `'{2-4} file=app.ts'` behaves exactly as it would after the language in a markdown fence. Line highlighting, filename bars and diff markers all work, because `code()` runs your fence pipeline.
 
 ## Dedent is automatic

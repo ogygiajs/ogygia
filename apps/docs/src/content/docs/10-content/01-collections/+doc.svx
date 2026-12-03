@@ -175,7 +175,7 @@ export default defineConfig({
 });
 ```
 
-The full option list (`wrapperClass`, `headingIds`, `headings`, `langs`, `highlight`, `parse_plugins`) is in the [API reference](/docs/reference/api). Every fenced code block on this site is highlighted by this pipeline.
+The full option list (`wrapperClass`, `headingIds`, `headings`, `highlight`, `parsePlugins`) is in the [API reference](/docs/reference/api). Every fenced code block on this site is highlighted by this pipeline.
 
 ### Headings without extra work
 
