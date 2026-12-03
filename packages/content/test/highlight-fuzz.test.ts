@@ -223,6 +223,18 @@ const props = { seed: SEED, numRuns: RUNS };
 /** A marker the default annotations take out of the text: `[!`, a default verb, then a space, `#`, `]` or `:`. `[!code ++]` is not one. */
 const CONSUMED_MARKER = /\[!(?:hl|em|focus|dim|add|del|mod|err|warn|info|eval)(?=[\s#\]:])/;
 
+/** Whether `text` is `code` with characters taken out or turned to spaces, nothing added or moved. */
+function taken_from(text: string, code: string): boolean {
+	let at = 0;
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i];
+		while (at < code.length && code[at] !== ch && ch !== ' ') at++;
+		if (at === code.length) return false;
+		at++;
+	}
+	return true;
+}
+
 describe('the highlighter over generated code', () => {
 	it('never throws, whatever the code', async () => {
 		await fc.assert(
@@ -253,6 +265,32 @@ describe('the highlighter over generated code', () => {
 			),
 			props
 		);
+	});
+
+	it('with the default annotations, a consumed marker only takes text away: each shown character is the code’s own, in order, or a space where a marker stood', async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				lang,
+				code.filter((c) => CONSUMED_MARKER.test(c)),
+				async (l, c) => {
+					const text = text_of(await highlight(c, l, BARE));
+					expect(taken_from(text, shown(c)), text).toBe(true);
+				}
+			),
+			props
+		);
+	});
+
+	it('a consumed marker renders as: gone with its comment when the comment holds only markers, its line gone when that leaves it empty, and spaces when the comment says more', async () => {
+		const shows = async (c: string, l = 'typescript') => text_of(await highlight(c, l, BARE));
+		expect(await shows('a // [!hl]')).toBe('a');
+		expect(await shows('a // [!hl] [!em]')).toBe('a');
+		expect(await shows('x // [!hl]\n// [!focus]\ny')).toBe('x\ny');
+		expect(await shows('a // x [!hl] y')).toBe('a // x       y');
+		expect(await shows('a /* [!err] */ b', 'css')).toBe('a              b');
+		expect(await shows('<!-- [!hl] -->', 'html')).toBe('');
+		expect(await shows('a [!hl] b')).toBe('a [!hl] b');
+		expect(await shows('"[!hl]"')).toBe('"[!hl]"');
 	});
 
 	it('its markup is pre, code and span tags only, balanced, around escaped text', async () => {
