@@ -6,12 +6,13 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-135 entries.
+136 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
 | `packages/core/src/contract/switch.ts` | `switch_in_url` | `searchParams(DEVTOOLS_PARAM)` | 1 |
 | `packages/core/src/contract/switch.ts` | `testing_lean` | `searchParams(TESTING_PARAM)` | 1 |
+| `packages/core/src/early-holes.ts` | `start_early_holes` | `searchParams('exp')` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get('content-type')` | 3 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get(PAGE_LOOKUP_ID_HEADER)` | 1 |

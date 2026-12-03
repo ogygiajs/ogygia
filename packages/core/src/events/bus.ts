@@ -100,8 +100,10 @@ function passes_sample(b: BusState, name: string): boolean {
  * THE emit entry point. Stamps the envelope (v / seq / t / realm), rings the buffer, fans to sinks.
  * A no-op when the bus is inactive. Guard the CALL with a module-local `if (DEVTOOLS)` so the event
  * literal compiles out entirely when off — this internal guard only protects direct/dynamic callers.
+ * `at`: when it happened, on the bus's clock, for an event noted after the fact (a batch the page's
+ * head sent before the runtime was in); else now.
  */
-export function emit(input: DevtoolsEventInput): void {
+export function emit(input: DevtoolsEventInput, at?: number): void {
 	if (!DEVTOOLS) return;
 	const b = bus();
 	if (!b.active) return;
@@ -110,7 +112,7 @@ export function emit(input: DevtoolsEventInput): void {
 		...input,
 		v: DEVTOOLS_SCHEMA_VERSION,
 		seq: b.seq++,
-		t: now(),
+		t: at ?? now(),
 		realm: REALM
 	} as DevtoolsEvent;
 	b.ring[b.write] = event;

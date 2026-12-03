@@ -563,6 +563,53 @@ describe('the network', () => {
 		expect(asked).toEqual(['/one', '/two']);
 	});
 
+	it('a hold that names a hole a batch carries keeps back only that hole’s part, and the end after it, until let go: the other parts come as the server writes them', async () => {
+		const loop = new Loop(rng(1));
+		const net = new Network({ loop, rng: rng(1), faults: new Set() });
+		const part = (slot: string) => `<template data-ogygia-slot="${slot}">${slot}</template>`;
+		const handler = async () =>
+			new Response(
+				new ReadableStream<Uint8Array>({
+					start(c) {
+						const e = new TextEncoder();
+						for (const s of ['a', 'b', 'c', '__ogygia_done__']) c.enqueue(e.encode(part(s)));
+						c.close();
+					}
+				})
+			);
+		const holes = [
+			'/__ogygia__?id=x&props=1&sig=a',
+			'/__ogygia__?id=x&props=2&sig=b',
+			'/__ogygia__?id=x&props=3&sig=c'
+		];
+		const let_go = net.hold((url) => url.searchParams.get('props') === '2');
+		const answer = net.send(
+			'tab-1#1',
+			new Request('https://app.test/__ogygia__', { method: 'POST', body: JSON.stringify(holes) }),
+			handler
+		);
+		let text = '';
+		let over = false;
+		const read = async () => {
+			const reader = (await answer).body!.getReader();
+			for (;;) {
+				const r = await reader.read();
+				if (r.done) return void (over = true);
+				text += new TextDecoder().decode(r.value);
+			}
+		};
+		void read();
+		await loop.run(10_000);
+		expect(text, 'the parts it does not name come').toBe(part('a') + part('c'));
+		expect(over, 'and the answer is not over').toBe(false);
+		expect(net.held(), 'the batch is named as held').toEqual(['https://app.test/__ogygia__']);
+		let_go();
+		await loop.run(10_000);
+		expect(text).toBe(part('a') + part('c') + part('b') + part('__ogygia_done__'));
+		expect(over).toBe(true);
+		expect(net.held()).toEqual([]);
+	});
+
 	it('each visitor comes from a client address of its own, and its server hops keep it', async () => {
 		// (a crowd of visitors shared one address, so a per-client rate limit saw one client)
 		const loop = new Loop(rng(1));

@@ -1538,11 +1538,19 @@
 		},
 		{
 			"id": "packages/core/src/early-holes.ts > start_early_holes",
-			"reason": "browser only: the head's early start (inline, before the runtime): one fetch per load hole, linear in the holes; proven in packages/core/test/browser/early-holes.test.ts and apps/palaestra/e2e/hole-early-start.spec.ts"
+			"reason": "browser only: the head's early start (inline, before the runtime): one fetch per batch or lone load hole, linear in the holes; proven in packages/core/test/browser/early-holes.test.ts and apps/palaestra/e2e/hole-early-start.spec.ts"
 		},
 		{
-			"id": "packages/core/src/early-holes.ts > start_early_holes > catch:0~a1b2d0",
+			"id": "packages/core/src/early-holes.ts > start_early_holes > send > catch:0~a1b2d0",
 			"reason": "browser only: the early start's rejection park (a no-op), constant work; proven in packages/core/test/browser/early-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/frame-nav.ts > streamFrames > defer:0~016247",
+			"reason": "browser only: a batch the head sent, taken over, is cancelled when the batch ends (one abort call), constant work; proven in packages/core/test/browser/early-holes.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-endpoint-url.ts > joins_batch",
+			"reason": "browser only (reads the page's location through capability_expired): one string test and one URL read, constant work; proven in packages/core/test/browser/early-holes.test.ts and hole-batch.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/early-holes.ts > adopt_early_holes",

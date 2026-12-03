@@ -50,23 +50,28 @@ export const region_rate_limited: Policy = /* @__PURE__ */ policy({
 	deadline: Infinity
 });
 
+const RENDER_MS = 10_000;
+const PAGE_FACTS_MS = 5_000;
+const STREAM_SLACK_MS = 2_000;
+
 /** A region's server render, its wait for a render slot included: one try within 10 s (#195). A
  *  render stuck on a hung upstream past it is abandoned, so it never holds a slot for good. */
 export const render: Policy = /* @__PURE__ */ policy({
 	attempts: 1,
 	backoff: 0,
 	jitter: 0,
-	deadline: 10_000
+	deadline: RENDER_MS
 });
 
-/** A batch stream of holes: given up after 10 s with no bytes (#214). The server sends a hole's part
- *  only once it has rendered, so a few quiet seconds are a slow render, not a dead stream; the
- *  `render` deadline bounds each render, so a stream quiet for as long is dead. */
+/** A batch stream of holes: given up when it sends no bytes for longer than its server may take for
+ *  one part (#214, #2371): the page lookup's deadline, then the render's, which starts after it,
+ *  and 2 s for the network. The server sends a hole's part only once it has
+ *  rendered, so quiet seconds are a slow lookup or render, not a dead stream. */
 export const stream: Policy = /* @__PURE__ */ policy({
 	attempts: 1,
 	backoff: 0,
 	jitter: 0,
-	deadline: 10_000
+	deadline: PAGE_FACTS_MS + RENDER_MS + STREAM_SLACK_MS
 });
 
 /** An island file's recovery during a deploy's rollover: the current build's map asked at once,
@@ -96,5 +101,5 @@ export const page_facts: Policy = /* @__PURE__ */ policy({
 	attempts: 1,
 	backoff: 0,
 	jitter: 0,
-	deadline: 5_000
+	deadline: PAGE_FACTS_MS
 });
