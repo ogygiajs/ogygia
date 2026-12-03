@@ -241,7 +241,12 @@ describe('a function written straight into an island prop is a build error', () 
 		['', '{#snippet s()}<i>x</i>{/snippet}<C s={s} />', 'ok'],
 		['let { header } = $props();', '<C {header} />', 'ok'],
 		['const n = 1;', '<C count={n} label="x" />', 'ok'],
-		['', '<L onSave={() => 1} />', 'ok']
+		['', '<L onSave={() => 1} />', 'ok'],
+		['function save() {} let items = [];', '{#each items as save}<C onSave={save} />{/each}', 'ok'],
+		['function save() {}', '{#snippet row(save)}<C onSave={save} />{/snippet}', 'ok'],
+		['function save() {}', '{#if true}{@const save = 1}<C onSave={save} />{/if}', 'ok'],
+		['function save() {}', '<L let:save><C onSave={save} /></L>', 'ok'],
+		['function save() {}', '{#if true}<C onSave={save} />{/if}', 'region_function_prop']
 	])('%s %s → %s', (script, markup, want) => {
 		expect(compile(script, markup)).toBe(want);
 	});
