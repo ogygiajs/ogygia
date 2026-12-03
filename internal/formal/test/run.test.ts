@@ -125,7 +125,73 @@ describe('pnpm formal', () => {
 			edited('Mailbox', (text) => before_app(text, 'Fair == WF_vars(AppPosts(1))'))
 		);
 		assert.deepEqual(out.failures, [
-			'Mailbox: designs/Mailbox.tla states fairness itself (WF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+			'Mailbox: Mailbox.tla states fairness itself (WF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+		]);
+	});
+
+	it('fails fairness written in a module the design reads, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Prelude', (text) => text.replace(/^====$/m, 'Fair(v, A) == WF_v(A)\n===='))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Prelude.tla states fairness itself (WF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+		]);
+	});
+
+	it('fails a design whose Rests reads what is enabled, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) =>
+				rests_anywhere(text).replace(
+					/^Rests == UNCHANGED vars$/m,
+					'Rests == ~ENABLED <<\\E o \\in Owers : OwedBy(o)>>_vars /\\ UNCHANGED vars'
+				)
+			)
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads ENABLED: only the run reads what is enabled, so a Rests or a property written from it says nothing of its own; write it from the state'
+		]);
+	});
+
+	it('fails a design whose Rests reads what it owes, and says so', () => {
+		for (const owed of ['OwedBy(o)', 'Frees(o)']) {
+			const out = check_models(
+				[model('Lock')],
+				edited('Lock', (text) =>
+					rests_anywhere(text).replace(
+						/^Rests == UNCHANGED vars$/m,
+						`Rests == UNCHANGED vars /\\ ~\\E o \\in Owers : ${owed}`
+					)
+				)
+			);
+			assert.deepEqual(out.failures, [
+				`Lock: Lock.tla's Rests reads ${owed.slice(0, owed.indexOf('('))}, which is what it owes: write Rests from the state (nothing held, nobody waiting), never from what it owes`
+			]);
+		}
+	});
+
+	it('fails a design whose owed steps go round for ever without ending, with no liveness property of its own', () => {
+		const scope = model('Scope');
+		const out = check_models(
+			[{ ...scope, liveness: [], bugs: scope.bugs.filter((b) => b.breaks !== 'ClosesReturn') }],
+			edited('Scope', (text) => text.replace('Bug("close_spins")', 'TRUE'))
+		);
+		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold: liveness/);
+	});
+
+	it('fails a design that owes nothing when its model does not say why', () => {
+		const lock = model('Lock');
+		const out = check_models(
+			[{ ...lock, liveness: [], bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed') }],
+			edited('Lock', (text) =>
+				rests_anywhere(text)
+					.replace(/^Owers == Owners$/m, 'Owers == {}')
+					.replace(/^App ==$/m, 'App ==\n    \\/ \\E o \\in Owners : Frees(o)')
+			)
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla owes nothing (Owers == {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends'
 		]);
 	});
 
