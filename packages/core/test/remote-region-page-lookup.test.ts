@@ -46,6 +46,14 @@ const who = ((renderer: { push(s: string): void }) => {
 	renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
 }) as unknown as Component<Record<string, unknown>>;
 
+/** A region that renders its page's slug and route id. */
+const crumb = ((renderer: { push(s: string): void }) => {
+	const request = kit_render_context().get('__request__') as {
+		page: { params: { slug?: string }; route: { id: string | null } };
+	};
+	renderer.push(`<p>${request.page.params.slug ?? 'none'}|${request.page.route.id}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+
 /** A region that renders from its props alone. */
 const plain = ((renderer: { push(s: string): void }) => {
 	renderer.push('<p>menu</p>');
@@ -75,7 +83,14 @@ function page_request(path: string, remote: boolean) {
 				`${JSON.stringify({
 					type: 'data',
 					nodes: [{ type: 'data', data: JSON.parse(devalue.stringify({ who: 'alice' })), uses: {} }]
-				})}\n`
+				})}\n`,
+				{
+					headers: {
+						'x-ogygia-page-route': encodeURIComponent(
+							JSON.stringify({ id: '/[slug]', params: { slug: 'landing' } })
+						)
+					}
+				}
 			);
 		}
 	};
@@ -129,6 +144,12 @@ describe('a region a remote call renders', () => {
 		);
 		expect(out.html[0]).toContain('<p>alice</p>');
 		expect(out.html[1]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it("that reads page.params and page.route gets its page's params and route", async () => {
+		const out = await remote_call(() => render_region_html(crumb, '/crumb.js', {}, false, READS));
+		expect(out.html[0]).toContain('<p>landing|/[slug]</p>');
 		expect(out.lookups).toBe(1);
 	});
 
