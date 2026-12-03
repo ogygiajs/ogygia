@@ -1313,10 +1313,6 @@
 			"reason": "browser only (#2326): a streamed page value's classes, scanned (linear in the text) and settled for the page on screen (its visit: not replayable); proven in packages/core/test/browser/class-download-streamed.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/wire-classes.ts > page_text_ready > read_for:2~ae0427",
-			"reason": "browser only (#2326): a streamed value's page ended while its classes settled: nothing more, constant work; proven in packages/core/test/browser/class-download-streamed.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/wire-classes.ts > seed_and_facts",
 			"reason": "browser only (#2303): the seed's classes of a page visit and those its page facts hold (the visit's sets: not replayable), linear in the facts' text; proven in packages/core/test/browser/wire-classes.test.ts"
 		},
@@ -9637,8 +9633,12 @@
 			"reason": "browser only: reads a streamed resolve through devalue's lane (the boot link: not cloneable), constant work of its own; proven in packages/core/test/browser/seed-defer-order.test.ts and packages/core/test/browser/class-download-streamed.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/page-defer.ts > install_page_defer > live > then:0~42343b",
-			"reason": "browser only (#2326): a streamed resolve read once the page settled its classes (a promise callback, not replayable), constant work; proven in packages/core/test/browser/class-download-streamed.test.ts"
+			"id": "packages/core/src/runtime/page-defer.ts > install_page_defer > live > then:0~c209ec",
+			"reason": "browser only (#2326): a streamed resolve read once the page settled its classes, or settled unresolved if its page ended meanwhile (a promise callback, not replayable), constant work; proven in packages/core/test/browser/class-download-streamed.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/page-defer.ts > install_page_defer > gone",
+			"reason": "browser only (#2326): a streamed value whose page ended settles unresolved, one settle call, constant work; proven in packages/core/test/browser/class-download-streamed.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > watch_programs",
@@ -11049,10 +11049,6 @@
 			"reason": "browser only (#2296): takes a woken region down (a custom element and its island: not cloneable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > arm",
-			"reason": "browser only (#2296): arms the region's boundary once it woke, one write; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/hydrate-core.ts > root_markers",
 			"reason": "browser only (#2296): puts the region root's four markers in its envelope (DOM nodes: not cloneable), one walk of the region's children; proven in packages/core/test/browser/hydrate-direct.test.ts"
 		},
@@ -11077,8 +11073,28 @@
 			"reason": "browser only (#2296): a region's catcher, two fields (a callback: not cloneable), constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > arm",
-			"reason": "browser only (#2296): one write, constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > #caught",
+			"reason": "browser only (#2296): the boundary's onerror: keeps a throw from the wake's first update for the wake, or says a later one once (an error: not cloneable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts and apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #tell_failed",
+			"reason": "browser only (#2296): a failed region told to the regionFailed hook and devtools (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #take_down",
+			"reason": "browser only (#2296): disposes the region's app (a live component: not cloneable), constant work of its own; proven in packages/core/test/browser/region-rerender-said.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > static #wake_link > taken_down",
+			"reason": "browser only (#2296): a wake whose first update threw takes its region down (a DOM element: not replayable), constant work; proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
+		},
+		{
+			"id": "packages/core/src/class-downloads.ts > failed_value_error",
+			"reason": "dev only (#2303): one symbol read of a value (a failed value is a proxy: not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/seeds.ts > failed_as_written",
+			"reason": "dev only (#2303): a JSON replacer that writes a failed value as its error's message (a proxy: not cloneable), constant work per key; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > get failed",
