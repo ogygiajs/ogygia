@@ -166,22 +166,57 @@ export type ImportKeys = {
 	region: string;
 };
 
+interface PresetRead {
+	render_mode?: string;
+	wake_val?: string;
+	fetch_val?: string;
+	live_opts: { revalidate?: unknown; maxAge?: unknown; onExpire?: unknown };
+	attrs: Map<MarkAttr, string>;
+}
+
+type PresetReader = (read: PresetRead, value: unknown, fail: (msg: string) => Error) => void;
+
+const PRESET_READERS: Readonly<Record<keyof OgygiaPreset, PresetReader>> = {
+	render: (read, v) => {
+		read.render_mode = String(v);
+	},
+	wake: (read, v) => {
+		read.wake_val = String(v);
+	},
+	fetch: (read, v) => {
+		read.fetch_val = String(v);
+	},
+	margin: (read, v) => {
+		read.attrs.set('margin', String(v));
+	},
+	maxAge: (read, v) => {
+		read.live_opts.maxAge = v;
+	},
+	onExpire: (read, v) => {
+		read.live_opts.onExpire = v;
+	},
+	revalidate: (read, v) => {
+		read.live_opts.revalidate = v;
+	},
+	keep: (read, v) => {
+		read.attrs.set('keep', String(v));
+	},
+	stitch: (read, v, fail) => {
+		if (v !== true && v !== 'serve' && v !== 'edge') {
+			throw fail(
+				`\`stitch\` takes \`true\` / 'serve' (the hole fills at ORIGIN on every serve) or 'edge' (an ESI include the CDN fills — the shell stays edge-cached).`
+			);
+		}
+		read.attrs.set('stitch', v === 'edge' ? 'edge' : 'serve');
+	},
+	prefetch: (read, v) => {
+		read.attrs.set('prefetch', String(v));
+	}
+};
+
 /** The keys a region preset takes, by their standard names: a preset is config, so `importKeys`
  * never renames them. */
-export const PRESET_KEYS: ReadonlySet<string> = new Set(
-	Object.keys({
-		render: true,
-		wake: true,
-		fetch: true,
-		margin: true,
-		maxAge: true,
-		onExpire: true,
-		revalidate: true,
-		keep: true,
-		stitch: true,
-		prefetch: true
-	} satisfies Record<keyof OgygiaPreset, true>)
-);
+export const PRESET_KEYS: ReadonlySet<string> = new Set(Object.keys(PRESET_READERS));
 
 const RENDER_MODES: ReadonlySet<string> = new Set(['static', 'deferred', 'live']);
 
@@ -851,26 +886,19 @@ class FileCompilation {
 					`unknown ${import_keys.preset} '${from_preset}'. Available: ${avail.length ? avail.join(', ') : '(none)'}.`
 				);
 			}
+			const read: PresetRead = { live_opts, attrs };
+			const preset_name = from_preset;
+			const preset_fail = (msg: string): Error => fail(`preset '${preset_name}': ${msg}`);
 			for (const [k, v] of Object.entries(preset)) {
 				if (v == null) continue;
-				if (k === 'render') render_mode = String(v);
-				else if (k === 'wake') wake_val = String(v);
-				else if (k === 'fetch') fetch_val = String(v);
-				else if (k === 'maxAge' || k === 'onExpire' || k === 'revalidate') live_opts[k] = v;
-				else if (k === 'margin' || k === 'keep' || k === 'prefetch') attrs.set(k, String(v));
-				else if (k === 'stitch') {
-					if (v !== true && v !== 'serve' && v !== 'edge') {
-						throw fail(
-							`preset '${from_preset}': \`stitch\` takes \`true\` / 'serve' (the hole fills at ORIGIN on every serve) or 'edge' (an ESI include the CDN fills — the shell stays edge-cached).`
-						);
-					}
-					attrs.set('stitch', v === 'edge' ? 'edge' : 'serve');
-				} else {
+				if (!PRESET_KEYS.has(k)) {
 					throw fail(
 						`unknown key \`${k}\` in preset '${from_preset}'. Use ${[...PRESET_KEYS].map((key) => `\`${key}\``).join(', ')}.`
 					);
 				}
+				PRESET_READERS[k as keyof OgygiaPreset](read, v, preset_fail);
 			}
+			({ render_mode, wake_val, fetch_val } = read);
 		} else {
 			for (const k of inline.keys()) {
 				if (

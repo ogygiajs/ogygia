@@ -66,8 +66,12 @@ interface ImportMetaOg {
 	 * registers the factory under a tag, and an island rebuilds the store THROUGH it, the first
 	 * parameter being the seed value. Returns the SAME factory. Legal only as a direct call
 	 * around the factory; anything else is a build error.
+	 *
+	 * The factory returns an object on every branch. An environment guard such as
+	 * `(seed) => browser ? writable(seed) : undefined` is a type error: at runtime that branch
+	 * crosses as plain data and warns (`store_factory_unbranded`). Return a store on both sides
+	 * and guard the side effects inside the factory instead.
 	 */
-	store<F extends Parameters<typeof import('@ogygia/core/internal/register').__og_store>[1]>(
-		factory: F
-	): F;
+	// oxlint-disable-next-line typescript/no-explicit-any -- the seed is whatever the factory's own parameter says; `unknown` would refuse every typed seed
+	store<F extends (seed?: any) => object>(factory: F): F;
 }

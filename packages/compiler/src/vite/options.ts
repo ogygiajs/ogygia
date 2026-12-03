@@ -57,7 +57,8 @@ export interface OgygiaPreset {
 	/**
 	 * A `render: 'deferred'` hole on an artifact serve: where its HTML fills. `true` or `'serve'`
 	 * fills it at origin on every serve; `'edge'` emits an ESI include the CDN fills, so the shell
-	 * stays edge-cached.
+	 * stays edge-cached. Only a `render: 'deferred'` hole takes it: the build refuses `stitch`
+	 * anywhere else.
 	 */
 	stitch?: true | 'serve' | 'edge';
 }

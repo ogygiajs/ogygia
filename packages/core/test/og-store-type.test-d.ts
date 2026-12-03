@@ -14,3 +14,10 @@ with_methods('a').shout();
 
 // @ts-expect-error a store factory takes the seed; a plain value is no factory
 void import.meta.og.store(1);
+
+declare const browser: boolean;
+// @ts-expect-error an SSR guard that returns undefined crosses as plain data: return a store on both sides
+void import.meta.og.store((seed: number) => (browser ? writable(seed) : undefined));
+
+// @ts-expect-error the factory's only parameter is the seed
+void import.meta.og.store((seed: number, step: number) => writable(seed + step));
