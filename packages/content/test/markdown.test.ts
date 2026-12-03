@@ -392,6 +392,21 @@ describe('the compiled module', () => {
 		expect(warnings.map((w) => w.code)).toEqual([]);
 	});
 
+	it('a page emitted as a region ships its code block’s tab stop and no Svelte-only comment', async () => {
+		const out = await ogygiaPreprocess({ region: true }).markup!({
+			content: dedent`
+				\`\`\`ts
+				let a = 1;
+				\`\`\`
+			`,
+			filename: `/x/region-${Date.now()}.md`
+		});
+		const code = (out as { code: string }).code;
+		expect(code).toContain('__ogygia_region');
+		expect(code).toMatch(/\\u003Cpre[^>]*tabindex=\\"0\\"/);
+		expect(code).not.toContain('svelte-ignore');
+	});
+
 	it('its raw source is a lazy self-import with a literal path Vite can split', async () => {
 		const code = await render('# Hi');
 		expect(code).toContain(

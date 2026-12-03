@@ -1,6 +1,7 @@
 // (not ./internal/server: that entry reaches Kit's `$app/*`, and this runs in a plain Node config)
 import { next_tag } from '@ogygia/core/internal/instruments';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { TAB_STOP_OK } from './highlight.ts';
 
 const SVELTE_TAG_G = /<(\/?)(svelte:[a-z]+)/g;
 const BRACE_OPEN_G = /\{/g;
@@ -71,6 +72,7 @@ export function try_region_emit(code: string, module_lines: string[]): RegionEmi
 	if (next_tag(template, 'script', 0) !== null) return null;
 
 	const html = template
+		.replaceAll(TAB_STOP_OK, '')
 		.replace(SVELTE_TAG_G, '&lt;$1$2')
 		.replace(BRACE_OPEN_G, '&#123;')
 		.replace(BRACE_CLOSE_G, '&#125;')

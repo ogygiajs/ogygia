@@ -32,6 +32,7 @@ import {
 	get_highlighter,
 	highlight_key,
 	refuse_removed_options,
+	svelte_blocks,
 	type MarkdownHighlightOptions
 } from './highlight.ts';
 import { default_pipeline, type MetaParser, type VariantGenerator } from './code.ts';
@@ -371,12 +372,8 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				overrides: override_tags
 			});
 			config_key ??= fence_config_key(cfg, pipeline, code?.cacheSalt, installed_now());
-			const highlighter = fence_highlighter(
-				await get_highlighter(cfg),
-				cfg,
-				pipeline,
-				config_key,
-				doc.facts.code_id
+			const highlighter = svelte_blocks(
+				fence_highlighter(await get_highlighter(cfg), cfg, pipeline, config_key, doc.facts.code_id)
 			);
 			let result;
 			try {

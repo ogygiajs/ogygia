@@ -241,6 +241,23 @@ export function block_html(b: HighlightedBlock): string {
 	return `${b.before}${pre}${b.after}`;
 }
 
+// @why a scrollable <pre> needs a tab stop to scroll by keyboard, and Svelte warns on one (test: test/markdown.test.ts › a code block keeps its tab stop and the page compiles with no warning about it)
+export const TAB_STOP_OK = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
+
+const PRE_G = /<pre[\s>]/g;
+
+export function svelte_blocks(h: HighlightConfig): HighlightConfig {
+	return {
+		...h,
+		block(code, lang, meta, ctx) {
+			const b = h.block(code, lang, meta, ctx);
+			if (b === null) return null;
+			if (b.attributes !== null) return { ...b, before: `${b.before}${TAB_STOP_OK}` };
+			return { ...b, body: b.body.replace(PRE_G, (pre) => `${TAB_STOP_OK}${pre}`) };
+		}
+	};
+}
+
 function wrap(b: HighlightedBlock, wrapper: string | false): HighlightedBlock {
 	if (!wrapper) return b;
 	return { ...b, before: `<div class="${wrapper}">${b.before}`, after: `${b.after}</div>` };
