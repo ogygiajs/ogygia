@@ -1,12 +1,12 @@
 // vite/graph-compiled.ts: a module whose source is the whole bundle's answer (the server's feature
 // word) loads only once the bundler has compiled every other module of it (#2165).
-import { afterAll, expect, test } from 'vitest';
+import { afterAll, expect, test, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { rolldown, type Plugin } from 'rolldown';
 import { dedent } from '@ogygia/core/contract';
-import { graph_compiled } from '../src/vite/graph-compiled.ts';
+import { graph_compiled, type CompiledGraph } from '../src/vite/graph-compiled.ts';
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-graph-compiled-')));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -129,6 +129,10 @@ interface Held {
 	after?: number;
 	quiet?: number;
 	main_parsed?: () => void;
+	/** the waiting plugin's own resolveId, which its `this.resolve` skips */
+	resolve_self?: (source: string) => ResolveIdResult;
+	/** another plugin's transform of each module */
+	transform?: (ctx: { load(o: { id: string }): Promise<unknown> }, id: string) => Promise<void>;
 }
 type ResolveIdResult =
 	| string
@@ -150,9 +154,17 @@ async function held_build(o: Held): Promise<string> {
 				resolveId: (source, importer) => o.resolveId?.(source, importer) ?? null
 			},
 			{
+				name: 'loader',
+				async transform(_code, id) {
+					await o.transform?.(this, id);
+					return null;
+				}
+			},
+			{
 				name: 'held',
 				resolveId(source) {
-					return source === 'virtual:word' ? '\0virtual:word' : null;
+					if (source === 'virtual:word') return '\0virtual:word';
+					return o.resolve_self?.(source) ?? null;
 				},
 				async load(id) {
 					if (id !== '\0virtual:word') return null;
@@ -239,4 +251,102 @@ test('a waiting module settles when an importer fails in moduleParsed, so the bu
 		}
 	});
 	await expect(build).rejects.toThrow('main.js failed in moduleParsed');
+}, 20_000);
+
+/** The lines `run` warns with, the console kept quiet. */
+async function warned(run: () => Promise<unknown>): Promise<string[]> {
+	const spy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		await run();
+		return spy.mock.calls.map((call) => String(call[0]));
+	} finally {
+		spy.mockRestore();
+	}
+}
+
+test('a waiting module that gives up on a module the bundler never begins says so with a code that names it', async () => {
+	const lines = await warned(() =>
+		held_build({
+			files: {
+				'main.js': dedent`
+					import { a } from './a.js';
+					console.log(a);
+				`,
+				'a.js': 'export const a = 1;'
+			},
+			quiet: 300,
+			main_parsed: () => {
+				throw new Error('main.js failed in moduleParsed');
+			}
+		}).catch(() => {})
+	);
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
+		expect.stringContaining('a.js')
+	]);
+}, 20_000);
+
+test('a waiting module that another plugin loads from its own transform ends the build with a coded warning that names the module, instead of waiting forever (#2366)', async () => {
+	let code = '';
+	const lines = await warned(async () => {
+		code = await held_build({
+			files: {
+				'main.js': dedent`
+					import { a } from './a.js';
+					console.log(a);
+				`,
+				'a.js': 'export const a = 1;'
+			},
+			quiet: 300,
+			transform: async (ctx, id) => {
+				if (id.endsWith('a.js')) await ctx.load({ id: '\0virtual:word' });
+			}
+		});
+	});
+	expect(code).toContain('const word = 1');
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
+		expect.stringContaining('a.js')
+	]);
+}, 20_000);
+
+test('a waiting module whose own plugin marks an import external, which its resolve skips, ends the build with a coded warning instead of waiting forever', async () => {
+	let code = '';
+	const lines = await warned(async () => {
+		code = await held_build({
+			files: ext_main,
+			quiet: 300,
+			after: 300,
+			resolve_self: (source) =>
+				source === 'ext-thing' ? { id: 'ext-thing', external: true } : null
+		});
+	});
+	expect(code).toContain('from "ext-thing"');
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
+		expect.stringContaining('ext-thing')
+	]);
+}, 20_000);
+
+test('a module the wait gave up on is walked once the bundler begins it, not left out for good', async () => {
+	type Info = NonNullable<ReturnType<CompiledGraph['getModuleInfo']>>;
+	const infos = new Map<string, Info>([
+		['main', { code: 'main', importedIds: ['a'], dynamicallyImportedIds: [] }]
+	]);
+	const loaded: string[] = [];
+	const graph: CompiledGraph = {
+		getModuleIds: () => [...infos.keys()],
+		getModuleInfo: (id) => infos.get(id) ?? null,
+		resolve: async () => null,
+		load: async ({ id }) => {
+			loaded.push(id);
+			infos.set(id, { code: id, importedIds: [], dynamicallyImportedIds: [] });
+		}
+	};
+	const spy = vi.spyOn(console, 'warn').mockImplementation(() => {
+		infos.set('a', { code: null, importedIds: [], dynamicallyImportedIds: [] });
+	});
+	try {
+		await graph_compiled(graph, () => false, 100);
+	} finally {
+		spy.mockRestore();
+	}
+	expect(loaded).toEqual(['a']);
 }, 20_000);
