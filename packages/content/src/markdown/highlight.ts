@@ -11,7 +11,7 @@ import {
 } from './fence-cache.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
-import { take_marks } from './markers.ts';
+import { take_marks, type Marked } from './markers.ts';
 import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
 
 const LEADING_LF = /^\n/;
@@ -269,22 +269,64 @@ function untitled(raw: string): string {
 		.join(' ');
 }
 
-function one_variant(inner: HighlightConfig, fence: Fence, ctx: Context): HighlightedBlock | null {
+const UNMARKED_PARTS: ReadonlySet<string> = new Set(['twoslash', 'eval', ':no-line-numbers']);
+const TITLE_PART_RE = /^(?:\[|title=|caption=|src=)/;
+
+function meta_markers(cfg: ResolvedHighlight, meta: string): string[] {
+	const read = fence_meta(`x ${meta}`);
+	const props = new Set(read.props.map(([k]) => k));
+	const found = read.parts.filter(
+		(p) =>
+			!UNMARKED_PARTS.has(p) && !TITLE_PART_RE.test(p) && !props.has(p.split('=')[0]!)
+	);
+	if (cfg.highlight.line_numbers && !read.parts.includes(':no-line-numbers'))
+		found.push('line numbers');
+	return found;
+}
+
+function block_of(
+	inner: HighlightConfig,
+	marked: Marked,
+	lang: string,
+	meta: string,
+	ctx: Context
+): HighlightedBlock | null {
+	pending = marked.overlays;
+	try {
+		return inner.block(marked.source, lang, meta, ctx);
+	} finally {
+		pending = null;
+	}
+}
+
+function one_variant(
+	inner: HighlightConfig,
+	cfg: ResolvedHighlight,
+	fence: Fence,
+	ctx: Context
+): HighlightedBlock | null {
 	const marked = take_marks({
 		...fence,
 		source: fence.source.replace(LEADING_LF, '').replace(TRAILING_LF, '')
 	});
-	pending = marked.overlays;
-	try {
-		return inner.block(
-			marked.source,
-			fence.lang,
-			typeof fence.meta.file === 'string' ? untitled(fence.raw_meta) : fence.raw_meta,
-			ctx
-		);
-	} finally {
-		pending = null;
+	const meta = typeof fence.meta.file === 'string' ? untitled(fence.raw_meta) : fence.raw_meta;
+	const parts = fence_meta(`x ${meta}`).parts;
+	if (!cfg.highlight.twoslash || !parts.includes('twoslash'))
+		return block_of(inner, marked, fence.lang, meta, ctx);
+	const plain_meta = parts.filter((p) => p !== 'twoslash').join(' ');
+	const markers = meta_markers(cfg, meta);
+	if (marked.overlays.length) markers.push('+++ / --- marks');
+	let plain: HighlightedBlock | null = null;
+	if (!markers.length && cfg.highlight.annotations !== false && marked.source.includes('[!')) {
+		plain = block_of(inner, marked, fence.lang, plain_meta, ctx);
+		if (plain !== null && plain.code !== marked.source) markers.push('[!…] annotations');
 	}
+	if (!markers.length) return block_of(inner, marked, fence.lang, meta, ctx);
+	ctx.warn(
+		'twoslash_markers',
+		`a twoslash ${fence.lang} fence cannot show ${markers.join(', ')}, so it renders without twoslash`
+	);
+	return plain ?? block_of(inner, marked, fence.lang, plain_meta, ctx);
 }
 
 function render_fence(
@@ -301,7 +343,7 @@ function render_fence(
 	const file = typeof fence.meta.file === 'string' ? fence.meta.file : null;
 	const claimed = pipe.variants.length ? run_variants(pipe.variants, fence) : null;
 	if (!claimed || claimed.variants.length < 2) {
-		const b = one_variant(inner, fence, ctx);
+		const b = one_variant(inner, cfg, fence, ctx);
 		if (b === null || b.attributes === null) return b === null ? null : wrap(b, cfg.wrapperClass);
 		const own = escape_braces(
 			`${String(attr('data-lang', lang || null))}${String(attr('id', id))}${String(attr('data-file', file))}`
@@ -311,7 +353,7 @@ function render_fence(
 	const pref = claimed.by.pref;
 	const panels = claimed.variants
 		.map((v) => {
-			const b = one_variant(inner, v.fence, ctx);
+			const b = one_variant(inner, cfg, v.fence, ctx);
 			const body =
 				b === null
 					? html`<pre><code>${v.fence.source}</code></pre>`
