@@ -28,7 +28,7 @@ import {
 	type TokenizeResult
 } from '@twinkleplop/core';
 import { parse_meta } from '@twinkleplop/markdown-core';
-import { cache, flights, STALE, type Flights } from '@ogygia/machine';
+import { cache, flights, STALE } from '@ogygia/machine';
 import { attr } from '@ogygia/core/plugin/utils';
 import { render_fence, default_pipeline, type CodePipeline } from './code-render.ts';
 import { fence_key, fence_cache_get, fence_cache_set } from './fence-cache.ts';
@@ -131,11 +131,11 @@ function aliases_for(loaded: ReadonlyMap<string, unknown>): Array<[string, strin
 	return [...ALIASES].filter(([, lang]) => loaded.has(lang));
 }
 
-const highlighters: Flights<
-	HighlighterAsk,
-	Highlighter,
-	Pick<HighlighterAsk, 'key'>
-> = flights.keyed<HighlighterAsk>()({
+type HighlighterStarts = {
+	readonly get: (ask: HighlighterAsk) => Promise<Highlighter | typeof STALE>;
+};
+
+const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
 	name: 'code highlighter',
 	key: ['key'],
 	ignore: { cfg: 'every config with one key has the same languages' },
@@ -183,12 +183,12 @@ export function highlight_key(cfg: ResolvedHighlight): string {
 	return `twinkleplop|${cfg.langs.join(',')}`;
 }
 
-async function get_highlighter(cfg: ResolvedHighlight) {
+async function get_highlighter(cfg: ResolvedHighlight): Promise<Highlighter> {
 	const key = highlight_key(cfg);
 	const have = kept.get(key);
 	if (have !== undefined) return have;
 	const h = await highlighters.get({ key, cfg });
-	if (h === STALE) return h;
+	if (h === STALE) return get_highlighter(cfg);
 	if (kept.peek(key) === undefined) kept.set(key, h);
 	return h;
 }
@@ -304,9 +304,7 @@ async function highlight_fence(
 	if (!cfg) {
 		throw new OgygiaError('content_highlight_unconfigured');
 	}
-	const highlighter = await get_highlighter(cfg);
-	if (highlighter === STALE) return highlight_fence(code, lang, cfg, raw_meta, fence_meta);
-	return render_block(highlighter, code, lang, raw_meta, fence_meta);
+	return render_block(await get_highlighter(cfg), code, lang, raw_meta, fence_meta);
 }
 
 /** Pull the `ogygia-code-id=<id>` token that `remarkCodeIds` stashed on the fence meta. Returns the

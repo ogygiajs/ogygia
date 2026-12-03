@@ -669,18 +669,6 @@
 			"reason": "dev only: the property read on a query remote's event, one Reflect.get; proven in packages/content/test/reader-context.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/shiki.ts > normalize_shiki > named",
-			"reason": "names an unnamed theme object for Shiki: a spread of a theme object, constant work; proven in packages/content/test/shiki-highlighters.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > render_code_region > replace:1~370216",
-			"reason": "the replacement for the multi-variant id attribute: one concatenation, constant work; proven in packages/content/test/fence-escaping.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > render_code_region > replace:1~ca1204",
-			"reason": "the replacement for the pre's attributes: one concatenation, constant work; proven in packages/content/test/fence-escaping.test.ts"
-		},
-		{
 			"id": "packages/devtools/src/devtools/page.ts > asked",
 			"reason": "reads a flights' kept answer or starts its ask (a flights, not cloneable), constant work; proven in packages/devtools/test/devtools-page-asks.test.ts"
 		},
@@ -1703,14 +1691,6 @@
 		{
 			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > trustedFlights:0 > run",
 			"reason": "starts mdsvex (a dynamic import, then its instance) once and keeps it; mdsvex reaches @ogygia/core's built compiler, which a bench run does not load (see packages/content/bench/markdown.bench.ts); its failed start and retry are proven in packages/content/test/markdown-start.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > trustedFlights:0~5ff701 > run",
-			"reason": "starts the Shiki highlighter (a dynamic import, grammars and Shiki's WASM engine) once per set of themes and languages and keeps it: module IO a measuring window refuses; its failed start and retry are proven in packages/content/test/markdown-start.test.ts, its reuse in packages/content/test/shiki-highlighters.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > trustedFlights:0~5ff701 > run > then:0~a452b6",
-			"reason": "hands the loaded Shiki module to createHighlighter: Shiki's WASM engine, which a measuring window refuses; proven in packages/content/test/markdown-start.test.ts"
 		},
 		{
 			"id": "packages/core/src/plugin/css.ts > trustedFlights:0~1bae6c > run",
@@ -3015,10 +2995,6 @@
 		{
 			"id": "packages/flags/src/index.ts > set_prime",
 			"reason": "writes the request's prime state onto a Request (not cloneable), constant work; proven in packages/flags/test/prime-twice.test.ts"
-		},
-		{
-			"id": "packages/content/src/markdown/shiki.ts > trustedCache:0~7f893a > onEvict",
-			"reason": "disposes one highlighter past the cap (a Shiki object, never ran in tests: the cap is never reached), constant work of its own"
 		},
 		{
 			"id": "packages/devtools/src/profiler/embedded-maps.ts > embedded_source > map:0~31820d",

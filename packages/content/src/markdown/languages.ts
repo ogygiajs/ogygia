@@ -11,40 +11,37 @@ export type LanguageModule = {
 	) => (input: string, render?: RenderOptions) => string;
 };
 
-const LOADERS: ReadonlyMap<string, () => Promise<LanguageModule>> = new Map<
-	string,
-	() => Promise<LanguageModule>
->([
-	['bash', () => import('@twinkleplop/bash')],
-	['c', () => import('@twinkleplop/c')],
-	['cpp', () => import('@twinkleplop/cpp')],
-	['css', () => import('@twinkleplop/css')],
-	['diff', () => import('@twinkleplop/diff')],
-	['dockerfile', () => import('@twinkleplop/dockerfile')],
-	['dotenv', () => import('@twinkleplop/dotenv')],
-	['go', () => import('@twinkleplop/go')],
-	['graphql', () => import('@twinkleplop/graphql')],
-	['html', () => import('@twinkleplop/html')],
-	['http', () => import('@twinkleplop/http')],
-	['ini', () => import('@twinkleplop/ini')],
-	['javascript', () => import('@twinkleplop/javascript')],
-	['json', () => import('@twinkleplop/json')],
-	['jsonc', () => import('@twinkleplop/jsonc')],
-	['markdown', () => import('@twinkleplop/markdown')],
-	['powershell', () => import('@twinkleplop/powershell')],
-	['python', () => import('@twinkleplop/python')],
-	['rust', () => import('@twinkleplop/rust')],
-	['shellsession', () => import('@twinkleplop/shellsession')],
-	['sql', () => import('@twinkleplop/sql')],
-	['svelte', () => import('@twinkleplop/svelte')],
-	['toml', () => import('@twinkleplop/toml')],
-	['tsx', () => import('@twinkleplop/tsx')],
-	['typescript', () => import('@twinkleplop/typescript')],
-	['yaml', () => import('@twinkleplop/yaml')]
+const NAMES: ReadonlySet<string> = new Set([
+	'bash',
+	'c',
+	'cpp',
+	'css',
+	'diff',
+	'dockerfile',
+	'dotenv',
+	'go',
+	'graphql',
+	'html',
+	'http',
+	'ini',
+	'javascript',
+	'json',
+	'jsonc',
+	'markdown',
+	'powershell',
+	'python',
+	'rust',
+	'shellsession',
+	'sql',
+	'svelte',
+	'toml',
+	'tsx',
+	'typescript',
+	'yaml'
 ]);
 
 /** Every language the highlighter has, by its own name. */
-export const LANGUAGES: readonly string[] = [...LOADERS.keys()];
+export const LANGUAGES: readonly string[] = [...NAMES];
 
 /** The other names a fence may give a language: each maps to one of {@link LANGUAGES}. */
 export const ALIASES: ReadonlyMap<string, string> = new Map([
@@ -76,11 +73,12 @@ export const ALIASES: ReadonlyMap<string, string> = new Map([
 /** The language a fence name means: its own name, an alias's language, or `undefined` (plain). */
 export function canonical_language(name: string): string | undefined {
 	const lower = name.toLowerCase();
-	if (LOADERS.has(lower)) return lower;
+	if (NAMES.has(lower)) return lower;
 	return ALIASES.get(lower);
 }
 
 /** Load one language package (`undefined` for a name the highlighter does not have). */
 export function load_language(name: string): Promise<LanguageModule> | undefined {
-	return LOADERS.get(name)?.();
+	if (!NAMES.has(name)) return undefined;
+	return import(/* @vite-ignore */ `@twinkleplop/${name}`) as Promise<LanguageModule>;
 }

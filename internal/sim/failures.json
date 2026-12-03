@@ -254,6 +254,30 @@
 	],
 	"covered": [
 		{
+			"site": "packages/content/src/markdown/languages.ts > load_language > import:0",
+			"reason": "a language package that fails to load fails that start, and the next highlight starts the highlighter again rather than keep the failure",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "the first start fails: the next highlight starts it again"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > refuse_removed_options > throw:0",
+			"reason": "an option only the old highlighter took fails the build with content_highlight_option_removed, naming the option, rather than being ignored",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "an option only Shiki took fails the build, naming it, never silently ignored"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > meta_render > fail > throw:0",
+			"reason": "a fence meta the highlighter cannot read fails the build with content_code_meta_invalid, naming the fence, rather than highlighting the wrong lines",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "a line highlight past the end of the fence fails the build, naming the fence"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > highlight_fence > throw:0",
+			"reason": "a highlight before markdown is set up fails with content_highlight_unconfigured, naming the config that sets it up",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "a highlight before markdown is set up fails, naming the config that sets it up"
+		},
+		{
 			"site": "packages/rewrite/src/hold.ts > lost > result:0",
 			"reason": "a render that drops a held element's mark fails that element with rewrite_held_lost, so the held element is never lost from the page",
 			"test": "packages/rewrite/test/hold.test.ts",
@@ -6460,6 +6484,12 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/content/src/markdown/highlight.ts > get_highlighter > stale:0",
+			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. The highlighters' flights has no world, and its type, HighlighterStarts, is a get by ask alone: no drop, no dispose, no fresh, no signal compiles. So no highlighter's start is ever STALE.",
+			"by": "packages/content/src/markdown/highlight.ts",
+			"name": "HighlighterStarts"
+		},
+		{
 			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
 			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
 			"by": "packages/content/test/search-sections.test.ts",
@@ -6696,10 +6726,6 @@
 		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:1",
 		"packages/content/src/markdown/index.ts > register_island_scanner > scan > walk > catch:0",
 		"packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > stale:0",
-		"packages/content/src/markdown/shiki.ts > run > import:0",
-		"packages/content/src/markdown/shiki.ts > get_highlighter > stale:0",
-		"packages/content/src/markdown/shiki.ts > highlight > throw:0",
-		"packages/content/src/markdown/shiki.ts > highlight > stale:0",
 		"packages/content/src/server.ts > withRemotes > list > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:1",

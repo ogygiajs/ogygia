@@ -286,9 +286,9 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/messages.ts` | `BUILD_ERRORS` | `{@html}` | 1 |
 | `packages/compiler/src/ownership-stamps.ts` | `(module)` | `{@html}` | 1 |
 | `packages/compiler/src/region/marked-imports.ts` | `misuse_of` | `{@html}` | 1 |
+| `packages/content/src/markdown/highlight.ts` | `escape_svelte` | `{@html}` | 1 |
 | `packages/content/src/markdown/region-emit.ts` | `FENCE_EMBED_RE` | `{@html}` | 1 |
 | `packages/content/src/markdown/region-emit.ts` | `try_region_emit` | `{@html}` | 1 |
-| `packages/content/src/markdown/shiki.ts` | `escape_svelte` | `{@html}` | 1 |
 | `packages/content/src/site/components/BlogShell.svelte` | `(module)` | `{@html}` | 1 |
 | `packages/content/src/site/components/CodeChrome.svelte` | `set_icon` | `innerHTML =` | 1 |
 | `packages/content/src/site/components/DocsShell.svelte` | `(module)` | `{@html}` | 1 |
