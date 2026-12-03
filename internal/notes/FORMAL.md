@@ -117,7 +117,10 @@ Next ==
 and an entry in the model's `bugs`: its name, the one property it must break, and what the code
 would get wrong, in plain words. `pnpm formal` runs the design once with no bug (everything must
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
-checked: the checker must find that property broken. A bug it does not catch fails the run.
+checked: the checker must find that property broken. A bug it does not catch fails the run. A
+design asks `Bug("name")` only by a bug's name, never reads `Bugs`, and plants nothing in `Init`,
+so each planted run starts where the design's own run does; and a run with no bug that finds no
+state fails, since it checks nothing. Each is refused by name.
 
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never

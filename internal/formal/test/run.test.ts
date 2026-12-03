@@ -158,20 +158,14 @@ describe('pnpm formal', () => {
 		]);
 	});
 
-	it('fails a design that asks Bug of a name that is not one of its planted bugs, and says so', () => {
-		for (const [asked, said] of [
-			['Bug("lifoo")', '"lifoo"'],
-			['Bug(o)', 'o']
-		])
-			assert.deepEqual(
-				check_models(
-					[model('Lock')],
-					edited('Lock', (text) => text.replace('Bug("lifo")', asked))
-				).failures,
-				[
-					`Lock: Lock.tla asks Bug(${said}), which is not one of its planted bugs: a design asks Bug("name") of one of its planted bugs`
-				]
-			);
+	it('fails a design that asks Bug of anything but a bug by name, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) => text.replace('Bug("lifo")', 'Bug(o)'))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla asks Bug(o): a design asks Bug("name") of one of its planted bugs, by name'
+		]);
 	});
 
 	it('fails a design whose run with no bug planted finds no state, and says so', () => {
