@@ -517,7 +517,7 @@ describe('the highlighter on hostile shapes', () => {
 	}, 300_000);
 
 	for (const known of QUADRATIC) {
-		it.fails(`twinkleplop (https://github.com/pngwn/twinkleplop/issues/QUADRATIC): ${known} take time that grows with the code (it grows with its square)`, async () => {
+		it.fails(`twinkleplop (https://github.com/pngwn/twinkleplop/issues/191): ${known} take time that grows with the code (it grows with its square)`, async () => {
 			const [l, ...rest] = known.split(' ');
 			const make = SHAPES.find(([name]) => name === rest.join(' '))![1];
 			expect(await growth(l!, make)).toBeLessThan(LINEAR_BOUND);
@@ -588,7 +588,7 @@ describe('a string left open ends at its line', () => {
 	];
 
 	for (const [l, open_line, closed_line, tails] of OPEN_STRINGS) {
-		it.fails(`twinkleplop (https://github.com/pngwn/twinkleplop/issues/UNCLOSED): in ${l}, ${open_line} colors only its own line`, async () => {
+		it.fails(`twinkleplop (https://github.com/pngwn/twinkleplop/issues/190): in ${l}, ${open_line} colors only its own line`, async () => {
 			await fc.assert(
 				fc.asyncProperty(
 					fc.array(fc.constantFrom(...tails), { minLength: 1, maxLength: 4 }),
@@ -604,7 +604,7 @@ describe('a string left open ends at its line', () => {
 		});
 	}
 
-	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/UNCLOSED): in a Svelte script, an unclosed string colors only its own line', async () => {
+	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/190): in a Svelte script, an unclosed string colors only its own line', async () => {
 		const open = dedent`
 				<script>
 				const a = "x
@@ -626,7 +626,7 @@ describe('a string left open ends at its line', () => {
 });
 
 describe('the shiki notation, when an app adds it', () => {
-	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/NOTATION): a [!code ++] inside a comment leaves no run of spaces in it', async () => {
+	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/192): a [!code ++] inside a comment leaves no run of spaces in it', async () => {
 		const { default_annotations, shiki_notation } = await import('mdsvex/highlight');
 		const html = await highlight('const a = 1; // keep [!code ++] this', 'typescript', {
 			wrapperClass: false,
