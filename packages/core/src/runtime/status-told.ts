@@ -8,7 +8,6 @@
 import type { Life, net as Net } from '@ogygia/machine';
 
 const STATUS_WAIT_MS = 5000;
-/** The answers of a server that does not take `HEAD`: they say nothing of the file. */
 const NO_HEAD: ReadonlySet<number> = new Set([405, 501]);
 
 // @why WebKit's resource timing has no responseStatus, and a 404 has a response start, so the timing alone cannot tell a 404 from a file that came (test: test/import-again.test.ts › a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325))

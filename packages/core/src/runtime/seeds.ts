@@ -160,7 +160,6 @@ function absorb_page_facts(): void {
 	);
 }
 
-/** A failed value (its class did not load), written as the error it throws, never read. */
 const failed_as_written = (_key: string, value: unknown): unknown => {
 	const error = failed_value_error(value);
 	return error === undefined

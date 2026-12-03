@@ -86,8 +86,6 @@ const fail_read = (error: unknown) => (): never => {
 	throw error;
 };
 
-/** What a failed value answers with the error it throws (a `Symbol.for` key: the codec that made it
- *  can be another bundle's copy of this module). */
 const FAILED = Symbol.for('ogygia.failed-value');
 
 /** The error the failed value `value` throws where it is read, or `undefined` for any other value:

@@ -35,6 +35,18 @@ wire_loaders['test/streamed-late'] = [
 	import.meta.url
 ];
 
+const SLOW = 'test/streamed-slow#Stamp';
+let let_slow_load: () => void = () => {};
+const slow_load = new Promise<void>((resolve) => (let_slow_load = resolve));
+wire_loaders['test/streamed-slow'] = [
+	async () => {
+		loaded.push('test/streamed-slow');
+		await slow_load;
+	},
+	null,
+	import.meta.url
+];
+
 const { link_boot } = await import('../../src/runtime/boot-link.ts');
 const { init } = await import('../../src/runtime/lazy-link.ts');
 const { load_devalue } = await import('../../src/runtime/devalue-lane.ts');
@@ -129,6 +141,42 @@ test('a streamed page value holding a class that was given up resolves with the 
 	}
 	expect(thrown?.code, 'it fails when read').toBe('transportable_class_missing');
 	expect(thrown?.cause).toBe(DROPPED);
+});
+
+test('a streamed value whose page a navigation swaps out while its class loads is never decoded and says nothing: it settles unresolved once the load ends (#2326)', async () => {
+	const said: unknown[] = [];
+	const error = console.error;
+	const warn = console.warn;
+	console.error = (...args: unknown[]) => void said.push(...args);
+	console.warn = (...args: unknown[]) => void said.push(...args);
+	try {
+		(globalThis as unknown as Record<string, (i: number, o: boolean, e: string) => void>)[
+			PAGE_DEFER_GLOBAL
+		](
+			9,
+			true,
+			stringify({ stamp: new Sent('slow') }, { [REF_WIRE_KEY]: ref_reducer() }).replaceAll(
+				SENT,
+				SLOW
+			)
+		);
+		const value = create_deferred(9).then(
+			(v) => ({ decoded: v }),
+			(e: unknown) => ({ unresolved: (e as { code?: string }).code })
+		);
+		await expect.poll(() => loaded).toContain('test/streamed-slow');
+		const { runtime_session } = await import('../../src/runtime/session.ts');
+		prepare_spa_document(runtime_session.next_visit());
+		let_slow_load();
+		expect(await value, 'never decoded: its page ended while its class loaded').toEqual({
+			unresolved: 'page_promise_unresolved'
+		});
+		await new Promise((r) => setTimeout(r, 50));
+		expect(said.map(String), 'nothing said, not even a dev warning').toEqual([]);
+	} finally {
+		console.error = error;
+		console.warn = warn;
+	}
 });
 
 test('a streamed value of the page a navigation swapped out loads nothing for the page on screen, is never decoded and says nothing, not even a dev warning: the stream is its own document’s page’s (#2326)', async () => {

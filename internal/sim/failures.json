@@ -254,6 +254,24 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > wake_island > throw:0",
+			"reason": "an effect or onMount that throws on the wake's first update fails the wake: the region is taken down and the throw goes down the hydrate-failure path, said once and coded, while the region beside it wakes",
+			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
+			"name": "an island that reads the class only as it mounts, dropped every time: its wake fails and says so once, and the island beside it wakes and updates (#2296)"
+		},
+		{
+			"site": "packages/core/src/runtime/page-defer.ts > install_page_defer > live > stale:0",
+			"reason": "a streamed value that arrives after its page was swapped out settles unresolved without being decoded, so it loads and says nothing for the page on screen",
+			"test": "packages/core/test/browser/class-download-streamed.test.ts",
+			"name": "a streamed value of the page a navigation swapped out loads nothing for the page on screen, is never decoded and says nothing, not even a dev warning: the stream is its own document’s page’s (#2326)"
+		},
+		{
+			"site": "packages/core/src/runtime/page-defer.ts > install_page_defer > live > stale:1",
+			"reason": "a streamed value whose page ends while its class loads settles unresolved once the load ends, never decoded",
+			"test": "packages/core/test/browser/class-download-streamed.test.ts",
+			"name": "a streamed value whose page a navigation swaps out while its class loads is never decoded and says nothing: it settles unresolved once the load ends (#2326)"
+		},
+		{
 			"site": "packages/rewrite/src/hold.ts > lost > result:0",
 			"reason": "a render that drops a held element's mark fails that element with rewrite_held_lost, so the held element is never lost from the page",
 			"test": "packages/rewrite/test/hold.test.ts",

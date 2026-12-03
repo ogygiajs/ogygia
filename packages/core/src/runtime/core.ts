@@ -1365,8 +1365,6 @@ class OgygiaRegion extends HTMLElement {
 		}
 	}
 
-	/** Tells the `regionFailed` hook and devtools that this region failed (a wake, or a render after
-	 *  it woke), `since` when that began, `turn` when its wake's turn came. */
 	#tell_failed(err: unknown, since: number, turn: number | undefined): void {
 		const message = (err as { message?: string })?.message ?? String(err);
 		if (regionFailed) regionFailed({ el: this, message, since, turn });
