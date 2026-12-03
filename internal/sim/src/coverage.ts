@@ -152,21 +152,49 @@ interface Definers {
 	readonly reads_definer: (id: Node) => boolean;
 }
 
+/** Node types periscopic opens no scope for, though each is one, read as the block each is. */
+const BLOCKS: ReadonlySet<string> = new Set(['TSModuleBlock', 'StaticBlock']);
+
+/**
+ * `n`, with a `namespace` body and a class's `static {}` read as blocks, and a constructor's
+ * parameter property as its parameter, so periscopic scopes and binds them; `n` itself where none
+ * is below it. Identifiers are never copied.
+ */
+function scoped(n: unknown): unknown {
+	if (Array.isArray(n)) {
+		const out = n.map(scoped);
+		return out.some((c, i) => c !== n[i]) ? out : n;
+	}
+	if (typeof n !== 'object' || n === null) return n;
+	if (is(n, 'TSParameterProperty')) return scoped(n.parameter);
+	const node = n as Node;
+	let out = node;
+	for (const [k, v] of Object.entries(node)) {
+		if (typeof v !== 'object' || v === null) continue;
+		const c = scoped(v);
+		if (c === v) continue;
+		if (out === node) out = { ...node };
+		out[k] = c;
+	}
+	return BLOCKS.has(node.type) ? { ...out, type: 'BlockStatement' } : out;
+}
+
 /**
  * Whether each identifier of a module reads a binding of the module, or of a const that keeps a
- * definer (one of `kept`'s declarators), and not a parameter or other local of the same name: a
- * name bound in a function or a block, by anything but a const the reader follows, is the app's
- * own, whatever its name.
+ * definer (one whose declarator's name is in `kept`), and not a parameter or other local of the
+ * same name: a name bound in a function or a block, by anything but a const the reader follows, is
+ * the app's own, whatever its name.
  */
 function binding_reader(ast: unknown, kept: ReadonlySet<Node>): (id: Node) => boolean {
 	const program = ast as Node;
 	// @why periscopic opens a scope for `export { x } from '…'` and never leaves it, so every later declaration lands in it (test: test/coverage.test.ts › reads a parameter or local named like a definer, after a re-export, as the app's own, and still says the definer itself)
-	const { map, scope: root } = analyze({
+	const scoped_program = scoped({
 		...program,
 		body: (program.body as Node[]).filter(
 			(n) => !is(n, 'ExportNamedDeclaration') || n.source == null
 		)
-	} as never);
+	}) as Node;
+	const { map, scope: root } = analyze(scoped_program as never);
 	const scope_of = new Map<Node, Scope>();
 	const visit = (n: unknown, s: Scope): void => {
 		if (Array.isArray(n)) {
@@ -178,15 +206,17 @@ function binding_reader(ast: unknown, kept: ReadonlySet<Node>): (id: Node) => bo
 		if (is(n, 'Identifier')) scope_of.set(n as Node, here);
 		for (const v of Object.values(n)) if (typeof v === 'object') visit(v, here);
 	};
-	visit(program.body, root);
+	visit(scoped_program.body, root);
 	return (id) => {
 		const name = id.name as string;
 		const owner = scope_of.get(id)?.find_owner(name) ?? null;
 		if (owner === null || owner === root) return true;
 		const decl = owner.declarations.get(name) as Node | undefined;
-		return (
-			is(decl, 'VariableDeclaration') && (decl.declarations as Node[]).some((d) => kept.has(d))
+		if (!is(decl, 'VariableDeclaration')) return false;
+		const binds = (decl.declarations as Node[]).find(
+			(d) => is(d.id, 'Identifier') && d.id.name === name
 		);
+		return binds !== undefined && kept.has(binds.id as Node);
 	};
 }
 
@@ -248,7 +278,7 @@ function definers_of(ast: unknown): Definers {
 	const declared: Array<{ node: Node; id: string; init: unknown }> = [];
 	walk(ast, (n) => {
 		if (is(n, 'VariableDeclarator') && is(n.id, 'Identifier'))
-			declared.push({ node: n, id: n.id.name as string, init: n.init });
+			declared.push({ node: n.id, id: n.id.name as string, init: n.init });
 	});
 	const kept = new Set<Node>();
 	const reads_definer = binding_reader(ast, kept);
