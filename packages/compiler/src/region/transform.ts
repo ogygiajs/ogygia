@@ -736,7 +736,7 @@ class FileCompilation {
 	#export_names!: Map<string, string>;
 	#has_island_children!: boolean;
 	#static_placed!: Set<string>;
-	#function_props_in_snippets: Array<{ root: SvelteNode; refusal: OgygiaError }> = [];
+	#function_props_in_snippets: Array<{ root: SvelteNode; refusal: Error }> = [];
 	#has_island_hint!: boolean;
 	#to_kit: Array<{ start: number; end: number; text: string }> = [];
 
