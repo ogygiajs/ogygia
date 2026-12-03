@@ -51,7 +51,7 @@ function hole_request(fetch: RequestEvent['fetch'], page = 'https://a.test/landi
 const kit_fetch = (respond: () => Promise<Response>) =>
 	((_: string, init?: RequestInit) => {
 		const answering = page_facts.answering_lookup(
-			new Headers(init?.headers).get(page_facts.PAGE_FACTS_HEADER),
+			new Headers(init?.headers).get(page_facts.PAGE_LOOKUP_ID_HEADER),
 			respond()
 		);
 		return new Promise<Response>((resolve, reject) => {
@@ -107,6 +107,7 @@ describe('a page lookup', () => {
 		}) as RequestEvent['fetch']);
 		await prepare_render_page(event, undefined, true);
 		expect(asked?.get(page_facts.PAGE_FACTS_HEADER)).toBe('1');
+		expect(asked?.get(page_facts.PAGE_LOOKUP_ID_HEADER)).toMatch(/^[0-9a-f-]{36}$/);
 	});
 
 	it('whose request ends settles at once, without waiting for its page load, and aborts its data request', async () => {

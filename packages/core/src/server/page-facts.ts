@@ -17,8 +17,12 @@ import { random, slot, type Scope } from '@ogygia/machine';
 import { OgygiaError } from '../messages/core.ts';
 
 /** Marks ogygia's own lookup: the handle answers it without setting up a page render. Its value is
- *  the lookup's id (`lookup_opened`). */
+ *  always `1`. */
 export const PAGE_FACTS_HEADER = 'x-ogygia-page-facts';
+
+/** The lookup's id (`lookup_opened`), beside `PAGE_FACTS_HEADER`. Only ogygia's handle reads it,
+ *  and only on a page-facts data request; an id it did not open finds nothing. */
+export const PAGE_LOOKUP_ID_HEADER = 'x-ogygia-page-lookup';
 
 type OpenLookup = { hold: Scope; answering: boolean };
 
@@ -28,7 +32,7 @@ const open_lookups = slot({
 	make: () => new Map<string, OpenLookup>()
 });
 
-/** A new lookup's id, sent as its `PAGE_FACTS_HEADER`. `hold` holds its place: it is closed once
+/** A new lookup's id, sent as its `PAGE_LOOKUP_ID_HEADER`. `hold` holds its place: it is closed once
  *  the data request is over for both sides (`lookup_fetched`, `answering_lookup`). */
 export function lookup_opened(hold: Scope): string {
 	const id = random.uuid();
@@ -103,7 +107,9 @@ export async function look_up_page(
 	let res: Response;
 	try {
 		res = await kit_fetch(data_url_of(page), {
-			headers: { [PAGE_FACTS_HEADER]: lookup?.id ?? '1' },
+			headers: lookup
+				? { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: lookup.id }
+				: { [PAGE_FACTS_HEADER]: '1' },
 			signal: lookup?.signal
 		});
 	} catch (e) {

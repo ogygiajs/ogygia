@@ -20,8 +20,13 @@ vi.mock('ogygia:server/server-manifest', () => ({
 
 const { handle } = await import('../src/hooks.ts');
 const { request_scope } = await import('../src/plugin/request-scope.ts');
-const { PAGE_FACTS_HEADER, PAGE_FACTS_ROUTE_HEADER, lookup_fetched, lookup_opened } =
-	await import('../src/server/page-facts.ts');
+const {
+	PAGE_FACTS_HEADER,
+	PAGE_FACTS_ROUTE_HEADER,
+	PAGE_LOOKUP_ID_HEADER,
+	lookup_fetched,
+	lookup_opened
+} = await import('../src/server/page-facts.ts');
 const { scope } = await import('@ogygia/machine');
 
 function event(
@@ -131,7 +136,7 @@ describe('a page-facts data request', () => {
 		const res = await handle()({
 			event: event('/a/__data.json', {
 				data: true,
-				headers: { [PAGE_FACTS_HEADER]: lookup_opened(scope()) },
+				headers: { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: lookup_opened(scope()) },
 				signal: AbortSignal.abort()
 			}),
 			resolve
@@ -145,7 +150,10 @@ describe('a page-facts data request', () => {
 		const id = lookup_opened(hold);
 		let end: (() => void) | undefined;
 		const answering = handle()({
-			event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: id } }),
+			event: event('/a/__data.json', {
+				data: true,
+				headers: { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: id }
+			}),
 			resolve: () => new Promise<Response>((r) => (end = () => r(new Response('{}'))))
 		} as never);
 		await vi.waitFor(() => expect(end).toBeDefined());
@@ -156,12 +164,40 @@ describe('a page-facts data request', () => {
 		expect(hold.closed).toBe(true);
 	});
 
+	it('with a lookup id ogygia never opened answers as any page-facts request does', async () => {
+		const resolve = vi.fn(page);
+		const res = await handle()({
+			event: event('/a/__data.json', {
+				data: true,
+				headers: { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: 'forged' }
+			}),
+			resolve
+		} as never);
+		expect(resolve).toHaveBeenCalledTimes(1);
+		expect(res.headers.get(PAGE_FACTS_ROUTE_HEADER)).not.toBeNull();
+	});
+
+	it("that carries a lookup id but no page-facts header is the app's own data request and holds no place", async () => {
+		const hold = scope();
+		const id = lookup_opened(hold);
+		const res = await handle()({
+			event: event('/a/__data.json', { data: true, headers: { [PAGE_LOOKUP_ID_HEADER]: id } }),
+			resolve: page
+		} as never);
+		expect(res.headers.get(PAGE_FACTS_ROUTE_HEADER)).toBeNull();
+		lookup_fetched(id);
+		expect(hold.closed).toBe(true);
+	});
+
 	it("gives its lookup's place back when the page's answer fails", async () => {
 		const hold = scope();
 		const id = lookup_opened(hold);
 		await expect(
 			handle()({
-				event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: id } }),
+				event: event('/a/__data.json', {
+					data: true,
+					headers: { [PAGE_FACTS_HEADER]: '1', [PAGE_LOOKUP_ID_HEADER]: id }
+				}),
 				resolve: async () => {
 					throw new Error('the page threw');
 				}

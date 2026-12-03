@@ -51,7 +51,8 @@ import {
 import {
 	answering_lookup,
 	PAGE_FACTS_HEADER,
-	PAGE_FACTS_ROUTE_HEADER
+	PAGE_FACTS_ROUTE_HEADER,
+	PAGE_LOOKUP_ID_HEADER
 } from './server/page-facts.ts';
 import {
 	configure_render_page,
@@ -593,7 +594,7 @@ class OgygiaHandle {
 			if (HAS & F_FRAMES && event.isDataRequest && event.request.headers.has(PAGE_FACTS_HEADER)) {
 				if (event.request.signal.aborted) return new Response(null, { status: 204 });
 				const res = await answering_lookup(
-					event.request.headers.get(PAGE_FACTS_HEADER),
+					event.request.headers.get(PAGE_LOOKUP_ID_HEADER),
 					resolve(event)
 				);
 				try {

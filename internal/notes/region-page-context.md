@@ -63,8 +63,9 @@ that the page's data is older and the app should `invalidateAll()` before refres
   slot is never held during Kit's loads, and a cache hit never pays it), `kit_page_facts_tail()` after,
   `kit_page_version(id)` at a hole's mint.
 - **The lookup**, `server/page-facts.ts`: Kit's `__data.json` via `event.fetch`; the handle answers
-  ogygia's own lookup (`isDataRequest` + `x-ogygia-page-facts`) with no page-render setup and the
-  route/params in `x-ogygia-page-route`. First line only; streamed promises settle in the background.
+  ogygia's own lookup (`isDataRequest` + `x-ogygia-page-facts: 1`) with no page-render setup and the
+  route/params in `x-ogygia-page-route`. The lookup's id rides in `x-ogygia-page-lookup`, read only
+  by that handle to hold the lookup's place until it has answered. First line only; streamed promises settle in the background.
 - **The gate**: `island_reads_page_data` in the server manifest, patched in renderChunk
   (`patch_page_data_reads`, BFS over static + dynamic imports, proven-clean sets shared). Dev: `null`
   → every hole looks up. A cached hole's memo key carries the page when it reads `page.data`.
