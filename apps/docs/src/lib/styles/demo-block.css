@@ -22,56 +22,52 @@
 	color: var(--text-dim);
 }
 
-.js-toggle {
+/* the JS switch: three squared cells, `js │ on │ off`, the chosen one filled like the main button */
+.js-switch {
+	position: relative;
 	display: inline-flex;
-	align-items: center;
-	gap: 0.5rem;
-	cursor: pointer;
 	margin: 0;
-}
-
-.js-toggle-label {
+	border: 1px solid var(--ink, var(--line-strong));
 	font: 500 0.6875rem/1 var(--font-mono);
-	letter-spacing: 0.1em;
-	color: var(--text-faint);
+	text-transform: lowercase;
+	cursor: pointer;
+	user-select: none;
 }
 
-.js-toggle-track {
-	width: 28px;
-	height: 16px;
-	padding: 2px;
-	border: 0;
-	border-radius: 999px;
-	background: var(--accent-deep);
+.js-switch input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
 	cursor: pointer;
+}
+
+.js-switch span {
+	padding: 6px 9px;
+	color: var(--ink-3, var(--text-faint));
 	transition:
 		background-color 120ms ease,
-		scale 90ms ease-out;
+		color 120ms ease;
 }
 
-.js-toggle-thumb {
-	display: block;
-	width: 12px;
-	height: 12px;
-	border-radius: 50%;
-	background: var(--accent);
-	transform: translateX(12px);
-	transition:
-		transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
-		background-color 120ms ease;
+.js-switch span + span {
+	border-left: 1px solid var(--ink, var(--line-strong));
 }
 
-.js-toggle-track[aria-checked='false'] {
-	background: var(--line-strong);
+.js-switch input:checked ~ .js-switch-on {
+	background: var(--g, var(--accent));
+	color: var(--on-g, var(--bg));
 }
 
-.js-toggle-track[aria-checked='false'] .js-toggle-thumb {
-	transform: translateX(0);
-	background: var(--text-faint);
+.js-switch input:not(:checked) ~ .js-switch-off {
+	background: var(--ink, var(--text));
+	color: var(--paper, var(--bg));
 }
 
-.js-toggle-track:focus-visible {
-	outline: 2px solid var(--accent);
+.js-switch:has(input:focus-visible) {
+	outline: 2px solid var(--g, var(--accent));
 	outline-offset: 2px;
 }
 
@@ -133,8 +129,17 @@
 	background: var(--accent);
 }
 
-.demo-preview[data-state='static'] .preview-marker i {
+.demo-block:has(.js-switch input:not(:checked)) .preview-marker i {
 	background: var(--warn);
+}
+
+.marker-off,
+.demo-block:has(.js-switch input:not(:checked)) .marker-on {
+	display: none;
+}
+
+.demo-block:has(.js-switch input:not(:checked)) .marker-off {
+	display: inline;
 }
 
 .preview-stage {
@@ -154,11 +159,17 @@
 	place-items: center;
 }
 
-.preview-static.is-hidden,
-.preview-live.is-hidden {
+.preview-static,
+.demo-block:has(.js-switch input:not(:checked)) .preview-live {
 	opacity: 0;
 	transform: translateY(4px);
 	pointer-events: none;
+}
+
+.demo-block:has(.js-switch input:not(:checked)) .preview-static {
+	opacity: 1;
+	transform: none;
+	pointer-events: auto;
 }
 
 .demo-code .shiki {
