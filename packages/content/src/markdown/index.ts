@@ -13,7 +13,13 @@
 
 import fs from 'node:fs';
 import type { PreprocessorGroup } from 'svelte/compiler';
-import { compile_async, type ParsePlugin } from 'mdsvex/compile';
+import {
+	compile_async,
+	type MathRenderer,
+	type ParsePlugin,
+	type TemplateOptions
+} from 'mdsvex/compile';
+import type { MathOptions } from 'mdsvex/math';
 import { BuildCache, content_css_key } from '@ogygia/compiler';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
@@ -131,6 +137,26 @@ export type MarkdownOptions = MarkdownHighlightOptions & {
 	 * `ctx.read`) recompiles the page when it changes.
 	 */
 	parsePlugins?: ParsePlugin[];
+	/**
+	 * mdsvex 1.x templates, the successor of `layout`: Svelte components that wrap pages, by name,
+	 * as mdsvex takes them (`{ specifier, components?, directives? }`). A page's frontmatter
+	 * `template` key picks one; else `selectTemplate`; else `defaultTemplate`; else the `default`
+	 * entry.
+	 */
+	templates?: TemplateOptions['templates'];
+	/** The template a page gets when neither its frontmatter nor `selectTemplate` picks one
+	 *  (mdsvex's `default_template`). */
+	defaultTemplate?: TemplateOptions['default_template'];
+	/** Picks the template of a page whose frontmatter names none: a name, `false` for none, or
+	 *  `undefined` for the default (mdsvex's `select_template`). */
+	selectTemplate?: TemplateOptions['select_template'];
+	/**
+	 * mdsvex 1.x math, the successor of the remark-math path: a `math` fence renders as display
+	 * math and `$…$` code spans as inline math. As mdsvex takes it: `{ renderer: 'temml' | 'katex',
+	 * options }` (temml comes with mdsvex, katex is yours to install), a renderer function, or
+	 * `false`. Off by default; import the renderer's stylesheet yourself.
+	 */
+	math?: MathOptions | MathRenderer | false;
 	/** The fence pipeline — `{ meta, variants, … }`. See {@link CodeOptions}. */
 	code?: CodeOptions;
 	/** Override extensions (default `.svx` / `.md`). */
@@ -144,6 +170,11 @@ export type MarkdownOptions = MarkdownHighlightOptions & {
 	 */
 	region?: boolean;
 };
+
+async function load_math(options: MathOptions): Promise<MathRenderer> {
+	const m = await import('mdsvex/math');
+	return m.load_math(options);
+}
 
 function transform_islands(content: string, filename: string): string | null {
 	return bridge.transform ? bridge.transform(content, filename) : null;
@@ -273,6 +304,10 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 		headingAnchors = true,
 		codeIds = true,
 		parsePlugins = [],
+		templates,
+		defaultTemplate,
+		selectTemplate,
+		math = false,
 		code,
 		extensions: exts = [...extensions],
 		region: region_mode = false,
@@ -296,6 +331,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			}
 		: null;
 
+	let math_renderer: MathRenderer | false | null = null;
 	let installed: string | null = null;
 	const installed_now = (): string => (installed ??= app_identity());
 	let fixed_sig: string | null = null;
@@ -313,6 +349,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			String(headingAnchors),
 			String(codeIds),
 			cache_identity(parsePlugins),
+			cache_identity({ templates, defaultTemplate, selectTemplate, math }),
 			highlight_key(cfg),
 			String(cfg.wrapperClass),
 			installed_now(),
@@ -368,6 +405,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			const highlighter = override_tags.includes('pre') ? slotted_pre(blocks) : blocks;
 			let result;
 			try {
+				math_renderer ??= typeof math === 'object' ? await load_math(math) : math;
 				result = await compile_async(raw, {
 					filename: path,
 					parse_plugins: [
@@ -376,6 +414,10 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 						doc.plugin
 					],
 					highlight: highlighter,
+					math: math_renderer,
+					templates,
+					default_template: defaultTemplate,
+					select_template: selectTemplate,
 					frontmatter: {
 						parse: (fm: string) => {
 							const data = parse_yaml(fm);

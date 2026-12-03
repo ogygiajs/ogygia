@@ -167,7 +167,10 @@ const REMOVED: ReadonlyMap<string, string> = new Map([
 	['transformers', 'Use `highlight.annotations`, mdsvex’s annotation plugins.'],
 	['remark', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
 	['rehype', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
-	['layout', 'Wrap the page in its route or template instead.'],
+	[
+		'layout',
+		'Use `templates`, mdsvex 1.x templates, picked with `defaultTemplate` or `selectTemplate`.'
+	],
 	[
 		'langs',
 		'Every language mdsvex’s highlighter has is loaded; add one, or a name for one, with `highlight.languages`.'

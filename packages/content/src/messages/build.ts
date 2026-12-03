@@ -64,7 +64,8 @@ export const CONTENT_BUILD_ERRORS = {
 			\`@ogygia/content\` compiles markdown with mdsvex 1.x, which has its own markdown parser
 			and highlights code with twinkleplop. Options that only meant something to mdsvex 0.x,
 			remark, rehype or Shiki are gone: \`remark\` and \`rehype\` (mdsvex parse plugins take
-			their place, in \`parsePlugins\`), \`layout\` (wrap the page in its route instead),
+			their place, in \`parsePlugins\`), \`layout\` (mdsvex 1.x \`templates\` take its place,
+			picked with \`defaultTemplate\` or \`selectTemplate\`, or wrap the page in its route),
 			\`themes\` and \`defaultColor\` (colors come from a stylesheet, the ogygia theme or your
 			own), \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place), and
 			\`langs\` (every language mdsvex's highlighter has is loaded; \`highlight.languages\` adds
