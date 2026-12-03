@@ -488,7 +488,6 @@ export function render_page_version(
 // wrong content), and a wider tag would re-tag every hole on deploy for no correctness gain
 const fnv1a = (text: string): string => bucket32(text).toString(36);
 
-/** The read set of the render running now (a hole render's own), else the request's. */
 const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;
 
 /**

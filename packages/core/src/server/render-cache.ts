@@ -88,7 +88,6 @@ export function render_cache_clear(): void {
 	renders.drop(() => true);
 }
 
-/** A render no cache keeps, in its own read set all the same. */
 function render_alone(
 	render_body: (signal?: AbortSignal) => string | null | Promise<string | null>,
 	signal: AbortSignal | undefined
