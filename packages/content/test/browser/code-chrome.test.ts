@@ -90,6 +90,41 @@ it('a block with line numbers copies its code, not its line numbers', async () =
 	await done();
 });
 
+const TWOSLASH_CODE =
+	'<code>const <span class="twoslash-hover"><span class="twoslash-target">a</span><span class="twoslash-popover" aria-hidden="true"><span class="twoslash-popover-type">const a: 1</span></span></span> = 1;</code>';
+
+it("a twoslash block copies its code, not its hovers' type text, on a page with no twoslash stylesheet", async () => {
+	const copied: string[] = [];
+	restore = clipboard((text) => {
+		copied.push(text);
+		return Promise.resolve();
+	});
+	const { copy, done } = page(TWOSLASH_CODE);
+	copy.click();
+	await sleep(50);
+	expect(copied).toEqual(['const a = 1;']);
+	await done();
+});
+
+it('a browser without checkVisibility (Safari before 17.4) still copies the code', async () => {
+	const copied: string[] = [];
+	restore = clipboard((text) => {
+		copied.push(text);
+		return Promise.resolve();
+	});
+	const real = Object.getOwnPropertyDescriptor(Element.prototype, 'checkVisibility');
+	delete (Element.prototype as { checkVisibility?: unknown }).checkVisibility;
+	try {
+		const { copy, done } = page(TWOSLASH_CODE);
+		copy.click();
+		await sleep(50);
+		expect(copied).toEqual(['const a = 1;']);
+		await done();
+	} finally {
+		if (real) Object.defineProperty(Element.prototype, 'checkVisibility', real);
+	}
+});
+
 it('a block with no id gets the id the build gives the same code', async () => {
 	const { pre, done } = page('<code>let a = 1;</code>');
 	expect(pre.id).toBe('code-3xrfri');
