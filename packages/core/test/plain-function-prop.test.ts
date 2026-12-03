@@ -5,8 +5,10 @@
 import { describe, expect, it } from 'vitest';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
-import { createRawSnippet } from 'svelte';
-import { bare_snippet } from './fixtures/BareSnippet.svelte';
+import { createRawSnippet, type Snippet } from 'svelte';
+import * as fixture from './fixtures/BareSnippet.svelte';
+
+const { bare_snippet } = fixture as unknown as { bare_snippet: () => Snippet };
 
 SnippetRender.install();
 
