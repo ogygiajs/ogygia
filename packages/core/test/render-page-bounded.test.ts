@@ -15,7 +15,9 @@ import {
 	render_page,
 	PAGE_LOOKUPS_AT_ONCE,
 	PAGE_LOOKUP_LINES_PER_WINDOW,
-	PAGE_LOOKUP_LINES_WINDOW_MS
+	PAGE_LOOKUP_LINES_WINDOW_MS,
+	PAGE_LOOKUP_WRITE_OFF_MS,
+	reset_page_lookups
 } from '../src/server/render-page.ts';
 import { configure_islands_endpoint } from '../src/server/endpoint.ts';
 import * as page_facts from '../src/server/page-facts.ts';
@@ -23,7 +25,7 @@ import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts
 
 configure_islands_endpoint(undefined);
 const DEADLINE_MS = 5_000;
-const WRITE_OFF_MS = 60_000;
+const WRITE_OFF_MS = PAGE_LOOKUP_WRITE_OFF_MS;
 
 const kit_data = (data: Record<string, unknown>) =>
 	`${JSON.stringify({
@@ -44,6 +46,24 @@ function hole_request(fetch: RequestEvent['fetch'], page = 'https://a.test/landi
 	} as unknown as RequestEvent;
 }
 
+/** A fetch that answers as Kit's does for its own data request: ogygia's handle answers with
+ *  `respond()`, and an abort rejects the fetch at once while `respond()` runs on. */
+const kit_fetch = (respond: () => Promise<Response>) =>
+	((_: string, init?: RequestInit) => {
+		const answering = page_facts.answering_lookup(
+			new Headers(init?.headers).get(page_facts.PAGE_FACTS_HEADER),
+			respond()
+		);
+		return new Promise<Response>((resolve, reject) => {
+			init?.signal?.addEventListener(
+				'abort',
+				() => reject(new DOMException('The operation was aborted.', 'AbortError')),
+				{ once: true }
+			);
+			void answering.then(resolve);
+		});
+	}) as RequestEvent['fetch'];
+
 const said_for = (said: { mock: { calls: unknown[][] } }, path: string) =>
 	said.mock.calls.some((call) => {
 		const text = call.join(' ');
@@ -51,6 +71,7 @@ const said_for = (said: { mock: { calls: unknown[][] } }, path: string) =>
 	});
 
 afterEach(() => {
+	reset_page_lookups();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
@@ -78,18 +99,21 @@ describe('a page lookup', () => {
 		await vi.advanceTimersByTimeAsync(0);
 	});
 
-	it('whose request ends settles at once, without waiting for its page load', async () => {
+	it('whose request ends settles at once, without waiting for its page load, and aborts its data request', async () => {
 		let answer: (() => void) | undefined;
-		const event = hole_request(
-			(() =>
-				new Promise<Response>((resolve) => {
-					answer = () => resolve(new Response(kit_data({})));
-				})) as RequestEvent['fetch']
-		);
+		let signal: AbortSignal | undefined;
+		const event = hole_request(((_: string, init?: RequestInit) => {
+			signal = init?.signal ?? undefined;
+			return new Promise<Response>((resolve) => {
+				answer = () => resolve(new Response(kit_data({})));
+			});
+		}) as RequestEvent['fetch']);
 		const looking = Promise.resolve(prepare_render_page(event, undefined, true));
 		await vi.waitFor(() => expect(answer).toBeDefined());
+		expect(signal?.aborted).toBe(false);
 		end_request_scope(request_scope(event.request));
 		await looking;
+		expect(signal?.aborted).toBe(true);
 		answer!();
 	});
 
@@ -115,17 +139,16 @@ describe('a page lookup', () => {
 		let live = 0;
 		let started = 0;
 		const upstream: (() => void)[] = [];
-		const fetch = ((_: string, init?: RequestInit) => {
+		const fetch = kit_fetch(() => {
 			live++;
 			started++;
-			return new Promise<Response>((resolve, reject) => {
-				init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+			return new Promise<Response>((resolve) => {
 				upstream.push(() => {
 					live--;
 					resolve(new Response(kit_data({ who: 'visitor' })));
 				});
 			});
-		}) as RequestEvent['fetch'];
+		});
 		for (let round = 0; round < 3; round++) {
 			const looks = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () =>
 				Promise.resolve(prepare_render_page(hole_request(fetch), undefined, true))
@@ -235,7 +258,7 @@ describe('a page lookup', () => {
 		expect(render_page(undefined, working)!.data).toEqual({ ok: 1 });
 	});
 
-	it('that fails on many pages says at most a few lines a window, counts the rest into the next line, and says a page left out on its next miss', async () => {
+	it('that fails on many pages says at most a few lines a window, sums the window up once it is over, and says a page left out on its next miss', async () => {
 		let now = 2 ** 50;
 		vi.spyOn(clock, 'mono').mockImplementation(() => now);
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -247,10 +270,13 @@ describe('a page lookup', () => {
 		expect(said).toHaveBeenCalledTimes(PAGE_LOOKUP_LINES_PER_WINDOW);
 		now += PAGE_LOOKUP_LINES_WINDOW_MS;
 		await look(`p${PAGE_LOOKUP_LINES_PER_WINDOW}`);
-		expect(said).toHaveBeenCalledTimes(PAGE_LOOKUP_LINES_PER_WINDOW + 1);
+		expect(said).toHaveBeenCalledTimes(PAGE_LOOKUP_LINES_PER_WINDOW + 2);
+		const sum = said.mock.calls.at(-2)!.join(' ');
+		expect(sum).toContain('outside_page_data_missed');
+		expect(sum).toContain(`${PAGE_LOOKUP_LINES_PER_WINDOW + extra} page lookups missed`);
+		expect(sum).toContain(`${extra} of them not said`);
 		const line = said.mock.calls.at(-1)!.join(' ');
 		expect(line).toContain(`/many/p${PAGE_LOOKUP_LINES_PER_WINDOW}`);
-		expect(line).toContain(`${extra} more unavailable lookups went unsaid`);
 	});
 
 	it('whose page loads never end hears the give-up on its signal, says once that every place is stuck, and recovers when the stuck loads are written off', async () => {
@@ -292,32 +318,24 @@ describe('a page lookup', () => {
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const ends: (() => void)[] = [];
 		let started = 0;
-		const kit_fetch = ((_: string, init?: RequestInit) => {
+		const fetch = kit_fetch(() => {
 			started++;
-			const id = new Headers(init?.headers).get(page_facts.PAGE_FACTS_HEADER);
-			const respond = new Promise<Response>((resolve) =>
+			return new Promise<Response>((resolve) =>
 				ends.push(() => resolve(new Response(kit_data({ who: 'visitor' }))))
 			);
-			const answering = page_facts.answering_lookup(id, respond);
-			return new Promise<Response>((resolve, reject) => {
-				init!.signal!.addEventListener('abort', () =>
-					reject(new DOMException('The operation was aborted.', 'AbortError'))
-				);
-				void answering.then(resolve);
-			});
-		}) as RequestEvent['fetch'];
+		});
 		const given_up = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () =>
-			Promise.resolve(prepare_render_page(hole_request(kit_fetch), undefined, true))
+			Promise.resolve(prepare_render_page(hole_request(fetch), undefined, true))
 		);
 		await vi.advanceTimersByTimeAsync(DEADLINE_MS);
 		await Promise.all(given_up);
-		const late = hole_request(kit_fetch);
+		const late = hole_request(fetch);
 		await prepare_render_page(late, undefined, true);
 		expect(started).toBe(PAGE_LOOKUPS_AT_ONCE);
 
 		while (ends.length) ends.shift()!();
 		await vi.advanceTimersByTimeAsync(0);
-		const after = hole_request(kit_fetch);
+		const after = hole_request(fetch);
 		const looking = Promise.resolve(prepare_render_page(after, undefined, true));
 		await vi.advanceTimersByTimeAsync(0);
 		ends.shift()!();

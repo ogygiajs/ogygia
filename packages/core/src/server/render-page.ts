@@ -25,6 +25,7 @@ import {
 	flights,
 	plainQueue,
 	say,
+	scope,
 	STALE,
 	type Place,
 	type Queue,
@@ -36,7 +37,7 @@ import { open_reads } from '../plugin/reads.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
-import { look_up_page, type PageFacts } from './page-facts.ts';
+import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
 import { merge_seed_ask, shape_page_data, type SeedAsk, type SeedKeys } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
 import { line, warn } from '../messages/server.ts';
@@ -88,13 +89,16 @@ type LookUp = {
 const ONE_PER_REQUEST = 'a request has one look-up';
 
 /** The most page loads a process runs for lookups at once: each runs the page's whole server load.
- *  A load its lookup gave up on keeps its place until it ends. */
+ *  A load its lookup gave up on keeps its place until ogygia's handle has finished answering it. */
 export const PAGE_LOOKUPS_AT_ONCE = 8;
-/** The most `outside_page_data_unavailable` lines a process says per window; the rest are counted
- *  into the next line. */
+/** The most `outside_page_data_unavailable` lines a process says per window; every miss is counted,
+ *  and a window with misses not said one by one is summed up in one line once it is over. */
 export const PAGE_LOOKUP_LINES_PER_WINDOW = 10;
 /** The window `PAGE_LOOKUP_LINES_PER_WINDOW` counts over. */
 export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
+/** How long after it started a page load for a lookup that has not ended is written off: its place
+ *  is freed and it is said, so a process always gets its lookups back. */
+export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
 
 type Missed = { miss: string };
 type Waiter = { enter: (place: Place) => void; gone: () => void };
@@ -104,6 +108,13 @@ class Lookups {
 	static get(): Lookups {
 		return (Lookups.#held ??= new Lookups());
 	}
+	/** Lets go of every place and line count, and starts the next lookup afresh. */
+	static reset(): void {
+		const held = Lookups.#held;
+		Lookups.#held = undefined;
+		held?.#life.close();
+	}
+	readonly #life: Scope = scope();
 	readonly #places: Queue<Waiter> = plainQueue<Waiter>({
 		name: 'page lookups',
 		max: PAGE_LOOKUPS_AT_ONCE,
@@ -111,45 +122,73 @@ class Lookups {
 		stale: (waiter) => waiter.gone(),
 		now: clock.mono
 	});
-	#given_up = 0;
+	/** The places held by loads whose lookup gave up on them. */
+	readonly #given_up = new Set<Scope>();
 	readonly #said = say();
-	#window_at = -Infinity;
-	#lines = 0;
-	#unsaid = 0;
+	readonly #stuck = say();
+	#window = { at: -Infinity, lines: 0, misses: 0 };
+
+	#all_given_up(): boolean {
+		const holding = this.#places.holding;
+		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
+	}
 
 	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
 		const places = this.#places;
-		if (places.holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up >= places.holding)
+		if (this.#all_given_up()) {
+			this.#stuck.once('stuck', () =>
+				warn('outside_page_lookups_stuck', {
+					at_once: PAGE_LOOKUPS_AT_ONCE,
+					write_off_s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+				})
+			);
 			return Promise.resolve({
 				miss: `all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline, so no new one was started`
 			});
+		}
 		const ms = page_facts_policy.deadline;
 		const deadline = clock.mono() + ms;
 		const call = owner.child();
+		const stop = owner.child();
 		return new Promise((resolve) => {
-			let loading = false;
+			let hold: Scope | null = null;
 			let ended = false;
 			let done = false;
 			const settle = (answer: PageFacts | Missed) => {
 				if (done) return;
 				done = true;
-				if (loading) this.#given_up++;
+				if (hold) {
+					this.#given_up.add(hold);
+					stop.close();
+				}
 				call.close();
 				resolve(answer);
 			};
 			const waiter: Waiter = {
 				enter: (place) => {
-					loading = true;
+					const held = (hold = this.#life.child());
+					held.defer(() => {
+						this.#given_up.delete(held);
+						place.release();
+						if (!this.#all_given_up()) this.#stuck.ok('stuck');
+					});
+					held.timeout(() => {
+						warn('outside_page_lookup_written_off', {
+							path: ask.page.pathname,
+							s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+						});
+						held.close();
+					}, PAGE_LOOKUP_WRITE_OFF_MS);
+					const id = lookup_opened(held);
 					call.timeout(
 						() => settle({ miss: `the data request took longer than ${ms} ms` }),
 						Math.max(0, deadline - clock.mono())
 					);
 					// oxlint-disable-next-line ogygia/no-silent-failures -- load() never rejects: a rejection is its miss
-					void load(ask, owner).then((answer) => {
-						loading = false;
-						if (done) this.#given_up--;
-						place.release();
+					void load(ask, owner, { id, signal: stop.signal }).then((answer) => {
+						hold = null;
 						settle(answer);
+						lookup_fetched(id);
 					});
 				},
 				gone: () =>
@@ -161,7 +200,7 @@ class Lookups {
 			};
 			call.defer(() => {
 				ended = true;
-				if (loading) settle({ miss: 'its request ended first' });
+				if (hold) settle({ miss: 'its request ended first' });
 				else places.cancel(waiter);
 			});
 			const free = places.waiting === 0 && places.holding < PAGE_LOOKUPS_AT_ONCE;
@@ -169,30 +208,50 @@ class Lookups {
 		});
 	}
 
-	missed(path: string, miss: string): void {
+	/** Sums up the window of misses once it is over, when some were not said one by one. */
+	#window_now(): number {
 		const now = clock.mono();
-		if (now - this.#window_at >= PAGE_LOOKUP_LINES_WINDOW_MS) {
-			this.#window_at = now;
-			this.#lines = 0;
-		}
-		if (this.#lines >= PAGE_LOOKUP_LINES_PER_WINDOW) {
-			this.#unsaid++;
-			return;
-		}
+		const w = this.#window;
+		if (now - w.at < PAGE_LOOKUP_LINES_WINDOW_MS) return now;
+		if (w.misses > w.lines)
+			warn('outside_page_data_missed', {
+				misses: w.misses,
+				unsaid: w.misses - w.lines,
+				window_s: PAGE_LOOKUP_LINES_WINDOW_MS / 1000,
+				ago_s: Math.round((now - w.at) / 1000)
+			});
+		this.#window = { at: -Infinity, lines: 0, misses: 0 };
+		return now;
+	}
+
+	missed(path: string, miss: string): void {
+		const now = this.#window_now();
+		const w = this.#window;
+		if (w.misses++ === 0) w.at = now;
+		if (w.lines >= PAGE_LOOKUP_LINES_PER_WINDOW) return;
 		this.#said.once(path, () => {
-			this.#lines++;
-			warn('outside_page_data_unavailable', { path, miss, unsaid: this.#unsaid });
-			this.#unsaid = 0;
+			w.lines++;
+			warn('outside_page_data_unavailable', { path, miss });
 		});
 	}
 
 	worked(path: string): void {
+		this.#window_now();
 		this.#said.ok(path);
 	}
 }
 
-function load({ page, fetch, decoders }: LookUp, owner: Scope): Promise<PageFacts | Missed> {
-	return look_up_page(page, fetch, decoders, owner).catch((e: unknown): Missed => ({
+/** Ends every page lookup this process holds, and its line counts: the next lookup starts afresh. */
+export function reset_page_lookups(): void {
+	Lookups.reset();
+}
+
+function load(
+	{ page, fetch, decoders }: LookUp,
+	owner: Scope,
+	lookup: { id: string; signal: AbortSignal }
+): Promise<PageFacts | Missed> {
+	return look_up_page(page, fetch, decoders, owner, lookup).catch((e: unknown): Missed => ({
 		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
 	}));
 }
@@ -209,17 +268,19 @@ const looked_up = request_local((owner: Scope) =>
 		key: [],
 		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
 		run: (ask): Promise<PageFacts | null> =>
-			Lookups.get()
-				.look_up(ask, owner)
-				.then((facts) => {
-					const path = ask.page.pathname;
-					if (!('miss' in facts)) {
-						Lookups.get().worked(path);
-						return facts;
-					}
-					Lookups.get().missed(path, facts.miss);
-					return null;
-				})
+			owner.closed
+				? Promise.resolve(null)
+				: Lookups.get()
+						.look_up(ask, owner)
+						.then((facts) => {
+							const path = ask.page.pathname;
+							if (!('miss' in facts)) {
+								Lookups.get().worked(path);
+								return facts;
+							}
+							Lookups.get().missed(path, facts.miss);
+							return null;
+						})
 	})
 );
 

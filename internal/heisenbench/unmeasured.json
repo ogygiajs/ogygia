@@ -2453,31 +2453,31 @@
 			"reason": "once per request that looks its page up (a Kit fetch and a request scope, not cloneable): two counter reads, one child scope, one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43",
-			"reason": "a page lookup's waiter: two closures, one defer and one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811",
+			"reason": "a page lookup's waiter: three closures, two child scopes, one defer and one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > defer:0~df2fd3",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > defer:0~d1fb7c",
 			"reason": "a page lookup whose request ended: one settle or one queue cancel, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > settle",
-			"reason": "answers a page lookup once: one counter step, one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > settle",
+			"reason": "answers a page lookup once: one set add and two scope closes, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > enter",
-			"reason": "starts one page load in its place (a Kit fetch, not cloneable) and its deadline timer, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter",
+			"reason": "starts one page load in its place (a Kit fetch, not cloneable), its hold scope, its deadline and write-off timers, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > enter > then:0~57d003",
-			"reason": "a page load ended: one counter step, one place release, one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > then:0~e3123d",
+			"reason": "a page load's fetch settled: one settle and one registry check, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > enter > timeout:0~41c41f",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~41c41f",
 			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > gone",
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > gone",
 			"reason": "a page lookup that found no place or whose request ended while it waited: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
@@ -2485,7 +2485,7 @@
 			"reason": "says a failed page lookup at most once per page per streak and a few lines a window: a clock read, two counter checks, one say, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > Lookups > missed > once:1~c19bc7",
+			"id": "packages/core/src/server/render-page.ts > Lookups > missed > once:1~a34657",
 			"reason": "one warn line for a failed page lookup, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
@@ -2499,6 +2499,82 @@
 		{
 			"id": "packages/core/src/server/render-page.ts > Lookups > worked",
 			"reason": "a page lookup worked: one say key cleared, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > defer:0~a41331",
+			"reason": "a page load's place goes back: one set delete, one release, one say reset, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~6bc811 > waiter > enter > timeout:0~b879a3",
+			"reason": "a page load written off after 60 s: one warn line and one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > once:1~3a14fd",
+			"reason": "one warn line when every lookup place is held by a given-up load, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #all_given_up",
+			"reason": "two field reads and two compares, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > #window_now",
+			"reason": "a clock read, a compare, at most one warn line and one object, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > static reset",
+			"reason": "test isolation: closes the process's lookups scope, runs only between tests"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > reset_page_lookups",
+			"reason": "test isolation: closes the process's lookups scope, runs only between tests"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
+			"reason": "once per lookup data request ogygia's handle answers (a Kit resolve promise, not cloneable): one map read, one then, constant work; proven in packages/core/test/handle-failures.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > answering_lookup > done",
+			"reason": "closes one hold scope, constant work; proven in packages/core/test/handle-failures.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > lookup_fetched",
+			"reason": "one map read and at most one scope close, constant work; proven in packages/core/test/handle-failures.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > lookup_opened",
+			"reason": "one uuid, one map set and one defer (a scope, not cloneable), constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > lookup_opened > defer:0~436585",
+			"reason": "one map delete, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/page-facts.ts > slot:0~8c5586 > make",
+			"reason": "makes the process's open-lookups map once, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_data_missed > text",
+			"reason": "a message's text: one template string, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_data_missed > details",
+			"reason": "a message's details: one template string, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_lookups_stuck > text",
+			"reason": "a message's text: one template string, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_lookups_stuck > details",
+			"reason": "a message's details: one template string, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_lookup_written_off > text",
+			"reason": "a message's text: one template string, constant work"
+		},
+		{
+			"id": "packages/core/src/messages/server.ts > SERVER_WARNINGS > outside_page_lookup_written_off > details",
+			"reason": "a message's details: one template string, constant work"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > load",

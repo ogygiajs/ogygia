@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-132 entries.
+133 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/contract/switch.ts` | `testing_lean` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get('content-type')` | 3 |
+| `packages/core/src/hooks.ts` | `#render_hole` | `headers.get(PAGE_FACTS_HEADER)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `devtools_switch` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `router_fetched` | `headers.get('x-ogygia-spa')` | 1 |

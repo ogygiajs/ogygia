@@ -48,7 +48,11 @@ import {
 	set_kit_event_reader,
 	set_render_page_port
 } from './server/kit-context.ts';
-import { PAGE_FACTS_HEADER, PAGE_FACTS_ROUTE_HEADER } from './server/page-facts.ts';
+import {
+	answering_lookup,
+	PAGE_FACTS_HEADER,
+	PAGE_FACTS_ROUTE_HEADER
+} from './server/page-facts.ts';
 import {
 	configure_render_page,
 	note_render_page_ask,
@@ -587,7 +591,11 @@ class OgygiaHandle {
 			// Kit's own data request. Nothing renders here: no bag, no store. The answer names the
 			// route and params Kit matched, which the data alone does not carry.
 			if (HAS & F_FRAMES && event.isDataRequest && event.request.headers.has(PAGE_FACTS_HEADER)) {
-				const res = await resolve(event);
+				if (event.request.signal.aborted) return new Response(null, { status: 204 });
+				const res = await answering_lookup(
+					event.request.headers.get(PAGE_FACTS_HEADER),
+					resolve(event)
+				);
 				try {
 					res.headers.set(
 						PAGE_FACTS_ROUTE_HEADER,

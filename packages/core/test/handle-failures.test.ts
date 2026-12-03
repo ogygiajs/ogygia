@@ -20,7 +20,9 @@ vi.mock('ogygia:server/server-manifest', () => ({
 
 const { handle } = await import('../src/hooks.ts');
 const { request_scope } = await import('../src/plugin/request-scope.ts');
-const { PAGE_FACTS_HEADER, PAGE_FACTS_ROUTE_HEADER } = await import('../src/server/page-facts.ts');
+const { PAGE_FACTS_HEADER, PAGE_FACTS_ROUTE_HEADER, lookup_fetched, lookup_opened } =
+	await import('../src/server/page-facts.ts');
+const { scope } = await import('@ogygia/machine');
 
 function event(
 	path: string,
@@ -30,6 +32,7 @@ function event(
 		headers?: Record<string, string>;
 		ip?: () => string;
 		data?: boolean;
+		signal?: AbortSignal;
 	} = {}
 ) {
 	const u = new URL(path, 'https://app.test');
@@ -38,7 +41,8 @@ function event(
 		request: new Request(u, {
 			method: o.method ?? 'GET',
 			headers: o.headers,
-			body: o.body
+			body: o.body,
+			signal: o.signal
 		}),
 		getClientAddress: o.ip ?? (() => '203.0.113.7'),
 		cookies: { get: () => undefined },
@@ -120,6 +124,51 @@ describe('a page-facts data request', () => {
 		} as never);
 		expect(res.status).toBe(302);
 		expect(res.headers.get(PAGE_FACTS_ROUTE_HEADER)).toBeNull();
+	});
+
+	it('whose lookup already gave up runs no page load', async () => {
+		const resolve = vi.fn(page);
+		const res = await handle()({
+			event: event('/a/__data.json', {
+				data: true,
+				headers: { [PAGE_FACTS_HEADER]: lookup_opened(scope()) },
+				signal: AbortSignal.abort()
+			}),
+			resolve
+		} as never);
+		expect(resolve).not.toHaveBeenCalled();
+		expect(res.status).toBe(204);
+	});
+
+	it("keeps its lookup's place until the handle has finished answering it, though the lookup's fetch settled first", async () => {
+		const hold = scope();
+		const id = lookup_opened(hold);
+		let end: (() => void) | undefined;
+		const answering = handle()({
+			event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: id } }),
+			resolve: () => new Promise<Response>((r) => (end = () => r(new Response('{}'))))
+		} as never);
+		await vi.waitFor(() => expect(end).toBeDefined());
+		lookup_fetched(id);
+		expect(hold.closed).toBe(false);
+		end!();
+		await answering;
+		expect(hold.closed).toBe(true);
+	});
+
+	it("gives its lookup's place back when the page's answer fails", async () => {
+		const hold = scope();
+		const id = lookup_opened(hold);
+		await expect(
+			handle()({
+				event: event('/a/__data.json', { data: true, headers: { [PAGE_FACTS_HEADER]: id } }),
+				resolve: async () => {
+					throw new Error('the page threw');
+				}
+			} as never)
+		).rejects.toThrow('the page threw');
+		lookup_fetched(id);
+		expect(hold.closed).toBe(true);
 	});
 });
 

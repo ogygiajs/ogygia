@@ -401,16 +401,51 @@ export const SERVER_WARNINGS = {
 		`
 	},
 	outside_page_data_unavailable: {
-		text: (a: { path: string; miss: string; unsaid?: number }): string =>
-			`${a.path}: the page's data for a render outside it is unavailable: ${a.miss}. The render sees an empty page.data.${a.unsaid ? ` ${a.unsaid} more unavailable lookups went unsaid since the last line (at most 10 lines a minute).` : ''}`,
+		text: (a: { path: string; miss: string }): string =>
+			`${a.path}: the page's data for a render outside it is unavailable: ${a.miss}. The render sees an empty page.data.`,
 		details: (): string => prose`
 			A region rendered outside its page (an islands endpoint request) reads that page's
 			\`page.data\`, which ogygia looks up from the page. The lookup failed for the reason given,
 			so the region rendered with an empty \`page.data\`. A lookup waits at most 5 s, and a
-			server process runs at most 8 page loads for lookups at once: a load that outlives its
-			lookup keeps its place until it ends, and while every place is held that way, lookups
-			miss at once without starting a load. Each page is said once until a lookup of it works
-			again, and at most 10 lines a minute; the rest are counted into the next line.
+			server process runs at most 8 page loads for lookups at once, up to their first answer
+			(a streamed promise in the page's data goes on after its place is given back). A load that
+			outlives its lookup keeps its place until ogygia's handle has finished answering it, and
+			while every place is held that way, lookups miss at once without starting a load. Each
+			page is said once until a lookup of it works again, and at most 10 lines a minute; every
+			miss is counted (\`outside_page_data_missed\`).
+		`
+	},
+	outside_page_data_missed: {
+		text: (a: { misses: number; unsaid: number; window_s: number; ago_s: number }): string =>
+			`${a.misses} page lookups missed in the ${a.window_s} s that began ${a.ago_s} s ago, ${a.unsaid} of them not said one by one. Their renders saw an empty page.data.`,
+		details: (): string => prose`
+			A region rendered outside its page could not get that page's \`page.data\`
+			(\`outside_page_data_unavailable\` says why, once per page and at most 10 lines a minute).
+			Every miss is counted, and a minute with misses that were not said one by one is summed up
+			in this line on the next lookup after it.
+		`
+	},
+	outside_page_lookups_stuck: {
+		text: (a: { at_once: number; write_off_s: number }): string =>
+			`all ${a.at_once} page loads for lookups are running past their lookup's deadline: lookups miss at once until one ends, or is written off ${a.write_off_s} s after it started.`,
+		details: (): string => prose`
+			A page lookup runs the page's server loads through Kit's data request, and a process runs
+			at most 8 at once. A lookup gives up after 5 s and aborts its data request
+			(\`event.request.signal\` fires in the page's loads), but a load that does not stop keeps its
+			place. When every place is held that way, lookups miss at once instead of starting more
+			loads. Said once each time a process gets there. Pass \`event.request.signal\` to the
+			page's own upstream calls, or give them a timeout, so a given-up load ends.
+		`
+	},
+	outside_page_lookup_written_off: {
+		text: (a: { path: string; s: number }): string =>
+			`${a.path}: a page load for a lookup was still running ${a.s} s after it started; its place was freed, and it runs on uncounted.`,
+		details: (): string => prose`
+			A page lookup keeps its place until ogygia's handle has finished answering its data
+			request, so at most 8 page loads run for lookups at once. One that never ends would keep
+			its place for good: past this ceiling it is written off and its place goes to the next
+			lookup. The load itself is not stopped (its \`event.request.signal\` was aborted already):
+			pass that signal to the page's own upstream calls, or give them a timeout.
 		`
 	},
 	outside_page_data_key: {
