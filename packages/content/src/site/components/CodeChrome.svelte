@@ -85,7 +85,8 @@
 			let out = '';
 			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
 				const el = n.parentElement;
-				if (!el || el.closest('.ln') || !el.checkVisibility()) continue;
+				if (!el || el.closest('.ln, [aria-hidden="true"]')) continue;
+				if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) continue;
 				out += (n as Text).data;
 			}
 			return out;
