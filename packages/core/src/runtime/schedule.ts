@@ -380,8 +380,6 @@ function first_unsnapped(t: number): Turn | undefined {
 	return undefined;
 }
 
-/** Rules builds: turns held for a rig to give by hand, one region at a time (the formal rigs,
- *  internal/notes/FORMAL.md). */
 class HeldTurns {
 	held = false;
 }

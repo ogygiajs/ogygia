@@ -1336,9 +1336,6 @@ class OgygiaRegion extends HTMLElement {
 			const wake = (OgygiaRegion.#wake_given ??= OgygiaRegion.#wake_link());
 			await core.wake_island(this, entry, mod, visit, turn, times, wake);
 		} catch (err) {
-			// A run whose visit is over fails quietly when its code failed to download: the region left
-			// while it loaded, and what stands now (the region put back) is a new visit, which loads,
-			// fails or wakes on its own. What its code threw is said all the same.
 			const download = failed_download(err);
 			const next =
 				download !== null && !(HAS & F_WIRE_CLASSES && wire_classes.given_up_failure(download))
