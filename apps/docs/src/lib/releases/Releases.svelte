@@ -58,7 +58,6 @@
 
 	<main>
 		<header class="head">
-			<p class="eyebrow">Changelog</p>
 			<h1>{title}</h1>
 			<p class="lede">
 				{current === null
@@ -298,13 +297,6 @@
 		margin: 0;
 		font: 500 1rem/1 var(--font-mono);
 		color: var(--kind, var(--text));
-	}
-	.eyebrow {
-		margin: 0 0 0.75rem;
-		font: 500 0.75rem/1 var(--font-mono);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: var(--accent);
 	}
 	h1 {
 		margin: 0;

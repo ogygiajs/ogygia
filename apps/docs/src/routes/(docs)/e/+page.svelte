@@ -10,7 +10,6 @@
 />
 
 <div class="shell messages">
-	<p class="eyebrow">Reference</p>
 	<h1>Errors and warnings</h1>
 	<p>
 		In development each message prints in full, followed by a link to its page. A production build

@@ -58,7 +58,6 @@
 		<header class="sky">
 			<div class="sky-main">
 				<p class="label">
-					<span>SSR islands for SvelteKit</span>
 					<span><span class="vh">pronounced </span>oh-jee-jee-ya</span>
 				</p>
 				<h1>ogygia</h1>
@@ -77,7 +76,6 @@
 
 		<div class="sheet">
 			<section class="intro" aria-labelledby="story">
-				<p class="label"><span>every demo is live</span></p>
 				<h2 id="story">Start with one button</h2>
 				<p>
 					Every demo below is live, right here on this page. It starts with a single button, then
@@ -87,7 +85,6 @@
 
 			<section class="row r1" id="mark-one-import">
 				<div class="box">
-					<p class="tab">client island</p>
 					<h3>Mark one import</h3>
 					<p>
 						Add <code>wake: 'load'</code> to an import, and that component wakes up in the browser. The
@@ -107,7 +104,6 @@
 			<section class="row r2" id="pick-when">
 				<img class="life life--kelp life--left" src={kelp} alt="" loading="lazy" decoding="async" />
 				<div class="box">
-					<p class="tab">schedules</p>
 					<h3>Then pick when it wakes</h3>
 					<p>
 						<code>load</code> is only one choice. There's also <code>idle</code>,
@@ -137,7 +133,6 @@
 			<section class="row r3" id="never-wake">
 				<img class="life life--fan life--right" src={fan} alt="" loading="lazy" decoding="async" />
 				<div class="box">
-					<p class="tab">lake</p>
 					<h3>Some parts never need to wake</h3>
 					<p>
 						If a component renders once and never changes, mark it <code>wake: 'none'</code>. The
@@ -168,7 +163,6 @@
 					decoding="async"
 				/>
 				<div class="box">
-					<p class="tab">server island</p>
 					<h3>Let the server fill a gap</h3>
 					<p>
 						<code>render: 'deferred'</code> makes a server island. The page shows up first, then the island
@@ -202,7 +196,6 @@
 					decoding="async"
 				/>
 				<div class="box">
-					<p class="tab">held region</p>
 					<h3>Let the server pick the component</h3>
 					<p>
 						A <strong>held region</strong> goes one step further. The server decides <em>which</em>
@@ -225,7 +218,6 @@
 
 			<section class="row r2" id="up-to-date">
 				<div class="box">
-					<p class="tab">live region</p>
 					<h3>Keep it up to date</h3>
 					<p>
 						With <code>query.live</code>, the server sends fresh HTML every time it renders again,
@@ -254,7 +246,6 @@
 
 			<section class="row r3">
 				<div class="box">
-					<p class="tab">shared object</p>
 					<h3>Share one object between islands</h3>
 					<p>
 						These are two separate islands, each with its own bundle, and both get the same live
@@ -299,7 +290,6 @@
 
 			<section class="row r4" aria-labelledby="content-story">
 				<div class="box">
-					<p class="tab">content</p>
 					<h2 id="content-story">Your writing works the same way</h2>
 					<p>
 						Define a collection once with <code>content()</code>, from markdown, JSON or a CMS. You
@@ -323,7 +313,6 @@
 
 			<section class="row r1">
 				<div class="box">
-					<p class="tab">one definition</p>
 					<h3>Any source, the same API</h3>
 					<p>
 						You write one <code>content()</code> definition, and the source decides where the data comes
@@ -332,19 +321,17 @@
 				</div>
 				<div class="snippets">
 					<figure>
-						<figcaption>
-							<span>Markdown &amp; islands</span>Markdown with live components in it
-						</figcaption>
+						<figcaption>Markdown with live components in it</figcaption>
 						<div class="demo-code"><Region of={contentMarkdownCode} /></div>
 						<a href="/docs/content/collections">Markdown &amp; Shiki →</a>
 					</figure>
 					<figure>
-						<figcaption><span>Typed data</span>JSON through the same API</figcaption>
+						<figcaption>JSON through the same API</figcaption>
 						<div class="demo-code"><Region of={contentJsonCode} /></div>
 						<a href="/docs/content/collections">Collections →</a>
 					</figure>
 					<figure>
-						<figcaption><span>Any source, even live</span>A CMS, an API, or a live feed</figcaption>
+						<figcaption>A CMS, an API, or a live feed</figcaption>
 						<div class="demo-code"><Region of={contentCustomCode} /></div>
 						<a href="/docs/content/blocks">Blocks &amp; custom sources →</a>
 					</figure>
@@ -360,7 +347,6 @@
 					decoding="async"
 				/>
 				<div class="box">
-					<p class="tab">site kit</p>
 					<h2 id="live-shell-h">Put it together and you have a site</h2>
 					<p>
 						Give <code>site()</code> a collection and <code>DocsShell</code> builds the rest: the
@@ -389,7 +375,6 @@
 			<section class="row r3" aria-labelledby="blocks-story">
 				<img class="life life--fan life--right" src={fan} alt="" loading="lazy" decoding="async" />
 				<div class="box">
-					<p class="tab">your own shell</p>
 					<h2 id="blocks-story">Or build your own from the parts</h2>
 					<p>
 						<code>DocsShell</code> is just one way to put the public parts together. You can keep it
@@ -404,9 +389,7 @@
 				</div>
 				<div class="snippets">
 					<figure>
-						<figcaption>
-							<span>Dimensions</span>Versions and languages, from one primitive
-						</figcaption>
+						<figcaption>Versions and languages, from one primitive</figcaption>
 						<p>
 							Remember the V2 and EN switchers you just tried? You declare the axes and return one
 							outline for each combination. The URLs, the switchers and the fallback for pages that
@@ -416,7 +399,7 @@
 						<a href="/docs/content/sites/dimensions">Dimensions →</a>
 					</figure>
 					<figure>
-						<figcaption><span>Composition</span>Swap a region, or the whole shell</figcaption>
+						<figcaption>Swap a region, or the whole shell</figcaption>
 						<p>
 							Every region of the shell is a snippet prop. Leave it out to get the built-in one,
 							pass a snippet to replace it, or pass <code>null</code> to remove it. And if you'd
@@ -427,7 +410,7 @@
 						<a href="/docs/content/sites/shell">Shells →</a>
 					</figure>
 					<figure>
-						<figcaption><span>The bricks</span>Every part imports on its own</figcaption>
+						<figcaption>Every part imports on its own</figcaption>
 						<p>
 							<code>Sidebar</code>, <code>OnThisPage</code>, <code>Search</code>,
 							<code>Switcher</code>, <code>Pager</code>, <code>ThemeToggle</code>, <code>Doc</code>,
@@ -441,7 +424,6 @@
 
 			<section class="row r4" aria-labelledby="applayer">
 				<div class="box">
-					<p class="tab">the app layer</p>
 					<h2 id="applayer">And it still feels like an app</h2>
 					<p>
 						All of that is what you see. Underneath, ogygia makes the page fast too. It prerenders
@@ -502,7 +484,6 @@
 
 			<section class="row r1 floor" aria-labelledby="start-here">
 				<div class="box">
-					<p class="tab">the sea floor<span class="dep">start here</span></p>
 					<h2 id="start-here">Start here</h2>
 					<p>
 						The full guide lives in the docs, split by topic, with live demos on every page. Pick a

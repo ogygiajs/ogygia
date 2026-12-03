@@ -35,7 +35,6 @@
 />
 
 <main class="shell tests">
-	<p class="eyebrow">Tests</p>
 	<h1>How ogygia is tested</h1>
 	<p class="lede">
 		Every number here comes from the CI run that built ogygia {s.version}. Tests run in real

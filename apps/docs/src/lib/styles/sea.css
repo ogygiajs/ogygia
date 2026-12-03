@@ -87,11 +87,11 @@
 	white-space: nowrap;
 }
 
-/* the small mono lines: the label at the top of a block */
+/* the small mono line at the top of the page: how to say the name */
 .sea-home .label {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
+	justify-content: flex-end;
 	gap: 12px;
 	max-width: none;
 	font: 0.6875rem/1 var(--font-mono);
@@ -232,29 +232,9 @@
 	position: relative;
 	z-index: 1;
 	align-self: start;
-	padding: 0 var(--pad) 130px;
+	padding: 18px var(--pad) 130px;
 	border: 1px solid var(--rule);
 	background: var(--paper);
-}
-/* the label, as a tab on the box's top edge */
-.sea-home .tab {
-	display: flex;
-	align-items: center;
-	gap: 10px;
-	width: max-content;
-	max-width: none;
-	margin-bottom: 4px;
-	padding: 6px 10px;
-	transform: translateY(-50%);
-	border: 1px solid var(--rule);
-	background: var(--paper);
-	font: 0.6875rem/1 var(--font-mono);
-	text-transform: lowercase;
-	color: var(--ink-3);
-}
-.sea-home .dep {
-	padding-left: 10px;
-	border-left: 1px solid var(--hair);
 }
 /* the headline hangs out past its box's left edge */
 .sea-home .box :is(h2, h3) {
@@ -414,13 +394,6 @@
 .sea-home .snippets figcaption {
 	font: 600 1.05rem/1.2 var(--font-body);
 	color: var(--ink);
-}
-.sea-home .snippets figcaption span {
-	display: block;
-	margin-bottom: 6px;
-	font: 0.6875rem/1 var(--font-mono);
-	color: var(--g);
-	text-transform: lowercase;
 }
 .sea-home .snippets p {
 	font-size: 0.9375rem;

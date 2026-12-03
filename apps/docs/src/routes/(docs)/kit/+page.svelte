@@ -12,7 +12,6 @@
 />
 
 <div class="shell" style="padding-top: 2.5rem; padding-bottom: 4rem;">
-	<p class="eyebrow">Kit coexistence</p>
 	<h1 style="font-size: clamp(2rem, 4vw, 3rem);">csr = true route</h1>
 	<p>
 		This route opts into full Kit hydration so the client build stays available. Islands still work;
