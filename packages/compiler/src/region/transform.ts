@@ -21,6 +21,7 @@ import {
 } from './emit.ts';
 import type { SvelteNode, HostImport, RegionMark } from './ir.ts';
 import { check_marked_uses, marked_import_bindings } from './marked-imports.ts';
+import { reject_function_props } from './function-props.ts';
 import path from 'node:path';
 import { blank_styles } from '../blank-styles.ts';
 import { OgygiaError, warn } from '../messages.ts';
@@ -1206,6 +1207,15 @@ class FileCompilation {
 		this.#has_island_children = false;
 		this.#static_placed = new Set();
 		this.#visit_usages(ast.fragment?.nodes ?? []);
+		reject_function_props(
+			ast.fragment?.nodes ?? [],
+			[instance_body, module_body],
+			(tag) => {
+				const mark = marked_components.get(tag);
+				return !!mark && is_wake_island(mark);
+			},
+			rel_host
+		);
 
 		this.#ast = ast;
 		this.#instance_body = instance_body;

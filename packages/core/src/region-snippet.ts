@@ -362,6 +362,12 @@ export function prepare_region_props(input: Record<string, unknown>): Record<str
 			!(v as RegionSnippet).__ogRegion &&
 			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
 		) {
+			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a callback that does not throw is refused before it runs, never crossing as an empty snippet)
+			if (v.length === 0)
+				throw new OgygiaError('function_prop_cannot_cross', {
+					where: `prop \`${k}\``,
+					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
+				});
 			(out ??= { ...props })[k] = capture_static(v as Snippet, k);
 		}
 	}

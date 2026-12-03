@@ -337,6 +337,24 @@ export const BUILD_ERRORS = {
 			until its HTML arrives.
 		`
 	},
+	region_function_prop: {
+		text: (a: { host: string; tag: string; prop: string }): string => prose`
+			${a.host}: island <${a.tag}> gets a function for its prop \`${a.prop}\`. A function cannot
+			cross into an island: it would run on the server and arrive as nothing. Keep the behavior
+			inside the island component and pass plain data, or wrap the function in
+			import.meta.og.$((…) => …) so a handle to it crosses.
+		`,
+		details: (): string => prose`
+			An island's props travel from the server to the browser as data. A callback such as
+			\`onSave={() => save()}\` cannot travel that way, and a snippet is the only function that
+			can. The build refuses a function it can see in an island's props: an inline function, or
+			a name the component's script binds to one.
+
+			Move the behavior into the island, so it runs where the island runs. When the island
+			really must call back into code outside it, mark that function with
+			\`import.meta.og.$((args) => …)\`, which crosses as a handle.
+		`
+	},
 	region_dotted_tag: {
 		text: (a: { host: string; tag: string; import: string }): string => prose`
 			${a.host}: dotted tag \`<${a.tag}>\` is not supported for region import '${a.import}'.
