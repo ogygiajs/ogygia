@@ -90,6 +90,37 @@ it('a block with line numbers copies its code, not its line numbers', async () =
 	await done();
 });
 
+it('a block with no id gets the id the build gives the same code', async () => {
+	const { pre, done } = page('<code>let a = 1;</code>');
+	expect(pre.id).toBe('code-3xrfri');
+	await done();
+});
+
+it('a block the build gave an id keeps it', async () => {
+	const doc = document.createElement('div');
+	doc.className = 'og-doc';
+	doc.innerHTML = '<div class="og-body"><pre id="kept"><code>x</code></pre></div>';
+	document.body.append(doc);
+	const app = mount(CodeChrome, { target: doc });
+	flushSync();
+	expect(doc.querySelector('pre')!.id).toBe('kept');
+	await unmount(app);
+});
+
+it('following a heading permalink rings its heading', async () => {
+	const doc = document.createElement('div');
+	doc.className = 'og-doc';
+	doc.innerHTML = '<h2 id="a">A <a class="og-heading-anchor" href="#a">#</a></h2>';
+	document.body.append(doc);
+	const app = mount(CodeChrome, { target: doc });
+	flushSync();
+	doc.querySelector<HTMLAnchorElement>('.og-heading-anchor')!.click();
+	const h = doc.querySelector('h2')!;
+	expect(h.classList.contains('og-target-focus')).toBe(true);
+	expect(document.activeElement).toBe(h);
+	await unmount(app);
+});
+
 it('a second copy within the tick keeps the tick for its full time', async () => {
 	restore = clipboard(() => Promise.resolve());
 	const { pre, copy, link, done } = page();

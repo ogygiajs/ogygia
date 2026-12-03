@@ -57,8 +57,6 @@ const MAX_HIGHLIGHTERS = 4;
 
 let active: ResolvedHighlight | null = null;
 
-/** The overlays the fence being highlighted adds to its meta's, read by `parse_meta` in the same
- *  synchronous call. */
 let pending: Overlays | null = null;
 
 function with_pending(
@@ -229,7 +227,6 @@ export function wrap_html(html: string, wrapperClass: string | false): string {
 	return `<div class="${wrapperClass}">${html}</div>`;
 }
 
-/** Markup Svelte reads as static text: every brace a character reference. */
 function escape_braces(markup: string): string {
 	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
 }
@@ -245,8 +242,6 @@ function wrap(b: HighlightedBlock, wrapper: string | false): HighlightedBlock {
 	return { ...b, before: `<div class="${wrapper}">${b.before}`, after: `${b.after}</div>` };
 }
 
-/** The meta without its title: the code chrome's `data-file` label shows it in place of mdsvex's
- *  figure title, so a block has one header. */
 function untitled(raw: string): string {
 	return fence_meta(`x ${raw}`)
 		.parts.filter((p) => !(p.startsWith('[') || p.startsWith('title=')))
@@ -271,9 +266,6 @@ function one_variant(inner: HighlightConfig, fence: Fence, ctx: Context): Highli
 	}
 }
 
-/** One fence through the pipeline (meta, variants, highlighting) and the ogygia chrome: `data-lang`,
- *  its code id and `data-file` on the `<pre>`, all variants inline in one switcher, and the wrapper
- *  class around it. */
 function render_fence(
 	inner: HighlightConfig,
 	cfg: ResolvedHighlight,
@@ -374,7 +366,6 @@ export function fence_highlighter(
 	};
 }
 
-/** A context for a fence highlighted outside a markdown compile: its warnings are coded. */
 function snippet_context(): Context {
 	return {
 		filename: undefined,

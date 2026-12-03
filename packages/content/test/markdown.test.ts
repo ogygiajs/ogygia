@@ -4,6 +4,10 @@ import { compile } from 'svelte/compiler';
 import { extensions, ogygiaPreprocess, wrap_html } from '../src/markdown/index.ts';
 import { normalize_highlight } from '../src/markdown/highlight.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { bridge } from '../src/bridge.ts';
 
 describe('markdown preset', () => {
 	it('exposes .svx / .md extensions', () => {
@@ -298,6 +302,82 @@ describe('scoped heading ids', () => {
 	});
 });
 
+describe('the compiled module', () => {
+	it('leaves a .svelte file to the Vite plugin', async () => {
+		const out = await ogygiaPreprocess().markup?.({
+			content: '<p>hi</p>',
+			filename: '/x/a.svelte'
+		});
+		expect(out).toBeUndefined();
+	});
+
+	it('a frontmatter value holding </script> cannot end the module script', async () => {
+		const code = await render(dedent`
+			---
+			title: a </script><script>alert(1)</script>
+			---
+
+			# Hi
+		`);
+		expect(code.match(/<\/script>/g)).toHaveLength(1);
+		expect(code).toContain('\\u003c/script>');
+		expect(() => compile(code, { generate: 'server' })).not.toThrow();
+	});
+
+	it('adds its lines to a page that has its own module script, never a second one', async () => {
+		const code = await render(dedent`
+			<script module>
+				export const x = 1;
+			</script>
+
+			# Hi
+		`);
+		expect(code.match(/<script (?:context="module"|module)>/g)).toHaveLength(1);
+		expect(() => compile(code, { generate: 'server' })).not.toThrow();
+	});
+
+	it('a fence with a title has one header: its data-file, with no figure caption', async () => {
+		const code = await render(dedent`
+			\`\`\`ts title="a.ts"
+			let a = 1;
+			\`\`\`
+		`);
+		expect(code).toContain('data-file="a.ts"');
+		expect(code).not.toMatch(/<figure|<figcaption/);
+	});
+
+	it('a page with no plugin of the app’s own keeps no plugin data', async () => {
+		const code = await render(dedent`
+			# Hi
+
+			[a](/b)
+		`);
+		expect(code).not.toMatch(/plugin_data/);
+	});
+
+	it('its raw source is a lazy self-import with a literal path Vite can split', async () => {
+		const code = await render('# Hi');
+		expect(code).toContain(
+			'export const __ogygia_source = () => import("./page.md?raw").then((m) => m.default);'
+		);
+	});
+
+	it('the build scan reads every page under src, skips node_modules, and keeps each compiled page', async () => {
+		const root = mkdtempSync(join(tmpdir(), 'og-scan-'));
+		mkdirSync(join(root, 'src/a'), { recursive: true });
+		mkdirSync(join(root, 'src/node_modules'), { recursive: true });
+		writeFileSync(join(root, 'src/a/page.md'), '# Kept');
+		writeFileSync(join(root, 'src/node_modules/dep.md'), '# Skipped');
+		writeFileSync(join(root, 'src/b.svelte'), '<p>not a page</p>');
+		ogygiaPreprocess();
+		await bridge.scan!({ root, readFile: (abs) => readFileSync(abs, 'utf8') });
+		const files = [...bridge.contentModules].map(([file]) => file);
+		expect(files).toEqual([join(root, 'src/a/page.md')]);
+		expect([...bridge.contentModules][0]![1]).toContain('Kept');
+		rmSync(root, { recursive: true, force: true });
+	});
+});
+
 describe('code-block ids', () => {
 	const FENCE = dedent`
 		\`\`\`ts
@@ -308,6 +388,15 @@ describe('code-block ids', () => {
 	it('stamps a scoped `slug-code-<hash>` id onto the <pre> in the SSR HTML', async () => {
 		const code = await render(['## Install', '', FENCE].join('\n'));
 		expect(code).toMatch(/<pre [^>]*id="install-code-[a-z0-9]+"/);
+	});
+
+	it('the id of `let a = 1;` is the one the copy chrome gives it (test/browser/code-chrome.test.ts)', async () => {
+		const code = await render(dedent`
+			\`\`\`ts
+			let a = 1;
+			\`\`\`
+		`);
+		expect(code).toMatch(/<pre [^>]*id="code-3xrfri"/);
 	});
 
 	it('uses a bare `code-<hash>` id for a block before any heading', async () => {

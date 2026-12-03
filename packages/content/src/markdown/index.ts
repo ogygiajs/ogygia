@@ -142,13 +142,10 @@ export type MarkdownOptions = MarkdownHighlightOptions & {
 	region?: boolean;
 };
 
-/** Rewrite marked island imports in already-compiled Svelte via the plugin's in-process bridge
- *  (the plugin owns `transform`; we register `scan`). No-op when the ogygia plugin isn't active. */
 function transform_islands(content: string, filename: string): string | null {
 	return bridge.transform ? bridge.transform(content, filename) : null;
 }
 
-/** Each file's modification time now, or -1 for one that is gone. */
 function stamps_of(files: readonly string[]): number[] {
 	return files.map((f) => {
 		try {
@@ -166,20 +163,12 @@ function unchanged(files: readonly string[] | undefined, stamps: readonly number
 	return now.every((t, i) => t !== -1 && t === stamps?.[i]);
 }
 
-/**
- * Inject a lazy `__ogygia_source` export — a self-import of the file's own `?raw` variant — into the
- * compiled module. The specifier is a STATIC LITERAL (`./<basename>?raw`), so Vite analyzes it and
- * code-splits the raw text into its own chunk; the bytes load only when `source()` is called and
- * never reach the client.
- */
 function source_line(filename: string): string | null {
 	const base = filename.replace(BACKSLASH_G, '/').split('/').pop() ?? '';
 	if (!base) return null;
 	return `export const __ogygia_source = () => import(${JSON.stringify(`./${base}?raw`)}).then((m) => m.default);`;
 }
 
-/** Inject module-script lines (a `source` export, a slot import) into the compiled module: into its
- *  module script when it has one, else a new one. Never two module scripts (illegal). */
 function inject_module(code: string, lines: string[]): string {
 	if (!lines.length) return code;
 	const block = lines.join('\n');
@@ -193,14 +182,11 @@ function inject_module(code: string, lines: string[]): string {
 	`;
 }
 
-/** A value as the JSON of a script, with no `<` that could end the script. */
 function script_json(value: unknown, all_lt: boolean): string {
 	const json = JSON.stringify(value);
 	return all_lt ? json.replace(LT_G, '\\u003c') : json.replace(LT_SCRIPT_G, '\\u003c');
 }
 
-/** The module with ogygia's `metadata` (the frontmatter, the outline and the links) in place of
- *  the frontmatter mdsvex exports. */
 function with_metadata(
 	code: string,
 	frontmatter: Record<string, unknown> | undefined,
@@ -214,7 +200,6 @@ function with_metadata(
 	return `${code.slice(0, at)}${line}${code.slice(at + theirs.length)}`;
 }
 
-/** Where an mdsvex error says it is: line from 1, column from 0. */
 function where(e: unknown): { line: number; column: number } {
 	const at = highlight_error_at(e);
 	if (at) return at;
@@ -227,13 +212,6 @@ function where(e: unknown): { line: number; column: number } {
 	};
 }
 
-/**
- * Register a build-time island scanner on the bridge so islands authored inside `.svx` / `.md`
- * content get their client chunks emitted. ogygia's own scan (in `buildStart`) reads only
- * `.svelte` / `.ts`; a content page becomes Svelte only after mdsvex, which is our job. The scanner
- * walks `src` for the configured extensions, runs the markup pipeline, and registers each via
- * {@link transform_islands}. Set synchronously at config time — always before `buildStart` reads it.
- */
 function register_island_scanner(
 	run_markup: (content: string, filename: string) => Promise<unknown>,
 	exts: readonly string[]
@@ -362,8 +340,6 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 		name: 'ogygia-markdown',
 		async markup(input: { content: string; filename?: string }) {
 			const path = (input.filename ?? '').split('?')[0]!;
-			// The island transform runs here for CONTENT files only: islands in a `.svelte` belong to
-			// the Vite plugin's transform hook, which runs before this markup hook.
 			if (!exts.some((x) => path.endsWith(x))) return undefined;
 			const filename = input.filename ?? '';
 

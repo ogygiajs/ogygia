@@ -1,11 +1,3 @@
-/**
- * ogygia's own pass over a markdown document, as one mdsvex 1.x parse plugin: heading ids (an
- * explicit `{#id}`, else a scoped slug), the `metadata.headings` outline, hover permalinks, the
- * `metadata.links` audit list, a stable id per code fence, and the element overrides.
- *
- * What it collects stays in the plugin (never `ctx.add`), so a document with no plugin of the app's
- * own compiles with no `plugin_data`, and a static page stays one static region.
- */
 import type { NodeView, ParsePlugin } from 'mdsvex/compile';
 import { random } from '@ogygia/machine';
 import { fnv1a32 } from '@ogygia/core/plugin/utils';
@@ -86,7 +78,6 @@ export type DocumentFacts = {
 
 type View = NodeView;
 
-/** The tag names a node renders as, for the override table. */
 function tag_of(node: View, depth: number | undefined): string | null {
 	for (const [tag, s] of SLOTTED) {
 		if (s.type !== node.type) continue;
