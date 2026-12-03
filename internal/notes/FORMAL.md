@@ -19,23 +19,23 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 
 ## What is where
 
-| Path                              | What it holds                                                                                                                                                                    |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `internal/formal/promises/`       | What a user is owed, as TLA+ operators, written from the README and AGENTS.md (each quotes the line it comes from). No mechanism. Never written from the code.                   |
-| `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, its `Rests` step and what it owes. Each checks the promise's operators. |
-| `internal/formal/machines/`       | Generated. One module per `machine()` definition in every package, from the definition's own `graph()`. Do not edit.                                                             |
-| `internal/formal/traces/`         | Each planted bug's counterexample, step by step, written by `pnpm formal`.                                                                                                       |
-| `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                |
-| `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                               |
-| `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                   |
+| Path                              | What it holds                                                                                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `internal/formal/promises/`       | What a user is owed, as TLA+ operators, written from the README and AGENTS.md (each quotes the line it comes from). No mechanism. Never written from the code.                             |
+| `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, what it owes and when each one owed is busy. Each checks the promise's operators. |
+| `internal/formal/machines/`       | Generated. One module per `machine()` definition in every package, from the definition's own `graph()`. Do not edit.                                                                       |
+| `internal/formal/traces/`         | Each planted bug's counterexample, step by step, written by `pnpm formal`.                                                                                                                 |
+| `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                          |
+| `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                         |
+| `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                             |
 
 ## Add a model
 
 1. Write the promise first, in `promises/<Thing>Promise.tla`, from the docs: quote the README or
    AGENTS.md line each operator comes from. If the docs do not say it, ask before you write it.
 2. Write the design in `designs/<Thing>.tla`. `EXTENDS Prelude, Planted`, and
-   `P == INSTANCE <Thing>Promise`. It declares `Init`, `App`, `Owers`, `OwedBy(o)` and `Rests`,
-   and never `Owed`, `Next`, `Spec` or any fairness: the run builds those (step 5). Make each call
+   `P == INSTANCE <Thing>Promise`. It declares `Init`, `App`, `Owers`, `Busy(o)` and `OwedBy(o)`,
+   and never `Owed`, `Rests`, `Next`, `Spec` or any fairness: the run builds those (step 5). Make each call
    into app code (a callback, a cleanup, an observer, a fetch) its own step, where the app may do
    anything: move a machine, close a scope, post again. A step of the app's and a step the design
    owes are two steps, even when the code takes them one after the other (what a handler waits on
@@ -45,44 +45,46 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 4. Name what the design owes: `Owers`, a set, and `OwedBy(o)`, the steps that must follow for
    each once something started. The rule: **what started ends**. The code's own steps go on; app
    code the code called returns (an observer, a cleanup, a handler's turn); work the app started
-   that the code waits on ends (a try comes back, a fetch lands, what a handler waits on settles,
+   that the code waits on ends (a try comes back, a fetch lands, a part of a `Promise.all`
+   settles, what a handler waits on settles,
    a job holding a queue's place releases it, an owner holding a lock frees it). Work that never
    ends hangs any code, so no primitive can promise past it. One owed per thing that can be owed
    at once (each handler, job, owner, flight, item), or one (`{"move"}`) when only one thing is in
    progress at a time. `Owers == {}` when every step is the app's, and then the model in
-   `src/models.ts` says why in `owes_nothing` (the run refuses one without the other, so a design
-   never drops what it owes unsaid).
-5. Name the design's end: a `Rests` action that is enabled exactly when nothing is owed (no move,
-   close, turn, try or flight in progress; what is left is the app's to do) and changes nothing.
-   The run builds the rest, the same for every design, in `src/run.ts`:
+   `src/models.ts` says why in `owes_nothing` (the run checks `Owers` is empty exactly when the
+   model says so, so a design never drops what it owes unsaid).
+5. Say when each one owed is busy: `Busy(o)`, a state predicate, true while o has work started
+   that has not ended (a handler posted and not done, dropped or STALE; a job pushed and not
+   released; a flight out). Write it from the docs' promise, never from the guards of the steps
+   it owes: a `Busy` that only copies when an owed step can be taken hides exactly the stuck
+   states the run looks for. The run builds the rest, the same for every design, in `src/run.ts`:
 
    ```tla
    Owed == \E o \in Owers : OwedBy(o)
+   Rests == ~(\E o \in Owers : Busy(o)) /\ UNCHANGED vars
    Next == App \/ Owed \/ Rests
    Spec == Init /\ [][Next]_vars /\ \A o \in Owers : WF_vars(OwedBy(o))
    ```
 
-   so fairness is only ever on what the design owes, by construction. A design that defines
-   `Owed`, `Next` or `Spec` is refused by name, and so is `WF_`, `SF_` or `ENABLED` in any module
-   a run reads (the design, its machine, and every module they extend or instance, the promises
-   and `Prelude` among them): only the run says what is fair and reads what is enabled. Every run
-   holds each design to four rules:
-   - `GoesOnOrRests`: in every state a step the design owes can be taken and changes something,
-     or the design rests. Only an owed step counts: an app's step (a close, a cancel, a deadline)
-     never stands in for the design's own progress, and a step that changes nothing never hides a
-     stuck state.
-   - `RestsOnlyWhenNothingOwed`: `Rests` is never enabled while a step of `Owed` is.
-   - `RestsChangesNothing`: a rest changes nothing.
-   - `WhatStartedEnds`: each one in `Owers` is, again and again, owed nothing
-     (`\A o \in Owers : []<>~ENABLED <<OwedBy(o)>>_vars`). Weak fairness is met by owed steps that
-     go round for ever without ending; this is not, so every one the design owes is held to a
-     liveness property even when the design states none of its own. App code a design calls ends
-     too: a handler waits at most `MaxWaits` times.
-
-   Together the first two pin `Rests` from both sides: it is enabled exactly when no owed step is.
-   Write it from the state (no handler waiting, no place held), never from what it owes: a `Rests`
-   that reads `Owed`, `OwedBy` or an action `OwedBy` names, itself or through another definition,
-   is refused by name, so it says independently what is in progress.
+   so fairness is only ever on what the design owes, and the design rests exactly when nothing is
+   busy, by construction. A design, or a module it extends, that defines anything the run builds
+   (`Owed`, `Rests`, `Next`, `Spec`, or a rule below), however it is spaced, is refused by name,
+   and so is `WF_`, `SF_` or `ENABLED` in any module a run reads (the design, its machine, and
+   every module they extend or instance, the promises and `Prelude` among them): only the run says
+   what is fair and reads what is enabled. Every run holds each design to four rules:
+   - `GoesOnOrRests`: while anything is busy, a step the design owes can be taken and changes
+     something. Only an owed step counts: an app's step (a close, a cancel, a deadline) never
+     stands in for the design's own progress, and a step that changes nothing never hides a stuck
+     state.
+   - `BusyWhileOwed`: a step owed by o is only ever taken while o is busy, so `Busy(o)` is never
+     narrower than what o is owed.
+   - `OnlyTheAppStartsWork`: an owed step never makes anyone busy who was not (an action
+     property). Work starts only by the app's steps, so owed steps cannot pass work from one to
+     another for ever, each one briefly done on every lap.
+   - `WhatStartedEnds`: `Busy(o) ~> ~Busy(o)` for each one in `Owers`. Weak fairness is met by
+     owed steps that go round for ever without ending; this is not, so every one the design owes
+     is held to a liveness property even when the design states none of its own. App code a
+     design calls ends too: a handler waits at most `MaxWaits` times.
 
 6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
@@ -91,7 +93,8 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    one owed step alone (a job waiting at its deadline goes stale by the timer, even when no holder
    ever releases) goes in the model's `fair_only_on`, by property, with an operator of the design
    naming that part of `Owers` (`Timers`): the run checks it again, in a run of its own, under weak
-   fairness on that part alone, so the rest of what is owed cannot stand in for it.
+   fairness on that part alone, with `WhatStartedEnds` for that part, so the rest of what is owed
+   cannot stand in for it. The part must be smaller than `Owers`: the run refuses all of it by name.
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute.
 8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
@@ -121,16 +124,21 @@ and must find it broken. Plant one where a stuck state can be written (a move or
 returns, a turn or a line that never moves). Every model that owes anything needs a bug that only
 a progress check finds: it leaves the design stuck or breaks a liveness property, and the run
 checks it against every safety property (the model's invariants and action properties, and
-`RestsOnlyWhenNothingOwed` and `RestsChangesNothing`) and finds them all holding. It shows that
-the design's `Rests` is not wide enough to hide a stuck state and that what it owes goes on, and
-not only because a safety property happened to break first. `test/run.test.ts` holds the runner
-to this: for every design that owes anything, a `Rests` widened to rest anywhere fails the run; a
-step that changes nothing added to `App` changes no verdict; a mailbox that never takes one
-handler back fails both by its liveness and, with that taken away, by `GoesOnOrRests` alone; a
-close that goes round for ever fails by `WhatStartedEnds` with Scope's own liveness taken away; a
-queue whose deadline timer never fires fails although every holder releases; and fairness or a `Spec` written in a design, fairness written in `Prelude`, a `Rests` that reads
-`ENABLED`, `OwedBy` or an owed action, and `Owers == {}` with no `owes_nothing` are each refused
-by name.
+`BusyWhileOwed` and `OnlyTheAppStartsWork`) and finds them all holding. Each such bug must also
+break `WhatStartedEnds` (under the property's own fairness, for one in `fair_only_on`): a stuck
+state or an endless loop the bug makes is one where something stays busy. So a `Busy` narrower
+than the work, which would let that state rest, fails the run by name, wherever a planted bug
+reaches. `test/run.test.ts` holds the runner to this: for every design that owes anything, a
+`Busy` that is never true and one that is always true fail the run; a step that changes nothing
+added to `App` changes no verdict; a mailbox that never takes one handler back fails both by its
+liveness and, with that taken away, by `GoesOnOrRests` alone; a close that goes round for ever
+fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose deadline timer
+never fires fails although every holder releases; two owed passing work back and forth for ever
+fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fails, by name where
+a planted bug shows the stuck state it hides; and fairness or a `Spec` written in a design,
+fairness written in `Prelude`, a `Rests` written in a design or in a module it extends (however
+it is spaced), a `Busy` that reads `ENABLED`, `fair_only_on` over all of `Owers`, and
+`Owers == {}` with no `owes_nothing` are each refused by name.
 
 ## Read a trace
 

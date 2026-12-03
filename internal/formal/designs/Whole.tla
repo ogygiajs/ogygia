@@ -24,6 +24,7 @@ Init ==
     /\ result = "pending"
 
 PartSettles(p, v) ==
+    /\ p \in Parts
     /\ part[p] = "pending"
     /\ part' = [part EXCEPT ![p] = v]
     /\ UNCHANGED <<open, result>>
@@ -35,25 +36,23 @@ ScopeCloses ==
                  THEN "stale" ELSE result
     /\ UNCHANGED part
 
-WorkLands ==
+WorkLands(o) ==
+    /\ o = "task"
     /\ result = "pending"
     /\ \A p \in Parts : part[p] # "pending"
     /\ ~(Bug("stale_never_lands") /\ \E p \in Parts : part[p] = "stale")
     /\ result' = IF (~open /\ ~Bug("late_answer")) \/ StaleSeen THEN "stale" ELSE "value"
     /\ UNCHANGED <<part, open>>
 
-\* The task settled, or a part is still out (the app's work): nothing is owed until a part settles.
-Rests ==
-    /\ result # "pending" \/ \E p \in Parts : part[p] = "pending"
-    /\ UNCHANGED vars
+App == ScopeCloses
 
-App ==
-    \/ \E p \in Parts, v \in {"value", "stale"} : PartSettles(p, v)
-    \/ ScopeCloses
-
-\* What the task is owed: once every part settled, the whole lands (Promise.all settles).
-Owers == {"task"}
-OwedBy(o) == WorkLands
+\* What each part is owed: the work the task waits on settles, with a value or STALE. What the task
+\* is owed: once every part settled, the whole lands (Promise.all settles).
+Owers == {"task"} \cup Parts
+Busy(o) == IF o = "task" THEN result = "pending" ELSE part[o] = "pending"
+OwedBy(o) ==
+    \/ WorkLands(o)
+    \/ \E v \in {"value", "stale"} : PartSettles(o, v)
 
 Fresh == result = "value" => P!NoStalePart(part)
 NeverHangs == P!SettledOnceClosed(open, result)

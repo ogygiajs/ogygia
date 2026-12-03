@@ -104,16 +104,12 @@ MoveReturns ==
     /\ visit' = IF Bug("detach_late") THEN visit + 1 ELSE visit
     /\ UNCHANGED <<state, log, heard, ran>>
 
-\* No move is in progress: nothing is left to run until the app moves again.
-Rests ==
-    /\ stack = <<>>
-    /\ UNCHANGED vars
-
 App == AppMoves
 
 \* What a move in progress is owed: the code's own steps, and each call into app code returning (an
 \* observer or a cleanup that never returns hangs any code, not only a machine).
 Owers == {"move"}
+Busy(o) == stack # <<>>
 OwedBy(o) ==
     \/ ObserverHears
     \/ ObserverHearsAndMoves

@@ -78,17 +78,12 @@ TryNotApplied(i) ==
     /\ IF Bug("true_on_fail") THEN Finish(i, "true") /\ UNCHANGED gave_up ELSE Failed(i)
     /\ UNCHANGED <<applied, put_order>>
 
-\* Nothing is out or in line: nothing is left to send until the app puts again.
-Rests ==
-    /\ sending = {}
-    /\ line = <<>>
-    /\ UNCHANGED vars
-
 App == \E i \in Items : Puts(i)
 
 \* What each item is owed: its try comes back, one way or another (applied, applied with its reply
 \* lost, or not applied; giveUp hears "a send that ran out of tries or time").
 Owers == Items
+Busy(i) == result[i] = "out"
 OwedBy(i) == TryApplied(i) \/ TryAppliedReplyLost(i) \/ TryNotApplied(i)
 
 NothingDropped == (sending = {} /\ line = <<>>) => \A i \in Items : P!Answered(result[i])

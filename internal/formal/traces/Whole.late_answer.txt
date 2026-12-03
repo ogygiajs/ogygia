@@ -5,15 +5,15 @@ It breaks NoLateAnswer.
      open = TRUE
      part = [p1 |-> "pending", p2 |-> "pending"]
      result = "pending"
-2. Part settles.
-     part: [p1 |-> "pending", p2 |-> "pending"]
-       -> [p1 |-> "value", p2 |-> "pending"]
-3. Part settles.
-     part: [p1 |-> "value", p2 |-> "pending"]
-       -> [p1 |-> "value", p2 |-> "value"]
-4. Scope closes.
+2. Scope closes.
      open: TRUE
        -> FALSE
+3. Part settles.
+     part: [p1 |-> "pending", p2 |-> "pending"]
+       -> [p1 |-> "value", p2 |-> "pending"]
+4. Part settles.
+     part: [p1 |-> "value", p2 |-> "pending"]
+       -> [p1 |-> "value", p2 |-> "value"]
 5. Work lands.
      result: "pending"
        -> "value"

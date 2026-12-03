@@ -3,15 +3,16 @@
  *
  * - Each design is checked with no bug planted, from the `Spec` the run builds (fairness on what it
  *   owes, and nothing else): every invariant, action property and liveness property must hold, and
- *   so must `HELD`: in every state an owed step can be taken or the design rests, it rests only
- *   when nothing it owes is left, and a rest changes nothing.
+ *   so must `HELD`: what each one it owes started ends, only the app starts work, an owed step is
+ *   only ever of work that started, and while any work is started an owed step can be taken.
  * - Each planted bug is checked alone, against the one property it names (or `GoesOnOrRests`
  *   alone, for a bug that leaves the design stuck): the checker must find it broken, or the
  *   property checks nothing. Its counterexample is written, in plain words, to
  *   `traces/<model>.<bug>.txt`.
  * - Every property must have a planted bug, and every name in a model's `today` must be one of its
  *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
- *   one that leaves it stuck or breaks a liveness property, and passes every safety check.
+ *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
+ *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,92 +26,65 @@ const FORMAL = join(ROOT, 'internal', 'formal');
 const TRACES = join(FORMAL, 'traces');
 
 /**
- * What every design is held to, beside its own properties, written once here for all of them:
+ * What every design is held to, beside its own properties, written once here for all of them. Each
+ * design says, for each one it owes, `Busy(o)`: o has work started that has not ended, a state
+ * predicate written from the docs' promise (a handler posted and not done, a job pushed and not
+ * released), never from the guards of the steps it owes. The run builds `Rests` from it (nothing
+ * is busy, and nothing changes), and holds the design to:
  *
- * - `GoesOnOrRests`: in every state a step the design owes (`Owed`: its own steps, app code it
- *   called returning, work it waits on ending) can be taken and changes something, or the design
- *   rests. Only an owed step counts: an app's step (a post, a close, a cancel) is the app's choice,
- *   so it never stands in for the design's own progress, and a step that changes nothing never
- *   hides a stuck state.
- * - `RestsOnlyWhenNothingOwed`: the design rests only when no step it owes is left. A `Rests` wider
- *   than that would hide a stuck state.
- * - `RestsChangesNothing`: a rest changes nothing.
- * - `WhatStartedEnds`: each one the design owes is, again and again, owed nothing. Weak fairness on
- *   `OwedBy(o)` is met by owed steps that go round for ever without ending; this is not, so every
- *   one in `Owers` is held to a liveness property even when the design states none of its own.
+ * - `GoesOnOrRests`: while any work is started, a step the design owes can be taken and changes
+ *   something. Only an owed step counts: an app's step (a post, a close, a cancel) is the app's
+ *   choice, so it never stands in for the design's own progress, and a step that changes nothing
+ *   never hides a stuck state.
+ * - `BusyWhileOwed`: a step owed by o is only ever of work o started: `Busy(o)` is never narrower
+ *   than what o is owed.
+ * - `OnlyTheAppStartsWork`: an owed step never starts work for anyone. So owed steps can never pass
+ *   work from one to another for ever, each one briefly done on every lap.
+ * - `WhatStartedEnds`: for each one owed, `Busy(o) ~> ~Busy(o)`. Weak fairness on `OwedBy(o)` is
+ *   met by owed steps that go round for ever without ending; this is not, so every one in `Owers`
+ *   is held to a liveness property even when the design states none of its own.
+ * - `OwesSomething`, or `OwesNothing` for a model that says why it owes nothing (`owes_nothing`):
+ *   `Owers` is not empty, or is.
  */
 const STUCK = 'GoesOnOrRests';
-const SAFE = { invariants: ['RestsOnlyWhenNothingOwed'], properties: ['RestsChangesNothing'] };
+const ENDS = 'WhatStartedEnds';
+const SAFE = { invariants: ['BusyWhileOwed'], properties: ['OnlyTheAppStartsWork'] };
 const HELD = {
 	invariants: [STUCK, ...SAFE.invariants],
-	properties: [...SAFE.properties, 'WhatStartedEnds']
+	properties: [...SAFE.properties, ENDS]
 };
 
-/**
- * What a design declares: `Init`, `App` (every step of the app), `Owers` and `OwedBy(o)` (what each
- * one it owes is owed) and `Rests`. The run builds `Owed`, `Next` and `Spec` from them, with weak
- * fairness on each `OwedBy(o)` and on nothing else: fairness is only ever on what the design owes,
- * by construction, never on an app's choice. A design that writes any of the three itself is
- * refused by name, and so is fairness or `ENABLED` in any module a run reads: only the run says
- * what is fair and reads what is enabled, so `Rests` and every property say something of their own.
- */
-const BUILT = /^(Owed|Next|Spec)\b[^=\n]*==/m;
 const FAIRNESS = /\b[WS]F_/;
 const ENABLED = /\bENABLED\b/;
 
 /** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
- *  extend or instance, on down. */
-function read_by(m: Model, modules: Record<string, string>): string[] {
+ *  extend (and, unless `extended_only`, instance), on down. */
+function read_by(m: Model, modules: Record<string, string>, extended_only = false): string[] {
 	const seen: string[] = [];
-	const next = [m.name, ...(m.over === undefined ? [] : [m.over])];
+	const next = [m.name, ...(m.over === undefined || extended_only ? [] : [m.over])];
 	for (let name = next.shift(); name !== undefined; name = next.shift()) {
 		const text = modules[name];
 		if (text === undefined || seen.includes(name)) continue;
 		seen.push(name);
-		for (const e of text.matchAll(/^EXTENDS ([^\n]+)/gm))
+		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
 			for (const n of e[1]!.split(',')) next.push(n.trim());
-		for (const i of text.matchAll(/\bINSTANCE (\w+)/g)) next.push(i[1]!);
+		if (!extended_only) for (const i of text.matchAll(/\bINSTANCE\s+(\w+)/g)) next.push(i[1]!);
 	}
 	return seen;
 }
 
-/** Each top-level definition of a module, by name: the text after its `==`. */
-function definitions(text: string): Map<string, string> {
-	const out = new Map<string, string>();
-	let name: string | null = null;
-	for (const line of text.split('\n')) {
-		const head = /^(\w+)(?:\([^)]*\))? ==(.*)$/.exec(line);
-		if (head !== null) {
-			name = head[1]!;
-			out.set(name, head[2]!);
-		} else if (/^\S/.test(line)) name = null;
-		else if (name !== null) out.set(name, `${out.get(name)!}\n${line}`);
-	}
-	return out;
+/** The first of `names` that `text` defines, however it is spaced, or null. */
+function defines(text: string, names: readonly string[]): string | null {
+	const at = new RegExp(
+		String.raw`^[ \t]*(?:LOCAL\s+)?(${names.join('|')})\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==`,
+		'm'
+	).exec(text);
+	return at === null ? null : at[1]!;
 }
 
-/** The first of `owed` that `from` reads, itself or through the module's other definitions. */
-function reads_any(
-	defs: Map<string, string>,
-	from: string,
-	owed: ReadonlySet<string>
-): string | null {
-	const seen = new Set<string>([from]);
-	const next = [from];
-	for (let name = next.shift(); name !== undefined; name = next.shift())
-		for (const [word] of (defs.get(name) ?? '').matchAll(/\b[A-Za-z_]\w*\b/g)) {
-			if (owed.has(word)) return word;
-			if (defs.has(word) && !seen.has(word)) {
-				seen.add(word);
-				next.push(word);
-			}
-		}
-	return null;
-}
-
-/** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`;
- *  its design defines what the run builds, writes `Rests` from what it owes, or owes nothing while
- *  its model does not say why. */
+/** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`, or
+ *  its design, or a module it extends, defines what the run builds (the checker would take either
+ *  definition without a word). */
 function refused(m: Model, modules: Record<string, string>): string | null {
 	for (const name of read_by(m, modules)) {
 		const text = modules[name]!;
@@ -118,31 +92,19 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 		if (fair !== null)
 			return `${m.name}: ${name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
 		if (ENABLED.test(text))
-			return `${m.name}: ${name}.tla reads ENABLED: only the run reads what is enabled, so a Rests or a property written from it says nothing of its own; write it from the state`;
+			return `${m.name}: ${name}.tla reads ENABLED: only the run reads what is enabled, so Busy or a property written from it says nothing of its own; write it from the state`;
 	}
-	const text = modules[m.name] ?? '';
-	const built = BUILT.exec(text);
-	if (built !== null)
-		return `${m.name}: ${m.name}.tla defines ${built[1]} itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests`;
-	const defs = definitions(text);
-	const owed = new Set(['Owed', 'OwedBy']);
-	for (const [word] of (defs.get('OwedBy') ?? '').matchAll(/\b[A-Za-z_]\w*\b/g))
-		if (defs.has(word)) owed.add(word);
-	const read = reads_any(defs, 'Rests', owed);
-	if (read !== null)
-		return `${m.name}: ${m.name}.tla's Rests reads ${read}, which is what it owes: write Rests from the state (nothing held, nobody waiting), never from what it owes`;
-	if (owes_nothing(text) && m.owes_nothing === undefined)
-		return `${m.name}: ${m.name}.tla owes nothing (Owers == {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends`;
-	if (!owes_nothing(text) && m.owes_nothing !== undefined)
-		return `${m.name}: its model says it owes nothing (owes_nothing), and ${m.name}.tla's Owers is not {}`;
+	const built = [...root_of(m).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
+	for (const name of read_by(m, modules, true)) {
+		const defined = defines(modules[name]!, built);
+		if (defined !== null)
+			return `${m.name}: ${name}.tla defines ${defined} itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to`;
+	}
 	return null;
 }
 
-/** Whether a design owes nothing (`Owers == {}`): every step is the app's. */
-export const owes_nothing = (text: string): boolean => /^Owers == \{\}$/m.test(text);
-
 /** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
- *  `Next` and `Spec` built from it, and `HELD`. */
+ *  `Rests`, `Next` and `Spec` built from it, and `HELD`. */
 function root_of(m: Model): { name: string; text: string } {
 	const over =
 		m.over === undefined
@@ -158,6 +120,8 @@ function root_of(m: Model): { name: string; text: string } {
 			([p, set]) => dedent`
 				Spec_${p} == Init /\\ [][Next]_vars /\\ \\A o \\in ${set} : WF_vars(OwedBy(o))
 				FairOnlyOnWhatIsOwed_${p} == ${set} \\subseteq Owers
+				FairOnlyOnAPart_${p} == ${set} # Owers
+				${ENDS}_${p} == \\A o \\in ${set} : Busy(o) ~> ~Busy(o)
 			`
 		)
 		.join('\n');
@@ -168,12 +132,15 @@ function root_of(m: Model): { name: string; text: string } {
 		${over}
 		${fair_only}
 		Owed == \\E o \\in Owers : OwedBy(o)
+		Rests == ~(\\E o \\in Owers : Busy(o)) /\\ UNCHANGED vars
 		Next == App \\/ Owed \\/ Rests
 		Spec == Init /\\ [][Next]_vars /\\ \\A o \\in Owers : WF_vars(OwedBy(o))
 		${STUCK} == ENABLED <<Owed>>_vars \\/ ENABLED Rests
-		RestsOnlyWhenNothingOwed == ENABLED Rests => ~ENABLED <<Owed>>_vars
-		RestsChangesNothing == [][~Rests]_vars
-		WhatStartedEnds == \\A o \\in Owers : []<>~ENABLED <<OwedBy(o)>>_vars
+		BusyWhileOwed == \\A o \\in Owers : ENABLED <<OwedBy(o)>>_vars => Busy(o)
+		OnlyTheAppStartsWork == [][Owed => \\A o \\in Owers : (Busy(o))' => Busy(o)]_vars
+		${ENDS} == \\A o \\in Owers : Busy(o) ~> ~Busy(o)
+		OwesSomething == Owers # {}
+		OwesNothing == Owers = {}
 		====
 	`;
 	return { name, text: `${text}\n` };
@@ -259,22 +226,30 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
-		const text = modules[m.name] ?? '';
 		const why = refused(m, modules);
 		if (why !== null) {
 			failures.push(why);
 			continue;
 		}
-		const owes = !owes_nothing(text);
+		const owes = m.owes_nothing === undefined;
+		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
 		const design = check_model(
 			m,
 			modules,
 			[],
-			[...m.invariants, ...HELD.invariants],
+			[owing, ...m.invariants, ...HELD.invariants],
 			[...m.properties, ...m.liveness, ...HELD.properties]
 		);
 		states += Math.max(design.result.distinct, 0);
+		if (design.result.name === owing) {
+			failures.push(
+				owes
+					? `${m.name}: ${m.name}.tla owes nothing (Owers is {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends`
+					: `${m.name}: its model says it owes nothing (owes_nothing), and ${m.name}.tla's Owers is not {}`
+			);
+			continue;
+		}
 		if (design.result.status !== 'ok') {
 			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
 			for (const line of steps(design)) failures.push(`    ${line}`);
@@ -289,8 +264,23 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 				);
 				continue;
 			}
-			const alone = check_model(m, modules, [], [`FairOnlyOnWhatIsOwed_${p}`], [p], spec_for(m, p));
-			if (alone.result.status !== 'ok') {
+			const alone = check_model(
+				m,
+				modules,
+				[],
+				[`FairOnlyOnWhatIsOwed_${p}`, `FairOnlyOnAPart_${p}`],
+				[p, `${ENDS}_${p}`],
+				spec_for(m, p)
+			);
+			if (alone.result.name === `FairOnlyOnAPart_${p}`)
+				failures.push(
+					`${m.name}: fair_only_on gives ${p} fairness on ${set}, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers`
+				);
+			else if (alone.result.name === `FairOnlyOnWhatIsOwed_${p}`)
+				failures.push(
+					`${m.name}: fair_only_on gives ${p} fairness on ${set}, which is not a part of Owers: fairness is only ever on what the design owes`
+				);
+			else if (alone.result.status !== 'ok') {
 				failures.push(
 					`${m.name}: ${p} does not hold under weak fairness on ${set} alone: ${said(alone)}`
 				);
@@ -331,7 +321,15 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 					[...m.invariants, ...SAFE.invariants],
 					[...m.properties, ...SAFE.properties]
 				);
-				if (safe.result.status === 'ok') progress_only++;
+				if (safe.result.status === 'ok') {
+					progress_only++;
+					const ends = m.fair_only_on?.[breaks] === undefined ? ENDS : `${ENDS}_${breaks}`;
+					const seen = check_model(m, modules, [b.name], [], [ends], spec_for(m, breaks));
+					if (seen.result.status !== 'liveness')
+						failures.push(
+							`${m.name}: planted bug ${b.name} ${stuck ? 'leaves it stuck' : `breaks ${b.breaks}`} and passes every safety check, yet ${ends} holds (${said(seen)}): Busy is narrower than the work that started, so a stuck state would rest`
+						);
+				}
 			}
 			const file = `${m.name}.${b.name}.txt`;
 			const today = m.today.find((t) => t.bug === b.name);
@@ -348,7 +346,7 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 		}
 		if (owes && progress_only === 0)
 			failures.push(
-				`${m.name}: no planted bug leaves it stuck or breaks a liveness property while it passes every safety check, so nothing shows that its Rests is no wider than the truth and that what it owes goes on`
+				`${m.name}: no planted bug leaves it stuck or breaks a liveness property while it passes every safety check, so nothing shows that its Busy is no narrower than the work and that what it owes goes on`
 			);
 	}
 	return { failures, traces, lines, states, properties, live, planted };

@@ -69,23 +69,17 @@ AcquireAborted(o) ==
     /\ queue' = SelectSeq(queue, LAMBDA x : x.owner # o)
     /\ UNCHANGED <<cur, minted, tok, asks, granted>>
 
-\* The lock is free, nobody waits and no owner holds a token: nothing is left to run until an owner
-\* asks again (take and seize mint at most MaxTokens tokens, so a run ends once they are minted).
-Rests ==
-    /\ cur = 0
-    /\ queue = <<>>
-    /\ \A o \in Owners : tok[o] = 0
-    /\ UNCHANGED vars
-
 App ==
     \/ \E o \in Owners : Takes(o)
     \/ \E o \in Owners : AcquireWaits(o)
     \/ \E o \in Owners : Seizes(o)
     \/ \E o \in Owners : AcquireAborted(o)
 
-\* What each owner is owed: holding a token, it frees it once its work ends (`try { ... } finally
+\* What each owner is owed, from its take, seize or acquire until it frees: waiting, it is served in
+\* its turn; holding a token, it frees it once its work ends (`try { ... } finally
 \* { free(token) }`). Work that never ends holds the lock for ever, in any lock.
 Owers == Owners
+Busy(o) == tok[o] # 0 \/ Queued(o)
 OwedBy(o) == Frees(o)
 
 Exclusive == P!Exclusive({o \in Owners : tok[o] # 0 /\ tok[o] = cur})

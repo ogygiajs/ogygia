@@ -107,24 +107,20 @@ OwnerCloses ==
     /\ line' = IF Bug("close_keeps_line") THEN line ELSE <<>>
     /\ UNCHANGED <<holding, pushed, timed, due>>
 
-\* No place is held and no job waits: nothing is owed until the app pushes again.
-Rests ==
-    /\ holding = 0
-    /\ Waiting = {}
-    /\ line = <<>>
-    /\ UNCHANGED vars
-
 App ==
     \/ \E j \in Jobs : Pushes(j)
     \/ \E j \in Jobs : ReleasesAgain(j)
     \/ \E j \in Jobs : Cancelled(j)
     \/ OwnerCloses
 
-\* What each job is owed: once started, its work ends and it releases its place (start(job, place):
-\* "place is its until place.release()"; work that never ends holds its place for ever, in any
-\* queue); while it waits with a deadline, its deadline comes and the timer the queue armed for it
-\* runs (what the queue started ends).
+\* What each job is owed: pushed, it is started in its turn, and once started its work ends and it
+\* releases its place (start(job, place): "place is its until place.release()"; work that never
+\* ends holds its place for ever, in any queue); while it waits with a deadline, its deadline comes
+\* and the timer the queue armed for it runs (what the queue started ends).
 Owers == Jobs \X {"work", "deadline"}
+Busy(o) ==
+    IF o[2] = "work" THEN st[o[1]] \in {"waiting", "started"}
+    ELSE st[o[1]] = "waiting" /\ timed[o[1]]
 OwedBy(o) ==
     IF o[2] = "work" THEN Releases(o[1])
     ELSE DeadlineComes(o[1]) \/ TimerRuns(o[1])

@@ -19,3 +19,10 @@ It leaves the design stuck.
 3. Owed by.
      st: <<"started", "new", "new">>
        -> <<"released", "new", "new">>
+4. Pushes.
+     line: <<>>
+       -> <<2>>
+     pushed: <<1>>
+       -> <<1, 2>>
+     st: <<"released", "new", "new">>
+       -> <<"released", "waiting", "new">>

@@ -101,22 +101,15 @@ OwnerCloses ==
              [] OTHER -> pc[h]]
     /\ UNCHANGED <<holder, posted, started, waited>>
 
-\* Nothing holds the turn, nothing is queued, and no handler is running, waiting or due its turn
-\* back: nothing is owed until the app posts again.
-Rests ==
-    /\ holder = 0
-    /\ queue = <<>>
-    /\ \A h \in Handlers : pc[h] \notin {"running", "waiting", "settled", "ready", "queued"}
-    /\ UNCHANGED vars
-
 App ==
     \/ \E g \in Handlers : AppPosts(g)
     \/ \E h, g \in Handlers : HandlerPosts(h, g)
     \/ OwnerCloses
 
-\* What each handler is owed: its turn returns (it waits or ends), what it waits on settles, and
-\* the box takes it back.
+\* What each handler is owed, from its post until it is done, dropped or STALE: its turn comes, its
+\* turn returns (it waits or ends), what it waits on settles, and the box takes it back.
 Owers == Handlers
+Busy(h) == pc[h] \notin {"new", "done", "dropped", "stale"}
 OwedBy(h) == HandlerWaits(h) \/ HandlerEnds(h) \/ WorkSettled(h) \/ TakenBack(h)
 
 OneTurn == P!OneTurn({h \in Handlers : pc[h] = "running"})

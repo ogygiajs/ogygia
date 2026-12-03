@@ -80,17 +80,16 @@ Stops ==
            THEN [wait[w] EXCEPT !.status = "stale"] ELSE wait[w]]
     /\ UNCHANGED <<state, asked>>
 
-\* Nothing is ever owed: every step is the app's (a wait, a move, a stop), and a wait settles in
-\* the step that answers it or puts it out of reach.
-Rests == UNCHANGED vars
-
 App ==
     \/ \E w \in Waiters, k \in States : Waits(w, k)
     \/ \E t \in States : Moves(t)
     \/ \E f, t \in States : MovesFrom(f, t)
     \/ Stops
 
+\* Nothing is ever owed: every step is the app's (a wait, a move, a stop), and a wait settles in
+\* the step that answers it or puts it out of reach.
 Owers == {}
+Busy(o) == FALSE
 OwedBy(o) == FALSE
 
 NeverHangs == \A w \in Waiters :

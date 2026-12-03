@@ -143,11 +143,6 @@ CloseReturns ==
               /\ UNCHANGED owed
     /\ UNCHANGED <<held, owner, ran, order, snap>>
 
-\* No close is running: nothing is left to run until the app gives or closes again.
-Rests ==
-    /\ stack = <<>>
-    /\ UNCHANGED vars
-
 App ==
     \/ \E s \in Scopes : AppGives(s)
     \/ \E s \in Scopes : AppCloses(s)
@@ -155,6 +150,7 @@ App ==
 \* What a close in progress is owed: its own steps, and each cleanup it calls returning (a cleanup
 \* that never returns hangs any code, not only a scope).
 Owers == {"close"}
+Busy(o) == stack # <<>>
 OwedBy(o) ==
     \/ ChildCloses
     \/ ParentWaitsForChild

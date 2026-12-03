@@ -176,7 +176,11 @@ describe('pnpm formal', () => {
 			edited('Lock', (text) =>
 				busy_is('Holds(o) \\/ Waits(o)')(text).replace(
 					/^Busy\(o\) ==/m,
-					'Holds(o) == tok[o] # 0\nWaits(o) == Queued(o)\nBusy(o) =='
+					dedent`
+						Holds(o) == tok[o] # 0
+						Waits(o) == Queued(o)
+						Busy(o) ==
+					`
 				)
 			)
 		);
@@ -186,8 +190,16 @@ describe('pnpm formal', () => {
 	it('fails a design that writes its own Rests, however it is spaced, or in a module it extends, and says so', () => {
 		const lock = model('Lock');
 		const rests = 'Rests == cur = 0 /\\ queue = <<>> /\\ UNCHANGED vars';
-		for (const written of [rests, rests.replace(' ==', '=='), rests.replace(' ==', '  =='), rests.replace(' ==', '\n    ==')]) {
-			const out = check_models([lock], edited('Lock', (text) => before_app(text, written)));
+		for (const written of [
+			rests,
+			rests.replace(' ==', '=='),
+			rests.replace(' ==', '  =='),
+			rests.replace(' ==', '\n    ==')
+		]) {
+			const out = check_models(
+				[lock],
+				edited('Lock', (text) => before_app(text, written))
+			);
 			assert.deepEqual(out.failures, [
 				'Lock: Lock.tla defines Rests itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
 			]);
@@ -302,10 +314,7 @@ describe('pnpm formal', () => {
 
 	it('fails fair_only_on that names all of Owers, and says so', () => {
 		const queue = model('Queue');
-		const out = check_models(
-			[{ ...queue, fair_only_on: { TimedWaiterServed: 'Owers' } }],
-			MODULES
-		);
+		const out = check_models([{ ...queue, fair_only_on: { TimedWaiterServed: 'Owers' } }], MODULES);
 		assert.ok(
 			out.failures.includes(
 				"Queue: fair_only_on gives TimedWaiterServed fairness on Owers, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers"

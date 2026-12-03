@@ -107,12 +107,6 @@ AsksAgain(c) ==
     /\ caller' = [caller EXCEPT ![c] = "idle"]
     /\ UNCHANGED <<entry, kept_from, flight, landed, late, joined>>
 
-\* No flight is out and no caller waits: nothing is owed until a caller asks again.
-Rests ==
-    /\ \A f \in Flights : landed[f] # "out"
-    /\ \A c \in Callers : caller[c] # "waiting"
-    /\ UNCHANGED vars
-
 App ==
     \/ \E c \in Callers : Gets(c)
     \/ \E f \in Flights : LandsLate(f)
@@ -124,6 +118,7 @@ App ==
 \* What each flight is owed: its work, which the code waits on, ends (with an answer or a
 \* failure). Work that never ends holds its callers for ever, in any code.
 Owers == Flights
+Busy(f) == landed[f] = "out"
 OwedBy(f) == \E outcome \in {"ok", "failed"}, keep \in BOOLEAN : Lands(f, outcome, keep)
 
 OneFlight == P!OneFlight({f \in Flights : landed[f] = "out"})
