@@ -1,0 +1,5 @@
+---
+'@ogygia/core': patch
+---
+
+A region rendered outside its page (a hole, a batch, a remote call) waits at most 5 s for its page's data lookup, and a server process runs at most 8 page loads for lookups at once, up to their first answer (a streamed promise in the page's data runs on after its place is given back). A lookup that gives up, or whose request ends, aborts its data request, so the page's `event.request.signal` fires; its load keeps its place until ogygia's handle has finished it, or for at most 60 s, then it is written off and said (`outside_page_lookup_written_off`). While every place is held by a given-up load, new lookups miss at once and the process says so once (`outside_page_lookups_stuck`). A failed lookup is now logged in production as `outside_page_data_unavailable` (once per page until it works again, at most 10 lines a minute), every miss is counted and a minute with misses not said one by one is summed up (`outside_page_data_missed`), and the region still renders with an empty `page.data`.

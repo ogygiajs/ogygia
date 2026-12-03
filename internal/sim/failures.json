@@ -1418,6 +1418,42 @@
 			"name": "recovered, and not: each once, with the identity and the location that failed"
 		},
 		{
+			"site": "packages/core/src/policies.ts > (module) > policy:8",
+			"reason": "a page lookup's deadline (page_facts, 5 s): proved: a longer or no deadline turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > Lookups > look_up > enter > timer:0",
+			"reason": "a page load for a lookup that never ends is written off at 60 s, so its place comes back: proved: a write-off that never fires turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose page loads never end hears the give-up on its signal, says once that every place is stuck, and recovers when the stuck loads are written off"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > Lookups > look_up > enter > timer:1",
+			"reason": "a page lookup past its deadline becomes a miss while its load runs on: proved: a timer that never fires in time turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > abort:0",
+			"reason": "a lookup data request that reaches the handle after its lookup gave up runs no page load: proved: without the check the test turns red",
+			"test": "packages/core/test/handle-failures.test.ts",
+			"name": "whose lookup already gave up runs no page load"
+		},
+		{
+			"site": "packages/core/src/server/page-facts.ts > answering_lookup > reject:0",
+			"reason": "a lookup data request whose handle answer fails still gives the lookup's place back: proved: without the rejection handler the test turns red",
+			"test": "packages/core/test/handle-failures.test.ts",
+			"name": "gives its lookup's place back when the page's answer fails"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > load > .catch:0",
+			"reason": "a page load that rejects becomes a miss said with its reason, and its place goes back: proved: without the catch the test turns red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose answer cannot be read is said with its reason and gives its place back"
+		},
+		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:0",
 			"reason": "a hole's look-up of its page's data whose request throws: proved: the failure thrown instead of a miss turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",

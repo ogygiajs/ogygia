@@ -87,3 +87,14 @@ export const region_other_build: Policy = /* @__PURE__ */ policy({
 	jitter: 0,
 	deadline: Infinity
 });
+
+/** A page lookup for a render outside its page (server/render-page.ts): one try within 5 s, the wait
+ *  for a lookup place included (#2371). It runs the page's whole server load, so an upstream that
+ *  hangs would hold every region request open; past this the render goes on with an empty
+ *  `page.data`, said in production. The region's own render deadline starts after it. */
+export const page_facts: Policy = /* @__PURE__ */ policy({
+	attempts: 1,
+	backoff: 0,
+	jitter: 0,
+	deadline: 5_000
+});

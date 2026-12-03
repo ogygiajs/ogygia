@@ -20,16 +20,27 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { devalue_text } from './devalue-text.ts';
-import { flights, STALE, type Scope } from '@ogygia/machine';
+import {
+	clock,
+	flights,
+	plainQueue,
+	say,
+	scope,
+	STALE,
+	type Place,
+	type Queue,
+	type Scope
+} from '@ogygia/machine';
+import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
 import { open_reads } from '../plugin/reads.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
-import { look_up_page, type PageFacts } from './page-facts.ts';
+import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
 import { merge_seed_ask, shape_page_data, type SeedAsk, type SeedKeys } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
-import { line } from '../messages/server.ts';
+import { line, warn } from '../messages/server.ts';
 import { note_hole_page_read } from './rules.ts';
 import { bucket32 } from '../contract/hash.ts';
 import { server_ports } from '../server-ports.ts';
@@ -77,6 +88,171 @@ type LookUp = {
 /** Why a page-facts look-up's inputs are not its key: a request has one look-up. */
 const ONE_PER_REQUEST = 'a request has one look-up';
 
+/** The most page loads a process runs for lookups at once: each runs the page's whole server load.
+ *  A load its lookup gave up on keeps its place until ogygia's handle has finished answering it. */
+export const PAGE_LOOKUPS_AT_ONCE = 8;
+/** The most `outside_page_data_unavailable` lines a process says per window; every miss is counted,
+ *  and a window with misses not said one by one is summed up in one line once it is over. */
+export const PAGE_LOOKUP_LINES_PER_WINDOW = 10;
+/** The window `PAGE_LOOKUP_LINES_PER_WINDOW` counts over. */
+export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
+/** How long after it started a page load for a lookup that has not ended is written off: its place
+ *  is freed and it is said, so a process always gets its lookups back. */
+export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
+
+type Missed = { miss: string };
+type Waiter = { enter: (place: Place) => void; gone: () => void };
+
+class Lookups {
+	static #held: Lookups | undefined;
+	static get(): Lookups {
+		return (Lookups.#held ??= new Lookups());
+	}
+	static reset(): void {
+		const held = Lookups.#held;
+		Lookups.#held = undefined;
+		if (held) held.#life.close();
+	}
+	readonly #life: Scope = scope();
+	readonly #places: Queue<Waiter> = plainQueue<Waiter>({
+		name: 'page lookups',
+		max: PAGE_LOOKUPS_AT_ONCE,
+		start: (waiter, place) => waiter.enter(place),
+		stale: (waiter) => waiter.gone(),
+		now: clock.mono
+	});
+	readonly #given_up = new Set<Scope>();
+	readonly #said = say();
+	readonly #stuck = say();
+	#window = { at: -Infinity, lines: 0, misses: 0 };
+
+	#all_given_up(): boolean {
+		const holding = this.#places.holding;
+		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
+	}
+
+	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
+		const places = this.#places;
+		if (this.#all_given_up()) {
+			this.#stuck.once('stuck', () =>
+				warn('outside_page_lookups_stuck', {
+					at_once: PAGE_LOOKUPS_AT_ONCE,
+					write_off_s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+				})
+			);
+			return Promise.resolve({
+				miss: `all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline, so no new one was started`
+			});
+		}
+		const ms = page_facts_policy.deadline;
+		const deadline = clock.mono() + ms;
+		const call = owner.child();
+		const stop = owner.child();
+		return new Promise((resolve) => {
+			let hold: Scope | null = null;
+			let ended = false;
+			let done = false;
+			const settle = (answer: PageFacts | Missed) => {
+				if (done) return;
+				done = true;
+				if (hold) {
+					this.#given_up.add(hold);
+					stop.close();
+				}
+				call.close();
+				resolve(answer);
+			};
+			const waiter: Waiter = {
+				enter: (place) => {
+					const held = (hold = this.#life.child());
+					held.defer(() => {
+						this.#given_up.delete(held);
+						place.release();
+						if (!this.#all_given_up()) this.#stuck.ok('stuck');
+					});
+					held.timeout(() => {
+						warn('outside_page_lookup_written_off', {
+							path: ask.page.pathname,
+							s: PAGE_LOOKUP_WRITE_OFF_MS / 1000
+						});
+						held.close();
+					}, PAGE_LOOKUP_WRITE_OFF_MS);
+					const id = lookup_opened(held);
+					call.timeout(
+						() => settle({ miss: `the data request took longer than ${ms} ms` }),
+						Math.max(0, deadline - clock.mono())
+					);
+					// oxlint-disable-next-line ogygia/no-silent-failures -- load() never rejects: a rejection is its miss
+					void load(ask, owner, { id, signal: stop.signal }).then((answer) => {
+						hold = null;
+						settle(answer);
+						lookup_fetched(id);
+					});
+				},
+				gone: () =>
+					settle({
+						miss: ended
+							? 'its request ended first'
+							: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
+					})
+			};
+			call.defer(() => {
+				ended = true;
+				if (hold) settle({ miss: 'its request ended first' });
+				else places.cancel(waiter);
+			});
+			const free = places.waiting === 0 && places.holding < PAGE_LOOKUPS_AT_ONCE;
+			places.push(waiter, free ? undefined : deadline);
+		});
+	}
+
+	#window_now(): number {
+		const now = clock.mono();
+		const w = this.#window;
+		if (now - w.at < PAGE_LOOKUP_LINES_WINDOW_MS) return now;
+		if (w.misses > w.lines)
+			warn('outside_page_data_missed', {
+				misses: w.misses,
+				unsaid: w.misses - w.lines,
+				window_s: PAGE_LOOKUP_LINES_WINDOW_MS / 1000,
+				ago_s: Math.round((now - w.at) / 1000)
+			});
+		this.#window = { at: -Infinity, lines: 0, misses: 0 };
+		return now;
+	}
+
+	missed(path: string, miss: string): void {
+		const now = this.#window_now();
+		const w = this.#window;
+		if (w.misses++ === 0) w.at = now;
+		if (w.lines >= PAGE_LOOKUP_LINES_PER_WINDOW) return;
+		this.#said.once(path, () => {
+			w.lines++;
+			warn('outside_page_data_unavailable', { path, miss });
+		});
+	}
+
+	worked(path: string): void {
+		this.#window_now();
+		this.#said.ok(path);
+	}
+}
+
+/** Ends every page lookup this process holds, and its line counts: the next lookup starts afresh. */
+export function reset_page_lookups(): void {
+	Lookups.reset();
+}
+
+function load(
+	{ page, fetch, decoders }: LookUp,
+	owner: Scope,
+	lookup: { id: string; signal: AbortSignal }
+): Promise<PageFacts | Missed> {
+	return look_up_page(page, fetch, decoders, owner, lookup).catch((e: unknown): Missed => ({
+		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
+	}));
+}
+
 /**
  * Each request's look-up of its page's facts, a flight of one key the request owns: looked up once
  * per request (a failed one is not kept), its answer the page's facts (null: unavailable), its
@@ -88,14 +264,20 @@ const looked_up = request_local((owner: Scope) =>
 		// one look-up: the request owns this flights, and its page, fetch and decoders are its own
 		key: [],
 		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
-		run: ({ page, fetch, decoders }): Promise<PageFacts | null> =>
-			look_up_page(page, fetch, decoders, owner).then((facts) => {
-				if (!('miss' in facts)) return facts;
-				server_ports()?.render_page_warn?.(
-					line('outside_page_data_unavailable', { path: page.pathname, miss: facts.miss })
-				);
-				return null;
-			})
+		run: (ask): Promise<PageFacts | null> =>
+			owner.closed
+				? Promise.resolve(null)
+				: Lookups.get()
+						.look_up(ask, owner)
+						.then((facts) => {
+							const path = ask.page.pathname;
+							if (!('miss' in facts)) {
+								Lookups.get().worked(path);
+								return facts;
+							}
+							Lookups.get().missed(path, facts.miss);
+							return null;
+						})
 	})
 );
 
