@@ -84,15 +84,30 @@ function read_name(html: string, from: number): number {
 	return i;
 }
 
-/** A tag name, lower-cased only when it has an upper-case letter (the common case allocates nothing
- *  beyond the slice). */
-export function tag_name(html: string, from: number, to: number): string {
-	const name = html.slice(from, to);
-	for (let k = from; k < to; k++) {
-		const c = html.charCodeAt(k);
-		if (c >= 65 && c <= 90) return name.toLowerCase();
+/** `s` with its ASCII letters lower-cased and every other character as it is, as HTML lowers a tag
+ *  name (`X-É` is `x-É`). A name with no upper-case ASCII letter comes back as it is. */
+export function ascii_lower(s: string): string {
+	let ascii = true;
+	let upper = false;
+	for (let k = 0; k < s.length; k++) {
+		const c = s.charCodeAt(k);
+		if (c > 127) ascii = false;
+		else if (c >= 65 && c <= 90) upper = true;
 	}
-	return name;
+	if (!upper) return s;
+	if (ascii) return s.toLowerCase();
+	let out = '';
+	for (let k = 0; k < s.length; k++) {
+		const c = s.charCodeAt(k);
+		out += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : s[k];
+	}
+	return out;
+}
+
+/** A tag name, lower-cased (ASCII only) when it has an upper-case letter (the common case allocates
+ *  nothing beyond the slice). */
+export function tag_name(html: string, from: number, to: number): string {
+	return ascii_lower(html.slice(from, to));
 }
 
 /**

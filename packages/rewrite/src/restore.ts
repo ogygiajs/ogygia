@@ -91,6 +91,7 @@ export function restore_with(
 	const W = roots.g;
 	const words = (s: string | null | undefined): string[] =>
 		(s ?? '').split(/[\t\n\f\r ]+/).filter(Boolean);
+	const trim = (s: string): string => s.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 	const sheets = roots.data(
 		'__og_sheets',
 		(v) => v instanceof Map,
@@ -232,7 +233,7 @@ export function restore_with(
 						const own = new Set(words(v));
 						const theirs = [v ?? ''];
 						for (const t of Array.from(el.classList)) if (!own.has(t)) theirs.push(t);
-						const merged = theirs.join(' ').trim();
+						const merged = trim(theirs.join(' '));
 						if (merged) el.setAttribute('class', merged);
 						else el.removeAttribute('class');
 					} else if (v === null) el.removeAttribute(name);
@@ -384,7 +385,7 @@ export function restore_with(
 	 *  as its declarations, an empty value as absent (Svelte's hydration reads neither; a render's
 	 *  serializer rewrites both). */
 	const norm = (name: string, value: string | null): string | null => {
-		if (value === null || value.trim() === '')
+		if (value === null || trim(value) === '')
 			return name === 'class' || name === 'style' ? null : value;
 		if (name === 'class') return words(value).sort().join(' ');
 		if (name === 'style')
@@ -393,11 +394,8 @@ export function restore_with(
 				.map((d) => {
 					const c = d.indexOf(':');
 					return c === -1
-						? d.trim()
-						: `${d.slice(0, c).trim().toLowerCase()}:${d
-								.slice(c + 1)
-								.trim()
-								.replace(/\s+/g, ' ')}`;
+						? trim(d)
+						: `${trim(d.slice(0, c)).toLowerCase()}:${trim(d.slice(c + 1)).replace(/[\t\n\f\r ]+/g, ' ')}`;
 				})
 				.filter(Boolean)
 				.join(';');

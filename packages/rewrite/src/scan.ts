@@ -1,5 +1,6 @@
 import { MarkupCursor } from '@ogygia/core/internal/instruments';
 import {
+	ascii_lower,
 	custom_name,
 	page_close,
 	page_open,
@@ -23,10 +24,10 @@ const MAX_NEEDLES = 8;
 export function matcher(spec: MatchSpec): Matcher {
 	if (typeof spec === 'function') return { test: spec, needles: null };
 	if (typeof spec === 'string') {
-		const prefix = spec.toLowerCase();
+		const prefix = ascii_lower(spec);
 		return { test: (name) => name.startsWith(prefix), needles: [`<${prefix}`] };
 	}
-	const names = new Set(spec.map((s) => s.toLowerCase()));
+	const names = new Set(spec.map(ascii_lower));
 	const needles = names.size <= MAX_NEEDLES ? [...names].map((n) => `<${n}`) : null;
 	return { test: (name) => names.has(name), needles };
 }

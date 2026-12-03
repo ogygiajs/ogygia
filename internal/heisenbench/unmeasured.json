@@ -3173,7 +3173,7 @@
 			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~543c6f",
+			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~8e09ad",
 			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
 		},
 		{

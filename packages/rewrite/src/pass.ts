@@ -5,6 +5,7 @@ import { MarkupCursor, OG_HEAD, OG_RESTORE, OG_STAND_INS } from '@ogygia/core/in
 import { DEV } from 'esm-env';
 import { buggify, random } from '@ogygia/machine';
 import {
+	ascii_lower,
 	check_script,
 	closes_all,
 	HTML_SPACE,
@@ -631,7 +632,7 @@ function used_sheet(s: RewriteSheet): UsedSheet {
 	for (const e of typeof s.usedBy === 'string' ? [s.usedBy] : s.usedBy!)
 		if (e === '*') all = true;
 		else if (e.startsWith('.')) classes.add(e.slice(1));
-		else tags.add(e.toLowerCase());
+		else tags.add(ascii_lower(e));
 	return { key: s.key, all, tags, classes };
 }
 
