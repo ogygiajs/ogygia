@@ -8,11 +8,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as devalue from 'devalue';
 import type { RequestEvent } from '@sveltejs/kit';
+import { clock } from '@ogygia/machine';
 
 import {
 	prepare_render_page,
 	render_page,
-	PAGE_LOOKUPS_AT_ONCE
+	PAGE_LOOKUPS_AT_ONCE,
+	PAGE_LOOKUP_LINES_PER_WINDOW,
+	PAGE_LOOKUP_LINES_WINDOW_MS
 } from '../src/server/render-page.ts';
 import { configure_islands_endpoint } from '../src/server/endpoint.ts';
 import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts';
@@ -54,37 +57,38 @@ describe('a page lookup', () => {
 	it('whose data request never answers ends at its deadline, renders an empty page and is said in production', async () => {
 		vi.useFakeTimers();
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		let aborted = false;
-		const event = hole_request(((_: string, init?: RequestInit) => {
-			init?.signal?.addEventListener('abort', () => (aborted = true));
-			return new Promise<Response>(() => {});
-		}) as RequestEvent['fetch']);
+		let answer = () => {};
+		const event = hole_request(
+			(() =>
+				new Promise<Response>((resolve) => {
+					answer = () => resolve(new Response(kit_data({})));
+				})) as RequestEvent['fetch']
+		);
 		let ready = false;
 		void Promise.resolve(prepare_render_page(event, undefined, true)).then(() => (ready = true));
 		await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1);
 		expect(ready).toBe(false);
 		await vi.advanceTimersByTimeAsync(1);
 		expect(ready).toBe(true);
-		expect(aborted).toBe(true);
 		expect(render_page(undefined, event)!.data).toEqual({});
 		expect(said.mock.calls.flat().join('\n')).toContain('outside_page_data_unavailable');
+		answer();
+		await vi.advanceTimersByTimeAsync(0);
 	});
 
-	it('whose request ends stops its data request and settles at once', async () => {
-		let aborted = false;
-		const event = hole_request(((_: string, init?: RequestInit) => {
-			return new Promise<Response>((_resolve, reject) => {
-				init?.signal?.addEventListener('abort', () => {
-					aborted = true;
-					reject(init.signal!.reason);
-				});
-			});
-		}) as RequestEvent['fetch']);
+	it('whose request ends settles at once, without waiting for its page load', async () => {
+		let answer: (() => void) | undefined;
+		const event = hole_request(
+			(() =>
+				new Promise<Response>((resolve) => {
+					answer = () => resolve(new Response(kit_data({})));
+				})) as RequestEvent['fetch']
+		);
 		const looking = Promise.resolve(prepare_render_page(event, undefined, true));
-		await new Promise((r) => setTimeout(r, 0));
+		await vi.waitFor(() => expect(answer).toBeDefined());
 		end_request_scope(request_scope(event.request));
 		await looking;
-		expect(aborted).toBe(true);
+		answer!();
 	});
 
 	it('that fails is said once per page until a lookup of that page works again', async () => {
@@ -198,14 +202,52 @@ describe('a page lookup', () => {
 		const all = Promise.all(
 			events.map((e) => Promise.resolve(prepare_render_page(e, undefined, true)))
 		);
-		await new Promise((r) => setTimeout(r, 20));
-		expect(running).toBe(PAGE_LOOKUPS_AT_ONCE);
-		while (gates.length) {
+		await vi.waitFor(() => expect(running).toBe(PAGE_LOOKUPS_AT_ONCE));
+		for (let answered = 0; answered < total; answered++) {
+			await vi.waitFor(() => expect(gates.length).toBeGreaterThan(0));
 			gates.shift()!();
-			await new Promise((r) => setTimeout(r, 0));
 		}
 		await all;
 		expect(most).toBe(PAGE_LOOKUPS_AT_ONCE);
 		for (const e of events) expect(render_page(undefined, e)!.data).toEqual({ who: 'visitor' });
+	});
+
+	it('whose answer cannot be read is said with its reason and gives its place back', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const broken = (async () => ({
+			ok: true,
+			status: 200,
+			body: {
+				getReader() {
+					throw new Error('the body is locked');
+				}
+			}
+		})) as unknown as RequestEvent['fetch'];
+		for (let i = 0; i <= PAGE_LOOKUPS_AT_ONCE; i++)
+			await prepare_render_page(hole_request(broken, 'https://a.test/broken'), undefined, true);
+		expect(said.mock.calls.flat().join('\n')).toContain('the lookup failed (the body is locked)');
+		const working = hole_request(
+			(async () => new Response(kit_data({ ok: 1 }))) as RequestEvent['fetch']
+		);
+		await prepare_render_page(working, undefined, true);
+		expect(render_page(undefined, working)!.data).toEqual({ ok: 1 });
+	});
+
+	it('that fails on many pages says at most a few lines a window, counts the rest into the next line, and says a page left out on its next miss', async () => {
+		let now = 2 ** 50;
+		vi.spyOn(clock, 'mono').mockImplementation(() => now);
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const failing = (async () => new Response(null, { status: 503 })) as RequestEvent['fetch'];
+		const look = (page: string) =>
+			prepare_render_page(hole_request(failing, `https://a.test/many/${page}`), undefined, true);
+		const extra = 5;
+		for (let i = 0; i < PAGE_LOOKUP_LINES_PER_WINDOW + extra; i++) await look(`p${i}`);
+		expect(said).toHaveBeenCalledTimes(PAGE_LOOKUP_LINES_PER_WINDOW);
+		now += PAGE_LOOKUP_LINES_WINDOW_MS;
+		await look(`p${PAGE_LOOKUP_LINES_PER_WINDOW}`);
+		expect(said).toHaveBeenCalledTimes(PAGE_LOOKUP_LINES_PER_WINDOW + 1);
+		const line = said.mock.calls.at(-1)!.join(' ');
+		expect(line).toContain(`/many/p${PAGE_LOOKUP_LINES_PER_WINDOW}`);
+		expect(line).toContain(`${extra} more unavailable lookups went unsaid`);
 	});
 });

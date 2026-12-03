@@ -20,8 +20,16 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { devalue_text } from './devalue-text.ts';
-import { flights, say, STALE, type Scope } from '@ogygia/machine';
-import { ConcurrencyGate, is_run_timeout } from '../runtime/concurrency.ts';
+import {
+	clock,
+	flights,
+	plainQueue,
+	say,
+	STALE,
+	type Place,
+	type Queue,
+	type Scope
+} from '@ogygia/machine';
 import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
 import { open_reads } from '../plugin/reads.ts';
@@ -79,41 +87,122 @@ type LookUp = {
 /** Why a page-facts look-up's inputs are not its key: a request has one look-up. */
 const ONE_PER_REQUEST = 'a request has one look-up';
 
-/** The most page lookups running at once in a process: each runs the page's whole server load. */
+/** The most page loads a process runs for lookups at once: each runs the page's whole server load.
+ *  A load its lookup gave up on keeps its place until it ends. */
 export const PAGE_LOOKUPS_AT_ONCE = 8;
+/** The most `outside_page_data_unavailable` lines a process says per window; the rest are counted
+ *  into the next line. */
+export const PAGE_LOOKUP_LINES_PER_WINDOW = 10;
+/** The window `PAGE_LOOKUP_LINES_PER_WINDOW` counts over. */
+export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
+
+type Missed = { miss: string };
+type Waiter = { enter: (place: Place) => void; gone: () => void };
 
 class Lookups {
 	static #held: Lookups | undefined;
 	static get(): Lookups {
 		return (Lookups.#held ??= new Lookups());
 	}
-	readonly gate = new ConcurrencyGate(PAGE_LOOKUPS_AT_ONCE);
-	readonly said = say();
+	readonly #places: Queue<Waiter> = plainQueue<Waiter>({
+		name: 'page lookups',
+		max: PAGE_LOOKUPS_AT_ONCE,
+		start: (waiter, place) => waiter.enter(place),
+		stale: (waiter) => waiter.gone(),
+		now: clock.mono
+	});
+	#given_up = 0;
+	readonly #said = say();
+	#window_at = -Infinity;
+	#lines = 0;
+	#unsaid = 0;
+
+	/** A lookup of `ask.page`: within the policy's deadline, the wait for a place included. Its
+	 *  load holds a place until it ends, even past the deadline; with every place held by such a
+	 *  load, the lookup misses at once and starts none. */
+	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
+		const places = this.#places;
+		if (places.holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up >= places.holding)
+			return Promise.resolve({
+				miss: `all ${PAGE_LOOKUPS_AT_ONCE} page loads for lookups are still running past their deadline, so no new one was started`
+			});
+		const ms = page_facts_policy.deadline;
+		const deadline = clock.mono() + ms;
+		const call = owner.child();
+		return new Promise((resolve) => {
+			let loading = false;
+			let ended = false;
+			let done = false;
+			const settle = (answer: PageFacts | Missed) => {
+				if (done) return;
+				done = true;
+				if (loading) this.#given_up++;
+				call.close();
+				resolve(answer);
+			};
+			const waiter: Waiter = {
+				enter: (place) => {
+					loading = true;
+					call.timeout(
+						() => settle({ miss: `the data request took longer than ${ms} ms` }),
+						Math.max(0, deadline - clock.mono())
+					);
+					// oxlint-disable-next-line ogygia/no-silent-failures -- load() never rejects: a rejection is its miss
+					void load(ask, owner).then((answer) => {
+						loading = false;
+						if (done) this.#given_up--;
+						place.release();
+						settle(answer);
+					});
+				},
+				gone: () =>
+					settle({
+						miss: ended
+							? 'its request ended first'
+							: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
+					})
+			};
+			call.defer(() => {
+				ended = true;
+				if (loading) settle({ miss: 'its request ended first' });
+				else places.cancel(waiter);
+			});
+			const free = places.waiting === 0 && places.holding < PAGE_LOOKUPS_AT_ONCE;
+			places.push(waiter, free ? undefined : deadline);
+		});
+	}
+
+	/** Says a lookup of `path` that missed: once per page until a lookup of it works again, and at
+	 *  most `PAGE_LOOKUP_LINES_PER_WINDOW` lines per window; one past it is counted into the next
+	 *  line, and said again on its next miss. */
+	missed(path: string, miss: string): void {
+		const now = clock.mono();
+		if (now - this.#window_at >= PAGE_LOOKUP_LINES_WINDOW_MS) {
+			this.#window_at = now;
+			this.#lines = 0;
+		}
+		if (this.#lines >= PAGE_LOOKUP_LINES_PER_WINDOW) {
+			this.#unsaid++;
+			return;
+		}
+		this.#said.once(path, () => {
+			this.#lines++;
+			warn('outside_page_data_unavailable', { path, miss, unsaid: this.#unsaid });
+			this.#unsaid = 0;
+		});
+	}
+
+	/** A lookup of `path` worked: its next miss is said again. */
+	worked(path: string): void {
+		this.#said.ok(path);
+	}
 }
 
-function bounded_look_up(
-	{ page, fetch, decoders }: LookUp,
-	owner: Scope
-): Promise<PageFacts | { miss: string }> {
-	const { gate } = Lookups.get();
-	const stop = new AbortController();
-	owner.defer(() => stop.abort());
-	const ms = page_facts_policy.deadline;
-	return gate
-		.run(() => look_up_page(page, fetch, decoders, owner, stop.signal), {
-			deadline_ms: ms,
-			signal: stop.signal
-		})
-		.catch((e: unknown) => {
-			const ended = stop.signal.aborted;
-			stop.abort();
-			if (ended) return { miss: 'its request ended first' };
-			return {
-				miss: is_run_timeout(e)
-					? `the data request took longer than ${ms} ms`
-					: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
-			};
-		});
+/** One page load for a lookup: its answer, or a miss; it never rejects. */
+function load({ page, fetch, decoders }: LookUp, owner: Scope): Promise<PageFacts | Missed> {
+	return look_up_page(page, fetch, decoders, owner).catch((e: unknown): Missed => ({
+		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
+	}));
 }
 
 /**
@@ -128,16 +217,17 @@ const looked_up = request_local((owner: Scope) =>
 		key: [],
 		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
 		run: (ask): Promise<PageFacts | null> =>
-			bounded_look_up(ask, owner).then((facts) => {
-				const path = ask.page.pathname;
-				const { said } = Lookups.get();
-				if (!('miss' in facts)) {
-					said.ok(path);
-					return facts;
-				}
-				said.once(path, () => warn('outside_page_data_unavailable', { path, miss: facts.miss }));
-				return null;
-			})
+			Lookups.get()
+				.look_up(ask, owner)
+				.then((facts) => {
+					const path = ask.page.pathname;
+					if (!('miss' in facts)) {
+						Lookups.get().worked(path);
+						return facts;
+					}
+					Lookups.get().missed(path, facts.miss);
+					return null;
+				})
 	})
 );
 

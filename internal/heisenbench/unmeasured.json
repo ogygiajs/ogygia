@@ -2449,24 +2449,64 @@
 			"reason": "the process's page-lookup places, made once (one field read after), constant work; run by packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > bounded_look_up",
-			"reason": "once per request that looks its page up (a Kit fetch and a request scope, not cloneable): one gate run around look_up_page, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up",
+			"reason": "once per request that looks its page up (a Kit fetch and a request scope, not cloneable): two counter reads, one child scope, one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > bounded_look_up > catch:0~ddf52e",
-			"reason": "a page lookup that timed out, found no place or whose request ended: one abort and one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43",
+			"reason": "a page lookup's waiter: two closures, one defer and one queue push, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > bounded_look_up > defer:0~84f8ec",
-			"reason": "aborts a page lookup's data request when its request ends: one abort, constant work"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > defer:0~df2fd3",
+			"reason": "a page lookup whose request ended: one settle or one queue cancel, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > bounded_look_up > run:0~62a1db",
-			"reason": "starts one page lookup in its place (a Kit fetch, not cloneable), constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > settle",
+			"reason": "answers a page lookup once: one counter step, one scope close, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > request_local:0~f63933 > trustedFlights:0~13854e > run > then:0~070be8 > once:1~877de5",
-			"reason": "says a failed page lookup, once per page path per failing streak: one warn, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > enter",
+			"reason": "starts one page load in its place (a Kit fetch, not cloneable) and its deadline timer, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > enter > then:0~57d003",
+			"reason": "a page load ended: one counter step, one place release, one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > enter > timeout:0~41c41f",
+			"reason": "a page lookup past its deadline: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > look_up > Promise:0~b3bb43 > waiter > gone",
+			"reason": "a page lookup that found no place or whose request ended while it waited: one miss string and one settle, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > missed",
+			"reason": "says a failed page lookup at most once per page per streak and a few lines a window: a clock read, two counter checks, one say, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > missed > once:1~c19bc7",
+			"reason": "one warn line for a failed page lookup, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > trustedPlainQueue:0~86d188 > stale",
+			"reason": "hands a page lookup's waiter its end: one call, constant work"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > trustedPlainQueue:0~86d188 > start",
+			"reason": "hands a page lookup's waiter its place: one call, constant work"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > worked",
+			"reason": "a page lookup worked: one say key cleared, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > load",
+			"reason": "one page load for a lookup (a Kit fetch, not cloneable): look_up_page with a catch, constant work beside it; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > load > catch:0~c35540",
+			"reason": "a page load that rejected: one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
 		},
 		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #record_page > finally:0~9b8aec",

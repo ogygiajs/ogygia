@@ -1424,22 +1424,16 @@
 			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
 		},
 		{
-			"site": "packages/core/src/server/render-page.ts > bounded_look_up > .catch:0",
-			"reason": "a page lookup past its deadline becomes a miss: proved: without it the look-up rejects and the test turns red",
+			"site": "packages/core/src/server/render-page.ts > Lookups > look_up > enter > timer:0",
+			"reason": "a page lookup past its deadline becomes a miss while its load runs on: proved: a timer that never fires in time turns the test red",
 			"test": "packages/core/test/render-page-bounded.test.ts",
 			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
 		},
 		{
-			"site": "packages/core/src/server/render-page.ts > bounded_look_up > abort:0",
-			"reason": "a page lookup given up aborts its data request: proved: without the abort the test turns red",
+			"site": "packages/core/src/server/render-page.ts > load > .catch:0",
+			"reason": "a page load that rejects becomes a miss said with its reason, and its place goes back: proved: without the catch the test turns red",
 			"test": "packages/core/test/render-page-bounded.test.ts",
-			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
-		},
-		{
-			"site": "packages/core/src/server/render-page.ts > bounded_look_up > abort:1",
-			"reason": "a page lookup whose request ended aborts its data request: proved: without it the look-up waits for its deadline and the test turns red",
-			"test": "packages/core/test/render-page-bounded.test.ts",
-			"name": "whose request ends stops its data request and settles at once"
+			"name": "whose answer cannot be read is said with its reason and gives its place back"
 		},
 		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:0",

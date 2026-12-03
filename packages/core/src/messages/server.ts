@@ -401,12 +401,16 @@ export const SERVER_WARNINGS = {
 		`
 	},
 	outside_page_data_unavailable: {
-		text: (a: { path: string; miss: string }): string =>
-			`${a.path}: the page's data for a render outside it is unavailable: ${a.miss}. The render sees an empty page.data.`,
+		text: (a: { path: string; miss: string; unsaid?: number }): string =>
+			`${a.path}: the page's data for a render outside it is unavailable: ${a.miss}. The render sees an empty page.data.${a.unsaid ? ` ${a.unsaid} more unavailable lookups went unsaid since the last line (at most 10 lines a minute).` : ''}`,
 		details: (): string => prose`
 			A region rendered outside its page (an islands endpoint request) reads that page's
 			\`page.data\`, which ogygia looks up from the page. The lookup failed for the reason given,
-			so the region rendered with an empty \`page.data\`.
+			so the region rendered with an empty \`page.data\`. A lookup waits at most 5 s, and a
+			server process runs at most 8 page loads for lookups at once: a load that outlives its
+			lookup keeps its place until it ends, and while every place is held that way, lookups
+			miss at once without starting a load. Each page is said once until a lookup of it works
+			again, and at most 10 lines a minute; the rest are counted into the next line.
 		`
 	},
 	outside_page_data_key: {
