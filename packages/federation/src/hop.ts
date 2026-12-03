@@ -33,7 +33,6 @@ export class Redirected extends Error {
 	}
 }
 
-/** Whether `res` is a redirect, or the answer of a fetch that followed one away from `u`. */
 function moved(res: Response, u: URL): boolean {
 	if (res.type === 'opaqueredirect' || res.redirected) return true;
 	if (res.status >= 300 && res.status < 400) return true;
