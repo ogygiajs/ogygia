@@ -233,7 +233,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 				path.resolve(path.dirname(filename), spec.slice(0, spec.lastIndexOf('?')));
 			refuse_html_images(filename, code);
 			let marked = 0;
-			code = code.replace(marked_g,(_, payload: string) => {
+			code = code.replace(marked_g, (_, payload: string) => {
 				const spec = Buffer.from(payload, 'base64url').toString('utf8');
 				const name = `__og_md_image_${marked++}`;
 				lines.push(`import ${name} from ${JSON.stringify(spec)};`);

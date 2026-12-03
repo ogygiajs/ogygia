@@ -112,7 +112,12 @@ describe('twoslash', () => {
 
 	const twoslashed = async (lang: string, source: string, twoslash?: Twoslash) => {
 		const f = mark({ lang, raw_meta: '', meta: {}, source });
-		return highlight(f.source, f.lang, { highlight: { twoslash: twoslash ?? (await map) } }, f.raw_meta);
+		return highlight(
+			f.source,
+			f.lang,
+			{ highlight: { twoslash: twoslash ?? (await map) } },
+			f.raw_meta
+		);
 	};
 
 	it('a fence that does not type-check here renders plain, with no directive or preamble', async () => {

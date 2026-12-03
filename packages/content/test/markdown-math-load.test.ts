@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 
 const loads = vi.hoisted(() => ({ fail: true }));
@@ -14,7 +15,12 @@ vi.mock('mdsvex/math', async (importOriginal) => {
 
 it('a math renderer that does not load fails the page coded, and the next compile loads it again', async () => {
 	const pp = ogygiaPreprocess({ math: { renderer: 'temml' } });
-	const page = { content: '```math\nx\n```\n', filename: '/x/math-load.md' };
+	const content = dedent`
+		\`\`\`math
+		x
+		\`\`\`
+	`;
+	const page = { content, filename: '/x/math-load.md' };
 	await expect(pp.markup!(page)).rejects.toMatchObject({
 		code: 'content_markdown_compile_failed',
 		message: expect.stringContaining('katex is not installed')

@@ -285,7 +285,15 @@ describe('the highlighter over generated code', () => {
 		const shows = async (c: string, l = 'typescript') => text_of(await highlight(c, l, BARE));
 		expect(await shows('a // [!hl]')).toBe('a');
 		expect(await shows('a // [!hl] [!em]')).toBe('a');
-		expect(await shows('x // [!hl]\n// [!focus]\ny')).toBe('x\ny');
+		const focused = dedent`
+			x // [!hl]
+			// [!focus]
+			y
+		`;
+		expect(await shows(focused)).toBe(dedent`
+			x
+			y
+		`);
 		expect(await shows('a // x [!hl] y')).toBe('a // x       y');
 		expect(await shows('a /* [!err] */ b', 'css')).toBe('a              b');
 		expect(await shows('<!-- [!hl] -->', 'html')).toBe('');

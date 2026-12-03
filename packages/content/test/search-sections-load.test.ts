@@ -7,7 +7,11 @@ vi.mock('../src/site/search-sections.ts', () => {
 });
 
 const collection = {
-	get: async () => ({ data: { title: 'Install' }, meta: { headings: [] }, source: async () => 'Lead.\n' })
+	get: async () => ({
+		data: { title: 'Install' },
+		meta: { headings: [] },
+		source: async () => 'Lead.\n'
+	})
 };
 const outline = {
 	addresses: async () => ['start/install'],

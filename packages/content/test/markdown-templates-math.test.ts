@@ -26,7 +26,16 @@ describe("mdsvex's templates, passed through", () => {
 	});
 
 	it("a page's frontmatter template key picks one", async () => {
-		const code = await render({ templates }, '---\ntemplate: blog\n---\n\n# Hi');
+		const code = await render(
+			{ templates },
+			dedent`
+				---
+				template: blog
+				---
+
+				# Hi
+			`
+		);
 		expect(code).toContain('/x/Blog.svelte');
 	});
 

@@ -58,21 +58,36 @@ describe('every element markdown writes can be overridden', () => {
 	});
 
 	it('one table part overridden leaves the rest of the table as plain elements', async () => {
-		const code = await render('| a |\n|-|\n| 1 |\n', ['td']);
+		const table = dedent`
+			| a |
+			|-|
+			| 1 |
+		`;
+		const code = await render(table, ['td']);
 		expect(code).toMatch(/<table>\s*<thead>\s*<tr>\s*<th>a<\/th>/);
 		expect(code).toContain('<Og__Slot tag="td">1</Og__Slot>');
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
 	});
 
 	it('a rule and a line break render through the slot', async () => {
-		const code = await render('a\\\nb\n\n---\n', ['hr', 'br']);
+		const page = dedent`
+			a\\
+			b
+
+			---
+		`;
+		const code = await render(page, ['hr', 'br']);
 		expect(code).toContain('<Og__Slot tag="br"');
 		expect(code).toContain('<Og__Slot tag="hr"');
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
 	});
 
 	it("a task item's checkbox renders through the slot, checked as written", async () => {
-		const code = await render('- [x] done\n- [ ] todo\n', ['input']);
+		const list = dedent`
+			- [x] done
+			- [ ] todo
+		`;
+		const code = await render(list, ['input']);
 		expect(code).toContain('<Og__Slot tag="input" type="checkbox" checked disabled');
 		expect(code).toContain('<Og__Slot tag="input" type="checkbox" disabled');
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
@@ -84,7 +99,12 @@ describe('every element markdown writes can be overridden', () => {
 	});
 
 	it("a code block's pre renders through the slot, highlighted as before", async () => {
-		const code = await render('```ts\nlet a = 1;\n```\n', ['pre']);
+		const fence = dedent`
+			\`\`\`ts
+			let a = 1;
+			\`\`\`
+		`;
+		const code = await render(fence, ['pre']);
 		expect(code).toMatch(/<Og__Slot tag="pre"[^>]*class="twinkleplop/);
 		expect(code).not.toMatch(/<pre[\s>]/);
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();

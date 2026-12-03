@@ -293,7 +293,11 @@ describe('scoped heading ids', () => {
 	});
 
 	it('a heading of an expression slugs it as written: `# {title}` is `title`, not `section`', async () => {
-		const code = await render('# {title}\n\n## Step {n} of {total}');
+		const code = await render(dedent`
+			# {title}
+
+			## Step {n} of {total}
+		`);
 		expect(code).toContain('id="title"');
 		expect(code).toContain('id="title-step-n-of-total"');
 	});

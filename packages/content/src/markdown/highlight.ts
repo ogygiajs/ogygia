@@ -83,7 +83,9 @@ function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 function is_map(
 	twoslash: NonNullable<ResolvedHighlight['highlight']['twoslash']>
 ): twoslash is Record<string, HtmlHighlighter> {
-	return typeof twoslash === 'object' && Object.values(twoslash).some((v) => typeof v === 'function');
+	return (
+		typeof twoslash === 'object' && Object.values(twoslash).some((v) => typeof v === 'function')
+	);
 }
 
 async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {

@@ -1,8 +1,8 @@
 import { bench } from '@bench/heisenbench/bench';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { create_highlight, load_default_languages, type HighlightConfig } from 'mdsvex/highlight';
 import {
 	fence_config_key,
-	get_highlighter,
 	highlight,
 	normalize_highlight,
 	render_code
@@ -84,6 +84,15 @@ for (const [name, make] of SHAPES) {
 	});
 }
 
+const ALONE = dedent`
+	a
+	---
+`;
+const DIFF_LINES = dedent`
+	+++ let a = 1;
+	--- let b = 2;
+`;
+
 const OWN_SHAPES: ReadonlyArray<[string, (n: number) => string]> = [
 	['one long line', (n) => 'a = b + c; '.repeat(n)],
 	['many lines', (n) => 'let x = 1;\n'.repeat(n)],
@@ -91,8 +100,8 @@ const OWN_SHAPES: ReadonlyArray<[string, (n: number) => string]> = [
 	['inline +++ and --- pairs on one line', (n) => 'a+++b+++c---d--- '.repeat(n)],
 	['unpaired inline marks on one line', (n) => 'a +++ b '.repeat(n)],
 	['twoslash cuts on one line', (n) => 'a ---cut--- '.repeat(n)],
-	['--- alone on many lines', (n) => 'a\n---\n'.repeat(n)],
-	['+++ / --- diff lines', (n) => '+++ let a = 1;\n--- let b = 2;\n'.repeat(n)]
+	['--- alone on many lines', (n) => `${ALONE}\n`.repeat(n)],
+	['+++ / --- diff lines', (n) => `${DIFF_LINES}\n`.repeat(n)]
 ];
 
 const MARKED: CodePipeline = {
