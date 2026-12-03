@@ -445,7 +445,7 @@ jobs:
 
       - name: The rigs from where each planted bug forks, and told apart from each one
         working-directory: packages/core
-        run: pnpm exec vitest run --project browser 'test/browser/formal-*-forks.test.ts' 'test/browser/formal-*-apart.test.ts'
+        run: pnpm exec vitest run --project browser forks.test.ts apart.test.ts
         env:
           OGYGIA_BROWSERS: chromium
           OGYGIA_FORMAL_RIG: '1'
