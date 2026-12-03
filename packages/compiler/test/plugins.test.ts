@@ -278,6 +278,26 @@ describe('realms, named by the plugin', () => {
 				)
 			).toThrow(/plugin_macro_name_invalid/);
 	});
+	it('a markup format with no text reader fails at registration, naming the plugin', () => {
+		const register = (source: unknown) =>
+			resolve_plugins(
+				[
+					def({
+						name: '@ogygia/content',
+						build: (b) => void b.markup(source as Parameters<typeof b.markup>[0])
+					})
+				],
+				APP,
+				true
+			);
+		expect(() => register({ extensions: ['.svx'] })).toThrow(
+			expect.objectContaining({
+				code: 'plugin_markup_text_missing',
+				message: expect.stringContaining('@ogygia/content')
+			})
+		);
+		expect(() => register({ extensions: ['.svx'], text: () => [] })).not.toThrow();
+	});
 	it('events: one plugin measuring from boot outranks another asking only from the launcher', () => {
 		const events = (...lazy: boolean[]) =>
 			resolve_plugins(
