@@ -42,6 +42,27 @@ const shadow_of = (html: string, tag: string) =>
 	new RegExp(`<${tag} [^>]*og-shadow="([^"]*)"`).exec(html)?.[1];
 
 describe('usedBy', () => {
+	it('a self-closed svg among Svelte’s children closes itself: the element after it is in the host’s tree', async () => {
+		const svg_child: ElementRewrite = {
+			match: ['x-card'],
+			render: (els) =>
+				els.map((el) => {
+					const gt = el.html.indexOf('>');
+					const end = el.html.lastIndexOf('</x-card>');
+					const inner = el.html.slice(gt + 1, end).replace('></svg>', '/>');
+					return {
+						html: `${el.html.slice(0, gt)} og-shadow="own"><slot>${inner}<x-button>b</x-button></slot></x-card>`,
+						sheets: [sheet('btn', 'x-button')]
+					};
+				})
+		};
+		const { pass, failed } = response([svg_child]);
+		const out = await pass.region('<x-card><svg></svg></x-card>');
+		expect(failed).toEqual([]);
+		expect(out).toContain('<svg og-c="0.0"/><x-button>');
+		expect(shadow_of(out, 'x-card')).toBe('own btn');
+	});
+
 	it('the render’s og-shadow keys split on any HTML whitespace: a key it already lists after a tab is not added again', async () => {
 		const out = await response([
 			card('x-card', '<x-button>b</x-button>', [sheet('b', 'x-button')], 'a\tb')
@@ -443,7 +464,9 @@ describe('sheet order', () => {
 				done: false
 			});
 			expect(two.html).toBe(`</template>${A}</x-host>${B}<x-b><template><i>t</i></template></x-b>`);
-			// still inside the outer template: the inner one of a rewritten element frees nothing, A waits on
+		});
+
+		it('inside an outer template, a rewritten element’s own template frees nothing: the sheet waits for the outer one to close', async () => {
 			const { chunk: inside } = response([with_sheets('x-a', [page_sheet('A')])]);
 			await inside(head_part, { done: false });
 			await inside(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
@@ -635,6 +658,16 @@ describe('sheet keys', () => {
 			card('x-card', '<x-é>e</x-é>', [sheet('k', 'X-É')], 'own')
 		]).pass.region('<x-card>hi</x-card>');
 		expect(shadow_of(other, 'x-card')).toBe('own');
+	});
+
+	it('a usedBy tag name may hold a character above U+FFFF, as a custom element name may', async () => {
+		const name = `x-${String.fromCodePoint(0x10000)}`;
+		const { pass, failed } = response([
+			card('x-card', `<${name}>e</${name}>`, [sheet('k', name)], 'own')
+		]);
+		const out = await pass.region('<x-card>hi</x-card>');
+		expect(failed).toEqual([]);
+		expect(shadow_of(out, 'x-card')).toBe('own k');
 	});
 
 	it('a usedBy tag name may hold a dot, like the custom element x-a.b', async () => {

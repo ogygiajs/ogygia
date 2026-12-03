@@ -435,7 +435,7 @@ test('the dev check reads class as tokens and style as declarations, an empty on
 	expect(diff).toBe('');
 });
 
-test('the dev check trims only HTML whitespace: a no-break space a render adds to a style value is a change', async () => {
+test('the dev check trims only HTML whitespace: a served style that differs from Svelte’s by a no-break space no record puts back is a change', async () => {
 	const nbsp = String.fromCharCode(0xa0);
 	const inner = '<p style="--cols: 4">y</p>';
 	const s = await transformMarkup(
@@ -443,7 +443,6 @@ test('the dev check trims only HTML whitespace: a no-break space a render adds t
 		fake_scoped,
 		{ kind: 'document', dev: true }
 	);
-	// the served page differs from Svelte's by a no-break space no record puts back
 	const body = s.html
 		.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
 		.split('--cols: 4"')
@@ -467,7 +466,7 @@ test('the dev check trims only HTML whitespace: a no-break space a render adds t
 	expect(diff).toContain('style');
 });
 
-test('a custom element keeps the class tokens its render added beside Svelte’s (recorded for the hydrate); a plain element gets Svelte’s alone', async () => {
+test('a custom element keeps the class tokens its render added beside Svelte’s (recorded for the hydrate), reading a tab-split class as the same tokens; a plain element gets Svelte’s alone', async () => {
 	const check = async (inner: string, edit: (h: string) => string) => {
 		const s = await transformMarkup(
 			doc(island(`<demo-card class="own">${inner}</demo-card>`)),
@@ -509,7 +508,6 @@ test('a custom element keeps the class tokens its render added beside Svelte’s
 		)
 	).toBe('');
 	expect(slider().getAttribute('class')).toBe('gap-6 wide bottom');
-	// Svelte's class split by a tab is the same tokens as the render's split by a space: no report, nothing added twice
 	expect(
 		await check('<x-slider class="gap-6\twide">a</x-slider>', (h) =>
 			h.split('class="gap-6\twide"').join('class="wide gap-6 bottom"')
@@ -545,13 +543,12 @@ test('a Kit-hydrated page: the class the first write dropped is read as tokens s
 	}
 });
 
-test('the dev check reads a plain element’s class as tokens split by any HTML whitespace', async () => {
+test('the dev check reads a plain element’s class as tokens split by any HTML whitespace: a served page with Svelte’s tab-split tokens reordered and split by a space is no change', async () => {
 	const s = await transformMarkup(
 		doc(island('<demo-card class="own"><p class="a\tb">y</p></demo-card>')),
 		fake_scoped,
 		{ kind: 'document', dev: true }
 	);
-	// the served page writes Svelte's tokens in another order, split by a space
 	const body = s.html
 		.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
 		.split('class="a\tb"')
