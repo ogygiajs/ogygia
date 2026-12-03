@@ -77,7 +77,7 @@ function listen() {
 
 const handle = () => new PeerHandle('cms', { origin: peer.origin }, 'shell', key);
 const said_redirect = () =>
-	warned.some((w) => w.includes('federation_peer_answer_invalid') && w.includes('302'));
+	warned.some((w) => w.includes('federation_peer_answer_invalid') && w.includes('a 302 redirect'));
 
 describe('a signed request a peer answers with a redirect to another origin', () => {
 	it('a page read: the redirect is not followed, the read is a 502, and it is said', async () => {

@@ -3284,6 +3284,18 @@
 			"name": "one peer refuses: only it is sent the thaw again, the others take it once"
 		},
 		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > fetch:0",
+			"reason": "every signed request to a peer, sent with redirect: 'manual': a peer's 302 to another origin comes back as a 302, its caller fails the hop, and the other origin is never asked",
+			"test": "packages/federation/test/peer-redirect.test.ts",
+			"name": "a page read: the redirect is not followed, the read is a 502, and it is said"
+		},
+		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > timer:0",
+			"reason": "the peer's timeout aborts the request on the realm's timers, and the hop is a 504",
+			"test": "packages/federation/test/peer-timeout.test.ts",
+			"name": "a hop the peer never answers gives up after its timeout, on the realm's timers"
+		},
+		{
 			"site": "packages/federation/src/mount.ts > mount_fn > resolve_peer > throw:0",
 			"reason": "`throw new OgygiaError('federation_mount_no_peer', { via: typeof targe…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/router-when.test.ts",
@@ -7189,16 +7201,12 @@
 		"packages/devtools/src/server.ts > mount > stale:0",
 		"packages/devtools/src/server.ts > never_stored > catch:0",
 		"packages/federation/src/federate.ts > (module) > policy:0",
-		"packages/federation/src/federate.ts > post_thaw > fetch:0",
-		"packages/federation/src/federate.ts > post_thaw > timer:0",
 		"packages/federation/src/mount.ts > mount_fn > stream_slot > import:0",
 		"packages/federation/src/mount.ts > kit_mount > kit > import:0",
 		"packages/federation/src/peer.ts > PeerHandle > widgetDoc > abort:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > reject:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > parse:0",
 		"packages/federation/src/peer.ts > PeerHandle > widget > throw:0",
-		"packages/federation/src/peer.ts > PeerHandle > signed_fetch > fetch:0",
-		"packages/federation/src/peer.ts > PeerHandle > signed_fetch > timer:0",
 		"packages/federation/src/peer.ts > PeerHandle > own_url > catch:0",
 		"packages/federation/src/peer.ts > PeerHandle > own_target > catch:0",
 		"packages/federation/src/peer.ts > PeerHandle > endpoint > ask > fetch:0",

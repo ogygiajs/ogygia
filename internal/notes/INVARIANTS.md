@@ -423,6 +423,18 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## PEER-SIGNED-HOP — a signed request reaches the peer and nowhere else
+
+**What:** Every request federation sends to a peer's fragment, widget or thaw handle leaves through one function, `peer_fetch` (packages/federation/src/hop.ts). It signs the request when the app has a key and sends it with `redirect: 'manual'`. A 3xx answer is a failed hop: it is said (`federation_peer_answer_invalid`, naming the peer and the status), a page read or a post answers 502, a static widget shows its boundary card, and a thaw notice counts as not taken. The redirect's target is never asked. Only `hop.ts` (and the package's public re-export) may import `sign_headers`. A peer's document carries its page's own redirect (`location`), so a redirect on the wire is never the peer's answer, and a document is always from the origin it was asked of (which is why a document's `runtime` needs no check of where its answer came from).
+
+**Why:** A signed request carries a one-use capability and signature and the visitor's claims. Fetch drops only `Authorization` on a cross-origin redirect, so a followed redirect hands all of them to the redirect's target, which can replay the unspent signature to the real peer within `skewMs` and get the visitor's page, or repeat a post (#2367).
+
+**Do not:** Call `net.fetch` with signed headers anywhere but `peer_fetch`. Follow a redirect on a signed hop, or fail it over to the next origin as if there were no answer. Read a document out of a redirect's body.
+
+**Enforced by:** `packages/federation/test/peer-redirect.test.ts > a signed request a peer answers with a redirect to another origin`, `packages/federation/test/peer-code-origins.test.ts > a peer fragment’s runtime origin > not from a redirect: it is never followed, so no answer from another origin is read`, `.oxlintrc.json` (the federation override: no-restricted-imports of sign_headers), `internal/checks/attack-surface.test.ts > every place a request is signed with the app key is listed, but not the signer itself`
+
+---
+
 ## Related docs
 
 - Product vocabulary: [`DESIGN.md`](./DESIGN.md)
