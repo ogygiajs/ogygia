@@ -14,11 +14,11 @@ install_server_rules();
 const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 /** A remote call rendering for the page at its Referer. */
-function remote_event(): RequestEvent {
+function remote_event(path = '/p/alpha'): RequestEvent {
 	return {
 		url: new URL('https://a.test/_app/remote/abc/header'),
 		request: new Request('https://a.test/_app/remote/abc/header', {
-			headers: { referer: 'https://a.test/p/alpha' }
+			headers: { referer: `https://a.test${path}` }
 		}),
 		params: {},
 		route: { id: null },
@@ -41,6 +41,28 @@ describe('a render whose page look-up the build skipped', () => {
 		expect(server_rules.broken()).toEqual([
 			{ code: 'rule_hole_page_read_unpredicted', detail: 'page.data.user on /p/alpha' }
 		]);
+	});
+
+	it('reads no page.params or page.route either (only the look-up gives them), or a rule breaks', async () => {
+		const event = remote_event('/p/beta');
+		await prepare_render_page(event, undefined, false);
+		const page = render_page({}, event)! as {
+			params: Record<string, string>;
+			route: { id: string | null };
+			url: URL;
+			status: number;
+		};
+		const said = () =>
+			server_rules.broken().find((b) => b.code === 'rule_hole_page_read_unpredicted')?.detail ?? '';
+		expect(page.url.pathname).toBe('/p/beta');
+		expect(page.status).toBe(200);
+		await tick();
+		expect(said()).not.toContain('/p/beta');
+		expect(page.params).toEqual({});
+		expect(page.route.id).toBeNull();
+		await tick();
+		expect(said()).toContain('page.params on /p/beta');
+		expect(said()).toContain('page.route on /p/beta');
 	});
 });
 
