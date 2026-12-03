@@ -213,6 +213,15 @@ export const CONTENT_ERRORS = {
 			the page's source.
 		`
 	},
+	content_search_page_refused: {
+		text: (a: { message: string }): string =>
+			`the search index cannot read a page, mdsvex refuses it: ${a.message}`,
+		details: (): string => prose`
+			The search index reads each page's headings with mdsvex, the parser that compiles it. A
+			page mdsvex refuses (a footnote with no definition, say) has no sections to index. The
+			page's own compile fails with the same fault: fix the page where the message says.
+		`
+	},
 	content_search_index_fetch_failed: {
 		text: (a: { url: string; status: number }): string =>
 			`could not load the search index at ${a.url} (HTTP ${a.status}). Did you mount site.emit.search()?`,

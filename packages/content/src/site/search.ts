@@ -122,7 +122,13 @@ function parsed_headings(source: string): ParsedHeading[] {
 			}
 		}
 	};
-	compile(body, { highlight: false, parse_plugins: [collect] });
+	try {
+		compile(body, { highlight: false, strict_directives: false, parse_plugins: [collect] });
+	} catch (e) {
+		throw new OgygiaError('content_search_page_refused', {
+			message: e instanceof Error ? e.message : String(e)
+		});
+	}
 	return found;
 }
 
