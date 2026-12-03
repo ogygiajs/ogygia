@@ -347,7 +347,12 @@ describe("ogygia's diff markers", () => {
 	const text_of_rows = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ text: string }>]>) =>
 		rows.map(([, segs]) => segs.map((s) => s.text).join('')).join('\n');
 	const blank_ended = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ text: string }>]>) =>
-		rows.some(([, segs]) => / $/.test(segs.map((s) => s.text).join('')));
+		rows.some(([, segs]) =>
+			segs
+				.map((s) => s.text)
+				.join('')
+				.endsWith(' ')
+		);
 	const has_marks = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ marked: boolean }>]>) =>
 		rows.some(([p, segs]) => p || segs.some((s) => s.marked));
 	const trimmed_by_194 = (
@@ -583,6 +588,7 @@ describe('a string left open ends at its line', () => {
 		});
 	}
 
+	const FENCE = '```';
 	const MD_TAILS = ['# Title', '- item', 'more *text*', ''] as const;
 	const BASH_TAILS = ['ls -la', 'cd /tmp && echo ok', 'echo "$HOME"'] as const;
 	const tails_of = (pool: readonly string[]) =>
@@ -591,7 +597,16 @@ describe('a string left open ends at its line', () => {
 	it('in bash, a heredoc colors its body, and the lines after its terminator as if it were not there', async () => {
 		await fc.assert(
 			fc.asyncProperty(tails_of(BASH_TAILS), async (body) => {
-				const heredoc = await highlight(`cat <<EOF\nhello "x\nEOF\n${body}`, 'bash', BARE);
+				const heredoc = await highlight(
+					dedent`
+						cat <<EOF
+						hello "x
+						EOF
+						${body}
+					`,
+					'bash',
+					BARE
+				);
 				const plain = await highlight(`echo hi\n${body}`, 'bash', BARE);
 				expect(lines_of(heredoc)[1]).toContain('string');
 				expect(lines_of(heredoc).slice(3)).toEqual(after_first(plain));
@@ -603,8 +618,14 @@ describe('a string left open ends at its line', () => {
 	it('in markdown, a string left open inside a closed fence ends at the fence', async () => {
 		await fc.assert(
 			fc.asyncProperty(tails_of(MD_TAILS), async (body) => {
-				const open = await highlight('```js\nconst a = "x\n```\n' + body, 'markdown', BARE);
-				const closed = await highlight('```js\nconst a = 1;\n```\n' + body, 'markdown', BARE);
+				const fenced = (line: string) => dedent`
+					${FENCE}js
+					${line}
+					${FENCE}
+					${body}
+				`;
+				const open = await highlight(fenced('const a = "x'), 'markdown', BARE);
+				const closed = await highlight(fenced('const a = 1;'), 'markdown', BARE);
 				expect(lines_of(open).slice(2)).toEqual(lines_of(closed).slice(2));
 			}),
 			props
@@ -614,7 +635,15 @@ describe('a string left open ends at its line', () => {
 	it('in markdown, a fence left open runs to the end as code, as CommonMark reads it', async () => {
 		await fc.assert(
 			fc.asyncProperty(tails_of(MD_TAILS.filter(Boolean)), async (body) => {
-				const html = await highlight('```js\nconst a = 1;\n' + body, 'markdown', BARE);
+				const html = await highlight(
+					dedent`
+						${FENCE}js
+						const a = 1;
+						${body}
+					`,
+					'markdown',
+					BARE
+				);
 				for (const line of lines_of(html).slice(2)) {
 					expect(line).not.toContain('heading_marker');
 					expect(line).not.toContain('list_marker');

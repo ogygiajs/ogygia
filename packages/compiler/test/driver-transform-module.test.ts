@@ -184,7 +184,11 @@ describe('transform_module: a query that makes a module text', () => {
 
 	test('the page itself is still read as markdown: a call in its prose fails the build', async () => {
 		const { run } = make({}, { ...markdown, ...code_macro });
-		const page = `${PAGE}\n\n<img src={import.meta.og.code('y')} alt="" />\n`;
+		const page = dedent`
+			${PAGE}
+
+			<img src={import.meta.og.code('y')} alt="" />
+		`;
 		await expect(run(page, `${ROOT}/src/content/+doc.svx`, true)).rejects.toMatchObject({
 			code: 'macro_in_markup'
 		});

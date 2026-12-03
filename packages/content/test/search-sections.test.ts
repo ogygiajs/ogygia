@@ -407,7 +407,14 @@ describe('a page the search index cannot read', () => {
 	const A: Heading[] = [{ depth: 2, id: 'a', text: 'A' } as Heading];
 
 	it('a page mdsvex refuses fails with content_search_page_refused, saying why', () => {
-		expect(() => split_sections('a[^1]\n\n## A\n\ny', A)).toThrow(
+		const page = dedent`
+			a[^1]
+
+			## A
+
+			y
+		`;
+		expect(() => split_sections(page, A)).toThrow(
 			expect.objectContaining({
 				code: 'content_search_page_refused',
 				message: expect.stringContaining('[^1] has no definition')
@@ -416,7 +423,16 @@ describe('a page the search index cannot read', () => {
 	});
 
 	it('a :::name directive, which only the page compile has a component for, is read through', () => {
-		expect(split_sections(':::tip\nx\n:::\n\n## A\n\ny', A).at(-1)).toEqual({
+		const page = dedent`
+			:::tip
+			x
+			:::
+
+			## A
+
+			y
+		`;
+		expect(split_sections(page, A).at(-1)).toEqual({
 			heading: A[0],
 			text: 'y'
 		});

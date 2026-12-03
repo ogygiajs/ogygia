@@ -265,7 +265,13 @@ describe("a markdown page's code regions are the ones mdsvex escapes", () => {
 
 describe('a page the text reader cannot read', () => {
 	it('a page mdsvex refuses fails with its coded compile error naming the page, not with the ranges read so far', () => {
-		const page = `a[^1] b\n\n${F}svelte\n${EXPR}\n${F}\n`;
+		const page = dedent`
+			a[^1] b
+
+			${F}svelte
+			${EXPR}
+			${F}
+		`;
 		expect(() => text_ranges(page, '/app/src/content/a.md')).toThrow(
 			expect.objectContaining({
 				code: 'content_markdown_compile_failed',
@@ -275,7 +281,13 @@ describe('a page the text reader cannot read', () => {
 	});
 
 	it('a ::: container, which only the page compile has a component for, is read through: its fence is text', () => {
-		const page = `::: tip\n${F}svelte\n${EXPR}\n${F}\n:::\n`;
+		const page = dedent`
+			::: tip
+			${F}svelte
+			${EXPR}
+			${F}
+			:::
+		`;
 		expect(markdown_expressions(page)).toEqual([]);
 	});
 });

@@ -102,7 +102,17 @@ describe('twoslash', () => {
 	}, 120_000);
 
 	it('a fence that does not type-check here is not marked, and shows no directive or preamble', () => {
-		const f = mark(fence('ts', '', 'import { x } from "not-installed";\n// ---cut---\nx();'));
+		const f = mark(
+			fence(
+				'ts',
+				'',
+				dedent`
+					import { x } from "not-installed";
+					// ---cut---
+					x();
+				`
+			)
+		);
 		expect(f.raw_meta).toBe('');
 		expect(f.source).toBe('x();');
 	}, 120_000);
@@ -174,14 +184,24 @@ describe('twoslash', () => {
 			lang: 'js',
 			raw_meta: '',
 			meta: {},
-			source: '// @errors: 2304\nconst hidden = 1;\n// ---cut---\nlet +++count+++ = 0;'
+			source: dedent`
+				// @errors: 2304
+				const hidden = 1;
+				// ---cut---
+				let +++count+++ = 0;
+			`
 		});
 		expect(f.raw_meta).toBe('');
 		expect(f.source).toBe('let +++count+++ = 0;');
 	});
 
 	it('a cut alone is no mark: the fence is twoslash', () => {
-		expect(mark(fence('ts', '', 'const a = 1;\n// ---cut---\na;')).raw_meta).toBe('twoslash');
+		const cut = dedent`
+			const a = 1;
+			// ---cut---
+			a;
+		`;
+		expect(mark(fence('ts', '', cut)).raw_meta).toBe('twoslash');
 	}, 120_000);
 });
 
@@ -191,17 +211,24 @@ describe('expandTypes', () => {
 		(expandTypes().transform as Transform).call({ addWatchFile() {}, warn() {} }, code, id);
 
 	it('a page imported as text (?raw, ?url, ?inline) is left as written: its directive is not expanded', async () => {
+		const page = dedent`
+			# Motion
+
+			> MODULE: svelte/motion
+		`;
 		for (const q of ['?raw', '?url', '?inline'])
-			expect(await run('# Motion\n\n> MODULE: svelte/motion\n', `/app/content/motion.md${q}`)).toBe(
-				null
-			);
+			expect(await run(page, `/app/content/motion.md${q}`)).toBe(null);
 	});
 
 	it('a page whose frontmatter only a lenient parser reads (title: @sveltejs/kit) still expands', async () => {
-		const out = await run(
-			'---\ntitle: @sveltejs/kit\n---\n\n> MODULE: svelte/motion\n',
-			'/app/content/kit.md'
-		);
+		const page = dedent`
+			---
+			title: @sveltejs/kit
+			---
+
+			> MODULE: svelte/motion
+		`;
+		const out = await run(page, '/app/content/kit.md');
 		expect(out).toMatchObject({ code: expect.stringContaining('title: @sveltejs/kit') });
 	}, 120_000);
 });

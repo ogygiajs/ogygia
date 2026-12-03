@@ -3,6 +3,7 @@ import { highlight } from '../src/markdown/highlight.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
 import { infostring } from '../src/markdown/code.ts';
 import { inline_markers } from '../src/markdown/markers.ts';
+import { dedent } from '@ogygia/core/plugin/utils';
 
 const TWOSLASH = { highlight: { twoslash: true } } as const;
 const CODE = 'const a = 1;\nconst b = a * 2;';
@@ -63,7 +64,11 @@ describe('a twoslash fence that carries markers', () => {
 			for (const meta of [[infostring(), inline_markers()], [infostring()]]) {
 				const { html } = await render_snippet(
 					{ ...TWOSLASH, code: { meta } },
-					`const hidden = 1;\n// ${cut}\nconst shown = hidden;`,
+					dedent`
+						const hidden = 1;
+						// ${cut}
+						const shown = hidden;
+					`,
 					'ts',
 					'twoslash'
 				);

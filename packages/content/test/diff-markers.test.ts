@@ -83,6 +83,6 @@ describe('diff_markers', () => {
 	});
 
 	it('a highlighter renders a fence synchronously, so the marks it reads in parse_meta are that fence’s', () => {
-		expectTypeOf<ReturnType<HighlightConfig['block']>>().not.toMatchTypeOf<Promise<unknown>>();
+		expectTypeOf<ReturnType<HighlightConfig['block']>>().not.toExtend<Promise<unknown>>();
 	});
 });
