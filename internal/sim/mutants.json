@@ -799,6 +799,24 @@
 		"to": "if (false)"
 	},
 	{
+		"id": "rewrite-outside-waiting-at-last-free",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "Outside > constructor",
+		"code": "this.#put(this.#frees.length ? this.#frees[0] : -1, waiting);",
+		"operator": "statement",
+		"from": "this.#frees[0]",
+		"to": "this.#frees[this.#frees.length - 1]"
+	},
+	{
+		"id": "rewrite-used-by-keys-split-on-space",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "with_used_sheets",
+		"code": "const keys = h.shadow.value.split(HTML_SPACE).filter(Boolean);",
+		"operator": "statement",
+		"from": "split(HTML_SPACE)",
+		"to": "split(' ')"
+	},
+	{
 		"id": "rewrite-sheets-against-page-order",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "run_steps",

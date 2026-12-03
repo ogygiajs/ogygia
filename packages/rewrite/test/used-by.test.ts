@@ -42,6 +42,13 @@ const shadow_of = (html: string, tag: string) =>
 	new RegExp(`<${tag} [^>]*og-shadow="([^"]*)"`).exec(html)?.[1];
 
 describe('usedBy', () => {
+	it('the render’s og-shadow keys split on any HTML whitespace: a key it already lists after a tab is not added again', async () => {
+		const out = await response([
+			card('x-card', '<x-button>b</x-button>', [sheet('b', 'x-button')], 'a\tb')
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(out, 'x-card')).toBe('a\tb');
+	});
+
 	it('a restored host whose own tree has an element of the tag gets the key after its own', async () => {
 		const out = await response([
 			card('x-card', '<x-button>b</x-button>', [sheet('btn', 'x-button')])
@@ -407,6 +414,22 @@ describe('sheet order', () => {
 			await chunk(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
 			const two = await chunk('<x-b>b</x-b></template></x-host><p>p</p>', { done: false });
 			expect(two.html).toBe(`<x-b>b</x-b></template>${A}${B}</x-host><p>p</p>`);
+		});
+
+		it('sheets waiting from an earlier chunk go at the next chunk’s first free point, not a later one', async () => {
+			const { chunk } = response([
+				with_sheets('x-a', [page_sheet('A')]),
+				with_sheets('x-b', [page_sheet('B')])
+			]);
+			await chunk(head_part, { done: false });
+			await chunk(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
+			const two = await chunk(
+				'</template></x-host><x-b>b</x-b><template><p></p></template><p>p</p>',
+				{ done: false }
+			);
+			expect(two.html).toBe(
+				`</template>${A}</x-host>${B}<x-b>b</x-b><template><p></p></template><p>p</p>`
+			);
 		});
 
 		it('a template inside a template: the sheet waits for the outer one to close, not the inner', async () => {
