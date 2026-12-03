@@ -6,12 +6,8 @@
 import type { ApiExport, ApiModule } from './extract.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-/**
- * Make JSDoc PROSE svelte-safe: the generated markdown compiles as a Svelte template, where a stray
- * `{` is an expression. Convert `{@link X}` / `{@link X|label}` to inline code, then escape braces —
- * but never inside fenced blocks or inline code spans (mdsvex protects those already, and escaping
- * there would corrupt real code).
- */
+/** JSDoc prose with `{@link X}` / `{@link X|label}` as inline code, outside fences and code spans
+ *  (expand-api.ts makes the other braces characters). */
 function mdSafe(prose: string): string {
 	const lines = prose.split('\n');
 	let in_fence = false;
@@ -21,9 +17,6 @@ function mdSafe(prose: string): string {
 			return line;
 		}
 		if (in_fence) return line;
-		// Convert `{@link X}` / `{@link X|label}` to inline code (outside fences only). All other
-		// svelte-safety escaping happens at the mdast level after parsing — see expand-api's
-		// svelteSafe(), which is exact where line-level regexes are not.
 		return line
 			.split(/(`[^`]*`)/)
 			.map((seg, i) =>

@@ -1,13 +1,13 @@
 ---
 title: md
-summary: A Markdown string, rendered at build time through your app's own markdown pipeline (the same remark/rehype plugins and highlighted fences) and inlined as a static region, for prose that lives in a component.
+summary: A Markdown string, rendered at build time through your app's own markdown pipeline (the same parse plugins and highlighted fences) and inlined as a static region, for prose that lives in a component.
 related:
   - content/macros/code
   - content/collections
   - macros/overview
 ---
 
-`import.meta.og.md(text)` renders a Markdown string **at build time** and inlines it as a static region. It runs the text through your app's own markdown pipeline, with the same remark and rehype plugins and the same highlighted fences, so `md('# Hello')` in a component renders exactly like the same Markdown in a `.md` document.
+`import.meta.og.md(text)` renders a Markdown string **at build time** and inlines it as a static region. It runs the text through your app's own markdown pipeline, with the same parse plugins and the same highlighted fences, so `md('# Hello')` in a component renders exactly like the same Markdown in a `.md` document.
 
 ```svelte
 <script>

@@ -50,7 +50,6 @@
 		"@types/node": "catalog:",
 		"@typescript/native": "catalog:tsgo",
 		"geist": "^1.9.0",
-		"mdast-util-from-markdown": "catalog:",
 		"mdsvex": "catalog:",
 		"ogygia-internal-perf": "workspace:*",
 		"sharp": "catalog:",

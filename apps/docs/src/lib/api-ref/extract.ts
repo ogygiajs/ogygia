@@ -5,7 +5,7 @@
  * `dist/*.d.ts` (resolved through the export map's `types` condition), via the TypeScript compiler
  * API — so the reference regenerates from source on every build (`build:lib` always precedes the
  * docs build/dev in the root scripts) and documents exactly the types that ship. Node-only: runs
- * inside the remark expansion pass at compile time; TypeScript loads lazily.
+ * inside the expand-api pre-transform at compile time; TypeScript loads lazily.
  *
  * Freshness is watertight through two hooks the markdown pipeline exposes for generator plugins:
  * `cache_key` (an mtime hash of the whole d.ts set — a JSDoc edit re-keys every doc cache entry
@@ -152,17 +152,6 @@ export function distStamp(): string {
 }
 
 /** TTL-memoized stamp — doc_sig reads it once per document compile; keep the stat sweep off the hot path. */
-let stamp_at = 0;
-let stamp_val = '';
-export function distStampCached(): string {
-	const now = Date.now();
-	if (now - stamp_at > 1500) {
-		stamp_val = distStamp();
-		stamp_at = now;
-	}
-	return stamp_val;
-}
-
 function stripDeclare(text: string): string {
 	return text
 		.replace(/^export\s+declare\s+/, '')

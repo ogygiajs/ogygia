@@ -9,11 +9,7 @@ import { cloudflare, image } from '@ogygia/image/vite';
 import { diff_markers, infostring, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
 import { release_dates } from './src/lib/releases/dates.ts';
-import {
-	expandApi,
-	expandApiCacheKey,
-	expandApiDependencies
-} from './src/lib/api-ref/expand-api.ts';
+import { expandApi } from './src/lib/api-ref/expand-api.ts';
 
 // The Releases pages' dates, once at build into `virtual:release-dates`: when npm published each
 // version (the registry's `time`, fetched once per package and kept in Vite's cache dir, so dev does
@@ -76,38 +72,27 @@ export default defineConfig(({ command }) => ({
 		// /__profiler), both dev only: the site deploys to Cloudflare Workers, which has no
 		// node:inspector and no process.cpuUsage for the profiler to record with.
 		devtools({ dock: command === 'serve', profiler: command === 'serve' }),
+		expandApi(),
 		content({
 			markdown: {
 				wrapperClass: 'code-only',
 				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
 				// dogfooded on the markdown-authoring page.
-				code: { meta: [infostring(), diff_markers(), inline_markers()] },
-				// expandApi: `> MODULE: ogygia/…` → the auto-generated API reference, regenerated from
-				// the package's own d.ts on every build — cache_key re-keys the doc cache when the
-				// d.ts set changes; dependencies lets Vite recompile affected pages in dev.
-				remark: [
-					{
-						enforce: 'pre',
-						plugin: expandApi,
-						cache_key: expandApiCacheKey,
-						dependencies: expandApiDependencies
-					}
-				]
+				code: { meta: [infostring(), diff_markers(), inline_markers()] }
 			},
 			// The /playground sub-app's markdown variant: its collections name this preset on their
 			// loader macros. Depth-2 merge means unstated keys INHERIT the docs base above — and the
 			// playground must rely on NOTHING of ours (its own shell, its own colors: the whole
 			// point of the sub-layout split). So the preset restates EVERY key the base sets —
-			// stock defaults, no docs fence markers, no changelog remark — making
-			// it byte-equivalent to the standalone playground's pipeline (defaults + overrides). A
-			// future edit to the docs base above can never reach it.
+			// stock defaults, no docs fence markers — making it byte-equivalent to the standalone
+			// playground's pipeline (defaults + overrides). A future edit to the docs base above can
+			// never reach it.
 			presets: {
 				playground: {
 					markdown: {
 						overrides: true,
 						wrapperClass: 'code-only',
-						code: {},
-						remark: []
+						code: {}
 					}
 				}
 			}
