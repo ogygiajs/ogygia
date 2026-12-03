@@ -1315,11 +1315,16 @@ class OgygiaRegion extends HTMLElement {
 			let mod: IslandModule, core: HydrateCore;
 			try {
 				hydrate_started(this); // a viewport island in flight holds ready islands below the fold
+				const code = load_island(entry, cls());
+				code.then(undefined, (err: unknown) => {
+					if (this.#wake.epoch !== mine && failed_download(err) === null)
+						say_island_failed(entry, err);
+				});
 				// The island's module first: its graph links go in before the lazy runtime chunks' own preloads.
 				const loaded = $await(
 					turn.wait(
 						Promise.all([
-							load_island(entry, cls()),
+							code,
 							hydrate_core.get(),
 							HAS & F_WIRE_CLASSES ? wire_classes.wire_classes_for(this) : null,
 							wire_for_wake(this),

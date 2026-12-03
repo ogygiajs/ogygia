@@ -7121,6 +7121,10 @@
 			"reason": "rules tier only (its call folds out of production with note_region): reads a region's two machines for the formal rig, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
 		},
 		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > then:1~16a770",
+			"reason": "error path only: runs when an island's module fails to load, once per failed load, and says the failure when its visit is already over; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
+		},
+		{
 			"id": "packages/core/src/runtime/rules.ts > note_region",
 			"reason": "rules tier only ($rules), folded out of production: keeps a reader of a region's machines, one call per connect, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
 		},
@@ -7130,7 +7134,7 @@
 		},
 		{
 			"id": "packages/core/src/runtime/schedule.ts > give_turn",
-			"reason": "rules tier only ($rules), folded out of production: the formal rig gives one held turn, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
+			"reason": "rules tier only ($rules), folded out of production: the formal rig names the one held turn the drain gives next, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/schedule.ts > hold_turns",
@@ -7139,6 +7143,10 @@
 		{
 			"id": "packages/core/src/runtime/schedule.ts > turn_waiting",
 			"reason": "test only: the formal rig asks whether a region waits for its turn, one map lookup; packages/core/test/browser/formal-region-wake.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/schedule.ts > turn_loading",
+			"reason": "test only: the formal rig asks whether a region's code holds the islands below the fold, one set lookup; packages/core/test/browser/formal-region-wake.test.ts runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/morph.ts > carry_shadows",
