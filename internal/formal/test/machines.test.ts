@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { drift, MACHINES_DIR, ROOT, write } from '../src/machines.ts';
 
 const STAGE = 'packages/machine/src/stage.ts';
@@ -64,7 +65,10 @@ describe('the generated machines', () => {
 		mkdirSync(dirname(door), { recursive: true });
 		writeFileSync(
 			door,
-			"import { machine as make } from '@ogygia/machine';\nexport const door = make()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });\n"
+			dedent`
+				import { machine as make } from '@ogygia/machine';
+				export const door = make()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });
+			`
 		);
 		assert.deepEqual(await drift(root, dir), [
 			'Machine_demo_door_door.tla: a machine with no generated module'

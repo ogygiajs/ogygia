@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import {
 	all_steps,
 	Coverage,
@@ -16,7 +17,11 @@ describe('coverage', () => {
 	it('reads a definition made by a renamed import of its definer, and one with no type arguments', async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const ast = parseAst(
-			"import { machine as make, $machine as core_make } from 'x';\nmake()({ name: 'door', initial: 'shut', steps: { shut: [] } });\ncore_make<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });\n",
+			dedent`
+				import { machine as make, $machine as core_make } from 'x';
+				make()({ name: 'door', initial: 'shut', steps: { shut: [] } });
+				core_make<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+			`,
 			{ lang: 'ts' }
 		);
 		expect(read_definitions(ast).defs.map((d) => d.name)).toEqual(['door', 'lamp']);
