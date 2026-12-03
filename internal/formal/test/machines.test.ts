@@ -75,6 +75,29 @@ describe('the generated machines', () => {
 		]);
 	});
 
+	it('find a machine made by a definer kept in a const, and go red on a definer passed on', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const door = join(root, 'packages/demo/src/door.ts');
+		mkdirSync(dirname(door), { recursive: true });
+		writeFileSync(
+			door,
+			dedent`
+				import { machine } from '@ogygia/machine';
+				const make = machine<{ shut: {}; open: {} }>();
+				export const door = make({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });
+				register(machine);
+			`
+		);
+		const failures = await drift(root, dir);
+		assert.equal(failures.length, 2);
+		assert.match(
+			failures[0]!,
+			/^packages\/demo\/src\/door\.ts:4: a machine definition the models cannot read/
+		);
+		assert.equal(failures[1], 'Machine_demo_door_door.tla: a machine with no generated module');
+	});
+
 	it('go red on a machine definition that is not data', async () => {
 		const { root, dir } = await copy_of(STAGE);
 		made.push(root);

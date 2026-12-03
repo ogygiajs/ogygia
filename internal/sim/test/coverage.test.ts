@@ -27,6 +27,36 @@ describe('coverage', () => {
 		expect(read_definitions(ast).defs.map((d) => d.name)).toEqual(['door', 'lamp']);
 	});
 
+	it('reads a definition made by a definer kept in a const, and one made by an alias of a definer', async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const ast = parseAst(
+			dedent`
+				import { machine } from 'x';
+				const make = machine<{ shut: {} }>();
+				make({ name: 'door', initial: 'shut', steps: { shut: [] } });
+				const alias = machine;
+				alias<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+			`,
+			{ lang: 'ts' }
+		);
+		const { defs, unread } = read_definitions(ast);
+		expect(defs.map((d) => d.name)).toEqual(['door', 'lamp']);
+		expect(unread).toEqual([]);
+	});
+
+	it('says it cannot read a definer used where it cannot follow it, never skips it', async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { machine } from 'x';
+			register(machine);
+			const make = machine<{ a: {} }>();
+			later(make);
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs).toEqual([]);
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([2, 4]);
+	});
+
 	it('reads every machine the packages define, a flights by its own name', () => {
 		const u = universe(ROOT);
 		expect(u.get('hole')?.pkg).toBe('core');
