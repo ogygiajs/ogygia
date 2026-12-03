@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { next_any_tag, tag_name } from '@ogygia/core/contract';
+import { random } from '@ogygia/machine';
 import { image_specifier } from './macro.ts';
 import { RemoteHosts } from '../remote-hosts.ts';
 import { is_listed, REMOTE_PREFIX, remote_src } from './remote.ts';
@@ -65,8 +66,6 @@ export const EXTENSION_API: typeof MARKDOWN_EXTENSION_API = 'ogygiaMarkdown';
 
 const IMAGE_EXT_RE = /\.(?:png|jpe?g|webp|avif|gif|svg|tiff?)$/i;
 const NOT_LOCAL_RE = /^(?:[a-z][a-z0-9+.-]*:|\/|#)/i;
-const MARK = 'og_image_spec';
-const MARKED_G = / og_image_spec="([A-Za-z0-9_-]+)"/g;
 const METADATA_RE = /export const metadata = (\{.*?\});(?=\s*(?:\n|<\/script>|$))/s;
 const COMPONENT = 'Og__Img';
 const STATIC_TEXT_G = /[&<{}]/g;
@@ -105,8 +104,46 @@ function local_specifier(filename: string, rel: string, shown: string): string {
 	return rel.startsWith('.') ? rel : `./${rel}`;
 }
 
-function refuse_html_images(filename: string, html: string): void {
-	if (!/<img/i.test(html)) return;
+function expression_end(text: string, open: number): number {
+	let depth = 0;
+	for (let i = open; i < text.length; i++) {
+		const c = text[i];
+		if (c === '"' || c === "'" || c === '`') {
+			for (i++; i < text.length && text[i] !== c; i++) if (text[i] === '\\') i++;
+		} else if (c === '{') depth++;
+		else if (c === '}' && --depth === 0) return i;
+	}
+	return -1;
+}
+
+/** `code` with each `{…}` expression of its markup blanked, so only the raw HTML an author typed
+ *  is left to read: a script's or a style's text and a comment are left as written (a tag read
+ *  skips them), and a string in an expression is not a tag. */
+function raw_html(code: string): string {
+	const next = /\{|<(script|style)\b|<!--/gi;
+	let out = '';
+	let at = 0;
+	for (let m = next.exec(code); m !== null; m = next.exec(code)) {
+		const i = m.index;
+		if (m[0] === '{') {
+			const end = expression_end(code, i);
+			if (end === -1) break;
+			out += code.slice(at, i) + ' '.repeat(end + 1 - i);
+			at = end + 1;
+			next.lastIndex = at;
+			continue;
+		}
+		const close = m[1] ? new RegExp(`</${m[1]}`, 'gi') : /-->/g;
+		close.lastIndex = next.lastIndex;
+		if (close.exec(code) === null) break;
+		next.lastIndex = close.lastIndex;
+	}
+	return out + code.slice(at);
+}
+
+function refuse_html_images(filename: string, code: string): void {
+	if (!/<img/i.test(code)) return;
+	const html = raw_html(code);
 	for (let tag = next_any_tag(html, 0); tag !== null; tag = next_any_tag(html, tag.next)) {
 		if (tag_name(html, tag) !== 'img') continue;
 		const src = tag.attr('src');
@@ -156,6 +193,8 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 			: `${preset} width={${moving} ? undefined : ${width}}`;
 	};
 	const key = `${shipped_code()}:${JSON.stringify(opts)}`;
+	const mark = `og-image-${random.uuid()}`;
+	const marked_g = new RegExp(` ${mark}="([A-Za-z0-9_-]+)"`, 'g');
 	const parse: ImageParse = {
 		name: '@ogygia/image',
 		image: {
@@ -170,7 +209,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 						: image_specifier(remote_src(new URL(src).href));
 					const attributes: Record<string, string> = {
 						alt: static_text(ctx.text(node)),
-						[MARK]: Buffer.from(spec).toString('base64url')
+						[mark]: Buffer.from(spec).toString('base64url')
 					};
 					if (typeof node.attrs.title === 'string')
 						attributes.title = static_text(node.attrs.title);
@@ -194,7 +233,7 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 				path.resolve(path.dirname(filename), spec.slice(0, spec.lastIndexOf('?')));
 			refuse_html_images(filename, code);
 			let marked = 0;
-			code = code.replace(MARKED_G, (_, payload: string) => {
+			code = code.replace(marked_g,(_, payload: string) => {
 				const spec = Buffer.from(payload, 'base64url').toString('utf8');
 				const name = `__og_md_image_${marked++}`;
 				lines.push(`import ${name} from ${JSON.stringify(spec)};`);
