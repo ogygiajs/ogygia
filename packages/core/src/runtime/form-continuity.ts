@@ -35,9 +35,10 @@ const is_checkable = (f: HTMLInputElement) => f.type === 'checkbox' || f.type ==
 
 const SECRET_AUTOFILL = /(^|\s)((off|current-password|new-password|one-time-code)(\s|$)|cc-)/;
 
+const NOT_KEPT_TYPES: ReadonlySet<string> = new Set(['password', 'hidden', 'file']);
+
 function keepable(f: HTMLInputElement): boolean {
-	if (f.closest(`[${OGYGIA_NO_KEEP}]`) || f.type === 'password' || f.type === 'hidden')
-		return false;
+	if (f.closest(`[${OGYGIA_NO_KEEP}]`) || NOT_KEPT_TYPES.has(f.type)) return false;
 	const own = (f.getAttribute('autocomplete') ?? '').trim().toLowerCase();
 	if (SECRET_AUTOFILL.test(own)) return false;
 	const form = f.form;
@@ -72,8 +73,11 @@ function region_names(regions: Iterable<Element>): Map<Element, string> {
 	return names;
 }
 
-/** Snapshot changed island fields in `root` under `pathKey`. Call BEFORE the body is swapped out. */
-export function snapshot_forms(root: ParentNode, pathKey: string): void {
+/**
+ * Snapshot changed island fields in `root` under `page`, the page's document key (path and query,
+ * `router.ts` `document_key`). Call BEFORE the body is swapped out.
+ */
+export function snapshot_forms(root: ParentNode, page: string): void {
 	close_restore();
 	const recs: FieldRec[] = [];
 	for (const [region, name] of region_names(root.querySelectorAll('ogygia-region'))) {
@@ -93,9 +97,9 @@ export function snapshot_forms(root: ParentNode, pathKey: string): void {
 			});
 		}
 	}
-	if (recs.length) store.set(pathKey, recs);
+	if (recs.length) store.set(page, recs);
 	else {
-		store.delete(pathKey);
+		store.delete(page);
 	}
 }
 
@@ -124,12 +128,13 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 }
 
 /**
- * Arm restoration for `pathKey` on the freshly-connected page. Restores already-hydrated islands
- * immediately and hooks `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
+ * Arm restoration for `page` (the document key of the page now on screen, where the navigation
+ * landed) on the freshly-connected page. Restores already-hydrated islands immediately and hooks
+ * `ogygia:hydrated` for those still waking, until the page is left or its restore window closes.
  */
-export function arm_form_restore(pathKey: string): void {
+export function arm_form_restore(page: string): void {
 	close_restore();
-	const recs = store.get(pathKey);
+	const recs = store.get(page);
 	if (!recs) return;
 	const read_names = () => region_names(document.querySelectorAll('ogygia-region'));
 	let names = read_names();

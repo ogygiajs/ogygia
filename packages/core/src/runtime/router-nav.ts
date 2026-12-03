@@ -714,6 +714,7 @@ export async function navigate(
 		const soft = boot_link()[L_SOFT];
 		if (soft.kind === 'refreshing') soft.go('idle');
 		const left = r.current_url;
+		const left_page = r.doc_key;
 		own_live_head(left);
 		r.history.commit(dest, move, pop);
 		built.written = true;
@@ -725,7 +726,7 @@ export async function navigate(
 		for (const sheet of built.sheets) session().claim_page_head(sheet.link);
 		const unlisted = merge_head(doc.head);
 		for (const sheet of built.sheets) apply_sheet(sheet);
-		link[L_FORMS_SNAPSHOT]?.(document.body, left.pathname);
+		link[L_FORMS_SNAPSHOT]?.(document.body, left_page);
 		prepare_spa_document(next);
 		apply_soft_invalidate_doc(doc);
 		if (swap === null) {
@@ -745,7 +746,7 @@ export async function navigate(
 		release_head_nodes(unlisted, sheets_in_use);
 		apply_late_templates(document.body);
 		finish_spa_document();
-		link[L_FORMS_RESTORE]?.(url.pathname);
+		link[L_FORMS_RESTORE]?.(r.doc_key);
 		document.dispatchEvent(new Event('og:after-swap'));
 	};
 
