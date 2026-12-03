@@ -12,8 +12,9 @@
 //    - each e2e slice in each engine: an e2e task in it that is not a cache hit (a slice whose
 //      tasks all replay is left out: its result is already known);
 //    - `size`: core's build affected (pull requests only).
-// 3. `formal-apart` (the formal rigs told apart from their planted bugs, Chromium): nightly, and
-//    when the formal area or a rig changes (ci-plan-inputs.ts `formal_apart`).
+// 3. `formal-rig` (the formal rigs' walks from where each planted bug forks, and told apart from
+//    each planted bug, Chromium): nightly, and when the runtime, the formal area or a rig changes
+//    (ci-plan-inputs.ts `formal_rig_job`).
 // Writes the outputs to $GITHUB_OUTPUT and a summary to $GITHUB_STEP_SUMMARY. Run by plain node.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -21,7 +22,7 @@ import { appendFileSync } from 'node:fs';
 import {
 	browser_packages,
 	cheap_plan,
-	formal_apart,
+	formal_rig_job,
 	format_lint_inputs,
 	to_run,
 	turbo_scope,
@@ -125,7 +126,7 @@ function nothing(why: string, format_lint = { check: false, check_hash: '' }): v
 	output('e2e_chromium', []);
 	output('e2e_engines', []);
 	output('size', 'false');
-	output('formal_apart', 'false');
+	output('formal_rig', 'false');
 	output('browsers_hash', '');
 	output('check_hash', format_lint.check_hash);
 	output('size_hash', '');
@@ -258,11 +259,9 @@ output('browsers', elsewhere ? [] : browsers);
 output('browsers_hash', browsers_hash);
 summary.push(`browsers: ${browsers.join(', ') || 'none'} (inputs ${browsers_hash}).`);
 
-// The formal rigs told apart from each planted bug (they check the rigs themselves): nightly, and
-// when the formal area or a rig changes.
-const apart = !elsewhere && formal_apart(env.EVENT ?? '', scope, changed);
-output('formal_apart', apart ? 'true' : 'false');
-summary.push(`formal-apart: ${apart ? 'runs' : 'not needed'}.`);
+const formal_rig = !elsewhere && formal_rig_job(env.EVENT ?? '', scope, changed);
+output('formal_rig', formal_rig ? 'true' : 'false');
+summary.push(`formal-rig: ${formal_rig ? 'runs' : 'not needed'}.`);
 
 const chromium: (Slice & { browser: string })[] = [];
 const engines: (Slice & { browser: string })[] = [];

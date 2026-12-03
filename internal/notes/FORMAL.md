@@ -229,13 +229,15 @@ throws where the design ends once). Beside the design's state, a walk fails on a
 caught, on anything said on the console's error channel with a code no step of the design says,
 and on a warning no step gives.
 
-Two test files hold a rig. The design's walks, `today` planted and at each bug's sizes
+Three test files hold a rig. The design's walks at the rig's sizes, `today` planted
 (`formal-region-wake.test.ts`), run on every pull request in every engine, with core's browser
-project: they find code bugs. The walks that tell the code apart from each planted bug
-(`formal-region-wake-apart.test.ts`, the rig's `apart`) check the rig itself, so they run in
-Chromium only, in their own job (e2e.yml `formal-apart`, part of `ci ok` when it runs): nightly,
-and when the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts` `formal_apart`).
-Every other run leaves the file out (`OGYGIA_FORMAL_APART=1` lets it in).
+project: they find code bugs. The walks from where each bug forks, at its sizes
+(`formal-region-wake-forks.test.ts`, about 2900 walks), and the walks that tell the code apart from
+each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, which check the rig
+itself) are too many for every pull request's busy runner, so they run in Chromium only, in their
+own job (e2e.yml `formal-rig`, part of `ci ok` when it runs): nightly, and when the runtime, the
+formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts` `formal_rig_job`). Every other
+run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in).
 
 ### `today`
 

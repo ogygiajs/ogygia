@@ -1,8 +1,8 @@
 // THE REGION WAKE RIG, TOLD APART (internal/notes/FORMAL.md): each planted bug of RegionWake not in
 // `today`, walked along to each step it adds, the code must differ from it somewhere on the way. It
-// checks the rig itself (that it sees what each bug changes), so it runs when the formal area or the
-// rig changes, and nightly, in Chromium (e2e.yml `formal-apart`), and only with
-// OGYGIA_FORMAL_APART=1 (vitest.config.ts leaves it out of every other run).
+// checks the rig itself (that it sees what each bug changes), so it runs in Chromium in its own job
+// (e2e.yml `formal-rig`): nightly, and when the runtime, the formal area or a rig changes. Only with
+// OGYGIA_FORMAL_RIG=1 (vitest.config.ts leaves it out of every other run).
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 import { NAME, rig_setup, rig_teardown, walks } from './formal-rig.ts';

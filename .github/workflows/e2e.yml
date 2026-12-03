@@ -13,7 +13,7 @@ on:
 #
 #   plan ─┬─ check ─┬─ e2e (Chromium slices) ── e2e (Firefox and WebKit slices)
 #         │         ├─ browsers (Firefox, WebKit, released Firefox)
-#         │         └─ formal apart (Chromium: nightly, and when the formal area or a rig changes)
+#         │         └─ formal rig (Chromium: nightly, and when the runtime, formal area or a rig changes)
 #         └─ size
 #   ci ok: after all of them; THE required check
 #
@@ -53,7 +53,7 @@ jobs:
       e2e_chromium: ${{ steps.plan.outputs.e2e_chromium }}
       e2e_engines: ${{ steps.plan.outputs.e2e_engines }}
       size: ${{ steps.plan.outputs.size }}
-      formal_apart: ${{ steps.plan.outputs.formal_apart }}
+      formal_rig: ${{ steps.plan.outputs.formal_rig }}
       browsers_hash: ${{ steps.plan.outputs.browsers_hash }}
       check_hash: ${{ steps.plan.outputs.check_hash }}
       size_hash: ${{ steps.plan.outputs.size_hash }}
@@ -401,16 +401,17 @@ jobs:
           path: .browsers-pass
           key: browsers-pass-${{ matrix.browser }}-${{ needs.plan.outputs.browsers_hash }}
 
-  # The formal rigs told apart from each planted bug of their designs (internal/notes/FORMAL.md):
-  # they check the rigs themselves, so they run nightly and when the formal area or a rig changes
-  # (ci-plan-inputs.ts `formal_apart`), in Chromium. The rigs' walks of the designs run in every
-  # engine with core's browser project (`check`, `browsers`).
-  formal-apart:
-    name: formal apart (chromium)
+  # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
+  # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR's
+  # busy `check`, so they run in Chromium, nightly and when the runtime, the formal area or a rig
+  # changes (ci-plan-inputs.ts `formal_rig_job`). The rigs' walks of the designs at their own sizes
+  # run in every engine with core's browser project (`check`, `browsers`).
+  formal-rig:
+    name: formal rig (chromium)
     needs: [plan, check]
-    if: ${{ !cancelled() && needs.plan.outputs.formal_apart == 'true' && needs.check.result != 'failure' }}
+    if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' && needs.check.result != 'failure' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -442,12 +443,12 @@ jobs:
       - name: Build the libraries
         run: pnpm run build:lib
 
-      - name: The rigs told apart from each planted bug
+      - name: The rigs from where each planted bug forks, and told apart from each one
         working-directory: packages/core
-        run: pnpm exec vitest run --project browser 'test/browser/formal-*-apart.test.ts'
+        run: pnpm exec vitest run --project browser 'test/browser/formal-*-forks.test.ts' 'test/browser/formal-*-apart.test.ts'
         env:
           OGYGIA_BROWSERS: chromium
-          OGYGIA_FORMAL_APART: '1'
+          OGYGIA_FORMAL_RIG: '1'
 
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).
@@ -521,7 +522,7 @@ jobs:
   # job name can be required: a name the plan leaves out would wait forever.
   ci-ok:
     name: ci ok
-    needs: [plan, check, e2e-chromium, e2e-engines, browsers, size, formal-apart]
+    needs: [plan, check, e2e-chromium, e2e-engines, browsers, size, formal-rig]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

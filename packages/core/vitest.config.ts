@@ -188,8 +188,12 @@ const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
 };
 
 /** The formal rigs' walks that tell the code apart from each planted bug (they check the rig
- *  itself): left out of every project unless this run is theirs (e2e.yml `formal-apart`). */
-const FORMAL_APART_FILES = ['test/browser/formal-*-apart.test.ts'];
+ *  itself), and their designs walked from where each planted bug forks (too many walks for every
+ *  PR's runner): left out of every project unless this run is theirs (e2e.yml `formal-rig`). */
+const FORMAL_RIG_FILES = [
+	'test/browser/formal-*-apart.test.ts',
+	'test/browser/formal-*-forks.test.ts'
+];
 
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
@@ -203,7 +207,7 @@ const GRID = {
 const NOT_GRID = [
 	...configDefaults.exclude,
 	...(region_grid_run(process.env) ? [] : REGION_GRID_FILES),
-	...(process.env.OGYGIA_FORMAL_APART === '1' ? [] : FORMAL_APART_FILES)
+	...(process.env.OGYGIA_FORMAL_RIG === '1' ? [] : FORMAL_RIG_FILES)
 ];
 
 /** The hydration grid's server HTML for one kind at one place (test/_region-grid-ssr.ts), rendered

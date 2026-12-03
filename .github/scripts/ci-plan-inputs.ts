@@ -64,10 +64,12 @@ export function to_run<T extends { status: string }>(tasks: T[], scope: PlanScop
 	return scope === 'everything' ? tasks : tasks.filter((t) => t.status !== 'HIT');
 }
 
-/** The files the formal rigs' told-apart walks check (internal/notes/FORMAL.md): the formal area,
- *  and the rigs themselves (their walks, their fixtures, the config that draws their plans). */
+/** The files the `formal-rig` job's walks check (internal/notes/FORMAL.md): the runtime they walk,
+ *  the formal area, and the rigs themselves (their walks, their fixtures, the config that draws
+ *  their plans). */
 function formal_rig_input(f: string): boolean {
 	return (
+		f.startsWith('packages/core/src/runtime/') ||
 		f.startsWith('internal/formal/') ||
 		/^packages\/core\/test\/browser\/formal-[^/]+\.ts$/.test(f) ||
 		/^packages\/core\/test\/browser\/fixtures\/(rig-[^/]+\.ts|RigProbe\.svelte)$/.test(f) ||
@@ -75,10 +77,10 @@ function formal_rig_input(f: string): boolean {
 	);
 }
 
-/** Whether a push runs the `formal-apart` job (the rigs told apart from each planted bug, in
- *  Chromium): every nightly run, every push that runs everything, and a pull request that changes
- *  the formal area or a rig. */
-export function formal_apart(event: string, scope: PlanScope, changed: string[]): boolean {
+/** Whether a push runs the `formal-rig` job (in Chromium, the rigs' designs walked from where each
+ *  planted bug forks, and the code told apart from each planted bug): every nightly run, every push
+ *  that runs everything, and a pull request that changes the runtime, the formal area or a rig. */
+export function formal_rig_job(event: string, scope: PlanScope, changed: string[]): boolean {
 	return event === 'schedule' || scope === 'everything' || changed.some(formal_rig_input);
 }
 
