@@ -38,17 +38,28 @@ ScopeCloses ==
 WorkLands ==
     /\ result = "pending"
     /\ \A p \in Parts : part[p] # "pending"
+    /\ ~(Bug("stale_never_lands") /\ \E p \in Parts : part[p] = "stale")
     /\ result' = IF (~open /\ ~Bug("late_answer")) \/ StaleSeen THEN "stale" ELSE "value"
     /\ UNCHANGED <<part, open>>
+
+\* Every part settled, the task settled and its scope closed: nothing is left to happen.
+Rests ==
+    /\ \A p \in Parts : part[p] # "pending"
+    /\ result # "pending"
+    /\ ~open
+    /\ UNCHANGED vars
 
 Next ==
     \/ \E p \in Parts, v \in {"value", "stale"} : PartSettles(p, v)
     \/ ScopeCloses
     \/ WorkLands
+    \/ Rests
 
-Spec == Init /\ [][Next]_vars
+\* Once every part settled, the whole lands (Promise.all settles).
+Spec == Init /\ [][Next]_vars /\ WF_vars(WorkLands)
 
 Fresh == result = "value" => P!NoStalePart(part)
 NeverHangs == P!SettledOnceClosed(open, result)
 NoLateAnswer == [][(result # "value" /\ result' = "value") => P!NoLateAnswer(open)]_vars
+SettlesWithItsParts == (\A p \in Parts : part[p] # "pending") ~> P!Settled(result)
 ====

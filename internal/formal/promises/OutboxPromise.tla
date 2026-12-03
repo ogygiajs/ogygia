@@ -20,4 +20,7 @@ OneAtATime(sending) == Cardinality(sending) <= 1
 
 \* giveUp: "Hears a send that ran out of tries or time, once."
 GivenUpOnce(gave_up) == gave_up <= 1
+
+\* put(): "true once applied, false once given up (never rejects)": every put is answered.
+Resolved(result) == result \in {"true", "false"}
 ====

@@ -5,8 +5,10 @@
 \* closed scope runs at once. Each cleanup is a call into app code, which may close a scope or give
 \* a scope another cleanup there.
 \*
-\* The rule this design settles: a parent closed from inside its child's close (a child's cleanup
-\* closes the parent) runs its own cleanups once the child's close is done, never between them.
+\* The rules this design settles: a parent closed from inside its child's close (a child's cleanup
+\* closes the parent) runs its own cleanups once the child's close is done, never between them. A
+\* cleanup given to that parent after it was marked closed is not one of its own: it runs at once,
+\* as a cleanup given to any closed scope does, even while the child still has cleanups to run.
 EXTENDS Prelude, Planted
 
 CONSTANTS Cleanups
@@ -46,7 +48,7 @@ CloseOf(st, s) ==
 \* that gave it, if any).
 GiveOf(s, d, before) ==
     /\ owner' = [owner EXCEPT ![d] = s]
-    /\ IF closed[s] /\ ~Bug("keep_after_close")
+    /\ IF closed[s] /\ ~Bug("keep_after_close") /\ ~(Bug("closed_waits_for_child") /\ Closing("child"))
        THEN /\ ran' = [e \in Cleanups |-> ran[e] + (IF e \in {d} \cup Range(before) THEN 1 ELSE 0)]
             /\ order' = order \o before \o <<d>>
             /\ UNCHANGED held
@@ -124,6 +126,7 @@ CleanupGives(s) ==
 \* and a parent_first close closes its child only now.
 CloseReturns ==
     /\ stack # <<>> /\ Top.phase = "cleanups" /\ Top.list = <<>>
+    /\ Len(stack) = 1 \/ ~Bug("return_bottom_only")
     /\ CASE Top.scope = "child" /\ owed ->
               /\ stack' = Append(Pop(stack), Frame("parent", "take"))
               /\ owed' = FALSE
@@ -138,6 +141,11 @@ CloseReturns ==
               /\ UNCHANGED owed
     /\ UNCHANGED <<held, owner, ran, order, snap>>
 
+\* No close is running: nothing is left to run until the app gives or closes again.
+Rests ==
+    /\ stack = <<>>
+    /\ UNCHANGED vars
+
 Next ==
     \/ \E s \in Scopes : AppGives(s)
     \/ \E s \in Scopes : AppCloses(s)
@@ -149,6 +157,7 @@ Next ==
     \/ \E s \in Scopes : CleanupCloses(s)
     \/ \E s \in Scopes : CleanupGives(s)
     \/ CloseReturns
+    \/ Rests
 
 Spec == Init /\ [][Next]_vars
 
@@ -168,4 +177,7 @@ ChildFirst == [][\A d \in Cleanups :
         => P!ChildClosedFirst(closed["child"], ChildHolds)]_vars
 
 NewestFirst == \A s \in Scopes : P!NewestFirst(snap[s], order)
+
+AtOnceWhenClosed == [][\A d \in Cleanups :
+    (owner[d] = "none" /\ owner'[d] # "none" /\ closed[owner'[d]]) => P!RunsAtOnce(ran'[d])]_vars
 ====

@@ -1,6 +1,7 @@
 ---- MODULE Waits ----
-\* m.wait(kind) over any machine's states and steps (packages/machine/src/run.ts: wait, settle,
-\* stop, reach_of). `pnpm formal` runs it over every generated machine of every package.
+\* m.wait(kind) over a machine's states and steps (packages/machine/src/run.ts: wait, settle,
+\* stop, reach_of). `pnpm formal` runs it over the generated module of stage, whose states lie one,
+\* two and three steps apart.
 \* A wait settles at once when the machine is in its state, or when the state can no longer come;
 \* each move settles the waits it answers or puts out of reach; stop settles every wait.
 EXTENDS Prelude, Planted
@@ -60,10 +61,17 @@ Stops ==
            THEN [wait[w] EXCEPT !.status = "stale"] ELSE wait[w]]
     /\ UNCHANGED state
 
+\* The machine stopped and every waiter has waited: nothing is left to happen.
+Rests ==
+    /\ stopped
+    /\ \A w \in Waiters : wait[w].status # "idle"
+    /\ UNCHANGED vars
+
 Next ==
     \/ \E w \in Waiters, k \in States : Waits(w, k)
     \/ \E t \in States : Moves(t)
     \/ Stops
+    \/ Rests
 
 Spec == Init /\ [][Next]_vars
 

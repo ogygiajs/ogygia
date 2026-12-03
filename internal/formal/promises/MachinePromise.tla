@@ -15,4 +15,8 @@ HeardAll(heard, moves) == heard = moves
 \* machine leaves".
 AtMostOnce(runs) == runs <= 1
 Once(runs) == runs = 1
+
+\* go(to): "Moves along a step from wherever it is. `true` when it moved." A move answers: every
+\* move made, and every move made inside it, returns. `moving` is the moves still in progress.
+Returned(moving) == moving = <<>>
 ====

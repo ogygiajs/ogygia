@@ -20,4 +20,8 @@ StaysStale(was, now) == was = "stale" => now = "stale"
 
 \* owner: "Closing it makes every waiting job stale, and any pushed after."
 NothingWaitsOnceClosed(closed, line) == closed => line = <<>>
+
+\* "A wait never hangs." / AGENTS.md: queue() rules out "a waiter that waits forever": a waiting
+\* job starts, or hears it never will (its deadline came, it was cancelled, or the owner closed).
+Served(st) == st \in {"started", "released", "stale"}
 ====

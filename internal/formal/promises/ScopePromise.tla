@@ -11,6 +11,11 @@ RunsOnce(runs) == runs <= 1
 \* closed scope ran.
 NothingLeft(closed, runs) == closed => runs = 1
 
+\* The same line, in the step it is given: a cleanup given to a closed scope runs at once (even
+\* while a child of that scope is still closing: it is given after the close began, so it is not
+\* one of the scope's own cleanups that its children close before).
+RunsAtOnce(runs) == runs = 1
+
 \* child(): "Closes before its parent's own cleanups." / close(): "Children first, then the
 \* signal, then the rest."
 ChildClosedFirst(child_closed, child_holds) == child_closed /\ child_holds = 0

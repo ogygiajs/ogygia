@@ -1,0 +1,46 @@
+Outbox, with the planted bug tries_start_over: a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered
+It breaks EveryPutAnswered.
+
+1. It starts.
+     line = <<>>
+     put_order = <<>>
+     applied = [a |-> 0, b |-> 0, c |-> 0]
+     sending = {}
+     result = [a |-> "none", b |-> "none", c |-> "none"]
+     gave_up = [a |-> 0, b |-> 0, c |-> 0]
+     start_order = <<>>
+     tries = [a |-> 0, b |-> 0, c |-> 0]
+2. Puts.
+     put_order: <<>>
+       -> <<"a">>
+     sending: {}
+       -> {"a"}
+     result: [a |-> "none", b |-> "none", c |-> "none"]
+       -> [a |-> "out", b |-> "none", c |-> "none"]
+     start_order: <<>>
+       -> <<"a">>
+     tries: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+3. Puts.
+     line: <<>>
+       -> <<"b">>
+     put_order: <<"a">>
+       -> <<"a", "b">>
+     result: [a |-> "out", b |-> "none", c |-> "none"]
+       -> [a |-> "out", b |-> "out", c |-> "none"]
+4. Puts.
+     line: <<"b">>
+       -> <<"b", "c">>
+     put_order: <<"a", "b">>
+       -> <<"a", "b", "c">>
+     result: [a |-> "out", b |-> "out", c |-> "none"]
+       -> [a |-> "out", b |-> "out", c |-> "out"]
+5. Try applied reply lost.
+     applied: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+     tries: [a |-> 1, b |-> 0, c |-> 0]
+       -> [a |-> 2, b |-> 0, c |-> 0]
+6. Try applied reply lost.
+     tries: [a |-> 2, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+Then it goes back to step 5, and round again for ever.

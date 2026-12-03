@@ -68,12 +68,21 @@ AcquireAborted(o) ==
     /\ queue' = SelectSeq(queue, LAMBDA x : x.owner # o)
     /\ UNCHANGED <<cur, minted, tok, asks, granted>>
 
+\* The lock is free, nobody waits and no owner holds a token: nothing is left to run until an owner
+\* asks again (a run mints at most MaxTokens tokens, so it ends once they are all minted).
+Rests ==
+    /\ cur = 0
+    /\ queue = <<>>
+    /\ \A o \in Owners : tok[o] = 0
+    /\ UNCHANGED vars
+
 Next ==
     \/ \E o \in Owners : Takes(o)
     \/ \E o \in Owners : AcquireWaits(o)
     \/ \E o \in Owners : Frees(o)
     \/ \E o \in Owners : Seizes(o)
     \/ \E o \in Owners : AcquireAborted(o)
+    \/ Rests
 
 Spec == Init /\ [][Next]_vars
 

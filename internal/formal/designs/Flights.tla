@@ -106,6 +106,13 @@ AsksAgain(c) ==
     /\ caller' = [caller EXCEPT ![c] = "idle"]
     /\ UNCHANGED <<entry, kept_from, flight, landed, late, joined>>
 
+\* No flight is out and no caller waits: nothing is left to run until a caller asks again (a run
+\* has at most MaxFlights flights, so it ends once they are all used).
+Rests ==
+    /\ \A f \in Flights : landed[f] # "out"
+    /\ \A c \in Callers : caller[c] # "waiting"
+    /\ UNCHANGED vars
+
 Next ==
     \/ \E c \in Callers : Gets(c)
     \/ \E f \in Flights, outcome \in {"ok", "failed"}, keep \in BOOLEAN : Lands(f, outcome, keep)
@@ -114,6 +121,7 @@ Next ==
     \/ \E c \in Callers : Leaves(c)
     \/ Expires
     \/ \E c \in Callers : AsksAgain(c)
+    \/ Rests
 
 Spec == Init /\ [][Next]_vars
 

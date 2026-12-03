@@ -1,0 +1,43 @@
+Mailbox, with the planted bug end_keeps_turn: a handler that ends with jobs queued keeps the turn, so the queue never moves
+It leaves the design stuck.
+
+1. It starts.
+     posted = <<>>
+     pc = <<"new", "new", "new">>
+     holder = 0
+     queue = <<>>
+     started = <<>>
+     closed = FALSE
+2. Post.
+     posted: <<>>
+       -> <<1>>
+     pc: <<"new", "new", "new">>
+       -> <<"running", "new", "new">>
+     holder: 0
+       -> 1
+     started: <<>>
+       -> <<1>>
+3. Post.
+     posted: <<1>>
+       -> <<1, 2>>
+     pc: <<"running", "new", "new">>
+       -> <<"running", "queued", "new">>
+     queue: <<>>
+       -> <<[h |-> 2, kind |-> "start"]>>
+4. Post.
+     posted: <<1, 2>>
+       -> <<1, 2, 3>>
+     pc: <<"running", "queued", "new">>
+       -> <<"running", "queued", "queued">>
+     queue: <<[h |-> 2, kind |-> "start"]>>
+       -> <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
+5. Handler waits.
+     pc: <<"running", "queued", "queued">>
+       -> <<"waiting", "queued", "queued">>
+6. Owner closes.
+     pc: <<"waiting", "queued", "queued">>
+       -> <<"stale", "dropped", "dropped">>
+     queue: <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
+       -> <<>>
+     closed: FALSE
+       -> TRUE

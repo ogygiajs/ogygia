@@ -98,22 +98,37 @@ CleanupRunsAndMoves ==
 
 MoveReturns ==
     /\ stack # <<>> /\ Top.phase = "done"
-    /\ stack' = SubSeq(stack, 1, Len(stack) - 1)
+    /\ Len(stack) = 1 \/ ~Bug("return_top_only")
+    /\ stack' = IF Len(stack) > 1 /\ Bug("returns_spin") THEN stack
+                ELSE SubSeq(stack, 1, Len(stack) - 1)
     /\ visit' = IF Bug("detach_late") THEN visit + 1 ELSE visit
     /\ UNCHANGED <<state, log, heard, ran>>
 
-Next ==
-    \/ AppMoves
+\* No move is in progress: nothing is left to run until the app moves again.
+Rests ==
+    /\ stack = <<>>
+    /\ UNCHANGED vars
+
+\* The steps of a move once the app made it: the code's own, and each call into app code returning.
+Running ==
     \/ ObserverHears
     \/ ObserverHearsAndMoves
     \/ CleanupRuns
     \/ CleanupRunsAndMoves
     \/ MoveReturns
 
-Spec == Init /\ [][Next]_vars
+Next ==
+    \/ AppMoves
+    \/ Running
+    \/ Rests
+
+\* A move in progress goes on: app code it calls returns (an observer or a cleanup that never
+\* returns hangs any code, not only a machine).
+Spec == Init /\ [][Next]_vars /\ WF_vars(Running)
 
 HeardInOrder == \A o \in Observers : P!HeardInOrder(heard[o], log)
 HeardAll == stack = <<>> => \A o \in Observers : P!HeardAll(heard[o], log)
 CleanupOnce == \A v \in Visits : P!AtMostOnce(ran[v])
 CleanupRan == stack = <<>> => \A v \in 0..(visit - 1) : P!Once(ran[v])
+MovesReturn == (stack # <<>>) ~> P!Returned(stack)
 ====

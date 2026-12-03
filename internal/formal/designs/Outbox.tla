@@ -28,7 +28,7 @@ Finish(i, r) ==
     LET rest == sending \ {i}
         next == IF Bug("out_of_order") THEN line[Len(line)] ELSE Head(line)
     IN /\ result' = [result EXCEPT ![i] = r]
-       /\ IF line # <<>> /\ rest = {}
+       /\ IF line # <<>> /\ rest = {} /\ ~Bug("finish_keeps_line")
           THEN /\ sending' = {next}
                /\ line' = SelectSeq(line, LAMBDA x : x # next)
                /\ start_order' = Append(start_order, next)
@@ -53,10 +53,10 @@ Applied(i) == applied' = [applied EXCEPT ![i] = IF @ = 0 \/ Bug("no_dedupe") THE
 
 \* A try failed: tried again while tries are left, else given up.
 Failed(i) ==
-    IF tries[i] < Attempts
+    IF tries[i] < Attempts \/ Bug("tries_start_over")
     THEN IF Bug("drop_on_fail")
          THEN Finish(i, "out") /\ UNCHANGED gave_up
-         ELSE /\ tries' = [tries EXCEPT ![i] = @ + 1]
+         ELSE /\ tries' = [tries EXCEPT ![i] = IF @ < Attempts THEN @ + 1 ELSE 1]
               /\ UNCHANGED <<result, line, sending, start_order, gave_up>>
     ELSE /\ gave_up' = [gave_up EXCEPT ![i] = @ + (IF Bug("give_up_twice") THEN 2 ELSE 1)]
          /\ Finish(i, "false")
@@ -78,13 +78,25 @@ TryNotApplied(i) ==
     /\ IF Bug("true_on_fail") THEN Finish(i, "true") /\ UNCHANGED gave_up ELSE Failed(i)
     /\ UNCHANGED <<applied, put_order>>
 
-Next ==
-    \/ \E i \in Items : Puts(i)
+\* Nothing is out or in line: nothing is left to send until the app puts again.
+Rests ==
+    /\ sending = {}
+    /\ line = <<>>
+    /\ UNCHANGED vars
+
+\* A try comes back: applied, applied with its reply lost, or not applied.
+TryEnds ==
     \/ \E i \in Items : TryApplied(i)
     \/ \E i \in Items : TryAppliedReplyLost(i)
     \/ \E i \in Items : TryNotApplied(i)
 
-Spec == Init /\ [][Next]_vars
+Next ==
+    \/ \E i \in Items : Puts(i)
+    \/ TryEnds
+    \/ Rests
+
+\* A try comes back, one way or another (giveUp hears "a send that ran out of tries or time").
+Spec == Init /\ [][Next]_vars /\ WF_vars(TryEnds)
 
 NothingDropped == (sending = {} /\ line = <<>>) => \A i \in Items : P!Answered(result[i])
 DoneMeansApplied == \A i \in Items : P!DoneMeansApplied(result[i], applied[i])
@@ -92,4 +104,5 @@ AppliedOnce == \A i \in Items : P!AppliedOnce(applied[i])
 InPutOrder == P!InPutOrder(start_order, put_order)
 OneAtATime == P!OneAtATime(sending)
 GivenUpOnce == \A i \in Items : P!GivenUpOnce(gave_up[i])
+EveryPutAnswered == \A i \in Items : (result[i] = "out") ~> P!Resolved(result[i])
 ====

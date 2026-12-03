@@ -4,10 +4,14 @@
  * code on main still has.
  */
 
+/** What a planted bug breaks when it leaves the design stuck: a state with no step, and not one
+ *  where nothing is left (each design's `Rests`). */
+export const DEADLOCK = 'deadlock';
+
 /** A bug planted in a design: `IF Bug("name") THEN <the bug> ELSE <the design>`. */
 export interface Bug {
 	readonly name: string;
-	/** The one property it must break. */
+	/** The one property it must break, or `DEADLOCK`. */
 	readonly breaks: string;
 	/** What the code would get wrong, in plain words. */
 	readonly what: string;
@@ -26,6 +30,9 @@ export interface Model {
 	readonly invariants: readonly string[];
 	/** Action properties (`[][…]_vars`), each an operator of the design. */
 	readonly properties: readonly string[];
+	/** Liveness properties (`P ~> Q`), each an operator of the design, checked under the fairness
+	 *  its `Spec` states. */
+	readonly liveness: readonly string[];
 	readonly bugs: readonly Bug[];
 	/** The planted bugs the code on main still has, each with the issue that fixes it. */
 	readonly today: readonly Today[];
@@ -37,9 +44,6 @@ export interface Today {
 	readonly issue: number;
 }
 
-/** The design that also runs over every generated machine. */
-export const OVER_EVERY_MACHINE = 'Waits';
-
 export const MODELS: readonly Model[] = [
 	{
 		name: 'Moves',
@@ -47,6 +51,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Observers: '{1, 2}', MaxMoves: '3' },
 		invariants: ['HeardInOrder', 'HeardAll', 'CleanupOnce', 'CleanupRan'],
 		properties: [],
+		liveness: ['MovesReturn'],
 		bugs: [
 			{
 				name: 'nested_notify',
@@ -67,6 +72,16 @@ export const MODELS: readonly Model[] = [
 				name: 'no_clean_nested',
 				breaks: 'CleanupRan',
 				what: 'a move made inside a cleanup does not close the visit it leaves'
+			},
+			{
+				name: 'return_top_only',
+				breaks: DEADLOCK,
+				what: 'a move made inside another move never returns, so the move it was made in never ends'
+			},
+			{
+				name: 'returns_spin',
+				breaks: 'MovesReturn',
+				what: 'a move made inside another move goes round without returning, so neither move ever ends'
 			}
 		],
 		today: []
@@ -78,6 +93,7 @@ export const MODELS: readonly Model[] = [
 		over: 'Machine_machine_stage_stage',
 		invariants: ['NeverHangs', 'ValueIsItsState'],
 		properties: ['StaleOnlyWhenOut'],
+		liveness: [],
 		bugs: [
 			{
 				name: 'keep_unreachable',
@@ -113,6 +129,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Parts: '{"p1", "p2"}' },
 		invariants: ['Fresh', 'NeverHangs'],
 		properties: ['NoLateAnswer'],
+		liveness: ['SettlesWithItsParts'],
 		bugs: [
 			{
 				name: 'first_only',
@@ -128,6 +145,11 @@ export const MODELS: readonly Model[] = [
 				name: 'late_answer',
 				breaks: 'NoLateAnswer',
 				what: "work that lands after its scope closed gives its answer: the scope's close is not checked"
+			},
+			{
+				name: 'stale_never_lands',
+				breaks: 'SettlesWithItsParts',
+				what: 'a wait whose parts all settled, one of them STALE, never settles while its scope stays open'
 			}
 		],
 		today: []
@@ -137,7 +159,8 @@ export const MODELS: readonly Model[] = [
 		code: ['packages/machine/src/scope.ts'],
 		constants: { Cleanups: '{1, 2, 3}' },
 		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
-		properties: ['ChildFirst'],
+		properties: ['ChildFirst', 'AtOnceWhenClosed'],
+		liveness: [],
 		bugs: [
 			{
 				name: 'close_reruns',
@@ -163,6 +186,16 @@ export const MODELS: readonly Model[] = [
 				name: 'parent_runs_inside_child',
 				breaks: 'ChildFirst',
 				what: "a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run"
+			},
+			{
+				name: 'closed_waits_for_child',
+				breaks: 'AtOnceWhenClosed',
+				what: 'a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once'
+			},
+			{
+				name: 'return_bottom_only',
+				breaks: DEADLOCK,
+				what: "a close made inside another scope's close never returns, so the close it was made in never ends"
 			}
 		],
 		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }]
@@ -173,6 +206,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
 		properties: [],
+		liveness: [],
 		bugs: [
 			{
 				name: 'no_join',
@@ -213,6 +247,7 @@ export const MODELS: readonly Model[] = [
 			'NothingWaitsOnceClosed'
 		],
 		properties: ['StaleNeverStarts'],
+		liveness: ['WaiterServed'],
 		bugs: [
 			{
 				name: 'release_twice',
@@ -238,6 +273,16 @@ export const MODELS: readonly Model[] = [
 				name: 'close_keeps_line',
 				breaks: 'NothingWaitsOnceClosed',
 				what: "the owner's close makes the waiting jobs stale but keeps them in line"
+			},
+			{
+				name: 'release_keeps_place',
+				breaks: DEADLOCK,
+				what: 'a release with no job waiting keeps its place held, so the queue fills with places nobody holds'
+			},
+			{
+				name: 'push_off_line',
+				breaks: 'WaiterServed',
+				what: 'a job that has to wait is told it waits but is never put in line, so no release reaches it'
 			}
 		],
 		today: []
@@ -255,6 +300,7 @@ export const MODELS: readonly Model[] = [
 			'GivenUpOnce'
 		],
 		properties: [],
+		liveness: ['EveryPutAnswered'],
 		bugs: [
 			{
 				name: 'drop_on_fail',
@@ -285,6 +331,16 @@ export const MODELS: readonly Model[] = [
 				name: 'give_up_twice',
 				breaks: 'GivenUpOnce',
 				what: 'giveUp hears one send twice'
+			},
+			{
+				name: 'finish_keeps_line',
+				breaks: DEADLOCK,
+				what: 'a send that ends does not start the next one in line, so the line never moves'
+			},
+			{
+				name: 'tries_start_over',
+				breaks: 'EveryPutAnswered',
+				what: 'a send that ran out of tries starts its tries over instead of giving up, so a put the receiver keeps refusing is never answered'
 			}
 		],
 		today: []
@@ -295,6 +351,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: ['Exclusive', 'NoWaitWhileFree', 'InOrderAsked'],
 		properties: ['StaleFreeRefused'],
+		liveness: [],
 		bugs: [
 			{
 				name: 'token_reused',
@@ -324,7 +381,8 @@ export const MODELS: readonly Model[] = [
 		code: ['packages/machine/src/mailbox.ts'],
 		constants: { Handlers: '{1, 2, 3}' },
 		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
-		properties: [],
+		properties: ['DroppedNeverRuns'],
+		liveness: ['QueuedGetsATurn'],
 		bugs: [
 			{
 				name: 'post_runs_nested',
@@ -345,6 +403,21 @@ export const MODELS: readonly Model[] = [
 				name: 'close_keeps_waits',
 				breaks: 'SettledOnceClosed',
 				what: "the owner's close leaves handlers' waits out instead of giving them STALE"
+			},
+			{
+				name: 'close_keeps_queue',
+				breaks: 'DroppedNeverRuns',
+				what: "the owner's close marks the queued handlers dropped but keeps them queued, so they run later"
+			},
+			{
+				name: 'end_keeps_turn',
+				breaks: DEADLOCK,
+				what: 'a handler that ends with jobs queued keeps the turn, so the queue never moves'
+			},
+			{
+				name: 'resume_cuts_line',
+				breaks: 'QueuedGetsATurn',
+				what: 'a handler whose wait settled goes to the front of the queue, so two handlers that keep waiting starve a queued one'
 			}
 		],
 		today: []

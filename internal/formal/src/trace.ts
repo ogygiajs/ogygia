@@ -29,5 +29,12 @@ export function steps(checked: Checked): string[] {
 		}
 		before = step.state;
 	}
+	const loop = checked.result.loopTo;
+	if (loop !== undefined)
+		out.push(
+			loop < 0
+				? 'Then nothing more happens, for ever.'
+				: `Then it goes back to step ${loop + 1}, and round again for ever.`
+		);
 	return out;
 }

@@ -16,4 +16,9 @@ NothingStuck(idle, queue) == idle => queue = <<>>
 
 \* "Closing drops the queue. Queued events never run, every wait gives STALE at once."
 SettledOnceClosed(closed, waiting) == closed => waiting = {}
+DroppedNeverRuns(was_dropped, still_dropped) == was_dropped => still_dropped
+
+\* post(handler): "else after what is ahead of it" / "A post during a turn runs after it": a queued
+\* handler, and one whose wait settled, gets its turn, unless closing dropped it or made it STALE.
+GetsATurn(runs, dropped) == runs \/ dropped
 ====

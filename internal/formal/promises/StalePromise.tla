@@ -21,6 +21,10 @@ NoStalePart(parts) == \A p \in DOMAIN parts : parts[p] = "value"
 \* scope.task(work): "STALE once the scope closed, even when the work never finishes."
 SettledOnceClosed(open, result) == open \/ result # "pending"
 
+\* "A wait gives STALE when what it waited on is STALE, or an array with STALE among its items":
+\* a wait on parts that all settled settles, with a value or STALE.
+Settled(result) == result # "pending"
+
 \* "Work that cannot land late": an answer is given only while its scope is open.
 NoLateAnswer(open) == open
 ====
