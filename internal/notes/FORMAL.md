@@ -112,7 +112,7 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 - **No property of each machine's graph.** The waits design reads a machine's steps, but what it
   checks holds for any graph (the states ahead are read the same way the promise reads them, and
   `stop()` settles every wait), so it runs over one machine, stage, not every one. The docs
-  promise nothing about a definition's shape: 19 of the 38 machines are long-lived and have no final state
+  promise nothing about a definition's shape: 19 of the 39 machines are long-lived and have no final state
   (a region's `wake`, the router's `navigation`), so "every state can reach a final one" is not a
   rule. The generated modules are kept matching the code (`pnpm lint`) for the designs that read
   them.
