@@ -50,17 +50,22 @@ export function data_url_of(page: URL): string {
  * not a Kit data answer). `decoders`: the app's `transport` decoders, as Kit's client uses them.
  * `owner`: the request the look-up is for. When it ends, the answer's reader stops. A streamed
  * promise the answer did not bring by its end (it ended, broke, or stopped with the request) is
- * rejected (`page_promise_unresolved`, `why=answer`).
+ * rejected (`page_promise_unresolved`, `why=answer`). `signal`: aborts the data request once its
+ * caller gave up on it (its deadline passed).
  */
 export async function look_up_page(
 	page: URL,
 	kit_fetch: Fetch,
 	decoders: Decoders,
-	owner?: Scope
+	owner?: Scope,
+	signal?: AbortSignal
 ): Promise<PageFacts | { miss: string }> {
 	let res: Response;
 	try {
-		res = await kit_fetch(data_url_of(page), { headers: { [PAGE_FACTS_HEADER]: '1' } });
+		res = await kit_fetch(data_url_of(page), {
+			headers: { [PAGE_FACTS_HEADER]: '1' },
+			signal
+		});
 	} catch (e) {
 		return { miss: `the data request failed (${String((e as Error)?.message ?? e)})` };
 	}

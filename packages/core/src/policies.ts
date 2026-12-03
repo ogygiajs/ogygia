@@ -59,6 +59,17 @@ export const render: Policy = /* @__PURE__ */ policy({
 	deadline: 10_000
 });
 
+/** A page lookup for a render outside its page (server/render-page.ts): one try within 5 s, the wait
+ *  for a lookup place included (#2371). It runs the page's whole server load, so an upstream that
+ *  hangs would hold every region request open; past this the render goes on with an empty
+ *  `page.data`, said in production, well before the client's own `stream` deadline. */
+export const page_facts: Policy = /* @__PURE__ */ policy({
+	attempts: 1,
+	backoff: 0,
+	jitter: 0,
+	deadline: 5_000
+});
+
 /** A batch stream of holes: given up after 10 s with no bytes (#214). The server sends a hole's part
  *  only once it has rendered, so a few quiet seconds are a slow render, not a dead stream; the
  *  `render` deadline bounds each render, so a stream quiet for as long is dead. */

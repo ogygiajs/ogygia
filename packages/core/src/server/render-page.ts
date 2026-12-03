@@ -20,7 +20,9 @@
  */
 import type { RequestEvent } from '@sveltejs/kit';
 import { devalue_text } from './devalue-text.ts';
-import { flights, STALE, type Scope } from '@ogygia/machine';
+import { flights, say, STALE, type Scope } from '@ogygia/machine';
+import { ConcurrencyGate, is_run_timeout } from '../runtime/concurrency.ts';
+import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
 import { open_reads } from '../plugin/reads.ts';
 import { renders_for_a_page } from './endpoint.ts';
@@ -29,7 +31,7 @@ import type { PageSnapshot } from '../page-seed-registry.ts';
 import { look_up_page, type PageFacts } from './page-facts.ts';
 import { merge_seed_ask, shape_page_data, type SeedAsk, type SeedKeys } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
-import { line } from '../messages/server.ts';
+import { line, warn } from '../messages/server.ts';
 import { note_hole_page_read } from './rules.ts';
 import { bucket32 } from '../contract/hash.ts';
 import { server_ports } from '../server-ports.ts';
@@ -77,10 +79,51 @@ type LookUp = {
 /** Why a page-facts look-up's inputs are not its key: a request has one look-up. */
 const ONE_PER_REQUEST = 'a request has one look-up';
 
+/** The most page lookups running at once in a process: each runs the page's whole server load. */
+export const PAGE_LOOKUPS_AT_ONCE = 8;
+
+/** The process's lookup places, and the failed lookups it has said (once per page path until one of
+ *  that page's lookups works again). */
+class Lookups {
+	static #held: Lookups | undefined;
+	static get(): Lookups {
+		return (Lookups.#held ??= new Lookups());
+	}
+	readonly gate = new ConcurrencyGate(PAGE_LOOKUPS_AT_ONCE);
+	readonly said = say();
+}
+
+/** One lookup of `page`: in its turn among the process's lookups, within the `page_facts` deadline
+ *  (the wait for its turn included), aborted once given up or once its request ends. */
+function bounded_look_up(
+	{ page, fetch, decoders }: LookUp,
+	owner: Scope
+): Promise<PageFacts | { miss: string }> {
+	const { gate } = Lookups.get();
+	const stop = new AbortController();
+	owner.defer(() => stop.abort());
+	const ms = page_facts_policy.deadline;
+	return gate
+		.run(() => look_up_page(page, fetch, decoders, owner, stop.signal), {
+			deadline_ms: ms,
+			signal: stop.signal
+		})
+		.catch((e: unknown) => {
+			const ended = stop.signal.aborted;
+			stop.abort();
+			if (ended) return { miss: 'its request ended first' };
+			return {
+				miss: is_run_timeout(e)
+					? `the data request took longer than ${ms} ms`
+					: `${PAGE_LOOKUPS_AT_ONCE} lookups were running and none came free within ${ms} ms`
+			};
+		});
+}
+
 /**
  * Each request's look-up of its page's facts, a flight of one key the request owns: looked up once
  * per request (a failed one is not kept), its answer the page's facts (null: unavailable), its
- * streamed reader let go when the request ends.
+ * streamed reader let go when the request ends. A failed one is said in production too.
  */
 const looked_up = request_local((owner: Scope) =>
 	flights.keyed<LookUp>()({
@@ -88,12 +131,15 @@ const looked_up = request_local((owner: Scope) =>
 		// one look-up: the request owns this flights, and its page, fetch and decoders are its own
 		key: [],
 		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
-		run: ({ page, fetch, decoders }): Promise<PageFacts | null> =>
-			look_up_page(page, fetch, decoders, owner).then((facts) => {
-				if (!('miss' in facts)) return facts;
-				server_ports()?.render_page_warn?.(
-					line('outside_page_data_unavailable', { path: page.pathname, miss: facts.miss })
-				);
+		run: (ask): Promise<PageFacts | null> =>
+			bounded_look_up(ask, owner).then((facts) => {
+				const path = ask.page.pathname;
+				const { said } = Lookups.get();
+				if (!('miss' in facts)) {
+					said.ok(path);
+					return facts;
+				}
+				said.once(path, () => warn('outside_page_data_unavailable', { path, miss: facts.miss }));
 				return null;
 			})
 	})

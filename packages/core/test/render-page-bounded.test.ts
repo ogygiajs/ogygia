@@ -76,7 +76,9 @@ describe('a page lookup', () => {
 			});
 		}) as RequestEvent['fetch'];
 		const events = Array.from({ length: total }, () => hole_request(fetch));
-		const all = Promise.all(events.map((e) => prepare_render_page(e, undefined, true)));
+		const all = Promise.all(
+			events.map((e) => Promise.resolve(prepare_render_page(e, undefined, true)))
+		);
 		await new Promise((r) => setTimeout(r, 20));
 		expect(running).toBe(PAGE_LOOKUPS_AT_ONCE);
 		while (gates.length) {
