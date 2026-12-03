@@ -1,0 +1,126 @@
+// A signed request to a peer carries the visitor's claims and a one-use signature. A peer (or an edge
+// in front of it) that answers with a transport redirect must not get those headers sent on to the
+// redirect's target, which could replay the unspent signature to the real peer: the document
+// protocol carries a page's redirect in its document (`location`), so a 3xx on the wire is a failed
+// hop, never followed (#2367).
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createServer, type IncomingMessage, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { generateKeyPairSync } from 'node:crypto';
+import { isHttpError } from '@ogygia/router';
+import { startPlugin } from '@ogygia/core/plugin/testing';
+import { PeerHandle, hop_failure_status } from '../src/peer.ts';
+import { federate } from '../src/federate.ts';
+import { set_federation } from '../src/registry.ts';
+import fed_server from '../src/server.ts';
+
+startPlugin(fed_server, { name: '@ogygia/federation' });
+
+const { privateKey } = generateKeyPairSync('ed25519');
+const key = privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64');
+
+/** A server that records what it was asked, answering with `answer`. */
+function stub(
+	answer: (req: IncomingMessage) => { status: number; headers?: Record<string, string> }
+) {
+	const asked: { method: string; url: string; signed: boolean }[] = [];
+	const server: Server = createServer((req, res) => {
+		asked.push({
+			method: req.method ?? '',
+			url: req.url ?? '',
+			signed: 'x-og-cap' in req.headers || 'x-og-sig' in req.headers
+		});
+		req.resume();
+		req.on('end', () => {
+			const a = answer(req);
+			res.writeHead(a.status, a.headers);
+			res.end(JSON.stringify({ status: 200, title: 't', css: [], body: 'elsewhere', html: 'w' }));
+		});
+	});
+	return {
+		asked,
+		server,
+		get origin() {
+			const { port } = server.address() as AddressInfo;
+			return `http://127.0.0.1:${port}`;
+		}
+	};
+}
+
+/** Where the peer's redirect points: another origin, which must never be asked. */
+const elsewhere = stub(() => ({ status: 200, headers: { 'content-type': 'application/json' } }));
+/** The peer: every request is answered with a 302 to `elsewhere`. */
+const peer = stub((req) => ({
+	status: 302,
+	headers: { location: `http://localhost:${new URL(elsewhere.origin).port}${req.url ?? '/'}` }
+}));
+
+beforeAll(async () => {
+	for (const s of [elsewhere, peer])
+		await new Promise<void>((r) => s.server.listen(0, '127.0.0.1', () => r()));
+});
+afterAll(async () => {
+	for (const s of [elsewhere, peer]) await new Promise((r) => s.server.close(r));
+});
+
+let warned: string[] = [];
+afterEach(() => {
+	vi.restoreAllMocks();
+	set_federation(null);
+	peer.asked.length = 0;
+	elsewhere.asked.length = 0;
+});
+function listen() {
+	warned = [];
+	vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => void warned.push(a.join(' ')));
+}
+
+const handle = () => new PeerHandle('cms', { origin: peer.origin }, 'shell', key);
+const said_redirect = () =>
+	warned.some((w) => w.includes('federation_peer_answer_invalid') && w.includes('302'));
+
+describe('a signed request a peer answers with a redirect to another origin', () => {
+	it('a page read: the redirect is not followed, the read is a 502, and it is said', async () => {
+		listen();
+		const e = await handle()
+			.doc('/p', '')
+			.catch((err: unknown) => err);
+		expect(peer.asked).toMatchObject([{ method: 'GET', signed: true }]);
+		expect(elsewhere.asked).toEqual([]);
+		expect(isHttpError(e) && e.status).toBe(502);
+		expect(said_redirect()).toBe(true);
+	});
+
+	it('a post: the redirect is not followed, the post is a 502, and it is said', async () => {
+		listen();
+		const body = new TextEncoder().encode('a=1').buffer as ArrayBuffer;
+		const e = await handle()
+			.postDoc('/p', '', body, 'application/x-www-form-urlencoded')
+			.catch((err: unknown) => err);
+		expect(peer.asked).toMatchObject([{ method: 'POST', signed: true }]);
+		expect(elsewhere.asked).toEqual([]);
+		expect(isHttpError(e) && e.status).toBe(502);
+		expect(said_redirect()).toBe(true);
+	});
+
+	it('a widget read: the redirect is not followed, the hop is a 502, and it is said', async () => {
+		listen();
+		const e = await handle()
+			.widgetDoc('kpis')
+			.catch((err: unknown) => err);
+		expect(peer.asked).toMatchObject([{ method: 'GET', signed: true }]);
+		expect(elsewhere.asked).toEqual([]);
+		expect(hop_failure_status(e)).toBe(502);
+		expect(said_redirect()).toBe(true);
+	});
+
+	it('a thaw notice: the redirect is not followed', async () => {
+		listen();
+		federate({ name: 'shell', key, peers: { cms: { origin: peer.origin } } });
+		void fed_server.invalidated!(['p:/x']);
+		await vi.waitFor(() => expect(peer.asked.length).toBeGreaterThan(0));
+		await new Promise((r) => setTimeout(r, 100));
+		expect(peer.asked[0]).toMatchObject({ method: 'POST', url: '/og/thaw', signed: true });
+		expect(elsewhere.asked).toEqual([]);
+	});
+});
