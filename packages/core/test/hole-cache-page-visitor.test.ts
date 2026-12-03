@@ -13,13 +13,30 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST, SECOND, ASKS, STATIC, counts } = vi.hoisted(() => ({
+const { FIRST, SECOND, ASKS, STATIC, counts, asked } = vi.hoisted(() => ({
 	FIRST: 'abcdef0123c1',
 	SECOND: 'abcdef0123c2',
 	ASKS: 'abcdef0123c3',
 	STATIC: 'abcdef0123c4',
-	counts: { renders: 0, statics: 0 }
+	counts: { renders: 0, statics: 0, page_hashes: 0 },
+	asked: Promise.withResolvers<void>()
 }));
+
+/** Counts the SHA-256 hashes made of the page's looked-up data. */
+vi.mock('node:crypto', async (actual) => {
+	const crypto = await actual<typeof import('node:crypto')>();
+	const createHash = ((algorithm: string, options?: never) => {
+		const hash = crypto.createHash(algorithm, options);
+		const update = hash.update.bind(hash);
+		hash.update = ((text: string, encoding?: never) => {
+			if (algorithm === 'sha256' && typeof text === 'string' && text.includes('"who"'))
+				counts.page_hashes++;
+			return update(text, encoding);
+		}) as typeof hash.update;
+		return hash;
+	}) as typeof crypto.createHash;
+	return { ...crypto, default: { ...crypto, createHash }, createHash };
+});
 
 /** A hole that renders whom its page's data says the visitor is. */
 const reads_who = async () => {
@@ -45,15 +62,16 @@ const asks_who = async () => {
 				page: { data: { who?: string } };
 			};
 			record_page({ data: request.page.data } as never, ['who'], [], '/who-island.js', false);
+			asked.resolve();
 			$$renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
 		}
 	};
 };
 
-/** A hole whose tree reads no page data. Its module loads slowly (a cold chunk), so in a batch it
- *  renders after the other holes have rendered. */
+/** A hole whose tree reads no page data. Its module loads slowly (a cold chunk): it renders after
+ *  the asking hole's island has asked. */
 const reads_nothing = async () => {
-	await new Promise((settle) => setTimeout(settle, 20));
+	await asked.promise;
 	return {
 		default: ($$renderer: { push(s: string): void }) => {
 			counts.statics++;
@@ -236,11 +254,31 @@ describe('a cached hole that reads no page data, batched beside a hole whose isl
 		const fixed = mint_server_region(STATIC, {}, 60);
 		counts.statics = 0;
 		const a = await batch([asks, fixed], { headers: { cookie: 'who=alice' }, page: by_cookie });
-		const [, answer] = a.split('<p>static</p>');
+		const answers = [...a.matchAll(/<template data-ogygia-slot="[^"]*">(.*?)<\/template>/gs)];
+		const answer = answers.map(([, html]) => html).find((html) => html.includes('<p>static</p>'));
+		expect(answer).toBeDefined();
 		expect(answer).not.toContain('application/ogygia-page-facts');
 		await batch([asks, fixed], { headers: { cookie: 'who=bob' }, page: by_cookie });
 		const b = await hole(fixed, { headers: { cookie: 'who=carol' }, page: by_cookie });
 		expect(b).toBe('<!--[--><p>static</p><!--]-->');
 		expect(counts.statics).toBe(1);
+	});
+});
+
+describe('the page data a hole reads is hashed', () => {
+	it('never for a hole no cache keeps', async () => {
+		const endpoint = mint_server_region(FIRST, {}, 0);
+		counts.page_hashes = 0;
+		const a = await hole(endpoint, { headers: { cookie: 'who=alice' }, page: by_cookie });
+		expect(a).toContain('<p>alice</p>');
+		expect(counts.page_hashes).toBe(0);
+	});
+
+	it('once for a cached hole', async () => {
+		const endpoint = mint_server_region(FIRST, {}, 60);
+		counts.page_hashes = 0;
+		const a = await hole(endpoint, { headers: { cookie: 'who=alice' }, page: by_cookie });
+		expect(a).toContain('<p>alice</p>');
+		expect(counts.page_hashes).toBe(1);
 	});
 });
