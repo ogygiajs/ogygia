@@ -7,6 +7,7 @@
  */
 import { compile, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
+import { is_script_request } from '@ogygia/compiler';
 import { render_module, render_types } from './type-docs.ts';
 
 const DIRECTIVE = /^(MODULE|TYPES):\s*(.+)\s*$/;
@@ -52,7 +53,7 @@ export function expandTypes(): Plugin {
 		name: 'svelte-dev-expand-types',
 		enforce: 'pre',
 		async transform(code, id) {
-			if (!MARKDOWN_RE.test(id.split('?')[0]!)) return null;
+			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
 			if (!code.includes('MODULE:') && !code.includes('TYPES:')) return null;
 			const md = code.replace(CRLF_G, '\n');
 			const quotes = spans(md, ['block_quote']).flatMap(([start, end, text]) => {

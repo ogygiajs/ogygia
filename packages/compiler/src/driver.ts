@@ -1885,8 +1885,8 @@ export class Compiler implements CoreApp {
 			touched = true;
 		};
 
-		const macroed = await this.macros(out, id_n, watch);
-		if (macroed.touched) {
+		const macroed = is_script_request(id) ? await this.macros(out, id_n, watch) : null;
+		if (macroed?.touched) {
 			out = macroed.code;
 			chain.steps(macroed.maps);
 			touched = true;

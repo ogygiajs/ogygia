@@ -8,6 +8,7 @@
  */
 import { compile, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
+import { is_script_request } from '@ogygia/compiler';
 import { extractModule } from './extract.ts';
 import { renderModule } from './render.ts';
 
@@ -53,7 +54,8 @@ export function expandApi(): Plugin {
 		name: 'docs-expand-api',
 		enforce: 'pre',
 		async transform(code, id) {
-			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !code.includes('MODULE:')) return null;
+			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
+			if (!code.includes('MODULE:')) return null;
 			const md = code.replace(CRLF_G, '\n');
 			const quotes = spans(md, ['block_quote']).flatMap(([start, end, text]) => {
 				const name = DIRECTIVE.exec(text.trim())?.[1];
