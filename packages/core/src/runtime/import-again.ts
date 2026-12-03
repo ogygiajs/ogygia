@@ -208,7 +208,7 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 const STATUS_WAIT_MS = 5000;
 
 function status_told(url: string, landed: number | null): Promise<number | null> {
-	// @why WebKit's resource timing has no responseStatus, and a 404 has a response start, so the timing alone cannot tell a 404 from a file that came (test: import-again.test.ts › a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325))
+	// @why WebKit's resource timing has no responseStatus, and a 404 has a response start, so the timing alone cannot tell a 404 from a file that came (test: test/import-again.test.ts › a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325))
 	if (landed !== 0) return Promise.resolve(landed);
 	const wait = life.rootLife();
 	const ask = new AbortController();
