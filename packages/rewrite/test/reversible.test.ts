@@ -13,6 +13,7 @@ import {
 	tag_name,
 	transformMarkup
 } from '../src/reversible.ts';
+import { matcher } from '../src/scan.ts';
 import { fake_scoped } from './fixtures/fake-scoped-render.ts';
 
 const island = (inner: string) =>
@@ -303,5 +304,13 @@ describe('tag_name', () => {
 		expect(tag_name('<X-É>', 1, 4)).toBe('x-É');
 		expect(tag_name('<x-É>', 1, 4)).toBe('x-É');
 		expect(tag_name('<DIV>', 1, 4)).toBe('div');
+	});
+
+	it('a match names its tags as tag_name reads them: x-É matches <X-É>, not <x-é>', () => {
+		for (const spec of ['X-É', ['X-É']]) {
+			const m = matcher(spec);
+			expect(m.test(tag_name('<X-É>', 1, 4))).toBe(true);
+			expect(m.test(tag_name('<x-é>', 1, 4))).toBe(false);
+		}
 	});
 });

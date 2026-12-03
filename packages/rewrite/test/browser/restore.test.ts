@@ -440,10 +440,15 @@ test('the dev check trims only HTML whitespace: a no-break space a render adds t
 	const inner = '<p style="--cols: 4">y</p>';
 	const s = await transformMarkup(
 		doc(island(`<demo-card class="own">${inner}</demo-card>`)),
-		(h) => fake_scoped(h).split('--cols: 4"').join(`--cols: 4${nbsp}"`),
+		fake_scoped,
 		{ kind: 'document', dev: true }
 	);
-	const body = s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'));
+	// the served page differs from Svelte's by a no-break space no record puts back
+	const body = s.html
+		.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		.split('--cols: 4"')
+		.join(`--cols: 4${nbsp}"`);
+	expect(body).toContain(nbsp);
 	document.head.insertAdjacentHTML('beforeend', SHEET);
 	document.body.innerHTML = check_script(s.check!) + body;
 	let diff = '';
@@ -518,6 +523,50 @@ test('a custom element keeps the class tokens its render added beside Svelte’s
 		)
 	).toBe('');
 	expect(document.querySelector('demo-card p')!.getAttribute('class')).toBe('gap-6');
+});
+
+test('a Kit-hydrated page: the class the first write dropped is read as tokens split by any HTML whitespace', async () => {
+	const meta = document.createElement('meta');
+	meta.name = 'ogygia-csr';
+	meta.content = 'true';
+	document.head.append(meta);
+	const W = window as { __og_class_watch?: { hosts: Set<Element> } };
+	try {
+		await served('<demo-card class="own"> x </demo-card>');
+		restore(document);
+		const a = document.querySelector('demo-card')!;
+		a.setAttribute('class', 'own\tbottom\ncenter'); // the component's first render
+		a.className = 'own'; // Kit's hydrate: Svelte's tokens, whole
+		await Promise.resolve();
+		expect(a.className).toBe('own bottom center');
+	} finally {
+		meta.remove();
+		W.__og_class_watch = undefined;
+	}
+});
+
+test('the dev check reads a plain element’s class as tokens split by any HTML whitespace', async () => {
+	const s = await transformMarkup(
+		doc(island('<demo-card class="own"><p class="a\tb">y</p></demo-card>')),
+		fake_scoped,
+		{ kind: 'document', dev: true }
+	);
+	// the served page writes Svelte's tokens in another order, split by a space
+	const body = s.html
+		.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'))
+		.split('class="a\tb"')
+		.join('class="b a"');
+	expect(body).toContain('class="b a"');
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = check_script(s.check!) + body;
+	let diff = '';
+	document.addEventListener(
+		'ogygia:restore-mismatch',
+		(e) => (diff = (e as CustomEvent).detail.diff),
+		{ once: true }
+	);
+	restore(document);
+	expect(diff).toBe('');
 });
 
 test('a Kit-hydrated page: the first whole write to Svelte’s tokens gets back what it dropped; the component’s own later removals stand', async () => {
