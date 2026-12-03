@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { prepare_region_props } from '../src/region-snippet.ts';
 import { SnippetRender } from '../src/snippet-render.ts';
+import { createRawSnippet } from 'svelte';
+import { bare_snippet } from './fixtures/BareSnippet.svelte';
 
 SnippetRender.install();
 
@@ -38,10 +40,19 @@ describe('a plain function passed as an island prop', () => {
 		expect(calls, 'the callback ran on the server').toBe(0);
 	});
 
-	it('a bare Svelte snippet (it takes its renderer) still freezes to its HTML', () => {
-		const header = (renderer: { push(html: string): void }) => renderer.push('<h2>hi</h2>');
-		const out = prepare_region_props({ header });
-		expect((out.header as { __ogRegion?: { h: string } }).__ogRegion?.h).toBe('<h2>hi</h2>');
+	it('names the island entry and points at import.meta.og.$', () => {
+		expect(() => prepare_region_props({ onSave: () => 1 }, '/src/lib/Editor.svelte')).toThrow(
+			/island \/src\/lib\/Editor\.svelte: prop `onSave`[\s\S]*import\.meta\.og\.\$/
+		);
+	});
+
+	it('a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused', () => {
+		const compiled = bare_snippet();
+		const raw = createRawSnippet(() => ({ render: () => '<p>raw</p>' }));
+		const out = prepare_region_props({ compiled, raw });
+		const html = (v: unknown) => (v as { __ogRegion?: { h: string } }).__ogRegion?.h;
+		expect(html(out.compiled)).toBe('<h2>hi</h2>');
+		expect(html(out.raw)).toBe('<p>raw</p>');
 	});
 
 	it('a real region snippet (branded) passes through untouched', () => {

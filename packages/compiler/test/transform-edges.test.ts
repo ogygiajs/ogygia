@@ -214,8 +214,13 @@ describe('call-site shapes: dotted tags and a hole’s children', () => {
 	});
 });
 
-describe('a function written straight into an island prop is a build error', () => {
-	const compile = (script: string, markup: string) => {
+describe('a function written straight into an island prop on a csr=false route is a build error', () => {
+	const compile = (
+		script: string,
+		markup: string,
+		routeCsr: boolean | 'unknown' = false,
+		id = '/app/src/routes/+page.svelte'
+	) => {
 		const src = dedent`
 			<script>
 			import C from './C.svelte' with { wake: 'load' };
@@ -225,7 +230,10 @@ describe('a function written straight into an island prop is a build error', () 
 			${markup}
 		`;
 		try {
-			transformHost(src, '/app/src/routes/+page.svelte', ctx());
+			transformHost(src, id, {
+				...ctx(),
+				routeCsr: routeCsr === 'unknown' ? undefined : routeCsr
+			});
 			return 'ok';
 		} catch (e) {
 			return (e as { code?: string }).code ?? String(e);
@@ -251,22 +259,46 @@ describe('a function written straight into an island prop is a build error', () 
 		expect(compile(script, markup)).toBe(want);
 	});
 
-	it('names the host, the island and the prop', () => {
+	it.each([
+		['<svelte:fragment slot="row" let:save>', '</svelte:fragment>'],
+		['<div slot="row" let:save>', '</div>']
+	])(
+		'a let: on %s rebinds the name, so the script function is not the one passed',
+		(open, close) => {
+			expect(compile('function save() {}', `<L>${open}<C onSave={save} />${close}</L>`)).toBe('ok');
+		}
+	);
+
+	it.each([
+		['a shared component or mixed layout (csr unknown)', 'unknown' as const],
+		['a csr=true route', true]
+	])('on %s a callback prop builds: the island may be inline there, where it works', (_, csr) => {
+		expect(compile('let n = 0;', '<C onSave={() => (n += 1)} />', csr)).toBe('ok');
+	});
+
+	it("an island used inside another island's own file builds with a callback prop", () => {
+		expect(
+			compile('let n = 0;', '<C onSave={() => (n += 1)} />', 'unknown', '/app/src/lib/Outer.svelte')
+		).toBe('ok');
+	});
+
+	it('names the host with its line and column, the island and the prop', () => {
 		try {
 			transformHost(
 				dedent`
 					<script>
 					import Editor from './Editor.svelte' with { wake: 'load' };
 					</script>
+					<p>x</p>
 					<Editor onSave={() => 1} />
 				`,
 				'/app/src/routes/+page.svelte',
-				ctx()
+				{ ...ctx(), routeCsr: false }
 			);
 			expect.unreachable();
 		} catch (e) {
 			const msg = (e as Error).message;
-			expect(msg).toMatch(/src\/routes\/\+page\.svelte/);
+			expect(msg).toMatch(/src\/routes\/\+page\.svelte:5:9/);
 			expect(msg).toMatch(/<Editor>/);
 			expect(msg).toMatch(/`onSave`/);
 		}
