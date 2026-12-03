@@ -377,6 +377,21 @@ describe('the compiled module', () => {
 		).rejects.toMatchObject({ code: 'content_frontmatter_empty_key' });
 	});
 
+	it('a code block keeps its tab stop and the page compiles with no warning about it', async () => {
+		const code = await render(dedent`
+			\`\`\`ts
+			let a = 1;
+			\`\`\`
+
+			\`\`\`ts title="b.ts"
+			let b = 2;
+			\`\`\`
+		`);
+		expect(code.match(/<pre[^>]*tabindex="0"/g)).toHaveLength(2);
+		const { warnings } = compile(code, { generate: 'server' });
+		expect(warnings.map((w) => w.code)).toEqual([]);
+	});
+
 	it('its raw source is a lazy self-import with a literal path Vite can split', async () => {
 		const code = await render('# Hi');
 		expect(code).toContain(
