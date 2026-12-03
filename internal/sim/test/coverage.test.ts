@@ -51,10 +51,11 @@ describe('coverage', () => {
 			register(machine);
 			const make = machine<{ a: {} }>();
 			later(make);
+			keep(machine<{ b: {} }>);
 		`;
 		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
 		expect(defs).toEqual([]);
-		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([2, 4]);
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([2, 4, 5]);
 	});
 
 	it('reads every machine the packages define, a flights by its own name', () => {
