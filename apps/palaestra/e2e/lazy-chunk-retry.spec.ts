@@ -629,6 +629,29 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
+	test('an island that reads the class only as it mounts, dropped every time: its wake fails and says so once, and the island beside it wakes and updates (#2296)', async ({
+		page
+	}) => {
+		const thrown = errors(page);
+		const logged: string[] = [];
+		page.on('console', (m) => log_error(m, logged));
+		await class_downloads(page, () => true);
+		await page.goto('/lazy-retry-class-mount');
+		check('the island beside it hydrated', await stamp_hydrated(page, 'other', 15_000));
+		await after_click(page, 'other');
+		await expect.poll(async () => (await readers_failed(logged)).length).toBe(1);
+		check('the island that reads it did not wake', !(await stamp_hydrated(page, 'mount', 500)));
+		await page.waitForTimeout(1_500);
+		check(
+			'its wake failed once, and no render after a wake failed',
+			(await readers_failed(logged)).length === 1 && (await renders_failed(logged)).length === 0,
+			logged.join('\n')
+		);
+		const lines = await page_said(logged);
+		check('the page said the class once', lines.length === 1, lines.join('\n'));
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
+	});
+
 	test('invalidateAll brings a seed that holds it, dropped every time: the island that reads it is taken down at its read and says so once, and the page says it once (#2296)', async ({
 		page,
 		context
