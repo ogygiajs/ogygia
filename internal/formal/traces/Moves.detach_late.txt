@@ -1,0 +1,40 @@
+Moves, with the planted bug detach_late: a move leaves its visit only once its cleanups ran, so a move made inside one of them closes that visit again
+It breaks CleanupOnce.
+
+1. It starts.
+     ran = (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+     log = <<>>
+     heard = <<<<>>, <<>>>>
+     state = "a"
+     visit = 0
+     stack = <<>>
+2. App moves.
+     log: <<>>
+       -> <<<<"a", "b">>>>
+     state: "a"
+       -> "b"
+     stack: <<>>
+       -> <<[phase |-> "tell", tell |-> <<<<"a", "b">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 1]>>
+3. Observer hears and moves.
+     log: <<<<"a", "b">>>>
+       -> <<<<"a", "b">>, <<"b", "c">>>>
+     heard: <<<<>>, <<>>>>
+       -> <<<<<<"a", "b">>>>, <<>>>>
+     state: "b"
+       -> "c"
+     stack: <<[phase |-> "tell", tell |-> <<<<"a", "b">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 1]>>
+       -> <<[phase |-> "tell", tell |-> <<<<"a", "b">>, <<"b", "c">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 2], [phase |-> "clean", tell |-> <<>>, move |-> <<"b", "c">>, left |-> 0, next |-> 1]>>
+4. Cleanup runs and moves.
+     ran: (0 :> 0 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+       -> (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+     log: <<<<"a", "b">>, <<"b", "c">>>>
+       -> <<<<"a", "b">>, <<"b", "c">>, <<"c", "a">>>>
+     state: "c"
+       -> "a"
+     stack: <<[phase |-> "tell", tell |-> <<<<"a", "b">>, <<"b", "c">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 2], [phase |-> "clean", tell |-> <<>>, move |-> <<"b", "c">>, left |-> 0, next |-> 1]>>
+       -> <<[phase |-> "tell", tell |-> <<<<"a", "b">>, <<"b", "c">>, <<"c", "a">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 2], [phase |-> "done", tell |-> <<>>, move |-> <<"b", "c">>, left |-> 0, next |-> 1], [phase |-> "clean", tell |-> <<>>, move |-> <<"c", "a">>, left |-> 0, next |-> 1]>>
+5. Cleanup runs.
+     ran: (0 :> 1 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+       -> (0 :> 2 @@ 1 :> 0 @@ 2 :> 0 @@ 3 :> 0)
+     stack: <<[phase |-> "tell", tell |-> <<<<"a", "b">>, <<"b", "c">>, <<"c", "a">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 2], [phase |-> "done", tell |-> <<>>, move |-> <<"b", "c">>, left |-> 0, next |-> 1], [phase |-> "clean", tell |-> <<>>, move |-> <<"c", "a">>, left |-> 0, next |-> 1]>>
+       -> <<[phase |-> "tell", tell |-> <<<<"a", "b">>, <<"b", "c">>, <<"c", "a">>>>, move |-> <<"a", "b">>, left |-> 0, next |-> 2], [phase |-> "done", tell |-> <<>>, move |-> <<"b", "c">>, left |-> 0, next |-> 1], [phase |-> "done", tell |-> <<>>, move |-> <<"c", "a">>, left |-> 0, next |-> 1]>>

@@ -1,0 +1,415 @@
+/**
+ * `pnpm formal`: every model at its small sizes, and every planted bug.
+ *
+ * - Each design is checked with no bug planted, from the `Spec` the run builds (fairness on what it
+ *   owes, and nothing else): every invariant, action property and liveness property must hold, and
+ *   so must `HELD`: what each one it owes started ends, only the app starts work, an owed step is
+ *   only ever of work that started, and while any work is started an owed step can be taken. A run
+ *   that finds no state fails: it checks nothing.
+ * - Each planted bug starts from the design's own initial states: every initial state of its run is
+ *   one of the design's with no bug planted (`StartsAsTheDesign`), and there is at least one.
+ * - Each planted bug is checked alone, against the one property it names (or `GoesOnOrRests`
+ *   alone, for a bug that leaves the design stuck): the checker must find it broken, or the
+ *   property checks nothing. Its counterexample is written, in plain words, to
+ *   `traces/<model>.<bug>.txt`.
+ * - Every property must have a planted bug, and every name in a model's `today` must be one of its
+ *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
+ *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
+ *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
+ */
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
+import { read_modules, run_check, type Checked } from './checker.ts';
+import { MACHINES_DIR, ROOT } from './machines.ts';
+import { DEADLOCK, MODELS, type Model } from './models.ts';
+import { steps } from './trace.ts';
+
+const FORMAL = join(ROOT, 'internal', 'formal');
+const TRACES = join(FORMAL, 'traces');
+
+/**
+ * What every design is held to, beside its own properties, written once here for all of them. Each
+ * design says, for each one it owes, `Busy(o)`: o has work started that has not ended, a state
+ * predicate written from the docs' promise (a handler posted and not done, a job pushed and not
+ * released), never from the guards of the steps it owes. The run builds `Rests` from it (nothing
+ * is busy, and nothing changes), and holds the design to:
+ *
+ * - `GoesOnOrRests`: while any work is started, a step the design owes can be taken and changes
+ *   something. Only an owed step counts: an app's step (a post, a close, a cancel) is the app's
+ *   choice, so it never stands in for the design's own progress, and a step that changes nothing
+ *   never hides a stuck state.
+ * - `BusyWhileOwed`: a step owed by o is only ever of work o started: `Busy(o)` is never narrower
+ *   than what o is owed.
+ * - `OnlyTheAppStartsWork`: an owed step never starts work for anyone. So owed steps can never pass
+ *   work from one to another for ever, each one briefly done on every lap.
+ * - `WhatStartedEnds`: for each one owed, `Busy(o) ~> ~Busy(o)`. Weak fairness on `OwedBy(o)` is
+ *   met by owed steps that go round for ever without ending; this is not, so every one in `Owers`
+ *   is held to a liveness property even when the design states none of its own.
+ * - `OwesSomething`, or `OwesNothing` for a model that says why it owes nothing (`owes_nothing`):
+ *   `Owers` is not empty, or is.
+ */
+const STUCK = 'GoesOnOrRests';
+const ENDS = 'WhatStartedEnds';
+const SAFE = { invariants: ['BusyWhileOwed'], properties: ['OnlyTheAppStartsWork'] };
+const HELD = {
+	invariants: [STUCK, ...SAFE.invariants],
+	properties: [...SAFE.properties, ENDS]
+};
+
+const FAIRNESS = /\b[WS]F_/;
+const ENABLED = /\bENABLED\b/;
+const PLANTED = 'Planted';
+const BUGS = /\bBugs\b/;
+const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
+const BY_NAME = /^Bug\("\w+"\)$/;
+const STARTS = 'StartsAsTheDesign';
+const INIT_ONLY = 'InitOnly';
+
+/** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
+ *  extend (and, unless `extended_only`, instance), on down. */
+function read_by(m: Model, modules: Record<string, string>, extended_only = false): string[] {
+	const seen: string[] = [];
+	const next = [m.name, ...(m.over === undefined || extended_only ? [] : [m.over])];
+	for (let name = next.shift(); name !== undefined; name = next.shift()) {
+		const text = modules[name];
+		if (text === undefined || seen.includes(name)) continue;
+		seen.push(name);
+		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
+			for (const n of e[1]!.split(',')) next.push(n.trim());
+		if (!extended_only) for (const i of text.matchAll(/\bINSTANCE\s+(\w+)/g)) next.push(i[1]!);
+	}
+	return seen;
+}
+
+/** The first of `names` that `text` defines, however it is spaced, or null. */
+function defines(text: string, names: readonly string[]): string | null {
+	const at = new RegExp(
+		String.raw`^[ \t]*(?:LOCAL\s+)?(${names.join('|')})\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==`,
+		'm'
+	).exec(text);
+	return at === null ? null : at[1]!;
+}
+
+/** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
+ *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
+ *  names); or its design, or a module it extends, defines what the run builds (the checker would
+ *  take either definition without a word). */
+function refused(m: Model, modules: Record<string, string>): string | null {
+	for (const name of read_by(m, modules)) {
+		const text = modules[name]!;
+		const fair = FAIRNESS.exec(text);
+		if (fair !== null)
+			return `${m.name}: ${name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
+		if (ENABLED.test(text))
+			return `${m.name}: ${name}.tla reads ENABLED: only the run reads what is enabled, so Busy or a property written from it says nothing of its own; write it from the state`;
+		if (name === PLANTED) continue;
+		if (BUGS.test(text))
+			return `${m.name}: ${name}.tla reads Bugs: only ${PLANTED}.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs`;
+		for (const [read] of text.matchAll(BUG))
+			if (!BY_NAME.test(read))
+				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
+	}
+	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
+	for (const name of read_by(m, modules, true)) {
+		const defined = defines(modules[name]!, built);
+		if (defined !== null)
+			return `${m.name}: ${name}.tla defines ${defined} itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to`;
+	}
+	return null;
+}
+
+/** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
+ *  `Rests`, `Next` and `Spec` built from it, and `HELD`; and, for a run of its initial states
+ *  alone (`from_init`), the design with no bug planted, whose `Init` each planted run must keep. */
+function root_of(m: Model, from_init: boolean): { name: string; text: string } {
+	const over =
+		m.over === undefined
+			? ''
+			: dedent`
+					M == INSTANCE ${m.over}
+					MStates == M!States
+					MInitial == M!Initial
+					MSteps(s) == M!Steps[s]
+				`;
+	const fair_only = Object.entries(m.fair_only_on ?? {})
+		.map(
+			([p, set]) => dedent`
+				Spec_${p} == Init /\\ [][Next]_vars /\\ \\A o \\in ${set} : WF_vars(OwedBy(o))
+				FairOnlyOnWhatIsOwed_${p} == ${set} \\subseteq Owers
+				FairOnlyOnAPart_${p} == ${set} # Owers
+				${ENDS}_${p} == \\A o \\in ${set} : Busy(o) ~> ~Busy(o)
+			`
+		)
+		.join('\n');
+	const init = from_init
+		? dedent`
+				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
+				${STARTS} == NoBug!Init
+				${INIT_ONLY} == Init /\\ [][FALSE]_vars
+			`
+		: '';
+	const name = `Run_${m.name}`;
+	const text = dedent`
+		---- MODULE ${name} ----
+		EXTENDS ${m.name}
+		${over}
+		${fair_only}
+		Owed == \\E o \\in Owers : OwedBy(o)
+		Rests == ~(\\E o \\in Owers : Busy(o)) /\\ UNCHANGED vars
+		Next == App \\/ Owed \\/ Rests
+		Spec == Init /\\ [][Next]_vars /\\ \\A o \\in Owers : WF_vars(OwedBy(o))
+		${STUCK} == ENABLED <<Owed>>_vars \\/ ENABLED Rests
+		BusyWhileOwed == \\A o \\in Owers : ENABLED <<OwedBy(o)>>_vars => Busy(o)
+		OnlyTheAppStartsWork == [][Owed => \\A o \\in Owers : (Busy(o))' => Busy(o)]_vars
+		${ENDS} == \\A o \\in Owers : Busy(o) ~> ~Busy(o)
+		OwesSomething == Owers # {}
+		OwesNothing == Owers = {}
+		${init}
+		====
+	`;
+	return { name, text: `${text}\n` };
+}
+
+/** The configuration of a run: its constants, the planted bugs, its `spec`, and what it checks.
+ *  The checker's deadlock check is off: `GoesOnOrRests` is the stricter one. */
+function config(
+	m: Model,
+	bugs: readonly string[],
+	invariants: readonly string[],
+	properties: readonly string[],
+	spec: string
+): string {
+	const lines = ['CONSTANTS'];
+	for (const [k, v] of Object.entries(m.constants)) lines.push(`    ${k} = ${v}`);
+	lines.push(`    Bugs = {${bugs.map((b) => `"${b}"`).join(', ')}}`);
+	if (m.over !== undefined)
+		lines.push('    States <- MStates', '    Initial <- MInitial', '    Steps <- MSteps');
+	lines.push(`SPECIFICATION ${spec}`);
+	for (const i of invariants) lines.push(`INVARIANT ${i}`);
+	for (const p of properties) lines.push(`PROPERTY ${p}`);
+	lines.push('CHECK_DEADLOCK FALSE');
+	return `${lines.join('\n')}\n`;
+}
+
+/** The spec a liveness property `p` is checked under: `Spec`, or its own when the model checks it
+ *  under fairness on only some of what the design owes. */
+const spec_for = (m: Model, p: string): string =>
+	m.fair_only_on?.[p] === undefined ? 'Spec' : `Spec_${p}`;
+
+function check_model(
+	m: Model,
+	modules: Record<string, string>,
+	bugs: readonly string[],
+	invariants: readonly string[],
+	properties: readonly string[],
+	spec = 'Spec'
+): Checked {
+	const root = root_of(m, spec === INIT_ONLY);
+	const cfg = config(m, bugs, invariants, properties, spec);
+	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg);
+}
+
+const said = (c: Checked): string =>
+	`${c.result.status}${c.result.name === undefined ? '' : ` ${c.result.name}`}${c.result.message === undefined ? '' : `: ${c.result.message}`}`;
+
+/** What a check of the models found. */
+export interface Outcome {
+	/** Every way a model failed; none when they all hold and every planted bug is caught. */
+	readonly failures: readonly string[];
+	/** Each caught bug's trace, by file name in `traces/`. */
+	readonly traces: ReadonlyMap<string, string>;
+	/** One line per model. */
+	readonly lines: readonly string[];
+	readonly states: number;
+	readonly properties: number;
+	readonly live: number;
+	readonly planted: number;
+}
+
+/** The formal area's modules: promises, designs and the generated machines. */
+export function formal_modules(): Record<string, string> {
+	return read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
+}
+
+/** Checks `models` over `modules`: each design with no bug, and each planted bug alone. */
+export function check_models(models: readonly Model[], modules: Record<string, string>): Outcome {
+	const failures: string[] = [];
+	const traces = new Map<string, string>();
+	const lines: string[] = [];
+	let states = 0;
+	let properties = 0;
+	let planted = 0;
+	let live = 0;
+	for (const m of models) {
+		const all = [...m.invariants, ...m.properties, ...m.liveness];
+		properties += all.length;
+		live += m.liveness.length;
+		for (const p of all)
+			if (!m.bugs.some((b) => b.breaks === p))
+				failures.push(`${m.name}: ${p} has no planted bug, so nothing shows it checks anything`);
+		for (const t of m.today)
+			if (!m.bugs.some((b) => b.name === t.bug))
+				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
+		const why = refused(m, modules);
+		if (why !== null) {
+			failures.push(why);
+			continue;
+		}
+		const owes = m.owes_nothing === undefined;
+		const owing = owes ? 'OwesSomething' : 'OwesNothing';
+		let progress_only = 0;
+		const design = check_model(
+			m,
+			modules,
+			[],
+			[owing, ...m.invariants, ...HELD.invariants],
+			[...m.properties, ...m.liveness, ...HELD.properties]
+		);
+		states += Math.max(design.result.distinct, 0);
+		if (design.result.distinct === 0) {
+			failures.push(
+				`${m.name}: with no bug planted, the design has no state to start from (0 states): its run checks nothing`
+			);
+			continue;
+		}
+		if (design.result.name === owing) {
+			failures.push(
+				owes
+					? `${m.name}: ${m.name}.tla owes nothing (Owers is {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends`
+					: `${m.name}: its model says it owes nothing (owes_nothing), and ${m.name}.tla's Owers is not {}`
+			);
+			continue;
+		}
+		if (design.result.status !== 'ok') {
+			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
+			for (const line of steps(design)) failures.push(`    ${line}`);
+		}
+		lines.push(
+			`formal: ${m.name}: ${design.result.status}, ${design.result.distinct} states, ${all.length} properties (${Math.round(design.ms)} ms)`
+		);
+		for (const [p, set] of Object.entries(m.fair_only_on ?? {})) {
+			if (!m.liveness.includes(p)) {
+				failures.push(
+					`${m.name}: fair_only_on names ${p}, which is not one of its liveness properties`
+				);
+				continue;
+			}
+			const alone = check_model(
+				m,
+				modules,
+				[],
+				[`FairOnlyOnWhatIsOwed_${p}`, `FairOnlyOnAPart_${p}`],
+				[p, `${ENDS}_${p}`],
+				spec_for(m, p)
+			);
+			if (alone.result.name === `FairOnlyOnAPart_${p}`)
+				failures.push(
+					`${m.name}: fair_only_on gives ${p} fairness on ${set}, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers`
+				);
+			else if (alone.result.name === `FairOnlyOnWhatIsOwed_${p}`)
+				failures.push(
+					`${m.name}: fair_only_on gives ${p} fairness on ${set}, which is not a part of Owers: fairness is only ever on what the design owes`
+				);
+			else if (alone.result.status !== 'ok') {
+				failures.push(
+					`${m.name}: ${p} does not hold under weak fairness on ${set} alone: ${said(alone)}`
+				);
+				for (const line of steps(alone)) failures.push(`    ${line}`);
+			}
+		}
+		for (const b of m.bugs) {
+			planted++;
+			if (b.breaks !== DEADLOCK && !all.includes(b.breaks)) {
+				failures.push(
+					`${m.name}: planted bug ${b.name} names ${b.breaks}, not one of its properties`
+				);
+				continue;
+			}
+			const start = check_model(m, modules, [b.name], [STARTS], [], INIT_ONLY);
+			if (start.result.status !== 'ok') {
+				failures.push(
+					`${m.name}: planted bug ${b.name} starts from a state the design with no bug planted never starts from (${said(start)}): each planted run starts from the design's own initial states`
+				);
+				continue;
+			}
+			if (start.result.distinct === 0) {
+				failures.push(
+					`${m.name}: planted bug ${b.name} leaves the design no state to start from (0 states): its run checks nothing`
+				);
+				continue;
+			}
+			const stuck = b.breaks === DEADLOCK;
+			const breaks = stuck ? STUCK : b.breaks;
+			const inv = stuck || m.invariants.includes(breaks) ? [breaks] : [];
+			const prop = inv.length === 0 ? [breaks] : [];
+			const run = check_model(m, modules, [b.name], inv, prop, spec_for(m, breaks));
+			const caught =
+				run.result.status === 'liveness'
+					? (run.result.name ?? breaks) === breaks
+					: (run.result.status === 'invariant' ||
+							run.result.status === 'invariant-init' ||
+							run.result.status === 'action-property') &&
+						run.result.name === breaks;
+			if (!caught) {
+				failures.push(
+					`${m.name}: planted bug ${b.name} is not caught by ${b.breaks} (${said(run)})`
+				);
+				continue;
+			}
+			if (owes && (stuck || m.liveness.includes(b.breaks))) {
+				const safe = check_model(
+					m,
+					modules,
+					[b.name],
+					[...m.invariants, ...SAFE.invariants],
+					[...m.properties, ...SAFE.properties]
+				);
+				if (safe.result.status === 'ok') {
+					progress_only++;
+					const ends = m.fair_only_on?.[breaks] === undefined ? ENDS : `${ENDS}_${breaks}`;
+					const seen = check_model(m, modules, [b.name], [], [ends], spec_for(m, breaks));
+					if (seen.result.status !== 'liveness')
+						failures.push(
+							`${m.name}: planted bug ${b.name} ${stuck ? 'leaves it stuck' : `breaks ${b.breaks}`} and passes every safety check, yet ${ends} holds (${said(seen)}): Busy is narrower than the work that started, so a stuck state would rest`
+						);
+				}
+			}
+			const file = `${m.name}.${b.name}.txt`;
+			const today = m.today.find((t) => t.bug === b.name);
+			traces.set(
+				file,
+				[
+					`${m.name}, with the planted bug ${b.name}: ${b.what}`,
+					`${stuck ? 'It leaves the design stuck.' : `It breaks ${b.breaks}.`}${today === undefined ? '' : ` Main still has this bug: #${today.issue}.`}`,
+					'',
+					...steps(run),
+					''
+				].join('\n')
+			);
+		}
+		if (owes && progress_only === 0)
+			failures.push(
+				`${m.name}: no planted bug leaves it stuck or breaks a liveness property while it passes every safety check, so nothing shows that its Busy is no narrower than the work and that what it owes goes on`
+			);
+	}
+	return { failures, traces, lines, states, properties, live, planted };
+}
+
+function main(): void {
+	const started = performance.now();
+	const out = check_models(MODELS, formal_modules());
+	for (const line of out.lines) console.log(line);
+	mkdirSync(TRACES, { recursive: true });
+	for (const [file, text] of out.traces) writeFileSync(join(TRACES, file), text);
+	for (const file of readdirSync(TRACES)) if (!out.traces.has(file)) rmSync(join(TRACES, file));
+	const seconds = ((performance.now() - started) / 1000).toFixed(1);
+	console.log(
+		`formal: ${MODELS.length} models, ${out.properties} properties (${out.live} liveness), ${out.planted} planted bugs, ${out.states} states, ${seconds} s`
+	);
+	if (out.failures.length === 0) return;
+	for (const f of out.failures) console.error(`formal: ${f}`);
+	process.exit(1);
+}
+
+if (process.argv[1] === import.meta.filename) main();

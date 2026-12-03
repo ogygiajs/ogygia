@@ -1,0 +1,33 @@
+Flights, with the planted bug keep_failure: a failure is kept, so later gets are given it
+It breaks KeptIsAnAnswer.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     entry = "none"
+     kept_from = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     entry: "none"
+       -> "flying"
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+3. Lands.
+     landed: <<"out", "unborn", "unborn">>
+       -> <<"failed", "unborn", "unborn">>
+     entry: "flying"
+       -> "kept"
+     kept_from: 0
+       -> 1
+     flight: 1
+       -> 0
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "failed", c2 |-> "idle"]

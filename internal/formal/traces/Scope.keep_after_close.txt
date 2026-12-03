@@ -1,0 +1,31 @@
+Scope, with the planted bug keep_after_close: a cleanup given to a closed scope is held, and never runs
+It breaks NothingLeft.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App closes.
+     closed: [parent |-> FALSE, child |-> FALSE]
+       -> [parent |-> FALSE, child |-> TRUE]
+     stack: <<>>
+       -> <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+3. No child to close.
+     stack: <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+4. Cleanups taken.
+     stack: <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+5. Close returns.
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+       -> <<>>
+6. App gives.
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"child", "none", "none">>

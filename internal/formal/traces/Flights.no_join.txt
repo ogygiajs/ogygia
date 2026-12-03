@@ -1,0 +1,31 @@
+Flights, with the planted bug no_join: a get while a flight is out starts another flight instead of joining it
+It breaks OneFlight.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     entry = "none"
+     kept_from = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     entry: "none"
+       -> "flying"
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+3. Gets.
+     landed: <<"out", "unborn", "unborn">>
+       -> <<"out", "out", "unborn">>
+     flight: 1
+       -> 2
+     joined: [c1 |-> 1, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 2]
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]

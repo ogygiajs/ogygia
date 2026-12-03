@@ -1,0 +1,13 @@
+Waits, with the planted bug move_from_anywhere: move(from, to) moves even when something else moved the machine out of from first
+It breaks MovesOnlyFromItsFrom.
+
+1. It starts.
+     stopped = FALSE
+     state = "building"
+     asked = "none"
+     wait = [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+2. Moves from.
+     state: "building"
+       -> "committing"
+     asked: "none"
+       -> "built"

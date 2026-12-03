@@ -1,6 +1,6 @@
 import { buggify, clock, net, STALE, tasks, type MachineGraph } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun, graph } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
@@ -90,7 +90,7 @@ const batch_stream = $machine<{ sending: {}; reading: {}; stalled: {} }>()({
 /** The batch stream's machine as data (test/machine-steps.test.ts holds each step to where it is
  *  taken). */
 export function batch_stream_graph(): MachineGraph {
-	return fsm.graph(batch_stream);
+	return graph(batch_stream);
 }
 
 function sigOf(endpoint: string): string | null {
@@ -152,7 +152,7 @@ export async function streamFrames(
 	let status = 0;
 	let refused: 'redirected' | 'document' | undefined;
 	let final_url: string | undefined;
-	const stream = fsm.createRun(batch_stream);
+	const stream = createRun(batch_stream);
 	const batch_scope = visit.child();
 	batch_scope.defer(() => stream.stop());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects

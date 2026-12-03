@@ -1,0 +1,52 @@
+Flights, with the planted bug shared_never_lands: the work of a flight two callers share never lands, so neither caller hears it
+It breaks CallerHears.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     entry = "none"
+     kept_from = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     entry: "none"
+       -> "flying"
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+3. Gets.
+     joined: [c1 |-> 1, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 1]
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]
+4. Leaves.
+     caller: [c1 |-> "waiting", c2 |-> "waiting"]
+       -> [c1 |-> "waiting", c2 |-> "stale"]
+5. Asks again.
+     caller: [c1 |-> "waiting", c2 |-> "stale"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+6. Gets.
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]
+7. Leaves.
+     caller: [c1 |-> "waiting", c2 |-> "waiting"]
+       -> [c1 |-> "waiting", c2 |-> "stale"]
+8. Asks again.
+     caller: [c1 |-> "waiting", c2 |-> "stale"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+9. Gets.
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]
+10. Leaves.
+     caller: [c1 |-> "waiting", c2 |-> "waiting"]
+       -> [c1 |-> "waiting", c2 |-> "stale"]
+11. Asks again.
+     caller: [c1 |-> "waiting", c2 |-> "stale"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+Then it goes back to step 3, and round again for ever.

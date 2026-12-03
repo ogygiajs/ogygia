@@ -1,5 +1,5 @@
 import { plainFlights, type Life, type Run } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again } from './import-again.ts';
 import { download_next, GIVE_UP, WAIT_ONLINE, type DownloadVerdict } from './network.ts';
@@ -226,7 +226,7 @@ async function attempt(m: PageClass, path: string, holder: Holder, tries: number
 }
 
 function settle(path: string, holder: Holder): Promise<unknown> {
-	const m: PageClass = fsm.createRun(page_class_definition);
+	const m: PageClass = createRun(page_class_definition);
 	holder.life.defer(() => m.stop());
 	if (given_up_for(path, holder)) m.go('settled');
 	// oxlint-disable-next-line ogygia/no-silent-failures -- an attempt never rejects: it moves its machine, which its waiters read

@@ -1,6 +1,6 @@
 import { clock, type Place, type Queue } from '@ogygia/machine';
 import { plainQueue } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 
 export interface GateOptions {
@@ -38,7 +38,7 @@ export class ConcurrencyGate {
 		const { deadline_ms, signal } = options;
 		if (signal?.aborted) throw signal.reason;
 		const deadline = deadline_ms === undefined ? Infinity : clock.mono() + deadline_ms;
-		const call = life.rootLife();
+		const call = rootLife();
 		try {
 			const slot = await this.#enter(deadline, signal, call);
 			if (signal?.aborted) {

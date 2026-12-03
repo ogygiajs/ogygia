@@ -2,9 +2,9 @@ import { after_document_painted, yield_task } from './schedule.ts';
 import { kit_hydrates_page } from './kit-boot.ts';
 import { clock, type InFlight, type Place, type Queue, type Stale } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
 import { emit as dt_emit } from '../events/bus.ts';
 import { class_at, PRIORITY, type LoadClass } from './load-class.ts';
@@ -67,12 +67,12 @@ function waits_for_critical(kind: LoadKind, cls: LoadClass): boolean {
 }
 
 class LoadScheduler {
-	gate = fsm.createRun(gate_definition);
+	gate = createRun(gate_definition);
 	readonly critical = plainFlights({
 		name: 'critical resources',
 		run: () => this.#until_critical()
 	});
-	#owner: Life = life.rootLife();
+	#owner: Life = rootLife();
 	line: Queue<LoadSlot> = this.#open_line();
 
 	#open_line(): Queue<LoadSlot> {
@@ -149,11 +149,11 @@ class LoadScheduler {
 
 	reset(): void {
 		this.#owner.close();
-		this.#owner = life.rootLife();
+		this.#owner = rootLife();
 		this.line = this.#open_line();
 		this.critical.drop(() => true);
 		this.gate.stop();
-		this.gate = fsm.createRun(gate_definition);
+		this.gate = createRun(gate_definition);
 	}
 }
 

@@ -1,0 +1,28 @@
+Queue, with the planted bug release_keeps_place: a release with no job waiting keeps its place held, so the queue fills with places nobody holds
+It leaves the design stuck.
+
+1. It starts.
+     holding = 0
+     line = <<>>
+     pushed = <<>>
+     st = <<"new", "new", "new">>
+     due = <<FALSE, FALSE, FALSE>>
+     closed = FALSE
+     timed = <<FALSE, FALSE, FALSE>>
+2. Pushes.
+     holding: 0
+       -> 1
+     pushed: <<>>
+       -> <<1>>
+     st: <<"new", "new", "new">>
+       -> <<"started", "new", "new">>
+3. Owed by.
+     st: <<"started", "new", "new">>
+       -> <<"released", "new", "new">>
+4. Pushes.
+     line: <<>>
+       -> <<2>>
+     pushed: <<1>>
+       -> <<1, 2>>
+     st: <<"released", "new", "new">>
+       -> <<"released", "waiting", "new">>

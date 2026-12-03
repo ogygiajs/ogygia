@@ -1,0 +1,43 @@
+Scope, with the planted bug closed_waits_for_child: a cleanup given to a closed parent while its child is still closing is held until the child is done, instead of running at once
+It breaks AtOnceWhenClosed.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"child", "none", "none">>
+3. App closes.
+     closed: [parent |-> FALSE, child |-> FALSE]
+       -> [parent |-> FALSE, child |-> TRUE]
+     stack: <<>>
+       -> <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+4. No child to close.
+     stack: <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+5. Cleanups taken.
+     snap: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1>>]
+     held: [parent |-> <<>>, child |-> <<1>>]
+       -> [parent |-> <<>>, child |-> <<>>]
+     stack: <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<1>>]>>
+6. Cleanup gives.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<2>>]
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<>>
+       -> <<1>>
+     owner: <<"child", "none", "none">>
+       -> <<"child", "child", "none">>

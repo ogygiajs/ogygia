@@ -1,5 +1,5 @@
 import { seen, tasks } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 
 type Heard = (on: boolean) => void;
@@ -174,7 +174,7 @@ class Tracker {
 
 class Trackers {
 	readonly by_margin = new Map<string, Tracker>();
-	readonly owner: Life = life.rootLife();
+	readonly owner: Life = rootLife();
 }
 let T: Trackers | null = null;
 

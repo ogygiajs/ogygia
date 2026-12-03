@@ -1,0 +1,44 @@
+Scope, with the planted bug close_spins: a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends
+It breaks ClosesReturn.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<1>>, child |-> <<>>]
+     owner: <<"none", "none", "none">>
+       -> <<"parent", "none", "none">>
+3. App gives.
+     held: [parent |-> <<1>>, child |-> <<>>]
+       -> [parent |-> <<1, 2>>, child |-> <<>>]
+     owner: <<"parent", "none", "none">>
+       -> <<"parent", "parent", "none">>
+4. App gives.
+     held: [parent |-> <<1, 2>>, child |-> <<>>]
+       -> [parent |-> <<1, 2, 3>>, child |-> <<>>]
+     owner: <<"parent", "parent", "none">>
+       -> <<"parent", "parent", "parent">>
+5. App closes.
+     closed: [parent |-> FALSE, child |-> FALSE]
+       -> [parent |-> TRUE, child |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+6. Child closes.
+     closed: [parent |-> TRUE, child |-> FALSE]
+       -> [parent |-> TRUE, child |-> TRUE]
+     stack: <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+7. No child to close.
+     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+8. Cleanups taken.
+     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+Then it goes back to step 7, and round again for ever.

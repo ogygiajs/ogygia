@@ -1,0 +1,16 @@
+Waits, with the planted bug move_after_stop: move(from, to) after stop() still moves the machine
+It breaks NoMoveAfterStop.
+
+1. It starts.
+     stopped = FALSE
+     state = "building"
+     asked = "none"
+     wait = [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+2. Stops.
+     stopped: FALSE
+       -> TRUE
+3. Moves from.
+     state: "building"
+       -> "built"
+     asked: "none"
+       -> "building"

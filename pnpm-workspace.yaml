@@ -72,6 +72,9 @@ catalog:
   playwright: ^1.62.1
   axe-core: ^4.13.0
   fast-check: ^4.10.2
+  # internal/formal's TLA+ model checker (TLC's language, in WebAssembly: no Java). Exact: a new
+  # version can count states differently, and the planted-bug runs read its verdicts
+  everystate: 0.4.6
   # the DOM an app's own unit tests run in (`environment: 'jsdom'`): ogygia loads and restores there
   # too. 30, not 31: 27 to 30 throw matching `:defined` in a document with no window (31 does not),
   # and apps still run them
