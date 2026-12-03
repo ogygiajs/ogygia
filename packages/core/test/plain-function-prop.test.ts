@@ -29,6 +29,21 @@ describe('a plain function passed as an island prop', () => {
 		expect(msg, msg).not.toMatch(/^\[ogygia\] a snippet can't cross/);
 	});
 
+	it('a callback that does not throw is refused before it runs, never crossing as an empty snippet', () => {
+		let calls = 0;
+		const onSave = () => (calls += 1);
+		expect(() => prepare_region_props({ onSave })).toThrow(
+			/prop `onSave` is a function that can't cross the island boundary/
+		);
+		expect(calls, 'the callback ran on the server').toBe(0);
+	});
+
+	it('a bare Svelte snippet (it takes its renderer) still freezes to its HTML', () => {
+		const header = (renderer: { push(html: string): void }) => renderer.push('<h2>hi</h2>');
+		const out = prepare_region_props({ header });
+		expect((out.header as { __ogRegion?: { h: string } }).__ogRegion?.h).toBe('<h2>hi</h2>');
+	});
+
 	it('a real region snippet (branded) passes through untouched', () => {
 		const snip = Object.assign(() => {}, { __ogRegion: { m: 'static' as const, h: '<i>x</i>' } });
 		const out = prepare_region_props({ children: snip });

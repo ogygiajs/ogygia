@@ -214,6 +214,60 @@ describe('call-site shapes: dotted tags and a hole’s children', () => {
 	});
 });
 
+describe('a function written straight into an island prop is a build error', () => {
+	const compile = (script: string, markup: string) => {
+		const src = dedent`
+			<script>
+			import C from './C.svelte' with { wake: 'load' };
+			import L from './L.svelte' with { wake: 'none' };
+			${script}
+			</script>
+			${markup}
+		`;
+		try {
+			transformHost(src, '/app/src/routes/+page.svelte', ctx());
+			return 'ok';
+		} catch (e) {
+			return (e as { code?: string }).code ?? String(e);
+		}
+	};
+
+	it.each([
+		['let n = 0;', '<C onSave={() => (n += 1)} />', 'region_function_prop'],
+		['', '<C onSave={function () {}} />', 'region_function_prop'],
+		['function save(v) {}', '<C onSave={save} />', 'region_function_prop'],
+		['const onSave = (v) => v;', '<C {onSave} />', 'region_function_prop'],
+		['const save = (v) => v;', '<div><C onSave={save} /></div>', 'region_function_prop'],
+		['', '{#snippet s()}<i>x</i>{/snippet}<C s={s} />', 'ok'],
+		['let { header } = $props();', '<C {header} />', 'ok'],
+		['const n = 1;', '<C count={n} label="x" />', 'ok'],
+		['', '<L onSave={() => 1} />', 'ok']
+	])('%s %s → %s', (script, markup, want) => {
+		expect(compile(script, markup)).toBe(want);
+	});
+
+	it('names the host, the island and the prop', () => {
+		try {
+			transformHost(
+				dedent`
+					<script>
+					import Editor from './Editor.svelte' with { wake: 'load' };
+					</script>
+					<Editor onSave={() => 1} />
+				`,
+				'/app/src/routes/+page.svelte',
+				ctx()
+			);
+			expect.unreachable();
+		} catch (e) {
+			const msg = (e as Error).message;
+			expect(msg).toMatch(/src\/routes\/\+page\.svelte/);
+			expect(msg).toMatch(/<Editor>/);
+			expect(msg).toMatch(/`onSave`/);
+		}
+	});
+});
+
 describe('inline stitch on a hole', () => {
 	it.each([
 		['serve', 'defer:load:stitch:serve'],
