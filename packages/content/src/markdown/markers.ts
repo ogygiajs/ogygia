@@ -109,13 +109,29 @@ export function take_diff_lines(source: string): Marked {
 
 type Marker = '+++' | '---';
 
-const TWOSLASH_CUT_Y = /---cut(?:-before|-after|-start|-end)?---/y;
+const TWOSLASH_CUTS: readonly string[] = [
+	'---cut---',
+	'---cut-before---',
+	'---cut-after---',
+	'---cut-start---',
+	'---cut-end---'
+];
 
-function alone_on_line(src: string, i: number, len: number): boolean {
+const BLANK_RE = /\s/;
+
+type Line = { end: number; first: number; last: number };
+
+const BEFORE_ANY_LINE: Line = { end: -1, first: -1, last: -1 };
+
+function line_of(src: string, i: number): Line {
 	const bol = src.lastIndexOf('\n', i - 1) + 1;
-	let eol = src.indexOf('\n', i + len);
-	if (eol === -1) eol = src.length;
-	return src.slice(bol, i).trim() === '' && src.slice(i + len, eol).trim() === '';
+	let end = src.indexOf('\n', i);
+	if (end === -1) end = src.length;
+	let first = bol;
+	while (first < end && BLANK_RE.test(src[first]!)) first++;
+	let last = end - 1;
+	while (last >= first && BLANK_RE.test(src[last]!)) last--;
+	return { end, first, last };
 }
 
 /** `+++added+++` and `---removed---` pairs: the delimiters taken out, what each pair held classed.
@@ -125,14 +141,16 @@ export function take_inline_marks(
 	classes: { add: string; remove: string }
 ): Marked {
 	const found: Array<{ at: number; m: Marker }> = [];
+	let line = BEFORE_ANY_LINE;
 	for (let i = 0; i < source.length - 2; i++) {
 		const m = source.slice(i, i + 3);
 		if (m !== '+++' && m !== '---') continue;
-		if (m === '---' && alone_on_line(source, i, 3)) continue;
 		if (m === '---') {
-			TWOSLASH_CUT_Y.lastIndex = i;
-			if (TWOSLASH_CUT_Y.test(source)) {
-				i = TWOSLASH_CUT_Y.lastIndex - 1;
+			if (i > line.end) line = line_of(source, i);
+			if (line.first === i && line.last === i + 2) continue;
+			const cut = TWOSLASH_CUTS.find((c) => source.startsWith(c, i));
+			if (cut !== undefined) {
+				i += cut.length - 1;
 				continue;
 			}
 		}

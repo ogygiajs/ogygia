@@ -336,7 +336,7 @@ function one_variant(
 	return plain ?? block_of(inner, marked, fence.lang, plain_meta, ctx);
 }
 
-/** @heisenbench linear in code */
+/** @heisenbench n log n in code */
 function render_fence(
 	inner: HighlightConfig,
 	cfg: ResolvedHighlight,
@@ -454,7 +454,7 @@ function snippet_context(): Context {
 }
 
 /** One fence (or snippet) as HTML, through the same path a markdown fence takes.
- *  @heisenbench linear in code */
+ *  @heisenbench n log n in code */
 export async function render_code(
 	cfg: ResolvedHighlight,
 	pipe: CodePipeline,
