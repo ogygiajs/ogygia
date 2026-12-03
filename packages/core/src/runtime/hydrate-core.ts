@@ -1,4 +1,4 @@
-import { hydrate, unmount, type Component, type ComponentProps } from 'svelte';
+import { flushSync, hydrate, unmount, type Component, type ComponentProps } from 'svelte';
 import { set_current_region, set_foreign_hydrate } from '../current-region.ts';
 import { capture_region_ids } from './region-ids.ts';
 import { nested_context } from '../nested.ts';
@@ -847,6 +847,7 @@ export function hydrate_live(
 				context: nested_context(provided_ctx, region)
 			});
 			catcher.mounted();
+			flushSync();
 			out = handle(app, unmount_app, guarded_push(pushed, entry));
 			out.mount_failure = () => catcher.mount_failure();
 			out.woke = () => catcher.woke();

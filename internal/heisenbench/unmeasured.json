@@ -11069,6 +11069,18 @@
 			"reason": "browser only (#2296): a region's catcher, two fields (a callback: not cloneable), constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > hydrate_live > mount_failure",
+			"reason": "browser only (#2296): a live region's kept first-effect throw, one call into its catcher (a live component: not cloneable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > hydrate_live > woke",
+			"reason": "browser only (#2296): a live region woke, one call into its catcher, constant work; proven in packages/core/test/browser/live-region-page-value.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > static #live_link > told_failed",
+			"reason": "browser only (#2296): a failed live region told to the regionFailed hook and devtools (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > #caught",
 			"reason": "browser only (#2296): the boundary's onerror: keeps a throw from the wake's first update for the wake, or says a later one once (an error: not cloneable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts and apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},

@@ -285,13 +285,11 @@ async function live_hydrate(
 			link.told_failed(el, error);
 		});
 		if (!app) return;
-		$await(turn.wait(Promise.resolve()), app.dispose());
 		const failed = app.mount_failure?.();
 		if (failed) {
 			app.dispose();
 			throw failed.error;
 		}
-		if (!ours()) return app.dispose();
 		live.go('live', { module, app });
 		app.woke?.();
 		live.visit().defer(() => {
