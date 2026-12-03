@@ -21,9 +21,12 @@ export async function render_region_html(
 	module_url: string,
 	props: Record<string, unknown>,
 	/** the region wakes: its component hydrates over this HTML */
-	wakes = false
+	wakes = false,
+	/** the server region's id: its page is looked up only if the build does not prove it reads no
+	 *  `page.data` (`null`: unknown, the request's kind decides) */
+	region_id: string | null = null
 ): Promise<string> {
-	await kit_page_ready();
+	await kit_page_ready(null, region_id);
 	// (its HTML reaches the page opaque to Kit — fetched, or morphed in — and its head is dropped
 	// but for its region-CSS links: a held region's root, as region.ts's inline render is)
 	const base = held_root_context();

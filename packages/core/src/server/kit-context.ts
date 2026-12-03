@@ -39,8 +39,10 @@ type EventReader = () => unknown;
 /** THE PAGE OF A RENDER, as a render root uses it (server/render-page.ts behind it). */
 interface RenderPagePort {
 	/** Before the root renders: its page ready for the reader. `reads_data` — `true`: this render
-	 *  reads `page.data`; `false`: it does not; `null`: unknown here (the request's kind decides). */
-	ready(reads_data: boolean | null): Promise<void> | void;
+	 *  reads `page.data`; `false`: it does not; `null`: unknown here (the request's kind decides).
+	 *  `region_id`: the server region the root renders, whose build answer can prove it reads none
+	 *  (`null`: no region known; an id the build has no answer for proves nothing). */
+	ready(reads_data: boolean | null, region_id: string | null): Promise<void> | void;
 	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
 	tail(): string;
 	/** A hole minted in this render: the address part naming the page facts it renders from
@@ -80,10 +82,13 @@ export function set_render_page_port(port: RenderPagePort | null): void {
 /**
  * Await before an async render root starts: the page this render belongs to, ready for the reader.
  * Inside a page request, on the client, or for a render that reads no `page.data`: nothing to wait for
- * (`undefined`, no microtask).
+ * (`undefined`, no microtask). `region_id`: the server region the root renders, when it is one.
  */
-export function kit_page_ready(reads_data: boolean | null = null): Promise<void> | void {
-	return slots.render_page?.ready(reads_data);
+export function kit_page_ready(
+	reads_data: boolean | null = null,
+	region_id: string | null = null
+): Promise<void> | void {
+	return slots.render_page?.ready(reads_data, region_id);
 }
 
 /** Append to a render root's HTML: the page facts its islands read, when it rendered for a page. */
