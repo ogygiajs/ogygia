@@ -33,7 +33,11 @@ export class Redirected extends Error {
 	}
 }
 
-function moved(res: Response, u: URL): boolean {
+/** Whether `res`, the answer to a request sent to `u` with `redirect: 'manual'`, is no answer of
+ *  `u`'s origin: a redirect (a 3xx, or an opaque one), or an answer a `fetch` the app replaced
+ *  brought back from elsewhere anyway (marked `redirected`, or on another origin). Every request
+ *  to a peer reads an answer only when this is false. */
+export function moved(res: Response, u: URL): boolean {
 	if (res.type === 'opaqueredirect' || res.redirected) return true;
 	if (res.status >= 300 && res.status < 400) return true;
 	if (!res.url) return false;

@@ -57,12 +57,28 @@ const d = { 'x-og-sig': 's', 'X-OG-CAP': 'c' };
 const e = \`x-og-user\`;
 const trace = { 'x-og-trace': 't' };
 const fine = peer_fetch(new URL('http://x'), { key: 'k', timeout: 1 });
+const f = fed['sign_headers'];
+const g = { [USER_HEADER_NAME]: 'u' };
+headers.set(USER_HEADER_NAME, 'u');
+headers.append(SIG_HEADER, 's');
+headers.delete(USER_HEADER_NAME);
+const h = headers.get(USER_HEADER_NAME);
 `;
 
 test('every way to sign a request by hand in federation source is flagged', () => {
 	assert.deepEqual(
 		reported('packages/federation/src/x/peer-call.ts', SOURCE),
-		[1, 2, 4, 5, 6, 7, 8]
+		[1, 2, 4, 5, 6, 7, 8, 11, 12, 13, 14]
+	);
+});
+
+test('a header constant read or removed (a received request’s own header) is not a signed request', () => {
+	assert.deepEqual(
+		reported(
+			'packages/federation/src/serve.ts',
+			'fwd.headers.delete(USER_HEADER_NAME);\nconst h = req.headers.get(USER_HEADER_NAME);\n'
+		),
+		[]
 	);
 });
 

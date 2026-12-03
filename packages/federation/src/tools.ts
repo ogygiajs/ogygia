@@ -28,7 +28,8 @@ export interface PeerProbe {
 	origin: string;
 	/** its page endpoint (`/og/fragment/page`) to an unsigned request: `'signed'` (401: it verifies
 	 *  signatures), `'open'` (200: it serves anyone), `'absent'` (404), `'unreachable'` (no answer in
-	 *  time), or another status */
+	 *  time), or another status. A redirect is never followed: it reads as its status (a 3xx; probe
+	 *  the origin it points to instead), and a catalog behind one reads as none. */
 	pages: 'signed' | 'open' | 'absent' | 'unreachable' | number;
 	/** its unsigned widget catalog (`/og/fragment/__catalog`); null when it serves none, or serves
 	 *  something that is not one */

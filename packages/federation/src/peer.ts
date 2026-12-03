@@ -27,7 +27,7 @@ import {
 import { decodeText, escapeAttr } from '@ogygia/core/plugin/utils';
 import { fed_app } from './app.ts';
 import { warn } from './messages.ts';
-import { peer_fetch, Redirected, type Hop } from './hop.ts';
+import { moved, peer_fetch, Redirected, type Hop } from './hop.ts';
 import {
 	absolutize,
 	child_traceparent,
@@ -520,6 +520,11 @@ export class PeerHandle implements Peer {
 				if (signal?.aborted) return null;
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a replica that does not answer: the next is asked
 				continue;
+			}
+			if (moved(res, u)) {
+				// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
+				res.body?.cancel().then(undefined, noop);
+				return null;
 			}
 			if (res.status >= 500) continue;
 			if (res.status === 204) return { status: 204 };
