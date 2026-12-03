@@ -2,7 +2,8 @@
 // its island's module loads, and put back, starts a new visit of its wake: a web component that
 // re-slots its children, a header that re-renders, a layout that moves a node. The old run is out
 // of its visit and must touch nothing of the new one: the island mounts ONCE, and the old run's
-// failure is not the new visit's (no failed state, no error said for it, no report).
+// failure is not the new visit's (no failed state, no report): a module that throws is the app's
+// bug however late it lands, so it is said once, under the old run's own entry.
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
 import { Downloads, timeline_full } from '@ogygia/tooling/vitest/downloads';
 import { from_b64 } from './b64.ts';
@@ -76,5 +77,9 @@ test('an old run’s failure leaves the new visit alone', async () => {
 	el.querySelector('button')!.click();
 	await tick(0);
 	expect(el.querySelector('[data-testid="count"]')!.textContent, 'the island is live').toBe('4');
-	expect(errors, 'nothing said for a run whose visit was over').toEqual([]);
+	expect(errors, 'the old run’s broken module said once, under its own entry').toEqual([
+		expect.stringContaining(
+			`https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry: SLOW_FAIL })}`
+		)
+	]);
 });
