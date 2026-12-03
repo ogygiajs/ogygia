@@ -10,6 +10,9 @@ test.describe('a callback on an island inside a live snippet builds and fires in
 		const res = await page.goto('/island-snippet-callback', { waitUntil: 'networkidle' });
 		check('the page renders', res?.status() === 200, `status=${res?.status()}`);
 
+		await page.evaluate(() =>
+			window.addEventListener('saved', () => (document.body.dataset.saved = 'yes'))
+		);
 		await page.locator('[data-portable-bar] [data-save]').click();
 		await page.waitForFunction(() => document.body.dataset.saved === 'yes', null, {
 			timeout: 5000

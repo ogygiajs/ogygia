@@ -259,7 +259,12 @@ describe('a function written straight into an island prop on a csr=false route i
 		['function f() {}', '{#if true}{@const f = 1}<C onSave={f} />{/if}', 'ok'],
 		['', '<C>{#snippet row()}<C onSave={() => alert(1)} />{/snippet}</C>', 'ok'],
 		['', '<C>{#snippet row(x)}{#if x}<C onSave={() => x}/>{/if}{/snippet}</C>', 'ok'],
-		['', '<Card>{#snippet row()}<C onSave={() => 1} />{/snippet}</Card>', 'region_function_prop']
+		['', '<Card>{#snippet row()}<C onSave={() => 1} />{/snippet}</Card>', 'region_function_prop'],
+		[
+			'let n = 0;',
+			'<C>{#snippet row()}<C onSave={() => (n += 1)} />{/snippet}</C>',
+			'region_function_prop'
+		]
 	])('%s %s → %s', (script, markup, want) => {
 		expect(compile(script, markup)).toBe(want);
 	});

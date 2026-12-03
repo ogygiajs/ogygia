@@ -8,6 +8,6 @@
 
 <PortableBar>
 	{#snippet actions()}
-		<SaveButton onSave={() => (document.body.dataset.saved = 'yes')} />
+		<SaveButton onSave={() => window.dispatchEvent(new Event('saved'))} />
 	{/snippet}
 </PortableBar>
