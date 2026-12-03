@@ -263,7 +263,9 @@ export const ERRORS = {
 			this one didn't. Usually one of:
 
 			• it's a PLAIN function (an event handler / callback) — those can't cross into an island;
-			pass serializable data as props and keep the behavior inside the island component;
+			pass serializable data as props and keep the behavior inside the island component, or wrap
+			it in import.meta.og.$((…) => …) so a handle crosses (og.$ captures the locals it reads by
+			value, so a callback that changes the page's state does not change it there);
 
 			• it's a snippet WITH PARAMETERS — declare it as a {#snippet} so it crosses LIVE, or pass
 			its data as props;
@@ -275,7 +277,9 @@ export const ERRORS = {
 			to HTML, and this one could not.
 
 			A plain function (an event handler, a callback) never crosses: keep the behavior inside the
-			island and pass data. A snippet with parameters crosses live when it is declared as a
+			island and pass data, or mark the function with \`import.meta.og.$\` so a handle to it
+			crosses. The handle carries the locals it reads as values, so assigning to the page's state
+			from it changes only its own copy. A snippet with parameters crosses live when it is declared as a
 			snippet. Children that contain another island cannot be frozen yet.
 		`
 	},

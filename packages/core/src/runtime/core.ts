@@ -67,6 +67,7 @@ import {
 	capability_expired,
 	is_allowed_region_endpoint,
 	island_module_url,
+	joins_batch,
 	OTHER_BUILD_DENIALS,
 	RegionAnswerLater,
 	RegionAnswerRefused
@@ -1153,8 +1154,7 @@ class OgygiaRegion extends HTMLElement {
 		revalidate: boolean,
 		signal: AbortSignal
 	): Promise<string | Stale> {
-		if (!revalidate && !endpoint.includes('&ttl=') && !capability_expired(endpoint))
-			await frames.join_batch(endpoint);
+		if (!revalidate && joins_batch(endpoint)) await frames.join_batch(endpoint);
 		const cls = () => (this.#visitor ? 'user' : viewport_class(this));
 		const fetcher = this.#frame_fetcher(endpoint, revalidate, cls);
 		return (frames as unknown as SourceFrames).ensure(address, fetcher, {

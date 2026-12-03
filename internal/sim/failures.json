@@ -938,10 +938,22 @@
 			"name": "a value whose staging throws fails its own promise; the rest stream and the stream closes"
 		},
 		{
-			"site": "packages/core/src/early-holes.ts > start_early_holes > .catch:0",
+			"site": "packages/core/src/early-holes.ts > start_early_holes > send > .catch:0",
 			"reason": "an early hole's request failing before any runtime takes it over: the sim's oracles read the page's errors, but a runtime always adopts the request first in its runs; proved: the park's catch removed turns the test red (an unhandled rejection)",
 			"test": "packages/core/test/browser/early-holes.test.ts",
 			"name": "whose request fails before the runtime takes it over (or with no runtime at all): nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/early-holes.ts > start_early_holes > send > fetch:0",
+			"reason": "a batch the head sent that fails in the network: the sim's apps start no batch from the head; proved: the failed request's rejection not caught in streamFrames turns the test red (unhandled)",
+			"test": "packages/core/test/browser/early-holes.test.ts",
+			"name": "whose batch fails in the network: each hole asks on its own, nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/early-holes.ts > start_early_holes > send > abort:0",
+			"reason": "a batch the head sent, cancelled when its visit ends before it answers: no sim oracle sees a request left in the network; proved: the head's request not tied to its controller turns the test red",
+			"test": "packages/core/test/browser/early-holes.test.ts",
+			"name": "left before the batch answers: the batch is cancelled in the network, nothing written"
 		},
 		{
 			"site": "packages/core/src/runtime/frame-store.ts > fetch_frame > abort:0",
@@ -2928,6 +2940,12 @@
 			"reason": "a test reaches its recovery path: the throw removed turns the test red",
 			"test": "packages/core/test/plain-function-prop.test.ts",
 			"name": "errors as a FUNCTION (not a snippet), naming the prop and the callback case"
+		},
+		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
+			"reason": "a test reaches it: a callback that takes no arguments is refused before it runs; the throw removed lets the callback run and the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback that does not throw is refused before it runs, never crossing as an empty snippet"
 		},
 		{
 			"site": "packages/core/src/region-snippet.ts > capture_static > throw:0",
@@ -5114,6 +5132,18 @@
 			"name": "errors when marked import is used as dotted Menu.Item"
 		},
 		{
+			"site": "packages/compiler/src/region/transform.ts > FileCompilation > lower > throw:2",
+			"reason": "a test reaches it: a callback in an island-child snippet that the portable step keeps in place; the throw removed lets the build pass and the test red",
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "a callback in an island-child snippet that stays in place (it changes page state) is refused"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > FileCompilation > visit_usages > throw:1",
+			"reason": "a test reaches it: a callback written into a wake island's props on a csr=false route; the throw removed lets the build pass and the test red",
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "names the host with its line and column, the island and the prop"
+		},
+		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > analyze > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/compiler/test/csr-true-host.test.ts",
@@ -6732,8 +6762,6 @@
 		"packages/core/src/context-bridge.ts > createContext > get > throw:0",
 		"packages/core/src/contract/core-files.ts > (module) > parse:0",
 		"packages/core/src/early-holes.ts > start_early_holes > parse:0",
-		"packages/core/src/early-holes.ts > start_early_holes > abort:0",
-		"packages/core/src/early-holes.ts > start_early_holes > fetch:0",
 		"packages/core/src/events/bus.ts > push_stamped > catch:0",
 		"packages/core/src/events/sinks.ts > install_postmessage_sink > sink > message:0",
 		"packages/core/src/events/sinks.ts > ingest_server_events > parse:0",
