@@ -51,13 +51,10 @@ const plain = ((renderer: { push(s: string): void }) => {
 	renderer.push('<p>menu</p>');
 }) as unknown as Component<Record<string, unknown>>;
 
-/** A remote call from the landing page: each `render` runs inside it, as a remote function's body
- *  does. Answers the page lookups it made. */
-async function remote_call(
-	...renders: ((event: unknown) => Promise<string>)[]
-): Promise<{ lookups: number; html: string[] }> {
-	let lookups = 0;
-	const request = new Request(`${ORIGIN}/_app/remote/abc/header`, {
+/** A request from the landing page at `path`; counts the page lookups it makes. */
+function page_request(path: string, remote: boolean) {
+	const lookups = { n: 0 };
+	const request = new Request(`${ORIGIN}${path}`, {
 		headers: { referer: PAGE, 'sec-fetch-site': 'same-origin' }
 	});
 	const event = {
@@ -68,12 +65,12 @@ async function remote_call(
 		route: { id: null },
 		params: {},
 		isDataRequest: false,
-		isRemoteRequest: true,
+		isRemoteRequest: remote,
 		setHeaders() {},
 		platform: undefined,
 		locals: {},
 		fetch: async () => {
-			lookups++;
+			lookups.n++;
 			return new Response(
 				`${JSON.stringify({
 					type: 'data',
@@ -82,6 +79,15 @@ async function remote_call(
 			);
 		}
 	};
+	return { event, lookups };
+}
+
+/** A remote call from the landing page: each `render` runs inside it, as a remote function's body
+ *  does. Answers the page lookups it made. */
+async function remote_call(
+	...renders: ((event: unknown) => Promise<string>)[]
+): Promise<{ lookups: number; html: string[] }> {
+	const { event, lookups } = page_request('/_app/remote/abc/header', true);
 	const html: string[] = [];
 	await with_request_store({ event, state: {} } as never, () =>
 		handle()({
@@ -92,7 +98,17 @@ async function remote_call(
 			}
 		} as never)
 	);
-	return { lookups, html };
+	return { lookups: lookups.n, html };
+}
+
+/** A hole request (the islands endpoint) from the landing page: `render` runs inside it, as a held
+ *  region's render inside a hole does. Answers the page lookups it made. */
+async function hole_request(
+	render: () => Promise<string>
+): Promise<{ lookups: number; html: string }> {
+	const { event, lookups } = page_request('/__ogygia__', false);
+	const html = await with_request_store({ event, state: {} } as never, render);
+	return { lookups: lookups.n, html };
 }
 
 afterEach(() => {
@@ -122,9 +138,55 @@ describe('a region a remote call renders', () => {
 		expect(out.lookups).toBe(1);
 	});
 
-	it('the build has no answer for looks its page up (unknown reads as reads)', async () => {
+	it('that the build has no answer for looks its page up (unknown reads as reads)', async () => {
 		const out = await remote_call(() => render_region_html(who, '/who.js', {}, false, UNLISTED));
 		expect(out.html[0]).toContain('<p>alice</p>');
 		expect(out.lookups).toBe(1);
+	});
+
+	it('that reads page.data still gets it after one that does not, in the same call, with one lookup', async () => {
+		const out = await remote_call(
+			() => render_region_html(plain, '/plain.js', {}, false, PLAIN),
+			() => render_region_html(who, '/who.js', {}, false, READS)
+		);
+		expect(out.html[0]).toContain('<p>menu</p>');
+		expect(out.html[1]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it('that reads no page.data renders after one that does, in the same call, with one lookup', async () => {
+		const out = await remote_call(
+			() => render_region_html(who, '/who.js', {}, false, READS),
+			() => render_region_html(plain, '/plain.js', {}, false, PLAIN)
+		);
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.html[1]).toContain('<p>menu</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it('that reads page.data gets it while one that does not renders at the same time, with one lookup', async () => {
+		const out = await remote_call(async () =>
+			(
+				await Promise.all([
+					render_region_html(plain, '/plain.js', {}, false, PLAIN),
+					render_region_html(who, '/who.js', {}, false, READS),
+					render_region_html(plain, '/plain.js', {}, false, PLAIN)
+				])
+			).join('|')
+		);
+		expect(out.html[0]).toMatch(/<p>menu<\/p>.*\|.*<p>alice<\/p>.*\|.*<p>menu<\/p>/s);
+		expect(out.lookups).toBe(1);
+	});
+});
+
+describe('a held region a hole request renders', () => {
+	it.each([
+		['the build says reads page.data', READS],
+		['the build has no answer for', UNLISTED],
+		['with no region id', null]
+	])('%s never gains a lookup of its own', async (_name, id) => {
+		const out = await hole_request(() => render_region_html(who, '/who.js', {}, false, id));
+		expect(out.html).toContain('<p>nobody</p>');
+		expect(out.lookups).toBe(0);
 	});
 });
