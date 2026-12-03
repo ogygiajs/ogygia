@@ -35,8 +35,9 @@ export type EarlyHole = { response: Promise<Response>; controller: AbortControll
  * globals only). The data block lists the requests as the server grouped them: a list is one batch
  * POST, a string one hole's own GET, resolved against the document's base as the runtime resolves
  * it. The one thing the server cannot know is the browser's clock: a batch holding a hole whose
- * capability expired (a cached document) sends its holes alone, as the runtime would
- * (./runtime/region-endpoint-url.ts `joins_batch`), so each renews on its own. A request that fails
+ * capability expired (a cached document) sends every hole of that batch alone, each as its own GET,
+ * so the expired one renews on its own (the runtime would send only that one alone and batch the
+ * rest: ./runtime/region-endpoint-url.ts `joins_batch`). A request that fails
  * is the runtime's to say when it takes it over: the park only keeps its rejection from reading as
  * unhandled.
  */

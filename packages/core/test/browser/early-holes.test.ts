@@ -275,6 +275,7 @@ describe('the holes a page starts early, together', () => {
 		record_network();
 		const t0 = performance.now();
 		start_early([ep('w1'), ep('w2')]);
+		const t1 = performance.now();
 		await new Promise((r) => setTimeout(r, 30));
 		hear({ holeAnswered: () => {} });
 		const visit = scope();
@@ -284,7 +285,7 @@ describe('the holes a page starts early, together', () => {
 			await Promise.all([ensure(frameAddress(ep('w1')), own), ensure(frameAddress(ep('w2')), own)]);
 			const left = batch_times(ep('w1'))?.left ?? NaN;
 			expect(left).toBeGreaterThanOrEqual(t0);
-			expect(left).toBeLessThan(t0 + 25);
+			expect(left).toBeLessThanOrEqual(t1);
 		} finally {
 			hear_none();
 			visit.close();
