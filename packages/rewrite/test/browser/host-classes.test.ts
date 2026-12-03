@@ -79,3 +79,13 @@ test('through a real Svelte hydrate: the class write happens, and the component�
 	keep_host_classes(noted);
 	expect(host.className).toBe('relative ds-theme-dark');
 });
+
+test('Svelte’s class splits on any HTML whitespace: a multi-line class= puts none of Svelte’s tokens back', () => {
+	const r = region('<x-hero class="relative wide mine">a</x-hero>');
+	const host = r.firstElementChild!;
+	restored(host, 'relative\n\twide');
+	const noted = note_host_classes(r);
+	host.className = 'relative';
+	keep_host_classes(noted);
+	expect(host.className).toBe('relative mine');
+});

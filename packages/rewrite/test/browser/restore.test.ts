@@ -435,6 +435,33 @@ test('the dev check reads class as tokens and style as declarations, an empty on
 	expect(diff).toBe('');
 });
 
+test('the dev check trims only HTML whitespace: a no-break space a render adds to a style value is a change', async () => {
+	const nbsp = String.fromCharCode(0xa0);
+	const inner = '<p style="--cols: 4">y</p>';
+	const s = await transformMarkup(
+		doc(island(`<demo-card class="own">${inner}</demo-card>`)),
+		(h) => fake_scoped(h).split('--cols: 4"').join(`--cols: 4${nbsp}"`),
+		{ kind: 'document', dev: true }
+	);
+	const body = s.html.slice(s.html.indexOf('<body>') + 6, s.html.lastIndexOf('</body>'));
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = check_script(s.check!) + body;
+	let diff = '';
+	document.addEventListener(
+		'ogygia:restore-mismatch',
+		(e) => (diff = (e as CustomEvent).detail.diff),
+		{ once: true }
+	);
+	const quiet = console.error;
+	console.error = () => {};
+	try {
+		restore(document);
+	} finally {
+		console.error = quiet;
+	}
+	expect(diff).toContain('style');
+});
+
 test('a custom element keeps the class tokens its render added beside Svelte’s (recorded for the hydrate); a plain element gets Svelte’s alone', async () => {
 	const check = async (inner: string, edit: (h: string) => string) => {
 		const s = await transformMarkup(
@@ -477,6 +504,13 @@ test('a custom element keeps the class tokens its render added beside Svelte’s
 		)
 	).toBe('');
 	expect(slider().getAttribute('class')).toBe('gap-6 wide bottom');
+	// Svelte's class split by a tab is the same tokens as the render's split by a space: no report, nothing added twice
+	expect(
+		await check('<x-slider class="gap-6\twide">a</x-slider>', (h) =>
+			h.split('class="gap-6\twide"').join('class="wide gap-6 bottom"')
+		)
+	).toBe('');
+	expect(slider().getAttribute('class')).toBe('gap-6\twide bottom');
 	// a plain element is Svelte's alone: exactly Svelte's class again
 	expect(
 		await check('<p class="gap-6">a</p>', (h) =>
@@ -873,4 +907,18 @@ test('og-keep lists attributes split on any HTML whitespace: class after a tab i
 	const host = document.querySelector('demo-card') as Element & { __og_svelte_class?: string };
 	expect(host.getAttribute('class')).toBe('own');
 	expect(host.__og_svelte_class).toBeUndefined();
+});
+
+test('a custom host’s reset class keeps a trailing no-break space: only HTML whitespace is trimmed', () => {
+	const nbsp = String.fromCharCode(0xa0);
+	document.body.innerHTML = `<demo-card og-h="0" og-r='{"class":"own${nbsp}"}'><slot><i og-c="0.0">a</i></slot></demo-card>`;
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.getAttribute('class')).toBe(`own${nbsp}`);
+});
+
+test('a custom host’s reset class splits Svelte’s on a tab: a token of Svelte’s is not added twice', () => {
+	document.body.innerHTML =
+		'<demo-card og-h="0" class="b mine" og-r=\'{"class":"a\\tb"}\'><slot><i og-c="0.0">a</i></slot></demo-card>';
+	expect(restore(document)).toBe(1);
+	expect(document.querySelector('demo-card')!.getAttribute('class')).toBe('a\tb mine');
 });

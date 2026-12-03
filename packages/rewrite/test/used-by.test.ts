@@ -582,6 +582,17 @@ describe('sheet keys', () => {
 		expect(shadow_of(out, 'x-card')).toBe('own k');
 	});
 
+	it('a usedBy tag name lowers ASCII letters only, as HTML does: x-É matches <x-É>, not <x-é>', async () => {
+		const { pass, failed } = response([card('x-card', '<x-É>e</x-É>', [sheet('k', 'x-É')], 'own')]);
+		const out = await pass.region('<x-card>hi</x-card>');
+		expect(failed).toEqual([]);
+		expect(shadow_of(out, 'x-card')).toBe('own k');
+		const other = await response([
+			card('x-card', '<x-é>e</x-é>', [sheet('k', 'X-É')], 'own')
+		]).pass.region('<x-card>hi</x-card>');
+		expect(shadow_of(other, 'x-card')).toBe('own');
+	});
+
 	it('a usedBy tag name may hold a dot, like the custom element x-a.b', async () => {
 		const out = await response([
 			card('x-card', '<x-a.b>b</x-a.b>', [sheet('dot', 'x-a.b')])

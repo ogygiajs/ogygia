@@ -10,6 +10,7 @@ import {
 	mark,
 	restored_ids,
 	settle,
+	tag_name,
 	transformMarkup
 } from '../src/reversible.ts';
 import { fake_scoped } from './fixtures/fake-scoped-render.ts';
@@ -294,5 +295,13 @@ describe('localize_marks', () => {
 		);
 		const rendered = local.html.replace('class="x"', 'class="x sc-h" og-shadow="k"');
 		expect(local.back(rendered)).toBe(block.replace('class="x"', 'class="x sc-h" og-shadow="k"'));
+	});
+});
+
+describe('tag_name', () => {
+	it('lowers ASCII letters only, as HTML does: <X-É> reads as x-É', () => {
+		expect(tag_name('<X-É>', 1, 4)).toBe('x-É');
+		expect(tag_name('<x-É>', 1, 4)).toBe('x-É');
+		expect(tag_name('<DIV>', 1, 4)).toBe('div');
 	});
 });
