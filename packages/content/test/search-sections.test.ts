@@ -402,3 +402,23 @@ describe('search sections follow the parsed headings (#2281)', () => {
 		]);
 	});
 });
+
+describe('a page the search index cannot read', () => {
+	const A: Heading[] = [{ depth: 2, id: 'a', text: 'A' } as Heading];
+
+	it('a page mdsvex refuses fails with content_search_page_refused, saying why', () => {
+		expect(() => split_sections('a[^1]\n\n## A\n\ny', A)).toThrow(
+			expect.objectContaining({
+				code: 'content_search_page_refused',
+				message: expect.stringContaining('[^1] has no definition')
+			})
+		);
+	});
+
+	it('a :::name directive, which only the page compile has a component for, is read through', () => {
+		expect(split_sections(':::tip\nx\n:::\n\n## A\n\ny', A).at(-1)).toEqual({
+			heading: A[0],
+			text: 'y'
+		});
+	});
+});
