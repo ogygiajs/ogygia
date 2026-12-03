@@ -63,8 +63,8 @@
 				<h1>ogygia</h1>
 				<p class="tagline">The missing layer for SvelteKit.</p>
 				<p class="lede">
-					Zero JavaScript until it matters. Zero data it doesn't use. Content, docs, flags and
-					federation, out of the box.
+					Write SvelteKit the way you already do. Ship a fraction of the JavaScript and data, with
+					docs, content, flags and micro-frontends thrown in.
 				</p>
 				<div class="btns">
 					<a class="btn btn--main" href="/docs/start/overview">Get started →</a>
