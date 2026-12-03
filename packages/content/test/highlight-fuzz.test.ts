@@ -281,8 +281,14 @@ describe('the highlighter over generated code', () => {
 		);
 	});
 
-	it('a consumed marker renders as: gone with its comment when the comment holds only markers, its line gone when that leaves it empty, and spaces when the comment says more', async () => {
-		const shows = async (c: string, l = 'typescript') => text_of(await highlight(c, l, BARE));
+	const shows = async (c: string, l = 'typescript') => text_of(await highlight(c, l, BARE));
+
+	it('twinkleplop (https://github.com/pngwn/twinkleplop/issues/192): a consumed marker in a comment that says more leaves a run of spaces as long as it', async () => {
+		expect(await shows('a // x [!hl] y')).toBe('a // x       y');
+		expect(await shows('a /* [!err] */ b', 'css')).toBe('a              b');
+	});
+
+	it('a consumed marker renders as: gone with its comment when the comment holds only markers, its line gone when that leaves it empty, and as written outside a comment', async () => {
 		expect(await shows('a // [!hl]')).toBe('a');
 		expect(await shows('a // [!hl] [!em]')).toBe('a');
 		const focused = dedent`
@@ -294,8 +300,6 @@ describe('the highlighter over generated code', () => {
 			x
 			y
 		`);
-		expect(await shows('a // x [!hl] y')).toBe('a // x       y');
-		expect(await shows('a /* [!err] */ b', 'css')).toBe('a              b');
 		expect(await shows('<!-- [!hl] -->', 'html')).toBe('');
 		expect(await shows('a [!hl] b')).toBe('a [!hl] b');
 		expect(await shows('"[!hl]"')).toBe('"[!hl]"');
