@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { rolldown, type Plugin } from 'rolldown';
 import { dedent } from '@ogygia/core/contract';
+import { clock } from '@ogygia/machine';
 import { graph_compiled, type CompiledGraph } from '../src/vite/graph-compiled.ts';
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-graph-compiled-')));
@@ -349,4 +350,85 @@ test('a module the wait gave up on is walked once the bundler begins it, not lef
 		spy.mockRestore();
 	}
 	expect(loaded).toEqual(['a']);
+}, 20_000);
+
+type FakeInfo = NonNullable<ReturnType<CompiledGraph['getModuleInfo']>>;
+const fake_info = (code: string | null, imports: readonly string[] = []): FakeInfo => ({
+	code,
+	importedIds: imports,
+	dynamicallyImportedIds: []
+});
+
+/** A bundler graph the test drives: `infos` is what it has begun, `load` what each load does. */
+function fake_graph(
+	infos: Map<string, FakeInfo>,
+	load: (id: string) => Promise<void>
+): CompiledGraph & { loaded: string[] } {
+	const loaded: string[] = [];
+	return {
+		loaded,
+		getModuleIds: () => [...infos.keys()],
+		getModuleInfo: (id) => infos.get(id) ?? null,
+		resolve: async () => null,
+		load: async ({ id }) => {
+			loaded.push(id);
+			await load(id);
+		}
+	};
+}
+
+const pause = (ms: number) => new Promise((settle) => setTimeout(settle, ms));
+
+test('a module the bundler is still loading is waited for past the short limit, and its imports walked, with one line saying the wait is still waiting', async () => {
+	const infos = new Map([
+		['main', fake_info('main', ['a'])],
+		['a', fake_info(null)]
+	]);
+	const graph = fake_graph(infos, async (id) => {
+		if (id === 'a') {
+			await pause(300);
+			infos.set('b', fake_info(null));
+			infos.set('a', fake_info('a', ['b']));
+		} else infos.set(id, fake_info(id));
+	});
+	const lines = await warned(() =>
+		graph_compiled(graph, () => false, { quiet: 100, patience: 5_000 })
+	);
+	expect(graph.loaded).toEqual(['a', 'b']);
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([]);
+	expect(lines.filter((l) => l.includes('server_wait_slow'))).toEqual([
+		expect.stringContaining('a')
+	]);
+}, 20_000);
+
+test('a load that never settles (each side waiting on the other) still ends, at the long limit, with server_wait_gave_up naming it', async () => {
+	const infos = new Map([
+		['main', fake_info('main', ['a'])],
+		['a', fake_info(null)]
+	]);
+	const graph = fake_graph(infos, () => new Promise<void>(() => {}));
+	const started = performance.now();
+	const lines = await warned(() =>
+		graph_compiled(graph, () => false, { quiet: 50, patience: 400 })
+	);
+	expect(performance.now() - started).toBeGreaterThanOrEqual(390);
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
+		expect.stringContaining('a')
+	]);
+}, 20_000);
+
+test('a module the bundler begins at the moment the wait would give up is walked, not named as given up', async () => {
+	const infos = new Map([['main', fake_info('main', ['a'])]]);
+	const graph = fake_graph(infos, async (id) => {
+		infos.set(id, fake_info(id));
+	});
+	let now = 0;
+	const mono = vi.spyOn(clock, 'mono').mockImplementation(() => now);
+	const run = warned(() => graph_compiled(graph, () => false, { quiet: 1_000, patience: 5_000 }));
+	await pause(60);
+	now = 1_000;
+	infos.set('a', fake_info(null));
+	const lines = await run.finally(() => mono.mockRestore());
+	expect(graph.loaded).toEqual(['a']);
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([]);
 }, 20_000);
