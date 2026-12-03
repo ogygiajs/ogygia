@@ -8,6 +8,7 @@
  * A fresh render root: it sees the page of the render (server/render-page.ts) like every other root
  * ogygia starts — awaited first, so a region a remote call renders reads its page's `page.data`.
  */
+import { types } from 'node:util';
 import { render } from 'svelte/server';
 import type { Component } from 'svelte';
 import { region_css } from 'ogygia:server';
@@ -23,12 +24,13 @@ function holds_code(props: Record<string, unknown>): boolean {
 		const value = todo.pop();
 		if (typeof value === 'function') return true;
 		if (value === null || typeof value !== 'object' || seen.has(value)) continue;
+		if (types.isProxy(value)) return true;
 		seen.add(value);
 		const proto: unknown = Object.getPrototypeOf(value);
 		if (proto !== Object.prototype && proto !== Array.prototype && proto !== null) return true;
 		for (const key of Reflect.ownKeys(value)) {
-			const own = Object.getOwnPropertyDescriptor(value, key)!;
-			if (own.get || own.set) return true;
+			const own = Object.getOwnPropertyDescriptor(value, key);
+			if (!own || own.get || own.set) return true;
 			todo.push(own.value);
 		}
 	}
