@@ -78,6 +78,47 @@ describe('pnpm formal', () => {
 		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold/);
 	});
 
+	it('fails Mailbox when it never gives one handler its turn back once its work settled', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', (text) =>
+				text.replace(
+					/^WorkSettles\(h\) ==\n {4}\/\\ pc\[h\] = "waiting"$/m,
+					'WorkSettles(h) ==\n    /\\ pc[h] = "waiting"\n    /\\ h # 3'
+				)
+			)
+		);
+		assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
+	});
+
+	it('fails a design whose fairness names a step of the app, and says so', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', (text) =>
+				text.replace(
+					/^Spec ==\n {4}\/\\ Init \/\\ \[\]\[Next\]_vars$/m,
+					'Spec ==\n    /\\ Init /\\ [][Next]_vars\n    /\\ WF_vars(AppPosts(1))'
+				)
+			)
+		);
+		assert.ok(
+			out.failures.some((f) => /^Mailbox: .*fairness/.test(f)),
+			out.failures.join('\n')
+		);
+	});
+
+	it('fails a model whose every planted progress bug also breaks a safety property', () => {
+		const queue = model('Queue');
+		const out = check_models(
+			[{ ...queue, bugs: queue.bugs.filter((b) => b.name !== 'release_refused_while_waited') }],
+			MODULES
+		);
+		assert.ok(
+			out.failures.some((f) => /^Queue: no planted bug .* passes every safety check/.test(f)),
+			out.failures.join('\n')
+		);
+	});
+
 	it('fails a model none of whose planted bugs leaves it stuck or breaks a liveness property', () => {
 		const lock = model('Lock');
 		const progress = new Set(['deadlock', ...lock.liveness]);
