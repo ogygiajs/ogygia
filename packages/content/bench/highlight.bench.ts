@@ -1,5 +1,15 @@
 import { bench } from '@bench/heisenbench/bench';
 import { create_highlight, load_default_languages, type HighlightConfig } from 'mdsvex/highlight';
+import {
+	fence_config_key,
+	get_highlighter,
+	highlight,
+	normalize_highlight,
+	render_code
+} from '../src/markdown/highlight.ts';
+import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
+import { infostring, type CodePipeline } from '../src/markdown/code.ts';
+import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
 
 const LANGS = [
 	'svelte',
@@ -72,6 +82,57 @@ for (const [name, make] of SHAPES) {
 		setup: async () => ({ hl: await highlighter(), source: make(SIZE), langs }),
 		scale: (ctx, k) => ({ ...ctx, source: make(SIZE * k) })
 	});
+}
+
+const OWN_SHAPES: ReadonlyArray<[string, (n: number) => string]> = [
+	['one long line', (n) => 'a = b + c; '.repeat(n)],
+	['many lines', (n) => 'let x = 1;\n'.repeat(n)],
+	['inline --- marks on one line', (n) => 'a---b '.repeat(n)],
+	['inline +++ and --- pairs on one line', (n) => 'a+++b+++c---d--- '.repeat(n)],
+	['unpaired inline marks on one line', (n) => 'a +++ b '.repeat(n)],
+	['twoslash cuts on one line', (n) => 'a ---cut--- '.repeat(n)],
+	['--- alone on many lines', (n) => 'a\n---\n'.repeat(n)],
+	['+++ / --- diff lines', (n) => '+++ let a = 1;\n--- let b = 2;\n'.repeat(n)]
+];
+
+const MARKED: CodePipeline = {
+	meta: [infostring(), diff_markers(), inline_markers()],
+	variants: []
+};
+
+type Own = {
+	code: string;
+	meta: string;
+	cfg: ReturnType<typeof normalize_highlight>;
+	key: string[];
+};
+
+const own_setup = async (code: string): Promise<Own> => {
+	__set_fence_cache_dir(null);
+	const cfg = normalize_highlight();
+	const key = fence_config_key(cfg, MARKED);
+	await render_code(cfg, MARKED, key, 'x', 'ts');
+	await highlight('x', 'ts', {});
+	return { code, meta: '{1}', cfg, key };
+};
+
+for (const [name, make] of OWN_SHAPES) {
+	bench(
+		`highlight(): ${name}, as the code grows (linear)`,
+		({ code, meta }: Own) => highlight(code, 'ts', {}, meta),
+		{
+			setup: () => own_setup(make(SIZE)),
+			scale: (ctx, k) => ({ ...ctx, code: make(SIZE * k) })
+		}
+	);
+	bench(
+		`a fence with both marker dialects: ${name}, as the code grows (linear)`,
+		({ code, meta, cfg, key }: Own) => render_code(cfg, MARKED, key, code, 'ts', meta),
+		{
+			setup: () => own_setup(make(SIZE)),
+			scale: (ctx, k) => ({ ...ctx, code: make(SIZE * k) })
+		}
+	);
 }
 
 for (const known of QUADRATIC) {

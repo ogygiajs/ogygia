@@ -69,7 +69,8 @@ export function inline_markers(options: InlineMarkerOptions = {}): MetaParser {
 
 /** Take the markers of every dialect the fence carries out of its source: the line markers first,
  *  then the inline ones. A fence with none, or in a language whose syntax the markers are, keeps
- *  its source as written. */
+ *  its source as written.
+ *  @heisenbench linear in fence */
 export function take_marks(fence: Fence): Marked {
 	const marks = fence.meta.marks as Marks | undefined;
 	const lang = fence.lang.toLowerCase();
@@ -83,7 +84,8 @@ export function take_marks(fence: Fence): Marked {
 }
 
 /** `+++ ` and `--- ` line prefixes (or a bare `+++` / `---` line) taken out, each line classed
- *  added or removed. */
+ *  added or removed.
+ *  @heisenbench linear in source */
 export function take_diff_lines(source: string): Marked {
 	const add: number[] = [];
 	const remove: number[] = [];
@@ -116,7 +118,8 @@ function alone_on_line(src: string, i: number, len: number): boolean {
 	return src.slice(bol, i).trim() === '' && src.slice(i + len, eol).trim() === '';
 }
 
-/** `+++added+++` and `---removed---` pairs: the delimiters taken out, what each pair held classed. */
+/** `+++added+++` and `---removed---` pairs: the delimiters taken out, what each pair held classed.
+ *  @heisenbench linear in source */
 export function take_inline_marks(
 	source: string,
 	classes: { add: string; remove: string }
