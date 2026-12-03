@@ -406,27 +406,51 @@ function remote_calls(n: number) {
 	return { events, lookups };
 }
 
-bench(
-	'remote call: a region it renders looks its page up only when the build says its tree reads page.data',
-	async ({ events, lookups }) => {
-		let bytes = 0;
-		lookups.n = 0;
-		set_region_reads_page_data({ [REMOTE_PLAIN]: false, [REMOTE_READS]: true });
-		try {
-			for (const event of events) {
-				set_request_event_stub(() => event);
-				const menu = await render_region_html(RemoteMenu, '/menu.js', {}, false, REMOTE_PLAIN);
-				const who = await render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS);
-				bytes += menu.length + who.length;
-			}
-		} finally {
-			set_request_event_stub(null);
-			set_region_reads_page_data(null);
-			reset_page_lookups();
+/** Each remote call renders one region; the lookups the calls made must be `per_call` each. */
+async function remote_renders(
+	{ events, lookups }: ReturnType<typeof remote_calls>,
+	render: () => Promise<string>,
+	per_call: number
+): Promise<number> {
+	let bytes = 0;
+	lookups.n = 0;
+	set_region_reads_page_data({ [REMOTE_PLAIN]: false, [REMOTE_READS]: true });
+	try {
+		for (const event of events) {
+			set_request_event_stub(() => event);
+			bytes += (await render()).length;
 		}
-		if (lookups.n !== events.length)
-			throw new Error(`${lookups.n} lookups for ${events.length} remote calls`);
-		return bytes;
-	},
+	} finally {
+		set_request_event_stub(null);
+		set_region_reads_page_data(null);
+		reset_page_lookups();
+	}
+	if (lookups.n !== events.length * per_call)
+		throw new Error(`${lookups.n} lookups for ${events.length} remote calls`);
+	return bytes;
+}
+
+const REMOTE_MENU_PROPS = {
+	links: [
+		{ href: '/', label: 'Home' },
+		{ href: '/about', label: 'About' }
+	]
+};
+
+bench(
+	'remote call: a region the build proves reads no page.data renders without a page lookup',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteMenu, '/menu.js', REMOTE_MENU_PROPS, false, REMOTE_PLAIN),
+			0
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'remote call: a region whose tree reads page.data looks its page up once',
+	(ctx) =>
+		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS), 1),
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );
