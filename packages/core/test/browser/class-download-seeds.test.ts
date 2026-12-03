@@ -21,6 +21,7 @@ import { seed_once } from '../../src/runtime/remote-seeds.ts';
 import { query_responses } from '../../src/shims/kit-remote/client-stub.ts';
 import { create_deferred } from '../../src/runtime/page-defer.ts';
 import { PAGE_DEFER_GLOBAL } from '../../src/page-defer.ts';
+import { publish_kit_page, unpublish_kit_page } from './_kit-thread.svelte.ts';
 
 init(link_boot());
 register_wire_kind();
@@ -212,6 +213,31 @@ it('page facts holding a class that was given up merge the other facts, and that
 	expect(data.round).toBe('a');
 	expect(data.fresh, 'the fact beside it is not lost').toBe('b');
 	fails_when_read(data.stamp);
+});
+
+it('on a Kit page, page facts holding the same failed value as the page data name no key as newer: a failed value is compared without being read (#2303)', () => {
+	const Stamp = wired(SENT('facts-kit'));
+	seed('facts-kit', { stamp: new Stamp('seed'), fresh: 'b' });
+	note_class_download(away_path('facts-kit'), DROPPED);
+	give_up_class(AWAY('facts-kit'), 'failed', null);
+	seed_page_once();
+	publish_kit_page({ ...(page_state.data as Record<string, unknown>) });
+	const warns: string[] = [];
+	const real_warn = console.warn;
+	console.warn = (...args: unknown[]) => warns.push(args.map(String).join(' '));
+	try {
+		runtime_session.visit.facts.push(
+			stringify(
+				{ stamp: new Stamp('fact'), fresh: 'b' },
+				{ [REF_WIRE_KEY]: ref_reducer() }
+			).replaceAll(SENT('facts-kit'), AWAY('facts-kit'))
+		);
+		seed_page_once();
+	} finally {
+		console.warn = real_warn;
+		unpublish_kit_page();
+	}
+	expect(warns.filter((w) => w.includes('region_newer_page_data'))).toEqual([]);
 });
 
 it('a remote seed holding a class that was given up seeds every other query, and that one fails when read (#2303)', () => {
