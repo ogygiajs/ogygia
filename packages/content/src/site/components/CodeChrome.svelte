@@ -80,6 +80,17 @@
 			return found;
 		}
 
+		function code_text(code: Element): string {
+			const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+			let out = '';
+			for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+				const el = n.parentElement;
+				if (!el || el.closest('.ln') || !el.checkVisibility()) continue;
+				out += (n as Text).data;
+			}
+			return out;
+		}
+
 		// FNV-1a → base36 (mirrors the build-time `hash_code` of markdown/document.ts, so a fallback id matches).
 		function hash_code(text: string): string {
 			// oxlint-disable-next-line ogygia/one-hash -- a client island's own copy of core's fnv1a32 (no server module in its bundle)
@@ -96,7 +107,9 @@
 		function assign_id(pre: Element): string {
 			if (pre.id) return pre.id;
 			const sec = section_id(pre);
-			const text = ((pre.querySelector('code') || pre).textContent ?? '').replace(WS_G, ' ').trim();
+			const text = code_text(pre.querySelector('code') || pre)
+				.replace(WS_G, ' ')
+				.trim();
 			const h = hash_code(text);
 			const base = sec ? `${sec}-code-${h}` : `code-${h}`;
 			let id = base;
@@ -181,8 +194,7 @@
 			);
 			// oxlint-disable-next-line ogygia/owned-effects -- on the button it made, which it lives and goes with
 			btn.addEventListener('click', () => {
-				const code = pre.querySelector('code') || pre;
-				const text = (code as HTMLElement).innerText || code.textContent || '';
+				const text = code_text(pre.querySelector('code') || pre);
 				// oxlint-disable-next-line ogygia/no-silent-failures -- the clipboard refused (no permission); the button stays as it was
 				navigator.clipboard?.writeText(text).then(copy_ticked, () => {});
 			});
