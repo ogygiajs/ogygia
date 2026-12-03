@@ -13,8 +13,8 @@ SnippetRender.install();
 describe('a plain function passed as an island prop', () => {
 	it('errors as a FUNCTION (not a snippet), naming the prop and the callback case', () => {
 		// A callback, not a snippet — rendering it as a snippet throws, which is the crossing failure.
-		const onSelect = () => {
-			throw new Error('I am a callback, not a snippet');
+		const onSelect = (item: unknown) => {
+			throw new Error(`I am a callback for ${String(item)}, not a snippet`);
 		};
 		let err: Error | null = null;
 		try {

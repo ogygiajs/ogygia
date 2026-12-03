@@ -6041,11 +6041,7 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/compiler/src/region/function-props.ts > bound_by > map:0~fc9b59",
-			"reason": "one let: directive on a component to the pattern it binds (a Svelte AST node: not replayable), constant work; proven in packages/compiler/test/transform-edges.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/region/function-props.ts > walk > map:0~94d799",
+			"id": "packages/compiler/src/region/function-props.ts > scope_after_const > map:0~94d799",
 			"reason": "one {@const} declarator to its pattern (a Svelte AST node: not replayable), constant work; proven in packages/compiler/test/transform-edges.test.ts"
 		},
 		{
