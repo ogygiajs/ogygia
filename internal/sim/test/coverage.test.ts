@@ -194,6 +194,36 @@ describe('coverage', () => {
 		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([1, 6, 7]);
 	});
 
+	it('reads a type-only import of the machine package as no way to a definer', async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import type * as T from '@ogygia/machine';
+			import type D from '@ogygia/machine';
+			export type * from '@ogygia/machine';
+			let lamp: T.Machine<D>;
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs).toEqual([]);
+		expect(unread).toEqual([]);
+	});
+
+	it("reads a parameter or local named like a definer, after a re-export, as the app's own, and still says the definer itself", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { machine } from '@ogygia/machine';
+			export { scope } from '@ogygia/machine';
+			function drive(machine: Lamp) { keep(machine); return machine()(config); }
+			function pick() { const machine = choose(); later(machine); }
+			const run = (definition: Make) => definition()(config);
+			function inner() { const make = machine<{ b: {} }>(); make({ name: 'door', initial: 'b', steps: { b: [] } }); }
+			function leaks() { keep(machine); }
+			machine<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs.map((d) => d.name)).toEqual(['door', 'lamp']);
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([7]);
+	});
+
 	it("reads a field named like a definer on an object of the app as the app's own", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
