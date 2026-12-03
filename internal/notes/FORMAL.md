@@ -87,7 +87,11 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
    `liveness` (what the docs promise will happen, under the fairness of step 5). A design with a
-   call stack or work in flight states the liveness that it ends.
+   call stack or work in flight states the liveness that it ends. A property the docs promise by
+   one owed step alone (a job waiting at its deadline goes stale by the timer, even when no holder
+   ever releases) goes in the model's `fair_only_on`, by property, with an operator of the design
+   naming that part of `Owers` (`Timers`): the run checks it again, in a run of its own, under weak
+   fairness on that part alone, so the rest of what is owed cannot stand in for it.
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute.
 8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
@@ -123,8 +127,8 @@ not only because a safety property happened to break first. `test/run.test.ts` h
 to this: for every design that owes anything, a `Rests` widened to rest anywhere fails the run; a
 step that changes nothing added to `App` changes no verdict; a mailbox that never takes one
 handler back fails both by its liveness and, with that taken away, by `GoesOnOrRests` alone; a
-close that goes round for ever fails by `WhatStartedEnds` with Scope's own liveness taken away;
-and fairness or a `Spec` written in a design, fairness written in `Prelude`, a `Rests` that reads
+close that goes round for ever fails by `WhatStartedEnds` with Scope's own liveness taken away; a
+queue whose deadline timer never fires fails although every holder releases; and fairness or a `Spec` written in a design, fairness written in `Prelude`, a `Rests` that reads
 `ENABLED`, `OwedBy` or an owed action, and `Owers == {}` with no `owes_nothing` are each refused
 by name.
 
@@ -166,7 +170,9 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 - **Progress past work that never ends.** A flights caller hears its flight once the work ends
   (`CallerHears`), a lock waiter is served once each holder frees (`WaiterServed`), a queued job
   starts once each holder releases (`WaiterServed`): each assumes that work ends. Work that never
-  ends holds them for ever, as it would in any code.
+  ends holds them for ever, as it would in any code. A queued job with a deadline is the one
+  exception the docs promise: it goes stale by the queue's own timer, even when no holder ever
+  releases (`TimedWaiterServed`, checked under fairness on the timers alone).
 - **No property of each machine's graph.** The waits design reads a machine's steps, but what it
   checks holds for any graph (the states ahead are read the same way the promise reads them, and
   `stop()` settles every wait), so it runs over one machine, stage, not every one. The docs

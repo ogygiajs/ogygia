@@ -18,6 +18,10 @@ NoFreePlaceWhileWaiting(line, holding, max) == line # <<>> => Cardinality(holdin
 \* owner closed."
 StaysStale(was, now) == was = "stale" => now = "stale"
 
+\* "A job still waiting at its deadline is stale and never starts; one whose deadline came is passed
+\* over at a release even before the timer runs."
+NeverStartsPastDeadline(was_due, was, now) == (was_due /\ was = "waiting") => now # "started"
+
 \* owner: "Closing it makes every waiting job stale, and any pushed after."
 NothingWaitsOnceClosed(closed, line) == closed => line = <<>>
 

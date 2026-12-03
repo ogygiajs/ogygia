@@ -6,7 +6,9 @@ It breaks WaiterServed.
      line = <<>>
      pushed = <<>>
      st = <<"new", "new", "new">>
+     due = <<FALSE, FALSE, FALSE>>
      closed = FALSE
+     timed = <<FALSE, FALSE, FALSE>>
 2. Pushes.
      holding: 0
        -> 1
@@ -28,7 +30,7 @@ It breaks WaiterServed.
        -> <<2, 1, 3>>
      st: <<"waiting", "started", "new">>
        -> <<"waiting", "started", "waiting">>
-5. Deadline comes.
+5. Cancelled.
      line: <<1, 3>>
        -> <<1>>
      st: <<"waiting", "started", "waiting">>

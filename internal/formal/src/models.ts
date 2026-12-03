@@ -33,6 +33,11 @@ export interface Model {
 	/** Liveness properties (`P ~> Q`), each an operator of the design, checked under weak fairness
 	 *  on each `OwedBy(o)` it declares, and on nothing else. */
 	readonly liveness: readonly string[];
+	/** Liveness properties also checked, each in a run of its own, under weak fairness on only some
+	 *  of what the design owes: by property, an operator of the design naming that part of `Owers`.
+	 *  So a property that must hold by one owed step alone (a job waiting at its deadline goes stale
+	 *  by the timer, even when no holder ever releases) is checked without the rest. */
+	readonly fair_only_on?: Readonly<Record<string, string>>;
 	readonly bugs: readonly Bug[];
 	/** Why its design owes nothing (`Owers == {}`): every step is the app's. Required exactly when
 	 *  the design owes nothing, so a design never drops what it owes without saying why. */
@@ -261,9 +266,20 @@ export const MODELS: readonly Model[] = [
 			'NoFreePlaceWhileWaiting',
 			'NothingWaitsOnceClosed'
 		],
-		properties: ['StaleNeverStarts'],
-		liveness: ['WaiterServed'],
+		properties: ['StaleNeverStarts', 'PassedOverOnceDue'],
+		liveness: ['WaiterServed', 'TimedWaiterServed'],
+		fair_only_on: { TimedWaiterServed: 'Timers' },
 		bugs: [
+			{
+				name: 'timer_never_fires',
+				breaks: 'TimedWaiterServed',
+				what: 'the timer armed for a waiting job with a deadline never fires, so while no holder releases the job waits past its deadline for ever'
+			},
+			{
+				name: 'release_starts_due',
+				breaks: 'PassedOverOnceDue',
+				what: 'a release starts the next job in line although its deadline came, because the timer has not run yet'
+			},
 			{
 				name: 'release_twice',
 				breaks: 'AtMostMax',

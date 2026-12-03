@@ -6,7 +6,9 @@ It breaks NoFreePlaceWhileWaiting.
      line = <<>>
      pushed = <<>>
      st = <<"new", "new", "new">>
+     due = <<FALSE, FALSE, FALSE>>
      closed = FALSE
+     timed = <<FALSE, FALSE, FALSE>>
 2. Pushes.
      holding: 0
        -> 1
@@ -21,7 +23,7 @@ It breaks NoFreePlaceWhileWaiting.
        -> <<1, 2>>
      st: <<"started", "new", "new">>
        -> <<"started", "waiting", "new">>
-4. Releases.
+4. Owed by.
      holding: 1
        -> 0
      st: <<"started", "waiting", "new">>

@@ -143,21 +143,30 @@ export const owes_nothing = (text: string): boolean => /^Owers == \{\}$/m.test(t
 
 /** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
  *  `Next` and `Spec` built from it, and `HELD`. */
-function root_of(design: string, machine: string | undefined): { name: string; text: string } {
+function root_of(m: Model): { name: string; text: string } {
 	const over =
-		machine === undefined
+		m.over === undefined
 			? ''
 			: dedent`
-					M == INSTANCE ${machine}
+					M == INSTANCE ${m.over}
 					MStates == M!States
 					MInitial == M!Initial
 					MSteps(s) == M!Steps[s]
 				`;
-	const name = `Run_${design}`;
+	const fair_only = Object.entries(m.fair_only_on ?? {})
+		.map(
+			([p, set]) => dedent`
+				Spec_${p} == Init /\\ [][Next]_vars /\\ \\A o \\in ${set} : WF_vars(OwedBy(o))
+				FairOnlyOnWhatIsOwed_${p} == ${set} \\subseteq Owers
+			`
+		)
+		.join('\n');
+	const name = `Run_${m.name}`;
 	const text = dedent`
 		---- MODULE ${name} ----
-		EXTENDS ${design}
+		EXTENDS ${m.name}
 		${over}
+		${fair_only}
 		Owed == \\E o \\in Owers : OwedBy(o)
 		Next == App \\/ Owed \\/ Rests
 		Spec == Init /\\ [][Next]_vars /\\ \\A o \\in Owers : WF_vars(OwedBy(o))
@@ -170,35 +179,42 @@ function root_of(design: string, machine: string | undefined): { name: string; t
 	return { name, text: `${text}\n` };
 }
 
-/** The configuration of a run: its constants, the planted bugs, and what it checks. The checker's
- *  deadlock check is off: `GoesOnOrRests` is the stricter one. */
+/** The configuration of a run: its constants, the planted bugs, its `spec`, and what it checks.
+ *  The checker's deadlock check is off: `GoesOnOrRests` is the stricter one. */
 function config(
 	m: Model,
 	bugs: readonly string[],
 	invariants: readonly string[],
-	properties: readonly string[]
+	properties: readonly string[],
+	spec: string
 ): string {
 	const lines = ['CONSTANTS'];
 	for (const [k, v] of Object.entries(m.constants)) lines.push(`    ${k} = ${v}`);
 	lines.push(`    Bugs = {${bugs.map((b) => `"${b}"`).join(', ')}}`);
 	if (m.over !== undefined)
 		lines.push('    States <- MStates', '    Initial <- MInitial', '    Steps <- MSteps');
-	lines.push('SPECIFICATION Spec');
+	lines.push(`SPECIFICATION ${spec}`);
 	for (const i of invariants) lines.push(`INVARIANT ${i}`);
 	for (const p of properties) lines.push(`PROPERTY ${p}`);
 	lines.push('CHECK_DEADLOCK FALSE');
 	return `${lines.join('\n')}\n`;
 }
 
+/** The spec a liveness property `p` is checked under: `Spec`, or its own when the model checks it
+ *  under fairness on only some of what the design owes. */
+const spec_for = (m: Model, p: string): string =>
+	m.fair_only_on?.[p] === undefined ? 'Spec' : `Spec_${p}`;
+
 function check_model(
 	m: Model,
 	modules: Record<string, string>,
 	bugs: readonly string[],
 	invariants: readonly string[],
-	properties: readonly string[]
+	properties: readonly string[],
+	spec = 'Spec'
 ): Checked {
-	const root = root_of(m.name, m.over);
-	const cfg = config(m, bugs, invariants, properties);
+	const root = root_of(m);
+	const cfg = config(m, bugs, invariants, properties, spec);
 	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg);
 }
 
@@ -266,6 +282,21 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 		lines.push(
 			`formal: ${m.name}: ${design.result.status}, ${design.result.distinct} states, ${all.length} properties (${Math.round(design.ms)} ms)`
 		);
+		for (const [p, set] of Object.entries(m.fair_only_on ?? {})) {
+			if (!m.liveness.includes(p)) {
+				failures.push(
+					`${m.name}: fair_only_on names ${p}, which is not one of its liveness properties`
+				);
+				continue;
+			}
+			const alone = check_model(m, modules, [], [`FairOnlyOnWhatIsOwed_${p}`], [p], spec_for(m, p));
+			if (alone.result.status !== 'ok') {
+				failures.push(
+					`${m.name}: ${p} does not hold under weak fairness on ${set} alone: ${said(alone)}`
+				);
+				for (const line of steps(alone)) failures.push(`    ${line}`);
+			}
+		}
 		for (const b of m.bugs) {
 			planted++;
 			if (b.breaks !== DEADLOCK && !all.includes(b.breaks)) {
@@ -278,7 +309,7 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			const breaks = stuck ? STUCK : b.breaks;
 			const inv = stuck || m.invariants.includes(breaks) ? [breaks] : [];
 			const prop = inv.length === 0 ? [breaks] : [];
-			const run = check_model(m, modules, [b.name], inv, prop);
+			const run = check_model(m, modules, [b.name], inv, prop, spec_for(m, breaks));
 			const caught =
 				run.result.status === 'liveness'
 					? (run.result.name ?? breaks) === breaks

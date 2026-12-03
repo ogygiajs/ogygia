@@ -218,7 +218,14 @@ describe('pnpm formal', () => {
 	it('fails a model whose every planted progress bug also breaks a safety property', () => {
 		const queue = model('Queue');
 		const out = check_models(
-			[{ ...queue, bugs: queue.bugs.filter((b) => b.name !== 'release_refused_while_waited') }],
+			[
+				{
+					...queue,
+					bugs: queue.bugs.filter(
+						(b) => b.name !== 'release_refused_while_waited' && b.name !== 'timer_never_fires'
+					)
+				}
+			],
 			MODULES
 		);
 		assert.ok(

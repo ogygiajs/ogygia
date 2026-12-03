@@ -6,7 +6,9 @@ It breaks FirstComeFirstServed.
      line = <<>>
      pushed = <<>>
      st = <<"new", "new", "new">>
+     due = <<FALSE, FALSE, FALSE>>
      closed = FALSE
+     timed = <<FALSE, FALSE, FALSE>>
 2. Pushes.
      holding: 0
        -> 1
@@ -28,7 +30,7 @@ It breaks FirstComeFirstServed.
        -> <<1, 2, 3>>
      st: <<"started", "waiting", "new">>
        -> <<"started", "waiting", "waiting">>
-5. Releases.
+5. Owed by.
      line: <<2, 3>>
        -> <<2>>
      st: <<"started", "waiting", "waiting">>
