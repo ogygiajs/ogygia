@@ -84,22 +84,12 @@ Rests ==
     /\ line = <<>>
     /\ UNCHANGED vars
 
-\* A try comes back: applied, applied with its reply lost, or not applied.
-TryEnds ==
-    \/ \E i \in Items : TryApplied(i)
-    \/ \E i \in Items : TryAppliedReplyLost(i)
-    \/ \E i \in Items : TryNotApplied(i)
+App == \E i \in Items : Puts(i)
 
-\* What the design owes: a try comes back, one way or another (giveUp hears "a send that ran out of
-\* tries or time").
-Owed == TryEnds
-
-Next ==
-    \/ \E i \in Items : Puts(i)
-    \/ Owed
-    \/ Rests
-
-Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
+\* What each item is owed: its try comes back, one way or another (applied, applied with its reply
+\* lost, or not applied; giveUp hears "a send that ran out of tries or time").
+Owers == Items
+OwedBy(i) == TryApplied(i) \/ TryAppliedReplyLost(i) \/ TryNotApplied(i)
 
 NothingDropped == (sending = {} /\ line = <<>>) => \A i \in Items : P!Answered(result[i])
 DoneMeansApplied == \A i \in Items : P!DoneMeansApplied(result[i], applied[i])

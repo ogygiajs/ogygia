@@ -14,27 +14,6 @@ It leaves the design stuck.
        -> <<1>>
      st: <<"new", "new", "new">>
        -> <<"started", "new", "new">>
-3. Pushes.
-     line: <<>>
-       -> <<2>>
-     pushed: <<1>>
-       -> <<1, 2>>
+3. Releases.
      st: <<"started", "new", "new">>
-       -> <<"started", "waiting", "new">>
-4. Pushes.
-     line: <<2>>
-       -> <<2, 3>>
-     pushed: <<1, 2>>
-       -> <<1, 2, 3>>
-     st: <<"started", "waiting", "new">>
-       -> <<"started", "waiting", "waiting">>
-5. Owner closes.
-     line: <<2, 3>>
-       -> <<>>
-     st: <<"started", "waiting", "waiting">>
-       -> <<"started", "stale", "stale">>
-     closed: FALSE
-       -> TRUE
-6. Releases.
-     st: <<"started", "stale", "stale">>
-       -> <<"released", "stale", "stale">>
+       -> <<"released", "new", "new">>

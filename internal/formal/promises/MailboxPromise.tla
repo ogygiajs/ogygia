@@ -18,7 +18,8 @@ NothingStuck(idle, queue) == idle => queue = <<>>
 SettledOnceClosed(closed, waiting) == closed => waiting = {}
 DroppedNeverRuns(was_dropped, still_dropped) == was_dropped => still_dropped
 
-\* post(handler): "else after what is ahead of it" / "A post during a turn runs after it": a queued
-\* handler, and one whose wait settled, gets its turn, unless closing dropped it or made it STALE.
+\* post(handler): "else after what is ahead of it" / "A post during a turn runs after it" /
+\* turn.wait(work): "Ends the turn while work settles, then queues for a turn again": a queued
+\* handler, and one that waits, gets its turn, unless closing dropped it or made it STALE.
 GetsATurn(runs, dropped) == runs \/ dropped
 ====

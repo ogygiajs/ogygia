@@ -22,7 +22,7 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 | Path                              | What it holds                                                                                                                                                                    |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `internal/formal/promises/`       | What a user is owed, as TLA+ operators, written from the README and AGENTS.md (each quotes the line it comes from). No mechanism. Never written from the code.                   |
-| `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, its `Rests` step and its fairness. Each checks the promise's operators. |
+| `internal/formal/designs/`        | How the code keeps the promise: one module per primitive, with every call into app code as its own step, its `Rests` step and what it owes. Each checks the promise's operators. |
 | `internal/formal/machines/`       | Generated. One module per `machine()` definition in every package, from the definition's own `graph()`. Do not edit.                                                             |
 | `internal/formal/traces/`         | Each planted bug's counterexample, step by step, written by `pnpm formal`.                                                                                                       |
 | `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                |
@@ -34,37 +34,54 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 1. Write the promise first, in `promises/<Thing>Promise.tla`, from the docs: quote the README or
    AGENTS.md line each operator comes from. If the docs do not say it, ask before you write it.
 2. Write the design in `designs/<Thing>.tla`. `EXTENDS Prelude, Planted`, and
-   `P == INSTANCE <Thing>Promise`. Name every action of `Next` on its own line, so a trace names
-   its steps. Make each call into app code (a callback, a cleanup, an observer, a fetch) its own
-   step, where the app may do anything: move a machine, close a scope, post again.
-3. Name what the design owes: an `Owed` action, the steps that must follow once something
-   started (below). Put it in `Next` as one line (`\/ Owed`), and write `Owed == FALSE` when every
-   step is the app's.
-4. Name the design's end: a `Rests` action, in `Next`, that is enabled only when nothing is left
-   to run (no move, close, turn or send in progress) and changes nothing. Keep `Rests` as narrow
-   as the truth: a wide one hides a stuck state. Every run holds each design to three rules,
-   written once in `src/run.ts`:
-   - `GoesOnOrRests`: in every state a step that changes something can be taken, or the design
-     rests. The checker's own deadlock check counts a step that changes nothing as a way on, so a
-     step that stands still would hide a stuck state; this one does not.
+   `P == INSTANCE <Thing>Promise`. It declares `Init`, `App`, `Owers`, `OwedBy(o)` and `Rests`,
+   and never `Owed`, `Next`, `Spec` or any fairness: the run builds those (step 5). Make each call
+   into app code (a callback, a cleanup, an observer, a fetch) its own step, where the app may do
+   anything: move a machine, close a scope, post again. A step of the app's and a step the design
+   owes are two steps, even when the code takes them one after the other (what a handler waits on
+   settles; then the box takes it back).
+3. Name every step of the app in `App`, one action per line, so a trace names its steps: a post,
+   a put, a get, an acquire, a move, a close, a cancel, an abort, a stop. Nothing owes these.
+4. Name what the design owes: `Owers`, a set, and `OwedBy(o)`, the steps that must follow for
+   each once something started. The rule: **what started ends**. The code's own steps go on; app
+   code the code called returns (an observer, a cleanup, a handler's turn); work the app started
+   that the code waits on ends (a try comes back, a fetch lands, what a handler waits on settles,
+   a job holding a queue's place releases it, an owner holding a lock frees it). Work that never
+   ends hangs any code, so no primitive can promise past it. One owed per thing that can be owed
+   at once (each handler, job, owner, flight, item), or one (`{"move"}`) when only one thing is in
+   progress at a time. `Owers == {}` when every step is the app's.
+5. Name the design's end: a `Rests` action that is enabled exactly when nothing is owed (no move,
+   close, turn, try or flight in progress; what is left is the app's to do) and changes nothing.
+   The run builds the rest, the same for every design, in `src/run.ts`:
+
+   ```tla
+   Owed == \E o \in Owers : OwedBy(o)
+   Next == App \/ Owed \/ Rests
+   Spec == Init /\ [][Next]_vars /\ \A o \in Owers : WF_vars(OwedBy(o))
+   ```
+
+   so fairness is only ever on what the design owes, by construction. A design that writes
+   `WF_`, `SF_`, `Owed`, `Next` or `Spec` is refused by name. Every run holds each design to three
+   rules:
+   - `GoesOnOrRests`: in every state a step the design owes can be taken and changes something,
+     or the design rests. Only an owed step counts: an app's step (a close, a cancel, a deadline)
+     never stands in for the design's own progress, and a step that changes nothing never hides a
+     stuck state.
    - `RestsOnlyWhenNothingOwed`: `Rests` is never enabled while a step of `Owed` is.
    - `RestsChangesNothing`: a rest changes nothing.
-5. Say what the code may count on in `Spec`, as weak fairness on `Owed` (`WF_vars(Owed)`, or one
-   per owner, `\A j \in Jobs : WF_vars(Releases(j))`). The rule: **what started ends**. The code's
-   own steps go on; app code the code called returns (an observer, a cleanup, a handler's turn);
-   work the app started that the code waits on ends (a try comes back, a fetch lands, what a
-   handler waits on settles, a job holding a queue's place releases it, an owner holding a lock
-   frees it). Work that never ends hangs any code, so no primitive can promise past it. Never
-   fairness on an app's choice to start or stop something (a post, a put, a get, an acquire, a
-   move, a close, a cancel, an abort, a stop): nothing owes those.
+
+   Together the first two pin `Rests` from both sides: it is enabled exactly when no owed step is.
+   Write it from the state (no handler waiting, no place held), never from `Owed`, so it says
+   independently what is in progress.
+
 6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
    `liveness` (what the docs promise will happen, under the fairness of step 5). A design with a
    call stack or work in flight states the liveness that it ends.
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute.
-8. Plant a bug for every property, and at least one that leaves the design stuck or breaks a
-   liveness property (below). `pnpm formal` fails on a model without them.
+8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
+   progress check finds (below). `pnpm formal` fails on a model without them.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -87,11 +104,16 @@ checked: the checker must find that property broken. A bug it does not catch fai
 
 A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
 and must find it broken. Plant one where a stuck state can be written (a move or close that never
-returns, a turn or a line that never moves, a stop that does nothing). Every model needs a bug
-that leaves it stuck or breaks a liveness property: it shows that the design's `Rests` is not wide
-enough to hide a stuck state and that what it owes goes on. `test/run.test.ts` holds the runner to
-this: for every design, a `Rests` widened to rest anywhere fails the run, and a step that changes
-nothing added to `Next` changes no verdict.
+returns, a turn or a line that never moves). Every model that owes anything needs a bug that only
+a progress check finds: it leaves the design stuck or breaks a liveness property, and the run
+checks it against every safety property (the model's invariants and action properties, and
+`RestsOnlyWhenNothingOwed` and `RestsChangesNothing`) and finds them all holding. It shows that
+the design's `Rests` is not wide enough to hide a stuck state and that what it owes goes on, and
+not only because a safety property happened to break first. `test/run.test.ts` holds the runner
+to this: for every design that owes anything, a `Rests` widened to rest anywhere fails the run; a
+step that changes nothing added to `App` changes no verdict; a mailbox that never takes one
+handler back fails both by its liveness and, with that taken away, by `GoesOnOrRests` alone; and
+fairness or a `Spec` written in a design is refused by name.
 
 ## Read a trace
 
@@ -126,7 +148,8 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 - **No liveness for waits.** A machine's wait settles once its state comes or can no longer come
   (`NeverHangs`, a state property); a machine that never moves or stops again leaves a wait out,
   rightly, and every move and stop is the app's choice, so the waits design owes nothing
-  (`Owed == FALSE`). Its planted `final_not_stopped` shows its `Rests` is no wider than the truth.
+  (`Owers == {}`) and rests in every state. It needs no progress bug: there is no progress it
+  owes.
 - **Progress past work that never ends.** A flights caller hears its flight once the work ends
   (`CallerHears`), a lock waiter is served once each holder frees (`WaiterServed`), a queued job
   starts once each holder releases (`WaiterServed`): each assumes that work ends. Work that never

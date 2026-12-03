@@ -1,17 +1,17 @@
 /**
  * `pnpm formal`: every model at its small sizes, and every planted bug.
  *
- * - Each design is checked with no bug planted, from its `Spec` (with the fairness it states): every
- *   invariant, action property and liveness property must hold, and so must `HELD`: no state is
- *   stuck (a design ends only by its own `Rests` step), it rests only when nothing it owes is left,
- *   and a rest changes nothing.
+ * - Each design is checked with no bug planted, from the `Spec` the run builds (fairness on what it
+ *   owes, and nothing else): every invariant, action property and liveness property must hold, and
+ *   so must `HELD`: in every state an owed step can be taken or the design rests, it rests only
+ *   when nothing it owes is left, and a rest changes nothing.
  * - Each planted bug is checked alone, against the one property it names (or `GoesOnOrRests`
  *   alone, for a bug that leaves the design stuck): the checker must find it broken, or the
  *   property checks nothing. Its counterexample is written, in plain words, to
  *   `traces/<model>.<bug>.txt`.
- * - Every property must have a planted bug, every model a planted bug that leaves it stuck or
- *   breaks a liveness property, and every name in a model's `today` must be one of its planted
- *   bugs.
+ * - Every property must have a planted bug, and every name in a model's `today` must be one of its
+ *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
+ *   one that leaves it stuck or breaks a liveness property, and passes every safety check.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,21 +27,45 @@ const TRACES = join(FORMAL, 'traces');
 /**
  * What every design is held to, beside its own properties, written once here for all of them:
  *
- * - `GoesOnOrRests`: in every state a step that changes something can be taken, or the design
- *   rests. The checker's own deadlock check counts a step that changes nothing as a way on, so a
- *   step that stands still could hide a stuck state; this counts only steps that change something.
- * - `RestsOnlyWhenNothingOwed`: the design rests only when no step it owes (`Owed`: its own steps,
- *   app code it called returning, work it waits on ending) is left. A `Rests` wider than that would
- *   hide a stuck state.
+ * - `GoesOnOrRests`: in every state a step the design owes (`Owed`: its own steps, app code it
+ *   called returning, work it waits on ending) can be taken and changes something, or the design
+ *   rests. Only an owed step counts: an app's step (a post, a close, a cancel) is the app's choice,
+ *   so it never stands in for the design's own progress, and a step that changes nothing never
+ *   hides a stuck state.
+ * - `RestsOnlyWhenNothingOwed`: the design rests only when no step it owes is left. A `Rests` wider
+ *   than that would hide a stuck state.
  * - `RestsChangesNothing`: a rest changes nothing.
  */
 const STUCK = 'GoesOnOrRests';
-const HELD = {
-	invariants: [STUCK, 'RestsOnlyWhenNothingOwed'],
-	properties: ['RestsChangesNothing']
-} as const;
+const SAFE = { invariants: ['RestsOnlyWhenNothingOwed'], properties: ['RestsChangesNothing'] };
+const HELD = { invariants: [STUCK, ...SAFE.invariants], properties: SAFE.properties };
 
-/** The root module of a run: the design (read over its machine, if it has one) and `HELD`. */
+/**
+ * What a design declares: `Init`, `App` (every step of the app), `Owers` and `OwedBy(o)` (what each
+ * one it owes is owed) and `Rests`. The run builds `Owed`, `Next` and `Spec` from them, with weak
+ * fairness on each `OwedBy(o)` and on nothing else: fairness is only ever on what the design owes,
+ * by construction, never on an app's choice. A design that writes fairness, or any of the three,
+ * itself is refused by name.
+ */
+const BUILT = /^(Owed|Next|Spec)\b[^=\n]*==/m;
+const FAIRNESS = /\b[WS]F_/;
+
+/** Why a design's text is refused, or null: it states fairness, or what the run builds. */
+function refused(m: Model, text: string): string | null {
+	const fair = FAIRNESS.exec(text);
+	if (fair !== null)
+		return `${m.name}: designs/${m.name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
+	const built = BUILT.exec(text);
+	if (built !== null)
+		return `${m.name}: designs/${m.name}.tla defines ${built[1]} itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests`;
+	return null;
+}
+
+/** Whether a design owes nothing (`Owers == {}`): every step is the app's. */
+export const owes_nothing = (text: string): boolean => /^Owers == \{\}$/m.test(text);
+
+/** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
+ *  `Next` and `Spec` built from it, and `HELD`. */
 function root_of(design: string, machine: string | undefined): { name: string; text: string } {
 	const over =
 		machine === undefined
@@ -57,7 +81,10 @@ function root_of(design: string, machine: string | undefined): { name: string; t
 		---- MODULE ${name} ----
 		EXTENDS ${design}
 		${over}
-		${STUCK} == ENABLED <<Next>>_vars \\/ ENABLED Rests
+		Owed == \\E o \\in Owers : OwedBy(o)
+		Next == App \\/ Owed \\/ Rests
+		Spec == Init /\\ [][Next]_vars /\\ \\A o \\in Owers : WF_vars(OwedBy(o))
+		${STUCK} == ENABLED <<Owed>>_vars \\/ ENABLED Rests
 		RestsOnlyWhenNothingOwed == ENABLED Rests => ~ENABLED <<Owed>>_vars
 		RestsChangesNothing == [][~Rests]_vars
 		====
@@ -138,10 +165,14 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
-		if (!m.bugs.some((b) => b.breaks === DEADLOCK || m.liveness.includes(b.breaks)))
-			failures.push(
-				`${m.name}: no planted bug leaves it stuck or breaks a liveness property, so nothing shows that its Rests is no wider than the truth and that what it owes goes on`
-			);
+		const text = modules[m.name] ?? '';
+		const why = refused(m, text);
+		if (why !== null) {
+			failures.push(why);
+			continue;
+		}
+		const owes = !owes_nothing(text);
+		let progress_only = 0;
 		const design = check_model(
 			m,
 			modules,
@@ -183,6 +214,16 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 				);
 				continue;
 			}
+			if (owes && (stuck || m.liveness.includes(b.breaks))) {
+				const safe = check_model(
+					m,
+					modules,
+					[b.name],
+					[...m.invariants, ...SAFE.invariants],
+					[...m.properties, ...SAFE.properties]
+				);
+				if (safe.result.status === 'ok') progress_only++;
+			}
 			const file = `${m.name}.${b.name}.txt`;
 			const today = m.today.find((t) => t.bug === b.name);
 			traces.set(
@@ -196,6 +237,10 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 				].join('\n')
 			);
 		}
+		if (owes && progress_only === 0)
+			failures.push(
+				`${m.name}: no planted bug leaves it stuck or breaks a liveness property while it passes every safety check, so nothing shows that its Rests is no wider than the truth and that what it owes goes on`
+			);
 	}
 	return { failures, traces, lines, states, properties, live, planted };
 }

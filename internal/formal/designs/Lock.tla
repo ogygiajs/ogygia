@@ -77,19 +77,16 @@ Rests ==
     /\ \A o \in Owners : tok[o] = 0
     /\ UNCHANGED vars
 
-\* What the design owes: an owner holding a token frees it once its work ends (`try { ... } finally
-\* { free(token) }`). Work that never ends holds the lock for ever, in any lock.
-Owed == \E o \in Owners : Frees(o)
-
-Next ==
+App ==
     \/ \E o \in Owners : Takes(o)
     \/ \E o \in Owners : AcquireWaits(o)
-    \/ Owed
     \/ \E o \in Owners : Seizes(o)
     \/ \E o \in Owners : AcquireAborted(o)
-    \/ Rests
 
-Spec == Init /\ [][Next]_vars /\ \A o \in Owners : WF_vars(Frees(o))
+\* What each owner is owed: holding a token, it frees it once its work ends (`try { ... } finally
+\* { free(token) }`). Work that never ends holds the lock for ever, in any lock.
+Owers == Owners
+OwedBy(o) == Frees(o)
 
 Exclusive == P!Exclusive({o \in Owners : tok[o] # 0 /\ tok[o] = cur})
 StaleFreeRefused == [][\A o \in Owners :

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { MODELS, type Model } from '../src/models.ts';
-import { check_models, formal_modules } from '../src/run.ts';
+import { check_models, formal_modules, owes_nothing } from '../src/run.ts';
 
 const MODULES = formal_modules();
 
@@ -20,13 +20,35 @@ const model = (name: string): Model => MODELS.find((m) => m.name === name)!;
 const rests_anywhere = (text: string): string =>
 	text.replace(/^Rests ==\n(?: {4}.*\n)+/m, 'Rests == UNCHANGED vars\n');
 
-/** A design's `Next`, with a step that is always there and changes nothing. */
+/** A design, with `added` defined before its app steps. */
+const before_app = (text: string, added: string): string =>
+	text.replace(
+		/^App ==/m,
+		dedent`
+			${added}
+
+			App ==
+		`
+	);
+
+/** A design's app steps, with one more that is always there and changes nothing. */
 const step_that_changes_nothing = (text: string): string =>
 	text.replace(
-		/^Next ==$/m,
+		/^App ==/m,
 		dedent`
-			Next ==
-			    \\/ UNCHANGED vars
+			App == AppSteps \\/ UNCHANGED vars
+
+			AppSteps ==
+		`
+	);
+
+/** A design's action `name(h)`, with handler 3 never taking it. */
+const never_for_3 = (name: string) => (text: string) =>
+	text.replace(
+		new RegExp(`^${name}\\(h\\) ==$`, 'm'),
+		dedent`
+			${name}(h) ==
+			    /\\ h # 3
 		`
 	);
 
@@ -52,10 +74,11 @@ describe('pnpm formal', () => {
 			}
 		});
 
-		it(`fails ${m.name} when its Rests rests in any state`, () => {
-			const out = check_models([m], edited(m.name, rests_anywhere));
-			assert.notDeepEqual(out.failures, []);
-		});
+		if (!owes_nothing(MODULES[m.name]!))
+			it(`fails ${m.name} when its Rests rests in any state`, () => {
+				const out = check_models([m], edited(m.name, rests_anywhere));
+				assert.notDeepEqual(out.failures, []);
+			});
 	}
 
 	it('fails Scope when a close inside a close stands still instead of returning', () => {
@@ -78,33 +101,42 @@ describe('pnpm formal', () => {
 		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold/);
 	});
 
-	it('fails Mailbox when it never gives one handler its turn back once its work settled', () => {
-		const out = check_models(
-			[model('Mailbox')],
-			edited('Mailbox', (text) =>
-				text.replace(
-					/^WorkSettles\(h\) ==\n {4}\/\\ pc\[h\] = "waiting"$/m,
-					'WorkSettles(h) ==\n    /\\ pc[h] = "waiting"\n    /\\ h # 3'
-				)
-			)
-		);
-		assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
-	});
+	for (const step of ['WorkSettled', 'TakenBack'])
+		it(`fails Mailbox when ${step} never comes for one handler, with its liveness property and with none`, () => {
+			const mailbox = model('Mailbox');
+			const modules = edited('Mailbox', never_for_3(step));
+			const out = check_models([mailbox], modules);
+			assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
+			const blind = check_models(
+				[
+					{ ...mailbox, liveness: [], bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn') }
+				],
+				modules
+			);
+			assert.match(
+				blind.failures[0] ?? '',
+				/^Mailbox: the design does not hold: invariant GoesOnOrRests/
+			);
+		});
 
 	it('fails a design whose fairness names a step of the app, and says so', () => {
 		const out = check_models(
 			[model('Mailbox')],
-			edited('Mailbox', (text) =>
-				text.replace(
-					/^Spec ==\n {4}\/\\ Init \/\\ \[\]\[Next\]_vars$/m,
-					'Spec ==\n    /\\ Init /\\ [][Next]_vars\n    /\\ WF_vars(AppPosts(1))'
-				)
-			)
+			edited('Mailbox', (text) => before_app(text, 'Fair == WF_vars(AppPosts(1))'))
 		);
-		assert.ok(
-			out.failures.some((f) => /^Mailbox: .*fairness/.test(f)),
-			out.failures.join('\n')
+		assert.deepEqual(out.failures, [
+			'Mailbox: designs/Mailbox.tla states fairness itself (WF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+		]);
+	});
+
+	it('fails a design that writes its own Spec, and says so', () => {
+		const out = check_models(
+			[model('Queue')],
+			edited('Queue', (text) => before_app(text, 'Spec == Init /\\ [][App]_vars'))
 		);
+		assert.deepEqual(out.failures, [
+			'Queue: designs/Queue.tla defines Spec itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests'
+		]);
 	});
 
 	it('fails a model whose every planted progress bug also breaks a safety property', () => {

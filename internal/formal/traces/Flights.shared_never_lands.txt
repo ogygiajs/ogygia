@@ -40,4 +40,13 @@ It breaks CallerHears.
 8. Asks again.
      caller: [c1 |-> "waiting", c2 |-> "stale"]
        -> [c1 |-> "waiting", c2 |-> "idle"]
+9. Gets.
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "waiting"]
+10. Leaves.
+     caller: [c1 |-> "waiting", c2 |-> "waiting"]
+       -> [c1 |-> "waiting", c2 |-> "stale"]
+11. Asks again.
+     caller: [c1 |-> "waiting", c2 |-> "stale"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
 Then it goes back to step 3, and round again for ever.

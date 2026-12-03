@@ -2,8 +2,8 @@
 \* A mailbox and its handlers (packages/machine/src/mailbox.ts: post, turn.wait, the turn's end,
 \* the owner's close). A handler posted to an idle box runs at once; one posted while a turn is held
 \* (from outside, or by the handler holding it) queues. A handler's turn lasts until it waits or
-\* ends; when its wait settles it queues for a turn again. Each handler step is a call into app
-\* code.
+\* ends. What it waits on settles (the app's work ends), and then, in a step of its own, the box
+\* gives it its turn back or queues it for one. Each handler step is a call into app code.
 EXTENDS Prelude, Planted
 
 CONSTANTS Handlers
@@ -67,16 +67,23 @@ HandlerEnds(h) ==
     /\ TurnFreed([pc EXCEPT ![h] = "done"])
     /\ UNCHANGED <<closed, posted>>
 
-\* What handler h waited on settles: its turn again at once on an idle box, else it queues.
-WorkSettles(h) ==
+\* What handler h waits on settles: the app's work ends.
+WorkSettled(h) ==
     /\ pc[h] = "waiting"
+    /\ pc' = [pc EXCEPT ![h] = "settled"]
+    /\ UNCHANGED <<holder, queue, closed, posted, started>>
+
+\* The box takes handler h back: its turn again at once on an idle box, else it queues.
+TakenBack(h) ==
+    /\ pc[h] = "settled"
     /\ IF holder = 0
        THEN /\ pc' = [pc EXCEPT ![h] = "running"]
             /\ holder' = h
             /\ UNCHANGED queue
-       ELSE /\ pc' = [pc EXCEPT ![h] = "ready"]
-            /\ queue' = IF Bug("resume_cuts_line") THEN <<[kind |-> "resume", h |-> h]>> \o queue
-                        ELSE Append(queue, [kind |-> "resume", h |-> h])
+       ELSE /\ pc' = [pc EXCEPT ![h] = IF Bug("busy_take_back_lost") THEN "lost" ELSE "ready"]
+            /\ queue' = CASE Bug("busy_take_back_lost") -> queue
+                          [] Bug("resume_cuts_line") -> <<[kind |-> "resume", h |-> h]>> \o queue
+                          [] OTHER -> Append(queue, [kind |-> "resume", h |-> h])
             /\ UNCHANGED holder
     /\ UNCHANGED <<closed, posted, started>>
 
@@ -87,42 +94,34 @@ OwnerCloses ==
     /\ queue' = IF Bug("close_keeps_queue") THEN queue ELSE <<>>
     /\ pc' = [h \in Handlers |->
            CASE pc[h] = "queued" -> "dropped"
-             [] pc[h] \in {"waiting", "ready"} /\ ~Bug("close_keeps_waits") -> "stale"
+             [] pc[h] \in {"waiting", "settled", "ready", "lost"} /\ ~Bug("close_keeps_waits") -> "stale"
              [] OTHER -> pc[h]]
     /\ UNCHANGED <<holder, posted, started>>
 
-\* Nothing holds the turn, nothing is queued, and no handler is running or waiting: nothing is left
-\* to run until the app posts again.
+\* Nothing holds the turn, nothing is queued, and no handler is running, waiting or due its turn
+\* back: nothing is owed until the app posts again.
 Rests ==
     /\ holder = 0
     /\ queue = <<>>
-    /\ \A h \in Handlers : pc[h] \notin {"running", "waiting", "ready", "queued"}
+    /\ \A h \in Handlers : pc[h] \notin {"running", "waiting", "settled", "ready", "queued"}
     /\ UNCHANGED vars
 
-\* What the design owes: a running handler returns (it waits or ends), and what a handler waits on
-\* settles.
-Owed ==
-    \/ \E h \in Handlers : HandlerWaits(h)
-    \/ \E h \in Handlers : HandlerEnds(h)
-    \/ \E h \in Handlers : WorkSettles(h)
-
-Next ==
+App ==
     \/ \E g \in Handlers : AppPosts(g)
     \/ \E h, g \in Handlers : HandlerPosts(h, g)
-    \/ Owed
     \/ OwnerCloses
-    \/ Rests
 
-Spec ==
-    /\ Init /\ [][Next]_vars
-    /\ \A h \in Handlers : WF_vars(HandlerWaits(h) \/ HandlerEnds(h))
-    /\ \A h \in Handlers : WF_vars(WorkSettles(h))
+\* What each handler is owed: its turn returns (it waits or ends), what it waits on settles, and
+\* the box takes it back.
+Owers == Handlers
+OwedBy(h) == HandlerWaits(h) \/ HandlerEnds(h) \/ WorkSettled(h) \/ TakenBack(h)
 
 OneTurn == P!OneTurn({h \in Handlers : pc[h] = "running"})
 InOrderPosted == P!InOrderPosted(started, posted)
 NothingStuck == P!NothingStuck(holder = 0, queue)
-SettledOnceClosed == P!SettledOnceClosed(closed, {h \in Handlers : pc[h] \in {"waiting", "ready", "queued"}})
+SettledOnceClosed == P!SettledOnceClosed(closed, {h \in Handlers : pc[h] \in {"waiting", "settled", "ready", "queued"}})
 DroppedNeverRuns == [][\A h \in Handlers : P!DroppedNeverRuns(pc[h] = "dropped", pc'[h] = "dropped")]_vars
-QueuedGetsATurn == \A h \in Handlers :
-    (pc[h] \in {"queued", "ready"}) ~> P!GetsATurn(pc[h] = "running", pc[h] \in {"dropped", "stale"})
+GetsItsTurn == \A h \in Handlers :
+    (pc[h] \in {"queued", "waiting", "settled", "ready"})
+        ~> P!GetsATurn(pc[h] = "running", pc[h] \in {"dropped", "stale"})
 ====

@@ -1,5 +1,5 @@
 Mailbox, with the planted bug resume_cuts_line: a handler whose wait settled goes to the front of the queue, so two handlers that keep waiting starve a queued one
-It breaks QueuedGetsATurn.
+It breaks GetsItsTurn.
 
 1. It starts.
      posted = <<>>
@@ -40,70 +40,58 @@ It breaks QueuedGetsATurn.
        -> <<[h |-> 3, kind |-> "start"]>>
      started: <<1>>
        -> <<1, 2>>
-6. Handler waits.
+6. Work settled.
      pc: <<"waiting", "running", "queued">>
-       -> <<"waiting", "waiting", "running">>
+       -> <<"settled", "running", "queued">>
+7. Handler waits.
+     pc: <<"settled", "running", "queued">>
+       -> <<"settled", "waiting", "running">>
      holder: 2
        -> 3
      queue: <<[h |-> 3, kind |-> "start"]>>
        -> <<>>
      started: <<1, 2>>
        -> <<1, 2, 3>>
-7. Work settles.
-     pc: <<"waiting", "waiting", "running">>
+8. Taken back.
+     pc: <<"settled", "waiting", "running">>
        -> <<"ready", "waiting", "running">>
      queue: <<>>
        -> <<[h |-> 1, kind |-> "resume"]>>
-8. Work settles.
+9. Work settled.
      pc: <<"ready", "waiting", "running">>
+       -> <<"ready", "settled", "running">>
+10. Taken back.
+     pc: <<"ready", "settled", "running">>
        -> <<"ready", "ready", "running">>
      queue: <<[h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-9. Handler waits.
-     pc: <<"ready", "ready", "running">>
-       -> <<"ready", "running", "waiting">>
-     holder: 3
-       -> 2
-     queue: <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 1, kind |-> "resume"]>>
-10. Work settles.
-     pc: <<"ready", "running", "waiting">>
-       -> <<"ready", "running", "ready">>
-     queue: <<[h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
 11. Handler waits.
-     pc: <<"ready", "running", "ready">>
-       -> <<"ready", "waiting", "running">>
-     holder: 2
-       -> 3
-     queue: <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 1, kind |-> "resume"]>>
-12. Work settles.
-     pc: <<"ready", "waiting", "running">>
-       -> <<"ready", "ready", "running">>
-     queue: <<[h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-13. Handler waits.
      pc: <<"ready", "ready", "running">>
        -> <<"ready", "running", "waiting">>
      holder: 3
        -> 2
      queue: <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 1, kind |-> "resume"]>>
-14. Work settles.
+12. Work settled.
      pc: <<"ready", "running", "waiting">>
+       -> <<"ready", "running", "settled">>
+13. Taken back.
+     pc: <<"ready", "running", "settled">>
        -> <<"ready", "running", "ready">>
      queue: <<[h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-15. Handler waits.
+14. Handler waits.
      pc: <<"ready", "running", "ready">>
        -> <<"ready", "waiting", "running">>
      holder: 2
        -> 3
      queue: <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 1, kind |-> "resume"]>>
-16. Work settles.
+15. Work settled.
      pc: <<"ready", "waiting", "running">>
+       -> <<"ready", "settled", "running">>
+16. Taken back.
+     pc: <<"ready", "settled", "running">>
        -> <<"ready", "ready", "running">>
      queue: <<[h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
@@ -114,64 +102,42 @@ It breaks QueuedGetsATurn.
        -> 2
      queue: <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 1, kind |-> "resume"]>>
-18. Work settles.
+18. Work settled.
      pc: <<"ready", "running", "waiting">>
+       -> <<"ready", "running", "settled">>
+19. Taken back.
+     pc: <<"ready", "running", "settled">>
        -> <<"ready", "running", "ready">>
      queue: <<[h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-19. Handler waits.
+20. Handler waits.
      pc: <<"ready", "running", "ready">>
        -> <<"ready", "waiting", "running">>
      holder: 2
        -> 3
      queue: <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 1, kind |-> "resume"]>>
-20. Work settles.
+21. Work settled.
      pc: <<"ready", "waiting", "running">>
+       -> <<"ready", "settled", "running">>
+22. Taken back.
+     pc: <<"ready", "settled", "running">>
        -> <<"ready", "ready", "running">>
      queue: <<[h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-21. Handler waits.
-     pc: <<"ready", "ready", "running">>
-       -> <<"ready", "running", "waiting">>
-     holder: 3
-       -> 2
-     queue: <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 1, kind |-> "resume"]>>
-22. Work settles.
-     pc: <<"ready", "running", "waiting">>
-       -> <<"ready", "running", "ready">>
-     queue: <<[h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
 23. Handler waits.
-     pc: <<"ready", "running", "ready">>
-       -> <<"ready", "waiting", "running">>
-     holder: 2
-       -> 3
-     queue: <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 1, kind |-> "resume"]>>
-24. Work settles.
-     pc: <<"ready", "waiting", "running">>
-       -> <<"ready", "ready", "running">>
-     queue: <<[h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-25. Handler waits.
      pc: <<"ready", "ready", "running">>
        -> <<"ready", "running", "waiting">>
      holder: 3
        -> 2
      queue: <<[h |-> 2, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 1, kind |-> "resume"]>>
-26. Work settles.
+24. Work settled.
      pc: <<"ready", "running", "waiting">>
+       -> <<"ready", "running", "settled">>
+25. Taken back.
+     pc: <<"ready", "running", "settled">>
        -> <<"ready", "running", "ready">>
      queue: <<[h |-> 1, kind |-> "resume"]>>
        -> <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-27. Handler waits.
-     pc: <<"ready", "running", "ready">>
-       -> <<"ready", "waiting", "running">>
-     holder: 2
-       -> 3
-     queue: <<[h |-> 3, kind |-> "resume"], [h |-> 1, kind |-> "resume"]>>
-       -> <<[h |-> 1, kind |-> "resume"]>>
 Then it goes back to step 8, and round again for ever.

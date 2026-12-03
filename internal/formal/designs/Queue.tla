@@ -49,6 +49,7 @@ Pushes(j) ==
 
 Releases(j) ==
     /\ st[j] = "started"
+    /\ ~(Bug("release_refused_while_waited") /\ line # <<>>)
     /\ LET h == IF Bug("release_no_handoff") THEN [st |-> st, line |-> line, holding |-> holding - 1]
                 ELSE HandOn(st, line, holding)
        IN /\ st' = [h.st EXCEPT ![j] = "released"]
@@ -82,28 +83,25 @@ OwnerCloses ==
     /\ line' = IF Bug("close_keeps_line") THEN line ELSE <<>>
     /\ UNCHANGED <<holding, pushed>>
 
-\* No place is held and no job waits: nothing is left to run until the app pushes again.
+\* No place is held and no job waits: nothing is owed until the app pushes again.
 Rests ==
     /\ holding = 0
     /\ Waiting = {}
     /\ line = <<>>
     /\ UNCHANGED vars
 
-\* What the design owes: a started job's work ends and it releases its place (start(job, place):
-\* "place is its until place.release()"; work that never ends holds its place for ever, in any
-\* queue).
-Owed == \E j \in Jobs : Releases(j)
-
-Next ==
+App ==
     \/ \E j \in Jobs : Pushes(j)
-    \/ Owed
     \/ \E j \in Jobs : ReleasesAgain(j)
     \/ \E j \in Jobs : DeadlineComes(j)
     \/ \E j \in Jobs : Cancelled(j)
     \/ OwnerCloses
-    \/ Rests
 
-Spec == Init /\ [][Next]_vars /\ \A j \in Jobs : WF_vars(Releases(j))
+\* What each job is owed: once started, its work ends and it releases its place (start(job, place):
+\* "place is its until place.release()"; work that never ends holds its place for ever, in any
+\* queue).
+Owers == Jobs
+OwedBy(j) == Releases(j)
 
 AtMostMax == P!AtMostMax(Started, Max)
 FirstComeFirstServed == P!FirstComeFirstServed(Waiting, EverStarted, pushed)

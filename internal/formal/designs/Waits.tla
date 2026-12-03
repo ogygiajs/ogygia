@@ -55,30 +55,23 @@ Moves(t) ==
 
 Stops ==
     /\ ~stopped
-    /\ ~(Bug("final_not_stopped") /\ Steps(state) = {})
     /\ stopped' = TRUE
     /\ wait' = [w \in Waiters |->
            IF wait[w].status = "pending" /\ ~Bug("stop_keeps_waits")
            THEN [wait[w] EXCEPT !.status = "stale"] ELSE wait[w]]
     /\ UNCHANGED state
 
-\* The machine stopped and every waiter has waited: nothing is left to happen.
-Rests ==
-    /\ stopped
-    /\ \A w \in Waiters : wait[w].status # "idle"
-    /\ UNCHANGED vars
+\* Nothing is ever owed: every step is the app's (a wait, a move, a stop), and a wait settles in
+\* the step that answers it or puts it out of reach.
+Rests == UNCHANGED vars
 
-\* Nothing is owed: every step is the app's (a wait, a move, a stop), and a wait settles in the
-\* step that answers it or puts it out of reach.
-Owed == FALSE
-
-Next ==
+App ==
     \/ \E w \in Waiters, k \in States : Waits(w, k)
     \/ \E t \in States : Moves(t)
     \/ Stops
-    \/ Rests
 
-Spec == Init /\ [][Next]_vars
+Owers == {}
+OwedBy(o) == FALSE
 
 NeverHangs == \A w \in Waiters :
     wait[w].status = "pending" => P!CanStillCome(stopped, wait[w].kind, Reach(state))

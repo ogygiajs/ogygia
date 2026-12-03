@@ -109,23 +109,17 @@ Rests ==
     /\ stack = <<>>
     /\ UNCHANGED vars
 
-\* What the design owes once the app made a move: the code's own steps, and each call into app code
-\* returning.
-Owed ==
+App == AppMoves
+
+\* What a move in progress is owed: the code's own steps, and each call into app code returning (an
+\* observer or a cleanup that never returns hangs any code, not only a machine).
+Owers == {"move"}
+OwedBy(o) ==
     \/ ObserverHears
     \/ ObserverHearsAndMoves
     \/ CleanupRuns
     \/ CleanupRunsAndMoves
     \/ MoveReturns
-
-Next ==
-    \/ AppMoves
-    \/ Owed
-    \/ Rests
-
-\* A move in progress goes on: app code it calls returns (an observer or a cleanup that never
-\* returns hangs any code, not only a machine).
-Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
 
 HeardInOrder == \A o \in Observers : P!HeardInOrder(heard[o], log)
 HeardAll == stack = <<>> => \A o \in Observers : P!HeardAll(heard[o], log)

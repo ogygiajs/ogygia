@@ -24,12 +24,12 @@ It breaks WaiterServed.
        -> <<2, 1, 3>>
      st: <<"waiting", "started", "new">>
        -> <<"waiting", "started", "waiting">>
-5. Releases.
+5. Deadline comes.
+     st: <<"waiting", "started", "waiting">>
+       -> <<"waiting", "started", "stale">>
+6. Releases.
      holding: 1
        -> 0
-     st: <<"waiting", "started", "waiting">>
-       -> <<"waiting", "released", "waiting">>
-6. Deadline comes.
-     st: <<"waiting", "released", "waiting">>
+     st: <<"waiting", "started", "stale">>
        -> <<"waiting", "released", "stale">>
 Then nothing more happens, for ever.

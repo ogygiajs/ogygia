@@ -42,23 +42,18 @@ WorkLands ==
     /\ result' = IF (~open /\ ~Bug("late_answer")) \/ StaleSeen THEN "stale" ELSE "value"
     /\ UNCHANGED <<part, open>>
 
-\* Every part settled, the task settled and its scope closed: nothing is left to happen.
+\* The task settled, or a part is still out (the app's work): nothing is owed until a part settles.
 Rests ==
-    /\ \A p \in Parts : part[p] # "pending"
-    /\ result # "pending"
-    /\ ~open
+    /\ result # "pending" \/ \E p \in Parts : part[p] = "pending"
     /\ UNCHANGED vars
 
-Next ==
+App ==
     \/ \E p \in Parts, v \in {"value", "stale"} : PartSettles(p, v)
     \/ ScopeCloses
-    \/ WorkLands
-    \/ Rests
 
-\* What the design owes: once every part settled, the whole lands (Promise.all settles).
-Owed == WorkLands
-
-Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
+\* What the task is owed: once every part settled, the whole lands (Promise.all settles).
+Owers == {"task"}
+OwedBy(o) == WorkLands
 
 Fresh == result = "value" => P!NoStalePart(part)
 NeverHangs == P!SettledOnceClosed(open, result)

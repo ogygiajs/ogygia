@@ -43,4 +43,16 @@ It breaks EveryPutAnswered.
 6. Try applied reply lost.
      tries: [a |-> 2, b |-> 0, c |-> 0]
        -> [a |-> 1, b |-> 0, c |-> 0]
+7. Try applied reply lost.
+     tries: [a |-> 1, b |-> 0, c |-> 0]
+       -> [a |-> 2, b |-> 0, c |-> 0]
+8. Try applied reply lost.
+     tries: [a |-> 2, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+9. Try applied reply lost.
+     tries: [a |-> 1, b |-> 0, c |-> 0]
+       -> [a |-> 2, b |-> 0, c |-> 0]
+10. Try applied reply lost.
+     tries: [a |-> 2, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
 Then it goes back to step 5, and round again for ever.

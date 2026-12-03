@@ -4,8 +4,8 @@
  * code on main still has.
  */
 
-/** What a planted bug breaks when it leaves the design stuck: a state where no step that changes
- *  something can be taken and the design does not rest (`GoesOnOrRests`, in `run.ts`). */
+/** What a planted bug breaks when it leaves the design stuck: a state where no step it owes that
+ *  changes something can be taken and the design does not rest (`GoesOnOrRests`, in `run.ts`). */
 export const DEADLOCK = 'deadlock';
 
 /** A bug planted in a design: `IF Bug("name") THEN <the bug> ELSE <the design>`. */
@@ -30,8 +30,8 @@ export interface Model {
 	readonly invariants: readonly string[];
 	/** Action properties (`[][…]_vars`), each an operator of the design. */
 	readonly properties: readonly string[];
-	/** Liveness properties (`P ~> Q`), each an operator of the design, checked under the fairness
-	 *  its `Spec` states. */
+	/** Liveness properties (`P ~> Q`), each an operator of the design, checked under weak fairness
+	 *  on each `OwedBy(o)` it declares, and on nothing else. */
 	readonly liveness: readonly string[];
 	readonly bugs: readonly Bug[];
 	/** The planted bugs the code on main still has, each with the issue that fixes it. */
@@ -119,11 +119,6 @@ export const MODELS: readonly Model[] = [
 				name: 'reach_one_step',
 				breaks: 'StaleOnlyWhenOut',
 				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
-			},
-			{
-				name: 'final_not_stopped',
-				breaks: DEADLOCK,
-				what: 'stop() does nothing once the machine is in a state with no step out, so it is never stopped'
 			}
 		],
 		today: []
@@ -298,6 +293,11 @@ export const MODELS: readonly Model[] = [
 				name: 'push_off_line',
 				breaks: 'WaiterServed',
 				what: 'a job that has to wait is told it waits but is never put in line, so no release reaches it'
+			},
+			{
+				name: 'release_refused_while_waited',
+				breaks: 'WaiterServed',
+				what: 'a release() while jobs wait is refused, so the place is never handed on'
 			}
 		],
 		today: []
@@ -402,7 +402,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Handlers: '{1, 2, 3}' },
 		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
 		properties: ['DroppedNeverRuns'],
-		liveness: ['QueuedGetsATurn'],
+		liveness: ['GetsItsTurn'],
 		bugs: [
 			{
 				name: 'post_runs_nested',
@@ -436,8 +436,13 @@ export const MODELS: readonly Model[] = [
 			},
 			{
 				name: 'resume_cuts_line',
-				breaks: 'QueuedGetsATurn',
+				breaks: 'GetsItsTurn',
 				what: 'a handler whose wait settled goes to the front of the queue, so two handlers that keep waiting starve a queued one'
+			},
+			{
+				name: 'busy_take_back_lost',
+				breaks: 'GetsItsTurn',
+				what: 'a handler whose wait settled while another handler holds the turn is never queued, so it never gets its turn back'
 			}
 		],
 		today: []

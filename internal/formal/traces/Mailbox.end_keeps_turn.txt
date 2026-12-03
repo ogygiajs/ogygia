@@ -24,20 +24,6 @@ It leaves the design stuck.
        -> <<"running", "queued", "new">>
      queue: <<>>
        -> <<[h |-> 2, kind |-> "start"]>>
-4. Post.
-     posted: <<1, 2>>
-       -> <<1, 2, 3>>
+4. Handler ends.
      pc: <<"running", "queued", "new">>
-       -> <<"running", "queued", "queued">>
-     queue: <<[h |-> 2, kind |-> "start"]>>
-       -> <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
-5. Handler waits.
-     pc: <<"running", "queued", "queued">>
-       -> <<"waiting", "queued", "queued">>
-6. Owner closes.
-     pc: <<"waiting", "queued", "queued">>
-       -> <<"stale", "dropped", "dropped">>
-     queue: <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
-       -> <<>>
-     closed: FALSE
-       -> TRUE
+       -> <<"done", "queued", "new">>

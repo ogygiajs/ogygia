@@ -148,9 +148,14 @@ Rests ==
     /\ stack = <<>>
     /\ UNCHANGED vars
 
-\* What the design owes once the app closed a scope: the close's own steps, and each cleanup it
-\* calls returning.
-Owed ==
+App ==
+    \/ \E s \in Scopes : AppGives(s)
+    \/ \E s \in Scopes : AppCloses(s)
+
+\* What a close in progress is owed: its own steps, and each cleanup it calls returning (a cleanup
+\* that never returns hangs any code, not only a scope).
+Owers == {"close"}
+OwedBy(o) ==
     \/ ChildCloses
     \/ ParentWaitsForChild
     \/ NoChildToClose
@@ -159,15 +164,6 @@ Owed ==
     \/ \E s \in Scopes : CleanupCloses(s)
     \/ \E s \in Scopes : CleanupGives(s)
     \/ CloseReturns
-
-Next ==
-    \/ \E s \in Scopes : AppGives(s)
-    \/ \E s \in Scopes : AppCloses(s)
-    \/ Owed
-    \/ Rests
-
-\* A close in progress goes on: a cleanup that never returns hangs any code, not only a scope.
-Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
 
 RunsOnce == \A d \in Cleanups : P!RunsOnce(ran[d])
 

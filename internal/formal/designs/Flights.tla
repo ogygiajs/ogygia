@@ -107,28 +107,24 @@ AsksAgain(c) ==
     /\ caller' = [caller EXCEPT ![c] = "idle"]
     /\ UNCHANGED <<entry, kept_from, flight, landed, late, joined>>
 
-\* No flight is out and no caller waits: nothing is left to run until a caller asks again (a run
-\* has at most MaxFlights flights, so it ends once they are all used).
+\* No flight is out and no caller waits: nothing is owed until a caller asks again.
 Rests ==
     /\ \A f \in Flights : landed[f] # "out"
     /\ \A c \in Callers : caller[c] # "waiting"
     /\ UNCHANGED vars
 
-\* What the design owes: a flight's work, which the code waits on, ends (with an answer or a
-\* failure). Work that never ends holds its callers for ever, in any code.
-Owed == \E f \in Flights, outcome \in {"ok", "failed"}, keep \in BOOLEAN : Lands(f, outcome, keep)
-
-Next ==
+App ==
     \/ \E c \in Callers : Gets(c)
-    \/ Owed
     \/ \E f \in Flights : LandsLate(f)
     \/ Drops
     \/ \E c \in Callers : Leaves(c)
     \/ Expires
     \/ \E c \in Callers : AsksAgain(c)
-    \/ Rests
 
-Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
+\* What each flight is owed: its work, which the code waits on, ends (with an answer or a
+\* failure). Work that never ends holds its callers for ever, in any code.
+Owers == Flights
+OwedBy(f) == \E outcome \in {"ok", "failed"}, keep \in BOOLEAN : Lands(f, outcome, keep)
 
 OneFlight == P!OneFlight({f \in Flights : landed[f] = "out"})
 KeptIsAnAnswer == entry = "kept" => P!KeptIsAnAnswer(TRUE, landed[kept_from])
