@@ -195,6 +195,18 @@
 	],
 	"covered": [
 		{
+			"step": "wake: awake -> failed",
+			"reason": "new with each region's own boundary (#2296): the sim's apps hold no value that throws where a woken region reads it; a real browser test takes one down",
+			"test": "apps/palaestra/e2e/lazy-chunk-retry.spec.ts",
+			"name": "two kept regions, a navigation makes the first one’s value fail: the first is taken down and says so once, and the one after it keeps updating on that navigation and the next (#2296)"
+		},
+		{
+			"step": "live-region: live -> failed",
+			"reason": "new with each region's own boundary (#2296): the sim's live ticks hold no prop that throws where it is read; a real browser test takes one down",
+			"test": "packages/core/test/browser/live-region-page-value.test.ts",
+			"name": "a live region whose next tick’s props throw where they are read fails alone: said once, coded, and a live region beside it takes its own next tick (#2296)"
+		},
+		{
 			"step": "cookie carry: recording -> sent",
 			"reason": "new with the hook-served router's cookies (#2292): the sim's apps serve no route table from the hook; a real test sends a hook answer's cookies",
 			"test": "packages/router/test/router-hook.test.ts",

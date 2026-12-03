@@ -85,6 +85,27 @@ test('on a Kit page the facts a hole brought stay out of page.data, and dev name
 	expect(said[0]).toContain('(who)');
 });
 
+test('on a Kit page a value JSON cannot write (a BigInt, a value whose class did not load) still counts as older: dev names its key', async () => {
+	await boot_link()[L_LOAD_DEVALUE]();
+	seed_page_once();
+	publish_kit_page({ who: 10n });
+	const warns: string[] = [];
+	const real_warn = console.warn;
+	console.warn = (...args: unknown[]) => warns.push(args.map(String).join(' '));
+	try {
+		region_fragment(
+			`<script type="application/ogygia-page-facts">${stringify({ who: 'hole' })}\x3C/script><p>hole</p>`
+		);
+		seed_page_once();
+	} finally {
+		console.warn = real_warn;
+		unpublish_kit_page();
+	}
+	const said = warns.filter((w) => w.includes('region_newer_page_data'));
+	expect(said).toHaveLength(1);
+	expect(said[0]).toContain('(who)');
+});
+
 test('facts a hole brought on one page do not join the next page’s page.data', async () => {
 	await boot_link()[L_LOAD_DEVALUE]();
 	// a hole on the first page answers, before any island woke: its facts wait for a hydrate

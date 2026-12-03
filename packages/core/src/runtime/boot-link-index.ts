@@ -70,3 +70,4 @@ export const L_PAGE_CLASSES_FOR = 58;
 export const L_PAGE_VALUES_READY = 59;
 export const L_PAGE_VALUE_REVIVER = 60;
 export const L_PAGE_APPLIED = 61;
+export const L_PAGE_TEXT_READY = 62;

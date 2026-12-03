@@ -188,7 +188,10 @@ bench(
 			give_up_class('bench/page-values-gone#Stamp', 'failed', null);
 			const reviver = page_value_reviver((ref: never) => {
 				const { t, d } = ref as { t: string; d: unknown };
-				if (t.startsWith('bench/page-values-gone')) throw new Error('transportable_class_missing');
+				if (t.startsWith('bench/page-values-gone'))
+					throw Object.assign(new Error('transportable_class_missing'), {
+						code: 'transportable_class_missing'
+					});
 				return d;
 			});
 			const refs = Array.from({ length: 200 }, (_, i) => ({

@@ -16,6 +16,10 @@ import { __register_transportable, register_wire_kind, wire } from '../../src/li
 import { REF_WIRE_KEY, ref_reducer, ref_reviver } from '../../src/ref.ts';
 import { class_given_up, give_up_class, note_class_download } from '../../src/class-downloads.ts';
 import { TEST_MARK, mark_live_head } from './_response-mark.ts';
+import { runtime_session } from '../../src/runtime/session.ts';
+import { seed_once } from '../../src/runtime/remote-seeds.ts';
+import { query_responses } from '../../src/shims/kit-remote/client-stub.ts';
+import { publish_kit_page, unpublish_kit_page } from './_kit-thread.svelte.ts';
 
 init(link_boot());
 register_wire_kind();
@@ -90,32 +94,169 @@ afterEach(() => {
 	for (const undo of unmark.splice(0)) undo();
 });
 
-it('a page seed whose class was given up reads with that value missing, and the rest of it', () => {
+/** What reading `read` throws: `null` when it reads. */
+function thrown_by(read: () => unknown): { code?: unknown; cause?: unknown } | null {
+	try {
+		read();
+		return null;
+	} catch (error) {
+		return error as { code?: unknown; cause?: unknown };
+	}
+}
+
+/** `value` is a page value whose class did not load: any use of it throws the decode's
+ *  `transportable_class_missing`, with the class's failed download as its cause. */
+function fails_when_read(value: unknown, cause: unknown = DROPPED): void {
+	expect(value, 'the value is there, failed, not missing').not.toBeUndefined();
+	const v = value as { label?: unknown };
+	for (const use of [() => v.label, () => 'label' in v, () => Object.keys(v)]) {
+		const error = thrown_by(use);
+		expect(error?.code).toBe('transportable_class_missing');
+		expect(error?.cause).toBe(cause);
+	}
+}
+
+it('a page seed whose class was given up fails only where that value is read: the rest of it reads (#2296)', () => {
 	const Stamp = wired(SENT('seed-gone'));
 	seed('seed-gone', { stamp: new Stamp('live'), round: 'a' });
 	note_class_download(away_path('seed-gone'), DROPPED);
 	give_up_class(AWAY('seed-gone'), 'failed', null);
 
 	seed_page_once();
-	expect(page_state.data).toEqual({ stamp: undefined, round: 'a' });
+	const data = page_state.data as { stamp?: unknown; round?: unknown };
+	expect(data.round).toBe('a');
+	fails_when_read(data.stamp);
 });
 
-it('a page context root whose class was given up reads with that value missing, and the rest of it', () => {
+it('a page context root whose class was given up fails only where that value is read: the other keys read (#2296)', () => {
 	const Stamp = wired(SENT('ctx-gone'));
 	context_root('ctx-gone', { stamp: new Stamp('context'), theme: 'dark' });
 	note_class_download(away_path('ctx-gone'), DROPPED);
 	give_up_class(AWAY('ctx-gone'), 'failed', null);
 
 	const read = collect_provided_context(null);
-	expect(read?.get('stamp')).toBeUndefined();
 	expect(read?.get('theme')).toBe('dark');
+	fails_when_read(read?.get('stamp'));
 });
 
-it('a page context root whose class the page never gave up reads as before: its decode fails, and provides nothing', () => {
+it('a page context root whose class no page gave up still provides its other keys: only the value that holds it fails when read (#2296, #2326)', () => {
 	const Stamp = wired(SENT('ctx-kept'));
 	context_root('ctx-kept', { stamp: new Stamp('context'), theme: 'dark' });
 
-	expect(collect_provided_context(null)?.get('theme')).toBeUndefined();
+	const read = collect_provided_context(null);
+	expect(read?.get('theme')).toBe('dark');
+	const stamp = read?.get('stamp') as { label?: unknown };
+	const error = thrown_by(() => stamp.label);
+	expect(error?.code).toBe('transportable_class_missing');
+});
+
+it('in dev, a page value whose class no region imports (never loaded, never failed) is said once, coded, however often it is decoded (#2296)', () => {
+	const Stamp = wired(SENT('unimported'));
+	const warned: unknown[] = [];
+	const warn = console.warn;
+	console.warn = (...args: unknown[]) => void warned.push(...args);
+	try {
+		context_root('unimported', { stamp: new Stamp('a'), theme: 'dark' });
+		const first = collect_provided_context(null);
+		const again = collect_provided_context(null);
+		expect(first?.get('theme')).toBe('dark');
+		expect(again?.get('theme')).toBe('dark');
+	} finally {
+		console.warn = warn;
+	}
+	const said = warned.filter(
+		(w) => (w as { code?: unknown } | null)?.code === 'transportable_class_missing'
+	);
+	expect(said, 'said once').toHaveLength(1);
+	expect((said[0] as Error).cause, 'no download failed: no region imports it').toBeUndefined();
+});
+
+it('a page context root whose decode fails for another reason than a class provides nothing, as before', () => {
+	script(
+		{ type: 'application/ogygia-ctx', 'data-ogygia-provide-page': '' },
+		'[{"theme":1,"other":5},["OgygiaRef",2],{"k":3,"i":4},"no-such-kind","x1","dark"]'
+	);
+
+	expect(collect_provided_context(null)?.get('other')).toBeUndefined();
+});
+
+it('a class a navigation still in flight gave up is not read as given up by the page on screen: its value fails when read, with its own cause (#2326)', () => {
+	const Stamp = wired(SENT('nav-held'));
+	context_root('nav-held', { stamp: new Stamp('context'), theme: 'dark' });
+	const navigation = rootLife();
+	note_class_download(away_path('nav-held'), DROPPED);
+	give_up_class(AWAY('nav-held'), 'dropped', navigation);
+
+	const read = collect_provided_context(null);
+	expect(read?.get('theme')).toBe('dark');
+	fails_when_read(read?.get('stamp'));
+	navigation.close();
+});
+
+it('page facts holding a class that was given up merge the other facts, and that value fails when read (#2303)', () => {
+	const Stamp = wired(SENT('facts-gone'));
+	seed('facts-gone', { round: 'a' });
+	seed_page_once();
+	note_class_download(away_path('facts-gone'), DROPPED);
+	give_up_class(AWAY('facts-gone'), 'failed', null);
+	runtime_session.visit.facts.push(
+		stringify(
+			{ stamp: new Stamp('fact'), fresh: 'b' },
+			{ [REF_WIRE_KEY]: ref_reducer() }
+		).replaceAll(SENT('facts-gone'), AWAY('facts-gone'))
+	);
+
+	seed_page_once();
+	const data = page_state.data as { stamp?: unknown; round?: unknown; fresh?: unknown };
+	expect(data.round).toBe('a');
+	expect(data.fresh, 'the fact beside it is not lost').toBe('b');
+	fails_when_read(data.stamp);
+});
+
+it('on a Kit page, page facts holding the same failed value as the page data name no key as newer: a failed value is compared without being read (#2303)', () => {
+	const Stamp = wired(SENT('facts-kit'));
+	seed('facts-kit', { stamp: new Stamp('seed'), fresh: 'b' });
+	note_class_download(away_path('facts-kit'), DROPPED);
+	give_up_class(AWAY('facts-kit'), 'failed', null);
+	seed_page_once();
+	publish_kit_page({ ...(page_state.data as Record<string, unknown>) });
+	const warns: string[] = [];
+	const real_warn = console.warn;
+	console.warn = (...args: unknown[]) => warns.push(args.map(String).join(' '));
+	try {
+		runtime_session.visit.facts.push(
+			stringify(
+				{ stamp: new Stamp('fact'), fresh: 'b' },
+				{ [REF_WIRE_KEY]: ref_reducer() }
+			).replaceAll(SENT('facts-kit'), AWAY('facts-kit'))
+		);
+		seed_page_once();
+	} finally {
+		console.warn = real_warn;
+		unpublish_kit_page();
+	}
+	expect(warns.filter((w) => w.includes('region_newer_page_data'))).toEqual([]);
+});
+
+it('a remote seed holding a class that was given up seeds every other query, and that one fails when read (#2303)', () => {
+	const Stamp = wired(SENT('remote-gone'));
+	note_class_download(away_path('remote-gone'), DROPPED);
+	give_up_class(AWAY('remote-gone'), 'failed', null);
+	script(
+		{ type: 'application/ogygia-remote' },
+		stringify(
+			{ q: { 'q/stamp': new Stamp('remote'), 'q/plain': 'kept' } },
+			{ [REF_WIRE_KEY]: ref_reducer() }
+		).replaceAll(SENT('remote-gone'), AWAY('remote-gone'))
+	);
+
+	seed_once();
+	try {
+		expect(query_responses['q/plain'], 'the query beside it is seeded').toBe('kept');
+		fails_when_read(query_responses['q/stamp']);
+	} finally {
+		for (const k in query_responses) delete query_responses[k];
+	}
 });
 
 it('a class given up as dropped is given up while its page lasts, then tried again; one that failed with an answer stays given up', () => {

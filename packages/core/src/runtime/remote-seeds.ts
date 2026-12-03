@@ -9,10 +9,16 @@
  */
 import { boot_link } from './lazy-link.ts';
 import { L_RUNTIME_SESSION, L_SERVER_CHANNEL } from './boot-link-index.ts';
-import { seed_query_responses } from '../shims/kit-remote/client-stub.ts';
+import { app, seed_query_responses as seed_with } from '../shims/kit-remote/client-stub.ts';
+import { page_value_decoders } from './page-decoders.ts';
 
-export { seed_query_responses };
 export { clear_remote_seeds, release_remote_instances } from '../shims/kit-remote/remote-cache.ts';
+
+/** A remote seed's `text` into the query cache, read as a page value: a query whose class did not
+ *  load fails where it is read, and every other query seeds (#2303). */
+export function seed_query_responses(text: string): void {
+	seed_with(text, page_value_decoders(app.decoders));
+}
 
 const REMOTE_SEED_SELECTOR = 'script[type="application/ogygia-remote"]';
 
