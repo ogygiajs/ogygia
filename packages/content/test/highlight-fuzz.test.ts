@@ -1,8 +1,9 @@
 /**
  * The code highlighter over generated code in every language the docs use, through the same
  * `highlight()` a markdown fence reaches: it never throws, its text is the code exactly, its markup
- * is a closed set of tags with every character escaped, each line's spans close on that line, its
- * time grows with the code and no faster, and one code highlights to one string. Generated fence
+ * is a closed set of tags with every character escaped, each line's spans close on that line, and
+ * one code highlights to one string (its steps as the code grows are bench/highlight.bench.ts's
+ * growth cases). Generated fence
  * meta either reads or fails with a code, and ogygia's diff markers come out of the text exactly.
  * Seeded (314; OGYGIA_FUZZ_SEED, OGYGIA_FUZZ_RUNS).
  */
@@ -496,63 +497,6 @@ describe('the highlighter on hostile shapes', () => {
 			for (const [, make] of SHAPES) await highlight(make(2000), l, BARE);
 		}
 	}, 120_000);
-
-	const fastest = async (c: string, l: string, tries: number): Promise<number> => {
-		let best = Infinity;
-		for (let i = 0; i < tries; i++) {
-			const t = performance.now();
-			await highlight(c, l, BARE);
-			best = Math.min(best, performance.now() - t);
-		}
-		return best;
-	};
-
-	/**
-	 * How much longer 16x the shape takes than the shape: about 16 when the time is linear, 256
-	 * when it is quadratic. Each size is timed at its fastest of several runs, so a busy machine
-	 * slows a run but not the fastest one.
-	 */
-	const growth = async (l: string, make: (n: number) => string): Promise<number> => {
-		const small = await fastest(make(500), l, 15);
-		const large = await fastest(make(8000), l, 5);
-		return large / Math.max(small, 0.05);
-	};
-
-	/** Between linear (16) and quadratic (256), three times from each. */
-	const LINEAR_BOUND = 56;
-
-	const QUADRATIC: ReadonlySet<string> = new Set([
-		'typescript deep parens',
-		'typescript unclosed parens',
-		'typescript unclosed tags',
-		'typescript template nesting',
-		'typescript backticks',
-		'javascript deep parens',
-		'javascript unclosed parens',
-		'javascript template nesting',
-		'javascript backticks'
-	]);
-
-	it('takes time that grows with the code, not faster (16x the code, well under 256x the time)', async () => {
-		const slow: string[] = [];
-		for (const l of LANGS) {
-			for (const [name, make] of SHAPES) {
-				if (QUADRATIC.has(`${l} ${name}`)) continue;
-				let ratio = await growth(l, make);
-				if (ratio > LINEAR_BOUND) ratio = Math.min(ratio, await growth(l, make));
-				if (ratio > LINEAR_BOUND) slow.push(`${l} ${name}: ${ratio.toFixed(1)}x`);
-			}
-		}
-		expect(slow).toEqual([]);
-	}, 300_000);
-
-	for (const known of QUADRATIC) {
-		it.fails(`twinkleplop (https://github.com/pngwn/twinkleplop/issues/191): ${known} take time that grows with the code (it grows with its square)`, async () => {
-			const [l, ...rest] = known.split(' ');
-			const make = SHAPES.find(([name]) => name === rest.join(' '))![1];
-			expect(await growth(l!, make)).toBeLessThan(LINEAR_BOUND);
-		}, 60_000);
-	}
 });
 
 describe('a string left open ends at its line', () => {
