@@ -90,7 +90,6 @@ catalog:
   # twoslash hovers through mdsvex's highlighter, optional peers of content
   '@twinkleplop/twoslash': ^0.3.1
   '@twinkleplop/twoslash-svelte': ^0.3.1
-  mdast-util-from-markdown: ^2.0.2
   # ui
   bits-ui: ^2.18.1
   # image (@ogygia/image): the encoder
