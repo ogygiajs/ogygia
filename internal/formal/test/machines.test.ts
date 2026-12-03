@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { drift, MACHINES_DIR, ROOT, write } from '../src/machines.ts';
+
+const STAGE = 'packages/machine/src/stage.ts';
+
+/** A repository of one package file, copied from this one, with its machines written. */
+async function copy_of(file: string): Promise<{ root: string; dir: string }> {
+	const root = mkdtempSync(join(tmpdir(), 'ogygia-formal-'));
+	mkdirSync(join(root, dirname(file)), { recursive: true });
+	cpSync(join(ROOT, file), join(root, file));
+	const dir = join(root, 'machines');
+	assert.deepEqual(await write(root, dir), []);
+	return { root, dir };
+}
+
+const made: string[] = [];
+after(() => {
+	for (const root of made) rmSync(root, { recursive: true, force: true });
+});
+
+describe('the generated machines', () => {
+	it('match every machine definition of every package', async () => {
+		assert.deepEqual(await drift(ROOT, MACHINES_DIR), []);
+	});
+
+	it('go red when a definition changes and its module does not', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		assert.deepEqual(await drift(root, dir), []);
+		const at = join(root, STAGE);
+		const text = readFileSync(at, 'utf8');
+		const edited = text.replace("built: ['committing', 'discarded'],", "built: ['committing'],");
+		assert.notEqual(edited, text);
+		writeFileSync(at, edited);
+		assert.deepEqual(await drift(root, dir), [
+			"Machine_machine_stage_stage.tla: no longer matches its machine's definition"
+		]);
+	});
+
+	it('go red when a definition has no module, and when a module has no definition', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const extra = join(root, 'packages/demo/src/door.ts');
+		mkdirSync(dirname(extra), { recursive: true });
+		writeFileSync(
+			extra,
+			"const door = machine<{ shut: {}; open: {} }>()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });\n"
+		);
+		rmSync(join(root, STAGE));
+		assert.deepEqual(await drift(root, dir), [
+			'Machine_demo_door_door.tla: a machine with no generated module',
+			'Machine_machine_stage_stage.tla: a module whose machine is gone'
+		]);
+	});
+
+	it('go red on a machine definition that is not data', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const odd = join(root, 'packages/demo/src/odd.ts');
+		mkdirSync(dirname(odd), { recursive: true });
+		writeFileSync(
+			odd,
+			"const odd = machine<{ a: {} }>()({ name: 'odd', initial: 'a', steps: make_steps() });\n"
+		);
+		const failures = await drift(root, dir);
+		assert.equal(failures.length, 1);
+		assert.match(
+			failures[0]!,
+			/^packages\/demo\/src\/odd\.ts:1: a machine definition the models cannot read/
+		);
+	});
+});
