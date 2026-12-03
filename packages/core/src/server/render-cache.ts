@@ -36,7 +36,10 @@ export function unkeyed_read(reads: Reads, key: RenderKey): string | null {
 	if (reads.perVisitor !== null && key.session === '') return reads.perVisitor;
 	if (reads.pageData && key.page === null) return 'page.data';
 	const facts = reads.pageFacts;
-	if (facts !== null && (facts === UNNAMED_FACTS || facts !== key.facts))
+	if (
+		facts !== null &&
+		(key.facts === null || key.facts === UNNAMED_FACTS || facts.tag !== key.facts)
+	)
 		return 'page.data (looked-up facts its key does not name)';
 	return null;
 }

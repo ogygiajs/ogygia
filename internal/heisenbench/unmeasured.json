@@ -2573,16 +2573,24 @@
 			"reason": "test isolation: closes the process's lookups scope, runs only between tests"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > facts_tag",
-			"reason": "once per looked-up page facts (kept in a WeakMap after): one native SHA-256 of the data answer's first line, the text the lookup already read; only a cached hole that reads page.data, or a read of the facts inside a render, asks for it; proven in packages/core/test/render-cache-page-identity.test.ts"
+			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
+			"reason": "asked only by a cache that would keep a render (a cached hole's key, a kept render's check), never by a render no cache keeps: one native SHA-256 of the data answer's text the lookup already read, once per looked-up facts, a field read after; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > constructor",
+			"reason": "once per looked-up page facts a render reads: one field write; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > facts_read",
+			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > note_facts_read",
-			"reason": "per read of looked-up page.data in a render for a page: two WeakMap reads and one read-set note, constant work after the first facts_tag; proven in packages/core/test/render-cache-page-identity.test.ts"
+			"reason": "per read of looked-up page.data in a render for a page: two WeakMap reads and one read-set note by reference, no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
-			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and facts_tag, constant work after it; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
 		},
 		{
 			"id": "packages/core/src/plugin/reads.ts > ReadSet > get pageFacts",

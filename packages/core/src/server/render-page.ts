@@ -34,7 +34,13 @@ import {
 import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
 import { createHash } from 'node:crypto';
-import { open_reads, UNNAMED_FACTS, type Reads } from '../plugin/reads.ts';
+import {
+	open_reads,
+	UNNAMED_FACTS,
+	UNNAMED_READ,
+	type FactsRead,
+	type Reads
+} from '../plugin/reads.ts';
 import { facts_of as request_facts } from '../plugin/facts.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
@@ -293,18 +299,34 @@ function facts_of(request: Request): PageFacts | undefined {
 	return answered.get(request) ?? undefined;
 }
 
-const tags = new WeakMap<PageFacts, string>();
+/** A request's looked-up facts as its read sets hold them: named (one SHA-256 of the answer's text)
+ *  only when a cache asks for the tag, and then once. */
+class LookedUpFacts implements FactsRead {
+	readonly #facts: PageFacts;
+	#tag: string | null = null;
 
-function facts_tag(facts: PageFacts): string {
-	let tag = tags.get(facts);
-	if (tag === undefined) {
-		tag =
-			facts.source === null
-				? UNNAMED_FACTS
-				: createHash('sha256').update(facts.source, 'utf8').digest('hex');
-		tags.set(facts, tag);
+	constructor(facts: PageFacts) {
+		this.#facts = facts;
 	}
-	return tag;
+
+	get tag(): string {
+		const source = this.#facts.source;
+		this.#tag ??=
+			source === null ? UNNAMED_FACTS : createHash('sha256').update(source, 'utf8').digest('hex');
+		return this.#tag;
+	}
+}
+
+const facts_reads = new WeakMap<PageFacts, FactsRead>();
+
+function facts_read(facts: PageFacts | null | undefined): FactsRead {
+	if (!facts) return UNNAMED_READ;
+	let read = facts_reads.get(facts);
+	if (read === undefined) {
+		read = new LookedUpFacts(facts);
+		facts_reads.set(facts, read);
+	}
+	return read;
 }
 
 /**
@@ -315,14 +337,12 @@ function facts_tag(facts: PageFacts): string {
 export function render_page_facts_tag(event: RequestEvent): string | null {
 	const request = event.request;
 	if (!answered.has(request)) return null;
-	const facts = answered.get(request);
-	return facts ? facts_tag(facts) : UNNAMED_FACTS;
+	return facts_read(answered.get(request)).tag;
 }
 
 function note_facts_read(request: Request): void {
 	if (!answered.has(request)) return;
-	const facts = answered.get(request);
-	open_reads()?.page(facts ? facts_tag(facts) : UNNAMED_FACTS);
+	open_reads()?.page(facts_read(answered.get(request)));
 }
 
 /**

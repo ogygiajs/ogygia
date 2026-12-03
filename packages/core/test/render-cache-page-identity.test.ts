@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as devalue from 'devalue';
 import type { RequestEvent } from '@sveltejs/kit';
-import { observe_reads, ReadSet, UNNAMED_FACTS } from '../src/plugin/reads.ts';
+import { observe_reads, ReadSet, UNNAMED_FACTS, UNNAMED_READ } from '../src/plugin/reads.ts';
 import { configure_islands_endpoint } from '../src/server/endpoint.ts';
 import {
 	cached_render,
@@ -117,14 +117,15 @@ describe('a cached hole render and the page it renders for (#1031)', () => {
 
 	it('reading two different looked-up facts in one render names neither: it is never kept', () => {
 		const reads = new ReadSet();
-		reads.page('a');
-		expect(reads.pageFacts).toBe('a');
-		reads.page('a');
-		expect(reads.pageFacts).toBe('a');
-		reads.page('b');
-		expect(reads.pageFacts).toBe(UNNAMED_FACTS);
-		reads.page('a');
-		expect(reads.pageFacts).toBe(UNNAMED_FACTS);
+		const a = { tag: 'a' };
+		reads.page(a);
+		expect(reads.pageFacts).toBe(a);
+		reads.page(a);
+		expect(reads.pageFacts).toBe(a);
+		reads.page({ tag: 'b' });
+		expect(reads.pageFacts).toBe(UNNAMED_READ);
+		reads.page(a);
+		expect(reads.pageFacts).toBe(UNNAMED_READ);
 	});
 
 	it('reads the looked-up facts when its answer carries them, or a hole it mints names them in its version, without touching page.data', async () => {
@@ -137,10 +138,10 @@ describe('a cached hole render and the page it renders for (#1031)', () => {
 			return render_page_facts_script(event, undefined);
 		});
 		expect(tail.value).toContain('"T"');
-		expect(tail.reads.pageFacts).toBe(tag);
+		expect(tail.reads.pageFacts?.tag).toBe(tag);
 		const version = trace_reads(() => render_page_version(event, undefined));
 		expect(version.value).not.toBe('');
-		expect(version.reads.pageFacts).toBe(tag);
+		expect(version.reads.pageFacts).toBe(tail.reads.pageFacts);
 	});
 
 	it('is not kept when the render reads the Referer itself', async () => {

@@ -30,16 +30,16 @@ export interface Reads {
 	/** The render read its page (`page.data`, or the url of the page it renders for): its output
 	 *  is one page's. */
 	readonly pageData: boolean;
-	/** The looked-up page facts the render read, by their tag ({@link UNNAMED_FACTS}: facts that
-	 *  cannot be named, a failed lookup's empty page among them), or null when it read none. */
-	readonly pageFacts: string | null;
+	/** The looked-up page facts the render read ({@link UNNAMED_READ}: facts that cannot be named, a
+	 *  failed lookup's empty page among them), or null when it read none. */
+	readonly pageFacts: FactsRead | null;
 	/** The `page.data` keys the render's islands asked for (`'all'`, or the key set), or null when
 	 *  none asked. */
 	readonly pageKeys: SeedKeys | null;
 	/** A per-visitor input was read (the first one names the set). */
 	visitor(input: string): void;
-	/** The render's page was read; `facts`: the tag of the looked-up facts it read them from. */
-	page(facts?: string): void;
+	/** The render's page was read; `facts`: the looked-up facts it read them from. */
+	page(facts?: FactsRead): void;
 	/** An island in the render asked for these `page.data` keys. */
 	ask(keys: SeedAsk): void;
 }
@@ -49,12 +49,23 @@ export interface Reads {
  *  never kept. */
 export const UNNAMED_FACTS = '';
 
+/** Looked-up page facts as a read set holds them: by reference, one per lookup answer. Only a
+ *  cache that would keep a render asks for their {@link FactsRead.tag}, so a render no cache keeps
+ *  never names them. */
+export interface FactsRead {
+	/** The facts' tag ({@link UNNAMED_FACTS}: they cannot be named), worked out on first ask. */
+	readonly tag: string;
+}
+
+/** The read of facts that cannot be named (a failed lookup, or two different facts in one set). */
+export const UNNAMED_READ: FactsRead = Object.freeze({ tag: UNNAMED_FACTS });
+
 /** A read set ({@link Reads}) that keeps its own reads and passes each up to `parent`. */
 export class ReadSet implements Reads {
 	readonly #parent: Reads | null;
 	#per_visitor: string | null = null;
 	#page_data = false;
-	#page_facts: string | null = null;
+	#page_facts: FactsRead | null = null;
 	#page_keys: SeedKeys | null = null;
 
 	/** A new read set inside `parent` (its reads pass up to it). */
@@ -70,7 +81,7 @@ export class ReadSet implements Reads {
 		return this.#page_data;
 	}
 
-	get pageFacts(): string | null {
+	get pageFacts(): FactsRead | null {
 		return this.#page_facts;
 	}
 
@@ -83,11 +94,11 @@ export class ReadSet implements Reads {
 		this.#parent?.visitor(input);
 	}
 
-	page(facts?: string): void {
+	page(facts?: FactsRead): void {
 		this.#page_data = true;
 		if (facts !== undefined)
 			this.#page_facts =
-				this.#page_facts === null || this.#page_facts === facts ? facts : UNNAMED_FACTS;
+				this.#page_facts === null || this.#page_facts === facts ? facts : UNNAMED_READ;
 		this.#parent?.page(facts);
 	}
 
