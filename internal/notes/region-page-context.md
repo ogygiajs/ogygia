@@ -60,7 +60,8 @@ that the page's data is older and the app should `invalidateAll()` before refres
   and the page version all live there; hooks.ts only hands in request state.
 - **One port** in `server/kit-context.ts` for render roots: `kit_page_ready(reads)` before a root
   renders (region.ts inline, render-region-html.ts, the hole render — outside the render gate, so a
-  slot is never held during Kit's loads, and a cache hit never pays it), `kit_page_facts_tail()` after,
+  slot is never held during Kit's loads; a cached hole looks up first, for its key, so its hit pays
+  it too), `kit_page_facts_tail()` after,
   `kit_page_version(id)` at a hole's mint.
 - **The lookup**, `server/page-facts.ts`: Kit's `__data.json` via `event.fetch`; the handle answers
   ogygia's own lookup (`isDataRequest` + `x-ogygia-page-facts: 1`) with no page-render setup and the
@@ -68,7 +69,8 @@ that the page's data is older and the app should `invalidateAll()` before refres
   by that handle to hold the lookup's place until it has answered. First line only; streamed promises settle in the background.
 - **The gate**: `island_reads_page_data` in the server manifest, patched in renderChunk
   (`patch_page_data_reads`, BFS over static + dynamic imports, proven-clean sets shared). Dev: `null`
-  → every hole looks up. A cached hole's memo key carries the page when it reads `page.data`.
+  → every hole looks up. A cached hole's memo key carries the page and the tag of the facts this
+  visitor's lookup gave when it reads `page.data` (INVARIANTS HOLE-CACHE-FACTS).
 - **One page, not two**: an answer rendered for a page carries `<script type="application/ogygia-page-facts">`
   (the keys its islands ask for, from the facts). `region_fragment` (the one answer seam) queues it;
   `seed_page_once` merges into the island page store before islands wake, and right after an answer

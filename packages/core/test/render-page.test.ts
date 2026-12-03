@@ -108,8 +108,25 @@ describe('look_up_page: Kit’s data answer, decoded like its client does', () =
 			url: new URL('https://a.test/p/alpha'),
 			route: { id: '/p/[slug]' },
 			params: { slug: 'alpha' },
-			data: { signedIn: true, locale: 'fr', slug: 'alpha' }
+			data: { signedIn: true, locale: 'fr', slug: 'alpha' },
+			source: expect.stringContaining('"signedIn"')
 		});
+	});
+
+	it('names its facts by the whole answer they came from: another route, the same data, is another source', async () => {
+		const look = (route: string) =>
+			look_up_page(
+				new URL('https://a.test/p/alpha'),
+				async () =>
+					answer(kit_data([{ locale: 'fr' }]), {
+						[PAGE_FACTS_ROUTE_HEADER]: encodeURIComponent(JSON.stringify({ id: route }))
+					}),
+				{}
+			);
+		const [a, again, other] = await Promise.all([look('/p'), look('/p'), look('/q')]);
+		expect('source' in a && a.source).toBeTruthy();
+		expect('source' in again && again.source).toBe('source' in a && a.source);
+		expect('source' in other && other.source).not.toBe('source' in a && a.source);
 	});
 
 	it('decodes the app’s transport types', async () => {
@@ -154,6 +171,8 @@ describe('look_up_page: Kit’s data answer, decoded like its client does', () =
 		if (!('data' in facts)) return;
 		const data = facts.data as { slow: Promise<unknown>; n: number };
 		expect(data.n).toBe(7);
+		// (what streams in later is not in the text: no text names these facts)
+		expect(facts.source).toBe(null);
 		push(
 			`${JSON.stringify({ type: 'chunk', id: 1, data: JSON.parse(devalue.stringify('later')) })}\n`
 		);

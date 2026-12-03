@@ -33,7 +33,8 @@ import {
 } from '@ogygia/machine';
 import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
-import { open_reads } from '../plugin/reads.ts';
+import { createHash } from 'node:crypto';
+import { open_reads, UNNAMED_FACTS } from '../plugin/reads.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
@@ -291,6 +292,38 @@ function facts_of(request: Request): PageFacts | undefined {
 	return answered.get(request) ?? undefined;
 }
 
+const tags = new WeakMap<PageFacts, string>();
+
+function facts_tag(facts: PageFacts): string {
+	let tag = tags.get(facts);
+	if (tag === undefined) {
+		tag =
+			facts.source === null
+				? UNNAMED_FACTS
+				: createHash('sha256').update(facts.source, 'utf8').digest('hex');
+		tags.set(facts, tag);
+	}
+	return tag;
+}
+
+/**
+ * The page facts a render in this request reads, named for its cache key: their tag, or
+ * {@link UNNAMED_FACTS} when the lookup failed or the facts cannot be named (a render made from them
+ * is never kept); null when this request looked nothing up (its renders see no looked-up data).
+ */
+export function render_page_facts_tag(event: RequestEvent): string | null {
+	const request = event.request;
+	if (!answered.has(request)) return null;
+	const facts = answered.get(request);
+	return facts ? facts_tag(facts) : UNNAMED_FACTS;
+}
+
+function note_facts_read(request: Request): void {
+	if (!answered.has(request)) return;
+	const facts = answered.get(request);
+	open_reads()?.page(facts ? facts_tag(facts) : UNNAMED_FACTS);
+}
+
 /**
  * Before an async render root starts: in a request rendering FOR a page, that page's facts, looked
  * up once. `reads_data`: does this render read `page.data` (`null`: unknown here — a remote call
@@ -316,7 +349,7 @@ export function prepare_render_page(
 	return looked_up(request)
 		.get({ page, fetch: event.fetch, decoders })
 		.then((facts) => {
-			if (facts !== STALE) answered.set(request, facts);
+			answered.set(request, facts === STALE ? null : facts);
 		});
 }
 
@@ -331,7 +364,8 @@ export function render_page(
 	if (!snapshot && !event) return null;
 	if (event && renders_for_a_page(event)) {
 		// FOR A PAGE: the Referer's page — its looked-up facts, else its url alone
-		const facts = facts_of(event.request);
+		const request = event.request;
+		const facts = facts_of(request);
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
 		const data =
@@ -352,7 +386,7 @@ export function render_page(
 			status: 200,
 			// (one page's data: a read of it is in the render's read set, plugin/reads.ts)
 			get data() {
-				if (facts) open_reads()?.page();
+				note_facts_read(request);
 				return data;
 			},
 			form: null,
@@ -431,9 +465,11 @@ export function render_page_version(
 	snapshot: PageSnapshot | undefined
 ): string {
 	if (!event) return '';
+	const for_a_page = renders_for_a_page(event);
+	if (for_a_page) note_facts_read(event.request);
 	const known = versions.get(event.request);
 	if (known !== undefined) return known;
-	const data = renders_for_a_page(event) ? facts_of(event.request)?.data : snapshot?.data;
+	const data = for_a_page ? facts_of(event.request)?.data : snapshot?.data;
 	let v = '';
 	if (data && typeof data === 'object') {
 		try {
@@ -481,6 +517,7 @@ export function render_page_facts_script(
 	const facts = facts_of(event.request);
 	const keys = asks_of.get(event.request);
 	if (!facts || !keys) return '';
+	note_facts_read(event.request);
 	const encoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
 	try {

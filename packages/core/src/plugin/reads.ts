@@ -10,7 +10,9 @@ import { slot as shared } from '@ogygia/machine';
  * - a cookie, personal header, `locals` value, client address, platform value or credentialed
  *   `fetch` the render saw ({@link observe_reads});
  * - the `page.data` or `page.url` a hole's tree read (server/render-page.ts). The page is the
- *   render's identity, not the visitor's: ogygia's own look-up of it is no read at all.
+ *   render's identity, not the visitor's: ogygia's own look-up of it is no read at all. Looked-up
+ *   page data was made with the visitor's inputs, so a read of it names those facts
+ *   ({@link Reads.pageFacts}): a render is kept only under a key that names the same facts.
  *
  * A request's facts hold its read set (`facts.reads`). Work that may be kept (a cached hole render)
  * runs in its own set under it, its `parent` (server/read-trace.ts): a read lands in the innermost
@@ -25,17 +27,26 @@ export interface Reads {
 	/** The render read its page (`page.data`, or the url of the page it renders for): its output
 	 *  is one page's. */
 	readonly pageData: boolean;
+	/** The looked-up page facts the render read, by their tag ({@link UNNAMED_FACTS}: facts that
+	 *  cannot be named, a failed lookup's empty page among them), or null when it read none. */
+	readonly pageFacts: string | null;
 	/** A per-visitor input was read (the first one names the set). */
 	visitor(input: string): void;
-	/** The render's page was read. */
-	page(): void;
+	/** The render's page was read; `facts`: the tag of the looked-up facts it read them from. */
+	page(facts?: string): void;
 }
+
+/** The tag of page facts that cannot be named: a failed lookup's empty page, facts that stream, or
+ *  two different facts read in one set. No cache key names them, so a render that read them is
+ *  never kept. */
+export const UNNAMED_FACTS = '';
 
 /** A read set ({@link Reads}) that keeps its own reads and passes each up to `parent`. */
 export class ReadSet implements Reads {
 	readonly #parent: Reads | null;
 	#per_visitor: string | null = null;
 	#page_data = false;
+	#page_facts: string | null = null;
 
 	/** A new read set inside `parent` (its reads pass up to it). */
 	constructor(parent: Reads | null = null) {
@@ -50,14 +61,21 @@ export class ReadSet implements Reads {
 		return this.#page_data;
 	}
 
+	get pageFacts(): string | null {
+		return this.#page_facts;
+	}
+
 	visitor(input: string): void {
 		if (this.#per_visitor === null) this.#per_visitor = input;
 		this.#parent?.visitor(input);
 	}
 
-	page(): void {
+	page(facts?: string): void {
 		this.#page_data = true;
-		this.#parent?.page();
+		if (facts !== undefined)
+			this.#page_facts =
+				this.#page_facts === null || this.#page_facts === facts ? facts : UNNAMED_FACTS;
+		this.#parent?.page(facts);
 	}
 }
 
