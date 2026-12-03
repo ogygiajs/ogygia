@@ -90,6 +90,8 @@ catalog:
   # twoslash hovers through mdsvex's highlighter, optional peers of content
   '@twinkleplop/twoslash': ^0.3.1
   '@twinkleplop/twoslash-svelte': ^0.3.1
+  # svelte-dev reads its upstream CommonMark pages as mdsvex's dialect through this
+  '@mdsvex/migrate': ^0.2.1
   # ui
   bits-ui: ^2.18.1
   # image (@ogygia/image): the encoder

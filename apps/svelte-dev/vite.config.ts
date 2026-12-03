@@ -5,14 +5,17 @@ import { imagetools } from 'vite-imagetools';
 import { defineConfig } from 'vite';
 import { admonitions } from './src/lib/markdown/admonitions.ts';
 import { expandTypes } from './src/lib/markdown/expand-types.ts';
+import { commonmark } from './src/lib/markdown/commonmark.ts';
 import { infostring, inline_markers, slash_meta } from '@ogygia/content/markdown';
 import { JsToTs } from './src/lib/markdown/js-to-ts.ts';
-import { twoslash } from './src/lib/markdown/twoslash.ts';
+import { TwoslashFences } from './src/lib/markdown/twoslash.ts';
+
+const twoslash = new TwoslashFences();
 
 // svelte-dev — the svelte.dev stress test. Its docs come from the ACTUAL source repos via
 // `import.meta.og.loader.git()` (see src/lib/topics.ts). Everything svelte.dev-specific is a
 // VALUE plugged into ogygia's contracts: the reference-page codegen, the admonition parse plugin,
-// the `+++/---` markers, `/// file:` meta, twoslash on every script fence, and the JS↔TS variant
+// the `+++/---` markers, `/// file:` meta, twoslash on every script fence that type-checks, and the JS↔TS variant
 // generator. The code colors are CSS (tokens.css supplies the `--twp-*` palette).
 
 export default defineConfig({
@@ -21,6 +24,7 @@ export default defineConfig({
 		// The hero machine: multi-format responsive sources, exactly svelte.dev's setup.
 		imagetools(),
 		ogygia(),
+		commonmark(),
 		expandTypes(),
 		content({
 			markdown: {
@@ -34,11 +38,11 @@ export default defineConfig({
 					meta: [
 						infostring(),
 						slash_meta(),
-						twoslash(),
+						twoslash.meta(),
 						inline_markers({ classes: { add: 'highlight add', remove: 'highlight remove' } })
 					],
-					variants: [new JsToTs()],
-					cacheSalt: 'sd-twinkleplop2'
+					variants: [twoslash.variants(new JsToTs())],
+					cacheSalt: 'sd-twinkleplop3'
 				}
 			}
 		}),

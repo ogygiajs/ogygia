@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { compile } from 'mdsvex/compile';
 import { dedent } from 'ogygia/plugin/utils';
-import type { Fence } from '@ogygia/content/markdown';
+import { highlight, type Fence, type VariantGenerator } from '@ogygia/content/markdown';
 import { admonitions } from '../src/lib/markdown/admonitions.ts';
-import { twoslash } from '../src/lib/markdown/twoslash.ts';
+import { TwoslashFences } from '../src/lib/markdown/twoslash.ts';
 import { expandTypes } from '../src/lib/markdown/expand-types.ts';
+import { commonmark, to_pfm } from '../src/lib/markdown/commonmark.ts';
 
 const html = (md: string) => compile(md, { highlight: false, parse_plugins: [admonitions] }).code;
 
@@ -78,26 +79,106 @@ describe('admonitions', () => {
 });
 
 describe('twoslash', () => {
-	const mark = twoslash();
-	const fence = (lang: string, raw_meta = ''): Fence => ({ lang, raw_meta, meta: {}, source: '' });
+	const fences = new TwoslashFences();
+	const mark = fences.meta();
+	const fence = (lang: string, raw_meta = '', source = 'const a = 1;'): Fence => ({
+		lang,
+		raw_meta,
+		meta: {},
+		source
+	});
 
-	it('marks every script fence', () => {
+	it('marks every script fence that type-checks', () => {
 		expect(['js', 'ts', 'svelte'].map((lang) => mark(fence(lang)).raw_meta)).toEqual([
 			'twoslash',
 			'twoslash',
 			'twoslash'
 		]);
-	});
+	}, 120_000);
 
 	it('keeps the rest of the meta, and marks a fence once', () => {
-		expect(mark(fence('ts', '{1}')).raw_meta).toBe('{1} twoslash');
+		expect(mark(fence('ts', 'title="a.ts"')).raw_meta).toBe('title="a.ts" twoslash');
 		expect(mark(fence('ts', 'twoslash')).raw_meta).toBe('twoslash');
-	});
+	}, 120_000);
+
+	it('a fence that does not type-check here is not marked, and shows no directive or preamble', () => {
+		const f = mark(fence('ts', '', 'import { x } from "not-installed";\n// ---cut---\nx();'));
+		expect(f.raw_meta).toBe('');
+		expect(f.source).toBe('x();');
+	}, 120_000);
+
+	it("a JS fence's TS version that does not type-check is not marked, and its JS version still is", () => {
+		const both = fences.variants({
+			pref: { name: 'lang', default: 'js' } as VariantGenerator['pref'],
+			generate: (f) => [
+				{ label: 'TS', value: 'ts', fence: { ...f, lang: 'ts', source: `${f.source}\nlet n: number = 'x';` } },
+				{ label: 'JS', value: 'js', fence: f }
+			]
+		});
+		const variants = both.generate(mark(fence('js')))!;
+		expect(variants.map((v) => v.fence.raw_meta)).toEqual(['', 'twoslash']);
+		expect(variants[0]!.fence.source).toBe(`const a = 1;\nlet n: number = 'x';`);
+	}, 120_000);
 
 	it('leaves other languages alone', () => {
 		expect(mark(fence('css')).raw_meta).toBe('');
 		expect(mark(fence('bash')).raw_meta).toBe('');
 	});
+
+	const twoslashed = async (lang: string, source: string) => {
+		const f = mark({ lang, raw_meta: '', meta: {}, source });
+		return highlight(f.source, f.lang, { highlight: { twoslash: { svelte: true } } }, f.raw_meta);
+	};
+
+	it("a fence that imports what only an app has (./$types, $env, $lib) type-checks against the hidden preamble, which never shows", async () => {
+		const html = await twoslashed(
+			'js',
+			dedent`
+				/** @type {import('./$types').PageLoad} */
+				export function load({ params }) {
+					return { slug: params.slug };
+				}
+			`
+		);
+		expect(html).toContain('twoslash-hover');
+		expect(html).not.toContain('injected.d.ts');
+		expect(html).not.toContain('---cut---');
+		for (const source of [
+			`import { env } from '$env/dynamic/private';\nconsole.log(env.X);`,
+			`import thing from '$lib/thing';\nthing();`
+		])
+			expect(await twoslashed('js', source)).toContain('twoslash-hover');
+	}, 120_000);
+
+	it('a svelte fence type-checks with runes', async () => {
+		const html = await twoslashed(
+			'svelte',
+			dedent`
+				<script>
+					let count = $state(0);
+				</script>
+
+				<button onclick={() => count++}>{count}</button>
+			`
+		);
+		expect(html).toContain('twoslash-hover');
+		expect(html).not.toContain('@filename');
+	}, 120_000);
+
+	it('a fence with +++ / --- marks is not marked, and shows no directive or preamble', () => {
+		const f = mark({
+			lang: 'js',
+			raw_meta: '',
+			meta: {},
+			source: '// @errors: 2304\nconst hidden = 1;\n// ---cut---\nlet +++count+++ = 0;'
+		});
+		expect(f.raw_meta).toBe('');
+		expect(f.source).toBe('let +++count+++ = 0;');
+	});
+
+	it('a cut alone is no mark: the fence is twoslash', () => {
+		expect(mark(fence('ts', '', 'const a = 1;\n// ---cut---\na;')).raw_meta).toBe('twoslash');
+	}, 120_000);
 });
 
 describe('expandTypes', () => {
@@ -110,5 +191,34 @@ describe('expandTypes', () => {
 			expect(await run('# Motion\n\n> MODULE: svelte/motion\n', `/app/content/motion.md${q}`)).toBe(
 				null
 			);
+	});
+});
+
+describe('commonmark', () => {
+	it('a CommonMark page renders as written: *x* is emphasis, **x** strong, an alert an admonition', () => {
+		const md = dedent`
+			# Title
+
+			Some *emphasis* and **strong** text.
+
+			> [!NOTE] Hello
+			> world
+
+			\`\`\`js
+			let a = 1;
+			\`\`\`
+		`;
+		const out = html(to_pfm(md));
+		expect(out).toContain('<em>emphasis</em>');
+		expect(out).toContain('<strong>strong</strong>');
+		expect(out).toContain('<blockquote class="note">');
+		expect(out).not.toContain('[!NOTE]');
+		expect(out).toContain('let a = 1;');
+	});
+
+	it('a page imported as text (?raw) is left as written', () => {
+		const run = commonmark().transform as (code: string, id: string) => unknown;
+		expect(run('*x*', '/app/content/a.md?raw')).toBe(null);
+		expect(run('*x*', '/app/content/a.md')).toMatchObject({ code: '_x_\n' });
 	});
 });

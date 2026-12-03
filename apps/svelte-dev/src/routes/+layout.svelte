@@ -14,11 +14,14 @@
 	import '$lib/styles/tokens.css';
 	import '$lib/styles/base.css';
 	import '$lib/styles/content.css';
+	import '@twinkleplop/twoslash/style.css';
+	import '$lib/styles/twoslash.css';
 
 	import * as ogygia from 'ogygia';
 	import { preference } from 'ogygia';
 	// Island: the header carries client state now (mobile bottom-bar hide-on-scroll, the drawer).
 	import Header from '$lib/Header.svelte' with { wake: 'load' };
+	import TwoslashHover from '$lib/TwoslashHover.svelte' with { wake: 'load' };
 
 	let { children } = $props();
 
@@ -71,3 +74,4 @@
 
 <Header />
 {@render children()}
+<TwoslashHover />

@@ -23,6 +23,7 @@
 		"valibot": "catalog:"
 	},
 	"devDependencies": {
+		"@mdsvex/migrate": "catalog:",
 		"@ogygia/compiler": "workspace:*",
 		"@ogygia/content": "workspace:*",
 		"@sveltejs/adapter-vercel": "catalog:",

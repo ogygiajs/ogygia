@@ -1,0 +1,27 @@
+.og-body .twoslash-hover:is(:hover, :focus-within) > .twoslash-popover,
+.og-body .twoslash-error-line,
+.og-body .twoslash-tag {
+	display: none;
+}
+
+.og-body .twoslash-hover > .twoslash-target {
+	text-decoration-color: var(--sk-fg-4);
+}
+
+.og-body .twoslash-error {
+	text-decoration: none;
+}
+
+.twoslash-tooltip .twoslash-popover-docs {
+	margin-top: 0.8rem;
+	padding-top: 0.8rem;
+	border-top: 1px solid var(--sk-border);
+	color: var(--sk-fg-3);
+	font: var(--sk-font-body-small);
+	white-space: normal;
+}
+
+.twoslash-tooltip .twoslash-popover-tag {
+	font: var(--sk-font-mono);
+	color: var(--sk-fg-4);
+}
