@@ -5,7 +5,7 @@
  * visitor of the same page, so the render is only ever kept for visitors whose page data is the
  * same, and never when the lookup failed.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as devalue from 'devalue';
 import { with_request_store } from '@sveltejs/kit/internal/server';
 
@@ -13,13 +13,14 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST, SECOND, ASKS, STATIC, counts, asked } = vi.hoisted(() => ({
+const { FIRST, SECOND, ASKS, STATIC, counts, gate } = vi.hoisted(() => ({
 	FIRST: 'abcdef0123c1',
 	SECOND: 'abcdef0123c2',
 	ASKS: 'abcdef0123c3',
 	STATIC: 'abcdef0123c4',
 	counts: { renders: 0, statics: 0, page_hashes: 0 },
-	asked: Promise.withResolvers<void>()
+	/** Settles when this test's asking hole has asked; made anew for each test. */
+	gate: { asked: Promise.withResolvers<void>() }
 }));
 
 /** Counts the SHA-256 hashes made of the page's looked-up data. */
@@ -62,7 +63,7 @@ const asks_who = async () => {
 				page: { data: { who?: string } };
 			};
 			record_page({ data: request.page.data } as never, ['who'], [], '/who-island.js', false);
-			asked.resolve();
+			gate.asked.resolve();
 			$$renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
 		}
 	};
@@ -71,7 +72,7 @@ const asks_who = async () => {
 /** A hole whose tree reads no page data. Its module loads slowly (a cold chunk): it renders after
  *  the asking hole's island has asked. */
 const reads_nothing = async () => {
-	await asked.promise;
+	await gate.asked.promise;
 	return {
 		default: ($$renderer: { push(s: string): void }) => {
 			counts.statics++;
@@ -181,6 +182,10 @@ function batch(endpoints: string[], visitor: Visitor): Promise<string> {
 /** A page whose layout says who the visitor is from their cookie. */
 const by_cookie = (headers: Headers) =>
 	new Response(kit_data({ who: headers.get('cookie')?.replace('who=', '') ?? 'guest' }));
+
+beforeEach(() => {
+	gate.asked = Promise.withResolvers<void>();
+});
 
 afterEach(() => {
 	render_cache_clear();
