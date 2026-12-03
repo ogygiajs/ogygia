@@ -9,7 +9,9 @@ const TWOSLASH = { highlight: { twoslash: true } } as const;
 const CODE = 'const a = 1;\nconst b = a * 2;';
 
 const warned = () =>
-	warn.mock.calls.map((c) => c.join(' ')).filter((s) => s.includes('twoslash_markers'));
+	warn.mock.calls
+		.map((c) => c.join(' '))
+		.filter((s) => s.includes('meta_prop_ignored') && s.includes('twoslash'));
 const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 afterEach(() => warn.mockClear());
 

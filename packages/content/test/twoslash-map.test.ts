@@ -1,0 +1,16 @@
+import { expect, it } from 'vitest';
+import { highlight } from '../src/markdown/highlight.ts';
+
+it("a map of language to highlighter is mdsvex's own twoslash option, passed straight through", async () => {
+	const seen: string[] = [];
+	const twoslash = {
+		typescript: (code: string) => {
+			seen.push(code);
+			return `<pre class="from-the-map"><code>${code}</code></pre>`;
+		}
+	};
+	const options = { highlight: { twoslash } };
+	expect(await highlight('const a = 1;', 'ts', options, 'twoslash')).toContain('from-the-map');
+	expect(await highlight('const b = 2;', 'ts', options)).not.toContain('from-the-map');
+	expect(seen).toEqual(['const a = 1;']);
+});

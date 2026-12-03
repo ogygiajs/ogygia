@@ -32,36 +32,40 @@ export type MarkdownHighlightOptions = {
 	 * mdsvex 1.x's own `highlight` options, passed through as mdsvex takes them: `languages` (more
 	 * languages, or aliases, by fence name), `default_language`, `on_unknown_language`,
 	 * `line_numbers`, `annotations` (mdsvex's default annotations when unset), `render`,
-	 * `parse_meta` and `twoslash` (install `@twinkleplop/twoslash`, and `@twinkleplop/twoslash-svelte`
-	 * for `{ svelte: true }`).
+	 * `parse_meta` and `twoslash`. `twoslash: true` type-checks `ts`, `tsx` and `js` fences marked
+	 * `twoslash` (install `@twinkleplop/twoslash`), `{ svelte: true }` svelte ones too (install
+	 * `@twinkleplop/twoslash-svelte`), and a map of language to highlighter is mdsvex's own, passed
+	 * straight through.
 	 */
-	highlight?: PluginHighlightOptions;
+	highlight?: Omit<PluginHighlightOptions, 'twoslash'> & {
+		twoslash?: PluginHighlightOptions['twoslash'] | HighlightOptions['twoslash'];
+	};
 };
 
 export type ResolvedHighlight = {
 	wrapperClass: string | false;
-	highlight: PluginHighlightOptions;
+	highlight: NonNullable<MarkdownHighlightOptions['highlight']>;
 };
 
 type Context = Parameters<HighlightConfig['block']>[3];
 type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
+type HighlightedFence = ReturnType<HighlightConfig['block']>;
+
+/** mdsvex's highlighter, and a fence rendered with a set of overlays its meta does not carry. */
+export type MarkingHighlighter = HighlightConfig & {
+	marked(
+		code: string,
+		lang: string,
+		meta: string,
+		ctx: Context,
+		overlays: Overlays
+	): HighlightedFence;
+};
 
 const DEFAULT_WRAPPER = 'code-only';
 const MAX_HIGHLIGHTERS = 4;
 
 let active: ResolvedHighlight | null = null;
-
-let pending: Overlays | null = null;
-
-function with_pending(
-	user: HighlightOptions['parse_meta']
-): NonNullable<HighlightOptions['parse_meta']> {
-	return (raw, parsed) => {
-		const own = user?.(raw, parsed) ?? parsed;
-		if (pending === null || pending.length === 0) return own;
-		return { ...own, overlays: [...(own.overlays ?? []), ...pending] };
-	};
-}
 
 async function optional<T>(load: () => Promise<T>, name: string): Promise<T> {
 	try {
@@ -76,12 +80,19 @@ function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 	return (code, render) => (built ??= build())(code, render);
 }
 
-async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfig> {
+function is_map(
+	twoslash: NonNullable<ResolvedHighlight['highlight']['twoslash']>
+): twoslash is Record<string, HtmlHighlighter> {
+	return typeof twoslash === 'object' && Object.values(twoslash).some((v) => typeof v === 'function');
+}
+
+async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
 	const hl = await import('mdsvex/highlight');
 	const languages = await hl.load_default_languages();
 	const { twoslash, render, parse_meta, ...rest } = cfg.highlight;
 	let twoslash_map: HighlightOptions['twoslash'] = false;
-	if (twoslash) {
+	if (twoslash && is_map(twoslash)) twoslash_map = twoslash;
+	else if (twoslash) {
 		const ts = await optional(() => import('@twinkleplop/twoslash'), '@twinkleplop/twoslash');
 		twoslash_map = {
 			typescript: on_first_use(() => ts.create_highlighter({ lang: 'ts' })),
@@ -96,19 +107,34 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfi
 			twoslash_map.svelte = on_first_use(() => svelte.create_highlighter());
 		}
 	}
-	return hl.create_highlight({
+	let marks: Overlays = [];
+	const config = hl.create_highlight({
 		...rest,
 		languages: { ...languages, ...rest.languages },
 		twoslash: twoslash_map,
 		render: { ...render, attributes: { tabindex: 0, ...render?.attributes } },
-		parse_meta: with_pending(parse_meta)
+		parse_meta: (raw, parsed) => {
+			const own = parse_meta?.(raw, parsed) ?? parsed;
+			return marks.length === 0 ? own : { ...own, overlays: [...(own.overlays ?? []), ...marks] };
+		}
 	});
+	return {
+		...config,
+		marked(code, lang, meta, ctx, overlays) {
+			marks = overlays;
+			try {
+				return config.block(code, lang, meta, ctx);
+			} finally {
+				marks = [];
+			}
+		}
+	};
 }
 
 type HighlighterAsk = { key: string; cfg: ResolvedHighlight };
 
 type HighlighterStarts = {
-	readonly get: (ask: HighlighterAsk) => Promise<HighlightConfig | typeof STALE>;
+	readonly get: (ask: HighlighterAsk) => Promise<MarkingHighlighter | typeof STALE>;
 };
 
 const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
@@ -119,7 +145,10 @@ const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
 	run: ({ cfg }) => start_highlighter(cfg)
 });
 
-const kept = cache<string, HighlightConfig>({ name: 'code highlighters', max: MAX_HIGHLIGHTERS });
+const kept = cache<string, MarkingHighlighter>({
+	name: 'code highlighters',
+	max: MAX_HIGHLIGHTERS
+});
 
 export function normalize_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
 	refuse_removed_options(options, 'markdown.');
@@ -181,7 +210,7 @@ export function highlight_key(cfg: ResolvedHighlight): string {
 }
 
 /** The highlighter for a config, started once per config key. */
-export async function get_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfig> {
+export async function get_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
 	const key = highlight_key(cfg);
 	const have = kept.get(key);
 	if (have !== undefined) return have;
@@ -292,22 +321,17 @@ function meta_markers(cfg: ResolvedHighlight, meta: string): string[] {
 }
 
 function block_of(
-	inner: HighlightConfig,
+	inner: MarkingHighlighter,
 	marked: Marked,
 	lang: string,
 	meta: string,
 	ctx: Context
 ): HighlightedBlock | null {
-	pending = marked.overlays;
-	try {
-		return inner.block(marked.source, lang, meta, ctx);
-	} finally {
-		pending = null;
-	}
+	return inner.marked(marked.source, lang, meta, ctx, marked.overlays);
 }
 
 function one_variant(
-	inner: HighlightConfig,
+	inner: MarkingHighlighter,
 	cfg: ResolvedHighlight,
 	fence: Fence,
 	ctx: Context
@@ -330,15 +354,15 @@ function one_variant(
 	}
 	if (!markers.length) return block_of(inner, marked, fence.lang, meta, ctx);
 	ctx.warn(
-		'twoslash_markers' as Parameters<Context['warn']>[0],
-		`a twoslash ${fence.lang} fence cannot show ${markers.join(', ')}, so it renders without twoslash`
+		'meta_prop_ignored',
+		`a twoslash ${fence.lang} fence cannot show ${markers.join(', ')}, so its twoslash is ignored`
 	);
 	return plain ?? block_of(inner, marked, fence.lang, plain_meta, ctx);
 }
 
 /** @heisenbench n log n in code */
 function render_fence(
-	inner: HighlightConfig,
+	inner: MarkingHighlighter,
 	cfg: ResolvedHighlight,
 	pipe: CodePipeline,
 	code: string,
@@ -404,7 +428,7 @@ function render_fence(
  * code id (the document's parse plugin made them), or null.
  */
 export function fence_highlighter(
-	inner: HighlightConfig,
+	inner: MarkingHighlighter,
 	cfg: ResolvedHighlight,
 	pipe: CodePipeline,
 	config_key: ReadonlyArray<string>,
