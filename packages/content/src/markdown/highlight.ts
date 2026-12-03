@@ -12,6 +12,7 @@ import {
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Marked } from './markers.ts';
+import { SLOT_TAG } from './document.ts';
 import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
 
 const LEADING_LF = /^\n/;
@@ -239,6 +240,28 @@ export function svelte_blocks(h: HighlightConfig): HighlightConfig {
 			if (b === null) return null;
 			if (b.attributes !== null) return { ...b, before: `${b.before}${TAB_STOP_OK}` };
 			return { ...b, body: b.body.replace(PRE_G, (pre) => `${TAB_STOP_OK}${pre}`) };
+		}
+	};
+}
+
+const PRE_OPEN_G = /<pre(?=[\s>])/g;
+const PRE_CLOSE_G = /<\/pre>/g;
+
+/** Each block's `<pre>` rendered through the element-override slot. */
+export function slotted_pre(h: HighlightConfig): HighlightConfig {
+	return {
+		...h,
+		block(code, lang, meta, ctx) {
+			const b = h.block(code, lang, meta, ctx);
+			if (b === null) return null;
+			if (b.attributes === null) {
+				const body = b.body
+					.replace(PRE_OPEN_G, `<${SLOT_TAG} tag="pre"`)
+					.replace(PRE_CLOSE_G, `</${SLOT_TAG}>`);
+				return { ...b, body };
+			}
+			const body = `<${SLOT_TAG} tag="pre"${b.attributes}>${b.body}</${SLOT_TAG}>`;
+			return { ...b, attributes: null, body };
 		}
 	};
 }

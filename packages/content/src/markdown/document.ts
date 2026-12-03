@@ -44,13 +44,25 @@ const SLOTTED: ReadonlyMap<string, Slotted> = new Map([
 	['ul', { type: 'list', ordered: false }],
 	['ol', { type: 'list', ordered: true }],
 	['li', { type: 'list_item' }],
-	['table', { type: 'table' }],
+	['hr', { type: 'thematic_break' }],
+	['br', { type: 'hard_break' }],
 	['h1', { type: 'heading', depth: 1 }],
 	['h2', { type: 'heading', depth: 2 }],
 	['h3', { type: 'heading', depth: 3 }],
 	['h4', { type: 'heading', depth: 4 }],
 	['h5', { type: 'heading', depth: 5 }],
 	['h6', { type: 'heading', depth: 6 }]
+]);
+
+const TABLE_PARTS: readonly string[] = ['table', 'thead', 'tbody', 'tr', 'th', 'td'];
+
+/** Every element markdown writes: the slotted node types, a table's parts, a task item's
+ *  checkbox and a code block's `pre` (slotted where the block is highlighted). */
+const OVERRIDABLE: ReadonlySet<string> = new Set([
+	...SLOTTED.keys(),
+	...TABLE_PARTS,
+	'input',
+	'pre'
 ]);
 
 export type DocumentOptions = {
@@ -92,8 +104,17 @@ function escaped(text: string, chars: RegExp): string {
 	return text.replace(chars, (c) => ENTITY[c]!);
 }
 
+type Attributes = Record<string, string | boolean>;
+
+function as_html(node: View, tag: string, attributes: Attributes): void {
+	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
+	node.type = 'html';
+	node.attrs.tag = tag;
+	node.attrs.attributes = attributes;
+}
+
 function slot(node: View, tag: string, alt: string | null): void {
-	const attributes: Record<string, string> = { tag };
+	const attributes: Attributes = { tag };
 	for (const [k, v] of Object.entries(node.attrs)) {
 		if (typeof v === 'string' && k !== 'tag' && k !== 'attributes')
 			attributes[k] = escaped(v, MARKUP_G);
@@ -103,10 +124,7 @@ function slot(node: View, tag: string, alt: string | null): void {
 		attributes.alt = escaped(alt, TEXT_G);
 		while (node.first_child) node.first_child.remove();
 	}
-	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
-	node.type = 'html';
-	node.attrs.tag = SLOT_TAG;
-	node.attrs.attributes = attributes;
+	as_html(node, SLOT_TAG, attributes);
 	if (code !== null) node.append('text', code);
 }
 
@@ -116,10 +134,10 @@ export function document_plugin(
 	o: DocumentOptions
 ): { plugin: ParsePlugin; facts: DocumentFacts } {
 	for (const tag of o.overrides) {
-		if (!SLOTTED.has(tag)) {
+		if (!OVERRIDABLE.has(tag)) {
 			throw new OgygiaError('content_overrides_tag_unknown', {
 				tag,
-				known: [...SLOTTED.keys()].join(', ')
+				known: [...OVERRIDABLE].join(', ')
 			});
 		}
 	}
@@ -234,10 +252,77 @@ export function document_plugin(
 			}
 		}
 	};
+	const handlers = plugin as Record<string, unknown>;
 	for (const tag of slotted) {
-		const type = SLOTTED.get(tag)!.type;
-		if (type === 'link' || type === 'image' || type === 'heading') continue;
-		(plugin as Record<string, unknown>)[type] = { parse: (node: View) => () => overridden(node) };
+		const type = SLOTTED.get(tag)?.type;
+		if (type === undefined || type === 'link' || type === 'image' || type === 'heading') continue;
+		handlers[type] = { parse: (node: View) => () => overridden(node) };
+	}
+	if (slotted.has('li') || slotted.has('input')) {
+		handlers.list_item = {
+			parse: (node: View) => () => {
+				const checked: unknown = node.attrs.checked;
+				if (typeof checked === 'boolean' && !node.pending) {
+					later.push(() => {
+						delete node.attrs.checked;
+						node.prepend('text', ' ');
+						node.prepend('html', {
+							tag: SLOT_TAG,
+							attributes: {
+								tag: 'input',
+								type: 'checkbox',
+								...(checked ? { checked } : {}),
+								disabled: true
+							}
+						});
+					});
+				}
+				overridden(node);
+			}
+		};
+	}
+	if (TABLE_PARTS.some((t) => slotted.has(t))) {
+		const element = (node: View, tag: string, attributes: Attributes = {}): void =>
+			slotted.has(tag)
+				? as_html(node, SLOT_TAG, { tag, ...attributes })
+				: as_html(node, tag, attributes);
+		const cells = (row: View, tag: string, align: readonly unknown[]): void => {
+			let i = 0;
+			for (let c = row.first_child; c; c = c.next) {
+				if (c.type !== 'table_cell') continue;
+				const a = align[i++];
+				element(c, tag, typeof a === 'string' && a !== 'none' ? { align: a } : {});
+			}
+		};
+		handlers.table_row = {
+			parse: (node: View) => () => {
+				if (node.prev?.type === 'table_header' && !node.pending)
+					node.wrap_from('html', { tag: 'tbody' });
+			}
+		};
+		handlers.table = {
+			parse: (table: View) => () => {
+				if (table.pending) return;
+				later.push(() => {
+					const align = (table.attrs.alignments ?? []) as readonly unknown[];
+					for (let part = table.first_child; part; part = part.next) {
+						if (part.type === 'table_header') {
+							const tr = part.wrap_inner('html');
+							cells(tr, 'th', align);
+							element(tr, 'tr');
+							element(part, 'thead');
+						} else if (part.type === 'html') {
+							for (let row = part.first_child; row; row = row.next) {
+								cells(row, 'td', align);
+								element(row, 'tr');
+							}
+							element(part, 'tbody');
+						}
+					}
+					element(table, 'table');
+				});
+			}
+		};
 	}
 
 	return {
