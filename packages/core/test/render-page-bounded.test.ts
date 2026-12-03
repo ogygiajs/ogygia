@@ -18,10 +18,12 @@ import {
 	PAGE_LOOKUP_LINES_WINDOW_MS
 } from '../src/server/render-page.ts';
 import { configure_islands_endpoint } from '../src/server/endpoint.ts';
+import * as page_facts from '../src/server/page-facts.ts';
 import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts';
 
 configure_islands_endpoint(undefined);
 const DEADLINE_MS = 5_000;
+const WRITE_OFF_MS = 60_000;
 
 const kit_data = (data: Record<string, unknown>) =>
 	`${JSON.stringify({
@@ -250,4 +252,113 @@ describe('a page lookup', () => {
 		expect(line).toContain(`/many/p${PAGE_LOOKUP_LINES_PER_WINDOW}`);
 		expect(line).toContain(`${extra} more unavailable lookups went unsaid`);
 	});
+
+	it('whose page loads never end hears the give-up on its signal, says once that every place is stuck, and recovers when the stuck loads are written off', async () => {
+		vi.useFakeTimers();
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const signals: (AbortSignal | null)[] = [];
+		let hang = true;
+		const fetch = ((_: string, init?: RequestInit) => {
+			if (!hang) return Promise.resolve(new Response(kit_data({ who: 'visitor' })));
+			signals.push(init?.signal ?? null);
+			return new Promise<Response>(() => {});
+		}) as RequestEvent['fetch'];
+		const stuck = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () =>
+			Promise.resolve(prepare_render_page(hole_request(fetch), undefined, true))
+		);
+		await vi.advanceTimersByTimeAsync(DEADLINE_MS);
+		await Promise.all(stuck);
+		expect(signals).toHaveLength(PAGE_LOOKUPS_AT_ONCE);
+		for (const signal of signals) expect(signal?.aborted).toBe(true);
+
+		for (let i = 0; i < 3; i++) {
+			const late = hole_request(fetch, `https://a.test/stuck/${i}`);
+			await prepare_render_page(late, undefined, true);
+			expect(render_page(undefined, late)!.data).toEqual({});
+		}
+		expect(signals).toHaveLength(PAGE_LOOKUPS_AT_ONCE);
+		expect(count_of(said, 'outside_page_lookups_stuck')).toBe(1);
+
+		hang = false;
+		await vi.advanceTimersByTimeAsync(WRITE_OFF_MS - DEADLINE_MS);
+		expect(count_of(said, 'outside_page_lookup_written_off')).toBe(PAGE_LOOKUPS_AT_ONCE);
+		const after = hole_request(fetch);
+		await prepare_render_page(after, undefined, true);
+		expect(render_page(undefined, after)!.data).toEqual({ who: 'visitor' });
+	});
+
+	it("given up keeps its place while ogygia's handle still answers its data request, and gives it back when that answer ends", async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const ends: (() => void)[] = [];
+		let started = 0;
+		const kit_fetch = ((_: string, init?: RequestInit) => {
+			started++;
+			const id = new Headers(init?.headers).get(page_facts.PAGE_FACTS_HEADER);
+			const respond = new Promise<Response>((resolve) =>
+				ends.push(() => resolve(new Response(kit_data({ who: 'visitor' }))))
+			);
+			const answering = page_facts.answering_lookup(id, respond);
+			return new Promise<Response>((resolve, reject) => {
+				init!.signal!.addEventListener('abort', () =>
+					reject(new DOMException('The operation was aborted.', 'AbortError'))
+				);
+				void answering.then(resolve);
+			});
+		}) as RequestEvent['fetch'];
+		const given_up = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () =>
+			Promise.resolve(prepare_render_page(hole_request(kit_fetch), undefined, true))
+		);
+		await vi.advanceTimersByTimeAsync(DEADLINE_MS);
+		await Promise.all(given_up);
+		const late = hole_request(kit_fetch);
+		await prepare_render_page(late, undefined, true);
+		expect(started).toBe(PAGE_LOOKUPS_AT_ONCE);
+
+		while (ends.length) ends.shift()!();
+		await vi.advanceTimersByTimeAsync(0);
+		const after = hole_request(kit_fetch);
+		const looking = Promise.resolve(prepare_render_page(after, undefined, true));
+		await vi.advanceTimersByTimeAsync(0);
+		ends.shift()!();
+		await looking;
+		expect(render_page(undefined, after)!.data).toEqual({ who: 'visitor' });
+	});
+
+	it('for a request that already ended starts no page load and says nothing', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const fetch = vi.fn(async () => new Response(kit_data({ ok: 1 })));
+		const event = hole_request(fetch as unknown as RequestEvent['fetch']);
+		end_request_scope(request_scope(event.request));
+		await prepare_render_page(event, undefined, true);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(said).not.toHaveBeenCalled();
+	});
+
+	it('that misses is counted, repeats on a page already said included, and a window with misses not said one by one is summed up on the next lookup, a working one too', async () => {
+		let now = 2 ** 51;
+		vi.spyOn(clock, 'mono').mockImplementation(() => now);
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const failing = (async () => new Response(null, { status: 503 })) as RequestEvent['fetch'];
+		const working = (async () => new Response(kit_data({ ok: 1 }))) as RequestEvent['fetch'];
+		const look = (fetch: RequestEvent['fetch'], page: string) =>
+			prepare_render_page(hole_request(fetch, `https://a.test/sum/${page}`), undefined, true);
+		for (let i = 0; i < 3; i++) for (const page of ['a', 'b', 'c']) await look(failing, page);
+		expect(count_of(said, 'outside_page_data_unavailable')).toBe(3);
+		expect(count_of(said, 'outside_page_data_missed')).toBe(0);
+
+		now += PAGE_LOOKUP_LINES_WINDOW_MS;
+		await look(working, 'a');
+		expect(count_of(said, 'outside_page_data_missed')).toBe(1);
+		const sum = said.mock.calls.at(-1)!.join(' ');
+		expect(sum).toContain('9 page lookups missed');
+		expect(sum).toContain('6 of them not said');
+
+		now += PAGE_LOOKUP_LINES_WINDOW_MS;
+		await look(working, 'b');
+		expect(count_of(said, 'outside_page_data_missed')).toBe(1);
+	});
 });
+
+const count_of = (said: { mock: { calls: unknown[][] } }, code: string) =>
+	said.mock.calls.filter((call) => call.join(' ').includes(code)).length;
