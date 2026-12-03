@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { World } from '../src/world.ts';
 import { act } from '../src/workload.ts';
 import type { Tab, Visitor } from '../src/browser.ts';
+import type { Exchange } from '../src/network.ts';
 import {
 	as_it_stands,
 	islands_wake,
@@ -163,12 +164,15 @@ describe.skipIf(!built)('a tab behind another', () => {
 		const front = world.tab(v);
 		await world.go(front, 'goto', '/');
 		const tab = world.tab(v);
-		const top_hole = (url: URL) => {
+		const start_of = (url: URL) => {
 			const props = url.searchParams.get('props');
-			if (url.pathname !== '/__ogygia__' || props === null) return false;
+			if (url.pathname !== '/__ogygia__' || props === null) return null;
 			const [, start] = JSON.parse(Buffer.from(props, 'base64url').toString()) as unknown[];
-			return start === 710 || start === 720;
+			return start;
 		};
+		const top_hole = (url: URL) => start_of(url) === 710 || start_of(url) === 720;
+		// (a top hole is asked by its own GET, or rides a batch with the page's other early holes, as
+		// the head sends them since #2371: the hold keeps its GET, or its part of the batch's answer)
 		const let_go = world.network.hold(
 			(url, realm) => realm.split('#')[0] === tab.name && top_hole(url)
 		);
@@ -182,13 +186,19 @@ describe.skipIf(!built)('a tab behind another', () => {
 		while (!tab.framed.has(tab.realm) && (await world.loop.step()));
 		expect(tab.framed.has(tab.realm), 'the case it is for: its islands had a frame').toBe(true);
 		expect(inner(), 'and its top holes had not answered yet').toBeNull();
-		const holes = world.network.exchanges.filter(
-			(e) => e.from === tab.realm && top_hole(new URL(e.url))
+		const tops = (e: Exchange) =>
+			[e.url, ...(e.holes ?? [])].map((u) => new URL(u, e.url)).filter(top_hole);
+		const carrying = world.network.exchanges.filter(
+			(e) => e.from === tab.realm && tops(e).length > 0
 		);
 		expect(
-			holes.map((e) => e.status),
-			'they are asked, and on the wire'
-		).toEqual(['pending', 'pending']);
+			carrying.flatMap((e) => tops(e).map((u) => Number(start_of(u)))).toSorted((a, b) => a - b),
+			'they are asked, each once'
+		).toEqual([710, 720]);
+		expect(
+			carrying.map((e) => e.ended_at),
+			'and on the wire'
+		).toEqual(carrying.map(() => undefined));
 		world.browsers.focus(v, front);
 		if (deaf) {
 			const IO = (tab.page.mainFrame.window as unknown as typeof globalThis).IntersectionObserver;
