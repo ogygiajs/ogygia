@@ -19,7 +19,7 @@ import {
 	kit_shared_server,
 	type FileEvent
 } from './kit.ts';
-import { kit_env_build, package_name } from './kit-patches.ts';
+import { KIT_ENV_DEV_VERSION, kit_env_build, package_name } from './kit-patches.ts';
 import { run_module_macros } from './macros/pipeline.ts';
 import { fn_manifest_entries } from './macros/dollar.ts';
 import { is_script_request } from './script-request.ts';
@@ -546,17 +546,22 @@ export class Compiler implements CoreApp {
 
 	/**
 	 * The app's identity on Kit's env channel (kit-patches.ts `kit_env_build`): made once per build
-	 * from the app's package name, base, app dir and Kit's `version.name`, and kept on the build, so
-	 * a build's server leg and client leg (each with its own context) bear one, and so does a dev
-	 * server's server module and browser reader (test/kit-env-build.test.ts).
+	 * from the app's package name, base, app dir and, in a build, Kit's `version.name`, and kept on
+	 * the build, so a build's server leg and client leg (each with its own context) bear one, and so
+	 * does a dev server's server module and browser reader. Dev stands a fixed name in for Kit's
+	 * `version.name` (whose default is the time Kit's config loaded), as Kit's own dev payload global
+	 * is the fixed `__sveltekit_dev`: two dev servers of one app write one page
+	 * (test/kit-env-build.test.ts).
 	 */
 	kit_env_build(): string {
 		const ctx = this.#ctx;
+		const version =
+			ctx.is_build || ctx.kit_version === null ? ctx.kit_version : KIT_ENV_DEV_VERSION;
 		return (this.#build.kit_env_build ??= kit_env_build({
 			name: package_name(ctx.fs.read(path.join(ctx.root, 'package.json'))),
 			base: ctx.base,
 			app_dir: ctx.app_dir,
-			version: ctx.kit_version
+			version
 		}));
 	}
 

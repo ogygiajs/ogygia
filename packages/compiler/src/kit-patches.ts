@@ -152,6 +152,9 @@ export function patch_kit_module(code: string, id: string): string {
 	return out;
 }
 
+/** What a dev server's identity reads in place of Kit's `version.name` (Compiler.kit_env_build). */
+export const KIT_ENV_DEV_VERSION = 'dev';
+
 /** What names an app on its env channel: only values that are not secret. */
 export interface KitEnvApp {
 	/** the `name` of the app's package.json (`''` when it has none) */
