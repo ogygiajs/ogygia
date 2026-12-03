@@ -141,11 +141,7 @@ function ensure_envelope(region: Element): void {
 	region.insertBefore(document.createComment(BLOCK_OPEN), region.firstChild);
 	region.appendChild(document.createComment(BLOCK_CLOSE));
 }
-/** The markers {@link RegionRoot}'s boundary and its component block hydrate from, inside the
- *  region's envelope: the server writes the component bare, so they are put in once, here. A
- *  region with no envelope has nothing to hydrate from, and Svelte mounts it afresh. The envelope
- *  is found as Svelte's `hydrate()` finds it: its first `[` among the region's children (a deferred
- *  answer's stylesheet links come before it), and the last `]`. */
+// @why Svelte's hydrate() starts at the target's first `[` comment, skipping what comes before it, so the root's markers go in after that one (test: test/browser/hydrate-direct.test.ts › a deferred answer (render()'s shape, its stylesheet links first) adopts its server nodes)
 function root_markers(region: Element): void {
 	let start = region.firstChild;
 	while (start && !is_comment(start, BLOCK_OPEN)) start = start.nextSibling;
@@ -159,7 +155,6 @@ function root_markers(region: Element): void {
 	}
 }
 
-/** What a region's root hydrates with: its component and props, inside its own boundary. */
 function rooted(
 	body: Component<Record<string, unknown>>,
 	props: Record<string, unknown>,
