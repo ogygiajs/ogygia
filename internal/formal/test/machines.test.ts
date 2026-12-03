@@ -137,6 +137,27 @@ describe('the generated machines', () => {
 		assert.match(failures[0]!, /^packages\/demo\/src\/ns\.ts:2: /);
 	});
 
+	it("go red, naming the file and the line, on a namespace import of the machine package's source by a relative path", async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const ns = join(root, 'packages/demo/src/ns.ts');
+		mkdirSync(dirname(ns), { recursive: true });
+		writeFileSync(
+			ns,
+			dedent`
+				const keep = 1;
+				import * as M from '../../machine/src/run.ts';
+				const k = 'definition';
+				export const door = M[k]()({ name: 'door', initial: 'shut', steps: { shut: [] } });
+			`
+		);
+		const failures = await drift(root, dir);
+		assert.deepEqual(
+			failures.map((f) => f.slice(0, f.indexOf(': '))),
+			['packages/demo/src/ns.ts:2', 'packages/demo/src/ns.ts:4']
+		);
+	});
+
 	it('go red on a machine definition that is not data', async () => {
 		const { root, dir } = await copy_of(STAGE);
 		made.push(root);

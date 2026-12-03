@@ -143,16 +143,17 @@ describe('coverage', () => {
 			const fsm = await import('@ogygia/machine');
 			fsm.scope();
 		`,
-		'a definer read off any object': dedent`
-			const kit = pick();
-			kit.machine()${DOOR};
+		'a definer read off a name imported from the package': dedent`
+			import { scope } from '@ogygia/machine';
+			scope.machine()${DOOR};
 		`,
-		'a definer read off any object by a string key': dedent`
-			const kit = pick();
-			kit['definition']()${DOOR};
+		'a definer read off a name imported from the package by a string key': dedent`
+			import { scope } from '@ogygia/machine';
+			scope['definition']()${DOOR};
 		`,
-		'a definer taken out of any object': dedent`
-			const { machine: mk } = pick();
+		'a definer taken out of a name imported from the package': dedent`
+			import { scope } from '@ogygia/machine';
+			const { machine: mk } = scope;
 			mk()${DOOR};
 		`
 	};
@@ -190,7 +191,54 @@ describe('coverage', () => {
 		`;
 		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
 		expect(defs.map((d) => d.name)).toEqual(['door']);
-		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([1, 5, 6, 7]);
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([1, 6, 7]);
+	});
+
+	it("reads a field named like a definer on an object of the app as the app's own", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { scope } from '@ogygia/machine';
+			const here = { machine: pick(), definition: 1 };
+			here.machine.go('off');
+			const n = here['definition'];
+			const { machine: run } = here;
+			scope();
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs).toEqual([]);
+		expect(unread).toEqual([]);
+	});
+
+	it("says a namespace or default import of the machine package's source by a relative path, and a computed key read off it", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import * as M from '../../machine/src/run.ts';
+			import D from '../../machine/src/machine.ts';
+			const k = 'definition';
+			M[k]<{ shut: {} }>()${DOOR};
+			export * from '../../machine/src/scope.ts';
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }), {
+			from: 'packages/core/src/x.ts'
+		});
+		expect(defs).toEqual([]);
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([1, 2, 4, 5]);
+	});
+
+	it("lets the machine package's own modules import each other whole, and says a definer read off one", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import * as rt from './run.ts';
+			export * as timers from './ports/timers.ts';
+			rt.create(rt.compiled('stage'));
+			rt.definition<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }), {
+			own: true,
+			from: 'packages/machine/src/stage.ts'
+		});
+		expect(defs).toEqual([]);
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([4]);
 	});
 
 	it("reads the machine package's own entry, whose re-exports of the definers are its surface", async () => {
