@@ -266,6 +266,29 @@ describe('the holes a page starts early, together', () => {
 		);
 	});
 
+	it('one call signed twice (another exp and sig) is asked for once, as the runtime asks for it', async () => {
+		const call = './__ogygia__?id=bbbbbbbbbbbb&props=same';
+		const holes = [
+			`${call}&exp=9999999999&sig=first`,
+			`${call}&exp=9999999990&sig=second`,
+			at('./__ogygia__', 'other')
+		];
+		const head = record_network();
+		start_early(holes);
+		const from_head = await head.all();
+		vi.restoreAllMocks();
+		_reset();
+
+		const runtime = record_network();
+		const visit = scope();
+		await send_batches(holes, 'page', lifeOf(visit));
+		const from_runtime = await runtime.all();
+		visit.close();
+
+		expect(from_head).toEqual(from_runtime);
+		expect(from_head.map((r) => JSON.parse(r.body))).toEqual([[holes[0], holes[2]]]);
+	});
+
 	it('are one batch the runtime takes over: each hole joins its part, nothing asks again', async () => {
 		const net = record_network();
 		start_early([ep('t1'), ep('t2')]);
