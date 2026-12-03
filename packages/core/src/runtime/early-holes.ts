@@ -28,12 +28,18 @@ export function adopt_early_holes(visit: Life): void {
 	const parked = host[PARKED];
 	if (!parked) return;
 	delete host[PARKED];
-	for (const { url, response, controller, batch } of parked) {
-		if (batch) {
+	for (const hole of parked) {
+		const { response, controller } = hole;
+		if ('batch' in hole) {
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a batch settles on every end, and the holes it did not carry ask on their own
-			void streamFrames(batch, 'page', visit, undefined, { response, controller });
+			void streamFrames(hole.batch, 'page', visit, undefined, {
+				response,
+				controller,
+				at: hole.at
+			});
 			continue;
 		}
+		const { url } = hole;
 		const address = frameAddress(url);
 		start(
 			address,

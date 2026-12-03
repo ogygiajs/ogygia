@@ -2,6 +2,7 @@ import { clock } from '@ogygia/machine';
 import type { HoleRefusal } from '../contract/runtime-hooks.ts';
 import { entry_location } from './entry-locations.ts';
 import { lru } from '@ogygia/machine';
+import { batchable } from '../batches.ts';
 
 /** Hoisted (hot paths — connectedCallback/hydrate run per region); shared with core's
  *  foreign-origin checks. */
@@ -32,12 +33,12 @@ export function capability_expired(
 }
 
 /**
- * Can a page's hole ride a batch (./frame-nav.ts `join_batch`)? Not one the browser may keep (a
- * `ttl` hole's GET is cacheable, a batch POST never is), and not one whose capability expired (it
- * renews on its own). The head's early start keeps the same rule (../early-holes.ts).
+ * Can a page's hole ride a batch (./frame-nav.ts `join_batch`)? Only one that may ride any batch
+ * (../batches.ts `batchable`), and not one whose capability expired by this browser's clock (it
+ * renews on its own; the head's early start makes the same check, ../early-holes.ts).
  */
 export function joins_batch(endpoint: string): boolean {
-	return !endpoint.includes('&ttl=') && !capability_expired(endpoint);
+	return batchable(endpoint) && !capability_expired(endpoint);
 }
 
 /** The renewal request for an expired capability `endpoint` (the handle re-signs it, anonymous

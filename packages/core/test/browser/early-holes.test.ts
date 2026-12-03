@@ -7,7 +7,8 @@ import { lifeOf } from '@ogygia/machine';
 import { scope } from '@ogygia/machine';
 import { early_holes_head } from '../../src/early-holes-head.ts';
 import { adopt_early_holes } from '../../src/runtime/early-holes.ts';
-import { join_batch, send_batches } from '../../src/runtime/frame-nav.ts';
+import { batch_times, join_batch, send_batches } from '../../src/runtime/frame-nav.ts';
+import { hear, hear_none } from '../_hooks.ts';
 import { joins_batch } from '../../src/runtime/region-endpoint-url.ts';
 import { _reset, ensure, peek } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
@@ -228,15 +229,12 @@ const at = (path: string, sig: string, extra = '') =>
 	`${path}?id=bbbbbbbbbbbb&props=${sig}&exp=9999999999${extra}&sig=${sig}`;
 
 describe('the holes a page starts early, together', () => {
-	it('go out as the batches send_batches sends for them, byte for byte; the rest go alone', async () => {
-		const many = Array.from({ length: 34 }, (_, i) => at('./__ogygia__', `m${i}`));
+	it("send the server's groups: each batch as the request send_batches sends, byte for byte; the rest alone", async () => {
 		const holes = [
-			...many,
+			at('./__ogygia__', 'b1'),
 			at('/elsewhere/__ogygia__', 'lone'),
-			at('./__ogygia__', 'kept', '&ttl=60'),
-			`./__ogygia__?id=bbbbbbbbbbbb&props=old&exp=1&sig=old`,
-			`./__ogygia__?id=bbbbbbbbbbbb&props=soon&exp=${Math.floor(Date.now() / 1000) + 200}&sig=soon`,
-			'/plugin/answer?thing=1'
+			at('./__ogygia__', 'b2'),
+			at('./__ogygia__', 'kept', '&ttl=60')
 		];
 		const head = record_network();
 		start_early(holes);
@@ -250,20 +248,47 @@ describe('the holes a page starts early, together', () => {
 		const from_runtime = await runtime.all();
 		visit.close();
 
-		const posts = from_head.filter((r) => r.method === 'POST');
-		expect(posts).toEqual(from_runtime);
-		expect(posts.map((p) => JSON.parse(p.body).length)).toEqual([32, 2]);
-		expect(
-			from_head
-				.filter((r) => r.method === 'GET')
-				.map((r) => r.url)
-				.sort()
-		).toEqual(
-			holes
-				.slice(34)
-				.map((h) => new URL(h, document.baseURI).href)
-				.sort()
+		expect(from_head.filter((r) => r.method === 'POST')).toEqual(from_runtime);
+		expect(from_head.map((r) => (r.method === 'POST' ? JSON.parse(r.body) : r.url))).toEqual([
+			[holes[0], holes[2]],
+			new URL(holes[3], document.baseURI).href,
+			new URL(holes[1], document.baseURI).href
+		]);
+	});
+
+	it('a batch holding a hole whose capability expired by this clock (a cached document): its holes go alone', async () => {
+		const soon = Math.floor(Date.now() / 1000) + 200;
+		const holes = [
+			at('./__ogygia__', 'fine'),
+			`./__ogygia__?id=bbbbbbbbbbbb&props=old&exp=${soon}&sig=old`
+		];
+		const head = record_network();
+		start_early(holes);
+		const from_head = await head.all();
+		expect(from_head.map((r) => `${r.method} ${r.url}`)).toEqual(
+			holes.map((h) => `GET ${new URL(h, document.baseURI).href}`)
 		);
+		expect(holes.map(joins_batch)).toEqual([true, false]);
+	});
+
+	it('a batch the head sent is timed from when it left, not from when the runtime took it over', async () => {
+		record_network();
+		const t0 = performance.now();
+		start_early([ep('w1'), ep('w2')]);
+		await new Promise((r) => setTimeout(r, 30));
+		hear({ holeAnswered: () => {} });
+		const visit = scope();
+		try {
+			adopt_early_holes(lifeOf(visit));
+			const own = vi.fn(async () => 'own');
+			await Promise.all([ensure(frameAddress(ep('w1')), own), ensure(frameAddress(ep('w2')), own)]);
+			const left = batch_times(ep('w1'))?.left ?? NaN;
+			expect(left).toBeGreaterThanOrEqual(t0);
+			expect(left).toBeLessThan(t0 + 25);
+		} finally {
+			hear_none();
+			visit.close();
+		}
 	});
 
 	it('one call signed twice (another exp and sig) is asked for once, as the runtime asks for it', async () => {

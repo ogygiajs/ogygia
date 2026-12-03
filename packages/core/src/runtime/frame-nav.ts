@@ -2,6 +2,7 @@ import { buggify, clock, net, STALE, tasks, type MachineGraph } from '@ogygia/ma
 import type { Life } from '@ogygia/machine';
 import { createRun, graph } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
+import { group_batches } from '../batches.ts';
 import { frameAddress } from '../frame.ts';
 import { stream } from '../policies.ts';
 import { is_idle, reserve, release, stamp, write } from './frame-store.ts';
@@ -114,15 +115,16 @@ function sigOf(endpoint: string): string | null {
  * before its swap, from the page being left: it names its destination (#995).
  *
  * `started`: the batch's request when the page's head already sent it (../early-holes.ts, the same
- * request this sends: test/browser/early-holes.test.ts). It is read as if sent here, and its
- * controller is the batch's: whatever ends the batch cancels it.
+ * request this sends: test/browser/early-holes.test.ts), and `at`, when it left (`clock.mono()`'s
+ * clock). It is read as if sent here, timed from when it left, and its controller is the batch's:
+ * whatever ends the batch cancels it.
  */
 export async function streamFrames(
 	endpoints: string[],
 	kind: 'page' | 'nav' = 'nav',
 	visit: Life = runtime_session.visit.scope,
 	page?: string,
-	started?: { response: Promise<Response>; controller: AbortController }
+	started?: { response: Promise<Response>; controller: AbortController; at: number }
 ): Promise<void> {
 	const first = endpoints[0] ?? '';
 	const q = first.indexOf('?');
@@ -147,14 +149,17 @@ export async function streamFrames(
 	}
 	const batch = DEVTOOLS ? ++batch_seq : 0;
 	if (DEVTOOLS)
-		dt_emit({
-			domain: 'runtime',
-			name: 'region.batch.sent',
-			batch,
-			kind,
-			endpoints: endpoints.slice()
-		});
-	const left = holeAnswered ? clock.mono() : 0;
+		dt_emit(
+			{
+				domain: 'runtime',
+				name: 'region.batch.sent',
+				batch,
+				kind,
+				endpoints: endpoints.slice()
+			},
+			started?.at
+		);
+	const left = holeAnswered ? (started?.at ?? clock.mono()) : 0;
 	let delivered = 0;
 	let status = 0;
 	let refused: 'redirected' | 'document' | undefined;
@@ -278,7 +283,6 @@ export async function streamFrames(
 	}
 }
 
-const MAX_BATCH = 32;
 let queued: string[] | null = null;
 let flushed: Promise<void> = Promise.resolve();
 
@@ -311,8 +315,6 @@ export function join_batch(endpoint: string): Promise<void> {
 	return flushed;
 }
 
-const REGION_CALL_RE = /[?&]id=/;
-
 function gather(list: string[]): void {
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a batch settles on every end, called off or broken off (streamFrames), and its holes fall back to their own fetch
 	void send_batches(list, 'page');
@@ -320,11 +322,10 @@ function gather(list: string[]): void {
 
 /**
  * THE BATCHES OF A SET OF HOLES, for the page's first holes (`join_batch`) and a navigation's alike
- * (frames.ts `stream`): the ones a batch can carry go out in batches of MAX_BATCH, one endpoint path
- * per batch (it is POSTed there). A hole that is no region call (a plugin's endpoint, a peer
- * widget) goes on its own, as does a path's lone hole: test/browser/hole-batch.test.ts (#917, #987).
- * Each batch names `page`, the page its holes are for (`streamFrames`, #995). Resolves when every
- * batch's response ended.
+ * (frames.ts `stream`): grouped by the one rule (../batches.ts `group_batches`, the rule the
+ * server groups a page's early holes by), among the holes whose address is idle. The holes that go
+ * alone fetch on their own: test/browser/hole-batch.test.ts (#917, #987). Each batch names `page`,
+ * the page its holes are for (`streamFrames`, #995). Resolves when every batch's response ended.
  */
 export function send_batches(
 	list: readonly string[],
@@ -332,23 +333,6 @@ export function send_batches(
 	visit: Life = runtime_session.visit.scope,
 	page?: string
 ): Promise<unknown> {
-	const by_path = new Map<string, string[]>();
-	const seen = new Set<string>();
-	for (const e of list) {
-		if (!REGION_CALL_RE.test(e)) continue;
-		const a = frameAddress(e);
-		if (seen.has(a) || !is_idle(a)) continue;
-		seen.add(a);
-		const q = e.indexOf('?');
-		const path = e.slice(0, q);
-		const fresh = by_path.get(path);
-		if (fresh) fresh.push(e);
-		else by_path.set(path, [e]);
-	}
-	const sent: Promise<void>[] = [];
-	for (const fresh of by_path.values())
-		if (fresh.length >= 2)
-			for (let i = 0; i < fresh.length; i += MAX_BATCH)
-				sent.push(streamFrames(fresh.slice(i, i + MAX_BATCH), kind, visit, page));
-	return Promise.all(sent);
+	const { batches } = group_batches(list, (_, address) => is_idle(address));
+	return Promise.all(batches.map((batch) => streamFrames(batch, kind, visit, page)));
 }
