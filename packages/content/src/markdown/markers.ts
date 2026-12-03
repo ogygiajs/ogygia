@@ -54,7 +54,8 @@ export function diff_markers(): MetaParser {
 /**
  * `+++added+++` / `---removed---` INLINE diff markers, svelte.dev's fence dialect for a changed
  * span inside a line. The delimiters are taken out where the fence is highlighted, and what each
- * pair held is wrapped in a `<span>` of its class. A `---` alone on a line is never a marker;
+ * pair held is wrapped in a `<span>` of its class. A `---` alone on a line, and twoslash's
+ * `---cut---` directives, are never markers;
  * markers pair with the next marker of the same kind; an unpaired marker stays as written.
  * Markdown-family fences, and `diff`, show the markers as written.
  */
@@ -106,6 +107,8 @@ export function take_diff_lines(source: string): Marked {
 
 type Marker = '+++' | '---';
 
+const TWOSLASH_CUT_Y = /---cut(?:-before|-after|-start|-end)?---/y;
+
 function alone_on_line(src: string, i: number, len: number): boolean {
 	const bol = src.lastIndexOf('\n', i - 1) + 1;
 	let eol = src.indexOf('\n', i + len);
@@ -123,6 +126,13 @@ export function take_inline_marks(
 		const m = source.slice(i, i + 3);
 		if (m !== '+++' && m !== '---') continue;
 		if (m === '---' && alone_on_line(source, i, 3)) continue;
+		if (m === '---') {
+			TWOSLASH_CUT_Y.lastIndex = i;
+			if (TWOSLASH_CUT_Y.test(source)) {
+				i = TWOSLASH_CUT_Y.lastIndex - 1;
+				continue;
+			}
+		}
 		found.push({ at: i, m });
 		i += 2;
 	}
