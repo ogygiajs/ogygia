@@ -28,6 +28,8 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 | `internal/formal/src/models.ts`   | The list of models: the code each stands for, its sizes, its properties, its planted bugs, and `today` (planted bugs the code on main still has).                                          |
 | `internal/formal/src/machines.ts` | The generator and the match check.                                                                                                                                                         |
 | `internal/formal/src/run.ts`      | `pnpm formal`.                                                                                                                                                                             |
+| `internal/formal/src/graph.ts`    | A design's state graph, as the checker prints it, and the walks that take every step of it.                                                                                                |
+| `internal/formal/src/rigs.ts`     | The rigs: which designs a browser test drives the real code along, at what sizes, and which planted bugs no step of it can tell.                                                           |
 
 ## Add a model
 
@@ -146,6 +148,46 @@ fairness written in `Prelude`, a `Rests` written in a design or in a module it e
 it is spaced), a `Busy` that reads `ENABLED`, `fair_only_on` over all of `Owers`, and
 `Owers == {}` with no `owes_nothing` are each refused by name.
 
+## Rigs: the code walked along a design
+
+A model checks the design. A rig checks that the code is the design. It is a Vitest browser test
+that drives the real runtime one step of the design at a time, along every step of the design's
+state graph, and after each step compares what the code shows with the design's state.
+
+- `src/graph.ts` asks the checker for the graph (`PrintT(ToJson(...))` on every state it finds
+  and every step it takes), so the graph is the checker's own, never a second reading of the
+  design. `walks` covers it: walks from the start that, between them, take every step, each ending
+  in a state the rig says is a rest (nothing of the code's half done), so the next walk starts
+  clean.
+- `src/rigs.ts` lists the rigs. A rig's sizes are smaller than its model's: the model checks
+  thousands of states in a second, the browser takes each step for real.
+- The browser test reads the plan through a browser command (`formal_rig` in
+  `packages/core/vitest.config.ts`), and turns each step of the design into what the app or the
+  code does: put a region on the page, take it off, touch it, let a teardown check run, let its
+  module land (each entry waits on a gate the rig opens, `ok` or `broken`), give it its turn, and
+  inside its component's own code take the app's steps the design takes there.
+- What it compares comes from the runtime's rules tier, which folds out of production:
+  `note_region` / `region_now` (a region's life and wake, and whether it holds its island) in
+  `packages/core/src/runtime/rules.ts`, and `hold_turns` / `give_turn` in `schedule.ts` (the rig
+  gives each turn by hand, so a turn comes exactly where the design takes it). Moves are counted
+  with `observe()`, failures by the codes said on the console.
+- A step the code cannot take as the design does fails the test, with the walk, the step and both
+  states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
+  the design (fix it, and say why in the PR).
+
+| Design     | Rig test                                                | Sizes                        | States | Steps | Walks |
+| ---------- | ------------------------------------------------------- | ---------------------------- | ------ | ----- | ----- |
+| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave | 1939   | 4038  | 996   |
+
+### `today`
+
+`today`, in `src/models.ts`, names the planted bugs the code on main still has. A rig holds it to
+that: it walks the graph with `today` planted and every step must match; then, for each other
+planted bug, it walks to each step the bug adds (from a state the design without it shares) and on
+to a rest, and the code must differ somewhere on the way. A bug no step of the rig can tell is
+listed in the rig's `unseen`, with why; every other one the rig must tell, so a bug the code
+really has cannot sit outside `today`.
+
 ## Read a trace
 
 Each caught bug writes `traces/<Model>.<bug>.txt`: what the bug is, the property it breaks, then
@@ -174,6 +216,14 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   before; holding it until the child is done would break "a closed scope lets go of anything given
   to it at once".
 
+- **A region removed in its own mount mounts nothing**, and its wake goes back to cold: the code
+  disposes what it hydrated (`hydrate_island` returns null when the region left during its own
+  mount), so the design, which first mounted it, was wrong and now matches.
+- **A throw in a component's own code is said even when its region left in that same code.** The
+  rig found the code dropped it: the teardown check ran before the wake's catch, which then saw its
+  visit over and stayed quiet, as it rightly does for a download the region no longer needs.
+  `region-wake.md` 4.4 says a throw while hydrating is said with its code; the code now says it.
+
 ## What the models do not say
 
 - **No liveness for waits.** A machine's wait settles once its state comes or can no longer come
@@ -194,6 +244,33 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   (a region's `wake`, the router's `navigation`), so "every state can reach a final one" is not a
   rule. The generated modules are kept matching the code (`pnpm lint`) for the designs that read
   them.
+
+## The core runtime's designs
+
+- **RegionWake** (`designs/RegionWake.tla`, from `flows/region-wake.md`): regions put on the page,
+  taken off, moved, a page navigated away; a wake that loads its code, waits for its turn and runs
+  its component's code, inside which the app may take any region off the page, put one back or
+  touch another; teardown checks that run at the microtask checkpoint. It says a live island is
+  its lifetime's own (`LiveInItsVisit`), a lifetime mounts once (`WakesOnce`) and ends once
+  (`EndsOnce`), a region off the page is at rest once torn down (`LeftAtRest`), a failure is said
+  (`FailureSaid`), and a wake settles (`WakeSettles`). It does not say yet: `offline` and
+  `retrying` (a download that fails and is tried again), `wake="visible"` and the other schedules
+  (one "fires" stands for each), held clicks and their replay, hydration's strict attempt and its
+  recovery, or a lake around the region.
+- **RegionHole** (`designs/RegionHole.tla`, from `flows/holes.md`): a hole's fetches, a twin's
+  answer, a write at its address, a refresh, a retry and a fresh mint of its address. It says an
+  answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
+  (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
+  page is at rest (`LeftAtRest`), and a fetch settles (`Settles`). It does not say yet: batches
+  (one fetch for many holes), streamed answers, a kept fallback, or a hole's island waking (that
+  is RegionWake's).
+- **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
+  code, and leave. It says one turn is given per task (`OnePerTask`), the view first
+  (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for
+  is given (`Served`). It does not count time: the 48 ms snapshot wait and the 1 s hold for the
+  view are one "the timer fires" step each, so it does not say how long a turn waits.
+- **Lakes** are not modelled: the docs promise no ordering between a lake's regions beyond what
+  RegionWake and HydrateDrain already say of each region.
 
 ## What the models do not say yet
 
