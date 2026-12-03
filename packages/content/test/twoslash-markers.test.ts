@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { highlight } from '../src/markdown/highlight.ts';
+import { render_snippet } from '../src/markdown/snippet.ts';
+import { infostring } from '../src/markdown/code.ts';
+import { inline_markers } from '../src/markdown/markers.ts';
+
+const TWOSLASH = { highlight: { twoslash: true } } as const;
+const CODE = 'const a = 1;\nconst b = a * 2;';
+
+const warned = () =>
+	warn.mock.calls.map((c) => c.join(' ')).filter((s) => s.includes('twoslash_markers'));
+const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+afterEach(() => warn.mockClear());
+
+describe('a twoslash fence that carries markers', () => {
+	it('a plain twoslash fence keeps its hovers, with no warning', async () => {
+		const html = await highlight(CODE, 'ts', TWOSLASH, 'twoslash');
+		expect(html).toContain('twoslash-hover');
+		expect(warned()).toEqual([]);
+	}, 60_000);
+
+	it('a line highlight shows, the fence renders without twoslash, and a coded warning says why', async () => {
+		const html = await highlight(CODE, 'ts', TWOSLASH, '{2} twoslash');
+		expect(html).toMatch(/<span class="l highlight">.*const.*b/);
+		expect(html).not.toContain('twoslash-hover');
+		expect(warned()).toHaveLength(1);
+		expect(warned()[0]).toContain('content_markdown_warning');
+	}, 60_000);
+
+	it('line numbers show', async () => {
+		const html = await highlight(CODE, 'ts', TWOSLASH, 'showLineNumbers twoslash');
+		expect(html).toContain('class="ln"');
+		expect(warned()).toHaveLength(1);
+	}, 60_000);
+
+	it('an annotation is read, not left in the code', async () => {
+		const html = await highlight(`${CODE} // [!hl]`, 'ts', TWOSLASH, 'twoslash');
+		expect(html).not.toContain('[!hl]');
+		expect(html).toMatch(/<span class="l highlight">/);
+		expect(warned()).toHaveLength(1);
+	}, 60_000);
+
+	it('a `[!` that is no marker keeps twoslash', async () => {
+		const html = await highlight(`const s = '[!x';`, 'ts', TWOSLASH, 'twoslash');
+		expect(html).toContain('twoslash-hover');
+		expect(warned()).toEqual([]);
+	}, 60_000);
+
+	it('an inline +++mark+++ keeps its class', async () => {
+		const { html } = await render_snippet(
+			{ ...TWOSLASH, code: { meta: [infostring(), inline_markers()] } },
+			'const a = +++1+++;',
+			'ts',
+			'twoslash'
+		);
+		expect(html).toContain('og-mark-add');
+		expect(html).not.toContain('+++');
+		expect(warned()).toHaveLength(1);
+	}, 60_000);
+
+	// https://github.com/pngwn/twinkleplop/issues/193
+	it.fails('a twoslash fence keeps its hovers and its line highlight together', async () => {
+		const html = await highlight(CODE, 'ts', TWOSLASH, '{2} twoslash');
+		expect(html).toContain('twoslash-hover');
+		expect(html).toMatch(/<span class="l highlight">/);
+	}, 60_000);
+});
