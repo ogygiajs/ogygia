@@ -29,16 +29,12 @@
 >
 	{#each looks as look (look)}
 		<div class="look {look}">
-			<div class="sea">
-				<img
-					src={url(`ocean-${look}-1440`)}
-					srcset="{url(`ocean-${look}-1440`)} 1440w, {url(`ocean-${look}-2880`)} 2880w"
-					sizes="(max-width: 760px) 1000px, 100vw"
-					alt=""
-					loading="lazy"
-					decoding="async"
-				/>
-			</div>
+			<div
+				class="sea"
+				style="--ocean:image-set(url({url(`ocean-${look}-1440`)}) 1x, url({url(
+					`ocean-${look}-2880`
+				)}) 2x)"
+			></div>
 			<img
 				class="base"
 				src={url(`island-${look}-1440`)}
@@ -88,10 +84,9 @@
 		inset: var(--sea) 0 0 0;
 		overflow: hidden;
 	}
-	.sea img {
-		display: block;
-		width: 100%;
-		height: 100%;
+	/* @why a background is fetched as soon as styles apply and only when its look is shown, where a lazy image waits for the first paint in Firefox and Safari and an eager one is fetched for both looks (test: apps/docs/e2e/home-sea-load.spec.ts › on a dark device, the sea is asked for before the page first paints, and the other theme's sea is never fetched) */
+	.sea {
+		background: var(--ocean) center / 100% 100% no-repeat;
 	}
 	/* the theme picks one look: dark unless the page is light (app.css has the same three cases) */
 	.light {
