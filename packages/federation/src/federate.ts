@@ -1,12 +1,12 @@
-import { net, outbox, policy, timers, type Outbox } from '@ogygia/machine';
+import { noop, outbox, policy, type Outbox } from '@ogygia/machine';
 import type { ServerApp } from '@ogygia/core/plugin';
 import { fed_app } from './app.ts';
+import { peer_fetch } from './hop.ts';
 import { warn } from './messages.ts';
 import { PeerHandle } from './peer.ts';
 import { set_federation, current_federation } from './registry.ts';
 import {
 	configured_audience,
-	sign_headers,
 	THAW_PATH,
 	type Claims,
 	type FragmentDocument,
@@ -116,15 +116,19 @@ const PEER_POLICY = policy({
 const PEER_TRY_MS = 5000;
 
 async function post_thaw(t: Thaw, signal: AbortSignal): Promise<void> {
-	const u = new URL(THAW_PATH, t.peer.origin);
-	const signed = t.fed.key ? sign_headers(t.fed.key, 'POST', u, t.body, undefined) : {};
-	const res = await net.fetch(u, {
+	const res = await peer_fetch(new URL(THAW_PATH, t.peer.origin), {
+		key: t.fed.key,
 		method: 'POST',
-		headers: { 'content-type': 'application/json', ...signed },
+		headers: { 'content-type': 'application/json' },
 		body: t.body,
-		signal: timers.timeout(PEER_TRY_MS, signal)
+		timeout: PEER_TRY_MS,
+		signal
 	});
-	if (!res.ok) throw new Error(`${t.peer_name} answered ${res.status}`);
+	if (!res.ok) {
+		// oxlint-disable-next-line ogygia/no-silent-failures -- the refusal is not read, only let go
+		res.body?.cancel().then(undefined, noop);
+		throw new Error(`${t.peer_name} answered ${res.status}`);
+	}
 }
 
 function thaw_outbox(name: string, say: boolean): Outbox<Thaw> {

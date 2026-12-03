@@ -139,6 +139,20 @@ describe("a region of the peer's own inside its fragment", () => {
 		expect((await ask(endpoint))!.status).toBe(502);
 	});
 
+	it("an answer a replaced fetch brought back from another origin is not the region's: never swapped in", async () => {
+		upstream(island('/__ogygia__?id=a'), () => {
+			const res = new Response('<p>from elsewhere</p>');
+			Object.defineProperty(res, 'url', { value: 'https://evil.example/__ogygia__?id=a' });
+			Object.defineProperty(res, 'redirected', { value: true });
+			return res;
+		});
+		const { dash } = shell();
+		const [endpoint] = endpoints(((await dash.widget('holder')) as { html: string }).html);
+		const res = (await ask(endpoint))!;
+		expect(res.status).toBe(502);
+		expect(await res.text()).not.toContain('from elsewhere');
+	});
+
 	it("an endpoint on any other origin is not the peer's: it stays as it came (the runtime refuses it)", async () => {
 		const asked = upstream(
 			island('https://evil.example/__ogygia__?id=a') + island('//evil.example/__ogygia__?id=b')

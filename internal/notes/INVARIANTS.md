@@ -423,6 +423,18 @@ paths is a server-side request forgery (cloud metadata, intranet hosts) or a mem
 
 ---
 
+## PEER-SIGNED-HOP — a signed request reaches the peer and nowhere else
+
+**What:** Every request federation sends to a peer's fragment, widget or thaw handle leaves through one function, `peer_fetch` (packages/federation/src/hop.ts). It signs the request when the app has a key and sends it with `redirect: 'manual'`, so the redirect's target is never asked. Any redirect fails the hop: a 3xx, an opaque redirect (status 0), and also an answer marked `redirected` or whose URL is on another origin, which a `fetch` the app replaced (a tracing wrapper, a polyfill) can bring back if it drops `redirect`; nothing in such an answer is read. A page read, a post or a widget read says it as `federation_peer_answer_invalid` (naming the peer and the status); a page read or a post answers 502, and a static widget shows its boundary card. A thaw notice that gets one is retried like any refused notice, and once its tries are spent it is said as `federation_thaw_notice_failed`. Only `hop.ts` may call `sign_headers` or write a signed header (`ogygia/one-signed-hop`; `wire.ts` makes and reads them). A peer's document carries its page's own redirect (`location`), so a redirect on the wire is never the peer's answer. The unsigned requests to a peer read no answer a redirect led to either, by the same check (`moved`, hop.ts): a hole's fetch of the peer's region endpoint fails the hole (the fallback stands), and `probePeer` sends with `redirect: 'manual'`, reads a redirect as its status (a 3xx) and a catalog behind one as none, and reads an answer a replaced `fetch` brought back from elsewhere as no answer.
+
+**Why:** A signed request carries a one-use capability and signature and the visitor's claims. Fetch drops only `Authorization` on a cross-origin redirect, so a followed redirect hands all of them to the redirect's target, which can replay the unspent signature to the real peer within `skewMs` and get the visitor's page, or repeat a post (#2367).
+
+**Do not:** Call `net.fetch` with signed headers anywhere but `peer_fetch`. Follow a redirect on a signed hop, or fail it over to the next origin as if there were no answer. Read a document out of a redirect's body.
+
+**Enforced by:** `packages/federation/test/peer-redirect.test.ts > a signed request a peer answers with a redirect to another origin`, `packages/federation/test/peer-code-origins.test.ts > a peer fragment’s runtime origin > not from a redirect: it is never followed, so no answer from another origin is read`, `ogygia/one-signed-hop`, `packages/federation/test/peer-code-origins.test.ts > a peer fragment’s runtime origin > a fetch the app replaced that follows a redirect anyway`, `packages/federation/test/peer-redirect.test.ts > an opaque redirect (status 0, as a browser fetch gives one in manual mode)`, `packages/federation/test/peer-endpoints.test.ts > a region of the peer's own inside its fragment > an answer a replaced fetch brought back from another origin is not the region's: never swapped in`, `packages/federation/test/tools.test.ts > probePeer > a peer that redirects is never followed: its page endpoint reads as the redirect, and it has no catalog`, `packages/federation/test/tools.test.ts > probePeer > an answer a replaced fetch brought back from another origin is not the peer’s`, `internal/checks/attack-surface.test.ts > every place a request is signed with the app key is listed, but not the signer itself`
+
+---
+
 ## Related docs
 
 - Product vocabulary: [`DESIGN.md`](./DESIGN.md)
