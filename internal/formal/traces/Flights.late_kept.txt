@@ -1,0 +1,38 @@
+Flights, with the planted bug late_kept: the work of a dropped flight lands later and its answer is kept
+It breaks KeptIsAnAnswer.
+
+1. It starts.
+     landed = <<"unborn", "unborn", "unborn">>
+     entry = "none"
+     kept_from = 0
+     flight = 0
+     late = {}
+     joined = [c1 |-> 0, c2 |-> 0]
+     caller = [c1 |-> "idle", c2 |-> "idle"]
+2. Gets.
+     landed: <<"unborn", "unborn", "unborn">>
+       -> <<"out", "unborn", "unborn">>
+     entry: "none"
+       -> "flying"
+     flight: 0
+       -> 1
+     joined: [c1 |-> 0, c2 |-> 0]
+       -> [c1 |-> 1, c2 |-> 0]
+     caller: [c1 |-> "idle", c2 |-> "idle"]
+       -> [c1 |-> "waiting", c2 |-> "idle"]
+3. Drops.
+     landed: <<"out", "unborn", "unborn">>
+       -> <<"dropped", "unborn", "unborn">>
+     entry: "flying"
+       -> "none"
+     flight: 1
+       -> 0
+     caller: [c1 |-> "waiting", c2 |-> "idle"]
+       -> [c1 |-> "stale", c2 |-> "idle"]
+4. Lands late.
+     entry: "none"
+       -> "kept"
+     kept_from: 0
+       -> 1
+     late: {}
+       -> {1}

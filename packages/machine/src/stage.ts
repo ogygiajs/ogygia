@@ -1,4 +1,5 @@
 import * as rt from './run.ts';
+import { definition } from './run.ts';
 import { machine_error, report } from './messages.ts';
 import type { Life, Scope } from './scope.ts';
 import { STALE, type Stale } from './stale.ts';
@@ -61,7 +62,7 @@ const COMMITTED = (RULES ? 'committed' : 3) as 'committed';
 const DISCARDED = (RULES ? 'discarded' : 4) as 'discarded';
 
 const stage_machine: rt.Def<StageStates, typeof stage_steps, 'building'> = RULES
-	? rt.definition<StageStates>()({ name: 'stage', initial: 'building', steps: stage_steps })
+	? definition<StageStates>()({ name: 'stage', initial: 'building', steps: stage_steps })
 	: (rt.compiled(...STAGE_COMPILED) as rt.Def<StageStates, typeof stage_steps, 'building'>);
 
 class Staged<B> implements Stage<B> {

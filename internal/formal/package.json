@@ -1,0 +1,22 @@
+{
+	"name": "ogygia-internal-formal",
+	"private": true,
+	"description": "TLA+ models of ogygia: what each primitive promises, the designs that keep it, and one module per machine() definition, generated. Checked by everystate (TLC's language, no Java). Private tooling, never published (internal/notes/FORMAL.md).",
+	"type": "module",
+	"scripts": {
+		"formal": "node src/run.ts",
+		"write": "node src/machines.ts --write",
+		"check": "tsc -p . && node --test test/*.test.ts"
+	},
+	"dependencies": {
+		"@ogygia/machine": "workspace:*",
+		"everystate": "catalog:",
+		"ogygia-internal-sim": "workspace:*",
+		"rolldown": "catalog:",
+		"svelte": "catalog:"
+	},
+	"devDependencies": {
+		"@types/node": "catalog:",
+		"typescript": "catalog:tsgo"
+	}
+}

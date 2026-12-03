@@ -1,6 +1,6 @@
 import { mailbox, type Kind, type Mailbox, type MachineGraph } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { ENDED_LIFE, rootLife } from '@ogygia/machine';
+import { createRun, graph } from '@ogygia/machine';
 import type { Life, Run } from '@ogygia/machine';
 import type { IslandHandle } from './hydrate-core.ts';
 
@@ -24,7 +24,7 @@ const region_definition = $machine<RegionStates>()({
 	steps: region_steps
 });
 
-const DETACHED: Lifetime = { life: life.ENDED_LIFE, box: mailbox(life.ENDED_LIFE) };
+const DETACHED: Lifetime = { life: ENDED_LIFE, box: mailbox(ENDED_LIFE) };
 
 /**
  * A region element's lifetime in the page (core.ts). `detached`: before its first connect, and
@@ -37,17 +37,17 @@ export type RegionLife = Run<RegionStates, typeof region_steps>;
 
 /** The region life machine as data. */
 export function region_life_graph(): MachineGraph {
-	return fsm.graph(region_definition);
+	return graph(region_definition);
 }
 
 /** A region element's life machine, detached. */
 export function create_region_life(): RegionLife {
-	return fsm.createRun(region_definition, DETACHED);
+	return createRun(region_definition, DETACHED);
 }
 
 /** A new lifetime in the page: its scope and its mailbox. */
 export function new_lifetime(): Lifetime {
-	const l = life.rootLife();
+	const l = rootLife();
 	return { life: l, box: mailbox(l) };
 }
 
@@ -95,12 +95,12 @@ export type Hole = Run<HoleStates, typeof hole_steps>;
 
 /** The hole's fetch machine as data (internal/notes/flows/holes.md draws it). */
 export function hole_graph(): MachineGraph {
-	return fsm.graph(hole_definition);
+	return graph(hole_definition);
 }
 
 /** A hole's fetch machine, idle. */
 export function create_hole(): Hole {
-	return fsm.createRun(hole_definition);
+	return createRun(hole_definition);
 }
 
 type AnswerStates = {
@@ -128,12 +128,12 @@ export type Answer = Run<AnswerStates, typeof answer_steps>;
 
 /** The hole's answer machine as data (internal/notes/flows/holes.md draws it). */
 export function answer_graph(): MachineGraph {
-	return fsm.graph(answer_definition);
+	return graph(answer_definition);
 }
 
 /** A hole's answer machine: nothing on screen yet. */
 export function create_answer(): Answer {
-	return fsm.createRun(answer_definition);
+	return createRun(answer_definition);
 }
 
 type WakeStates = {
@@ -175,12 +175,12 @@ export type Wake = Run<WakeStates, typeof wake_steps>;
 
 /** The wake machine's states and steps, as data (internal/notes/flows/region-wake.md draws it). */
 export function wake_graph(): MachineGraph {
-	return fsm.graph(wake_definition);
+	return graph(wake_definition);
 }
 
 /** An island's wake machine, cold. */
 export function create_wake(): Wake {
-	return fsm.createRun(wake_definition);
+	return createRun(wake_definition);
 }
 
 type LiveBinding = { address: string | null };
@@ -221,7 +221,7 @@ export type Live = Run<LiveStates, typeof live_steps>;
 
 /** A live region's machine, before its first tick. */
 export function create_live(): Live {
-	return fsm.createRun(live_definition);
+	return createRun(live_definition);
 }
 
 type PaintStates = {
@@ -247,7 +247,7 @@ export type Paint = Run<PaintStates, typeof paint_steps>;
 
 /** A region's paint machine: which frame (a hole's answer, a static live tick) paints next. */
 export function create_paint(): Paint {
-	return fsm.createRun(paint_definition);
+	return createRun(paint_definition);
 }
 
 /** Where a region element's machines are, by machine name. (Its answer has no rest: a region put

@@ -1,0 +1,33 @@
+Lock, with the planted bug free_any: a free() with a token that lost the lock frees it from its new holder
+It breaks StaleFreeRefused.
+
+1. It starts.
+     aborted = {}
+     cur = 0
+     minted = 0
+     tok = [o1 |-> 0, o2 |-> 0, o3 |-> 0]
+     asks = 0
+     took = [held |-> FALSE, got |-> FALSE]
+     queue = <<>>
+     granted = <<>>
+2. Takes.
+     cur: 0
+       -> 1
+     minted: 0
+       -> 1
+     tok: [o1 |-> 0, o2 |-> 0, o3 |-> 0]
+       -> [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+     took: [held |-> FALSE, got |-> FALSE]
+       -> [held |-> FALSE, got |-> TRUE]
+3. Seizes.
+     cur: 1
+       -> 2
+     minted: 1
+       -> 2
+     tok: [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+       -> [o1 |-> 1, o2 |-> 2, o3 |-> 0]
+4. Frees.
+     cur: 2
+       -> 0
+     tok: [o1 |-> 1, o2 |-> 2, o3 |-> 0]
+       -> [o1 |-> 0, o2 |-> 2, o3 |-> 0]

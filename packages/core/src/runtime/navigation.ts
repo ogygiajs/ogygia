@@ -25,7 +25,7 @@
  */
 import type { MachineGraph } from '@ogygia/machine';
 import type { Run } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun, graph } from '@ogygia/machine';
 
 type States = {
 	idle: {};
@@ -48,10 +48,10 @@ export type Navigation = Run<States, typeof steps>;
 
 /** The navigation machine's states and steps, as data (internal/notes/flows/navigation.md draws it). */
 export function navigation_graph(): MachineGraph {
-	return fsm.graph(definition);
+	return graph(definition);
 }
 
 /** A navigation machine, idle. */
 export function create_navigation(): Navigation {
-	return fsm.createRun(definition);
+	return createRun(definition);
 }

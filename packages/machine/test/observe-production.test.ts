@@ -43,3 +43,37 @@ it('in a production build a definition draws no graph or paths: machine_graph_of
 	expect(() => light.graph()).toThrow(MachineError);
 	expect(() => light.paths()).toThrow(/machine_graph_off/);
 });
+
+it.runIf(typeof document === 'undefined')(
+	'a production bundle of a machine that moves carries none of the telling of moves to observers',
+	async () => {
+		const { rolldown } = await import('rolldown');
+		const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+		const { join } = await import('node:path');
+		const { fileURLToPath } = await import('node:url');
+		const here = fileURLToPath(new URL('.', import.meta.url));
+		const dir = mkdtempSync(join(here, '.fold-'));
+		try {
+			const index = JSON.stringify(fileURLToPath(new URL('../src/index.ts', import.meta.url)));
+			const entry = join(dir, 'entry.ts');
+			writeFileSync(
+				entry,
+				// oxlint-disable-next-line ogygia/prefer-dedent -- the machine package has no dedent (core's is out of its reach)
+				`import { machine } from ${index};\nconst m = machine()({ name: 'light', initial: 'red', steps: { red: ['green'], green: ['red'] } }).create();\nm.go('green');\nexport default m;\n`
+			);
+			const build = await rolldown({
+				input: entry,
+				resolve: { conditionNames: ['production', 'import', 'default'] },
+				transform: { define: { 'import.meta.env.DEV': 'false', __OGYGIA_RULES__: 'false' } },
+				logLevel: 'silent'
+			});
+			const { output } = await build.generate({ format: 'esm', minify: true });
+			const code = output.map((o) => ('code' in o ? o.code : '')).join('\n');
+			expect(code).toContain('machine_timeout_not_a_time');
+			expect(code).not.toContain('machine_observer_failed');
+			expect(code).not.toMatch(/_busy|_moves/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	}
+);

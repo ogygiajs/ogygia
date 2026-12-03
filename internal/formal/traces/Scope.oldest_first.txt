@@ -1,0 +1,51 @@
+Scope, with the planted bug oldest_first: a close runs its cleanups oldest first
+It breaks NewestFirst.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"child", "none", "none">>
+3. App gives.
+     held: [parent |-> <<>>, child |-> <<1>>]
+       -> [parent |-> <<>>, child |-> <<1, 2>>]
+     owner: <<"child", "none", "none">>
+       -> <<"child", "child", "none">>
+4. App closes.
+     closed: [parent |-> FALSE, child |-> FALSE]
+       -> [parent |-> FALSE, child |-> TRUE]
+     stack: <<>>
+       -> <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+5. No child to close.
+     stack: <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+6. Cleanups taken.
+     snap: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1, 2>>]
+     held: [parent |-> <<>>, child |-> <<1, 2>>]
+       -> [parent |-> <<>>, child |-> <<>>]
+     stack: <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<1, 2>>]>>
+7. Cleanup runs.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<1, 2>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>]>>
+     order: <<>>
+       -> <<1>>
+8. Cleanup runs.
+     ran: <<1, 0, 0>>
+       -> <<1, 1, 0>>
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<2>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<1>>
+       -> <<1, 2>>

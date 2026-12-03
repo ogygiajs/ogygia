@@ -1,0 +1,35 @@
+Outbox, with the planted bug give_up_twice: giveUp hears one send twice
+It breaks GivenUpOnce.
+
+1. It starts.
+     line = <<>>
+     put_order = <<>>
+     applied = [a |-> 0, b |-> 0, c |-> 0]
+     sending = {}
+     result = [a |-> "none", b |-> "none", c |-> "none"]
+     gave_up = [a |-> 0, b |-> 0, c |-> 0]
+     start_order = <<>>
+     tries = [a |-> 0, b |-> 0, c |-> 0]
+2. Puts.
+     put_order: <<>>
+       -> <<"a">>
+     sending: {}
+       -> {"a"}
+     result: [a |-> "none", b |-> "none", c |-> "none"]
+       -> [a |-> "out", b |-> "none", c |-> "none"]
+     start_order: <<>>
+       -> <<"a">>
+     tries: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+3. Try applied reply lost.
+     applied: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 1, b |-> 0, c |-> 0]
+     tries: [a |-> 1, b |-> 0, c |-> 0]
+       -> [a |-> 2, b |-> 0, c |-> 0]
+4. Try applied reply lost.
+     sending: {"a"}
+       -> {}
+     result: [a |-> "out", b |-> "none", c |-> "none"]
+       -> [a |-> "false", b |-> "none", c |-> "none"]
+     gave_up: [a |-> 0, b |-> 0, c |-> 0]
+       -> [a |-> 2, b |-> 0, c |-> 0]

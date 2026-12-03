@@ -1,0 +1,28 @@
+Scope, with the planted bug return_bottom_only: a close made inside another scope's close never returns, so the close it was made in never ends
+It leaves the design stuck.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App closes.
+     closed: [parent |-> FALSE, child |-> FALSE]
+       -> [parent |-> TRUE, child |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+3. Child closes.
+     closed: [parent |-> TRUE, child |-> FALSE]
+       -> [parent |-> TRUE, child |-> TRUE]
+     stack: <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+4. No child to close.
+     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+5. Cleanups taken.
+     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>], [scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>

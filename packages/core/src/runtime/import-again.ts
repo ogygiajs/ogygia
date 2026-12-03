@@ -25,10 +25,10 @@
  */
 import { buggify, net, noop, registry, say, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { code_url_or_refuse, import_code, type CodeUrl } from './code-origins.ts';
 
 // dev and rules builds (a buggify point); folded out of any other
@@ -59,7 +59,7 @@ let timeline: Life | null = null;
  *  every download after it, the timeline full or not. */
 export function hear_responses(): void {
 	if (timeline !== null || typeof PerformanceObserver === 'undefined') return;
-	timeline = life.rootLife();
+	timeline = rootLife();
 	try {
 		// (buffered: what the timeline already holds is heard at once, then every entry after it)
 		timeline
@@ -94,7 +94,7 @@ function heard(url: string, status: number | null): void {
 function response_landed(url: string): Promise<number | null> {
 	const now = response_of(url);
 	if (now !== null || responses.has(url) || timeline === null) return Promise.resolve(now);
-	const wait = life.rootLife();
+	const wait = rootLife();
 	return new Promise<number | null>((resolve) => {
 		const done = (status: number | null) => {
 			wait.close();
@@ -252,7 +252,7 @@ export function import_again<T>(
 	base?: string
 ): () => Promise<T> {
 	hear_responses();
-	const state = fsm.createRun(file_definition);
+	const state = createRun(file_definition);
 	const next = (): Promise<T> => {
 		const s = state.now;
 		if (s.kind === 'loaded') return s.run as Promise<T>;

@@ -1,0 +1,462 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { dedent } from '../../../packages/core/src/contract/dedent.ts';
+import { DEADLOCK, MODELS, type Model } from '../src/models.ts';
+import { check_models, formal_modules } from '../src/run.ts';
+
+const MODULES = formal_modules();
+
+/** The modules with one design's text changed by `edit`, which must change it. */
+function edited(design: string, edit: (text: string) => string): Record<string, string> {
+	const text = MODULES[design]!;
+	const next = edit(text);
+	assert.notEqual(next, text, `${design}: the edit changed nothing`);
+	return { ...MODULES, [design]: next };
+}
+
+const model = (name: string): Model => MODELS.find((m) => m.name === name)!;
+
+/** A design's `Busy`, made `to` for every one it owes. */
+const busy_is = (to: string) => (text: string) =>
+	text.replace(/^Busy\((\w+)\) ==\n?(?:.*\n)(?: {4}.*\n)*/m, `Busy($1) == ${to}\n`);
+
+/** A design, with `added` defined before its app steps. */
+const before_app = (text: string, added: string): string =>
+	text.replace(
+		/^App ==/m,
+		dedent`
+			${added}
+
+			App ==
+		`
+	);
+
+/** A design's app steps, with one more that is always there and changes nothing. */
+const step_that_changes_nothing = (text: string): string =>
+	text.replace(
+		/^App ==/m,
+		dedent`
+			App == AppSteps \\/ UNCHANGED vars
+
+			AppSteps ==
+		`
+	);
+
+/** A design's action `name(h)`, with handler 3 never taking it. */
+const never_for_3 = (name: string) => (text: string) =>
+	text.replace(
+		new RegExp(`^${name}\\(h\\) ==$`, 'm'),
+		dedent`
+			${name}(h) ==
+			    /\\ h # 3
+		`
+	);
+
+/** A model of a design written in a test, with no properties of its own. */
+const made = (name: string, bugs: Model['bugs'] = [], liveness: string[] = []): Model => ({
+	name,
+	code: [],
+	constants: {},
+	invariants: [],
+	properties: [],
+	liveness,
+	bugs,
+	today: []
+});
+
+describe('pnpm formal', () => {
+	const clean = check_models(MODELS, MODULES);
+
+	it('finds every design holds and every planted bug caught', () => {
+		assert.deepEqual(clean.failures, []);
+	});
+
+	for (const m of MODELS) {
+		it(`gives the same verdicts and traces for ${m.name} with a step that changes nothing`, () => {
+			const out = check_models([m], edited(m.name, step_that_changes_nothing));
+			assert.deepEqual(out.failures, []);
+			assert.deepEqual(
+				[...out.traces.keys()],
+				m.bugs.map((b) => `${m.name}.${b.name}.txt`)
+			);
+			for (const b of m.bugs) {
+				if (m.liveness.includes(b.breaks)) continue;
+				const file = `${m.name}.${b.name}.txt`;
+				assert.equal(out.traces.get(file), clean.traces.get(file), file);
+			}
+		});
+
+		if (m.owes_nothing === undefined) {
+			it(`fails ${m.name} when nothing is ever busy, though owed steps are taken`, () => {
+				const out = check_models([m], edited(m.name, busy_is('FALSE')));
+				assert.match(
+					out.failures[0] ?? '',
+					new RegExp(`^${m.name}: the design does not hold: invariant(-init)? BusyWhileOwed`)
+				);
+			});
+
+			it(`fails ${m.name} when everything is always busy`, () => {
+				const out = check_models([m], edited(m.name, busy_is('TRUE')));
+				assert.match(out.failures[0] ?? '', new RegExp(`^${m.name}: the design does not hold`));
+			});
+		}
+	}
+
+	it('fails Scope when a close inside a close stands still instead of returning', () => {
+		const out = check_models(
+			[model('Scope')],
+			edited('Scope', (text) =>
+				text.replace(/^CloseReturns ==$/m, 'Returning ==').replace(
+					/^App ==$/m,
+					dedent`
+						CloseReturns ==
+						    IF Len(stack) > 1
+						    THEN stack # <<>> /\\ Top.phase = "cleanups" /\\ Top.list = <<>> /\\ UNCHANGED vars
+						    ELSE Returning
+
+						App ==
+					`
+				)
+			)
+		);
+		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold/);
+	});
+
+	for (const step of ['WorkSettled', 'TakenBack'])
+		it(`fails Mailbox when ${step} never comes for one handler, with its liveness property and with none`, () => {
+			const mailbox = model('Mailbox');
+			const modules = edited('Mailbox', never_for_3(step));
+			const out = check_models([mailbox], modules);
+			assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
+			const blind = check_models(
+				[
+					{ ...mailbox, liveness: [], bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn') }
+				],
+				modules
+			);
+			assert.match(
+				blind.failures[0] ?? '',
+				/^Mailbox: the design does not hold: invariant GoesOnOrRests/
+			);
+		});
+
+	/** Lock, with `added` as one more line of its `Init`. */
+	const lock_init = (added: string) =>
+		edited('Lock', (text) => text.replace(/^ {4}\/\\ aborted = \{\}$/m, `$&\n    /\\ ${added}`));
+
+	it('fails a design whose Init is empty only when no bug is planted, and says so', () => {
+		const out = check_models([model('Lock')], lock_init('Bugs # {}'));
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads Bugs: only Planted.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs'
+		]);
+	});
+
+	it('fails a bug planted in Init that leaves its run no state, and says so', () => {
+		const out = check_models([model('Lock')], lock_init('~Bug("lifo")'));
+		assert.deepEqual(out.failures, [
+			'Lock: planted bug lifo leaves the design no state to start from (0 states): its run checks nothing'
+		]);
+	});
+
+	it('runs a design that reads Bug in Init where it changes no initial state', () => {
+		const out = check_models([model('Lock')], lock_init('Bug("lifo") \\/ TRUE'));
+		assert.deepEqual(out.failures, []);
+	});
+
+	/** Lock, with its `Init` line `asks = 0` made `asks \in IF <gate> THEN {0, 1} ELSE {0}`. */
+	const lock_asks_from = (gate: string, before = '') =>
+		edited('Lock', (text) =>
+			text
+				.replace(/^Init ==$/m, `${before}Init ==`)
+				.replace(/^ {4}\/\\ asks = 0$/m, `    /\\ asks \\in IF ${gate} THEN {0, 1} ELSE {0}`)
+		);
+
+	const STARTS_ELSEWHERE =
+		"Lock: planted bug lifo starts from a state the design with no bug planted never starts from (invariant-init StartsAsTheDesign): each planted run starts from the design's own initial states";
+
+	it('fails a bug planted in Init through a definition, and says so', () => {
+		const out = check_models([model('Lock')], lock_asks_from('Gate', 'Gate == Bug("lifo")\n\n'));
+		assert.deepEqual(out.failures, [STARTS_ELSEWHERE]);
+	});
+
+	it('fails a bug planted in Init after a comment at the start of a line, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) =>
+				text.replace(
+					/^ {4}\/\\ asks = 0$/m,
+					'\\* the asks a run starts with\n    /\\ asks \\in IF Bug("lifo") THEN {0, 1} ELSE {0}'
+				)
+			)
+		);
+		assert.deepEqual(out.failures, [STARTS_ELSEWHERE]);
+	});
+
+	it('fails a design that passes Bug to another operator, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			lock_asks_from('Apply(Bug, "lifo")', 'Apply(F(_), v) == F(v)\n\n')
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads Bug other than as Bug("name") (Bug,): a design asks Bug("name") of one of its planted bugs, by name'
+		]);
+	});
+
+	it('fails a design that asks Bug of anything but a bug by name, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) => text.replace('Bug("lifo")', 'Bug(o)'))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads Bug other than as Bug("name") (Bug(o)): a design asks Bug("name") of one of its planted bugs, by name'
+		]);
+	});
+
+	it('fails a design whose run with no bug planted finds no state, and says so', () => {
+		const out = check_models([model('Lock')], lock_init('FALSE'));
+		assert.equal(
+			out.failures[0],
+			'Lock: with no bug planted, the design has no state to start from (0 states): its run checks nothing'
+		);
+	});
+
+	it('fails a design whose fairness names a step of the app, and says so', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', (text) => before_app(text, 'Fair == WF_vars(AppPosts(1))'))
+		);
+		assert.deepEqual(out.failures, [
+			'Mailbox: Mailbox.tla states fairness itself (WF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+		]);
+	});
+
+	it('fails fairness written in a module the design reads, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Prelude', (text) => text.replace(/^====$/m, 'Fair(v, A) == WF_v(A)\n===='))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Prelude.tla states fairness itself (WF_...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes'
+		]);
+	});
+
+	it('fails a design whose Busy reads what is enabled, and says so', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', busy_is('ENABLED <<OwedBy(o)>>_vars'))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads ENABLED: only the run reads what is enabled, so Busy or a property written from it says nothing of its own; write it from the state'
+		]);
+	});
+
+	it('runs a Busy written through other definitions as any other', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) =>
+				busy_is('Holds(o) \\/ Waits(o)')(text).replace(
+					/^Busy\(o\) ==/m,
+					dedent`
+						Holds(o) == tok[o] # 0
+						Waits(o) == Queued(o)
+						Busy(o) ==
+					`
+				)
+			)
+		);
+		assert.deepEqual(out.failures, []);
+	});
+
+	it('fails a design that writes its own Rests, however it is spaced, or in a module it extends, and says so', () => {
+		const lock = model('Lock');
+		const rests = 'Rests == cur = 0 /\\ queue = <<>> /\\ UNCHANGED vars';
+		for (const written of [
+			rests,
+			rests.replace(' ==', '=='),
+			rests.replace(' ==', '  =='),
+			rests.replace(' ==', '\n    ==')
+		]) {
+			const out = check_models(
+				[lock],
+				edited('Lock', (text) => before_app(text, written))
+			);
+			assert.deepEqual(out.failures, [
+				'Lock: Lock.tla defines Rests itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
+			]);
+		}
+		const out = check_models(
+			[lock],
+			edited('Prelude', (text) => text.replace(/^====$/m, 'Rests == TRUE\n===='))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Prelude.tla defines Rests itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
+		]);
+	});
+
+	it('fails two owed that pass their work back and forth for ever, each briefly done on every lap', () => {
+		const modules = {
+			...MODULES,
+			PingPong: dedent`
+				---- MODULE PingPong ----
+				EXTENDS Naturals, Planted
+				VARIABLES turn, laps
+				vars == <<turn, laps>>
+				Init == turn = 0 /\\ laps = 0
+				Serves == turn = 0 /\\ turn' = 1 /\\ UNCHANGED laps
+				Passes(o) == turn = o /\\ turn' = (IF Bug("drops") THEN 0 ELSE 3 - o) /\\ laps' = (laps + 1) % 2
+				App == Serves
+				Owers == {1, 2}
+				Busy(o) == turn = o
+				OwedBy(o) == Passes(o)
+				====
+			`
+		};
+		const out = check_models(
+			[made('PingPong', [{ name: 'drops', breaks: DEADLOCK, what: 'a pass drops the work' }])],
+			modules
+		);
+		assert.match(
+			out.failures[0] ?? '',
+			/^PingPong: the design does not hold: action-property OnlyTheAppStartsWork/
+		);
+	});
+
+	it('fails a Busy copied from the guards of what is owed, where a planted bug shows it hides a stuck state', () => {
+		const modules = {
+			...MODULES,
+			Job: dedent`
+				---- MODULE Job ----
+				EXTENDS Naturals, Planted
+				VARIABLES work, ready
+				vars == <<work, ready>>
+				Init == work = "idle" /\\ ready = FALSE
+				Starts == work = "idle" /\\ work' = "busy" /\\ UNCHANGED ready
+				Readies == work = "busy" /\\ ~ready /\\ ~Bug("never_ready") /\\ ready' = TRUE /\\ UNCHANGED work
+				Ends == work = "busy" /\\ ready /\\ work' = "done" /\\ UNCHANGED ready
+				App == Starts
+				Owers == {"job"}
+				Busy(o) ==
+				    \\/ work = "busy" /\\ ~ready /\\ ~Bug("never_ready")
+				    \\/ work = "busy" /\\ ready
+				OwedBy(o) == Readies \\/ Ends
+				JobEnds == (work = "busy") ~> (work = "done")
+				====
+			`
+		};
+		const bugs = [{ name: 'never_ready', breaks: 'JobEnds', what: 'the work is never ready' }];
+		const out = check_models([made('Job', bugs, ['JobEnds'])], modules);
+		assert.deepEqual(out.failures, [
+			'Job: planted bug never_ready breaks JobEnds and passes every safety check, yet WhatStartedEnds holds (ok): Busy is narrower than the work that started, so a stuck state would rest'
+		]);
+		const honest = {
+			...modules,
+			Job: modules.Job.replace(/^Busy\(o\) ==\n(?: {4}.*\n)+/m, 'Busy(o) == work = "busy"\n')
+		};
+		assert.deepEqual(check_models([made('Job', bugs, ['JobEnds'])], honest).failures, []);
+	});
+
+	it('fails a Mailbox whose Busy is copied from the guards of what each handler is owed', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', busy_is('pc[h] \\in {"running", "waiting", "settled"}'))
+		);
+		assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
+	});
+
+	it('fails a design whose owed steps go round for ever without ending, with no liveness property of its own', () => {
+		const scope = model('Scope');
+		const out = check_models(
+			[{ ...scope, liveness: [], bugs: scope.bugs.filter((b) => b.breaks !== 'ClosesReturn') }],
+			edited('Scope', (text) => text.replace('Bug("close_spins")', 'TRUE'))
+		);
+		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold: liveness/);
+	});
+
+	it('fails Waits when a machine moves after stop()', () => {
+		const out = check_models(
+			[model('Waits')],
+			edited('Waits', (text) =>
+				text.replace(/^ {4}\/\\ ~stopped\n {4}\/\\ t \\in Steps/m, '    /\\ t \\in Steps')
+			)
+		);
+		assert.match(out.failures[0] ?? '', /^Waits: the design does not hold/);
+	});
+
+	it('fails Queue when the deadline timer never fires, though every holder releases', () => {
+		const out = check_models(
+			[model('Queue')],
+			edited('Queue', (text) =>
+				text.replace(/^DeadlineComes\(j\) ==$/m, 'DeadlineComes(j) ==\n    /\\ FALSE')
+			)
+		);
+		assert.match(out.failures[0] ?? '', /^Queue: .*does not hold/);
+	});
+
+	it('fails fair_only_on that names all of Owers, and says so', () => {
+		const queue = model('Queue');
+		const out = check_models([{ ...queue, fair_only_on: { TimedWaiterServed: 'Owers' } }], MODULES);
+		assert.ok(
+			out.failures.includes(
+				"Queue: fair_only_on gives TimedWaiterServed fairness on Owers, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers"
+			),
+			out.failures.join('\n')
+		);
+	});
+
+	it('fails a design that owes nothing when its model does not say why', () => {
+		const lock = model('Lock');
+		const out = check_models(
+			[{ ...lock, liveness: [], bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed') }],
+			edited('Lock', (text) =>
+				text
+					.replace(/^Owers == Owners$/m, 'Owers == {}')
+					.replace(/^App ==$/m, 'App ==\n    \\/ \\E o \\in Owners : Frees(o)')
+			)
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla owes nothing (Owers is {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends'
+		]);
+	});
+
+	it('fails a design that writes its own Spec, and says so', () => {
+		const out = check_models(
+			[model('Queue')],
+			edited('Queue', (text) => before_app(text, 'Spec == Init /\\ [][App]_vars'))
+		);
+		assert.deepEqual(out.failures, [
+			'Queue: Queue.tla defines Spec itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
+		]);
+	});
+
+	it('fails a model whose every planted progress bug also breaks a safety property', () => {
+		const queue = model('Queue');
+		const out = check_models(
+			[
+				{
+					...queue,
+					bugs: queue.bugs.filter(
+						(b) => b.name !== 'release_refused_while_waited' && b.name !== 'timer_never_fires'
+					)
+				}
+			],
+			MODULES
+		);
+		assert.ok(
+			out.failures.some((f) => /^Queue: no planted bug .* passes every safety check/.test(f)),
+			out.failures.join('\n')
+		);
+	});
+
+	it('fails a model none of whose planted bugs leaves it stuck or breaks a liveness property', () => {
+		const lock = model('Lock');
+		const progress = new Set(['deadlock', ...lock.liveness]);
+		const out = check_models(
+			[{ ...lock, bugs: lock.bugs.filter((b) => !progress.has(b.breaks)) }],
+			MODULES
+		);
+		assert.ok(
+			out.failures.some((f) => f.startsWith('Lock: no planted bug leaves it stuck')),
+			out.failures.join('\n')
+		);
+	});
+});

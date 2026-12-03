@@ -1,0 +1,48 @@
+Scope, with the planted bug close_reruns: a scope is marked closed only once its cleanups ran, so a cleanup that closes it again runs them all again
+It breaks RunsOnce.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1>>]
+     owner: <<"none", "none", "none">>
+       -> <<"child", "none", "none">>
+3. App closes.
+     stack: <<>>
+       -> <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+4. No child to close.
+     stack: <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+5. Cleanups taken.
+     snap: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<1>>]
+     stack: <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<1>>]>>
+6. Cleanup closes.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+     order: <<>>
+       -> <<1>>
+7. No child to close.
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+8. Cleanups taken.
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "cleanups", list |-> <<1>>]>>
+9. Cleanup runs.
+     ran: <<1, 0, 0>>
+       -> <<2, 0, 0>>
+     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>], [scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<1>>
+       -> <<1, 1>>

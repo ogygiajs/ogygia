@@ -1,7 +1,7 @@
 import { on_schedule, TRIGGER_MISSING } from '../contract/trigger.ts';
 import { say_trigger } from './schedule-said.ts';
 import { clock } from '@ogygia/machine';
-import * as fsm from '@ogygia/machine';
+import { createRun, type RunOf } from '@ogygia/machine';
 import { lru, type Lru } from '@ogygia/machine';
 import {
 	FROZEN_SELECTOR,
@@ -57,7 +57,7 @@ const LAKE = $machine<{ open: {}; waited: {}; settling: {}; settled: {} }>()({
 		settled: []
 	}
 });
-type LakeMachine = fsm.RunOf<typeof LAKE>;
+type LakeMachine = RunOf<typeof LAKE>;
 
 type VisitLakes = {
 	readonly cache: Lru<string, LakeCacheEntry>;
@@ -106,7 +106,7 @@ export class LakeState {
 
 	#lake(el: Element): LakeMachine {
 		let m = this.#lakes.get(el);
-		if (m === undefined) this.#lakes.set(el, (m = fsm.createRun(LAKE)));
+		if (m === undefined) this.#lakes.set(el, (m = createRun(LAKE)));
 		return m;
 	}
 

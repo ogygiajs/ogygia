@@ -1,4 +1,4 @@
-import * as fsm from '@ogygia/machine';
+import { createRun } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { element_address, resolve_address } from './interaction.ts';
 import { OGYGIA_NO_KEEP } from '../wire-markup.ts';
@@ -18,7 +18,7 @@ const store = lru<string, FieldRec[]>({ name: 'form continuity', max: MAX_PAGES 
 
 const RESTORE_WINDOW_MS = 5000;
 
-const restore_window = fsm.createRun(
+const restore_window = createRun(
 	$machine<{ idle: {}; open: {} }>()({
 		name: 'form-restore',
 		initial: 'idle',
