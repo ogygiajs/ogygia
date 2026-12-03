@@ -736,6 +736,7 @@ class FileCompilation {
 	#export_names!: Map<string, string>;
 	#has_island_children!: boolean;
 	#static_placed!: Set<string>;
+	#function_props_in_snippets: Array<{ root: SvelteNode; refusal: OgygiaError }> = [];
 	#has_island_hint!: boolean;
 	#to_kit: Array<{ start: number; end: number; text: string }> = [];
 
@@ -1066,10 +1067,15 @@ class FileCompilation {
 		});
 	}
 
-	#visit_usages(nodes: SvelteNode[], scope: FunctionScope | null, live_snippets = false) {
+	#visit_usages(
+		nodes: SvelteNode[],
+		scope: FunctionScope | null,
+		island_child = false,
+		live_root: SvelteNode | null = null
+	) {
 		for (const node of nodes ?? []) {
 			if (scope && node.type === 'ConstTag') scope = scope_after_const(node, scope);
-			const own = live_snippets && node.type === 'SnippetBlock' ? null : scope;
+			const root = island_child && node.type === 'SnippetBlock' ? (live_root ?? node) : live_root;
 			let live = false;
 			if (node.type === 'Component') {
 				const name = node.name || '';
@@ -1101,19 +1107,23 @@ class FileCompilation {
 						);
 						if (kids.length) this.#has_island_children = true;
 						live = this.#snippets_go_live(mark);
-						const attr = own && function_prop(node, own);
-						if (attr)
-							throw new OgygiaError('region_function_prop', {
+						const attr = scope && function_prop(node, scope);
+						if (attr) {
+							const refusal = new OgygiaError('region_function_prop', {
 								at: `${this.#rel_host}:${line_col(this.#source, attr.start)}`,
 								tag: name,
 								prop: String(attr.name)
 							});
+							if (!root) throw refusal;
+							this.#function_props_in_snippets.push({ root, refusal });
+						}
 					}
 				}
 			}
-			const inner = own && scope_inside(node, own);
+			const inner = scope && scope_inside(node, scope);
 			for (const k of CHILD_KEYS)
-				if (node[k]?.nodes) this.#visit_usages(node[k].nodes, inner, live && k === 'fragment');
+				if (node[k]?.nodes)
+					this.#visit_usages(node[k].nodes, inner, live && k === 'fragment', root);
 		}
 	}
 
@@ -1566,6 +1576,7 @@ class FileCompilation {
 		const portable_imports: string[] = [];
 		const portable_seen = new Set<string>();
 		let native_seq = 0;
+		const went_live = new Set<SvelteNode>();
 		const host_style_src = ast.css ? source.slice(ast.css.start, ast.css.end) : '';
 		for (const { comp, snip } of outer_candidates) {
 			const name = snip.expression.name;
@@ -1749,7 +1760,10 @@ ${host_style}`;
 				` ${name}={${OG_PORTABLE}(${native_name}, ${entry_ref}, ${cap_obj}, ${JSON.stringify(url)})}`
 			);
 			portable_emitted = true;
+			went_live.add(snip);
 		}
+		for (const { root, refusal } of this.#function_props_in_snippets)
+			if (!went_live.has(root)) throw refusal;
 
 		{
 			if (portable_emitted) {
