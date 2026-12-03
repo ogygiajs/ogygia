@@ -219,6 +219,9 @@ function line_leaks(html: string): string | null {
 
 const props = { seed: SEED, numRuns: RUNS };
 
+/** A marker the default annotations take out of the text: `[!`, a default verb, then a space, `#`, `]` or `:`. `[!code ++]` is not one. */
+const CONSUMED_MARKER = /\[!(?:hl|em|focus|dim|add|del|mod|err|warn|info|eval)(?=[\s#\]:])/;
+
 describe('the highlighter over generated code', () => {
 	it('never throws, whatever the code', async () => {
 		await fc.assert(
@@ -234,6 +237,19 @@ describe('the highlighter over generated code', () => {
 			fc.asyncProperty(lang, code, async (l, c) => {
 				expect(text_of(await highlight(c, l, NO_ANNOTATIONS))).toBe(shown(c));
 			}),
+			props
+		);
+	});
+
+	it('with the default annotations, its text is the code exactly unless it holds a consumed marker (`[!` then a default verb: hl, em, focus, dim, add, del, mod, err, warn, info, eval)', async () => {
+		await fc.assert(
+			fc.asyncProperty(
+				lang,
+				code.filter((c) => !CONSUMED_MARKER.test(c)),
+				async (l, c) => {
+					expect(text_of(await highlight(c, l, BARE))).toBe(shown(c));
+				}
+			),
 			props
 		);
 	});
@@ -313,9 +329,9 @@ describe("ogygia's diff markers", () => {
 		expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe('a');
 	});
 
-	it('regression (seed 314): an unmarked line in a marked block loses its trailing blanks', async () => {
+	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/194), seed 314: an unmarked line in a marked block keeps its trailing blanks', async () => {
 		const { html } = await render_snippet(opts, '; \n+++a+++', 'typescript');
-		expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe(';\na');
+		expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe('; \na');
 	});
 
 	it('regression: a bare marker on the last line marks an empty line, inside the fence', async () => {
@@ -324,22 +340,36 @@ describe("ogygia's diff markers", () => {
 		expect(lines_of(html)[1]).toContain('diff-add');
 	});
 
-	it('the markers come out of the text exactly (a marked block loses its trailing blanks), and each marked line or span is classed', async () => {
+	const MARKED_LANGS = fc.constantFrom('typescript', 'javascript', 'svelte', 'css', 'bash');
+	const source_of = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ written: string }>]>) =>
+		rows.map(([p, segs]) => `${p}${segs.map((s) => s.written).join('')}`).join('\n');
+	const text_of_rows = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ text: string }>]>) =>
+		rows.map(([, segs]) => segs.map((s) => s.text).join('')).join('\n');
+	const blank_ended = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ text: string }>]>) =>
+		rows.some(([, segs]) => / $/.test(segs.map((s) => s.text).join('')));
+	const has_marks = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ marked: boolean }>]>) =>
+		rows.some(([p, segs]) => p || segs.some((s) => s.marked));
+	const trimmed_by_194 = (rows: Parameters<typeof blank_ended>[0] & Parameters<typeof has_marks>[0]) =>
+		has_marks(rows) && blank_ended(rows);
+
+	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/194): a line that ends in blanks keeps them in a marked block', async () => {
+		await fc.assert(
+			fc.asyncProperty(MARKED_LANGS, fc.array(row, { minLength: 1, maxLength: 5 }).filter(trimmed_by_194), async (l, rows) => {
+				const { html } = await render_snippet(opts, source_of(rows), l);
+				expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe(text_of_rows(rows));
+			}),
+			props
+		);
+	});
+
+	it('the markers come out of the text exactly, and each marked line or span is classed', async () => {
 		await fc.assert(
 			fc.asyncProperty(
-				fc.constantFrom('typescript', 'javascript', 'svelte', 'css', 'bash'),
-				fc.array(row, { minLength: 1, maxLength: 5 }),
+				MARKED_LANGS,
+				fc.array(row, { minLength: 1, maxLength: 5 }).filter((rows) => !trimmed_by_194(rows)),
 				async (l, rows) => {
-					const source = rows
-						.map(([p, segs]) => `${p}${segs.map((s) => s.written).join('')}`)
-						.join('\n');
-					const marked = rows.some(([p, segs]) => p || segs.some((s) => s.marked));
-					const expected = rows
-						.map(([, segs]) => {
-							const text = segs.map((s) => s.text).join('');
-							return marked ? text.trimEnd() : text;
-						})
-						.join('\n');
+					const source = source_of(rows);
+					const expected = text_of_rows(rows);
 					const { html } = await render_snippet(opts, source, l);
 					const pre = /<pre[\s\S]*<\/pre>/.exec(html)![0];
 					expect(text_of(pre)).toBe(expected);
@@ -603,6 +633,57 @@ describe('a string left open ends at its line', () => {
 			);
 		});
 	}
+
+	const MD_TAILS = ['# Title', '- item', 'more *text*', ''] as const;
+	const BASH_TAILS = ['ls -la', 'cd /tmp && echo ok', 'echo "$HOME"'] as const;
+	const tails_of = (pool: readonly string[]) =>
+		fc.array(fc.constantFrom(...pool), { minLength: 1, maxLength: 4 }).map((t) => t.join('\n'));
+
+	it('in bash, a heredoc colors its body, and the lines after its terminator as if it were not there', async () => {
+		await fc.assert(
+			fc.asyncProperty(tails_of(BASH_TAILS), async (body) => {
+				const heredoc = await highlight(`cat <<EOF\nhello "x\nEOF\n${body}`, 'bash', BARE);
+				const plain = await highlight(`echo hi\n${body}`, 'bash', BARE);
+				expect(lines_of(heredoc)[1]).toContain('string');
+				expect(lines_of(heredoc).slice(3)).toEqual(after_first(plain));
+			}),
+			props
+		);
+	});
+
+	it('in markdown, a string left open inside a closed fence ends at the fence', async () => {
+		await fc.assert(
+			fc.asyncProperty(tails_of(MD_TAILS), async (body) => {
+				const open = await highlight('```js\nconst a = "x\n```\n' + body, 'markdown', BARE);
+				const closed = await highlight('```js\nconst a = 1;\n```\n' + body, 'markdown', BARE);
+				expect(lines_of(open).slice(2)).toEqual(lines_of(closed).slice(2));
+			}),
+			props
+		);
+	});
+
+	it('in markdown, a fence left open runs to the end as code, as CommonMark reads it', async () => {
+		await fc.assert(
+			fc.asyncProperty(tails_of(MD_TAILS.filter(Boolean)), async (body) => {
+				const html = await highlight('```js\nconst a = 1;\n' + body, 'markdown', BARE);
+				for (const line of lines_of(html).slice(2)) {
+					expect(line).not.toContain('heading_marker');
+					expect(line).not.toContain('list_marker');
+				}
+			}),
+			props
+		);
+	});
+
+	it('in html, an attribute quote left open runs on into the next lines, as HTML reads it', async () => {
+		await fc.assert(
+			fc.asyncProperty(tails_of(['<p>hi</p>', '<b>b</b>']), async (body) => {
+				const html = await highlight(`<a href="x\n${body}`, 'html', BARE);
+				for (const line of after_first(html)) expect(line).toMatch(/^<span class="l"><span class="tok string">/);
+			}),
+			props
+		);
+	});
 
 	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/190): in a Svelte script, an unclosed string colors only its own line', async () => {
 		const open = dedent`
