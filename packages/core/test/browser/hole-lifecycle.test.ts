@@ -376,6 +376,44 @@ test('an island whose own code takes its region off the page and then throws say
 	}
 });
 
+test('an island whose own code takes its region off the page, renames its entry and throws says its failure under the entry it woke', async () => {
+	const errors: unknown[][] = [];
+	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args));
+	const entry = '/test/browser/fixtures/rig-entry.ts?leaves-renamed-and-throws';
+	const next = '/test/browser/fixtures/rig-entry.ts?the-next-lifetime';
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('rig_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	rig_on_call((code) => {
+		if (code !== 'mount') return;
+		if (el.isConnected) {
+			el.remove();
+			el.setAttribute('entry', next);
+		}
+		throw new Error('the island throws as it mounts');
+	});
+	bootDev();
+	el.querySelector('[data-rig]')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+	rig_gate('leaves-renamed-and-throws').resolve();
+	const link = (of: string) =>
+		`https://ogygiajs.dev/e/island_hydrate_failed?${new URLSearchParams({ entry: of })}`;
+	const names = (of: string) =>
+		errors.some((args) =>
+			args.some((a) => a instanceof Error && a.message.split('\n').includes(link(of)))
+		);
+	try {
+		await expect
+			.poll(() => names(entry) || names(next), {
+				timeout: 5_000,
+				message: 'the island’s throw is said'
+			})
+			.toBe(true);
+		expect(names(next), 'said under the entry the region holds now').toBe(false);
+		expect(names(entry), 'said under the entry it woke').toBe(true);
+	} finally {
+		rig_on_call(null);
+	}
+});
+
 test('a module that throws after its region left the page says its failure', async () => {
 	const errors: unknown[][] = [];
 	vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => void errors.push(args));
