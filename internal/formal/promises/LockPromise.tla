@@ -15,4 +15,8 @@ NoWaitWhileFree(waiting, held) == waiting # <<>> => held
 
 \* acquire(): "Takes it as soon as it is free, in the order asked."
 InOrderAsked(granted) == \A i, j \in DOMAIN granted : i < j => granted[i] < granted[j]
+
+\* acquire(): "Takes it as soon as it is free": a waiter leaves the line, holding the lock (or
+\* STALE, when its signal aborts first).
+Served(waiting) == ~waiting
 ====

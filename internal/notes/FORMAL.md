@@ -37,19 +37,34 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    `P == INSTANCE <Thing>Promise`. Name every action of `Next` on its own line, so a trace names
    its steps. Make each call into app code (a callback, a cleanup, an observer, a fetch) its own
    step, where the app may do anything: move a machine, close a scope, post again.
-3. Name the design's end: a `Rests` action, in `Next`, that is enabled only when nothing is left
-   to run (no move, close, turn or send in progress) and changes nothing. Every run checks for
-   deadlock, so a state with no step that is not a rest is a stuck design. Keep `Rests` as narrow
-   as the truth: a wide one hides a stuck state.
-4. Say what the code may count on in `Spec`, as weak fairness on the steps that are the code's
-   own or app code returning (`WF_vars(...)`): an observer returns, a handler waits or ends, a try
-   comes back. Never on an app's choice (a post, a close, a cancel): nothing owes those.
-5. Define each property as an operator of the design that reads the promise: a state property
+3. Name what the design owes: an `Owed` action, the steps that must follow once something
+   started (below). Put it in `Next` as one line (`\/ Owed`), and write `Owed == FALSE` when every
+   step is the app's.
+4. Name the design's end: a `Rests` action, in `Next`, that is enabled only when nothing is left
+   to run (no move, close, turn or send in progress) and changes nothing. Keep `Rests` as narrow
+   as the truth: a wide one hides a stuck state. Every run holds each design to three rules,
+   written once in `src/run.ts`:
+   - `GoesOnOrRests`: in every state a step that changes something can be taken, or the design
+     rests. The checker's own deadlock check counts a step that changes nothing as a way on, so a
+     step that stands still would hide a stuck state; this one does not.
+   - `RestsOnlyWhenNothingOwed`: `Rests` is never enabled while a step of `Owed` is.
+   - `RestsChangesNothing`: a rest changes nothing.
+5. Say what the code may count on in `Spec`, as weak fairness on `Owed` (`WF_vars(Owed)`, or one
+   per owner, `\A j \in Jobs : WF_vars(Releases(j))`). The rule: **what started ends**. The code's
+   own steps go on; app code the code called returns (an observer, a cleanup, a handler's turn);
+   work the app started that the code waits on ends (a try comes back, a fetch lands, what a
+   handler waits on settles, a job holding a queue's place releases it, an owner holding a lock
+   frees it). Work that never ends hangs any code, so no primitive can promise past it. Never
+   fairness on an app's choice to start or stop something (a post, a put, a get, an acquire, a
+   move, a close, a cancel, an abort, a stop): nothing owes those.
+6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
-   `liveness` (what the docs promise will happen, under the fairness of step 4).
-6. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
+   `liveness` (what the docs promise will happen, under the fairness of step 5). A design with a
+   call stack or work in flight states the liveness that it ends.
+7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute.
-7. Plant a bug for every property (below). `pnpm formal` fails on a property with none.
+8. Plant a bug for every property, and at least one that leaves the design stuck or breaks a
+   liveness property (below). `pnpm formal` fails on a model without them.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -70,9 +85,13 @@ would get wrong, in plain words. `pnpm formal` runs the design once with no bug 
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run.
 
-A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks for deadlock alone and
-must find one. Plant one where a stuck state can be written (a move or close that never returns,
-a turn or a line that never moves): it shows the design's `Rests` is not wide enough to hide it.
+A bug whose `breaks` is `DEADLOCK` leaves the design stuck: its run checks `GoesOnOrRests` alone
+and must find it broken. Plant one where a stuck state can be written (a move or close that never
+returns, a turn or a line that never moves, a stop that does nothing). Every model needs a bug
+that leaves it stuck or breaks a liveness property: it shows that the design's `Rests` is not wide
+enough to hide a stuck state and that what it owes goes on. `test/run.test.ts` holds the runner to
+this: for every design, a `Rests` widened to rest anywhere fails the run, and a step that changes
+nothing added to `Next` changes no verdict.
 
 ## Read a trace
 
@@ -104,11 +123,14 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 
 ## What the models do not say
 
-- **No liveness for waits, flights or a lock.** A machine's wait settles once its state comes or
-  can no longer come (`NeverHangs`, a state property); a machine that never moves again leaves a
-  wait out, rightly. A flights caller waits on a flight still out (`NoCallerHangs`), and whether
-  that work ends is the app's. A lock waiter is served when the holder frees, which is the app's.
-  Fairness on those would be fairness on the app.
+- **No liveness for waits.** A machine's wait settles once its state comes or can no longer come
+  (`NeverHangs`, a state property); a machine that never moves or stops again leaves a wait out,
+  rightly, and every move and stop is the app's choice, so the waits design owes nothing
+  (`Owed == FALSE`). Its planted `final_not_stopped` shows its `Rests` is no wider than the truth.
+- **Progress past work that never ends.** A flights caller hears its flight once the work ends
+  (`CallerHears`), a lock waiter is served once each holder frees (`WaiterServed`), a queued job
+  starts once each holder releases (`WaiterServed`): each assumes that work ends. Work that never
+  ends holds them for ever, as it would in any code.
 - **No property of each machine's graph.** The waits design reads a machine's steps, but what it
   checks holds for any graph (the states ahead are read the same way the promise reads them, and
   `stop()` settles every wait), so it runs over one machine, stage, not every one. The docs

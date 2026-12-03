@@ -4,8 +4,8 @@
  * code on main still has.
  */
 
-/** What a planted bug breaks when it leaves the design stuck: a state with no step, and not one
- *  where nothing is left (each design's `Rests`). */
+/** What a planted bug breaks when it leaves the design stuck: a state where no step that changes
+ *  something can be taken and the design does not rest (`GoesOnOrRests`, in `run.ts`). */
 export const DEADLOCK = 'deadlock';
 
 /** A bug planted in a design: `IF Bug("name") THEN <the bug> ELSE <the design>`. */
@@ -119,6 +119,11 @@ export const MODELS: readonly Model[] = [
 				name: 'reach_one_step',
 				breaks: 'StaleOnlyWhenOut',
 				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
+			},
+			{
+				name: 'final_not_stopped',
+				breaks: DEADLOCK,
+				what: 'stop() does nothing once the machine is in a state with no step out, so it is never stopped'
 			}
 		],
 		today: []
@@ -160,7 +165,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Cleanups: '{1, 2, 3}' },
 		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
 		properties: ['ChildFirst', 'AtOnceWhenClosed'],
-		liveness: [],
+		liveness: ['ClosesReturn'],
 		bugs: [
 			{
 				name: 'close_reruns',
@@ -196,6 +201,11 @@ export const MODELS: readonly Model[] = [
 				name: 'return_bottom_only',
 				breaks: DEADLOCK,
 				what: "a close made inside another scope's close never returns, so the close it was made in never ends"
+			},
+			{
+				name: 'close_spins',
+				breaks: 'ClosesReturn',
+				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
 			}
 		],
 		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }]
@@ -206,7 +216,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
 		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
 		properties: [],
-		liveness: [],
+		liveness: ['CallerHears'],
 		bugs: [
 			{
 				name: 'no_join',
@@ -232,6 +242,11 @@ export const MODELS: readonly Model[] = [
 				name: 'leave_keeps_flight',
 				breaks: 'LastOutStops',
 				what: 'the last caller leaving does not stop the work'
+			},
+			{
+				name: 'shared_never_lands',
+				breaks: 'CallerHears',
+				what: 'the work of a flight two callers share never lands, so neither caller hears it'
 			}
 		],
 		today: []
@@ -351,7 +366,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
 		invariants: ['Exclusive', 'NoWaitWhileFree', 'InOrderAsked'],
 		properties: ['StaleFreeRefused'],
-		liveness: [],
+		liveness: ['WaiterServed'],
 		bugs: [
 			{
 				name: 'token_reused',
@@ -372,6 +387,11 @@ export const MODELS: readonly Model[] = [
 				name: 'lifo',
 				breaks: 'InOrderAsked',
 				what: 'a free() hands the lock to the newest waiter'
+			},
+			{
+				name: 'free_refused_while_waited',
+				breaks: 'WaiterServed',
+				what: "the holder's free() is refused while others wait, so the lock is never handed on"
 			}
 		],
 		today: []

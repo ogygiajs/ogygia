@@ -37,13 +37,14 @@ AcquireWaits(o) ==
     /\ queue' = Append(queue, [owner |-> o, ticket |-> asks + 1])
     /\ UNCHANGED <<cur, minted, tok, granted>>
 
-\* Owner o frees with its token: the holder's free hands the lock on; any other is refused.
+\* Owner o frees with its token: the holder's free hands the lock on; any other is refused. A
+\* hand-off mints a token for an ask, so a run mints at most MaxTokens + MaxAsks.
 Frees(o) ==
     /\ tok[o] # 0
+    /\ ~(Bug("free_refused_while_waited") /\ tok[o] = cur /\ queue # <<>>)
     /\ IF tok[o] = cur \/ Bug("free_any")
        THEN IF queue # <<>> /\ ~Bug("free_no_handoff")
-            THEN /\ minted < MaxTokens
-                 /\ LET w == IF Bug("lifo") THEN queue[Len(queue)] ELSE Head(queue) IN
+            THEN /\ LET w == IF Bug("lifo") THEN queue[Len(queue)] ELSE Head(queue) IN
                     /\ minted' = minted + 1
                     /\ cur' = minted + 1
                     /\ tok' = [tok EXCEPT ![o] = 0, ![w.owner] = minted + 1]
@@ -69,26 +70,31 @@ AcquireAborted(o) ==
     /\ UNCHANGED <<cur, minted, tok, asks, granted>>
 
 \* The lock is free, nobody waits and no owner holds a token: nothing is left to run until an owner
-\* asks again (a run mints at most MaxTokens tokens, so it ends once they are all minted).
+\* asks again (take and seize mint at most MaxTokens tokens, so a run ends once they are minted).
 Rests ==
     /\ cur = 0
     /\ queue = <<>>
     /\ \A o \in Owners : tok[o] = 0
     /\ UNCHANGED vars
 
+\* What the design owes: an owner holding a token frees it once its work ends (`try { ... } finally
+\* { free(token) }`). Work that never ends holds the lock for ever, in any lock.
+Owed == \E o \in Owners : Frees(o)
+
 Next ==
     \/ \E o \in Owners : Takes(o)
     \/ \E o \in Owners : AcquireWaits(o)
-    \/ \E o \in Owners : Frees(o)
+    \/ Owed
     \/ \E o \in Owners : Seizes(o)
     \/ \E o \in Owners : AcquireAborted(o)
     \/ Rests
 
-Spec == Init /\ [][Next]_vars
+Spec == Init /\ [][Next]_vars /\ \A o \in Owners : WF_vars(Frees(o))
 
 Exclusive == P!Exclusive({o \in Owners : tok[o] # 0 /\ tok[o] = cur})
 StaleFreeRefused == [][\A o \in Owners :
     P!StaleFreeRefused(tok[o] # 0 /\ tok[o] # cur /\ tok'[o] = 0, cur, cur')]_vars
 NoWaitWhileFree == P!NoWaitWhileFree(queue, cur # 0)
 InOrderAsked == P!InOrderAsked(granted)
+WaiterServed == \A o \in Owners : Queued(o) ~> P!Served(Queued(o))
 ====

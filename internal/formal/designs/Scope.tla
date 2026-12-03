@@ -137,7 +137,9 @@ CloseReturns ==
               /\ UNCHANGED owed
          [] OTHER ->
               /\ closed' = IF Bug("close_reruns") THEN [closed EXCEPT ![Top.scope] = TRUE] ELSE closed
-              /\ stack' = Pop(stack)
+              /\ stack' = IF Bug("close_spins") /\ Len(stack) > 1
+                          THEN [stack EXCEPT ![Len(stack)].phase = "take"]
+                          ELSE Pop(stack)
               /\ UNCHANGED owed
     /\ UNCHANGED <<held, owner, ran, order, snap>>
 
@@ -146,9 +148,9 @@ Rests ==
     /\ stack = <<>>
     /\ UNCHANGED vars
 
-Next ==
-    \/ \E s \in Scopes : AppGives(s)
-    \/ \E s \in Scopes : AppCloses(s)
+\* What the design owes once the app closed a scope: the close's own steps, and each cleanup it
+\* calls returning.
+Owed ==
     \/ ChildCloses
     \/ ParentWaitsForChild
     \/ NoChildToClose
@@ -157,9 +159,15 @@ Next ==
     \/ \E s \in Scopes : CleanupCloses(s)
     \/ \E s \in Scopes : CleanupGives(s)
     \/ CloseReturns
+
+Next ==
+    \/ \E s \in Scopes : AppGives(s)
+    \/ \E s \in Scopes : AppCloses(s)
+    \/ Owed
     \/ Rests
 
-Spec == Init /\ [][Next]_vars
+\* A close in progress goes on: a cleanup that never returns hangs any code, not only a scope.
+Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
 
 RunsOnce == \A d \in Cleanups : P!RunsOnce(ran[d])
 
@@ -180,4 +188,6 @@ NewestFirst == \A s \in Scopes : P!NewestFirst(snap[s], order)
 
 AtOnceWhenClosed == [][\A d \in Cleanups :
     (owner[d] = "none" /\ owner'[d] # "none" /\ closed[owner'[d]]) => P!RunsAtOnce(ran'[d])]_vars
+
+ClosesReturn == (stack # <<>>) ~> P!AllRan(stack)
 ====

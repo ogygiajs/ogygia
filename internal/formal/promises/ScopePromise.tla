@@ -20,6 +20,10 @@ RunsAtOnce(runs) == runs = 1
 \* signal, then the rest."
 ChildClosedFirst(child_closed, child_holds) == child_closed /\ child_holds = 0
 
+\* close(): "Throws what cleanups threw, after all ran." A close returns once all its cleanups ran,
+\* and so does every close made inside it. `closing` is the closes still in progress.
+AllRan(closing) == closing = <<>>
+
 \* defer(cleanup): "Runs once on close, newest first." `held` is what the scope held as it closed,
 \* oldest first; `ran` is every cleanup run so far, in the order they ran.
 NewestFirst(held, ran) ==

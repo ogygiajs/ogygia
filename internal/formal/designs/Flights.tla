@@ -51,6 +51,7 @@ Gets(c) ==
 \* Flight f lands: its callers hear it; an answer may be kept (`keep`), a failure never is.
 Lands(f, outcome, keep) ==
     /\ landed[f] = "out"
+    /\ ~(Bug("shared_never_lands") /\ Cardinality(Waiting(f)) > 1)
     /\ landed' = [landed EXCEPT ![f] = outcome]
     /\ caller' = [c \in Callers |->
            IF c \in Waiting(f) THEN (IF outcome = "ok" THEN "answered" ELSE "failed") ELSE caller[c]]
@@ -113,9 +114,13 @@ Rests ==
     /\ \A c \in Callers : caller[c] # "waiting"
     /\ UNCHANGED vars
 
+\* What the design owes: a flight's work, which the code waits on, ends (with an answer or a
+\* failure). Work that never ends holds its callers for ever, in any code.
+Owed == \E f \in Flights, outcome \in {"ok", "failed"}, keep \in BOOLEAN : Lands(f, outcome, keep)
+
 Next ==
     \/ \E c \in Callers : Gets(c)
-    \/ \E f \in Flights, outcome \in {"ok", "failed"}, keep \in BOOLEAN : Lands(f, outcome, keep)
+    \/ Owed
     \/ \E f \in Flights : LandsLate(f)
     \/ Drops
     \/ \E c \in Callers : Leaves(c)
@@ -123,11 +128,12 @@ Next ==
     \/ \E c \in Callers : AsksAgain(c)
     \/ Rests
 
-Spec == Init /\ [][Next]_vars
+Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
 
 OneFlight == P!OneFlight({f \in Flights : landed[f] = "out"})
 KeptIsAnAnswer == entry = "kept" => P!KeptIsAnAnswer(TRUE, landed[kept_from])
 NoCallerHangs == \A c \in Callers :
     caller[c] = "waiting" => P!WaitsOnAFlight(TRUE, landed[joined[c]])
 LastOutStops == \A f \in Flights : P!OutHasACaller(landed[f] = "out", Waiting(f))
+CallerHears == \A c \in Callers : (caller[c] = "waiting") ~> P!Heard(caller[c] = "waiting")
 ====

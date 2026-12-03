@@ -89,18 +89,20 @@ Rests ==
     /\ line = <<>>
     /\ UNCHANGED vars
 
+\* What the design owes: a started job's work ends and it releases its place (start(job, place):
+\* "place is its until place.release()"; work that never ends holds its place for ever, in any
+\* queue).
+Owed == \E j \in Jobs : Releases(j)
+
 Next ==
     \/ \E j \in Jobs : Pushes(j)
-    \/ \E j \in Jobs : Releases(j)
+    \/ Owed
     \/ \E j \in Jobs : ReleasesAgain(j)
     \/ \E j \in Jobs : DeadlineComes(j)
     \/ \E j \in Jobs : Cancelled(j)
     \/ OwnerCloses
     \/ Rests
 
-
-\* A started job's work ends and it releases its place (start(job, place): "place is its until
-\* place.release()"; work that never ends holds its place for ever, in any queue).
 Spec == Init /\ [][Next]_vars /\ \A j \in Jobs : WF_vars(Releases(j))
 
 AtMostMax == P!AtMostMax(Started, Max)

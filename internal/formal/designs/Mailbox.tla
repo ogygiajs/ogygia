@@ -99,16 +99,20 @@ Rests ==
     /\ \A h \in Handlers : pc[h] \notin {"running", "waiting", "ready", "queued"}
     /\ UNCHANGED vars
 
-Next ==
-    \/ \E g \in Handlers : AppPosts(g)
-    \/ \E h, g \in Handlers : HandlerPosts(h, g)
+\* What the design owes: a running handler returns (it waits or ends), and what a handler waits on
+\* settles.
+Owed ==
     \/ \E h \in Handlers : HandlerWaits(h)
     \/ \E h \in Handlers : HandlerEnds(h)
     \/ \E h \in Handlers : WorkSettles(h)
+
+Next ==
+    \/ \E g \in Handlers : AppPosts(g)
+    \/ \E h, g \in Handlers : HandlerPosts(h, g)
+    \/ Owed
     \/ OwnerCloses
     \/ Rests
 
-\* A running handler returns (it waits or ends), and what a handler waits on settles.
 Spec ==
     /\ Init /\ [][Next]_vars
     /\ \A h \in Handlers : WF_vars(HandlerWaits(h) \/ HandlerEnds(h))

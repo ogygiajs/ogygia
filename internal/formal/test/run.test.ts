@@ -41,7 +41,15 @@ describe('pnpm formal', () => {
 		it(`gives the same verdicts and traces for ${m.name} with a step that changes nothing`, () => {
 			const out = check_models([m], edited(m.name, step_that_changes_nothing));
 			assert.deepEqual(out.failures, []);
-			for (const [file, text] of out.traces) assert.equal(text, clean.traces.get(file), file);
+			assert.deepEqual(
+				[...out.traces.keys()],
+				m.bugs.map((b) => `${m.name}.${b.name}.txt`)
+			);
+			for (const b of m.bugs) {
+				if (m.liveness.includes(b.breaks)) continue;
+				const file = `${m.name}.${b.name}.txt`;
+				assert.equal(out.traces.get(file), clean.traces.get(file), file);
+			}
 		});
 
 		it(`fails ${m.name} when its Rests rests in any state`, () => {

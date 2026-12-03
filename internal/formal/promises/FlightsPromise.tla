@@ -14,6 +14,10 @@ KeptIsAnAnswer(kept, landed) == kept => landed = "ok"
 \* flight still out (AGENTS.md: "A wait never hangs").
 WaitsOnAFlight(waiting, landed) == waiting => landed = "out"
 
+\* get(): "Joins, gives the kept answer, or starts a flight": a caller that joined a flight hears
+\* it once the flight's work ends, whoever started it.
+Heard(waiting) == ~waiting
+
 \* "The last caller out stops the work ... the flight's own signal aborts only when every caller
 \* has left": a flight out has a caller.
 OutHasACaller(out, callers) == out => callers # {}

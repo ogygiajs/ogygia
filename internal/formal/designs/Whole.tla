@@ -55,8 +55,10 @@ Next ==
     \/ WorkLands
     \/ Rests
 
-\* Once every part settled, the whole lands (Promise.all settles).
-Spec == Init /\ [][Next]_vars /\ WF_vars(WorkLands)
+\* What the design owes: once every part settled, the whole lands (Promise.all settles).
+Owed == WorkLands
+
+Spec == Init /\ [][Next]_vars /\ WF_vars(Owed)
 
 Fresh == result = "value" => P!NoStalePart(part)
 NeverHangs == P!SettledOnceClosed(open, result)

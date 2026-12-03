@@ -1,0 +1,16 @@
+Waits, with the planted bug final_not_stopped: stop() does nothing once the machine is in a state with no step out, so it is never stopped
+It leaves the design stuck.
+
+1. It starts.
+     stopped = FALSE
+     state = "building"
+     wait = [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+2. Waits.
+     wait: [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+       -> [w1 |-> [kind |-> "building", status |-> "value", got |-> "building"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+3. Waits.
+     wait: [w1 |-> [kind |-> "building", status |-> "value", got |-> "building"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+       -> [w1 |-> [kind |-> "building", status |-> "value", got |-> "building"], w2 |-> [kind |-> "building", status |-> "value", got |-> "building"]]
+4. Moves.
+     state: "building"
+       -> "discarded"

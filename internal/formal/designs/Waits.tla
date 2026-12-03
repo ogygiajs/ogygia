@@ -55,6 +55,7 @@ Moves(t) ==
 
 Stops ==
     /\ ~stopped
+    /\ ~(Bug("final_not_stopped") /\ Steps(state) = {})
     /\ stopped' = TRUE
     /\ wait' = [w \in Waiters |->
            IF wait[w].status = "pending" /\ ~Bug("stop_keeps_waits")
@@ -66,6 +67,10 @@ Rests ==
     /\ stopped
     /\ \A w \in Waiters : wait[w].status # "idle"
     /\ UNCHANGED vars
+
+\* Nothing is owed: every step is the app's (a wait, a move, a stop), and a wait settles in the
+\* step that answers it or puts it out of reach.
+Owed == FALSE
 
 Next ==
     \/ \E w \in Waiters, k \in States : Waits(w, k)
