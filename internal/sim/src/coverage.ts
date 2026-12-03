@@ -136,12 +136,26 @@ function after_of(
 	return out;
 }
 
-/** The definer of a `definer<S>()({ ... })` call, or null. */
-function definer_of(n: Node): string | null {
+/** The names a module calls a definer by: its own names, and each import of one under another. */
+function definers_of(ast: unknown): Map<string, string> {
+	const out = new Map<string, string>([...DEFINERS].map((d) => [d, d]));
+	for (const s of (ast as Node).body as Node[])
+		if (is(s, 'ImportDeclaration'))
+			for (const spec of s.specifiers as Node[]) {
+				const imported = spec.imported as Node | undefined;
+				const name = is(imported, 'Identifier') ? (imported.name as string) : literal(imported);
+				if (is(spec, 'ImportSpecifier') && name !== null && DEFINERS.has(name))
+					out.set((spec.local as Node).name as string, name);
+			}
+	return out;
+}
+
+/** The definer of a `definer<S>()({ ... })` call (by its own name), or null. */
+function definer_of(n: Node, definers: ReadonlyMap<string, string>): string | null {
 	const callee = n.callee as Node;
 	const definer = is(callee, 'CallExpression') ? (callee.callee as Node) : null;
-	if (is(definer, 'Identifier') && DEFINERS.has(definer.name as string))
-		return definer.name as string;
+	const own = is(definer, 'Identifier') ? definers.get(definer.name as string) : undefined;
+	if (own !== undefined) return own;
 	if (
 		is(definer, 'MemberExpression') &&
 		is(definer.property, 'Identifier') &&
@@ -149,6 +163,13 @@ function definer_of(n: Node): string | null {
 	)
 		return definer.property.name as string;
 	return null;
+}
+
+/** Whether a source file may define a machine or a flights: it names a definer or a flights maker
+ *  somewhere (a renamed import still names it, and a call needs no type arguments). */
+export function may_define(source: string): boolean {
+	for (const name of DEFINERS) if (source.includes(name)) return true;
+	return source.includes('flights') || source.includes('Flights');
 }
 
 /**
@@ -163,10 +184,11 @@ export function read_definitions(ast: unknown): { defs: ReadDefinition[]; unread
 		if (is(s, 'VariableDeclaration'))
 			for (const d of s.declarations as Node[])
 				if (is(d.id, 'Identifier')) consts.set(d.id.name as string, d.init);
+	const definers = definers_of(ast);
 	const defs: ReadDefinition[] = [];
 	const unread: Unread[] = [];
 	walk(ast, (n) => {
-		if (!is(n, 'CallExpression') || definer_of(n) === null) return;
+		if (!is(n, 'CallExpression') || definer_of(n, definers) === null) return;
 		const at = n.start as number;
 		const config = bare((n.arguments as unknown[])[0]);
 		if (!is(config, 'ObjectExpression'))
@@ -240,15 +262,9 @@ export function universe(root: string): Map<string, MachineDef> {
 	for (const pkg of PACKAGES)
 		for (const file of files(join(root, 'packages', pkg, 'src'))) {
 			const source = readFileSync(file, 'utf8');
-			if (
-				!source.includes('machine<') &&
-				!source.includes('definition<') &&
-				!source.includes('Definition<') &&
-				!source.includes('flights') &&
-				!source.includes('Flights')
-			)
-				continue;
+			if (!may_define(source)) continue;
 			const ast = parseAst(source, { lang: 'ts' }) as unknown as Node;
+			const definers = definers_of(ast);
 			const consts = new Map<string, unknown>();
 			for (const s of ast.body as Node[])
 				if (is(s, 'VariableDeclaration'))
@@ -291,7 +307,7 @@ export function universe(root: string): Map<string, MachineDef> {
 				const callee = n.callee as Node;
 				const config = bare((n.arguments as unknown[])[0]);
 				if (!is(config, 'ObjectExpression')) return;
-				if (definer_of(n) !== null) return;
+				if (definer_of(n, definers) !== null) return;
 				// flights({ name }), flights.keyed<I>()({ name }), link().flights.keyed<I>()({ name }),
 				// plainFlights({ name }), plainFlights.keyed<I>()({ name })
 				const names_flights = (n: unknown): boolean =>

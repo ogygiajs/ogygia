@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { basename, join, relative, resolve } from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
 import { parse as parse_svelte } from 'svelte/compiler';
-import { read_definitions } from 'ogygia-internal-sim/src/coverage.ts';
+import { may_define, read_definitions } from 'ogygia-internal-sim/src/coverage.ts';
 import type { MachineGraph } from '@ogygia/machine';
 
 /** The repository this checkout is. */
@@ -57,7 +57,6 @@ async function rules_runtime(): Promise<Runtime> {
 }
 
 const SOURCE = /\.(ts|svelte)$/;
-const DEFINES = /machine<|definition<|Definition</;
 
 function sources(dir: string): string[] {
 	const out: string[] = [];
@@ -93,7 +92,7 @@ export async function definitions(
 		if (!existsSync(src)) continue;
 		for (const path of sources(src).sort()) {
 			const text = readFileSync(path, 'utf8');
-			if (!DEFINES.test(text)) continue;
+			if (!may_define(text)) continue;
 			const file = relative(root, path);
 			const stem = basename(path).replace(SOURCE, '');
 			for (const program of programs(path, text)) {
