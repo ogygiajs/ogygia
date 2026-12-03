@@ -4,6 +4,7 @@ It breaks NothingStuck.
 1. It starts.
      posted = <<>>
      pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
      holder = 0
      queue = <<>>
      started = <<>>
@@ -27,5 +28,7 @@ It breaks NothingStuck.
 4. Handler waits.
      pc: <<"running", "queued", "new">>
        -> <<"waiting", "queued", "new">>
+     waited: <<0, 0, 0>>
+       -> <<1, 0, 0>>
      holder: 1
        -> 0

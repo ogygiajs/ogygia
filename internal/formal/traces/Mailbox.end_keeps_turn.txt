@@ -4,6 +4,7 @@ It leaves the design stuck.
 1. It starts.
      posted = <<>>
      pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
      holder = 0
      queue = <<>>
      started = <<>>

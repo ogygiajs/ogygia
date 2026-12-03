@@ -201,7 +201,7 @@ describe('pnpm formal', () => {
 			edited('Queue', (text) => before_app(text, 'Spec == Init /\\ [][App]_vars'))
 		);
 		assert.deepEqual(out.failures, [
-			'Queue: designs/Queue.tla defines Spec itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests'
+			'Queue: Queue.tla defines Spec itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests'
 		]);
 	});
 

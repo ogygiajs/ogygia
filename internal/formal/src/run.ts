@@ -35,29 +35,106 @@ const TRACES = join(FORMAL, 'traces');
  * - `RestsOnlyWhenNothingOwed`: the design rests only when no step it owes is left. A `Rests` wider
  *   than that would hide a stuck state.
  * - `RestsChangesNothing`: a rest changes nothing.
+ * - `WhatStartedEnds`: each one the design owes is, again and again, owed nothing. Weak fairness on
+ *   `OwedBy(o)` is met by owed steps that go round for ever without ending; this is not, so every
+ *   one in `Owers` is held to a liveness property even when the design states none of its own.
  */
 const STUCK = 'GoesOnOrRests';
 const SAFE = { invariants: ['RestsOnlyWhenNothingOwed'], properties: ['RestsChangesNothing'] };
-const HELD = { invariants: [STUCK, ...SAFE.invariants], properties: SAFE.properties };
+const HELD = {
+	invariants: [STUCK, ...SAFE.invariants],
+	properties: [...SAFE.properties, 'WhatStartedEnds']
+};
 
 /**
  * What a design declares: `Init`, `App` (every step of the app), `Owers` and `OwedBy(o)` (what each
  * one it owes is owed) and `Rests`. The run builds `Owed`, `Next` and `Spec` from them, with weak
  * fairness on each `OwedBy(o)` and on nothing else: fairness is only ever on what the design owes,
- * by construction, never on an app's choice. A design that writes fairness, or any of the three,
- * itself is refused by name.
+ * by construction, never on an app's choice. A design that writes any of the three itself is
+ * refused by name, and so is fairness or `ENABLED` in any module a run reads: only the run says
+ * what is fair and reads what is enabled, so `Rests` and every property say something of their own.
  */
 const BUILT = /^(Owed|Next|Spec)\b[^=\n]*==/m;
 const FAIRNESS = /\b[WS]F_/;
+const ENABLED = /\bENABLED\b/;
 
-/** Why a design's text is refused, or null: it states fairness, or what the run builds. */
-function refused(m: Model, text: string): string | null {
-	const fair = FAIRNESS.exec(text);
-	if (fair !== null)
-		return `${m.name}: designs/${m.name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
+/** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
+ *  extend or instance, on down. */
+function read_by(m: Model, modules: Record<string, string>): string[] {
+	const seen: string[] = [];
+	const next = [m.name, ...(m.over === undefined ? [] : [m.over])];
+	for (let name = next.shift(); name !== undefined; name = next.shift()) {
+		const text = modules[name];
+		if (text === undefined || seen.includes(name)) continue;
+		seen.push(name);
+		for (const e of text.matchAll(/^EXTENDS ([^\n]+)/gm))
+			for (const n of e[1]!.split(',')) next.push(n.trim());
+		for (const i of text.matchAll(/\bINSTANCE (\w+)/g)) next.push(i[1]!);
+	}
+	return seen;
+}
+
+/** Each top-level definition of a module, by name: the text after its `==`. */
+function definitions(text: string): Map<string, string> {
+	const out = new Map<string, string>();
+	let name: string | null = null;
+	for (const line of text.split('\n')) {
+		const head = /^(\w+)(?:\([^)]*\))? ==(.*)$/.exec(line);
+		if (head !== null) {
+			name = head[1]!;
+			out.set(name, head[2]!);
+		} else if (/^\S/.test(line)) name = null;
+		else if (name !== null) out.set(name, `${out.get(name)!}\n${line}`);
+	}
+	return out;
+}
+
+/** The first of `owed` that `from` reads, itself or through the module's other definitions. */
+function reads_any(
+	defs: Map<string, string>,
+	from: string,
+	owed: ReadonlySet<string>
+): string | null {
+	const seen = new Set<string>([from]);
+	const next = [from];
+	for (let name = next.shift(); name !== undefined; name = next.shift())
+		for (const [word] of (defs.get(name) ?? '').matchAll(/\b[A-Za-z_]\w*\b/g)) {
+			if (owed.has(word)) return word;
+			if (defs.has(word) && !seen.has(word)) {
+				seen.add(word);
+				next.push(word);
+			}
+		}
+	return null;
+}
+
+/** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`;
+ *  its design defines what the run builds, writes `Rests` from what it owes, or owes nothing while
+ *  its model does not say why. */
+function refused(m: Model, modules: Record<string, string>): string | null {
+	for (const name of read_by(m, modules)) {
+		const text = modules[name]!;
+		const fair = FAIRNESS.exec(text);
+		if (fair !== null)
+			return `${m.name}: ${name}.tla states fairness itself (${fair[0]}...): the run builds it, weak fairness on each OwedBy(o) and nothing else, so it is only ever on what the design owes`;
+		if (ENABLED.test(text))
+			return `${m.name}: ${name}.tla reads ENABLED: only the run reads what is enabled, so a Rests or a property written from it says nothing of its own; write it from the state`;
+	}
+	const text = modules[m.name] ?? '';
 	const built = BUILT.exec(text);
 	if (built !== null)
-		return `${m.name}: designs/${m.name}.tla defines ${built[1]} itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests`;
+		return `${m.name}: ${m.name}.tla defines ${built[1]} itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests`;
+	const defs = definitions(text);
+	const owed = new Set(['Owed', 'OwedBy']);
+	for (const [word] of (defs.get('OwedBy') ?? '').matchAll(/\b[A-Za-z_]\w*\b/g))
+		if (defs.has(word)) owed.add(word);
+	const read = reads_any(defs, 'Rests', owed);
+	if (read !== null)
+		return `${m.name}: ${m.name}.tla's Rests reads ${read}, which is what it owes: write Rests from the state (nothing held, nobody waiting), never from what it owes`;
+	if (owes_nothing(text) && m.owes_nothing === undefined)
+		return `${m.name}: ${m.name}.tla owes nothing (Owers == {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends`;
+	if (!owes_nothing(text) && m.owes_nothing !== undefined)
+		return `${m.name}: its model says it owes nothing (owes_nothing), and ${m.name}.tla's Owers is not {}`;
 	return null;
 }
 
@@ -87,6 +164,7 @@ function root_of(design: string, machine: string | undefined): { name: string; t
 		${STUCK} == ENABLED <<Owed>>_vars \\/ ENABLED Rests
 		RestsOnlyWhenNothingOwed == ENABLED Rests => ~ENABLED <<Owed>>_vars
 		RestsChangesNothing == [][~Rests]_vars
+		WhatStartedEnds == \\A o \\in Owers : []<>~ENABLED <<OwedBy(o)>>_vars
 		====
 	`;
 	return { name, text: `${text}\n` };
@@ -166,7 +244,7 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
 		const text = modules[m.name] ?? '';
-		const why = refused(m, text);
+		const why = refused(m, modules);
 		if (why !== null) {
 			failures.push(why);
 			continue;

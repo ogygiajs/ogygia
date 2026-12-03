@@ -34,6 +34,9 @@ export interface Model {
 	 *  on each `OwedBy(o)` it declares, and on nothing else. */
 	readonly liveness: readonly string[];
 	readonly bugs: readonly Bug[];
+	/** Why its design owes nothing (`Owers == {}`): every step is the app's. Required exactly when
+	 *  the design owes nothing, so a design never drops what it owes without saying why. */
+	readonly owes_nothing?: string;
 	/** The planted bugs the code on main still has, each with the issue that fixes it. */
 	readonly today: readonly Today[];
 }
@@ -121,6 +124,8 @@ export const MODELS: readonly Model[] = [
 				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
 			}
 		],
+		owes_nothing:
+			"every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
 		today: []
 	},
 	{
@@ -399,9 +404,9 @@ export const MODELS: readonly Model[] = [
 	{
 		name: 'Mailbox',
 		code: ['packages/machine/src/mailbox.ts'],
-		constants: { Handlers: '{1, 2, 3}' },
+		constants: { Handlers: '{1, 2, 3}', MaxWaits: '2' },
 		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
-		properties: ['DroppedNeverRuns'],
+		properties: ['DroppedNeverRuns', 'JoinsAtTheBack'],
 		liveness: ['GetsItsTurn'],
 		bugs: [
 			{
@@ -436,8 +441,8 @@ export const MODELS: readonly Model[] = [
 			},
 			{
 				name: 'resume_cuts_line',
-				breaks: 'GetsItsTurn',
-				what: 'a handler whose wait settled goes to the front of the queue, so two handlers that keep waiting starve a queued one'
+				breaks: 'JoinsAtTheBack',
+				what: 'a handler whose wait settled goes to the front of the queue, ahead of the jobs queued before it'
 			},
 			{
 				name: 'busy_take_back_lost',

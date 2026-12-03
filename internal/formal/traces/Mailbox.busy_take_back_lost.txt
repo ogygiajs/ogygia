@@ -4,6 +4,7 @@ It breaks GetsItsTurn.
 1. It starts.
      posted = <<>>
      pc = <<"new", "new", "new">>
+     waited = <<0, 0, 0>>
      holder = 0
      queue = <<>>
      started = <<>>
@@ -34,6 +35,8 @@ It breaks GetsItsTurn.
 5. Handler waits.
      pc: <<"running", "queued", "queued">>
        -> <<"waiting", "running", "queued">>
+     waited: <<0, 0, 0>>
+       -> <<1, 0, 0>>
      holder: 1
        -> 2
      queue: <<[h |-> 2, kind |-> "start"], [h |-> 3, kind |-> "start"]>>
@@ -49,6 +52,8 @@ It breaks GetsItsTurn.
 8. Handler waits.
      pc: <<"lost", "running", "queued">>
        -> <<"lost", "waiting", "running">>
+     waited: <<1, 0, 0>>
+       -> <<1, 1, 0>>
      holder: 2
        -> 3
      queue: <<[h |-> 3, kind |-> "start"]>>
@@ -61,7 +66,37 @@ It breaks GetsItsTurn.
 10. Taken back.
      pc: <<"lost", "settled", "running">>
        -> <<"lost", "lost", "running">>
-11. Handler ends.
+11. Handler waits.
+     pc: <<"lost", "lost", "running">>
+       -> <<"lost", "lost", "waiting">>
+     waited: <<1, 1, 0>>
+       -> <<1, 1, 1>>
+     holder: 3
+       -> 0
+12. Work settled.
+     pc: <<"lost", "lost", "waiting">>
+       -> <<"lost", "lost", "settled">>
+13. Taken back.
+     pc: <<"lost", "lost", "settled">>
+       -> <<"lost", "lost", "running">>
+     holder: 0
+       -> 3
+14. Handler waits.
+     pc: <<"lost", "lost", "running">>
+       -> <<"lost", "lost", "waiting">>
+     waited: <<1, 1, 1>>
+       -> <<1, 1, 2>>
+     holder: 3
+       -> 0
+15. Work settled.
+     pc: <<"lost", "lost", "waiting">>
+       -> <<"lost", "lost", "settled">>
+16. Taken back.
+     pc: <<"lost", "lost", "settled">>
+       -> <<"lost", "lost", "running">>
+     holder: 0
+       -> 3
+17. Handler ends.
      pc: <<"lost", "lost", "running">>
        -> <<"lost", "lost", "done">>
      holder: 3

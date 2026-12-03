@@ -49,7 +49,9 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    a job holding a queue's place releases it, an owner holding a lock frees it). Work that never
    ends hangs any code, so no primitive can promise past it. One owed per thing that can be owed
    at once (each handler, job, owner, flight, item), or one (`{"move"}`) when only one thing is in
-   progress at a time. `Owers == {}` when every step is the app's.
+   progress at a time. `Owers == {}` when every step is the app's, and then the model in
+   `src/models.ts` says why in `owes_nothing` (the run refuses one without the other, so a design
+   never drops what it owes unsaid).
 5. Name the design's end: a `Rests` action that is enabled exactly when nothing is owed (no move,
    close, turn, try or flight in progress; what is left is the app's to do) and changes nothing.
    The run builds the rest, the same for every design, in `src/run.ts`:
@@ -60,19 +62,27 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    Spec == Init /\ [][Next]_vars /\ \A o \in Owers : WF_vars(OwedBy(o))
    ```
 
-   so fairness is only ever on what the design owes, by construction. A design that writes
-   `WF_`, `SF_`, `Owed`, `Next` or `Spec` is refused by name. Every run holds each design to three
-   rules:
+   so fairness is only ever on what the design owes, by construction. A design that defines
+   `Owed`, `Next` or `Spec` is refused by name, and so is `WF_`, `SF_` or `ENABLED` in any module
+   a run reads (the design, its machine, and every module they extend or instance, the promises
+   and `Prelude` among them): only the run says what is fair and reads what is enabled. Every run
+   holds each design to four rules:
    - `GoesOnOrRests`: in every state a step the design owes can be taken and changes something,
      or the design rests. Only an owed step counts: an app's step (a close, a cancel, a deadline)
      never stands in for the design's own progress, and a step that changes nothing never hides a
      stuck state.
    - `RestsOnlyWhenNothingOwed`: `Rests` is never enabled while a step of `Owed` is.
    - `RestsChangesNothing`: a rest changes nothing.
+   - `WhatStartedEnds`: each one in `Owers` is, again and again, owed nothing
+     (`\A o \in Owers : []<>~ENABLED <<OwedBy(o)>>_vars`). Weak fairness is met by owed steps that
+     go round for ever without ending; this is not, so every one the design owes is held to a
+     liveness property even when the design states none of its own. App code a design calls ends
+     too: a handler waits at most `MaxWaits` times.
 
    Together the first two pin `Rests` from both sides: it is enabled exactly when no owed step is.
-   Write it from the state (no handler waiting, no place held), never from `Owed`, so it says
-   independently what is in progress.
+   Write it from the state (no handler waiting, no place held), never from what it owes: a `Rests`
+   that reads `Owed`, `OwedBy` or an action `OwedBy` names, itself or through another definition,
+   is refused by name, so it says independently what is in progress.
 
 6. Define each property as an operator of the design that reads the promise: a state property
    for `invariants`, an action property (`[][...]_vars`) for `properties`, and `P ~> Q` for
@@ -112,8 +122,11 @@ the design's `Rests` is not wide enough to hide a stuck state and that what it o
 not only because a safety property happened to break first. `test/run.test.ts` holds the runner
 to this: for every design that owes anything, a `Rests` widened to rest anywhere fails the run; a
 step that changes nothing added to `App` changes no verdict; a mailbox that never takes one
-handler back fails both by its liveness and, with that taken away, by `GoesOnOrRests` alone; and
-fairness or a `Spec` written in a design is refused by name.
+handler back fails both by its liveness and, with that taken away, by `GoesOnOrRests` alone; a
+close that goes round for ever fails by `WhatStartedEnds` with Scope's own liveness taken away;
+and fairness or a `Spec` written in a design, fairness written in `Prelude`, a `Rests` that reads
+`ENABLED`, `OwedBy` or an owed action, and `Owers == {}` with no `owes_nothing` are each refused
+by name.
 
 ## Read a trace
 
