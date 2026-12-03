@@ -1,4 +1,4 @@
-import type { NodeView, ParsePlugin } from 'mdsvex/compile';
+import type { NodeView, ParsePlugin, PluginContext } from 'mdsvex/compile';
 import { random } from '@ogygia/machine';
 import { fnv1a32 } from '@ogygia/core/plugin/utils';
 import type { Heading, LinkRef } from '../index.ts';
@@ -133,14 +133,26 @@ export function document_plugin(
 	const seen_code = new Set<string>();
 	let section: string | null = null;
 
+	const later: Array<() => void> = [];
 	const overridden = (node: View, alt: string | null = null): void => {
 		if (!slotted.size || node.pending) return;
 		const tag = tag_of(node, node.depth);
-		if (tag !== null && slotted.has(tag)) slot(node, tag, alt);
+		if (tag !== null && slotted.has(tag)) later.push(() => slot(node, tag, alt));
+	};
+	const slug_source = (node: View, ctx: PluginContext): string => {
+		let out = '';
+		for (let c = node.first_child; c; c = c.next) {
+			const at = c.type === 'mustache' ? c.position : undefined;
+			out += at?.end ? source.slice(at.start.offset, at.end.offset) : ctx.text(c);
+		}
+		return out;
 	};
 
 	const plugin: ParsePlugin = {
 		name: 'ogygia',
+		document() {
+			for (const run of later) run();
+		},
 		heading: {
 			parse(node, ctx) {
 				return () => {
@@ -160,7 +172,7 @@ export function document_plugin(
 					let id: string | null = null;
 					if (explicit !== null) id = ctx.id(explicit, { fixed: true });
 					else if (o.headings) {
-						const own = slugify(text) || 'section';
+						const own = slugify(slug_source(node, ctx)) || 'section';
 						const parent = stack.length ? stack[stack.length - 1]!.id : null;
 						id = ctx.id(parent ? `${parent}-${own}` : own);
 					}
