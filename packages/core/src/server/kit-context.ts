@@ -42,7 +42,8 @@ interface RenderPagePort {
 	 *  reads `page.data`; `false`: it does not; `null`: unknown here (the request's kind decides).
 	 *  `region_id`: the server region the root renders, whose build answer can prove it reads none
 	 *  (`null`: no region known; an id the build has no answer for proves nothing). `given_code`:
-	 *  do its props hold code the build never saw (asked only once the build proves it reads none). */
+	 *  do its props hold code the build never saw (asked only once the build proves it reads none,
+	 *  and only when the request could still look its page up). */
 	ready(
 		reads_data: boolean | null,
 		region_id: string | null,
@@ -88,7 +89,8 @@ export function set_render_page_port(port: RenderPagePort | null): void {
  * Await before an async render root starts: the page this render belongs to, ready for the reader.
  * Inside a page request, on the client, or for a render that reads no `page.data`: nothing to wait for
  * (`undefined`, no microtask). `region_id`: the server region the root renders, when it is one;
- * `given_code`: whether its props hold code, asked only when the build proves the region reads none.
+ * `given_code`: whether its props hold code, asked only when the build proves the region reads none
+ * and the request could still look its page up.
  */
 export function kit_page_ready(
 	reads_data: boolean | null = null,
