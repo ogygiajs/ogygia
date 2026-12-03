@@ -1,4 +1,4 @@
-import { plainFlights, type Life, type Run } from '@ogygia/machine';
+import { plainFlights, STALE, type Life, type Run, type Stale } from '@ogygia/machine';
 import { createRun } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again } from './import-again.ts';
@@ -296,21 +296,22 @@ export function page_values_ready(region: Element): Promise<unknown> | null {
  * The classes the page value `text` holds (a streamed page value, resolved after the seed), settled
  * for the page the document loaded with, its stream's page, as {@link page_values_ready} settles a
  * seed's, before it is read (#2326). Once a navigation swapped that page out (or swaps it out
- * meanwhile), nothing more loads and nothing is said: no page on screen reads the value. `null`
- * when there is nothing to wait for.
+ * meanwhile), it is `STALE` (or settles `STALE`): nothing more loads, nothing is said, and the
+ * value is not read, as no page on screen reads it. `null` when there is nothing to wait for.
  */
-export function page_text_ready(text: string): Promise<unknown> | null {
+export function page_text_ready(text: string): Promise<unknown> | Stale | null {
 	const visit = runtime_session.document_visit;
-	if (!paths.length || visit.scope.closed) return null;
+	if (visit.scope.closed) return STALE;
+	if (!paths.length) return null;
 	const want = new Set<string>();
 	scan(text, want);
-	return read_for(visit, want, () => null);
+	return read_for(visit, want, () => STALE);
 }
 
 function read_for(
 	visit: PageVisit,
 	want: Set<string>,
-	again: () => Promise<unknown> | null
+	again: () => unknown
 ): Promise<unknown> | null {
 	const ready = settled(page_holder(visit), want);
 	if (ready === null) return null;
