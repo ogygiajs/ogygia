@@ -9,8 +9,10 @@ It breaks Settles.
      fetch = <<[state |-> "unborn", visit |-> 0, addr |-> "none"], [state |-> "unborn", visit |-> 0, addr |-> "none"]>>
      addr = "a1"
      shown = [visit |-> 0, addr |-> "none"]
+     told = FALSE
      arrived = 0
      visit = 0
+     refused = {}
      tries = 0
      hole = "idle"
 2. Connects.

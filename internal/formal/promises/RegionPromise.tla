@@ -23,9 +23,19 @@ EndsOnce(ends) == ends <= 1
 \* flight.
 LeftAtRest(left, detached, cold, live, running) == left => (detached /\ cold /\ ~live /\ ~running)
 
-\* region-wake.md, failed: "hydrating threw ... The error is said with its code." (4.4) AGENTS.md:
-\* "Every failure is either handled with a reason or reported with a message code."
-FailureSaid(failed, said) == failed => said
+\* region-wake.md, failed: "hydrating threw, its code could not load ... The error is said with
+\* its code." (4.4) AGENTS.md: "Every failure is either handled with a reason or reported with a
+\* message code." Once the runtime is done with it, every failure of the app's code (a module that
+\* throws, a component that throws) is said, a STALE one too.
+FailureSaid(failed, settled, said) == (failed /\ settled) => said
+
+\* region-wake.md, failed: a lifetime whose island failed to load or hydrate rests in `failed`,
+\* never quietly `cold` ("The server markup stays as it is").
+FailureShows(failed, settled, in_failed) == (failed /\ settled) => in_failed
+
+\* region-wake.md 4.5: a visit that is over "mounts nothing", and the guiding rule: "A region that
+\* left the page wakes nothing." An island is made live only while its region is on the page.
+MountsOnPage(made_live, on_page) == made_live => on_page
 
 \* AGENTS.md: "A wait never hangs." region-wake.md: waking ends in awake, failed or cold: a wake
 \* settles.

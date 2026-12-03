@@ -10,19 +10,26 @@
 \* elsewhere (a twin's fetch, a batch, a write). Each fetch it started lands (the network's step)
 \* with an answer, a kept fallback, a failure or a refusal; a fetch that lands for a lifetime or an
 \* address the hole is no longer at is STALE. A failure with nothing on screen waits for its retry
-\* timer (the code's step), then arms its schedule again.
+\* timer (the code's step), then arms its schedule again. A refusal stays at its address: whoever
+\* asks there later is refused at once, with no fetch. A hole's failure, once final, is told (a
+\* coded message); a fetch that lands STALE tells nothing.
 EXTENDS Prelude, Planted
 
 CONSTANTS Addresses, MaxVisits, MaxFetches, MaxTries, MaxArrivals
 
 Fetches == 1..MaxFetches
 
+\* `current` while the hole asks an address that refused, with no fetch of its own.
+AskedTheAddress == MaxFetches + 1
+
 Hole == INSTANCE Machine_core_region_machines_hole WITH state <- "idle", stopped <- FALSE
 Answer == INSTANCE Machine_core_region_machines_hole_answer WITH state <- "none", stopped <- FALSE
 
-VARIABLES dom, visit, addr, hole, tries, answer, shown, landed, fetch, current, arrived
+VARIABLES dom, visit, addr, hole, tries, answer, shown, landed, fetch, current, arrived, refused,
+          told
 
-vars == <<dom, visit, addr, hole, tries, answer, shown, landed, fetch, current, arrived>>
+vars == <<dom, visit, addr, hole, tries, answer, shown, landed, fetch, current, arrived, refused,
+          told>>
 
 P == INSTANCE HolePromise
 
@@ -45,11 +52,16 @@ Init ==
     /\ fetch = [f \in Fetches |-> Unborn]
     /\ current = 0
     /\ arrived = 0
+    /\ refused = {}
+    /\ told = FALSE
 
 \* Every move of the hole and of its answer is along an arrow of its machine.
 Arrows ==
     /\ hole' # hole => hole' \in Hole!Steps[hole]
     /\ answer' # answer => answer' \in Answer!Steps[answer]
+
+\* What was told stays told while the hole stays failed, and goes when it leaves `failed`.
+KeepsTold == told' = (hole' = "failed" /\ told)
 
 Paints(kind) ==
     /\ AnswerMay(kind)
@@ -67,7 +79,8 @@ Connects ==
        THEN hole' = "armed" /\ tries' = 0
        ELSE UNCHANGED <<hole, tries>>
     /\ landed' = FALSE
-    /\ UNCHANGED <<addr, answer, shown, fetch, current, arrived>>
+    /\ KeepsTold
+    /\ UNCHANGED <<addr, answer, shown, fetch, current, arrived, refused>>
 
 \* The app takes the hole off the page: its lifetime ends, and the hole rests.
 Leaves ==
@@ -77,21 +90,27 @@ Leaves ==
                ELSE "idle"
     /\ current' = 0
     /\ landed' = FALSE
-    /\ UNCHANGED <<visit, addr, tries, answer, shown, fetch, arrived>>
+    /\ KeepsTold
+    /\ UNCHANGED <<visit, addr, tries, answer, shown, fetch, arrived, refused>>
     /\ Arrows
 
-\* Its schedule fires, or a refresh asks it again: it fetches its address, in this lifetime.
+\* Its schedule fires, or a refresh asks it again: it fetches its address, in this lifetime. At an
+\* address that refused, it asks the address, with no fetch (`RefusedAtOnce`).
 Fires ==
     /\ dom = "in"
     /\ hole # "fetching"
     /\ HoleMay("fetching")
-    /\ Cardinality(Started) < MaxFetches
-    /\ LET f == Cardinality(Started) + 1 IN
-       /\ fetch' = [fetch EXCEPT ![f] = [state |-> "out", addr |-> addr, visit |-> visit]]
-       /\ current' = f
+    /\ IF addr \in refused /\ ~Bug("refusal_forgotten")
+       THEN /\ current' = AskedTheAddress
+            /\ UNCHANGED fetch
+       ELSE /\ Cardinality(Started) < MaxFetches
+            /\ LET f == Cardinality(Started) + 1 IN
+               /\ fetch' = [fetch EXCEPT ![f] = [state |-> "out", addr |-> addr, visit |-> visit]]
+               /\ current' = f
     /\ hole' = "fetching"
+    /\ told' = FALSE
     /\ landed' = FALSE
-    /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, arrived>>
+    /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, arrived, refused>>
 
 \* A refresh re-mints the hole at a new address: a fetch out at the old one is left.
 Remints ==
@@ -101,19 +120,20 @@ Remints ==
        /\ IF hole = "fetching" /\ HoleMay("idle") THEN hole' = "idle" ELSE UNCHANGED hole
     /\ current' = 0
     /\ landed' = FALSE
-    /\ UNCHANGED <<dom, visit, tries, answer, shown, fetch, arrived>>
+    /\ KeepsTold
+    /\ UNCHANGED <<dom, visit, tries, answer, shown, fetch, arrived, refused>>
 
-\* An answer at its address lands from elsewhere (a twin, a batch, a write): it paints, and the
-\* hole's own waiting ends.
+\* An answer at its address lands from elsewhere (a twin, a batch, a write), even while its own fetch
+\* is out: it paints, and the hole's own waiting ends (a fetch out still lands).
 Arrives(kind) ==
     /\ dom = "in"
-    /\ hole # "fetching"
     /\ arrived < MaxArrivals
     /\ arrived' = arrived + 1
     /\ Paints(kind)
     /\ hole' = IF hole \in {"armed", "retrying", "failed"} /\ ~(Bug("twin_keeps_retry") /\ hole = "retrying")
                THEN "idle" ELSE hole
-    /\ UNCHANGED <<dom, visit, addr, tries, fetch, current>>
+    /\ KeepsTold
+    /\ UNCHANGED <<dom, visit, addr, tries, fetch, current, refused>>
 
 App ==
     \/ Connects
@@ -124,7 +144,8 @@ App ==
 
 \* Fetch f lands. For the hole's own fetch (its lifetime, its address): an answer paints; a failure
 \* retries while nothing is on screen and it has tries left, rests with an answer up, and fails once
-\* out of tries; a refusal fails. For any other: nothing, unless a bug paints it.
+\* out of tries, told; a refusal fails, told. For any other: nothing, told nothing, unless a bug
+\* paints it or tells it. A refusal stays at its address, whoever's fetch it was.
 Lands(f, outcome) ==
     /\ fetch[f].state = "out"
     /\ fetch' = [fetch EXCEPT ![f].state = "landed"]
@@ -137,6 +158,7 @@ Lands(f, outcome) ==
                       /\ shown' = [addr |-> fetch[f].addr, visit |-> fetch[f].visit]
                       /\ landed' = TRUE
                       /\ hole' = IF mine THEN "idle" ELSE hole
+                      /\ KeepsTold
                       /\ UNCHANGED tries
                  [] outcome = "failed" ->
                       /\ IF answer # "none"
@@ -148,15 +170,31 @@ Lands(f, outcome) ==
                          THEN hole' = "retrying" /\ tries' = tries + 1 /\ UNCHANGED answer
                          ELSE hole' = "failed" /\ UNCHANGED <<tries, answer>>
                       /\ landed' = FALSE
+                      /\ told' = (hole' = "failed" /\ ~Bug("fail_untold"))
                       /\ UNCHANGED shown
                  [] outcome = "refused" ->
                       /\ hole' = IF Bug("refused_keeps_fetching") THEN hole ELSE "failed"
                       /\ landed' = FALSE
+                      /\ told' = (hole' = "failed")
                       /\ UNCHANGED <<tries, answer, shown>>
        ELSE /\ landed' = FALSE
+            /\ told' = IF Bug("stale_told") /\ outcome \in {"failed", "refused"} THEN TRUE ELSE told
             /\ UNCHANGED <<hole, tries, answer, shown, current>>
+    /\ refused' = IF outcome = "refused" THEN refused \cup {fetch[f].addr} ELSE refused
     /\ UNCHANGED <<dom, visit, addr, arrived>>
     /\ Arrows
+
+\* A hole that asked an address that refused is refused at once (the code's step): failed, told.
+RefusedAtOnce ==
+    /\ hole = "fetching"
+    /\ current = AskedTheAddress
+    /\ dom = "in"
+    /\ HoleMay("failed")
+    /\ hole' = "failed"
+    /\ told' = TRUE
+    /\ current' = 0
+    /\ landed' = FALSE
+    /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, arrived, refused>>
 
 \* Its retry timer fires: its schedule is armed again, its tries kept.
 Retries ==
@@ -166,7 +204,7 @@ Retries ==
     /\ HoleMay("armed")
     /\ hole' = "armed"
     /\ landed' = FALSE
-    /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, current, arrived>>
+    /\ UNCHANGED <<dom, visit, addr, tries, answer, shown, fetch, current, arrived, refused, told>>
 
 \* What is owed: each fetch out lands, and a hole on the page that waits on its own fetch or its
 \* retry timer gets on.
@@ -174,7 +212,7 @@ Owers == {<<"fetch", f>> : f \in Fetches} \cup {<<"hole", 0>>}
 Busy(o) == IF o[1] = "hole" THEN dom = "in" /\ hole \in {"fetching", "retrying"}
            ELSE fetch[o[2]].state = "out"
 OwedBy(o) ==
-    \/ o[1] = "hole" /\ Retries
+    \/ o[1] = "hole" /\ (Retries \/ RefusedAtOnce)
     \/ o[1] = "fetch" /\ \E outcome \in {"answered", "kept", "failed", "refused"} : Lands(o[2], outcome)
 
 ForIt == [][shown' # shown =>
@@ -182,6 +220,11 @@ ForIt == [][shown' # shown =>
 OnlyAnAnswerChangesIt == [][P!OnlyAnAnswerChangesIt(answer' # answer, landed')]_vars
 NoRetryOverAnswer == P!NoRetryOverAnswer(hole = "retrying", answer # "none")
 LeftAtRest == P!LeftAtRest(dom = "out", hole = "idle")
+RefusalStays == [][\A f \in Fetches :
+                     fetch[f].state = "unborn" /\ fetch'[f].state = "out" =>
+                     P!RefusalStays(fetch'[f].addr \in refused)]_vars
+FailureTold == P!FailureTold(hole = "failed", told)
+ToldOnlyItsOwn == [][P!ToldOnlyItsOwn(~told /\ told', hole' = "failed")]_vars
 Settles == (dom = "in" /\ hole \in {"fetching", "retrying"})
                ~> P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
 ====

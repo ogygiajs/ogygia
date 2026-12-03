@@ -101,6 +101,14 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
    thing. Keep the whole run well under a minute.
 8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
    progress check finds (below). `pnpm formal` fails on a model without them.
+9. If the design calls app code (a callback, a module's top-level code, a component, its effects),
+   say what the app may do there: the model's `app_calls` names an operator of the design true in
+   every state inside app code (`inside`), and each move the docs let the app take there (`moves`:
+   when it applies, a state predicate, and the design's step for it: take a region off, put one
+   back, throw, return). The run checks, in every state inside, that each move that applies can be
+   taken (`AppMay_<move>`). A design that narrows what the app may do in its own code (an `AppActs`
+   that is false inside a mount, a component that can never throw) fails by the move's name, so a
+   design cannot pass by letting the app do less than the docs allow.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -163,21 +171,49 @@ state graph, and after each step compares what the code shows with the design's 
   thousands of states in a second, the browser takes each step for real.
 - The browser test reads the plan through a browser command (`formal_rig` in
   `packages/core/vitest.config.ts`), and turns each step of the design into what the app or the
-  code does: put a region on the page, take it off, touch it, let a teardown check run, let its
-  module land (each entry waits on a gate the rig opens, `ok` or `broken`), give it its turn, and
-  inside its component's own code take the app's steps the design takes there.
+  code does: put a region on the page, take it off, touch it, let its module land (each entry waits
+  on a gate the rig opens), give it its turn. Every piece of app code the design calls is the rig's
+  own code, run by the runtime: the entry's top-level code (`rig-entry.ts`), the component's code
+  and its effects (`RigProbe.svelte`, through `rig-hooks.ts`). Inside each, the rig takes the app's
+  steps the design takes there, and returns or throws as the design does. App code the runtime
+  runs where the design runs none (a mount off the page, effects of an island the design let go) is
+  a difference, so a real mount the design does not have is seen.
+- The rig acts only where the design is quiet (no app code running, no microtask queued). It
+  compares the code with the design after each of its own acts at once; inside app code, as it
+  starts and after each of the app's steps; once the app code returns, in a microtask queued as it
+  starts (so after the effects Svelte queued as hydrating began, and before anything the app's
+  code queued: the state the design is in before its checkpoint); and where the design is quiet
+  again, once the code settles (up to a second). Each walk ends with a quiet wait (a few tasks and
+  a timer), then a last check, so a move the code makes after the last step is seen.
 - What it compares comes from the runtime's rules tier, which folds out of production:
   `note_region` / `region_now` (a region's life and wake, and whether it holds its island) in
-  `packages/core/src/runtime/rules.ts`, and `hold_turns` / `give_turn` in `schedule.ts` (the rig
-  gives each turn by hand, so a turn comes exactly where the design takes it). Moves are counted
-  with `observe()`, failures by the codes said on the console.
+  `packages/core/src/runtime/rules.ts`, and in `schedule.ts`: `hold_turns` / `give_turn` (the drain
+  gives no turn but the one the rig names, through its own bookkeeping, so a turn comes exactly
+  where the design takes it), `turn_waiting` and `turn_loading` (a turn asked for, and code in
+  flight holding the islands below the fold, compared once the code settles). Moves are counted
+  with `observe()`; a failure is said when the console has an `OgygiaError` with the code
+  `island_hydrate_failed` or `island_load_failed` whose link names that lifetime's entry (another
+  code, such as `interaction_hydrate_failed`, never stands in). Once every walk ran, the drain is
+  let go and must have no turn left to give.
+- Of HydrateDrain, the rig covers what giving a turn does (the drain's own `retire`, `stop_loading`
+  and `stop_snapshot`, and a teardown dropping a region's turns), never the drain's order: which
+  turn it gives first, one per task, and its timers are HydrateDrain's alone.
 - A step the code cannot take as the design does fails the test, with the walk, the step and both
   states. Decide from the docs which one is wrong: the code (a real bug, proved first, below) or
   the design (fix it, and say why in the PR).
 
-| Design     | Rig test                                                | Sizes                        | States | Steps | Walks |
-| ---------- | ------------------------------------------------------- | ---------------------------- | ------ | ----- | ----- |
-| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave | 1939   | 4038  | 996   |
+| Design     | Rig test                                                | Sizes                               | States | Steps | Walks |
+| ---------- | ------------------------------------------------------- | ----------------------------------- | ------ | ----- | ----- |
+| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave in all | 6946   | 11874 | 2111  |
+
+A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
+in `src/rigs.ts`): `no_detached_check` at 2 leaves, so a region taken off twice before one
+checkpoint is walked. For each planted bug, the rig also walks the design without it, at the bug's
+sizes, through every step it takes from each state where the bug adds one, and the code must take
+those as the design does: so a bug the code has is seen, not only told apart from the planted one
+(a code that tears down twice throws where the design ends once). Beside the design's state, a
+walk fails on an error nothing caught, and on anything said on the console's error channel with a
+code no step of the design says.
 
 ### `today`
 
@@ -223,6 +259,18 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   rig found the code dropped it: the teardown check ran before the wake's catch, which then saw its
   visit over and stayed quiet, as it rightly does for a download the region no longer needs.
   `region-wake.md` 4.4 says a throw while hydrating is said with its code; the code now says it.
+- **A module that throws after its region left is said.** A load a teardown made STALE still
+  lands, and its module's code still runs (`late`). The rig found the code dropped what it threw:
+  the wait was STALE before the module failed, so nothing listened. AGENTS.md: every failure is
+  handled with a reason or reported with a code, and a broken module is the app's bug however late
+  it lands; a download that failed stays quiet, as before.
+- **A component's effects run before the teardown checks its own code queued.** Svelte queues
+  their run as hydrating begins, before the component's code runs, so a region another region's
+  component took off the page is torn down after that component's effects ran (the rig holds the
+  code to this order).
+- **A component that throws runs up to three times**: hydration's strict attempt, its recovering
+  attempt, then Svelte's own client render when that throws too. The app's code (and whatever it
+  does to the page) runs each time; the design takes each as its own call.
 
 ## What the models do not say
 
@@ -248,22 +296,32 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
 ## The core runtime's designs
 
 - **RegionWake** (`designs/RegionWake.tla`, from `flows/region-wake.md`): regions put on the page,
-  taken off, moved, a page navigated away; a wake that loads its code, waits for its turn and runs
-  its component's code, inside which the app may take any region off the page, put one back or
-  touch another; teardown checks that run at the microtask checkpoint. It says a live island is
-  its lifetime's own (`LiveInItsVisit`), a lifetime mounts once (`WakesOnce`) and ends once
-  (`EndsOnce`), a region off the page is at rest once torn down (`LeftAtRest`), a failure is said
+  taken off, moved, a page navigated away; a wake that asks for its code, loads it (its module's
+  own code runs), waits for its turn and runs its component's code (up to three attempts), then
+  its effects; inside each piece of app code the app may take any region off the page, put one
+  back, touch another or navigate away, and a module or component may throw. Teardown checks run
+  in the microtask checkpoint, and what a lifetime had in flight goes STALE but still lands. It
+  says a live island is its lifetime's own (`LiveInItsVisit`) and made live only on the page
+  (`MountsOnPage`), a lifetime mounts once (`WakesOnce`) and ends once (`EndsOnce`), a region off
+  the page is at rest once torn down (`LeftAtRest`), every failure of the app's code is said, a
+  STALE one too, and a lifetime whose island failed rests in `failed`, never quietly `cold`
   (`FailureSaid`), and a wake settles (`WakeSettles`). It does not say yet: `offline` and
   `retrying` (a download that fails and is tried again), `wake="visible"` and the other schedules
-  (one "fires" stands for each), held clicks and their replay, hydration's strict attempt and its
-  recovery, or a lake around the region.
+  (one "fires" stands for each; every schedule arms the same capture, so none walks without it),
+  held clicks and their replay, effects that throw (Svelte reports it as an uncaught error; the
+  docs promise nothing of it), a region nested in another's island, or a lake around the region.
 - **RegionHole** (`designs/RegionHole.tla`, from `flows/holes.md`): a hole's fetches, a twin's
   answer, a write at its address, a refresh, a retry and a fresh mint of its address. It says an
   answer painted is for the hole's address now (`ForIt`), only an answer changes what it shows
   (`OnlyAnAnswerChangesIt`), no retry runs over an answer (`NoRetryOverAnswer`), a hole off the
-  page is at rest (`LeftAtRest`), and a fetch settles (`Settles`). It does not say yet: batches
-  (one fetch for many holes), streamed answers, a kept fallback, or a hole's island waking (that
-  is RegionWake's).
+  page is at rest (`LeftAtRest`), no fetch goes to an address that refused (`RefusalStays`, 5.4),
+  a hole that failed has said so (`FailureTold`) and a STALE failure says nothing
+  (`ToldOnlyItsOwn`, 5.7), and a fetch settles (`Settles`). An answer from anywhere may land while
+  the hole's own fetch is out. It does not say yet: twins as holes of their own (5.5, a twin that
+  leaves keeps the other's retry: the design has one hole, and a twin's answer is one step; holding
+  5.5 needs the design over several holes sharing a flight per address), `offline` (a fetch that
+  fails while the browser is offline waits for `online`), batches (one fetch for many holes),
+  streamed answers, or a hole's island waking (that is RegionWake's).
 - **HydrateDrain** (`designs/HydrateDrain.tla`, from `flows/region-wake.md`'s turn): regions that ask for their turn, scroll into or out of view, load
   code, and leave. It says one turn is given per task (`OnePerTask`), the view first
   (`ViewportFirst`), a region that left holds no turn (`LeftHoldsNoTurn`) and every turn asked for

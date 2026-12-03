@@ -3,20 +3,23 @@ It breaks EndsOnce.
 
 1. It starts.
      dom = [r1 |-> "out", r2 |-> "out"]
-     said = [r1 |-> FALSE, r2 |-> FALSE]
+     said = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
      checks = [r1 |-> 0, r2 |-> 0]
+     broke = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
      run_of = [r1 |-> 0, r2 |-> 0]
      ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
      wake = [r1 |-> "cold", r2 |-> "cold"]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     fx = [r1 |-> FALSE, r2 |-> FALSE]
      life = [r1 |-> "detached", r2 |-> "detached"]
-     left = [r1 |-> 0, r2 |-> 0]
-     due = FALSE
+     left = 0
+     owed_say = [r1 |-> {}, r2 |-> {}]
+     late = [r1 |-> {}, r2 |-> {}]
      app = [r1 |-> FALSE, r2 |-> FALSE]
      run = [r1 |-> "none", r2 |-> "none"]
      visit = [r1 |-> 0, r2 |-> 0]
      app_of = [r1 |-> 0, r2 |-> 0]
-     stack = "none"
+     call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
 2. Connects.
      dom: [r1 |-> "out", r2 |-> "out"]
        -> [r1 |-> "in", r2 |-> "out"]
@@ -26,29 +29,55 @@ It breaks EndsOnce.
        -> [r1 |-> "scheduled", r2 |-> "detached"]
      visit: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
-3. Leaves.
+3. Fires.
+     run_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     wake: [r1 |-> "armed", r2 |-> "cold"]
+       -> [r1 |-> "waking", r2 |-> "cold"]
+     run: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "asking", r2 |-> "none"]
+4. Asks.
+     run: [r1 |-> "asking", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+5. Lands.
+     call: [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+       -> [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+6. Leaves.
      dom: [r1 |-> "in", r2 |-> "out"]
        -> [r1 |-> "out", r2 |-> "out"]
      checks: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
-     left: [r1 |-> 0, r2 |-> 0]
-       -> [r1 |-> 1, r2 |-> 0]
-4. Connects.
+     left: 0
+       -> 1
+7. Connects.
      dom: [r1 |-> "out", r2 |-> "out"]
        -> [r1 |-> "in", r2 |-> "out"]
-5. Leaves.
+8. Leaves.
      dom: [r1 |-> "in", r2 |-> "out"]
        -> [r1 |-> "out", r2 |-> "out"]
      checks: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 2, r2 |-> 0]
-     left: [r1 |-> 1, r2 |-> 0]
-       -> [r1 |-> 2, r2 |-> 0]
-6. Owed by.
+     left: 1
+       -> 2
+9. Evaluated.
+     broke: [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+       -> [r1 |-> <<TRUE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
+     run: [r1 |-> "loading", r2 |-> "none"]
+       -> [r1 |-> "broke", r2 |-> "none"]
+     call: [r |-> "r1", kind |-> "module", v |-> 1, n |-> 1]
+       -> [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
+10. Owed by.
      checks: [r1 |-> 2, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
+     run_of: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]
      ends: [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
        -> [r1 |-> <<2, 0>>, r2 |-> <<0, 0>>]
-     wake: [r1 |-> "armed", r2 |-> "cold"]
+     wake: [r1 |-> "waking", r2 |-> "cold"]
        -> [r1 |-> "cold", r2 |-> "cold"]
      life: [r1 |-> "scheduled", r2 |-> "detached"]
        -> [r1 |-> "detached", r2 |-> "detached"]
+     owed_say: [r1 |-> {}, r2 |-> {}]
+       -> [r1 |-> {1}, r2 |-> {}]
+     run: [r1 |-> "broke", r2 |-> "none"]
+       -> [r1 |-> "none", r2 |-> "none"]

@@ -16,6 +16,9 @@
  *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
  *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
+ * - A design that calls app code says what the app may do there (`app_calls`): in every state
+ *   inside it, each move the docs allow that applies can be taken (`AppMay_<move>`), checked with
+ *   the design, so a design that lets the app do less in its own code fails by the move's name.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -64,6 +67,7 @@ const BUGS = /\bBugs\b/;
 const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
+const APP_MAY = 'AppMay_';
 const INIT_ONLY = 'InitOnly';
 
 /** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
@@ -142,6 +146,12 @@ export function root_of(m: Model, from_init: boolean): { name: string; text: str
 			`
 		)
 		.join('\n');
+	const may = Object.entries(m.app_calls?.moves ?? {})
+		.map(
+			([move, { when, step }]) =>
+				`${APP_MAY}${move} == (${m.app_calls!.inside} /\\ (${when})) => ENABLED <<${step}>>_vars`
+		)
+		.join('\n');
 	const init = from_init
 		? dedent`
 				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
@@ -165,6 +175,7 @@ export function root_of(m: Model, from_init: boolean): { name: string; text: str
 		${ENDS} == \\A o \\in Owers : Busy(o) ~> ~Busy(o)
 		OwesSomething == Owers # {}
 		OwesNothing == Owers = {}
+		${may}
 		${init}
 		====
 	`;
@@ -256,6 +267,11 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			failures.push(why);
 			continue;
 		}
+		const may = Object.keys(m.app_calls?.moves ?? {}).map((move) => `${APP_MAY}${move}`);
+		if (m.app_calls !== undefined && may.length === 0)
+			failures.push(
+				`${m.name}: app_calls names app code the design calls, and no move the app may take there: the run checks nothing of it`
+			);
 		const owes = m.owes_nothing === undefined;
 		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
@@ -263,7 +279,7 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			m,
 			modules,
 			[],
-			[owing, ...m.invariants, ...HELD.invariants],
+			[owing, ...m.invariants, ...HELD.invariants, ...may],
 			[...m.properties, ...m.liveness, ...HELD.properties]
 		);
 		states += Math.max(design.result.distinct, 0);
@@ -281,7 +297,13 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			);
 			continue;
 		}
-		if (design.result.status !== 'ok') {
+		if (design.result.name?.startsWith(APP_MAY)) {
+			const move = design.result.name.slice(APP_MAY.length);
+			failures.push(
+				`${m.name}: inside app code the design calls, the app cannot ${move.replaceAll('_', ' ')} where the docs let it (${design.result.name}): the design narrows what the app may do in its own code`
+			);
+			for (const line of steps(design)) failures.push(`    ${line}`);
+		} else if (design.result.status !== 'ok') {
 			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
 			for (const line of steps(design)) failures.push(`    ${line}`);
 		}

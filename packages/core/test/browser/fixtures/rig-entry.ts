@@ -1,8 +1,9 @@
-// An island entry that evaluates once its rig opens its gate (`rig_gate('<name>')`, by its query):
-// `ok` hands the rig's probe on, `broken` throws as the module evaluates.
-import { rig_gate } from './rig-hooks.ts';
+// An island entry whose own code runs once its rig opens its gate (`rig_gate('<name>')`, by its
+// query): the rig's module code then runs, and returns (the entry hands the rig's probe on) or
+// throws (a broken module).
+import { rig_called, rig_gate } from './rig-hooks.ts';
 
 const name = [...new URL(import.meta.url).searchParams.keys()].filter((k) => k !== 'import');
-if ((await rig_gate(name.join('&')).promise) === 'broken')
-	throw new Error(`the module ${name.join('&')} is broken`);
+await rig_gate(name.join('&')).promise;
+rig_called('module');
 export { default } from './RigProbe.svelte';

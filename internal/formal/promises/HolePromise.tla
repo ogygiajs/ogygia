@@ -21,6 +21,18 @@ NoRetryOverAnswer(retrying, answered) == retrying => ~answered
 \* fetch"; the fetch table: "any -> idle: teardown, the region left the page".
 LeftAtRest(left, idle) == left => idle
 
+\* holes.md 5.4: "A twin that asks later gets the same refusal from the address without a fetch":
+\* no fetch goes to an address that refused.
+RefusalStays(at_refused) == ~at_refused
+
+\* AGENTS.md: "Every failure is either handled with a reason or reported with a message code." A
+\* hole that failed (out of tries, or refused) has said so.
+FailureTold(failed, told) == failed => told
+
+\* holes.md 5.7: a failure that lands after the hole left "finds the visit gone and does nothing:
+\* no retry, no message". A message is only ever for the hole's own failure.
+ToldOnlyItsOwn(tells, failed) == tells => failed
+
 \* holes.md, the fetch: a hole's own fetch ends answered, failed or idle; "every hole ends answered,
 \* fallen back, or stale" (AGENTS.md: "A wait never hangs").
 Settles(waiting) == ~waiting

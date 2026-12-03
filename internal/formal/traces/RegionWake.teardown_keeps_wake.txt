@@ -3,20 +3,23 @@ It breaks LeftAtRest.
 
 1. It starts.
      dom = [r1 |-> "out", r2 |-> "out"]
-     said = [r1 |-> FALSE, r2 |-> FALSE]
+     said = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
      checks = [r1 |-> 0, r2 |-> 0]
+     broke = [r1 |-> <<FALSE, FALSE>>, r2 |-> <<FALSE, FALSE>>]
      run_of = [r1 |-> 0, r2 |-> 0]
      ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
      wake = [r1 |-> "cold", r2 |-> "cold"]
      mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     fx = [r1 |-> FALSE, r2 |-> FALSE]
      life = [r1 |-> "detached", r2 |-> "detached"]
-     left = [r1 |-> 0, r2 |-> 0]
-     due = FALSE
+     left = 0
+     owed_say = [r1 |-> {}, r2 |-> {}]
+     late = [r1 |-> {}, r2 |-> {}]
      app = [r1 |-> FALSE, r2 |-> FALSE]
      run = [r1 |-> "none", r2 |-> "none"]
      visit = [r1 |-> 0, r2 |-> 0]
      app_of = [r1 |-> 0, r2 |-> 0]
-     stack = "none"
+     call = [r |-> "none", kind |-> "none", v |-> 0, n |-> 0]
 2. Connects.
      dom: [r1 |-> "out", r2 |-> "out"]
        -> [r1 |-> "in", r2 |-> "out"]
@@ -31,8 +34,8 @@ It breaks LeftAtRest.
        -> [r1 |-> "out", r2 |-> "out"]
      checks: [r1 |-> 0, r2 |-> 0]
        -> [r1 |-> 1, r2 |-> 0]
-     left: [r1 |-> 0, r2 |-> 0]
-       -> [r1 |-> 1, r2 |-> 0]
+     left: 0
+       -> 1
 4. Owed by.
      checks: [r1 |-> 1, r2 |-> 0]
        -> [r1 |-> 0, r2 |-> 0]

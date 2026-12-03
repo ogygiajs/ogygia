@@ -459,4 +459,38 @@ describe('pnpm formal', () => {
 			out.failures.join('\n')
 		);
 	});
+	it('fails a design whose app can do nothing inside its own code, by the move it cannot take', () => {
+		const out = check_models(
+			[model('RegionWake')],
+			edited('RegionWake', (text) =>
+				text.replace(/^AppActs == .*$/m, 'AppActs == call.kind = "none" /\\ ~Pending')
+			)
+		);
+		assert.match(
+			out.failures[0] ?? '',
+			/^RegionWake: inside app code the design calls, the app cannot (leave|put back|touch|navigate away) where the docs let it \(AppMay_\w+\)/
+		);
+	});
+
+	it('fails a design whose component can never throw, by the move it cannot take', () => {
+		const out = check_models(
+			[model('RegionWake')],
+			edited('RegionWake', (text) =>
+				text.replace(/^Mounts\(r, ok\) ==$/m, 'Mounts(r, ok) ==\n    /\\ ok')
+			)
+		);
+		assert.match(
+			out.failures[0] ?? '',
+			/^RegionWake: inside app code the design calls, the app cannot throw where the docs let it \(AppMay_throw\)/
+		);
+	});
+
+	it('fails a model that names app code it calls and no move the app may take there', () => {
+		const wake = model('RegionWake');
+		const out = check_models([{ ...wake, app_calls: { inside: 'InAppCall', moves: {} } }], MODULES);
+		assert.ok(
+			out.failures.some((f) => f.startsWith('RegionWake: app_calls names app code')),
+			out.failures.join('\n')
+		);
+	});
 });

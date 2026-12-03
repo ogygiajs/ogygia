@@ -44,6 +44,19 @@ export interface Model {
 	readonly owes_nothing?: string;
 	/** The planted bugs the code on main still has, each with the issue that fixes it. */
 	readonly today: readonly Today[];
+	/** App code the design calls (a callback, a module's code, a component's code). `inside`: an
+	 *  operator of the design true in every state where app code it called is running. `moves`:
+	 *  each move the docs let the app take there, by name: `when` it applies (a state predicate)
+	 *  and the design's `step` for it. The run checks, in every state inside, that each move that
+	 *  applies can be taken (`AppMay_<move>`), so a design that narrows what the app may do in its
+	 *  own code fails by name. */
+	readonly app_calls?: AppCalls;
+}
+
+/** What the app may do inside app code a design calls (`Model.app_calls`). */
+export interface AppCalls {
+	readonly inside: string;
+	readonly moves: Readonly<Record<string, { readonly when: string; readonly step: string }>>;
 }
 
 /** A planted bug the code on main still has. */
@@ -504,13 +517,52 @@ export const MODELS: readonly Model[] = [
 		],
 		constants: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '2' },
 		invariants: ['LiveInItsVisit', 'WakesOnce', 'EndsOnce', 'LeftAtRest', 'FailureSaid'],
-		properties: [],
+		properties: ['MountsOnPage'],
 		liveness: ['WakeSettles'],
+		app_calls: {
+			inside: 'InAppCall',
+			moves: {
+				leave: {
+					when: 'left < MaxLeaves /\\ \\E r \\in Regions : dom[r] = "in"',
+					step: '\\E r \\in Regions : Leaves(r)'
+				},
+				put_back: {
+					when: '\\E r \\in Regions : dom[r] = "out" /\\ (life[r] # "detached" \\/ visit[r] < MaxVisits)',
+					step: '\\E r \\in Regions : Connects(r)'
+				},
+				touch: {
+					when: '\\E r \\in Regions : dom[r] = "in" /\\ wake[r] = "armed"',
+					step: '\\E r \\in Regions : Fires(r)'
+				},
+				navigate_away: {
+					when: 'left < MaxLeaves /\\ \\E r \\in Regions : dom[r] = "in"',
+					step: 'NavigatesAway'
+				},
+				throw: {
+					when: 'call.kind \\in {"module", "mount"}',
+					step: 'Evaluated(call.r, FALSE) \\/ Mounts(call.r, FALSE)'
+				},
+				return: {
+					when: 'TRUE',
+					step: 'Evaluated(call.r, TRUE) \\/ Mounts(call.r, TRUE) \\/ EffectsReturn(call.r)'
+				}
+			}
+		},
 		bugs: [
 			{
 				name: 'no_stale_end',
 				breaks: 'LiveInItsVisit',
-				what: "a region's teardown leaves its wake's load going, and the code mounts the island when it lands, off the page or in the region's next lifetime"
+				what: "a region's teardown leaves its wake's load going as its own, and the code mounts the island when it lands, off the page or in the region's next lifetime"
+			},
+			{
+				name: 'late_asks_turn',
+				breaks: 'LiveInItsVisit',
+				what: "a load that lands after its region's lifetime ended is not checked STALE, so it asks for a turn and mounts the island in the region's next lifetime"
+			},
+			{
+				name: 'mount_off_page',
+				breaks: 'MountsOnPage',
+				what: 'a component whose own code took its region off the page is kept live: the island is mounted off the page until its teardown lets it go'
 			},
 			{
 				name: 'rearm_on_move',
@@ -531,6 +583,11 @@ export const MODELS: readonly Model[] = [
 				name: 'throw_unsaid',
 				breaks: 'FailureSaid',
 				what: 'a component that throws as it mounts fails its wake without saying so'
+			},
+			{
+				name: 'broken_goes_cold',
+				breaks: 'FailureSaid',
+				what: 'a module that throws as it loads sends the wake back to cold without a word, as if nothing were wrong'
 			},
 			{
 				name: 'lost_turn',
@@ -555,8 +612,8 @@ export const MODELS: readonly Model[] = [
 			MaxTries: '2',
 			MaxArrivals: '1'
 		},
-		invariants: ['NoRetryOverAnswer', 'LeftAtRest'],
-		properties: ['ForIt', 'OnlyAnAnswerChangesIt'],
+		invariants: ['NoRetryOverAnswer', 'LeftAtRest', 'FailureTold'],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt', 'RefusalStays', 'ToldOnlyItsOwn'],
 		liveness: ['Settles'],
 		bugs: [
 			{
@@ -588,6 +645,21 @@ export const MODELS: readonly Model[] = [
 				name: 'retry_timer_lost',
 				breaks: 'Settles',
 				what: 'a failed fetch waits to retry, but its timer is never set, so the hole waits for ever'
+			},
+			{
+				name: 'refusal_forgotten',
+				breaks: 'RefusalStays',
+				what: 'an address that refused is asked again: a hole there later fetches it instead of being refused at once'
+			},
+			{
+				name: 'fail_untold',
+				breaks: 'FailureTold',
+				what: 'a hole out of tries fails without a word'
+			},
+			{
+				name: 'stale_told',
+				breaks: 'ToldOnlyItsOwn',
+				what: 'a fetch that fails after the hole left, or was re-minted, still says its failure'
 			},
 			{
 				name: 'refused_keeps_fetching',
