@@ -25,7 +25,8 @@ import {
 	function_prop,
 	scope_after_const,
 	scope_inside,
-	script_functions
+	script_functions,
+	type FunctionScope
 } from './function-props.ts';
 import path from 'node:path';
 import { blank_styles } from '../blank-styles.ts';
@@ -217,7 +218,6 @@ function warn_once(key: string, speak: () => void): void {
 }
 
 type MarkAttr = 'hydrate' | 'defer' | 'margin' | 'keep' | 'stitch' | 'prefetch';
-const NO_NAMES: ReadonlySet<string> = new Set();
 const CHILD_KEYS: readonly string[] = [
 	'consequent',
 	'alternate',
@@ -736,7 +736,6 @@ class FileCompilation {
 	#export_names!: Map<string, string>;
 	#has_island_children!: boolean;
 	#static_placed!: Set<string>;
-	#script_functions: ReadonlySet<string> | null = null;
 	#has_island_hint!: boolean;
 	#to_kit: Array<{ start: number; end: number; text: string }> = [];
 
@@ -1067,10 +1066,11 @@ class FileCompilation {
 		});
 	}
 
-	#visit_usages(nodes: SvelteNode[], shadowed: ReadonlySet<string> = NO_NAMES) {
-		const functions = this.#script_functions;
+	#visit_usages(nodes: SvelteNode[], scope: FunctionScope | null, live_snippets = false) {
 		for (const node of nodes ?? []) {
-			if (functions && node.type === 'ConstTag') shadowed = scope_after_const(node, shadowed);
+			if (scope && node.type === 'ConstTag') scope = scope_after_const(node, scope);
+			const own = live_snippets && node.type === 'SnippetBlock' ? null : scope;
+			let live = false;
 			if (node.type === 'Component') {
 				const name = node.name || '';
 				if (name.includes('.')) {
@@ -1100,7 +1100,8 @@ class FileCompilation {
 							(n: SvelteNode) => !(n.type === 'Text' && !String(n.data ?? '').trim())
 						);
 						if (kids.length) this.#has_island_children = true;
-						const attr = functions && function_prop(node, shadowed, functions);
+						live = this.#snippets_go_live(mark);
+						const attr = own && function_prop(node, own);
 						if (attr)
 							throw new OgygiaError('region_function_prop', {
 								at: `${this.#rel_host}:${line_col(this.#source, attr.start)}`,
@@ -1110,9 +1111,14 @@ class FileCompilation {
 					}
 				}
 			}
-			const inner = functions ? scope_inside(node, shadowed) : shadowed;
-			for (const k of CHILD_KEYS) if (node[k]?.nodes) this.#visit_usages(node[k].nodes, inner);
+			const inner = own && scope_inside(node, own);
+			for (const k of CHILD_KEYS)
+				if (node[k]?.nodes) this.#visit_usages(node[k].nodes, inner, live && k === 'fragment');
 		}
+	}
+
+	#snippets_go_live(mark: RegionMark | undefined): boolean {
+		return !this.#id.includes('node_modules') && !!mark && is_wake_island(mark);
 	}
 
 	#posix_rel(abs: string) {
@@ -1223,11 +1229,12 @@ class FileCompilation {
 
 		this.#has_island_children = false;
 		this.#static_placed = new Set();
-		this.#script_functions =
+		this.#visit_usages(
+			ast.fragment?.nodes ?? [],
 			ctx.routeCsr === false && [...marked_components.values()].some(is_wake_island)
 				? script_functions([instance_body, module_body])
-				: null;
-		this.#visit_usages(ast.fragment?.nodes ?? []);
+				: null
+		);
 
 		this.#ast = ast;
 		this.#instance_body = instance_body;
@@ -1496,7 +1503,7 @@ class FileCompilation {
 				if (is_component_node(node)) {
 					const base_name = String(node.name || '').split('.')[0];
 					const mark = marked_components.get(base_name);
-					const island_site = !!mark && !['lake', 'server', 'held'].includes(mark.strategy);
+					const island_site = this.#snippets_go_live(mark);
 					const import_spec = String(imports.get(base_name)?.node?.source?.value ?? '');
 					const from_generated = import_spec.startsWith(OGYGIA_SCHEME);
 					for (const child of node.fragment?.nodes ?? []) {
