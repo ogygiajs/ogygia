@@ -438,7 +438,7 @@ const REMOTE_MENU_PROPS = {
 };
 
 bench(
-	'remote call: a region the build proves reads no page.data renders without a page lookup',
+	'remote call: a region the build proves reads nothing its page lookup gives renders without one',
 	(ctx) =>
 		remote_renders(
 			ctx,
@@ -455,12 +455,30 @@ bench(
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );
 
+const RemoteCrumb = (($$renderer: { push(s: string): void }) => {
+	const request = kit_render_context().get('__request__') as {
+		page: { params: { slug?: string }; route: { id: string | null } };
+	};
+	$$renderer.push(`<p>${request.page.params.slug ?? 'none'}|${request.page.route.id}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+
+bench(
+	'remote call: a region whose tree reads page.params and page.route looks its page up once',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteCrumb, '/crumb.js', {}, false, REMOTE_READS),
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
 const REMOTE_LONG_PROPS = {
 	rows: Array.from({ length: 500 }, (_, i) => ({ id: i, label: `Row ${i}`, tags: ['a', 'b'] }))
 };
 
 bench(
-	'remote call: a region the build proves reads no page.data walks a long plain list once, with no page lookup',
+	'remote call: a region the build proves reads nothing its page lookup gives walks a long plain list once, with no lookup',
 	(ctx) =>
 		remote_renders(
 			ctx,
