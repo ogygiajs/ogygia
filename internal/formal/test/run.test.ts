@@ -180,6 +180,16 @@ describe('pnpm formal', () => {
 		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold: liveness/);
 	});
 
+	it('fails Queue when the deadline timer never fires, though every holder releases', () => {
+		const out = check_models(
+			[model('Queue')],
+			edited('Queue', (text) =>
+				text.replace(/^DeadlineComes\(j\) ==$/m, 'DeadlineComes(j) ==\n    /\\ FALSE')
+			)
+		);
+		assert.match(out.failures[0] ?? '', /^Queue: .*does not hold/);
+	});
+
 	it('fails a design that owes nothing when its model does not say why', () => {
 		const lock = model('Lock');
 		const out = check_models(
