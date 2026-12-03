@@ -98,6 +98,27 @@ describe('the generated machines', () => {
 		assert.equal(failures[1], 'Machine_demo_door_door.tla: a machine with no generated module');
 	});
 
+	it('go red on a definer re-exported under another name, which another file would make machines by', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const kit = join(root, 'packages/demo/src/kit.ts');
+		mkdirSync(dirname(kit), { recursive: true });
+		writeFileSync(kit, "export { machine as mk } from '@ogygia/machine';\n");
+		writeFileSync(
+			join(root, 'packages/demo/src/door.ts'),
+			dedent`
+				import { mk } from './kit.ts';
+				export const door = mk()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });
+			`
+		);
+		const failures = await drift(root, dir);
+		assert.equal(failures.length, 1);
+		assert.match(
+			failures[0]!,
+			/^packages\/demo\/src\/kit\.ts:1: a machine definition the models cannot read/
+		);
+	});
+
 	it('go red on a machine definition that is not data', async () => {
 		const { root, dir } = await copy_of(STAGE);
 		made.push(root);

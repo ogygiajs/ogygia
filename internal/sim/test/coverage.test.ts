@@ -58,6 +58,92 @@ describe('coverage', () => {
 		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([2, 4, 5]);
 	});
 
+	const DOOR = "({ name: 'door', initial: 'shut', steps: { shut: [] } })";
+	const ROUNDABOUT: Readonly<Record<string, string>> = {
+		'a definer taken out of the namespace under another name': dedent`
+			import * as M from '@ogygia/machine';
+			const { machine: mk } = M;
+			mk()${DOOR};
+		`,
+		'a definer taken out of a dynamic import': dedent`
+			const { machine: mk } = await import('@ogygia/machine');
+			mk()${DOOR};
+		`,
+		'a definer read from the namespace by a computed key': dedent`
+			import * as M from '@ogygia/machine';
+			M['machine']()${DOOR};
+		`,
+		'a definer read from the namespace by a key in a variable': dedent`
+			import * as M from '@ogygia/machine';
+			const k = 'machine';
+			(M as any)[k]()${DOOR};
+		`,
+		'a definer of the namespace kept in a const': dedent`
+			import * as M from '@ogygia/machine';
+			const mk = M.machine;
+			mk()${DOOR};
+		`,
+		'a definer of the namespace given its types and kept in a const': dedent`
+			import * as M from '@ogygia/machine';
+			const make = M.machine<{ shut: {} }>();
+			make${DOOR};
+		`,
+		'the namespace passed on': dedent`
+			import * as M from '@ogygia/machine';
+			pick(M)()${DOOR};
+		`,
+		'a definer re-exported under another name': dedent`
+			export { machine as mk } from '@ogygia/machine';
+		`,
+		'the namespace re-exported under a name': dedent`
+			export * as M from '@ogygia/machine';
+		`,
+		'a definer kept in a const that is exported': dedent`
+			import { machine } from '@ogygia/machine';
+			export const mk = machine;
+		`,
+		'runDef, which makes a definition from a config at run time': dedent`
+			import { runDef } from '@ogygia/machine';
+			runDef${DOOR};
+		`
+	};
+
+	for (const [what, source] of Object.entries(ROUNDABOUT))
+		it(`says it cannot read ${what}, never skips it`, async () => {
+			const { parseAst } = await import('rolldown/parseAst');
+			const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+			expect(defs).toEqual([]);
+			expect(unread.length).toBeGreaterThan(0);
+		});
+
+	it('says once that a definer kept in a const and re-exported under its name cannot be read', async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { machine } from '@ogygia/machine';
+			const alias = machine;
+			export { alias };
+		`;
+		const { unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([3]);
+	});
+
+	it("reads a definer of the namespace called in place, and lets the namespace's other names be", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import * as M from '@ogygia/machine';
+			import * as rt from './run.ts';
+			M.machine<{ shut: {} }>()${DOOR};
+			rt.definition()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+			const s = M.scope();
+			type T = typeof M;
+			let m: M.Mailbox;
+			export { machine, definition as runDefinition } from '@ogygia/machine';
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs.map((d) => d.name)).toEqual(['door', 'lamp']);
+		expect(unread).toEqual([]);
+	});
+
 	it('reads every machine the packages define, a flights by its own name', () => {
 		const u = universe(ROOT);
 		expect(u.get('hole')?.pkg).toBe('core');
