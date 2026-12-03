@@ -4436,12 +4436,6 @@
 			"name": "a page seed whose class was given up fails only where that value is read: the rest of it reads (#2296)"
 		},
 		{
-			"site": "packages/core/src/runtime/status-told.ts > status_told > fetch:0",
-			"reason": "a WebKit retry's status is read from the file: without the read a 404 reads as a file that came, and the loader is stuck",
-			"test": "packages/core/test/import-again.test.ts",
-			"name": "a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325)"
-		},
-		{
 			"site": "packages/core/src/runtime/status-told.ts > status_told > reject:0",
 			"reason": "a status read that got no response tells nothing: the retry is asked for again, never stuck",
 			"test": "packages/core/test/import-again.test.ts",
