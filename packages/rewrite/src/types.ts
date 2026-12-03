@@ -93,7 +93,8 @@ export interface ElementRewrite {
 		| readonly string[]
 		| ((name: string, el: { readonly restored: boolean }) => boolean);
 	/** Renders a batch: one result per element, in order. Called once per chunk of the page with
-	 *  that chunk's elements, and once per region answer. */
+	 *  that chunk's elements, and once per region answer, plus one call for repeats when the render
+	 *  took an id (`ctx.id()`): each repeat of an equal element then renders again. */
 	render(
 		elements: readonly RewriteElement[],
 		ctx: RewriteContext

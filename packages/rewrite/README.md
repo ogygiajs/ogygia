@@ -40,8 +40,10 @@ export const handle = sequence(components, ogygia.handle());
 ```
 
 - `match`: a tag prefix, a list of tags, or a test on the name. Only the outermost match goes to `render`.
-- `render(elements, ctx)`: once per chunk of the page and once per region answer, one result per element, in order: `{ html, sheets }` or the HTML string. `ctx` is `{ kind, csr, url, event, signal, id }`.
+- `render(elements, ctx)`: once per chunk of the page and once per region answer, plus one call for repeats when the render took an id (see [`ctx.id()`](#ctxid)), one result per element, in order: `{ html, sheets }` or the HTML string. `ctx` is `{ kind, csr, url, event, signal, id }`.
 - `hold`: elements inside a matched one that `render` never sees (see [Holding elements back](#holding-elements-back)).
+- `holdContent`: elements inside a matched one whose children `render` never sees; the element itself is rendered (same section).
+- A sheet's `usedBy`: the elements whose shadow root needs it (see [Sheets](#sheets)).
 - An element that fails goes out as ogygia rendered it, said with a code (`rewrite_element_failed`, `rewrite_marks_lost`, `rewrite_held_lost`).
 - `rewrite({ page: (html, ctx) => html })` rewrites the whole document or answer instead, and has `.html(str)` for a plain string.
 - List rewrites before `ogygia.handle()`. Several run in the order listed.
