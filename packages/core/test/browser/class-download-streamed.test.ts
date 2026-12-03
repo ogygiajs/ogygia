@@ -93,7 +93,7 @@ test('a streamed page value holding a class no island loaded yet reads with its 
 	}
 });
 
-test('a streamed value of the page a navigation swapped out loads nothing for the page on screen and says nothing: the stream is its own document’s page’s (#2326)', async () => {
+test('a streamed value of the page a navigation swapped out loads nothing for the page on screen, is never decoded and says nothing, not even a dev warning: the stream is its own document’s page’s (#2326)', async () => {
 	const unmark = mark_live_head();
 	const seed = document.createElement('script');
 	seed.type = 'application/ogygia-page';
@@ -102,7 +102,9 @@ test('a streamed value of the page a navigation swapped out loads nothing for th
 	document.body.append(seed);
 	const said: unknown[] = [];
 	const error = console.error;
+	const warn = console.warn;
 	console.error = (...args: unknown[]) => void said.push(...args);
+	console.warn = (...args: unknown[]) => void said.push(...args);
 	try {
 		seed_page_once();
 		const { runtime_session } = await import('../../src/runtime/session.ts');
@@ -117,15 +119,19 @@ test('a streamed value of the page a navigation swapped out loads nothing for th
 				LATE
 			)
 		);
-		await create_deferred(8);
+		const value = await create_deferred(8).then(
+			(v) => ({ decoded: v }),
+			(e: unknown) => ({ unresolved: (e as { code?: string }).code })
+		);
 		await new Promise((r) => setTimeout(r, 50));
 		expect(loaded, 'nothing loaded for the page on screen').not.toContain('test/streamed-late');
-		expect(
-			said.filter((s) => String(s).includes('transportable_class_missing')),
-			'nothing said'
-		).toEqual([]);
+		expect(value, 'never decoded: its page is gone').toEqual({
+			unresolved: 'page_promise_unresolved'
+		});
+		expect(said.map(String), 'nothing said, not even a dev warning').toEqual([]);
 	} finally {
 		console.error = error;
+		console.warn = warn;
 		unmark();
 		seed.remove();
 	}
