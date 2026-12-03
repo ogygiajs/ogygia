@@ -8,9 +8,10 @@ import { expandTypes } from './src/lib/markdown/expand-types.ts';
 import { commonmark } from './src/lib/markdown/commonmark.ts';
 import { infostring, inline_markers, slash_meta } from '@ogygia/content/markdown';
 import { JsToTs } from './src/lib/markdown/js-to-ts.ts';
-import { TwoslashFences } from './src/lib/markdown/twoslash.ts';
+import { twoslash_highlighters, twoslash_meta } from './src/lib/markdown/twoslash.ts';
+import { create_highlight, load_default_languages } from 'mdsvex/highlight';
 
-const twoslash = new TwoslashFences();
+const plain = create_highlight({ languages: await load_default_languages() });
 
 // svelte-dev — the svelte.dev stress test. Its docs come from the ACTUAL source repos via
 // `import.meta.og.loader.git()` (see src/lib/topics.ts). Everything svelte.dev-specific is a
@@ -33,16 +34,16 @@ export default defineConfig({
 				// fence cache holds plain HTML.
 				region: true,
 				parsePlugins: [admonitions],
-				highlight: { twoslash: { svelte: true } },
+				highlight: { twoslash: twoslash_highlighters(plain) },
 				code: {
 					meta: [
 						infostring(),
 						slash_meta(),
-						twoslash.meta(),
+						twoslash_meta(),
 						inline_markers({ classes: { add: 'highlight add', remove: 'highlight remove' } })
 					],
-					variants: [twoslash.variants(new JsToTs())],
-					cacheSalt: 'sd-twinkleplop3'
+					variants: [new JsToTs()],
+					cacheSalt: 'sd-twinkleplop4'
 				}
 			}
 		}),

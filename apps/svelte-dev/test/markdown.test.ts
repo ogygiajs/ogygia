@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { compile } from 'mdsvex/compile';
 import { dedent } from 'ogygia/plugin/utils';
-import { highlight, type Fence, type VariantGenerator } from '@ogygia/content/markdown';
+import { create_highlight, load_default_languages } from 'mdsvex/highlight';
+import { highlight, type Fence } from '@ogygia/content/markdown';
 import { admonitions } from '../src/lib/markdown/admonitions.ts';
-import { TwoslashFences } from '../src/lib/markdown/twoslash.ts';
+import { twoslash_highlighters, twoslash_meta } from '../src/lib/markdown/twoslash.ts';
+
+type Twoslash = ReturnType<typeof twoslash_highlighters>;
 import { expandTypes } from '../src/lib/markdown/expand-types.ts';
 import { commonmark, to_pfm } from '../src/lib/markdown/commonmark.ts';
 
@@ -79,70 +82,70 @@ describe('admonitions', () => {
 });
 
 describe('twoslash', () => {
-	const fences = new TwoslashFences();
-	const mark = fences.meta();
+	const mark = twoslash_meta();
 	const fence = (lang: string, raw_meta = '', source = 'const a = 1;'): Fence => ({
 		lang,
 		raw_meta,
 		meta: {},
 		source
 	});
+	const map = (async () =>
+		twoslash_highlighters(create_highlight({ languages: await load_default_languages() })))();
 
-	it('marks every script fence that type-checks', () => {
+	it('marks every script fence', () => {
 		expect(['js', 'ts', 'svelte'].map((lang) => mark(fence(lang)).raw_meta)).toEqual([
 			'twoslash',
 			'twoslash',
 			'twoslash'
 		]);
-	}, 120_000);
+	});
 
 	it('keeps the rest of the meta, and marks a fence once', () => {
 		expect(mark(fence('ts', 'title="a.ts"')).raw_meta).toBe('title="a.ts" twoslash');
 		expect(mark(fence('ts', 'twoslash')).raw_meta).toBe('twoslash');
-	}, 120_000);
-
-	it('a fence that does not type-check here is not marked, and shows no directive or preamble', () => {
-		const f = mark(
-			fence(
-				'ts',
-				'',
-				dedent`
-					import { x } from "not-installed";
-					// ---cut---
-					x();
-				`
-			)
-		);
-		expect(f.raw_meta).toBe('');
-		expect(f.source).toBe('x();');
-	}, 120_000);
-
-	it("a JS fence's TS version that does not type-check is not marked, and its JS version still is", () => {
-		const both = fences.variants({
-			pref: { name: 'lang', default: 'js' } as VariantGenerator['pref'],
-			generate: (f) => [
-				{
-					label: 'TS',
-					value: 'ts',
-					fence: { ...f, lang: 'ts', source: `${f.source}\nlet n: number = 'x';` }
-				},
-				{ label: 'JS', value: 'js', fence: f }
-			]
-		});
-		const variants = both.generate(mark(fence('js')))!;
-		expect(variants.map((v) => v.fence.raw_meta)).toEqual(['', 'twoslash']);
-		expect(variants[0]!.fence.source).toBe(`const a = 1;\nlet n: number = 'x';`);
-	}, 120_000);
+	});
 
 	it('leaves other languages alone', () => {
 		expect(mark(fence('css')).raw_meta).toBe('');
 		expect(mark(fence('bash')).raw_meta).toBe('');
 	});
 
-	const twoslashed = async (lang: string, source: string) => {
+	const twoslashed = async (lang: string, source: string, twoslash?: Twoslash) => {
 		const f = mark({ lang, raw_meta: '', meta: {}, source });
-		return highlight(f.source, f.lang, { highlight: { twoslash: { svelte: true } } }, f.raw_meta);
+		return highlight(f.source, f.lang, { highlight: { twoslash: twoslash ?? (await map) } }, f.raw_meta);
 	};
+
+	it('a fence that does not type-check here renders plain, with no directive or preamble', async () => {
+		const html = await twoslashed(
+			'ts',
+			dedent`
+				import { x } from "not-installed";
+				// ---cut---
+				x();
+			`
+		);
+		expect(html).not.toContain('twoslash-hover');
+		expect(html).not.toContain('not-installed');
+		expect(html).not.toContain('injected.d.ts');
+		expect(html).toContain('x');
+	}, 120_000);
+
+	it('each fence is type-checked once, whether it passes or fails', async () => {
+		const own = await map;
+		const runs: string[] = [];
+		const counted: Twoslash = Object.fromEntries(
+			Object.entries(own).map(([lang, run]) => [
+				lang,
+				(code: string, render?: Parameters<typeof run>[1]) => {
+					runs.push(lang);
+					return run(code, render);
+				}
+			])
+		);
+		await twoslashed('ts', 'const once = 1;', counted);
+		await twoslashed('ts', `import { x } from "not-installed";\nx();`, counted);
+		expect(runs).toEqual(['typescript', 'typescript']);
+	}, 120_000);
 
 	it('a fence that imports what only an app has (./$types, $env, $lib) type-checks against the hidden preamble, which never shows', async () => {
 		const html = await twoslashed(
