@@ -913,44 +913,47 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			},
 
 			async resolveId(source, importer) {
-				if (OGYGIA_INJECTED_IMPORTS.has(source)) return OGYGIA_INJECTED_FILES[source];
+				const own = async () => {
+					if (OGYGIA_INJECTED_IMPORTS.has(source)) return OGYGIA_INJECTED_FILES[source];
 
-				if (svelte_async) {
-					const awaiting = async_twin_redirect(source, importer, OGYGIA_REGION_MODULES);
-					if (awaiting) return awaiting;
-				}
-
-				const ssr = leg_of(this).server;
-
-				if (core_halves.asks(source, importer)) {
-					const found = await this.resolve(source, importer, { skipSelf: true });
-					if (found) {
-						const id = core_halves.for_leg(found.id, ssr);
-						return id === found.id ? found : { ...found, id };
+					if (svelte_async) {
+						const awaiting = async_twin_redirect(source, importer, OGYGIA_REGION_MODULES);
+						if (awaiting) return awaiting;
 					}
-				}
-				if (!ssr && (source === '__sveltekit/remote' || names_kit_remote(source, importer))) {
-					if (!kit_remote_index) throw new OgygiaError('kit_remote_src_missing');
-					return importer !== undefined && real_posix(importer) === real_posix(QUERY_MAKERS)
-						? kit_remote_index
-						: QUERY_MAKERS;
-				}
-				if (!ssr && importer && importer.includes('/remote-functions/')) {
-					if (KIT_REMOTE_CLIENT.test(source)) return STUB_CLIENT;
-					if (KIT_REMOTE_STATE.test(source)) return STUB_STATE;
-					if (source === '#app/paths') return STUB_PATHS;
-					if (source === '#app/state/client') return STUB_STATE;
-				}
-				if (!ssr && source === '$app/paths/internal/client') return STUB_PATHS;
 
-				const own = await compiler_of(session, 'resolveId').resolve_id(source, importer, {
-					ssr,
-					resolve: (s, i, o) => this.resolve(s, i, o),
-					importers_of: importers_in(this)
-				});
-				if (is_build && ssr && typeof own === 'object' && own !== null && 'external' in own)
-					if (own.external) leg_of(this).waits.own_external(own.id);
-				return own;
+					const ssr = leg_of(this).server;
+
+					if (core_halves.asks(source, importer)) {
+						const found = await this.resolve(source, importer, { skipSelf: true });
+						if (found) {
+							const id = core_halves.for_leg(found.id, ssr);
+							return id === found.id ? found : { ...found, id };
+						}
+					}
+					if (!ssr && (source === '__sveltekit/remote' || names_kit_remote(source, importer))) {
+						if (!kit_remote_index) throw new OgygiaError('kit_remote_src_missing');
+						return importer !== undefined && real_posix(importer) === real_posix(QUERY_MAKERS)
+							? kit_remote_index
+							: QUERY_MAKERS;
+					}
+					if (!ssr && importer && importer.includes('/remote-functions/')) {
+						if (KIT_REMOTE_CLIENT.test(source)) return STUB_CLIENT;
+						if (KIT_REMOTE_STATE.test(source)) return STUB_STATE;
+						if (source === '#app/paths') return STUB_PATHS;
+						if (source === '#app/state/client') return STUB_STATE;
+					}
+					if (!ssr && source === '$app/paths/internal/client') return STUB_PATHS;
+
+					return compiler_of(session, 'resolveId').resolve_id(source, importer, {
+						ssr,
+						resolve: (s, i, o) => this.resolve(s, i, o),
+						importers_of: importers_in(this)
+					});
+				};
+				const answer = await own();
+				if (!is_build || typeof answer !== 'object' || answer === null) return answer;
+				const leg = leg_of(this);
+				return leg.server ? leg.waits.answered(answer) : answer;
 			},
 
 			async load(id) {

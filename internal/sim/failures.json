@@ -6212,7 +6212,7 @@
 			"name": "a keep-client route the exit cannot remove stays on disk, and the exit goes on"
 		},
 		{
-			"site": "packages/compiler/src/vite/index.ts > ogygia > resolveId > throw:0",
+			"site": "packages/compiler/src/vite/index.ts > ogygia > resolveId > own > throw:0",
 			"reason": "a Kit with no client remote functions fails the browser's remote runtime with kit_remote_src_missing instead of resolving to nothing; proved by hand: the throw removed turns the test red, twice",
 			"test": "packages/compiler/test/vite-hooks.test.ts",
 			"name": "a Kit without its client remote functions fails the browser's remote runtime by name"

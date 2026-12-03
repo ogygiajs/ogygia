@@ -1,5 +1,5 @@
 import { machine, type Machine } from '@ogygia/machine';
-import { BuildWaits } from './vite/graph-compiled.ts';
+import { BuildWaits } from './build-waits.ts';
 
 type LegStates = { open: {}; closed: {} };
 const LEG_STEPS = { open: ['closed'], closed: [] } as const;
@@ -31,7 +31,11 @@ export interface BuildLeg {
 	readonly waits: BuildWaits;
 }
 
-export function new_leg(name: string, server: boolean): BuildLeg {
+export function new_leg(
+	name: string,
+	server: boolean,
+	rel: (abs: string) => string = (abs) => abs
+): BuildLeg {
 	return {
 		name,
 		server,
@@ -45,6 +49,6 @@ export function new_leg(name: string, server: boolean): BuildLeg {
 		content_css_refs: new Map(),
 		late_server_regions: new Map(),
 		relocated: new Map(),
-		waits: new BuildWaits()
+		waits: new BuildWaits(rel)
 	};
 }

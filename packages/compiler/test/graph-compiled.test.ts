@@ -7,7 +7,8 @@ import path from 'node:path';
 import { rolldown, type Plugin } from 'rolldown';
 import { dedent } from '@ogygia/core/contract';
 import { clock } from '@ogygia/machine';
-import { BuildWaits, graph_compiled, type CompiledGraph } from '../src/vite/graph-compiled.ts';
+import { BuildWaits } from '../src/build-waits.ts';
+import { graph_compiled, type CompiledGraph } from '../src/vite/graph-compiled.ts';
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-graph-compiled-')));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -511,7 +512,7 @@ test("a module ogygia's own resolveId marked external stops the wait at once wit
 	]);
 	const graph = fake_graph(infos, () => new Promise<void>(() => {}));
 	const build = new BuildWaits();
-	build.own_external('a');
+	build.answered({ id: 'a', external: true });
 	const started = performance.now();
 	await expect(
 		graph_compiled(graph, () => false, { quiet: 5_000, patience: 5_000 }, build)

@@ -1,5 +1,6 @@
 import { clock, scope, STALE, type Fresh, type Scope, type Stale } from '@ogygia/machine';
-import { OgygiaError, warn } from '../messages.ts';
+import { BuildWaits } from '../build-waits.ts';
+import { OgygiaError } from '../messages.ts';
 
 /** The part of a bundler's plugin context the wait reads (Rolldown's, Vite's build). */
 export interface CompiledGraph {
@@ -24,32 +25,6 @@ export interface WaitLimits {
 }
 
 export const WAIT_LIMITS: WaitLimits = { quiet: 30_000, patience: 600_000 };
-
-/** One build's record of its waits: the modules ogygia's own resolveId marked external, and the
- *  modules a wait has named already, so each is named once per build however many waits meet it. */
-export class BuildWaits {
-	readonly #own_external = new Set<string>();
-	readonly #said = new Set<string>();
-
-	/** Notes that ogygia's own resolveId answered `id` as external. */
-	own_external(id: string): void {
-		this.#own_external.add(id);
-	}
-
-	/** Whether ogygia's own resolveId answered `id` as external. */
-	is_own_external(id: string): boolean {
-		return this.#own_external.has(id);
-	}
-
-	/** Warns `code` for the modules in `ids` not yet named under it in this build. */
-	say(code: 'server_wait_slow' | 'server_wait_gave_up', ids: Iterable<string>, ms: number): void {
-		const fresh = [...ids].filter((id) => !this.#said.has(`${code} ${id}`));
-		if (fresh.length === 0) return;
-		for (const id of fresh) this.#said.add(`${code} ${id}`);
-		const modules = fresh.map((id) => id.replace('\0', '')).join(', ');
-		warn(code, { modules, waited: ms < 1000 ? `${Math.round(ms)} ms` : `${Math.round(ms / 1000)} s` });
-	}
-}
 
 type BundlerStage = 'unbegun' | 'loading' | 'compiled';
 type WaitKind = 'unbegun' | 'loading';
@@ -92,10 +67,9 @@ export async function graph_compiled(
 		}
 		if (info.code === null) {
 			named ??= importer_of_each_import(graph);
-			const loaded = await waits.settled(
-				id,
-				'loading',
-				load_unless_external(graph, build, id, importer ?? named.get(id))
+			const from = importer ?? named.get(id);
+			const loaded = await waits.settled(id, 'loading', () =>
+				load_unless_external(graph, build, id, from)
 			);
 			if (loaded === STALE) {
 				gave_up.set(id, 'loading');
@@ -135,7 +109,7 @@ async function load_unless_external(
 ): Promise<'external' | 'loaded'> {
 	// @why Rolldown's module info is the same for an external and a module still loading, its this.load never settles for an external, and a resolveId may call an id external only for an importer (test: test/graph-compiled.test.ts › a waiting module builds with an external that resolveId marks only for an importer, once the bundler has listed it (#2167 re-resolved it with no importer and waited forever))
 	if ((await graph.resolve(id, importer))?.external) return 'external';
-	// @why the wait's this.resolve skips ogygia's own resolveId, so an external only ogygia answers reads as a module to load, and its load never settles (test: test/graph-compiled.test.ts › a module ogygia's own resolveId marked external stops the wait at once with server_wait_own_external)
+	// @why the wait's this.resolve skips ogygia's own resolveId, so an external only ogygia answers reads as a module to load, and its load never settles (test: test/graph-compiled.test.ts › an external the waiting plugin's resolveId answers through the build's record stops the build at once with server_wait_own_external)
 	if (build.is_own_external(id)) throw new OgygiaError('server_wait_own_external', { module: id });
 	await graph.load({ id, resolveDependencies: true });
 	return 'loaded';
@@ -178,14 +152,17 @@ class QuietGraph {
 			return Promise.resolve(now);
 		}
 		// @why Rolldown lists an import only once its own load begins, after the importer's moduleParsed hooks, and has no hook at that moment (test: test/graph-compiled.test.ts › a waiting module waits for the imports of a module the bundler has parsed but whose imports it has not yet started (#2192: on CI the feature word read only main.js))
-		const found = new Promise<ModuleInfo>((settle) => this.#unbegun.set(id, settle));
-		return this.settled(id, 'unbegun', found);
+		return this.settled(
+			id,
+			'unbegun',
+			() => new Promise<ModuleInfo>((settle) => this.#unbegun.set(id, settle))
+		);
 	}
 
 	async settled<T>(
 		id: string,
 		kind: WaitKind,
-		work: Promise<T>
+		work: () => Promise<T>
 	): Promise<Fresh<Awaited<T>> | Stale> {
 		if (this.#open.size === 0) {
 			this.#moved = clock.mono();
@@ -193,7 +170,7 @@ class QuietGraph {
 		}
 		this.#open.set(id, kind);
 		const answer = await this.#stalls[kind].task(() =>
-			work.then((value) => {
+			work().then((value) => {
 				this.#moved = clock.mono();
 				return value;
 			})
