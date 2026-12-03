@@ -368,9 +368,17 @@ test.describe('a class module that fails once is loaded again (#237)', () => {
 // seed holding one settles it the same way before it reads the seed, and the next page tries a
 // dropped class afresh.
 test.describe('a class in the page context or seed whose module drops is tried again (#2289)', () => {
-	/** The errors said for the class, each a line. */
+	/** The errors said for the class, each a line: the page's, and each region's that failed for it. */
 	const said = async (logged: string[]) =>
 		(await all_logged(logged)).filter((t) => t.includes('transportable_class_missing'));
+	/** The regions that failed to wake for the class, each a line. */
+	const readers_failed = async (logged: string[]) =>
+		(await all_logged(logged)).filter(
+			(t) => t.includes('island_hydrate_failed') && t.includes('transportable_class_missing')
+		);
+	/** The lines that ask for a reload (a loader stuck on a chunk). */
+	const reloads_asked = async (logged: string[]) =>
+		(await all_logged(logged)).filter((t) => t.includes('chunk_reload_needed'));
 	/** Every download of the class module: when each was asked for (ms after the first), and those
 	 *  `drop` fails at the network (it is asked with that time). */
 	const class_downloads = async (page: Page, drop: (ms: number) => boolean) => {
@@ -457,7 +465,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
 
-		test(`in the ${from}, dropped every time: once its tries run out the class is said once, and both islands wake with the value missing`, async ({
+		test(`in the ${from}, dropped every time: once its tries run out the class is said once, the island that reads it fails, and the island beside it wakes (#2296)`, async ({
 			page
 		}) => {
 			const thrown = errors(page);
@@ -465,15 +473,24 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			page.on('console', (m) => log_error(m, logged));
 			const seen = await class_downloads(page, () => true);
 			await page.goto(`/lazy-retry-class-${from}`);
-			check('the island that reads it hydrated', await stamp_hydrated(page, from, 15_000));
-			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
-			const text = await after_click(page, from);
-			check('the value is missing', text.includes('no stamp'), text);
+			check('the island beside it hydrated', await stamp_hydrated(page, 'other', 15_000));
+			await after_click(page, 'other');
+			await expect.poll(async () => (await readers_failed(logged)).length).toBe(1);
+			check('the island that reads it did not wake', !(await stamp_hydrated(page, from, 500)));
 			// (a little longer, so a late second report is heard too)
 			await page.waitForTimeout(1_500);
 			const lines = await said(logged);
-			check('said exactly once', lines.length === 1, lines.join('\n'));
+			check(
+				'said exactly twice: once for the page, once for the island that read it',
+				lines.length === 2,
+				lines.join('\n')
+			);
 			check('as a network failure', lines.join('\n').includes('failure=dropped'), lines.join('\n'));
+			check(
+				'only the island that reads it failed, once',
+				(await readers_failed(logged)).length === 1,
+				logged.join('\n')
+			);
 			check(
 				'its tries ran on the backoff: the last download came 1.5 s (500 + 1000 ms) after the first',
 				seen.at.at(-1)! >= 1_400 && seen.served.length === 0,
@@ -487,7 +504,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
 
-		test(`in the ${from}, answered with a 404: said once as a failure with an answer, at once, and both islands wake with the value missing`, async ({
+		test(`in the ${from}, answered with a 404: said once as a failure with an answer, at once, the island that reads it fails, and the island beside it wakes; no reload is asked for on any engine (#2296, #2325)`, async ({
 			page
 		}) => {
 			const thrown = errors(page);
@@ -495,17 +512,26 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			page.on('console', (m) => log_error(m, logged));
 			await answer_404(page);
 			await page.goto(`/lazy-retry-class-${from}`);
-			check('the island that reads it hydrated', await stamp_hydrated(page, from));
 			check('the island beside it hydrated', await stamp_hydrated(page, 'other'));
-			const text = await after_click(page, from);
-			check('the value is missing', text.includes('no stamp'), text);
+			await after_click(page, 'other');
+			await expect.poll(async () => (await readers_failed(logged)).length).toBe(1);
+			check('the island that reads it did not wake', !(await stamp_hydrated(page, from, 500)));
 			await page.waitForTimeout(1_500);
 			const lines = await said(logged);
-			check('said exactly once', lines.length === 1, lines.join('\n'));
+			check(
+				'said exactly twice: once for the page, once for the island that read it',
+				lines.length === 2,
+				lines.join('\n')
+			);
 			check(
 				'as a failure with an answer',
 				lines.join('\n').includes('failure=failed'),
 				lines.join('\n')
+			);
+			check(
+				'a 404 is no stuck loader: no reload is asked for',
+				(await reloads_asked(logged)).length === 0,
+				logged.join('\n')
 			);
 			check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 		});
@@ -764,20 +790,17 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			[...tried_after].some((id) => !tried_before.has(id)),
 			JSON.stringify({ before: [...tried_before], after: [...tried_after] })
 		);
-		// @why WebKit's timing entry carries no status, and a 404 has a response start, so the loader reads its fresh-URL retry as "the file came and still failed" and stops asking (test: lazy-chunk-retry.spec.ts › a navigation called off after its page gave the class up says nothing: only a page that swaps in says it)
-		if (browserName === 'webkit')
-			check(
-				'WebKit: the try reaches a stuck loader, which asks for nothing',
-				/^import-again#\d+ failed -> stuck$/m.test((await moves(page)) ?? '') &&
-					class_asked.n === asked_before,
-				JSON.stringify({ asked_before, after: class_asked.n })
-			);
-		else
-			check(
-				'the page that showed asked again: the called-off navigation left no give-up',
-				class_asked.n > asked_before,
-				JSON.stringify({ asked_before, after: class_asked.n })
-			);
+		check(
+			`the page that showed asked again on ${browserName}: the called-off navigation left no give-up, and a 404 leaves no stuck loader (#2325)`,
+			class_asked.n > asked_before &&
+				!/^import-again#\d+ failed -> stuck$/m.test((await moves(page)) ?? ''),
+			JSON.stringify({ asked_before, after: class_asked.n })
+		);
+		check(
+			'a 404 asks for no reload (#2325)',
+			(await reloads_asked(logged)).length === 0,
+			logged.join('\n')
+		);
 		check(
 			'said once, by the page that showed',
 			(await said(logged)).length === 1,

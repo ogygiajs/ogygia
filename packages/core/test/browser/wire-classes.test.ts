@@ -43,9 +43,23 @@ for (const path of [
 	'app/z',
 	'app/ee',
 	'app/ff',
-	'app/gg'
+	'app/gg',
+	'app/ii',
+	'app/jj'
 ])
 	wire_loaders[path] = loader(path);
+
+/** A class module whose file came and whose code threw as it ran: not a failed download. */
+const throws_as_it_runs = (path: string) =>
+	[
+		async () => {
+			loaded.push(path);
+			throw new RangeError(`${path} threw as it ran`);
+		},
+		'/throws-as-it-runs-2326.js',
+		import.meta.url
+	] as const;
+wire_loaders['app/mm'] = throws_as_it_runs('app/mm');
 
 /** A class module that knows its file, and whose download gets an answer, a 404: its fresh-URL
  *  retry asks the test server for a file it does not have. */
@@ -687,5 +701,60 @@ test('a soft refresh that gives a class up says it only once the refresh applies
 		expect(said, 'and only once').toHaveBeenCalledTimes(1);
 	} finally {
 		said.mockRestore();
+	}
+});
+
+test('a class module whose code throws as it runs is given up at once for the tab, said as a module that threw, never as a download that got an answer (#2326)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		seed('[{"x":["app/mm#Stamp"]}]');
+		const visit = on_screen();
+		await page_values_ready(region(''));
+		expect(class_given_up('app/mm#Stamp', null), 'for the tab: no try heals code').toBe(true);
+		expect(said).toHaveBeenCalledTimes(1);
+		const error = said.mock.calls[0]![0] as Error & { code: string };
+		expect(error.code).toBe('transportable_class_missing');
+		expect(error.message).toContain('failure=threw');
+		expect(said.mock.calls[0]![1], 'its cause is what the module threw').toBeInstanceOf(RangeError);
+		visit.scope.close();
+	} finally {
+		said.mockRestore();
+	}
+});
+
+test('a region that wakes during a soft refresh downloads nothing more for a class the refresh just gave up: the page takes the refresh’s tries, and says it once (#2326)', async () => {
+	const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+	try {
+		failing.add('app/ii');
+		seed('[{"x":["app/ii#1"]}]');
+		const visit = on_screen();
+		const refreshed = next_document('[{"x":["app/ii#1"]}]');
+		await page_classes_for(refreshed, visit, 'refresh');
+		const tried = loaded.filter((p) => p === 'app/ii').length;
+		expect(tried, 'the refresh tried it').toBeGreaterThan(0);
+		await page_values_ready(region(''));
+		expect(
+			loaded.filter((p) => p === 'app/ii'),
+			'the page downloads nothing more'
+		).toHaveLength(tried);
+		expect(class_given_up('app/ii#1', visit.scope), 'given up for the page').toBe(true);
+		page_applied(visit, refreshed);
+		expect(said, 'said once, for the page').toHaveBeenCalledTimes(1);
+	} finally {
+		said.mockRestore();
+	}
+});
+
+test('page facts settle the classes their own text holds, not only the seed’s, before they are read (#2303)', async () => {
+	seed('{}');
+	const visit = on_screen();
+	visit.facts.push(
+		'[{"stamp":1},["OgygiaRef",2],{"k":3,"i":4,"t":5,"d":6},"wire","w1","app/jj#Stamp","x"]'
+	);
+	try {
+		await page_classes_for(document, visit, 'facts');
+		expect(loaded, 'the fact’s class').toContain('app/jj');
+	} finally {
+		visit.facts.length = 0;
 	}
 });

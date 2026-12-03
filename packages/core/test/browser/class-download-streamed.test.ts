@@ -1,0 +1,87 @@
+// A streamed page value (a promise in page data, resolved by a later script) holding a wired class
+// that no island has loaded yet: the page loads its class before the value is read, as it does the
+// seed's (#2326). Its own file: the class loaders are read once, when the runtime loads.
+import { expect, test } from 'vitest';
+import { stringify } from 'devalue';
+import { wire_loaders } from '../_stubs/region.transportables.ts';
+
+const TAG = 'test/streamed-class#Stamp';
+const loaded: string[] = [];
+wire_loaders['test/streamed-class'] = [
+	async () => {
+		loaded.push('test/streamed-class');
+		const { __register_transportable, wire } = await import('../../src/live-transport.ts');
+		class Stamp {
+			static [wire] = {
+				encode: (s: Stamp) => s.label,
+				decode: (label: string) => new Stamp(label)
+			};
+			readonly label: string;
+			constructor(label: string) {
+				this.label = label;
+			}
+		}
+		__register_transportable(TAG, Stamp);
+	},
+	null,
+	import.meta.url
+];
+
+const { link_boot } = await import('../../src/runtime/boot-link.ts');
+const { init } = await import('../../src/runtime/lazy-link.ts');
+const { load_devalue } = await import('../../src/runtime/devalue-lane.ts');
+const { prepare_spa_document, seed_page_once } = await import('../../src/runtime/seeds.ts');
+const { transport_decoders } = await import('../../src/runtime/app-transport.ts');
+const { register_wire_kind, __register_transportable, wire } =
+	await import('../../src/live-transport.ts');
+const { REF_WIRE_KEY, ref_reducer, ref_reviver } = await import('../../src/ref.ts');
+
+/** The tag the server's class is sent under here, renamed to {@link TAG} on the way. */
+const SENT = 'test/streamed-sent#Stamp';
+class Sent {
+	static [wire] = { encode: (s: Sent) => s.label, decode: (label: string) => new Sent(label) };
+	readonly label: string;
+	constructor(label: string) {
+		this.label = label;
+	}
+}
+__register_transportable(SENT, Sent);
+const { create_deferred } = await import('../../src/runtime/page-defer.ts');
+const { PAGE_DEFER_GLOBAL } = await import('../../src/page-defer.ts');
+const { TEST_MARK, mark_live_head } = await import('./_response-mark.ts');
+
+init(link_boot());
+register_wire_kind();
+await load_devalue();
+(transport_decoders as Record<string, (v: never) => unknown>)[REF_WIRE_KEY] = ref_reviver(true) as (
+	v: never
+) => unknown;
+
+test('a streamed page value holding a class no island loaded yet reads with its class: the page loads it first (#2326)', async () => {
+	prepare_spa_document();
+	const unmark = mark_live_head();
+	const seed = document.createElement('script');
+	seed.type = 'application/ogygia-page';
+	seed.setAttribute('data-og-mark', TEST_MARK);
+	seed.textContent = stringify({ data: { round: 'a' } });
+	document.body.append(seed);
+	try {
+		seed_page_once();
+		(globalThis as unknown as Record<string, (i: number, o: boolean, e: string) => void>)[
+			PAGE_DEFER_GLOBAL
+		](
+			7,
+			true,
+			stringify(
+				{ stamp: new Sent('streamed'), fresh: 'b' },
+				{ [REF_WIRE_KEY]: ref_reducer() }
+			).replaceAll(SENT, TAG)
+		);
+		const value = (await create_deferred(7)) as { stamp?: { label?: unknown } } | null;
+		expect(loaded, 'its class was loaded').toContain('test/streamed-class');
+		expect(value?.stamp?.label).toBe('streamed');
+	} finally {
+		unmark();
+		seed.remove();
+	}
+});
