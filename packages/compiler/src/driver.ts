@@ -16,6 +16,7 @@ import {
 	hasAnyCsrTrueRoute,
 	clean_stale_ogygia_dirs,
 	is_route_component,
+	kit_shared_server,
 	type FileEvent
 } from './kit.ts';
 import { kit_env_build, package_name } from './kit-patches.ts';
@@ -111,6 +112,7 @@ interface Build {
 	server_runtime: HandedRuntime | null;
 	router_css_roots: string[] | null;
 	kit_env_build: string | null;
+	kit_shared_server: { readonly file: string | null } | null;
 	readonly resolve_memo: Map<string, string | null>;
 	readonly reach_memo: Map<string, boolean>;
 	readonly specs_memo: Map<string, readonly string[]>;
@@ -137,6 +139,7 @@ const new_build = (program: Program): Build => ({
 	server_runtime: null,
 	router_css_roots: null,
 	kit_env_build: null,
+	kit_shared_server: null,
 	resolve_memo: new Map(),
 	reach_memo: new Map(),
 	specs_memo: new Map(),
@@ -555,6 +558,20 @@ export class Compiler implements CoreApp {
 			app_dir: ctx.app_dir,
 			version: ctx.kit_version
 		}));
+	}
+
+	/**
+	 * Kit 2's `runtime/shared-server.js`, the module whose `public_env` the server sends to regions
+	 * (kit.ts `kit_shared_server`), looked up once per build. Null when no Kit resolves, or the Kit
+	 * that resolves has no such file, which `kit_env_server_missing` says once, naming Kit's folder.
+	 */
+	kit_shared_server(): string | null {
+		const found = (this.#build.kit_shared_server ??= (() => {
+			const at = kit_shared_server(this.#ctx.root);
+			if (at !== null && at.file === null) warn('kit_env_server_missing', { kit: at.kit });
+			return { file: at?.file ?? null };
+		})());
+		return found.file;
 	}
 
 	/** A compiler with context `ctx` that carries on this one's build (its program, legs and caches):

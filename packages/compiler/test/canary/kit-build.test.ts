@@ -148,7 +148,7 @@ function with_public_env(app: KitApp, explicit = app.major >= 3): KitApp {
 	}
 	fs.writeFileSync(
 		path.join(app.dir, 'src/lib/kit-env.js'),
-		kit_public_env_module(app.major, 'canary-build', kit_shared_server(app.dir))
+		kit_public_env_module(app.major, 'canary-build', kit_shared_server(app.dir)?.file ?? null)
 	);
 	app.export_from('kit_public_env', './kit-env.js');
 	app.export_from('kit_env_build', './kit-env.js');

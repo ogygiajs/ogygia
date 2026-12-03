@@ -40,7 +40,7 @@ describe('no Kit resolves from the app root', () => {
 			path.join(kit, 'package.json'),
 			JSON.stringify({ name: '@sveltejs/kit', version: '2.0.0', exports: { '.': './index.js' } })
 		);
-		expect(kit_shared_server(root)).toBe(null);
+		expect(kit_shared_server(root)?.file ?? null).toBe(null);
 	});
 
 	it('a Kit whose package.json does not parse has no major version', () => {

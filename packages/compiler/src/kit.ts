@@ -195,15 +195,16 @@ export function resolve_kit_paths(root: string): KitPaths {
 
 /**
  * Kit 2's `runtime/shared-server.js`, resolved off the app root like {@link resolve_kit_paths}: the
- * module whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV). Null when no Kit
- * resolves or it has no such file.
+ * module whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV), with the folder of
+ * the Kit it was looked for in (`file` null when that Kit has no such file). Null when no Kit
+ * resolves.
  */
-export function kit_shared_server(root: string): string | null {
+export function kit_shared_server(root: string): { kit: string; file: string | null } | null {
 	try {
 		const require = createRequire(path.join(root, 'noop.js'));
-		const kit_root = path.dirname(require.resolve('@sveltejs/kit/package.json'));
-		const file = path.join(kit_root, 'src', 'runtime', 'shared-server.js');
-		return fs.existsSync(file) ? file : null;
+		const kit = path.dirname(require.resolve('@sveltejs/kit/package.json'));
+		const file = path.join(kit, 'src', 'runtime', 'shared-server.js');
+		return { kit, file: fs.existsSync(file) ? file : null };
 		// oxlint-disable-next-line ogygia/no-silent-failures -- no Kit resolves from the app root: the documented null (a standalone compile)
 	} catch {
 		return null;

@@ -5,7 +5,6 @@ import {
 	csrTrueRouteIds,
 	errorCsrTrueRouteIds,
 	kit_major as kit_major_of,
-	kit_shared_server,
 	rootLayoutCsrTrue
 } from '../kit.ts';
 import { kit_env_reader_module, kit_public_env_module } from '../kit-patches.ts';
@@ -101,6 +100,8 @@ export interface CoreApp {
 	plugins(): CorePlugins;
 	/** the app's identity on Kit's env channel, one per build (`Compiler.kit_env_build`) */
 	kit_env_build(): string;
+	/** Kit 2's `runtime/shared-server.js`, one lookup per build (`Compiler.kit_shared_server`) */
+	kit_shared_server(): string | null;
 }
 
 /** The plugins listed beside `ogygia()`: their server halves, browser halves, and the route
@@ -121,7 +122,8 @@ export const CORE_PARTS: Parts<CoreApp> = {
 	router_css_roots: 'styles',
 	routes_dir: 'routes',
 	plugins: 'plugins',
-	kit_env_build: 'options'
+	kit_env_build: 'options',
+	kit_shared_server: 'options'
 };
 
 type Value<T extends object> = ValueEntry<CoreApp, T>;
@@ -499,7 +501,7 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 		return kit_public_env_module(
 			major,
 			app.kit_env_build(),
-			major < 3 ? kit_shared_server(ctx.root) : null
+			major < 3 ? app.kit_shared_server() : null
 		);
 	}
 });

@@ -848,6 +848,20 @@ const WARNED = {
 			expects. A newer SvelteKit may have changed the module.
 		`
 	},
+	kit_env_server_missing: {
+		text: (a: { kit: string }): string => prose`
+			SvelteKit 2 at ${a.kit} has no \`src/runtime/shared-server.js\`, where ogygia reads the
+			public env Kit sends to the browser, so a region on a \`csr = false\` page that imports
+			\`$env/dynamic/public\` reads an empty env. ${BUG}
+		`,
+		details: (): string => prose`
+			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env
+			into the page for the regions that import \`$env/dynamic/public\`. On SvelteKit 2 it reads
+			that env from Kit's own \`public_env\`, in \`src/runtime/shared-server.js\` of the Kit the
+			app root resolves. That file was not there: a newer SvelteKit 2 may have moved it, or the
+			app root resolves another copy of Kit than the one its build runs.
+		`
+	},
 	kit_env_version_unread: {
 		text: (a: { name: string }): string => prose`
 			${a.name}: ogygia found no SvelteKit Vite plugin holding a \`version.name\`, so the
