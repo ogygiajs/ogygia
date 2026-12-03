@@ -13,10 +13,12 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST, SECOND, counts } = vi.hoisted(() => ({
+const { FIRST, SECOND, ASKS, STATIC, counts } = vi.hoisted(() => ({
 	FIRST: 'abcdef0123c1',
 	SECOND: 'abcdef0123c2',
-	counts: { renders: 0 }
+	ASKS: 'abcdef0123c3',
+	STATIC: 'abcdef0123c4',
+	counts: { renders: 0, statics: 0 }
 }));
 
 /** A hole that renders whom its page's data says the visitor is. */
@@ -33,14 +35,48 @@ const reads_who = async () => {
 	};
 };
 
+/** A hole holding an island whose client reads the page's `who` (Region.svelte records the ask). */
+const asks_who = async () => {
+	const { kit_render_context } = await import('../src/server/kit-context.ts');
+	const { record_page } = await import('../src/page-seed-registry.ts');
+	return {
+		default: ($$renderer: { push(s: string): void }) => {
+			const request = kit_render_context().get('__request__') as {
+				page: { data: { who?: string } };
+			};
+			record_page({ data: request.page.data } as never, ['who'], [], '/who-island.js', false);
+			$$renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
+		}
+	};
+};
+
+/** A hole whose tree reads no page data. Its module loads slowly (a cold chunk), so in a batch it
+ *  renders after the other holes have rendered. */
+const reads_nothing = async () => {
+	await new Promise((settle) => setTimeout(settle, 20));
+	return {
+		default: ($$renderer: { push(s: string): void }) => {
+			counts.statics++;
+			$$renderer.push('<p>static</p>');
+		}
+	};
+};
+
 vi.mock('ogygia:server/server-plugins', () => ({ plugins: [], plugin_count: 0, measures: 0 }));
 vi.mock('ogygia:server/server-manifest', () => ({
-	load_server_regions: async () => ({ regions: { [FIRST]: reads_who, [SECOND]: reads_who } }),
-	region_url: { [FIRST]: '/first.js', [SECOND]: '/second.js' },
+	load_server_regions: async () => ({
+		regions: { [FIRST]: reads_who, [SECOND]: reads_who, [ASKS]: asks_who, [STATIC]: reads_nothing }
+	}),
+	region_url: {
+		[FIRST]: '/first.js',
+		[SECOND]: '/second.js',
+		[ASKS]: '/asks.js',
+		[STATIC]: '/static.js'
+	},
 	region_name: {},
 	region_render: {},
 	render_region: {},
-	region_reads_page_data: null
+	region_reads_page_data: { [FIRST]: true, [SECOND]: true, [ASKS]: true, [STATIC]: false }
 }));
 
 const { handle } = await import('../src/hooks.ts');
@@ -181,5 +217,17 @@ describe('a cached hole that reads page.data', () => {
 		expect(b).toContain('<p>everyone</p>');
 		expect(counts.renders).toBe(1);
 		expect(lookups).toBe(2);
+	});
+});
+
+describe('a cached hole that reads no page data, batched beside a hole whose island asks for page keys', () => {
+	it('never serves the first visitor’s page data to the next visitor', async () => {
+		const asks = mint_server_region(ASKS, {}, 60);
+		const fixed = mint_server_region(STATIC, {}, 60);
+		const a = await batch([asks, fixed], { headers: { cookie: 'who=alice' }, page: by_cookie });
+		expect(a).toContain('<p>alice</p>');
+		const b = await hole(fixed, { headers: { cookie: 'who=bob' }, page: by_cookie });
+		expect(b).toContain('<p>static</p>');
+		expect(b).not.toContain('alice');
 	});
 });
