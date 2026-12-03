@@ -16,27 +16,19 @@ This page is for people who _write_ content. To wire `markdown()` into your app,
 The dialect supports VitePress-compatible admonitions (`tip`, `warning`, `danger`, `info`, `note`, `caution` and `important`) as well as the collapsible `details`. Each takes an optional title on the opening line:
 
 ```md
-
 ::: warning Heads up
-
 Props must be serializable.
-
 :::
-
 ```
 
 ::: warning Heads up
-
 Props must be serializable. (This box is the example above, rendered.)
-
 :::
 
 Blank lines inside are optional, so VitePress-style tight blocks work, and a literal `:::` inside a fenced code block is left alone. `details` renders as a native `<details>` disclosure:
 
 ::: details What it expands into
-
 An `.og-admonition` wrapper that the theme styles. Markdown keeps rendering inside it, including code, links and lists.
-
 :::
 
 ## Tab groups
@@ -46,9 +38,7 @@ There are two syntaxes for tabs. Both are rewritten to `<TabGroup>` / `<Tab>`, a
 *`::: code-group`* takes one fence per tab, with the label in `[brackets]` after the language:
 
 ````md
-
 ::: code-group
-
 
 ```bash [npm]
 npm i ogygia
@@ -58,9 +48,7 @@ npm i ogygia
 pnpm add ogygia
 ```
 
-
 :::
-
 ````
 
 ::: code-group
@@ -78,16 +66,12 @@ pnpm add ogygia
 *`::: tabs`* takes any markdown per tab, with one tab per `== Label` line:
 
 ```md
-
 ::: tabs
-
 == On the server
 Query the brain in a server load.
 == In a worker
 Ship the static index; the worker filters by scope.
-
 :::
-
 ```
 
 Groups with the same labels stay *in sync*: pick pnpm once and every install block follows, and the choice persists across pages (in localStorage). You can try it on the group above.
@@ -100,7 +84,7 @@ The infostring after the language goes through the fence pipeline (line highligh
 - ` ```ts {2-4} ` highlights lines 2–4. A line past the end of the fence fails the build, naming the fence.
 - ` ```ts /count/ ` highlights every `count` in the fence; `/count/2` only the second.
 - ` ```ts showLineNumbers ` numbers the lines.
-- A comment marker on a line, such as `// [!code ++]`, `// [!code focus]` or `// [!code highlight]`, marks that line and is taken out of the rendered code.
+- A comment marker on a line, such as `// [!hl]`, `// [!focus]`, `// [!add]` or `// [!del]`, marks that line and is taken out of the rendered code. These are mdsvex's default annotations and need no setup. Shiki's `// [!code ++]`, `// [!code focus]` and `// [!code highlight]` forms work once you add `shiki_notation()` (see [Annotations](#annotations)).
 - `/// file: app.ts` on the first line gives the same filename as a special comment that is stripped from the rendered code (by the `slash_meta()` parser). Prefer `title=` unless you are porting content that already uses the comment form.
 
 ## Diff markers
@@ -142,9 +126,65 @@ plugins: [ogygia(), content({ markdown: { code: { meta: [infostring(), diff_mark
 
 ::: note Where each dialect is off
 
-Line markers skip languages in which a leading `---` is real syntax (`yaml`, `md`, `diff`). Inline markers never treat a `---` alone on its line as a delimiter, so frontmatter shown inside a fence renders untouched. For those cases, use `// [!code ++]` and `// [!code --]` comments, which work in every fence with no setup.
+Line markers skip languages in which a leading `---` is real syntax (`yaml`, `md`, `diff`). Inline markers never treat a `---` alone on its line as a delimiter, so frontmatter shown inside a fence renders untouched. In `yaml`, use the comment markers `# [!add]` and `# [!del]` instead, which need no setup. A `md` or `diff` fence has no comments, so it takes no markers at all.
 
 :::
+
+## Annotations
+
+Comment markers are mdsvex's annotation plugins. With `highlight.annotations` unset you get mdsvex's defaults (`[!hl]`, `[!em]`, `[!focus]`, `[!dim]`, `[!add]`, `[!del]`, `[!mod]`, `[!err]`, `[!warn]`, `[!info]`). Set it to choose your own. To also read Shiki's `[!code …]` notation, add `shiki_notation()` beside the defaults. Both come from `mdsvex/highlight`, so add `mdsvex` to your app's dependencies first:
+
+```ts
+import { default_annotations, shiki_notation } from 'mdsvex/highlight';
+
+content({ markdown: { highlight: { annotations: [...default_annotations, shiki_notation()] } } })
+```
+
+## Type hovers (twoslash)
+
+A `ts`, `tsx` or `js` fence marked `twoslash` is type-checked at build time, and every name in it gets a hover with its type. Turn it on with `highlight.twoslash` and install the checker, which is an optional peer:
+
+```bash
+pnpm add -D @twinkleplop/twoslash
+```
+
+```ts
+content({ markdown: { highlight: { twoslash: true } } })
+```
+
+`{ svelte: true }` checks `svelte` fences too, with a second optional peer, `@twinkleplop/twoslash-svelte`. A missing peer fails the build with `content_twoslash_missing`, naming the package.
+
+For full control, pass mdsvex's own form instead: a map from language to a highlighter, which goes to mdsvex unchanged. This is how you give the checker options of your own, or render a fence plainly when its check throws:
+
+```ts
+import { create_highlighter } from '@twinkleplop/twoslash';
+
+content({
+  markdown: {
+    highlight: {
+      twoslash: { typescript: create_highlighter({ on_error: () => '<pre>…</pre>' }) }
+    }
+  }
+})
+```
+
+The hovers need twoslash's stylesheet. Import it once, in your root layout:
+
+```ts
+import '@twinkleplop/twoslash/style.css';
+```
+
+A twoslash fence cannot also carry ogygia's diff markers. Such a fence renders without its hovers and the build warns (`meta_prop_ignored`).
+
+## Frontmatter, layouts and math
+
+Frontmatter reaches a page as `metadata`. A key is no longer a variable of its own: write `{metadata.title}`, not `{title}`.
+
+mdsvex 1.x wraps a page in a *template* rather than a layout. Pass `templates` (name to component path), and pick one per page with `defaultTemplate` or `selectTemplate`, or with a `template:` key in the frontmatter. The old `layout` option fails the build and points here.
+
+`math` turns on `$…$` and `$$…$$` math. Pass temml's options (temml renders it), or your own renderer function. It is off by default.
+
+The other mdsvex 1.x options (`components`, `directives`, `footnotes`, `links`, `import_images`, `smart_punctuation`, `snippets`, `sources` and the rest) are not offered by `markdown()` yet. ogygia sets the ones it needs itself.
 
 ## Extending the pipeline
 
