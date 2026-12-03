@@ -1345,21 +1345,7 @@ class OgygiaRegion extends HTMLElement {
 			// (a failed island stops being watched; its copy, if kept, counts as changed from here)
 			if (this.#watching) mark_region_changed(this);
 			this.#unwatch();
-			if (regionFailed)
-				regionFailed({
-					el: this,
-					message: (err as { message?: string })?.message ?? String(err),
-					since: t0,
-					turn: times.turn
-				});
-			if (DEVTOOLS)
-				dt_emit({
-					domain: 'runtime',
-					name: 'region.hydrate.failed',
-					...dt_ids(this),
-					message: (err as { message?: string })?.message ?? String(err),
-					...(times.turn !== undefined ? { turn: times.turn } : {})
-				});
+			this.#tell_failed(err, t0, times.turn);
 			say_island_failed(this.getAttribute('entry'), err);
 		} finally {
 			// live (or failed, or not ours): leaving `waking` disarms the capture — its clicks are its own
@@ -1373,10 +1359,31 @@ class OgygiaRegion extends HTMLElement {
 				else {
 					const app = this.#app as IslandHandle | null;
 					this.#wake.go(app ? 'awake' : 'cold');
-					app?.arm?.();
+					app?.woke?.();
 				}
 			}
 		}
+	}
+
+	/** Tells the `regionFailed` hook and devtools that this region failed (a wake, or a render after
+	 *  it woke), `since` when that began, `turn` when its wake's turn came. */
+	#tell_failed(err: unknown, since: number, turn: number | undefined): void {
+		const message = (err as { message?: string })?.message ?? String(err);
+		if (regionFailed) regionFailed({ el: this, message, since, turn });
+		if (DEVTOOLS)
+			dt_emit({
+				domain: 'runtime',
+				name: 'region.hydrate.failed',
+				...dt_ids(this),
+				message,
+				...(turn !== undefined ? { turn } : {})
+			});
+	}
+
+	#take_down(): void {
+		this.#app?.dispose();
+		this.#app = null;
+		note_unmount(this);
 	}
 
 	#wake_again(error: unknown, next: number, tries: number): void {
@@ -1452,13 +1459,15 @@ class OgygiaRegion extends HTMLElement {
 			mounted: (el) => {
 				note_mount(el);
 			},
+			taken_down: (el) => {
+				(el as OgygiaRegion).#take_down();
+			},
 			render_failed: (el, error) => {
 				const r = el as OgygiaRegion;
 				if (r.#wake.kind !== 'awake' || !r.#app) return;
-				r.#app.dispose();
-				r.#app = null;
-				note_unmount(r);
+				r.#take_down();
 				r.#wake.go('failed', { error });
+				r.#tell_failed(error, now_ms(), undefined);
 			}
 		};
 	}

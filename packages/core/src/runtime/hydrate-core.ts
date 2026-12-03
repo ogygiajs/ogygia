@@ -100,8 +100,11 @@ const REPAIR_MORPH = { target: 'walk' } as const;
 export type IslandHandle = {
 	dispose(): void;
 	set_props?: (props: Record<string, unknown>) => void;
-	/** The island woke: a render that throws from here on fails it alone (./render-catcher.ts). */
-	arm?: () => void;
+	/** What its first effects threw as it mounted (the wake fails with it), or `null`
+	 *  (./render-catcher.ts). */
+	mount_failure?: () => { error: unknown } | null;
+	/** The island woke: a render that throws from here on fails it alone. */
+	woke?: () => void;
 };
 
 /** An island's loaded module: the component, plus a foreign build's own hydrate contract.
@@ -148,11 +151,8 @@ function root_markers(region: Element): void {
 	let close = region.lastChild;
 	while (close && close !== start && !is_comment(close, BLOCK_CLOSE)) close = close.previousSibling;
 	if (!start || !close || close === start) return;
-	const open = start.nextSibling;
-	for (let i = 0; i < 2; i++) {
-		region.insertBefore(document.createComment(BLOCK_OPEN), open);
-		region.insertBefore(document.createComment(BLOCK_CLOSE), close);
-	}
+	region.insertBefore(document.createComment(BLOCK_OPEN), start.nextSibling);
+	region.insertBefore(document.createComment(BLOCK_CLOSE), close);
 }
 
 function rooted(
@@ -728,7 +728,9 @@ export function hydrate_island(
 			strict_error = err;
 			out = attempt(true);
 		}
-		out.arm = () => catcher.arm();
+		catcher.mounted();
+		out.mount_failure = () => catcher.mount_failure();
+		out.woke = () => catcher.woke();
 		after_hydrate?.();
 		if (healed) {
 			region.setAttribute(OG_HEALED, drift.reason || '');
@@ -841,7 +843,8 @@ export function hydrate_live(
 				props: rooted(mod.default, pushed.props, catcher),
 				context: nested_context(provided_ctx, region)
 			});
-			catcher.arm();
+			catcher.mounted();
+			catcher.woke();
 			out = handle(app, unmount_app, guarded_push(pushed, entry));
 		}
 	} finally {
@@ -906,7 +909,10 @@ export type WakeLink = {
 	hydrating: (el: Element) => void;
 	/** Rules: the island mounted. */
 	mounted: (el: Element) => void;
-	/** A render after it woke threw (said already): the element takes the island down. */
+	/** Its first effects threw as it mounted: the element lets the island go (the wake then fails). */
+	taken_down: (el: Element) => void;
+	/** A render after it woke threw (its line said already): the element takes the island down and
+	 *  tells the hooks and devtools, as a failed wake does. */
 	render_failed: (el: Element, error: unknown) => void;
 };
 
@@ -963,6 +969,11 @@ export async function wake_island(
 	await Promise.resolve();
 	const t_mounted = clock.mono();
 	$await(turn.wait(snippets_settled(el, visit)));
+	const failed = app.mount_failure?.();
+	if (failed) {
+		link.taken_down(el);
+		throw failed.error;
+	}
 	if (!link.app(el)) return;
 	el.setAttribute('data-hydrated', '');
 	if (HOOK_REGION_HYDRATED)
