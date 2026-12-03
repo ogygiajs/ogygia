@@ -179,6 +179,61 @@ describe('a region a remote call renders', () => {
 	});
 });
 
+/** What a caller's code reads of the page, run inside the region's render. */
+const read_who = (): string =>
+	(kit_render_context().get('__request__') as { page: { data: { who?: string } } }).page.data.who ??
+	'nobody';
+
+/** A region whose own tree reads no page.data: it renders what its `user` prop gives it. */
+const calls_prop = ((renderer: { push(s: string): void }, props: Record<string, unknown>) => {
+	const user = props.user as (() => string) | { get(): string } | string;
+	const text =
+		typeof user === 'function' ? user() : typeof user === 'object' ? user.get() : String(user);
+	renderer.push(`<p>${text}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+
+class UserSource {
+	get(): string {
+		return read_who();
+	}
+}
+
+describe('a region the build proves reads no page.data, given code by the remote call', () => {
+	it.each([
+		['a callback prop', () => ({ user: () => read_who() })],
+		[
+			'a getter prop',
+			() =>
+				Object.defineProperty({}, 'user', {
+					enumerable: true,
+					get: () => read_who()
+				}) as Record<string, unknown>
+		],
+		['a plain object holding a callback', () => ({ user: { get: () => read_who() } })],
+		['an instance whose method reads the page', () => ({ user: new UserSource() })]
+	])('%s still looks its page up, so that code reads the real page.data', async (_name, props) => {
+		const out = await remote_call(() =>
+			render_region_html(calls_prop, '/calls.js', props(), false, PLAIN)
+		);
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it('given only plain data does not look its page up', async () => {
+		const out = await remote_call(() =>
+			render_region_html(
+				calls_prop,
+				'/calls.js',
+				{ user: 'bob', tags: ['a', { b: 1 }] },
+				false,
+				PLAIN
+			)
+		);
+		expect(out.html[0]).toContain('<p>bob</p>');
+		expect(out.lookups).toBe(0);
+	});
+});
+
 describe('a held region a hole request renders', () => {
 	it.each([
 		['the build says reads page.data', READS],
