@@ -355,6 +355,28 @@ describe('the compiled module', () => {
 		expect(code).not.toMatch(/plugin_data/);
 	});
 
+	it('an override for a tag markdown never writes fails the build, naming it and the tags it writes', async () => {
+		const pp = ogygiaPreprocess({ overrides: { tags: ['a', 'marquee'] } });
+		await expect(
+			pp.markup!({ content: '# Hi', filename: `/x/over-${Date.now()}.md` })
+		).rejects.toMatchObject({
+			code: 'content_overrides_tag_unknown',
+			message: expect.stringMatching(/'marquee'.*blockquote/)
+		});
+	});
+
+	it('frontmatter the parser refuses fails with its own code, never wrapped as a compile failure', async () => {
+		await expect(
+			render(dedent`
+				---
+				: x
+				---
+
+				# Hi
+			`)
+		).rejects.toMatchObject({ code: 'content_frontmatter_empty_key' });
+	});
+
 	it('its raw source is a lazy self-import with a literal path Vite can split', async () => {
 		const code = await render('# Hi');
 		expect(code).toContain(

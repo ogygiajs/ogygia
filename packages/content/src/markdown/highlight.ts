@@ -124,7 +124,11 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfi
 
 type HighlighterAsk = { key: string; cfg: ResolvedHighlight };
 
-const highlighters = flights.keyed<HighlighterAsk>()({
+type HighlighterStarts = {
+	readonly get: (ask: HighlighterAsk) => Promise<HighlightConfig | typeof STALE>;
+};
+
+const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
 	name: 'code highlighter',
 	key: ['key'],
 	ignore: { cfg: 'every config with one key loads the same languages' },
@@ -196,7 +200,7 @@ export async function get_highlighter(cfg: ResolvedHighlight): Promise<Highlight
 	const have = kept.get(key);
 	if (have !== undefined) return have;
 	const h = await highlighters.get({ key, cfg });
-	if (h === STALE) throw new OgygiaError('content_highlighter_dropped');
+	if (h === STALE) return get_highlighter(cfg);
 	if (kept.peek(key) === undefined) kept.set(key, h);
 	return h;
 }
@@ -397,7 +401,6 @@ export async function render_code(
 	try {
 		b = h.block(code, lang, meta, snippet_context());
 	} catch (e) {
-		if (e instanceof OgygiaError) throw e;
 		throw new OgygiaError('content_markdown_compile_failed', {
 			file: 'highlight()',
 			line: 1,

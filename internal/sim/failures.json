@@ -254,28 +254,100 @@
 	],
 	"covered": [
 		{
-			"site": "packages/content/src/markdown/languages.ts > load_language > import:0",
-			"reason": "a language package that fails to load fails that start, and the next highlight starts the highlighter again rather than keep the failure",
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:0",
+			"reason": "a start that fails (mdsvex's highlighter or a language that does not load) is not kept: the next highlight starts the highlighter again",
 			"test": "packages/content/test/markdown-start.test.ts",
 			"name": "the first start fails: the next highlight starts it again"
 		},
 		{
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > throw:0",
+			"reason": "a name in langs mdsvex has no language for fails the build with content_langs_unknown, naming it, rather than highlighting nothing",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "a name in langs that mdsvex has no language for fails the build, naming it"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:1",
+			"reason": "twoslash on without its optional peer installed fails the build with content_twoslash_missing, naming the package",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "twoslash on without @twinkleplop/twoslash installed fails the build, naming the package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:2",
+			"reason": "svelte twoslash without its optional peer installed fails the build with content_twoslash_missing, naming that package",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > optional > catch:0",
+			"reason": "an optional peer that does not load is caught and named, never a bare module-not-found",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "twoslash on without @twinkleplop/twoslash installed fails the build, naming the package"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > optional > throw:0",
+			"reason": "the caught load failure becomes content_twoslash_missing, naming the package to install",
+			"test": "packages/content/test/twoslash-missing.test.ts",
+			"name": "svelte twoslash without @twinkleplop/twoslash-svelte installed fails the build, naming that package"
+		},
+		{
 			"site": "packages/content/src/markdown/highlight.ts > refuse_removed_options > throw:0",
-			"reason": "an option only the old highlighter took fails the build with content_highlight_option_removed, naming the option, rather than being ignored",
+			"reason": "an option mdsvex 1.x removed fails the build with content_highlight_option_removed, naming it and what to use instead, rather than being ignored",
 			"test": "packages/content/test/markdown.test.ts",
-			"name": "an option only Shiki took fails the build, naming it, never silently ignored"
+			"name": "an option mdsvex 1.x removed fails the build, naming it and what to use instead"
 		},
 		{
-			"site": "packages/content/src/markdown/highlight.ts > meta_render > fail > throw:0",
-			"reason": "a fence meta the highlighter cannot read fails the build with content_code_meta_invalid, naming the fence, rather than highlighting the wrong lines",
-			"test": "packages/content/test/markdown.test.ts",
-			"name": "a line highlight past the end of the fence fails the build, naming the fence"
+			"site": "packages/content/src/markdown/highlight.ts > render_code > catch:0",
+			"reason": "a fence meta the highlighter cannot read (a line past the end) is caught at highlight(), rather than escaping as a bare error",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "highlight() with a line highlight past the end of its code fails coded, naming the line"
 		},
 		{
-			"site": "packages/content/src/markdown/highlight.ts > highlight_fence > throw:0",
+			"site": "packages/content/src/markdown/highlight.ts > render_code > throw:0",
+			"reason": "the caught failure becomes content_markdown_compile_failed at highlight():1:0 with the highlighter's own message",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "highlight() with a line highlight past the end of its code fails coded, naming the line"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > highlight > throw:0",
 			"reason": "a highlight before markdown is set up fails with content_highlight_unconfigured, naming the config that sets it up",
 			"test": "packages/content/test/highlighters.test.ts",
 			"name": "a highlight before markdown is set up fails, naming the config that sets it up"
+		},
+		{
+			"site": "packages/content/src/markdown/document.ts > document_plugin > throw:0",
+			"reason": "an override for a tag markdown never writes fails the build with content_overrides_tag_unknown, naming it and the tags it writes",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "an override for a tag markdown never writes fails the build, naming it and the tags it writes"
+		},
+		{
+			"site": "packages/content/src/markdown/index.ts > with_metadata > throw:0",
+			"reason": "mdsvex's frontmatter export in a form not read back fails the build with content_markdown_metadata_unread, rather than a page with two metadata exports",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "mdsvex writes the frontmatter in a form not read back: the build fails coded, never with two metadata exports"
+		},
+		{
+			"site": "packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > catch:0",
+			"reason": "a compile mdsvex refuses is caught, coded and not kept: the next compile of the page renders",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "mdsvex fails once: the build error is coded, and the next compile of the page renders"
+		},
+		{
+			"site": "packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > throw:0",
+			"reason": "a coded failure inside the compile (the frontmatter parser's own) passes through with its own code, never wrapped",
+			"test": "packages/content/test/markdown.test.ts",
+			"name": "frontmatter the parser refuses fails with its own code, never wrapped as a compile failure"
+		},
+		{
+			"site": "packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > throw:1",
+			"reason": "any other compile failure becomes content_markdown_compile_failed, naming the page and mdsvex's message",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "mdsvex fails once: the build error is coded, and the next compile of the page renders"
+		},
+		{
+			"site": "packages/content/src/markdown/text-ranges.ts > text_ranges > catch:0",
+			"reason": "a page mdsvex refuses gives the macro check no ranges and does not throw there: the page's own compile names the fault",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "a page mdsvex refuses gives no ranges and does not throw: its own compile names the fault"
 		},
 		{
 			"site": "packages/rewrite/src/hold.ts > lost > result:0",
@@ -5642,8 +5714,8 @@
 			"name": "unknown preset on a variant errors listing the configured names"
 		},
 		{
-			"site": "packages/content/src/markdown/index.ts > all_exist > import:0",
-			"reason": "node:fs, a Node built-in the markdown preprocessor (a build and dev step, run in Node) always has; the test reaches it with a kept compile whose read file is gone, and the compile runs again",
+			"site": "packages/content/src/markdown/index.ts > stamps_of > catch:0",
+			"reason": "a file a kept compile read that is gone has no time: the kept compile is not reused, and the page compiles again",
 			"test": "packages/content/test/markdown-extensions.test.ts",
 			"name": "a file the extension’s output reads, gone since the document was kept, compiles it again so the extension says so"
 		},
@@ -6719,13 +6791,9 @@
 		"packages/content/src/macros/git.ts > safe > catch:0",
 		"packages/content/src/macros/loaders.ts > extract_preset > throw:0",
 		"packages/content/src/macros/regions.ts > glob_relative > catch:0",
-		"packages/content/src/markdown/index.ts > load_mdsvex > import:0",
-		"packages/content/src/markdown/index.ts > load_mdsvex > catch:0",
-		"packages/content/src/markdown/index.ts > load_mdsvex > throw:0",
 		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:0",
 		"packages/content/src/markdown/index.ts > register_island_scanner > scan > import:1",
 		"packages/content/src/markdown/index.ts > register_island_scanner > scan > walk > catch:0",
-		"packages/content/src/markdown/index.ts > ogygiaPreprocess > markup > stale:0",
 		"packages/content/src/server.ts > withRemotes > list > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:0",
 		"packages/content/src/site/dimensions.ts > Dimensions > constructor > throw:1",

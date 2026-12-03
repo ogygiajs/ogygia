@@ -114,13 +114,6 @@ export const CONTENT_BUILD_ERRORS = {
 			package the message names, or turn \`highlight.twoslash\` off.
 		`
 	},
-	content_highlighter_dropped: {
-		text: (): string => 'the code highlighter stopped starting before it was ready',
-		details: (): string => prose`
-			Nothing in \`@ogygia/content\` stops the highlighter from starting, so a start that ends
-			without one is a bug. Please report it with the page that was compiling.
-		`
-	},
 	content_preset_unknown_variant: {
 		text: (a: { preset: string; configured: string }): string =>
 			`unknown content preset '${a.preset}' on a module variant. Configured: ${a.configured || '(none)'}.`,

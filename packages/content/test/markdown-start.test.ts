@@ -4,9 +4,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { text_ranges } from '../src/markdown/text-ranges.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-const fail = vi.hoisted(() => ({ highlighter: 0, compile: 0, highlighters: 0 }));
+const fail = vi.hoisted(() => ({
+	highlighter: 0,
+	compile: 0,
+	highlighters: 0,
+	sync_compile: 0,
+	metadata_spacing: 0
+}));
 
 vi.mock('mdsvex/highlight', async (importOriginal) => {
 	const real = await importOriginal<typeof import('mdsvex/highlight')>();
@@ -30,18 +37,39 @@ vi.mock('mdsvex/compile', async (importOriginal) => {
 	const real = await importOriginal<typeof import('mdsvex/compile')>();
 	return {
 		...real,
-		compile_async: (...args: Parameters<typeof real.compile_async>) => {
+		compile: (...args: Parameters<typeof real.compile>) => {
+			if (fail.sync_compile > 0) {
+				fail.sync_compile--;
+				throw new Error('a plugin failed');
+			}
+			return real.compile(...args);
+		},
+		compile_async: async (...args: Parameters<typeof real.compile_async>) => {
 			if (fail.compile > 0) {
 				fail.compile--;
-				return Promise.reject(new Error('a plugin failed'));
+				throw new Error('a plugin failed');
 			}
-			return real.compile_async(...args);
+			const out = await real.compile_async(...args);
+			if (fail.metadata_spacing > 0) {
+				fail.metadata_spacing--;
+				return {
+					...out,
+					code: out.code.replace('export const metadata = ', 'export const metadata= ')
+				};
+			}
+			return out;
 		}
 	};
 });
 
 beforeEach(() => {
-	Object.assign(fail, { highlighter: 0, compile: 0, highlighters: 0 });
+	Object.assign(fail, {
+		highlighter: 0,
+		compile: 0,
+		highlighters: 0,
+		sync_compile: 0,
+		metadata_spacing: 0
+	});
 });
 
 describe('the highlighter never keeps a failed start (#248)', () => {
@@ -82,5 +110,35 @@ describe('the markdown preprocessor never keeps a failed compile (#248)', () => 
 		});
 		const out = (await pp.markup!(page)) as { code: string };
 		expect(out.code).toContain(`<p>The first page, ${nonce}.</p>`);
+	});
+
+	it('mdsvex writes the frontmatter in a form not read back: the build fails coded, never with two metadata exports', async () => {
+		fail.metadata_spacing = 1;
+		const pp = ogygiaPreprocess();
+		await expect(
+			pp.markup!({
+				content: dedent`
+					---
+					title: A
+					---
+
+					# Hi
+				`,
+				filename: `/x/meta-${Date.now()}.md`
+			})
+		).rejects.toMatchObject({ code: 'content_markdown_metadata_unread' });
+	});
+});
+
+describe('the macro check’s text ranges', () => {
+	it('a page mdsvex refuses gives no ranges and does not throw: its own compile names the fault', () => {
+		const page = dedent`
+			\`\`\`js
+			let a = 1;
+			\`\`\`
+		`;
+		fail.sync_compile = 1;
+		expect(text_ranges(page)).toEqual([]);
+		expect(text_ranges(page)).toHaveLength(1);
 	});
 });

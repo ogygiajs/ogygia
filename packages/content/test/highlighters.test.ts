@@ -26,6 +26,13 @@ it('a highlight before markdown is set up fails, naming the config that sets it 
 	});
 });
 
+it('highlight() with a line highlight past the end of its code fails coded, naming the line', async () => {
+	await expect(highlight('let a = 1;', 'js', { langs: ['js'] }, '{9}')).rejects.toMatchObject({
+		code: 'content_markdown_compile_failed',
+		message: expect.stringMatching(/^\[ogygia\] highlight\(\):1:0: .*line 9 is beyond the fence/)
+	});
+});
+
 it('a name in langs that mdsvex has no language for fails the build, naming it', async () => {
 	await expect(highlight('x', 'js', { langs: ['js', 'klingon'] })).rejects.toMatchObject({
 		code: 'content_langs_unknown',
