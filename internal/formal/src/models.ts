@@ -493,5 +493,144 @@ export const MODELS: readonly Model[] = [
 			}
 		],
 		today: []
+	},
+	{
+		name: 'RegionWake',
+		code: [
+			'packages/core/src/runtime/core.ts',
+			'packages/core/src/runtime/hydrate-core.ts',
+			'packages/core/src/runtime/region-machines.ts',
+			'packages/core/src/runtime/schedule.ts'
+		],
+		constants: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '2' },
+		invariants: ['LiveInItsVisit', 'WakesOnce', 'EndsOnce', 'LeftAtRest', 'FailureSaid'],
+		properties: [],
+		liveness: ['WakeSettles'],
+		bugs: [
+			{
+				name: 'no_stale_end',
+				breaks: 'LiveInItsVisit',
+				what: "a region's teardown leaves its wake's load going, and the code mounts the island when it lands, off the page or in the region's next lifetime"
+			},
+			{
+				name: 'rearm_on_move',
+				breaks: 'WakesOnce',
+				what: 'a region moved out and back in one task arms its wake again, so its island mounts a second time in one lifetime'
+			},
+			{
+				name: 'no_detached_check',
+				breaks: 'EndsOnce',
+				what: 'a teardown check does not ask whether the lifetime already ended, so a region taken off twice in one task tears down twice'
+			},
+			{
+				name: 'teardown_keeps_wake',
+				breaks: 'LeftAtRest',
+				what: 'a teardown leaves the wake where it was, so a region off the page stays armed or awake'
+			},
+			{
+				name: 'throw_unsaid',
+				breaks: 'FailureSaid',
+				what: 'a component that throws as it mounts fails its wake without saying so'
+			},
+			{
+				name: 'lost_turn',
+				breaks: 'WakeSettles',
+				what: 'taking a region off hands back its turn at once, so a region moved out and back while it waits for its turn waits for ever'
+			},
+			{
+				name: 'throw_keeps_stack',
+				breaks: DEADLOCK,
+				what: 'a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'RegionHole',
+		code: ['packages/core/src/runtime/core.ts', 'packages/core/src/runtime/region-machines.ts'],
+		constants: {
+			Addresses: '{"a1", "a2"}',
+			MaxVisits: '2',
+			MaxFetches: '2',
+			MaxTries: '2',
+			MaxArrivals: '1'
+		},
+		invariants: ['NoRetryOverAnswer', 'LeftAtRest'],
+		properties: ['ForIt', 'OnlyAnAnswerChangesIt'],
+		liveness: ['Settles'],
+		bugs: [
+			{
+				name: 'late_paints',
+				breaks: 'ForIt',
+				what: "a fetch that lands after the hole left, or after it was re-minted at another address, paints its answer: an old lifetime's or an old address's answer on screen"
+			},
+			{
+				name: 'fail_shows_fallback',
+				breaks: 'OnlyAnAnswerChangesIt',
+				what: 'a refetch that fails with an answer on screen puts the fallback back'
+			},
+			{
+				name: 'retry_over_answer',
+				breaks: 'NoRetryOverAnswer',
+				what: 'a fetch that fails with an answer on screen waits to retry anyway'
+			},
+			{
+				name: 'twin_keeps_retry',
+				breaks: 'NoRetryOverAnswer',
+				what: 'an answer from a twin lands while the hole waits to retry, and the retry is not called off'
+			},
+			{
+				name: 'leave_keeps_retry',
+				breaks: 'LeftAtRest',
+				what: 'a hole that leaves the page while it waits to retry keeps waiting'
+			},
+			{
+				name: 'retry_timer_lost',
+				breaks: 'Settles',
+				what: 'a failed fetch waits to retry, but its timer is never set, so the hole waits for ever'
+			},
+			{
+				name: 'refused_keeps_fetching',
+				breaks: DEADLOCK,
+				what: 'a refused answer leaves the hole fetching with no fetch out, so it never fails or retries'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'HydrateDrain',
+		code: ['packages/core/src/runtime/schedule.ts'],
+		constants: { N: '2' },
+		invariants: ['LeftHoldsNoTurn'],
+		properties: ['OnePerTask', 'ViewportFirst'],
+		liveness: ['Served'],
+		bugs: [
+			{
+				name: 'two_per_task',
+				breaks: 'OnePerTask',
+				what: 'a drain gives every waiting turn in one task'
+			},
+			{
+				name: 'rest_first',
+				breaks: 'ViewportFirst',
+				what: 'a drain gives a turn out of the viewport while one in it waits'
+			},
+			{
+				name: 'leave_keeps_turn',
+				breaks: 'LeftHoldsNoTurn',
+				what: 'a region that leaves keeps its turn waiting, and gets it off the page'
+			},
+			{
+				name: 'hold_forever',
+				breaks: 'Served',
+				what: 'a drain that waits for a snapshot or a viewport load sets no timer, so the turn waits for ever unless the app moves something'
+			},
+			{
+				name: 'ask_no_drain',
+				breaks: DEADLOCK,
+				what: 'a turn asked for queues no drain, so it waits with nothing to give it'
+			}
+		],
+		today: []
 	}
 ];

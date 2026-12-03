@@ -1,0 +1,30 @@
+HydrateDrain, with the planted bug two_per_task: a drain gives every waiting turn in one task
+It breaks OnePerTask.
+
+1. It starts.
+     loading = <<FALSE, FALSE>>
+     on = <<TRUE, TRUE>>
+     waited = <<FALSE, FALSE>>
+     vis = <<"unknown", "unknown">>
+     drainer = "idle"
+     timer = FALSE
+     turn = <<"none", "none">>
+2. Asks.
+     drainer: "idle"
+       -> "queued"
+     turn: <<"none", "none">>
+       -> <<"queued", "none">>
+3. Asks.
+     turn: <<"queued", "none">>
+       -> <<"queued", "queued">>
+4. Seen.
+     vis: <<"unknown", "unknown">>
+       -> <<"in", "unknown">>
+5. Seen.
+     vis: <<"in", "unknown">>
+       -> <<"in", "in">>
+6. Owed by.
+     drainer: "queued"
+       -> "idle"
+     turn: <<"queued", "queued">>
+       -> <<"given", "given">>

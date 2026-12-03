@@ -1,0 +1,31 @@
+HydrateDrain, with the planted bug hold_forever: a drain that waits for a snapshot or a viewport load sets no timer, so the turn waits for ever unless the app moves something
+It breaks Served.
+
+1. It starts.
+     loading = <<FALSE, FALSE>>
+     on = <<TRUE, TRUE>>
+     waited = <<FALSE, FALSE>>
+     vis = <<"unknown", "unknown">>
+     drainer = "idle"
+     timer = FALSE
+     turn = <<"none", "none">>
+2. Asks.
+     drainer: "idle"
+       -> "queued"
+     turn: <<"none", "none">>
+       -> <<"queued", "none">>
+3. Asks.
+     turn: <<"queued", "none">>
+       -> <<"queued", "queued">>
+4. Leaves.
+     on: <<TRUE, TRUE>>
+       -> <<TRUE, FALSE>>
+     turn: <<"queued", "queued">>
+       -> <<"queued", "dropped">>
+5. Owed by.
+     drainer: "queued"
+       -> "waiting"
+6. Owed by.
+     waited: <<FALSE, FALSE>>
+       -> <<TRUE, FALSE>>
+Then nothing more happens, for ever.

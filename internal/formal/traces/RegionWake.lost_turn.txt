@@ -1,0 +1,104 @@
+RegionWake, with the planted bug lost_turn: taking a region off hands back its turn at once, so a region moved out and back while it waits for its turn waits for ever
+It breaks WakeSettles.
+
+1. It starts.
+     dom = [r1 |-> "out", r2 |-> "out"]
+     said = [r1 |-> FALSE, r2 |-> FALSE]
+     checks = [r1 |-> 0, r2 |-> 0]
+     run_of = [r1 |-> 0, r2 |-> 0]
+     ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     wake = [r1 |-> "cold", r2 |-> "cold"]
+     mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     life = [r1 |-> "detached", r2 |-> "detached"]
+     left = [r1 |-> 0, r2 |-> 0]
+     due = FALSE
+     app = [r1 |-> FALSE, r2 |-> FALSE]
+     run = [r1 |-> "none", r2 |-> "none"]
+     visit = [r1 |-> 0, r2 |-> 0]
+     app_of = [r1 |-> 0, r2 |-> 0]
+     stack = "none"
+2. Connects.
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+     wake: [r1 |-> "cold", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "cold"]
+     life: [r1 |-> "detached", r2 |-> "detached"]
+       -> [r1 |-> "scheduled", r2 |-> "detached"]
+     visit: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+3. Connects.
+     dom: [r1 |-> "in", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "in"]
+     wake: [r1 |-> "armed", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "armed"]
+     life: [r1 |-> "scheduled", r2 |-> "detached"]
+       -> [r1 |-> "scheduled", r2 |-> "scheduled"]
+     visit: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 1]
+4. Fires.
+     run_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     wake: [r1 |-> "armed", r2 |-> "armed"]
+       -> [r1 |-> "waking", r2 |-> "armed"]
+     run: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+5. Fires.
+     run_of: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 1]
+     wake: [r1 |-> "waking", r2 |-> "armed"]
+       -> [r1 |-> "waking", r2 |-> "waking"]
+     run: [r1 |-> "loading", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "loading"]
+6. Loads.
+     run: [r1 |-> "loading", r2 |-> "loading"]
+       -> [r1 |-> "queued", r2 |-> "loading"]
+7. Leaves.
+     dom: [r1 |-> "in", r2 |-> "in"]
+       -> [r1 |-> "out", r2 |-> "in"]
+     checks: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     run_of: [r1 |-> 1, r2 |-> 1]
+       -> [r1 |-> 0, r2 |-> 1]
+     left: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     run: [r1 |-> "queued", r2 |-> "loading"]
+       -> [r1 |-> "none", r2 |-> "loading"]
+8. Connects.
+     dom: [r1 |-> "out", r2 |-> "in"]
+       -> [r1 |-> "in", r2 |-> "in"]
+9. Leaves.
+     dom: [r1 |-> "in", r2 |-> "in"]
+       -> [r1 |-> "in", r2 |-> "out"]
+     checks: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 1]
+     left: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 1]
+10. Connects.
+     dom: [r1 |-> "in", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "in"]
+11. Navigates away.
+     dom: [r1 |-> "in", r2 |-> "in"]
+       -> [r1 |-> "out", r2 |-> "out"]
+     checks: [r1 |-> 1, r2 |-> 1]
+       -> [r1 |-> 2, r2 |-> 2]
+     left: [r1 |-> 1, r2 |-> 1]
+       -> [r1 |-> 2, r2 |-> 2]
+12. Connects.
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+13. Connects.
+     dom: [r1 |-> "in", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "in"]
+14. Owed by.
+     checks: [r1 |-> 2, r2 |-> 2]
+       -> [r1 |-> 0, r2 |-> 0]
+15. Loads.
+     said: [r1 |-> FALSE, r2 |-> FALSE]
+       -> [r1 |-> FALSE, r2 |-> TRUE]
+     run_of: [r1 |-> 0, r2 |-> 1]
+       -> [r1 |-> 0, r2 |-> 0]
+     wake: [r1 |-> "waking", r2 |-> "waking"]
+       -> [r1 |-> "waking", r2 |-> "failed"]
+     run: [r1 |-> "none", r2 |-> "loading"]
+       -> [r1 |-> "none", r2 |-> "none"]
+Then nothing more happens, for ever.

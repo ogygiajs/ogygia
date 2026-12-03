@@ -1,0 +1,52 @@
+RegionWake, with the planted bug throw_keeps_stack: a component that throws as it mounts leaves its turn held, so no other load, turn or teardown ever runs
+It leaves the design stuck.
+
+1. It starts.
+     dom = [r1 |-> "out", r2 |-> "out"]
+     said = [r1 |-> FALSE, r2 |-> FALSE]
+     checks = [r1 |-> 0, r2 |-> 0]
+     run_of = [r1 |-> 0, r2 |-> 0]
+     ends = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     wake = [r1 |-> "cold", r2 |-> "cold"]
+     mounts = [r1 |-> <<0, 0>>, r2 |-> <<0, 0>>]
+     life = [r1 |-> "detached", r2 |-> "detached"]
+     left = [r1 |-> 0, r2 |-> 0]
+     due = FALSE
+     app = [r1 |-> FALSE, r2 |-> FALSE]
+     run = [r1 |-> "none", r2 |-> "none"]
+     visit = [r1 |-> 0, r2 |-> 0]
+     app_of = [r1 |-> 0, r2 |-> 0]
+     stack = "none"
+2. Connects.
+     dom: [r1 |-> "out", r2 |-> "out"]
+       -> [r1 |-> "in", r2 |-> "out"]
+     wake: [r1 |-> "cold", r2 |-> "cold"]
+       -> [r1 |-> "armed", r2 |-> "cold"]
+     life: [r1 |-> "detached", r2 |-> "detached"]
+       -> [r1 |-> "scheduled", r2 |-> "detached"]
+     visit: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+3. Fires.
+     run_of: [r1 |-> 0, r2 |-> 0]
+       -> [r1 |-> 1, r2 |-> 0]
+     wake: [r1 |-> "armed", r2 |-> "cold"]
+       -> [r1 |-> "waking", r2 |-> "cold"]
+     run: [r1 |-> "none", r2 |-> "none"]
+       -> [r1 |-> "loading", r2 |-> "none"]
+4. Loads.
+     run: [r1 |-> "loading", r2 |-> "none"]
+       -> [r1 |-> "queued", r2 |-> "none"]
+5. Gets turn.
+     run: [r1 |-> "queued", r2 |-> "none"]
+       -> [r1 |-> "mounting", r2 |-> "none"]
+     stack: "none"
+       -> "r1"
+6. Mounts.
+     said: [r1 |-> FALSE, r2 |-> FALSE]
+       -> [r1 |-> TRUE, r2 |-> FALSE]
+     run_of: [r1 |-> 1, r2 |-> 0]
+       -> [r1 |-> 0, r2 |-> 0]
+     wake: [r1 |-> "waking", r2 |-> "cold"]
+       -> [r1 |-> "failed", r2 |-> "cold"]
+     run: [r1 |-> "mounting", r2 |-> "none"]
+       -> [r1 |-> "none", r2 |-> "none"]
