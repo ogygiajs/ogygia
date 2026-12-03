@@ -117,9 +117,6 @@ class Lookups {
 	#lines = 0;
 	#unsaid = 0;
 
-	/** A lookup of `ask.page`: within the policy's deadline, the wait for a place included. Its
-	 *  load holds a place until it ends, even past the deadline; with every place held by such a
-	 *  load, the lookup misses at once and starts none. */
 	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
 		const places = this.#places;
 		if (places.holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up >= places.holding)
@@ -172,9 +169,6 @@ class Lookups {
 		});
 	}
 
-	/** Says a lookup of `path` that missed: once per page until a lookup of it works again, and at
-	 *  most `PAGE_LOOKUP_LINES_PER_WINDOW` lines per window; one past it is counted into the next
-	 *  line, and said again on its next miss. */
 	missed(path: string, miss: string): void {
 		const now = clock.mono();
 		if (now - this.#window_at >= PAGE_LOOKUP_LINES_WINDOW_MS) {
@@ -192,13 +186,11 @@ class Lookups {
 		});
 	}
 
-	/** A lookup of `path` worked: its next miss is said again. */
 	worked(path: string): void {
 		this.#said.ok(path);
 	}
 }
 
-/** One page load for a lookup: its answer, or a miss; it never rejects. */
 function load({ page, fetch, decoders }: LookUp, owner: Scope): Promise<PageFacts | Missed> {
 	return look_up_page(page, fetch, decoders, owner).catch((e: unknown): Missed => ({
 		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
