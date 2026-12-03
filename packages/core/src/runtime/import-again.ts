@@ -205,18 +205,10 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
-/** How long a read of a file's status ({@link status_told}) waits for its answer. */
 const STATUS_WAIT_MS = 5000;
 
-/**
- * The status of `url`'s download, `landed` being what its timing said: as it is when the timing
- * held a status (or no response came), else (`0`: a response came, the engine does not say its
- * status, WebKit) the status a `HEAD` request for the file gets now (headers only: the file is
- * not downloaded again), `null` when that request gets none in
- * {@link STATUS_WAIT_MS}. A response start alone cannot tell a 404 from a file that came: read as
- * "the file came", a 404 left the loader stuck and asked for a reload (#2325).
- */
 function status_told(url: string, landed: number | null): Promise<number | null> {
+	// @why WebKit's resource timing has no responseStatus, and a 404 has a response start, so the timing alone cannot tell a 404 from a file that came (test: import-again.test.ts › a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325))
 	if (landed !== 0) return Promise.resolve(landed);
 	const wait = life.rootLife();
 	const ask = new AbortController();

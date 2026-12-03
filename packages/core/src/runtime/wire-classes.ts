@@ -163,8 +163,6 @@ function page_paths(region: Element, want: Set<string>): Set<string> {
 	return seed_and_facts(runtime_session.visit, doc, want);
 }
 
-/** The classes of the page seed and remote seed `visit` holds, and of the page facts its answers
- *  brought, added to `want`. */
 function seed_and_facts(visit: PageVisit, doc: Document, want: Set<string>): Set<string> {
 	for (const p of seed_classes_of(visit, doc)) want.add(p);
 	for (const text of visit.facts) scan(text, want);
@@ -247,12 +245,6 @@ function settle(path: string, holder: Holder): Promise<unknown> {
 // oxlint-disable-next-line ogygia/no-promise-cache -- not a cache of work: each holder's one settle of each class, which never rejects, shared by the regions that wait on it and gone with the holder
 const settles = new WeakMap<object, Map<string, Promise<unknown>>>();
 
-/**
- * The settle of `path` by the other holder on `holder`'s page (the page's own, or its latest soft
- * refresh's), which `holder` waits for before it loads anything. A refresh that gave the class up
- * spent the tries the page would spend now, so the page takes its give-up as its own and asks for
- * nothing more; the page's give-up is already the refresh's to honor.
- */
 function beside(holder: Holder, path: string): Promise<unknown> | undefined {
 	const page = holder.key === holder.visit;
 	const other = page ? latest_pending.get(holder.visit) : undefined;
@@ -312,7 +304,6 @@ export function page_text_ready(text: string): Promise<unknown> | null {
 	return read_for(runtime_session.visit, want, () => null);
 }
 
-/** `want` settled for `visit`, then owed and said for it as it reads; once `visit` ended, `again`. */
 function read_for(
 	visit: PageVisit,
 	want: Set<string>,

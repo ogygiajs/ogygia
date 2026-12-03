@@ -81,16 +81,10 @@ function open_give_ups(path: string): GivenUp[] {
 	return open;
 }
 
-/** What reading a failed value does: throw its decode's error. */
 const fail_read = (error: unknown) => (): never => {
 	throw error;
 };
 
-/**
- * A value that could not be read (`error`, its decode's): any use of it (a property read, `in`,
- * its keys, its prototype, a write) throws `error`, so exactly the code that reads it fails, and
- * a page value around it (the rest of the page seed, the other context keys) reads as normal.
- */
 function failed_value(error: unknown): object {
 	const fail = fail_read(error);
 	return new Proxy(

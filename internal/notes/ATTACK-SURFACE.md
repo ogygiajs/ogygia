@@ -184,7 +184,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/page-facts.ts` | `(module)` | `devalue unflatten` | 1 |
 | `packages/core/src/server/page-facts.ts` | `(module)` | `JSON.parse` | 3 |
 | `packages/core/src/server/payload.ts` | `decode` | `atob` | 1 |
-| `packages/core/src/shims/kit-remote/client-stub.ts` | `seed_query_responses` | `devalue parse` | 1 |
+| `packages/core/src/shims/kit-remote/client-stub.ts` | `(module)` | `devalue parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `maps_app_code` | `JSON.parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `slim_map` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/Devtools.svelte` | `load_layout` | `JSON.parse` | 1 |

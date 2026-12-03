@@ -159,8 +159,6 @@ function absorb_page_facts(): void {
 	);
 }
 
-/** Whether `a` and `b` write the same JSON; a value that cannot be written (a failed value, which
- *  throws where it is read) is never the same. */
 function same_json(a: unknown, b: unknown): boolean {
 	try {
 		return JSON.stringify(a) === JSON.stringify(b);
