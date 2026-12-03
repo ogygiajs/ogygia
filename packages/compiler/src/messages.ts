@@ -612,6 +612,18 @@ export const BUILD_ERRORS = {
 		`
 	},
 
+	server_wait_own_external: {
+		text: (a: { module: string }): string => prose`
+			ogygia's own resolveId marked ${a.module} external, so the server build's wait for every
+			module could never load it. ${BUG}
+		`,
+		details: (): string => prose`
+			The server build waits until the bundler has compiled every module. It asks the bundler to
+			resolve each one without ogygia's own resolveId, so an id only ogygia calls external
+			looks like a module to load, and its load would never settle. The build stops here
+			instead of waiting. ogygia's resolveId should leave externals to the bundler.
+		`
+	},
 	server_features_late: {
 		text: (a: { features: string; modules: string }): string => prose`
 			${a.modules} needs the runtime's ${a.features}, but the server build compiled it after
@@ -986,6 +998,38 @@ const WARNED = {
 			placeholder for each and fills it in as each chunk is finished. A placeholder was left in
 			the output, or the module that carries it is in the output and none was filled. This is
 			an ogygia bug, or another plugin rewrote the chunk after ogygia filled it.
+		`
+	},
+	server_wait_slow: {
+		text: (a: { modules: string; waited: string }): string => prose`
+			the server build has waited ${a.waited} for ${a.modules} to compile, and is still waiting.
+		`,
+		details: (): string => prose`
+			The server build fixes which runtime features its code carries once it has compiled every
+			module. A module the bundler is loading may just be slow (one big transform on a cold
+			machine), so the build keeps waiting for it, for up to ten minutes with none of its waits
+			settling. If it never finishes, the build goes on without it and says
+			\`server_wait_gave_up\`. See that code for the usual cause.
+		`
+	},
+	server_wait_gave_up: {
+		text: (a: { modules: string; waited: string }): string => prose`
+			the server build waited ${a.waited} for ${a.modules} to compile, and none of its waits
+			settled, so it fixed the server's runtime features without them.
+		`,
+		details: (): string => prose`
+			The server build fixes which runtime features its code carries once it has compiled every
+			module. A module that never finishes would make it wait forever, so it waits only while
+			its own waits keep settling, then goes on without the modules it still waits for: after
+			30 s for a module the bundler never began, after ten minutes for one it is loading. If
+			one of them needs a feature nothing else does, the build stops with
+			\`server_features_late\`, so the output is never wrong.
+
+			Most often another plugin's transform loads ogygia's server runtime module
+			(\`ogygia:server/runtime-flags\`) with \`this.load\`: that module waits for every module,
+			the one being transformed too, so each waits on the other. Load it from that plugin only
+			after the build, or import it instead. A module whose importer failed in its
+			\`moduleParsed\` hook is never begun: the build reports that failure after this.
 		`
 	},
 	island_context_unprovided: {

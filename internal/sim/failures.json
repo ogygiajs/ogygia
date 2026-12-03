@@ -542,22 +542,22 @@
 			"name": "markup Svelte cannot parse names no template call: the check passes it on, for the Svelte compile to report"
 		},
 		{
-			"site": "packages/compiler/src/vite/graph-compiled.ts > (module) > policy:0",
-			"reason": "the server build's wait checks again for a module the bundler named but has not begun, after growing pauses; a module the bundler never begins (its importer failed in moduleParsed) keeps the wait from moving until its quiet time ends, and the wait settles so the build reports that failure",
-			"test": "packages/compiler/test/graph-compiled.test.ts",
-			"name": "a waiting module settles when an importer fails in moduleParsed, so the build reports that failure"
-		},
-		{
-			"site": "packages/compiler/src/vite/graph-compiled.ts > BegunModules > info_once_begun > check > timer:0",
-			"reason": "an import the bundler named but has not listed yet is checked again on this timer until its task begins, then waited on",
-			"test": "packages/compiler/test/graph-compiled.test.ts",
-			"name": "a waiting module waits for the imports of a module the bundler has parsed but whose imports it has not yet started (#2192: on CI the feature word read only main.js)"
-		},
-		{
 			"site": "packages/compiler/src/vite/graph-compiled.ts > graph_compiled > walk > stale:0",
-			"reason": "a module the bundler never begins reads STALE once the wait's quiet time ends, and the walk stops there instead of loading it",
+			"reason": "a module the bundler never begins reads STALE once no wait of the walk has moved for the quiet time; the walk warns server_wait_gave_up naming it and stops there instead of loading it",
 			"test": "packages/compiler/test/graph-compiled.test.ts",
-			"name": "a waiting module settles when an importer fails in moduleParsed, so the build reports that failure"
+			"name": "a waiting module that gives up on a module the bundler never begins says so with a code that names it"
+		},
+		{
+			"site": "packages/compiler/src/vite/graph-compiled.ts > load_unless_external > throw:0",
+			"reason": "an id only ogygia's own resolveId marked external reads as a module to load to the wait's resolve, which skips ogygia, and its load would never settle: the build stops at once with server_wait_own_external",
+			"test": "packages/compiler/test/graph-compiled.test.ts",
+			"name": "a module ogygia's own resolveId marked external stops the wait at once with server_wait_own_external"
+		},
+		{
+			"site": "packages/compiler/src/vite/graph-compiled.ts > graph_compiled > walk > stale:1",
+			"reason": "a module whose load never settles (another plugin's transform loads the waiting module, so each waits on the other) reads STALE once the walk goes quiet; the walk warns server_wait_gave_up naming it and the build goes on",
+			"test": "packages/compiler/test/graph-compiled.test.ts",
+			"name": "a waiting module that another plugin loads from its own transform ends the build with a coded warning that names the module, instead of waiting forever (#2366)"
 		},
 		{
 			"site": "packages/core/src/runtime/island-warm.ts > warm_key > catch:0",
@@ -6410,7 +6410,7 @@
 			"name": "a keep-client route the exit cannot remove stays on disk, and the exit goes on"
 		},
 		{
-			"site": "packages/compiler/src/vite/index.ts > ogygia > resolveId > throw:0",
+			"site": "packages/compiler/src/vite/index.ts > ogygia > resolveId > own > throw:0",
 			"reason": "a Kit with no client remote functions fails the browser's remote runtime with kit_remote_src_missing instead of resolving to nothing; proved by hand: the throw removed turns the test red, twice",
 			"test": "packages/compiler/test/vite-hooks.test.ts",
 			"name": "a Kit without its client remote functions fails the browser's remote runtime by name"
