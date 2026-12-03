@@ -21,5 +21,8 @@ test('a page imported as text (?raw, ?url, ?inline) is left as written: its dire
 });
 
 test('a page with no directive is left alone', async () => {
-	assert.equal(await run('# Api\n\nNo reference here.\n', '/app/src/content/docs/api/+doc.svx'), null);
+	assert.equal(
+		await run('# Api\n\nNo reference here.\n', '/app/src/content/docs/api/+doc.svx'),
+		null
+	);
 });

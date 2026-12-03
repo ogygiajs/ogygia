@@ -350,15 +350,20 @@ describe("ogygia's diff markers", () => {
 		rows.some(([, segs]) => / $/.test(segs.map((s) => s.text).join('')));
 	const has_marks = (rows: ReadonlyArray<readonly [string, ReadonlyArray<{ marked: boolean }>]>) =>
 		rows.some(([p, segs]) => p || segs.some((s) => s.marked));
-	const trimmed_by_194 = (rows: Parameters<typeof blank_ended>[0] & Parameters<typeof has_marks>[0]) =>
-		has_marks(rows) && blank_ended(rows);
+	const trimmed_by_194 = (
+		rows: Parameters<typeof blank_ended>[0] & Parameters<typeof has_marks>[0]
+	) => has_marks(rows) && blank_ended(rows);
 
 	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/194): a line that ends in blanks keeps them in a marked block', async () => {
 		await fc.assert(
-			fc.asyncProperty(MARKED_LANGS, fc.array(row, { minLength: 1, maxLength: 5 }).filter(trimmed_by_194), async (l, rows) => {
-				const { html } = await render_snippet(opts, source_of(rows), l);
-				expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe(text_of_rows(rows));
-			}),
+			fc.asyncProperty(
+				MARKED_LANGS,
+				fc.array(row, { minLength: 1, maxLength: 5 }).filter(trimmed_by_194),
+				async (l, rows) => {
+					const { html } = await render_snippet(opts, source_of(rows), l);
+					expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe(text_of_rows(rows));
+				}
+			),
 			props
 		);
 	});
@@ -623,7 +628,8 @@ describe('a string left open ends at its line', () => {
 		await fc.assert(
 			fc.asyncProperty(tails_of(['<p>hi</p>', '<b>b</b>']), async (body) => {
 				const html = await highlight(`<a href="x\n${body}`, 'html', BARE);
-				for (const line of after_first(html)) expect(line).toMatch(/^<span class="l"><span class="tok string">/);
+				for (const line of after_first(html))
+					expect(line).toMatch(/^<span class="l"><span class="tok string">/);
 			}),
 			props
 		);

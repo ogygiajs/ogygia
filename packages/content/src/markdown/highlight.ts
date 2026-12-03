@@ -1,9 +1,5 @@
 import type { PluginHighlightOptions } from 'mdsvex';
-import type {
-	HighlightConfig,
-	HighlightOptions,
-	HtmlHighlighter
-} from 'mdsvex/highlight';
+import type { HighlightConfig, HighlightOptions, HtmlHighlighter } from 'mdsvex/highlight';
 import { fence_meta } from 'mdsvex/compile';
 import { cache, flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
@@ -265,8 +261,7 @@ function meta_markers(cfg: ResolvedHighlight, meta: string): string[] {
 	const read = fence_meta(`x ${meta}`);
 	const props = new Set(read.props.map(([k]) => k));
 	const found = read.parts.filter(
-		(p) =>
-			!UNMARKED_PARTS.has(p) && !TITLE_PART_RE.test(p) && !props.has(p.split('=')[0]!)
+		(p) => !UNMARKED_PARTS.has(p) && !TITLE_PART_RE.test(p) && !props.has(p.split('=')[0]!)
 	);
 	if (cfg.highlight.line_numbers && !read.parts.includes(':no-line-numbers'))
 		found.push('line numbers');

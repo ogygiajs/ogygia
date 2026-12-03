@@ -132,7 +132,8 @@ class ModuleCode {
 	}
 
 	#page_of(code: string, text: TextRanges): MarkdownPage {
-		if (this.#page === null || this.#page.src !== code) this.#page = new MarkdownPage(code, text, this.#id);
+		if (this.#page === null || this.#page.src !== code)
+			this.#page = new MarkdownPage(code, text, this.#id);
 		return this.#page;
 	}
 

@@ -138,7 +138,9 @@ describe('the macro check’s text ranges', () => {
 		expect(() => text_ranges(page, '/x/a.md')).toThrow(
 			expect.objectContaining({
 				code: 'content_markdown_compile_failed',
-				message: expect.stringContaining('/x/a.md:1:0: the markdown does not compile: a plugin failed')
+				message: expect.stringContaining(
+					'/x/a.md:1:0: the markdown does not compile: a plugin failed'
+				)
 			})
 		);
 		expect(text_ranges(page, '/x/a.md')).toHaveLength(1);

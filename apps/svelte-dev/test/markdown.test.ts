@@ -111,7 +111,11 @@ describe('twoslash', () => {
 		const both = fences.variants({
 			pref: { name: 'lang', default: 'js' } as VariantGenerator['pref'],
 			generate: (f) => [
-				{ label: 'TS', value: 'ts', fence: { ...f, lang: 'ts', source: `${f.source}\nlet n: number = 'x';` } },
+				{
+					label: 'TS',
+					value: 'ts',
+					fence: { ...f, lang: 'ts', source: `${f.source}\nlet n: number = 'x';` }
+				},
 				{ label: 'JS', value: 'js', fence: f }
 			]
 		});
@@ -130,7 +134,7 @@ describe('twoslash', () => {
 		return highlight(f.source, f.lang, { highlight: { twoslash: { svelte: true } } }, f.raw_meta);
 	};
 
-	it("a fence that imports what only an app has (./$types, $env, $lib) type-checks against the hidden preamble, which never shows", async () => {
+	it('a fence that imports what only an app has (./$types, $env, $lib) type-checks against the hidden preamble, which never shows', async () => {
 		const html = await twoslashed(
 			'js',
 			dedent`

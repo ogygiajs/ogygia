@@ -14,7 +14,10 @@ const KEPT_G = /ogalertkept([a-z]+)x/g;
 
 /** One CommonMark page as mdsvex's dialect, its GitHub alerts as written. */
 export function to_pfm(md: string): string {
-	const held = md.replace(ALERT_G, (_, quote: string, name: string) => `${quote}ogalertkept${name.toLowerCase()}x`);
+	const held = md.replace(
+		ALERT_G,
+		(_, quote: string, name: string) => `${quote}ogalertkept${name.toLowerCase()}x`
+	);
 	return migrate(held).replace(KEPT_G, (_, name: string) => `[!${name.toUpperCase()}]`);
 }
 
