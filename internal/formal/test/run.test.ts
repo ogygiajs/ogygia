@@ -140,6 +140,48 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	/** Lock, with `added` as one more line of its `Init`. */
+	const lock_init = (added: string) =>
+		edited('Lock', (text) => text.replace(/^ {4}\/\\ aborted = \{\}$/m, `$&\n    /\\ ${added}`));
+
+	it('fails a design whose Init is empty only when no bug is planted, and says so', () => {
+		const out = check_models([model('Lock')], lock_init('Bugs # {}'));
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla reads Bugs: only Planted.tla reads which bugs a run plants; a design asks Bug("name") of one of its planted bugs'
+		]);
+	});
+
+	it('fails a design that plants a bug in its Init, and says so', () => {
+		const out = check_models([model('Lock')], lock_init('~Bug("lifo")'));
+		assert.deepEqual(out.failures, [
+			'Lock: Lock.tla plants a bug in Init: every run starts where the design starts, so a run with no bug planted checks the states each planted bug starts from'
+		]);
+	});
+
+	it('fails a design that asks Bug of a name that is not one of its planted bugs, and says so', () => {
+		for (const [asked, said] of [
+			['Bug("lifoo")', '"lifoo"'],
+			['Bug(o)', 'o']
+		])
+			assert.deepEqual(
+				check_models(
+					[model('Lock')],
+					edited('Lock', (text) => text.replace('Bug("lifo")', asked))
+				).failures,
+				[
+					`Lock: Lock.tla asks Bug(${said}), which is not one of its planted bugs: a design asks Bug("name") of one of its planted bugs`
+				]
+			);
+	});
+
+	it('fails a design whose run with no bug planted finds no state, and says so', () => {
+		const out = check_models([model('Lock')], lock_init('FALSE'));
+		assert.equal(
+			out.failures[0],
+			'Lock: with no bug planted, the design has no state to start from (0 states): its run checks nothing'
+		);
+	});
+
 	it('fails a design whose fairness names a step of the app, and says so', () => {
 		const out = check_models(
 			[model('Mailbox')],
