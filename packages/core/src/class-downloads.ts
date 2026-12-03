@@ -120,13 +120,13 @@ export function page_value_reviver(inner: (ref: never) => unknown): (ref: never)
 			return inner(ref);
 		} catch (error) {
 			if ((error as { code?: unknown } | null)?.code !== 'transportable_class_missing') throw error;
-			if (import.meta.env.DEV) say_unimported(error as Error);
+			if (import.meta.env?.DEV) say_unimported(error as Error);
 			return failed_value(error);
 		}
 	};
 }
 
-const unimported = import.meta.env.DEV ? say() : null;
+const unimported = import.meta.env?.DEV ? say() : null;
 
 function say_unimported(error: Error): void {
 	if (error.cause === undefined) unimported?.once(error.message, () => console.warn(error));
