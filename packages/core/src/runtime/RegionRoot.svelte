@@ -2,15 +2,15 @@
 @component
 A region's root (./hydrate-core.ts): its component inside a boundary of its own, so a throw from it
 is that region's alone (./render-catcher.ts says what happens by where the region is), and Svelte
-goes on with every other region's update. Its component and props are read once: a region's root
-never swaps them, and a constant component is called directly, with no dynamic-component block.
+goes on with every other region's update. The component is a dynamic one: Svelte hydrates it the
+same way in dev and in a build (a direct call of a constant hydrates one node further in dev).
 -->
 <script lang="ts">
 	import type { Component } from 'svelte';
 	import type { RenderCatcher } from './render-catcher.ts';
 
 	let {
-		body,
+		body: Body,
 		props,
 		catcher
 	}: {
@@ -18,10 +18,6 @@ never swaps them, and a constant component is called directly, with no dynamic-c
 		props: Record<string, unknown>;
 		catcher: RenderCatcher;
 	} = $props();
-	// svelte-ignore state_referenced_locally
-	const Body = body;
-	// svelte-ignore state_referenced_locally
-	const given = props;
 </script>
 
-<svelte:boundary onerror={catcher.failed}><Body {...given} /></svelte:boundary>
+<svelte:boundary onerror={catcher.failed}><Body {...props} /></svelte:boundary>
