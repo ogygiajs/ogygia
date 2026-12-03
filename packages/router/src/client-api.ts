@@ -34,7 +34,7 @@ type CallArgs<K extends string, In = undefined> = {} extends Params<K> &
 	: [opts: CallOpts<K, In>];
 
 export interface ApiClientOptions {
-	/** Extra headers on every call (auth tokens, signed hops — compose with `sign_headers`). */
+	/** Extra headers on every call (auth tokens). */
 	headers?: Record<string, string>;
 	/** Custom fetch (a Kit event's cookie-forwarding fetch, a test stub). Default: global. */
 	fetch?: typeof fetch;

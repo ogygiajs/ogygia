@@ -61,6 +61,7 @@ const PATTERNS: Record<Kind, Array<[RegExp, (m: RegExpExecArray) => string]>> = 
 			/\b(createHmac|hkdfSync|hkdf|timingSafeEqual|createPrivateKey|createPublicKey|generateKeyPairSync)\(/g,
 			(m) => m[1]!
 		],
+		[/(?<!function\s+)\bsign_headers\(/g, () => 'sign_headers (a signed request)'],
 		[/\bcrypto\.subtle\.(sign|verify|importKey|deriveKey|deriveBits)\(/g, (m) => `subtle.${m[1]}`]
 	],
 	route: [[/['"`](\/(?:og\/|__ogygia)[A-Za-z0-9_/.-]*)['"`]/g, (m) => m[1]!]]

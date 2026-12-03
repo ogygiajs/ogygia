@@ -7,6 +7,7 @@
  */
 import { net, scope } from '@ogygia/machine';
 import type { PeerProbe } from './tools.ts';
+import { moved } from './hop.ts';
 import { OgygiaError } from './tools-messages.ts';
 import { FRAGMENT_BASE, FRAGMENT_ROUTES_PATH } from './wire.ts';
 
@@ -64,7 +65,15 @@ export async function probe_peer(
 	if (signal) call.on(signal, 'abort', () => ac.abort());
 	const get = async (url: string): Promise<Response | null> => {
 		try {
-			return await net.fetch(url, { signal: ac.signal, headers: { accept: 'application/json' } });
+			const res = await net.fetch(url, {
+				redirect: 'manual',
+				signal: ac.signal,
+				headers: { accept: 'application/json' }
+			});
+			if (!moved(res, new URL(url)) || (res.status >= 300 && res.status < 400)) return res;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- not the peer's answer: it reads as none
+			await res.body?.cancel().catch(() => {});
+			return null;
 		} catch (e) {
 			signal?.throwIfAborted();
 			if (ac.signal.aborted) return null;

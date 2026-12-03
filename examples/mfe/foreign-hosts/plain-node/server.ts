@@ -54,7 +54,7 @@ http
 		const target = new URL('/og/fragment/page', CMS);
 		target.searchParams.set('path', path);
 		try {
-			const init = { method: req.method, signal: AbortSignal.timeout(3000) };
+			const init = { method: req.method, redirect: 'manual', signal: AbortSignal.timeout(3000) };
 			if (req.method === 'POST') {
 				const chunks = [];
 				for await (const c of req) chunks.push(c);
@@ -65,7 +65,9 @@ http
 				};
 			}
 			init.headers = { ...init.headers, ...sign_headers(req.method, target, init.body) };
-			const doc = await (await fetch(target, init)).json();
+			const answer = await fetch(target, init);
+			if (answer.status >= 300 && answer.status < 400) throw new Error('the cms redirected');
+			const doc = await answer.json();
 			if (doc.location) {
 				res.writeHead(req.method === 'POST' ? 303 : doc.status, { location: doc.location });
 				return res.end();

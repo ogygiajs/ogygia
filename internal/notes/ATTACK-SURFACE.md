@@ -312,7 +312,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
 
-24 entries.
+25 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -334,6 +334,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `createHmac` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `timingSafeEqual` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `window_ids` | `hkdfSync` | 1 |
+| `packages/federation/src/hop.ts` | `peer_fetch` | `sign_headers (a signed request)` | 1 |
 | `packages/federation/src/tools.ts` | `mintKeys` | `generateKeyPairSync` | 1 |
 | `packages/federation/src/wire.ts` | `private_key` | `createPrivateKey` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `createPublicKey` | 1 |
