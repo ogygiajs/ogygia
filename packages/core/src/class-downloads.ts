@@ -126,8 +126,8 @@ export function page_value_reviver(inner: (ref: never) => unknown): (ref: never)
 	};
 }
 
-const unimported = say();
+const unimported = import.meta.env.DEV ? say() : null;
 
 function say_unimported(error: Error): void {
-	if (error.cause === undefined) unimported.once(error.message, () => console.warn(error));
+	if (error.cause === undefined) unimported?.once(error.message, () => console.warn(error));
 }
