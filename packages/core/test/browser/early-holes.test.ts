@@ -8,7 +8,7 @@ import { scope } from '@ogygia/machine';
 import { early_holes_head } from '../../src/early-holes-head.ts';
 import { adopt_early_holes } from '../../src/runtime/early-holes.ts';
 import { join_batch, send_batches } from '../../src/runtime/frame-nav.ts';
-import { capability_expired } from '../../src/runtime/region-endpoint-url.ts';
+import { joins_batch } from '../../src/runtime/region-endpoint-url.ts';
 import { _reset, ensure, peek } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
 import { build_parcel, done_parcel } from '../../src/server/stream-regions.ts';
@@ -219,7 +219,7 @@ function record_network() {
 			const sig = new URL(c, location.href).searchParams.get('sig')!;
 			return build_parcel(sig, `<p>${sig}</p>`);
 		});
-		return new Response(parts.join('') + done_parcel(), { status: 200 });
+		return new Response(`${parts.join('')}${done_parcel()}`, { status: 200 });
 	});
 	return { all: () => Promise.all(sent) };
 }
@@ -235,6 +235,7 @@ describe('the holes a page starts early, together', () => {
 			at('/elsewhere/__ogygia__', 'lone'),
 			at('./__ogygia__', 'kept', '&ttl=60'),
 			`./__ogygia__?id=bbbbbbbbbbbb&props=old&exp=1&sig=old`,
+			`./__ogygia__?id=bbbbbbbbbbbb&props=soon&exp=${Math.floor(Date.now() / 1000) + 200}&sig=soon`,
 			'/plugin/answer?thing=1'
 		];
 		const head = record_network();
@@ -245,16 +246,23 @@ describe('the holes a page starts early, together', () => {
 
 		const runtime = record_network();
 		const visit = scope();
-		const joins = (h: string) => !h.includes('&ttl=') && !capability_expired(h);
-		await send_batches(holes.filter(joins), 'page', lifeOf(visit));
+		await send_batches(holes.filter(joins_batch), 'page', lifeOf(visit));
 		const from_runtime = await runtime.all();
 		visit.close();
 
 		const posts = from_head.filter((r) => r.method === 'POST');
 		expect(posts).toEqual(from_runtime);
 		expect(posts.map((p) => JSON.parse(p.body).length)).toEqual([32, 2]);
-		expect(from_head.filter((r) => r.method === 'GET').map((r) => r.url)).toEqual(
-			holes.slice(34).map((h) => new URL(h, document.baseURI).href)
+		expect(
+			from_head
+				.filter((r) => r.method === 'GET')
+				.map((r) => r.url)
+				.sort()
+		).toEqual(
+			holes
+				.slice(34)
+				.map((h) => new URL(h, document.baseURI).href)
+				.sort()
 		);
 	});
 
@@ -285,6 +293,35 @@ describe('the holes a page starts early, together', () => {
 		expect(await ensure(frameAddress(ep('u2')), own)).toBe('<p>own</p>');
 		expect(own).toHaveBeenCalledTimes(1);
 		visit.close();
+	});
+
+	it('whose batch fails in the network: each hole asks on its own, nothing unhandled', async () => {
+		const real_fetch = window.fetch;
+		window.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
+		const unhandled: unknown[] = [];
+		const on_unhandled = (e: PromiseRejectionEvent) => {
+			unhandled.push(e.reason);
+			e.preventDefault();
+		};
+		window.addEventListener('unhandledrejection', on_unhandled);
+		const visit = scope();
+		try {
+			start_early([ep('n1'), ep('n2')]);
+			adopt_early_holes(lifeOf(visit));
+			const own = vi.fn(async () => '<p>own</p>');
+			expect(
+				await Promise.all([
+					ensure(frameAddress(ep('n1')), own),
+					ensure(frameAddress(ep('n2')), own)
+				])
+			).toEqual(['<p>own</p>', '<p>own</p>']);
+			await new Promise((r) => setTimeout(r, 50));
+			expect(unhandled).toEqual([]);
+		} finally {
+			visit.close();
+			window.fetch = real_fetch;
+			window.removeEventListener('unhandledrejection', on_unhandled);
+		}
 	});
 
 	it('left before the batch answers: the batch is cancelled in the network, nothing written', async () => {

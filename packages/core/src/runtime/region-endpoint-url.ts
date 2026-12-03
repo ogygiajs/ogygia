@@ -31,6 +31,15 @@ export function capability_expired(
 	}
 }
 
+/**
+ * Can a page's hole ride a batch (./frame-nav.ts `join_batch`)? Not one the browser may keep (a
+ * `ttl` hole's GET is cacheable, a batch POST never is), and not one whose capability expired (it
+ * renews on its own). The head's early start keeps the same rule (../early-holes.ts).
+ */
+export function joins_batch(endpoint: string): boolean {
+	return !endpoint.includes('&ttl=') && !capability_expired(endpoint);
+}
+
 /** The renewal request for an expired capability `endpoint` (the handle re-signs it, anonymous
  *  holes only, and answers the fresh capability in `x-ogygia-capability`). */
 export function renewal_url(endpoint: string): string {

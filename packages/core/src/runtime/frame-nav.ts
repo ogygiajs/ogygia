@@ -112,18 +112,25 @@ function sigOf(endpoint: string): string | null {
  * `page`: the page the holes are for, sent as the request's referrer, which is how the server knows
  * the page a hole renders for (server/render-page.ts `page_url_of`). A navigation's batch leaves
  * before its swap, from the page being left: it names its destination (#995).
+ *
+ * `started`: the batch's request when the page's head already sent it (../early-holes.ts, the same
+ * request this sends: test/browser/early-holes.test.ts). It is read as if sent here, and its
+ * controller is the batch's: whatever ends the batch cancels it.
  */
 export async function streamFrames(
 	endpoints: string[],
 	kind: 'page' | 'nav' = 'nav',
 	visit: Life = runtime_session.visit.scope,
-	page?: string
+	page?: string,
+	started?: { response: Promise<Response>; controller: AbortController }
 ): Promise<void> {
-	if (!endpoints.length) return;
-	const first = endpoints[0];
+	const first = endpoints[0] ?? '';
 	const q = first.indexOf('?');
 	const path = q === -1 ? first : first.slice(0, q);
-	if (!is_allowed_region_endpoint(path)) return;
+	if (!endpoints.length || !is_allowed_region_endpoint(path)) {
+		started?.controller.abort();
+		return;
+	}
 
 	const bySig = new Map<string, { a: string; v: number }>();
 	const endpoint_of = DEVTOOLS || holeAnswered ? new Map<string, string>() : null;
@@ -155,6 +162,7 @@ export async function streamFrames(
 	const stream = createRun(batch_stream);
 	const batch_scope = visit.child();
 	batch_scope.defer(() => stream.stop());
+	if (started) batch_scope.defer(() => started.controller.abort());
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a machine's wait never rejects
 	void stream.wait('stalled').then((s) => s !== STALE && batch_scope.close());
 
@@ -163,15 +171,17 @@ export async function streamFrames(
 		try {
 			if (RULES && buggify.fires('batch.fetch-fails')) throw new TypeError('Failed to fetch');
 			res = $await(
-				stream.visit().task(() =>
-					net.fetch(path, {
-						method: 'POST',
-						credentials: 'same-origin',
-						headers: { 'content-type': 'application/json' },
-						body: JSON.stringify(endpoints),
-						...(page !== undefined ? { referrer: page } : {}),
-						signal: batch_scope.signal
-					})
+				stream.visit().task(
+					() =>
+						started?.response ??
+						net.fetch(path, {
+							method: 'POST',
+							credentials: 'same-origin',
+							headers: { 'content-type': 'application/json' },
+							body: JSON.stringify(endpoints),
+							...(page !== undefined ? { referrer: page } : {}),
+							signal: batch_scope.signal
+						})
 				)
 			);
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a network error: the finally releases the reservations, and the holes fetch on their own
