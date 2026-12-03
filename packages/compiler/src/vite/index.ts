@@ -33,7 +33,7 @@ import {
 } from '@ogygia/core/contract';
 import { island_sourcemaps_plugin } from './sourcemaps.ts';
 import { lazy_files } from './lazy-files.ts';
-import { graph_compiled } from './graph-compiled.ts';
+import { graph_compiled, WAIT_LIMITS } from './graph-compiled.ts';
 import { install_dev_client_maps, install_dev_maps, install_dev_page_keys } from './dev-maps.ts';
 import { is_island_path, normalize_import_keys } from '../region/transform.ts';
 
@@ -943,11 +943,14 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				}
 				if (!ssr && source === '$app/paths/internal/client') return STUB_PATHS;
 
-				return compiler_of(session, 'resolveId').resolve_id(source, importer, {
+				const own = await compiler_of(session, 'resolveId').resolve_id(source, importer, {
 					ssr,
 					resolve: (s, i, o) => this.resolve(s, i, o),
 					importers_of: importers_in(this)
 				});
+				if (is_build && ssr && typeof own === 'object' && own !== null && 'external' in own)
+					if (own.external) leg_of(this).waits.own_external(own.id);
+				return own;
 			},
 
 			async load(id) {
@@ -989,7 +992,11 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					exports: css_walk_index(this.environment.name),
 					kitCodec: kit_transport_init,
 					via: () => import_chain(id, importers_in(this), root),
-					...(is_build && ssr ? { compiled: (skip) => graph_compiled(this, skip) } : {})
+					...(is_build && ssr
+						? {
+								compiled: (skip) => graph_compiled(this, skip, WAIT_LIMITS, leg_of(this).waits)
+							}
+						: {})
 				});
 			},
 

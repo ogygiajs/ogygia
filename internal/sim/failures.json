@@ -398,6 +398,12 @@
 			"name": "a waiting module that gives up on a module the bundler never begins says so with a code that names it"
 		},
 		{
+			"site": "packages/compiler/src/vite/graph-compiled.ts > load_unless_external > throw:0",
+			"reason": "an id only ogygia's own resolveId marked external reads as a module to load to the wait's resolve, which skips ogygia, and its load would never settle: the build stops at once with server_wait_own_external",
+			"test": "packages/compiler/test/graph-compiled.test.ts",
+			"name": "a module ogygia's own resolveId marked external stops the wait at once with server_wait_own_external"
+		},
+		{
 			"site": "packages/compiler/src/vite/graph-compiled.ts > graph_compiled > walk > stale:1",
 			"reason": "a module whose load never settles (another plugin's transform loads the waiting module, so each waits on the other) reads STALE once the walk goes quiet; the walk warns server_wait_gave_up naming it and the build goes on",
 			"test": "packages/compiler/test/graph-compiled.test.ts",

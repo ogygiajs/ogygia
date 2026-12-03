@@ -7,7 +7,7 @@ import path from 'node:path';
 import { rolldown, type Plugin } from 'rolldown';
 import { dedent } from '@ogygia/core/contract';
 import { clock } from '@ogygia/machine';
-import { graph_compiled, type CompiledGraph } from '../src/vite/graph-compiled.ts';
+import { BuildWaits, graph_compiled, type CompiledGraph } from '../src/vite/graph-compiled.ts';
 
 const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-graph-compiled-')));
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -171,7 +171,8 @@ async function held_build(o: Held): Promise<string> {
 					if (id !== '\0virtual:word') return null;
 					await parsed.promise;
 					if (o.after) await new Promise((settle) => setTimeout(settle, o.after));
-					await graph_compiled(this, (m) => m === id, o.quiet);
+					const limits = o.quiet === undefined ? undefined : { quiet: o.quiet, patience: o.quiet };
+					await graph_compiled(this, (m) => m === id, limits);
 					return 'export const word = 1;\n';
 				},
 				async moduleParsed(info) {
@@ -345,7 +346,7 @@ test('a module the wait gave up on is walked once the bundler begins it, not lef
 		infos.set('a', { code: null, importedIds: [], dynamicallyImportedIds: [] });
 	});
 	try {
-		await graph_compiled(graph, () => false, 100);
+		await graph_compiled(graph, () => false, { quiet: 100, patience: 100 });
 	} finally {
 		spy.mockRestore();
 	}
@@ -431,4 +432,48 @@ test('a module the bundler begins at the moment the wait would give up is walked
 	const lines = await run.finally(() => mono.mockRestore());
 	expect(graph.loaded).toEqual(['a']);
 	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([]);
+}, 20_000);
+
+test('the waits of one build name a module they gave up on once, however many of them meet it', async () => {
+	const infos = new Map([['main', fake_info('main', ['a'])]]);
+	const graph = fake_graph(infos, async () => {});
+	const build = new BuildWaits();
+	const limits = { quiet: 50, patience: 50 };
+	const lines = await warned(async () => {
+		await graph_compiled(graph, () => false, limits, build);
+		await graph_compiled(graph, () => false, limits, build);
+		await graph_compiled(graph, () => false, limits, build);
+	});
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
+		expect.stringContaining('a')
+	]);
+}, 20_000);
+
+test('a wait shorter than a second says its length in ms, not "0 s"', async () => {
+	const infos = new Map([['main', fake_info('main', ['a'])]]);
+	const lines = await warned(() =>
+		graph_compiled(
+			fake_graph(infos, async () => {}),
+			() => false,
+			{ quiet: 50, patience: 50 }
+		)
+	);
+	expect(lines.filter((l) => l.includes('server_wait_gave_up'))).toEqual([
+		expect.stringMatching(/waited \d+ ms/)
+	]);
+}, 20_000);
+
+test("a module ogygia's own resolveId marked external stops the wait at once with server_wait_own_external", async () => {
+	const infos = new Map([
+		['main', fake_info('main', ['a'])],
+		['a', fake_info(null)]
+	]);
+	const graph = fake_graph(infos, () => new Promise<void>(() => {}));
+	const build = new BuildWaits();
+	build.own_external('a');
+	const started = performance.now();
+	await expect(
+		graph_compiled(graph, () => false, { quiet: 5_000, patience: 5_000 }, build)
+	).rejects.toThrow('server_wait_own_external');
+	expect(performance.now() - started).toBeLessThan(1_000);
 }, 20_000);

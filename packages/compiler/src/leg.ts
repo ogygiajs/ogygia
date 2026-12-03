@@ -1,4 +1,5 @@
 import { machine, type Machine } from '@ogygia/machine';
+import { BuildWaits } from './vite/graph-compiled.ts';
 
 type LegStates = { open: {}; closed: {} };
 const LEG_STEPS = { open: ['closed'], closed: [] } as const;
@@ -26,6 +27,8 @@ export interface BuildLeg {
 	readonly late_server_regions: Map<string, string>;
 	/** Each relocation's patches in this leg's chunks, by name (link/relocations.ts). */
 	readonly relocated: Map<string, number>;
+	/** The server leg's waits for every module (vite/graph-compiled.ts): what they named, once. */
+	readonly waits: BuildWaits;
 }
 
 export function new_leg(name: string, server: boolean): BuildLeg {
@@ -41,6 +44,7 @@ export function new_leg(name: string, server: boolean): BuildLeg {
 		hole_css_refs: new Map(),
 		content_css_refs: new Map(),
 		late_server_regions: new Map(),
-		relocated: new Map()
+		relocated: new Map(),
+		waits: new BuildWaits()
 	};
 }
