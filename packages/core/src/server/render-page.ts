@@ -108,7 +108,6 @@ class Lookups {
 	static get(): Lookups {
 		return (Lookups.#held ??= new Lookups());
 	}
-	/** Lets go of every place and line count, and starts the next lookup afresh. */
 	static reset(): void {
 		const held = Lookups.#held;
 		Lookups.#held = undefined;
@@ -122,7 +121,6 @@ class Lookups {
 		stale: (waiter) => waiter.gone(),
 		now: clock.mono
 	});
-	/** The places held by loads whose lookup gave up on them. */
 	readonly #given_up = new Set<Scope>();
 	readonly #said = say();
 	readonly #stuck = say();
@@ -208,7 +206,6 @@ class Lookups {
 		});
 	}
 
-	/** Sums up the window of misses once it is over, when some were not said one by one. */
 	#window_now(): number {
 		const now = clock.mono();
 		const w = this.#window;

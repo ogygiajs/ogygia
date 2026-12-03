@@ -20,12 +20,8 @@ import { OgygiaError } from '../messages/core.ts';
  *  the lookup's id (`lookup_opened`). */
 export const PAGE_FACTS_HEADER = 'x-ogygia-page-facts';
 
-/** A lookup whose data request is out: what holds its place, and whether ogygia's handle has started
- *  answering it. */
 type OpenLookup = { hold: Scope; answering: boolean };
 
-/** The lookups whose data request is out, by id. One per process, shared by the copy that looks up
- *  and the copy whose handle answers. */
 const open_lookups = slot({
 	name: 'ogygia.page-lookups',
 	version: 1,
