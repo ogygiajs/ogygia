@@ -7,7 +7,6 @@
  */
 import { frameAddress } from './frame.ts';
 
-/** The most holes one batch asks for. */
 const MAX_BATCH = 32;
 
 const REGION_CALL_RE = /[?&]id=/;
