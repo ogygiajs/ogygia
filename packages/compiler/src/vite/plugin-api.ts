@@ -381,7 +381,7 @@ export interface BuildSeams {
 }
 
 const MACRO_NAME_RE = /^[a-z][A-Za-z0-9]*$/;
-const CORE_MACROS: ReadonlySet<string> = new Set(['wire', '$', 'source', 'store']);
+export const CORE_MACROS: ReadonlySet<string> = new Set(['wire', '$', 'source', 'store']);
 
 function order(plugins: readonly PluginDefinition[]): PluginDefinition[] {
 	return [
