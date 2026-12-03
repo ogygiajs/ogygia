@@ -110,7 +110,7 @@ describe('the wake binding', () => {
 			expect(r.bindingClientSource).not.toContain(banned);
 	});
 
-	it('its server render names its region, so the build’s page-data answer for it is found', () => {
+	it('its server render names its region (only a held one has a build answer; this one still looks its page up)', () => {
 		expect(wake('load').bindingSsrSource).toContain(
 			`__renderHtml: (props, wakes) => __ogRegionHtml(__ogRegionComp, "${URL}", props, wakes, "abc123")`
 		);
