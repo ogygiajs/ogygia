@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { HELD_MARK } from './_build-hold.ts';
 
 const FIXTURE = fileURLToPath(new URL('../e2e/app', import.meta.url));
 const COPIED: readonly string[] = [
@@ -22,39 +23,21 @@ const PNG_TWO =
 const SECRET = 'cold-warm-build-secret-0123456789abcdef';
 const PAGE_SIDE_FIRST_CONFIG = 'vite.page-side-first.config.ts';
 const ISLAND_SIDE_FIRST_CONFIG = 'vite.island-side-first.config.ts';
-const HELD_MARK = 'order-held.txt';
+const HOLD = fileURLToPath(new URL('./_build-hold.ts', import.meta.url));
 const ORDERED_CONFIG_HEAD = dedent`
-	import { writeFileSync } from 'node:fs';
 	import { sveltekit } from '@sveltejs/kit/vite';
 	import { ogygia } from 'ogygia/vite';
 	import { content } from '@ogygia/content/vite';
 	import { defineConfig } from 'vite';
-
-	const gate = () => {
-		const opens = Promise.withResolvers();
-		let opened = false;
-		return {
-			open() {
-				opened = true;
-				opens.resolve();
-			},
-			async pass() {
-				if (!opened) writeFileSync('${HELD_MARK}', 'held');
-				await opens.promise;
-			}
-		};
-	};
+	import { hold } from ${JSON.stringify(HOLD)};
 
 	const INTERNAL = '/core/dist/internal.js';
 	const REGION = '/core/dist/Region.svelte';
 	const SHARED = ['/core/dist/region-parts/plan.svelte.js', '/core/dist/region-parts/seed-ask.js'];
+	const ISLAND_SIDE = 'the island side resolving ./Region.svelte';
 	const island_side = (source, importer) =>
 		source === './Region.svelte' && importer?.endsWith(INTERNAL) === true;
-	const plugins = (hold) => [hold, ogygia(), content({ markdown: {} }), sveltekit()];
-	const in_client = (make) => {
-		const state = make();
-		return (ctx) => (ctx.environment?.name === 'client' ? state : null);
-	};
+	const plugins = (rules) => [hold('ordered-build-hold', rules), ogygia(), content({ markdown: {} }), sveltekit()];
 `;
 
 let app = '';
@@ -97,51 +80,23 @@ beforeAll(() => {
 	fs.writeFileSync(
 		path.join(app, PAGE_SIDE_FIRST_CONFIG),
 		`${ORDERED_CONFIG_HEAD}\n${dedent`
-			const built = in_client(() => new Map(SHARED.map((tail) => [tail, gate()])));
-			const hold = {
-				name: 'hold-island-side-until-shared-built',
-				enforce: 'pre',
-				async resolveId(source, importer) {
-					const shared = built(this);
-					if (shared && island_side(source, importer))
-						await Promise.all([...shared.values()].map((g) => g.pass()));
-					return null;
-				},
-				transform: {
-					order: 'post',
-					handler(_code, id) {
-						for (const [tail, g] of built(this) ?? [])
-							if (id.split('?')[0].endsWith(tail)) g.open();
-						return null;
-					}
-				}
-			};
-
-			export default defineConfig({ plugins: plugins(hold) });
+			export default defineConfig({
+				plugins: plugins({
+					before_resolve: (source, importer) => (island_side(source, importer) ? SHARED : []),
+					after_transform: (id) => SHARED.filter((tail) => id.split('?')[0].endsWith(tail))
+				})
+			});
 		`}\n`
 	);
 	fs.writeFileSync(
 		path.join(app, ISLAND_SIDE_FIRST_CONFIG),
 		`${ORDERED_CONFIG_HEAD}\n${dedent`
-			const island_resolved = in_client(gate);
-			const hold = {
-				name: 'hold-region-until-island-side',
-				enforce: 'pre',
-				async resolveId(source, importer) {
-					const heard = island_resolved(this);
-					if (!heard || !island_side(source, importer)) return null;
-					const resolved = await this.resolve(source, importer, { skipSelf: true });
-					heard.open();
-					return resolved;
-				},
-				async load(id) {
-					const heard = island_resolved(this);
-					if (heard && id.split('?')[0].endsWith(REGION)) await heard.pass();
-					return null;
-				}
-			};
-
-			export default defineConfig({ plugins: plugins(hold) });
+			export default defineConfig({
+				plugins: plugins({
+					after_resolve: (source, importer) => (island_side(source, importer) ? [ISLAND_SIDE] : []),
+					before_load: (id) => (id.split('?')[0].endsWith(REGION) ? [ISLAND_SIDE] : [])
+				})
+			});
 		`}\n`
 	);
 });
