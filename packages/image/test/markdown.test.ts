@@ -187,6 +187,31 @@ describe('markdown body images', () => {
 		}
 	});
 
+	test('a script, a code block or an expression that mentions an <img> of a local file is not refused', () => {
+		const page = dedent`
+			<script>
+				const sample = '<img src="./harbor.jpg">';
+			</script>
+
+			\`\`\`html
+			<img src="./harbor.jpg">
+			\`\`\`
+
+			Write \`<img src="./harbor.jpg">\` as ![alt](./harbor.jpg).
+
+			{'<img src="./harbor.jpg">'} is a string.
+		`;
+		expect(() => render(`${page}\n`)).not.toThrow();
+	});
+
+	test('a page that writes og_image_spec="…" as text renders it as text, never as an image', () => {
+		const { body, lines } = render(
+			'A tag <b og_image_spec="Li9oYXJib3IuanBn">x</b> and the text og_image_spec="Li9oYXJib3IuanBn".\n'
+		);
+		expect(body).not.toContain('__og_md_image');
+		expect(lines).toEqual([]);
+	});
+
 	test('a raw HTML <img> of a remote or site-absolute file is left alone', () => {
 		const value = '<img src="https://example.com/a.jpg"><img src="/static/a.jpg">';
 		const { body } = render(`${value}\n`);
