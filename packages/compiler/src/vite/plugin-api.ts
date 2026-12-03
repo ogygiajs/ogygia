@@ -664,6 +664,8 @@ export function resolve_plugins(
 				out.prescans.push(hook);
 			},
 			markup(source) {
+				if (typeof source.text !== 'function')
+					throw new OgygiaError('plugin_markup_text_missing', { plugin: plugin.name });
 				out.markup.push(source);
 				return { transform: markup_transform };
 			},
