@@ -53,7 +53,35 @@ export function heard(
 	to: State | null,
 	m: { readonly now: State }
 ): void {
-	if (RULES && observers.size !== 0) notify(name, from, to, m);
+	if (RULES && observers.size !== 0) told(name, from, to, m);
+}
+
+type Move = [name: string, from: State, to: State | null, m: { readonly now: State }];
+
+class Telling {
+	_busy = false;
+	_moves: Move[] = [];
+
+	tell(move: Move): void {
+		this._moves.push(move);
+		if (this._busy) return;
+		this._busy = true;
+		try {
+			for (let i = 0; i < this._moves.length; i++) {
+				const [name, from, to, m] = this._moves[i]!;
+				notify(name, from, to, m);
+			}
+		} finally {
+			this._moves.length = 0;
+			this._busy = false;
+		}
+	}
+}
+
+const telling = new Telling();
+
+function told(name: string, from: State, to: State | null, m: { readonly now: State }): void {
+	telling.tell([name, from, to, m]);
 }
 
 function notify(name: string, from: State, to: State | null, m: { readonly now: State }): void {
@@ -237,7 +265,7 @@ export class Run<
 		this._life = null;
 		this._waiters = null;
 		if (waiters !== null) for (const w of waiters) w.resolve(STALE);
-		if (RULES && observers.size !== 0) notify(this._def.name, value_of(this), null, this);
+		if (RULES && observers.size !== 0) told(this._def.name, value_of(this), null, this);
 		if (l !== null) l.close();
 	}
 }
@@ -318,7 +346,7 @@ function enter_told(m: Bare, to: number, data: object | undefined): void {
 	m._life = null;
 	if (def.after[to] !== null) arm(m);
 	if (m._waiters !== null) settle(m);
-	notify(def.name, prev, value_of(m), m);
+	told(def.name, prev, value_of(m), m);
 	if (l !== null) l.close();
 }
 
