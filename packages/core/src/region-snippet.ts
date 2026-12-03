@@ -58,6 +58,8 @@ type RegionSnippet = Snippet & { __ogRegion?: RegionSnippetDescriptor };
 
 // A single-root, layout-neutral wrapper so (a) `createRawSnippet` sees one root and (b) the SSR frame
 // and the client's adopted node agree byte-for-byte. `display:contents` keeps it out of layout.
+// @why Svelte passes its own invalid_default_snippet as `children` when the parent uses let: on a runes component; it takes no arguments and throws Svelte's own reason (test: test/plain-function-prop.test.ts › Svelte's invalid_default_snippet children keep Svelte's own reason, not the plain-function one)
+const SVELTE_INVALID_DEFAULT_SNIPPET = 'invalid_default_snippet';
 const WRAP_OPEN = '<ogygia-snippet style="display:contents">';
 const WRAP_CLOSE = '</ogygia-snippet>';
 // A frozen snippet is adopted HTML nothing hydrates, like slot children: marked, so a region inside it
@@ -346,8 +348,13 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
  * revived client snippet then agree byte-for-byte, and hydration adopts cleanly. Both legs freeze,
  * each with its installed renderer (snippet-render.ts). A branded (live) snippet, at any depth, is swapped for its PORTABLE form; non-snippet values
  * pass through untouched. Returns the original object when nothing changed (no needless copy).
+ * An unbranded function that takes no arguments is a callback, not a snippet, and is refused with
+ * `function_prop_cannot_cross` before it runs; `island` names the island in that message.
  */
-export function prepare_region_props(input: Record<string, unknown>): Record<string, unknown> {
+export function prepare_region_props(
+	input: Record<string, unknown>,
+	island = ''
+): Record<string, unknown> {
 	// JSON-exact props hold no function at any depth, so no snippet to freeze or swap: skip both walks.
 	// (The measure is cached per props object, and the props wire asks for the same one right after.)
 	if (analyze(input).json) return input;
@@ -362,6 +369,12 @@ export function prepare_region_props(input: Record<string, unknown>): Record<str
 			!(v as RegionSnippet).__ogRegion &&
 			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
 		) {
+			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
+			if (v.length === 0 && v.name !== SVELTE_INVALID_DEFAULT_SNIPPET)
+				throw new OgygiaError('function_prop_cannot_cross', {
+					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
+					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
+				});
 			(out ??= { ...props })[k] = capture_static(v as Snippet, k);
 		}
 	}

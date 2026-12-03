@@ -38,10 +38,11 @@ describe('named policies keep the old numbers', () => {
 		expect(waits(policies.region_rate_limited, 1)).toEqual([60_000, 60_000]);
 	});
 
-	it('render and stream: one try, 10 s (RENDER_TIMEOUT_MS, STALL_MS)', () => {
-		for (const p of [policies.render, policies.stream]) {
-			expect(p.attempts).toBe(1);
-			expect(p.deadline).toBe(10_000);
-		}
+	it('render and stream: one try; a render within 10 s, a quiet stream past what its server may take for a part', () => {
+		for (const p of [policies.render, policies.stream]) expect(p.attempts).toBe(1);
+		expect(policies.render.deadline).toBe(10_000);
+		expect(policies.stream.deadline).toBeGreaterThan(
+			policies.page_facts.deadline + policies.render.deadline
+		);
 	});
 });

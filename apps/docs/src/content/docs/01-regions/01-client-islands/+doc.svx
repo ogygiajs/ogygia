@@ -115,7 +115,7 @@ Here is one marked import rendered three times on this page. The three share one
 
 Props are real Svelte props passed into the wrapper, and devalue serializes them into the island's payload, so they have to be serializable: numbers, strings, plain objects and arrays. These *cannot* cross the boundary:
 
-- *Functions*, such as an `onSave` callback, because devalue cannot carry a closure. Do the work inside the island, or call a [remote function](/docs/data-state/remote-functions).
+- *Functions*, such as an `onSave` callback, because devalue cannot carry a closure. The build refuses one written into an island's props, and the server refuses a callback that takes no arguments. Do the work inside the island, call a [remote function](/docs/data-state/remote-functions), or mark the function with [`import.meta.og.$`](/docs/data-state/boundary) so a handle crosses.
 - *Host children and snippets.* Put the island's UI, and its [lakes](/docs/regions/lakes), inside the island's own `.svelte` file. The one exception is the reserved `ogygiaFallback` snippet on a [server island](/docs/regions/server-islands).
 - *Live class instances*, unless the class opts in as [shared state](/docs/data-state/state-context#sharing-state).
 

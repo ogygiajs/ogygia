@@ -60,10 +60,41 @@ export type Handler = (request: Request) => Promise<Response>;
 /** Hears a response's body end: all of it came (`whole`), or it broke off on the way. */
 export type Ended = (whole: boolean, status: number) => void;
 
-/** A test's hold on requests (`Network.hold`): which it names, and those it keeps now. */
+/** The address of each hole a batch's `body` asks for, resolved against its `url`: none when the
+ *  body is no JSON list (another POST). */
+function batch_addresses(body: string, url: URL): URL[] {
+	try {
+		const list: unknown = JSON.parse(body);
+		return Array.isArray(list)
+			? list.filter((h) => typeof h === 'string').map((h) => new URL(h, url))
+			: [];
+		// oxlint-disable-next-line ogygia/no-silent-failures -- not a batch (another POST): it names no hole
+	} catch {
+		return [];
+	}
+}
+
+/** The marks a batch's answer opens each hole's part with, and its end with (core's
+ *  server/stream-regions.ts `build_parcel`, `done_parcel`). */
+const PART_SLOT = 'data-ogygia-slot="';
+const PARTS_DONE = `${PART_SLOT}__ogygia_done__"`;
+
+/** A test's hold on requests (`Network.hold`): which it names, the requests it keeps now, and the
+ *  batches it keeps parts of. */
 interface Hold {
 	readonly match: (url: URL, realm: string) => boolean;
 	readonly keeps: Set<Held>;
+	readonly parts: Set<KeptParts>;
+}
+
+/** A batch's answer with the parts of some of its holes kept back: their slots (each hole's
+ *  capability signature), the holds keeping them, and how the rest of the answer goes once they
+ *  let go. */
+interface KeptParts {
+	readonly url: string;
+	readonly slots: ReadonlySet<string>;
+	readonly by: Set<Hold>;
+	go: () => void;
 }
 
 /** A request kept off the wire: its address, whether it is still asked (not called off or lost),
@@ -366,9 +397,15 @@ export class Network {
 	 * moment, its fate drawn as it would be, once every hold that keeps it let it go. A test's
 	 * ordering, on any build: a request's delays are drawn by its address, which holds the build's
 	 * region ids (test/hidden-tab.node.test.ts). What is still held when the network ends fails.
+	 *
+	 * A batch of holes (a `POST` whose body is a JSON list of hole addresses: core's early-holes.ts,
+	 * runtime/frame-nav.ts) that `match` does not name goes on its way, and `match` is asked about
+	 * each hole it carries: the part of each one it names is kept back in the answer, with the
+	 * answer's end, until every hold that keeps it let go, as a server that renders those holes
+	 * slowly would send it. The other parts come as the server writes them.
 	 */
 	hold(match: (url: URL, realm: string) => boolean): () => void {
-		const hold: Hold = { match, keeps: new Set() };
+		const hold: Hold = { match, keeps: new Set(), parts: new Set() };
 		this.#holds.add(hold);
 		return () => {
 			if (!this.#holds.delete(hold)) return;
@@ -376,13 +413,39 @@ export class Network {
 				held.by.delete(hold);
 				if (held.by.size === 0) held.go();
 			}
+			for (const kept of hold.parts) {
+				kept.by.delete(hold);
+				if (kept.by.size === 0) kept.go();
+			}
 		};
 	}
 
-	/** The address of each request a hold keeps off the wire now (one called off or lost is not). */
+	/** The address of each request a hold keeps off the wire now (one called off or lost is not),
+	 *  and of each batch a hold keeps parts of. */
 	held(): string[] {
 		const held = new Set([...this.#holds].flatMap((h) => [...h.keeps]));
-		return [...held].filter((h) => h.live()).map((h) => h.url);
+		const parts = new Set([...this.#holds].flatMap((h) => [...h.parts]));
+		return [...[...held].filter((h) => h.live()), ...parts].map((h) => h.url);
+	}
+
+	/** The parts of `body`'s batch (sent from `realm` to `url`) that the holds now keep back: none
+	 *  when no hold names any hole it carries. */
+	#kept_parts(body: string, url: URL, realm: string): KeptParts | null {
+		const slots = new Set<string>();
+		const by = new Set<Hold>();
+		for (const hole of batch_addresses(body, url)) {
+			const sig = hole.searchParams.get('sig');
+			if (sig === null) continue;
+			for (const h of this.#holds)
+				if (h.match(hole, realm)) {
+					slots.add(sig);
+					by.add(h);
+				}
+		}
+		if (by.size === 0) return null;
+		const kept: KeptParts = { url: url.href, slots, by, go: () => {} };
+		for (const h of by) h.parts.add(kept);
+		return kept;
 	}
 
 	/** The network's world is over: each request still held fails, and no hold keeps any more. */
@@ -528,6 +591,8 @@ export class Network {
 			const midway = stall > 0 && fate.chance(0.5) ? stall : 0;
 			// (until its answer comes, its tab going offline fails it: `offline`)
 			let lost = false;
+			/** The parts a hold keeps back of this batch's answer, once its body is read. */
+			let parts: Promise<KeptParts | null> | null = null;
 			this.#on_wire.set(ex, (why) => {
 				lost = true;
 				hang_up();
@@ -592,7 +657,8 @@ export class Network {
 											pace,
 											midway,
 											ended,
-											hang_up
+											hang_up,
+											parts
 										)
 									);
 								});
@@ -608,7 +674,16 @@ export class Network {
 					}
 				);
 			const by = new Set([...this.#holds].filter((h) => h.match(target, realm)));
-			if (by.size === 0) return void on_its_way();
+			if (by.size === 0) {
+				// (a batch's holes are in its body, read only while a test holds requests: a run with
+				// no hold answers each request as it did)
+				if (this.#holds.size > 0 && request.method === 'POST')
+					parts = request
+						.clone()
+						.text()
+						.then((body) => this.#kept_parts(body, target, realm));
+				return void on_its_way();
+			}
 			const held: Held = {
 				url: request.url,
 				live: () => !lost && !signal?.aborted,
@@ -644,7 +719,8 @@ export class Network {
 		pace: number | null,
 		midway = 0,
 		heard?: Ended,
-		hang_up: () => void = () => {}
+		hang_up: () => void = () => {},
+		parts: Promise<KeptParts | null> | null = null
 	): Response {
 		const headers = new Headers(response.headers);
 		headers.delete('content-length');
@@ -674,10 +750,12 @@ export class Network {
 		let ended = false;
 		/** The body is over (whole, cut, called off or left): off the wire, so its document is not
 		 *  busy with it (test/core.test.ts, "off the wire"). */
+		let kept: KeptParts | null = null;
 		const end = (): void => {
 			ended = true;
 			ex.ended_at ??= loop.now;
 			this.#on_wire.delete(ex);
+			if (kept !== null) for (const h of kept.by) h.parts.delete(kept);
 		};
 		const opened = loop.now;
 		let last = loop.now;
@@ -720,7 +798,32 @@ export class Network {
 			hang_up();
 			void source.cancel().catch(() => {});
 		};
+		const finish = (): void =>
+			send('end', () => {
+				to.close();
+				end();
+				done(true);
+			});
+		/** The pieces a hold keeps back (a part it names, the end mark after it), in order, and
+		 *  whether the end is kept back too. */
+		const parked: Uint8Array[] = [];
+		let end_parked = false;
+		const keeps = (bytes: Uint8Array): boolean => {
+			if (kept === null || kept.by.size === 0) return false;
+			const text = new TextDecoder().decode(bytes);
+			return (
+				text.includes(PARTS_DONE) || [...kept.slots].some((s) => text.includes(`${PART_SLOT}${s}"`))
+			);
+		};
 		const pump = async (): Promise<void> => {
+			if (parts !== null) {
+				kept = await parts;
+				if (kept !== null)
+					kept.go = () => {
+						for (const bytes of parked.splice(0)) send('chunk', () => to.enqueue(bytes));
+						if (end_parked) finish();
+					};
+			}
 			for (;;) {
 				let read: ReadableStreamReadResult<Uint8Array>;
 				try {
@@ -737,14 +840,18 @@ export class Network {
 						ex.restore_owes = owed_text(html);
 						ex.rewrite_misses = rewrite_misses(html, copy);
 					}
-					return send('end', () => {
-						to.close();
-						end();
-						done(true);
-					});
+					if (kept !== null && kept.by.size > 0) {
+						end_parked = true;
+						return;
+					}
+					return finish();
 				}
 				let bytes = read.value;
 				if (bytes.length === 0) continue;
+				if (keeps(bytes)) {
+					parked.push(bytes);
+					continue;
+				}
 				if (text !== null) html += text.decode(bytes, { stream: true });
 				if (cut && fate.chance(0.5)) return stop('the stream was cut');
 				if (tamper && !asset && !ex.tampered) {
