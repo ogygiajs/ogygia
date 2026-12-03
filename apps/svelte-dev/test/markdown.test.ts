@@ -192,6 +192,14 @@ describe('expandTypes', () => {
 				null
 			);
 	});
+
+	it('a page whose frontmatter only a lenient parser reads (title: @sveltejs/kit) still expands', async () => {
+		const out = await run(
+			'---\ntitle: @sveltejs/kit\n---\n\n> MODULE: svelte/motion\n',
+			'/app/content/kit.md'
+		);
+		expect(out).toMatchObject({ code: expect.stringContaining('title: @sveltejs/kit') });
+	}, 120_000);
 });
 
 describe('commonmark', () => {
