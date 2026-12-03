@@ -1,0 +1,23 @@
+---- MODULE ScopePromise ----
+\* What a scope owes its users, from packages/machine/README.md, with no mechanism.
+EXTENDS Prelude
+
+\* "A scope is one owner for everything a piece of work holds ... They are let go together,
+\* exactly once, when the owner ends."
+RunsOnce(runs) == runs <= 1
+
+\* "A closed scope lets go of anything given to it at once: a cleanup runs ... So code that runs
+\* after its owner ended cannot leave anything behind." Once nothing runs, every cleanup of a
+\* closed scope ran.
+NothingLeft(closed, runs) == closed => runs = 1
+
+\* child(): "Closes before its parent's own cleanups." / close(): "Children first, then the
+\* signal, then the rest."
+ChildClosedFirst(child_closed, child_holds) == child_closed /\ child_holds = 0
+
+\* defer(cleanup): "Runs once on close, newest first." `held` is what the scope held as it closed,
+\* oldest first; `ran` is every cleanup run so far, in the order they ran.
+NewestFirst(held, ran) ==
+    \A i, j \in DOMAIN held :
+        (i < j /\ held[i] \in Range(ran) /\ held[j] \in Range(ran)) => Pos(ran, held[j]) < Pos(ran, held[i])
+====

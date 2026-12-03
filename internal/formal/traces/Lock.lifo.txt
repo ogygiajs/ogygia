@@ -1,0 +1,49 @@
+Lock, with the planted bug lifo: a free() hands the lock to the newest waiter
+It breaks InOrderAsked.
+
+1. It starts.
+     cur = 0
+     minted = 0
+     tok = [o1 |-> 0, o2 |-> 0, o3 |-> 0]
+     asks = 0
+     queue = <<>>
+     granted = <<>>
+2. Takes.
+     cur: 0
+       -> 1
+     minted: 0
+       -> 1
+     tok: [o1 |-> 0, o2 |-> 0, o3 |-> 0]
+       -> [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+3. Acquire waits.
+     asks: 0
+       -> 1
+     queue: <<>>
+       -> <<[owner |-> "o2", ticket |-> 1]>>
+4. Acquire waits.
+     asks: 1
+       -> 2
+     queue: <<[owner |-> "o2", ticket |-> 1]>>
+       -> <<[owner |-> "o2", ticket |-> 1], [owner |-> "o3", ticket |-> 2]>>
+5. Frees.
+     cur: 1
+       -> 2
+     minted: 1
+       -> 2
+     tok: [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+       -> [o1 |-> 0, o2 |-> 0, o3 |-> 2]
+     queue: <<[owner |-> "o2", ticket |-> 1], [owner |-> "o3", ticket |-> 2]>>
+       -> <<[owner |-> "o2", ticket |-> 1]>>
+     granted: <<>>
+       -> <<2>>
+6. Frees.
+     cur: 2
+       -> 3
+     minted: 2
+       -> 3
+     tok: [o1 |-> 0, o2 |-> 0, o3 |-> 2]
+       -> [o1 |-> 0, o2 |-> 3, o3 |-> 0]
+     queue: <<[owner |-> "o2", ticket |-> 1]>>
+       -> <<>>
+     granted: <<2>>
+       -> <<2, 1>>

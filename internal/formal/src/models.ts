@@ -1,0 +1,352 @@
+/**
+ * THE MODELS: each design in `designs/`, the code it stands for, its small sizes, the properties it
+ * is checked against (from `promises/`), the bugs planted in it, and `today`: the planted bugs the
+ * code on main still has.
+ */
+
+/** A bug planted in a design: `IF Bug("name") THEN <the bug> ELSE <the design>`. */
+export interface Bug {
+	readonly name: string;
+	/** The one property it must break. */
+	readonly breaks: string;
+	/** What the code would get wrong, in plain words. */
+	readonly what: string;
+}
+
+export interface Model {
+	/** The design's module, in `designs/`. */
+	readonly name: string;
+	/** The code it stands for, from the repository root. */
+	readonly code: readonly string[];
+	/** Its small sizes, each a constant and its value as TLC's configuration writes it. */
+	readonly constants: Readonly<Record<string, string>>;
+	/** A generated machine whose states and steps it runs over (`States`, `Initial`, `Steps`). */
+	readonly over?: string;
+	/** State properties, each an operator of the design. */
+	readonly invariants: readonly string[];
+	/** Action properties (`[][…]_vars`), each an operator of the design. */
+	readonly properties: readonly string[];
+	readonly bugs: readonly Bug[];
+	/** The planted bugs the code on main still has, each with the issue that fixes it. */
+	readonly today: readonly Today[];
+}
+
+/** A planted bug the code on main still has. */
+export interface Today {
+	readonly bug: string;
+	readonly issue: number;
+}
+
+/** The design that also runs over every generated machine. */
+export const OVER_EVERY_MACHINE = 'Waits';
+
+export const MODELS: readonly Model[] = [
+	{
+		name: 'Moves',
+		code: ['packages/machine/src/run.ts', 'packages/machine/src/scope.ts'],
+		constants: { Observers: '{1, 2}', MaxMoves: '3' },
+		invariants: ['HeardInOrder', 'HeardAll', 'CleanupOnce', 'CleanupRan'],
+		properties: [],
+		bugs: [
+			{
+				name: 'nested_notify',
+				breaks: 'HeardInOrder',
+				what: 'a move made inside an observer is told to every observer at once, before the move that observer was told reached the rest'
+			},
+			{
+				name: 'drop_nested',
+				breaks: 'HeardAll',
+				what: 'a move made while observers are being told is never told'
+			},
+			{
+				name: 'detach_late',
+				breaks: 'CleanupOnce',
+				what: 'a move leaves its visit only once its cleanups ran, so a move made inside one of them closes that visit again'
+			},
+			{
+				name: 'no_clean_nested',
+				breaks: 'CleanupRan',
+				what: 'a move made inside a cleanup does not close the visit it leaves'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Waits',
+		code: ['packages/machine/src/run.ts'],
+		constants: { Waiters: '{"w1", "w2"}' },
+		over: 'Machine_machine_stage_stage',
+		invariants: ['NeverHangs', 'ValueIsItsState'],
+		properties: ['StaleOnlyWhenOut'],
+		bugs: [
+			{
+				name: 'keep_unreachable',
+				breaks: 'NeverHangs',
+				what: 'a move leaves a wait out although its state can no longer be reached'
+			},
+			{
+				name: 'stop_keeps_waits',
+				breaks: 'NeverHangs',
+				what: 'stop() leaves the waits out'
+			},
+			{
+				name: 'no_check_at_wait',
+				breaks: 'NeverHangs',
+				what: 'a wait for a state already out of reach is left out instead of settling STALE at once'
+			},
+			{
+				name: 'settle_any',
+				breaks: 'ValueIsItsState',
+				what: 'a move settles every wait with the state it entered, whatever state each waited for'
+			},
+			{
+				name: 'reach_one_step',
+				breaks: 'StaleOnlyWhenOut',
+				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Whole',
+		code: ['packages/machine/src/scope.ts', 'packages/machine/src/stale.ts'],
+		constants: { Parts: '{"p1", "p2"}' },
+		invariants: ['Fresh', 'NeverHangs'],
+		properties: ['NoLateAnswer'],
+		bugs: [
+			{
+				name: 'first_only',
+				breaks: 'Fresh',
+				what: 'only the first part of the array is checked for STALE'
+			},
+			{
+				name: 'close_waits_for_work',
+				breaks: 'NeverHangs',
+				what: 'a task waits for its work when its scope closes, instead of giving STALE at once'
+			},
+			{
+				name: 'late_answer',
+				breaks: 'NoLateAnswer',
+				what: "work that lands after its scope closed gives its answer: the scope's close is not checked"
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Scope',
+		code: ['packages/machine/src/scope.ts'],
+		constants: { Cleanups: '{1, 2, 3}' },
+		invariants: ['RunsOnce', 'NothingLeft', 'NewestFirst'],
+		properties: ['ChildFirst'],
+		bugs: [
+			{
+				name: 'close_reruns',
+				breaks: 'RunsOnce',
+				what: 'a scope is marked closed only once its cleanups ran, so a cleanup that closes it again runs them all again'
+			},
+			{
+				name: 'keep_after_close',
+				breaks: 'NothingLeft',
+				what: 'a cleanup given to a closed scope is held, and never runs'
+			},
+			{
+				name: 'oldest_first',
+				breaks: 'NewestFirst',
+				what: 'a close runs its cleanups oldest first'
+			},
+			{
+				name: 'parent_first',
+				breaks: 'ChildFirst',
+				what: 'a close runs its own cleanups before it closes its child'
+			},
+			{
+				name: 'parent_runs_inside_child',
+				breaks: 'ChildFirst',
+				what: "a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run"
+			}
+		],
+		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }]
+	},
+	{
+		name: 'Flights',
+		code: ['packages/machine/src/flights.ts'],
+		constants: { Callers: '{"c1", "c2"}', MaxFlights: '3' },
+		invariants: ['OneFlight', 'KeptIsAnAnswer', 'NoCallerHangs', 'LastOutStops'],
+		properties: [],
+		bugs: [
+			{
+				name: 'no_join',
+				breaks: 'OneFlight',
+				what: 'a get while a flight is out starts another flight instead of joining it'
+			},
+			{
+				name: 'keep_failure',
+				breaks: 'KeptIsAnAnswer',
+				what: 'a failure is kept, so later gets are given it'
+			},
+			{
+				name: 'late_kept',
+				breaks: 'KeptIsAnAnswer',
+				what: 'the work of a dropped flight lands later and its answer is kept'
+			},
+			{
+				name: 'drop_forgets_callers',
+				breaks: 'NoCallerHangs',
+				what: 'drop() ends the flight but its callers never hear STALE'
+			},
+			{
+				name: 'leave_keeps_flight',
+				breaks: 'LastOutStops',
+				what: 'the last caller leaving does not stop the work'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Queue',
+		code: ['packages/machine/src/queue.ts'],
+		constants: { Jobs: '{1, 2, 3}', Max: '1' },
+		invariants: [
+			'AtMostMax',
+			'FirstComeFirstServed',
+			'NoFreePlaceWhileWaiting',
+			'NothingWaitsOnceClosed'
+		],
+		properties: ['StaleNeverStarts'],
+		bugs: [
+			{
+				name: 'release_twice',
+				breaks: 'AtMostMax',
+				what: 'a second release() of one place frees another place'
+			},
+			{
+				name: 'lifo',
+				breaks: 'FirstComeFirstServed',
+				what: 'a freed place goes to the job pushed last'
+			},
+			{
+				name: 'release_no_handoff',
+				breaks: 'NoFreePlaceWhileWaiting',
+				what: 'a release frees its place without starting the next job'
+			},
+			{
+				name: 'cancel_keeps_place_in_line',
+				breaks: 'StaleNeverStarts',
+				what: 'a cancelled job is told it is stale but stays in line, and later starts'
+			},
+			{
+				name: 'close_keeps_line',
+				breaks: 'NothingWaitsOnceClosed',
+				what: "the owner's close makes the waiting jobs stale but keeps them in line"
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Outbox',
+		code: ['packages/machine/src/outbox.ts', 'packages/machine/src/policy.ts'],
+		constants: { Items: '{"a", "b", "c"}', Attempts: '2' },
+		invariants: [
+			'NothingDropped',
+			'DoneMeansApplied',
+			'AppliedOnce',
+			'InPutOrder',
+			'OneAtATime',
+			'GivenUpOnce'
+		],
+		properties: [],
+		bugs: [
+			{
+				name: 'drop_on_fail',
+				breaks: 'NothingDropped',
+				what: 'a failed try with tries left is neither tried again nor given up'
+			},
+			{
+				name: 'true_on_fail',
+				breaks: 'DoneMeansApplied',
+				what: 'a try the receiver did not apply resolves the put true'
+			},
+			{
+				name: 'no_dedupe',
+				breaks: 'AppliedOnce',
+				what: 'the receiver applies a second copy of an id (a try whose reply was lost, sent again)'
+			},
+			{
+				name: 'out_of_order',
+				breaks: 'InPutOrder',
+				what: 'the next send is the one put last'
+			},
+			{
+				name: 'two_at_once',
+				breaks: 'OneAtATime',
+				what: 'a put with nothing in line starts at once even while another send is out'
+			},
+			{
+				name: 'give_up_twice',
+				breaks: 'GivenUpOnce',
+				what: 'giveUp hears one send twice'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Lock',
+		code: ['packages/machine/src/lock.ts'],
+		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
+		invariants: ['Exclusive', 'NoWaitWhileFree', 'InOrderAsked'],
+		properties: ['StaleFreeRefused'],
+		bugs: [
+			{
+				name: 'token_reused',
+				breaks: 'Exclusive',
+				what: 'seize() hands out the token already holding the lock, so two owners hold it'
+			},
+			{
+				name: 'free_any',
+				breaks: 'StaleFreeRefused',
+				what: 'a free() with a token that lost the lock frees it from its new holder'
+			},
+			{
+				name: 'free_no_handoff',
+				breaks: 'NoWaitWhileFree',
+				what: 'a free() with waiters leaves the lock free instead of handing it on'
+			},
+			{
+				name: 'lifo',
+				breaks: 'InOrderAsked',
+				what: 'a free() hands the lock to the newest waiter'
+			}
+		],
+		today: []
+	},
+	{
+		name: 'Mailbox',
+		code: ['packages/machine/src/mailbox.ts'],
+		constants: { Handlers: '{1, 2, 3}' },
+		invariants: ['OneTurn', 'InOrderPosted', 'NothingStuck', 'SettledOnceClosed'],
+		properties: [],
+		bugs: [
+			{
+				name: 'post_runs_nested',
+				breaks: 'OneTurn',
+				what: 'a post during a turn runs at once, inside it'
+			},
+			{
+				name: 'lifo',
+				breaks: 'InOrderPosted',
+				what: 'the turn goes to the newest job in the queue'
+			},
+			{
+				name: 'end_no_drain',
+				breaks: 'NothingStuck',
+				what: 'a turn that ends does not hand the turn to the next job'
+			},
+			{
+				name: 'close_keeps_waits',
+				breaks: 'SettledOnceClosed',
+				what: "the owner's close leaves handlers' waits out instead of giving them STALE"
+			}
+		],
+		today: []
+	}
+];

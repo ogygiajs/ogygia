@@ -169,6 +169,11 @@ jobs:
       - name: Every machine step accounted for
         run: node internal/sim/src/steps.ts
 
+      # the TLA+ models at their small sizes: every design holds, every planted bug is caught, and
+      # no wait on any generated machine hangs (internal/notes/FORMAL.md); a few seconds, no Java
+      - name: Formal models
+        run: pnpm run formal
+
       # every place in the packages' runtime and server source that can fail is fired by a buggify
       # point or a sim fault, covered by a named test, or impossible by a named rule or type
       # (internal/sim/failures.json): a new site in no bucket fails, and the baseline only shrinks

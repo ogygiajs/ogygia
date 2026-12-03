@@ -1,0 +1,19 @@
+Whole, with the planted bug late_answer: work that lands after its scope closed gives its answer: the scope's close is not checked
+It breaks NoLateAnswer.
+
+1. It starts.
+     open = TRUE
+     part = [p1 |-> "pending", p2 |-> "pending"]
+     result = "pending"
+2. Part settles.
+     part: [p1 |-> "pending", p2 |-> "pending"]
+       -> [p1 |-> "value", p2 |-> "pending"]
+3. Part settles.
+     part: [p1 |-> "value", p2 |-> "pending"]
+       -> [p1 |-> "value", p2 |-> "value"]
+4. Scope closes.
+     open: TRUE
+       -> FALSE
+5. Work lands.
+     result: "pending"
+       -> "value"

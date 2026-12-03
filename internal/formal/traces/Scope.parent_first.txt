@@ -1,0 +1,39 @@
+Scope, with the planted bug parent_first: a close runs its own cleanups before it closes its child
+It breaks ChildFirst.
+
+1. It starts.
+     ran = <<0, 0, 0>>
+     snap = [parent |-> <<>>, child |-> <<>>]
+     closed = [parent |-> FALSE, child |-> FALSE]
+     held = [parent |-> <<>>, child |-> <<>>]
+     owed = FALSE
+     stack = <<>>
+     order = <<>>
+     owner = <<"none", "none", "none">>
+2. App gives.
+     held: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<1>>, child |-> <<>>]
+     owner: <<"none", "none", "none">>
+       -> <<"parent", "none", "none">>
+3. App closes.
+     closed: [parent |-> FALSE, child |-> FALSE]
+       -> [parent |-> TRUE, child |-> FALSE]
+     stack: <<>>
+       -> <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+4. No child to close.
+     stack: <<[scope |-> "parent", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "take", list |-> <<>>]>>
+5. Cleanups taken.
+     snap: [parent |-> <<>>, child |-> <<>>]
+       -> [parent |-> <<1>>, child |-> <<>>]
+     held: [parent |-> <<1>>, child |-> <<>>]
+       -> [parent |-> <<>>, child |-> <<>>]
+     stack: <<[scope |-> "parent", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "parent", phase |-> "cleanups", list |-> <<1>>]>>
+6. Cleanup runs.
+     ran: <<0, 0, 0>>
+       -> <<1, 0, 0>>
+     stack: <<[scope |-> "parent", phase |-> "cleanups", list |-> <<1>>]>>
+       -> <<[scope |-> "parent", phase |-> "cleanups", list |-> <<>>]>>
+     order: <<>>
+       -> <<1>>

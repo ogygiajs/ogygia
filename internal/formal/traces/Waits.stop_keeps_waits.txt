@@ -1,0 +1,13 @@
+Waits, with the planted bug stop_keeps_waits: stop() leaves the waits out
+It breaks NeverHangs.
+
+1. It starts.
+     stopped = FALSE
+     state = "building"
+     wait = [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+2. Waits.
+     wait: [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+       -> [w1 |-> [kind |-> "built", status |-> "pending", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
+3. Stops.
+     stopped: FALSE
+       -> TRUE
