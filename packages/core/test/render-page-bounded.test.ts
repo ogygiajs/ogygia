@@ -39,6 +39,12 @@ function hole_request(fetch: RequestEvent['fetch'], page = 'https://a.test/landi
 	} as unknown as RequestEvent;
 }
 
+const said_for = (said: { mock: { calls: unknown[][] } }, path: string) =>
+	said.mock.calls.some((call) => {
+		const text = call.join(' ');
+		return text.includes('outside_page_data_unavailable') && text.includes(path);
+	});
+
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
@@ -95,6 +101,82 @@ describe('a page lookup', () => {
 		await look(working);
 		await look(failing);
 		expect(times()).toBe(2);
+	});
+
+	it('on an upstream that hangs never runs more page loads than the cap: a given-up load keeps its place, and a lookup with every place given up misses at once, said', async () => {
+		vi.useFakeTimers();
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		let live = 0;
+		let started = 0;
+		const upstream: (() => void)[] = [];
+		const fetch = ((_: string, init?: RequestInit) => {
+			live++;
+			started++;
+			return new Promise<Response>((resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+				upstream.push(() => {
+					live--;
+					resolve(new Response(kit_data({ who: 'visitor' })));
+				});
+			});
+		}) as RequestEvent['fetch'];
+		for (let round = 0; round < 3; round++) {
+			const looks = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () =>
+				Promise.resolve(prepare_render_page(hole_request(fetch), undefined, true))
+			);
+			await vi.advanceTimersByTimeAsync(DEADLINE_MS);
+			await Promise.all(looks);
+		}
+		expect(live).toBe(PAGE_LOOKUPS_AT_ONCE);
+		expect(started).toBe(PAGE_LOOKUPS_AT_ONCE);
+
+		const late = hole_request(fetch, 'https://a.test/late');
+		let settled = false;
+		void Promise.resolve(prepare_render_page(late, undefined, true)).then(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(0);
+		expect(settled).toBe(true);
+		expect(started).toBe(PAGE_LOOKUPS_AT_ONCE);
+		expect(render_page(undefined, late)!.data).toEqual({});
+		expect(said_for(said, '/late')).toBe(true);
+
+		while (upstream.length) upstream.shift()!();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(live).toBe(0);
+		const after = hole_request(fetch);
+		const looking = Promise.resolve(prepare_render_page(after, undefined, true));
+		await vi.advanceTimersByTimeAsync(0);
+		upstream.shift()!();
+		await looking;
+		expect(render_page(undefined, after)!.data).toEqual({ who: 'visitor' });
+	});
+
+	it('behind a full set of running lookups waits its own deadline for a place, never starts a load, and is said', async () => {
+		vi.useFakeTimers();
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const pages: string[] = [];
+		const upstream: (() => void)[] = [];
+		const fetch = ((url: string) => {
+			pages.push(url);
+			return new Promise<Response>((resolve) => {
+				upstream.push(() => resolve(new Response(kit_data({}))));
+			});
+		}) as RequestEvent['fetch'];
+		const stuck = Array.from({ length: PAGE_LOOKUPS_AT_ONCE }, () =>
+			Promise.resolve(prepare_render_page(hole_request(fetch), undefined, true))
+		);
+		await vi.advanceTimersByTimeAsync(1_000);
+		const ninth = hole_request(fetch, 'https://a.test/ninth');
+		let settled = false;
+		void Promise.resolve(prepare_render_page(ninth, undefined, true)).then(() => (settled = true));
+		await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1);
+		expect(settled).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(settled).toBe(true);
+		expect(pages.some((p) => p.includes('/ninth'))).toBe(false);
+		expect(render_page(undefined, ninth)!.data).toEqual({});
+		expect(said_for(said, '/ninth')).toBe(true);
+		while (upstream.length) upstream.shift()!();
+		await Promise.all(stuck);
 	});
 
 	it('runs only a few at once per process: the rest wait their turn and each still answers', async () => {
