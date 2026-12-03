@@ -58,6 +58,23 @@ describe('a twoslash fence that carries markers', () => {
 		expect(warned()).toHaveLength(1);
 	}, 60_000);
 
+	it("twoslash's ---cut--- is a directive, not a +++ / --- mark: the code above it is hidden", async () => {
+		for (const cut of ['---cut---', '---cut-before---'])
+			for (const meta of [[infostring(), inline_markers()], [infostring()]]) {
+				const { html } = await render_snippet(
+					{ ...TWOSLASH, code: { meta } },
+					`const hidden = 1;\n// ${cut}\nconst shown = hidden;`,
+					'ts',
+					'twoslash'
+				);
+				expect(html).toContain('twoslash-hover');
+				expect(html).toContain('shown');
+				expect(html).not.toContain('const hidden');
+				expect(html).not.toContain('og-mark');
+			}
+		expect(warned()).toEqual([]);
+	}, 60_000);
+
 	// https://github.com/pngwn/twinkleplop/issues/193
 	it.fails('a twoslash fence keeps its hovers and its line highlight together', async () => {
 		const html = await highlight(CODE, 'ts', TWOSLASH, '{2} twoslash');
