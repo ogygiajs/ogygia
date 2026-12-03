@@ -224,6 +224,37 @@ describe('coverage', () => {
 		expect(unread.map((u) => source.slice(0, u.at).split('\n').length)).toEqual([7]);
 	});
 
+	it("reads a local made by one declarator of a declaration as the app's own when another declarator of it keeps a definer", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { machine } from '@ogygia/machine';
+			const make = machine<{ a: {} }>();
+			make({ name: 'lamp', initial: 'a', steps: { a: [] } });
+			function f() {
+				const make = pick(), other = machine<{ b: {} }>();
+				make({ name: 'door', initial: 'b', steps: { b: [] } });
+				other({ name: 'gate', initial: 'b', steps: { b: [] } });
+			}
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs.map((d) => d.name)).toEqual(['lamp', 'gate']);
+		expect(unread).toEqual([]);
+	});
+
+	it("reads a constructor's parameter property, a const in a namespace and a const in a static block, named like a definer, as the app's own", async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const source = dedent`
+			import { machine } from '@ogygia/machine';
+			class Lamp { constructor(private machine: Run) { keep(machine); } }
+			namespace Lamps { const machine = pick(); keep(machine); }
+			class Door { static { const machine = pick(); keep(machine); } }
+			machine<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });
+		`;
+		const { defs, unread } = read_definitions(parseAst(source, { lang: 'ts' }));
+		expect(defs.map((d) => d.name)).toEqual(['lamp']);
+		expect(unread).toEqual([]);
+	});
+
 	it("reads a field named like a definer on an object of the app as the app's own", async () => {
 		const { parseAst } = await import('rolldown/parseAst');
 		const source = dedent`
