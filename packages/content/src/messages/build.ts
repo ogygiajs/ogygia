@@ -57,6 +57,29 @@ export const CONTENT_BUILD_ERRORS = {
 			pass the highlighting options to \`highlight()\` as its third argument.
 		`
 	},
+	content_highlight_option_removed: {
+		text: (a: { option: string }): string => prose`
+			${a.option} is gone: code is highlighted by twinkleplop now, not Shiki, so the option
+			does nothing. Remove it.
+		`,
+		details: (): string => prose`
+			\`@ogygia/content\` no longer uses Shiki. Its Shiki options are gone: \`themes\` and
+			\`defaultColor\` (colors come from a stylesheet now: the ogygia theme, or a twinkleplop
+			theme such as \`@twinkleplop/theme-github\`), and \`transformers\` (the line and word
+			conventions, \`{1,3}\` and \`/word/\`, and \`// [!code ++]\` comments work with no
+			setup; the \`+++\` / \`---\` dialects are \`diff_markers()\` and \`inline_markers()\` in
+			\`code.meta\`). Remove the option the message names.
+		`
+	},
+	content_code_meta_invalid: {
+		text: (a: { lang: string; meta: string; reason: string }): string =>
+			`a \`${a.lang}\` fence's meta \`${a.meta}\` does not read: ${a.reason}`,
+		details: (): string => prose`
+			A code fence's infostring (what follows the language) uses a highlight convention
+			wrongly: a \`{1,3-4}\` line past the end of the fence, a range that runs backwards, or
+			two titles. Fix the infostring the message names.
+		`
+	},
 	content_mdsvex_missing: {
 		text: (): string =>
 			`Markdown content needs the optional peer dependency "mdsvex". Install it:\n  npm i -D mdsvex   (or the pnpm / yarn / bun equivalent)`,
@@ -278,6 +301,16 @@ export const CONTENT_BUILD_ERRORS = {
 
 /** The warnings: `warn(code, args, ...rest)`. */
 export const CONTENT_BUILD_WARNINGS = {
+	content_code_annotation: {
+		text: (a: { kind: string; message: string; line: number }): string =>
+			`a code marker comment does not apply (${a.kind}, line ${a.line} of the code): ${a.message}`,
+		details: (): string => prose`
+			A \`[!…]\` marker in a code fence's comment (\`// [!code ++]\`, \`// [!hl foo..bar]\`)
+			names something the code does not have: an anchor that is not on its line, a line past
+			the end, a close with no open. The fence still renders, without that marker's class.
+			Fix the marker, or escape it as \`\\[!\` to show it as written.
+		`
+	},
 	content_loader_in_component: {
 		text: (a: { file: string }): string => prose`
 			${a.file} calls import.meta.og.loader.* inside a component. Loaders build a content corpus

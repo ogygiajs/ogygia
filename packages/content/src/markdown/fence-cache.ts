@@ -1,7 +1,7 @@
 /**
  * Content-addressed fence cache — the fence pipeline HARNESSING ogygia's core {@link RegionStore}
  * (`fences` namespace): each rendered code block persists as a serialized region across dev restarts
- * and builds. Shiki + the variant generators (the TS compiler, twoslash) dominate a cold corpus
+ * and builds. The highlighter + the variant generators (the TS compiler) dominate a cold corpus
  * compile; their output is a pure function of the fence + config, so it's identical work every
  * restart. A fence's region has no islands today — when one grows a live preview island or a hover
  * payload, the shape grows WITH the region contract, no format fork.

@@ -7,9 +7,9 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { split_sections } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
-import { warm_shiki } from './_shiki-warm.ts';
+import { warm_highlighter } from './_highlight-warm.ts';
 
-warm_shiki();
+warm_highlighter();
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
 

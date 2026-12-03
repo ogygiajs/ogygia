@@ -4,9 +4,9 @@ import { render_markdown } from '../src/markdown/render-md.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
 import { remarkLinks } from '../src/markdown/remark-links.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { warm_shiki } from './_shiki-warm.ts';
+import { warm_highlighter } from './_highlight-warm.ts';
 
-warm_shiki({}, 'js');
+warm_highlighter({}, 'js');
 
 describe('md(): a markdown string rendered at build time', () => {
 	it('renders static prose to html', async () => {

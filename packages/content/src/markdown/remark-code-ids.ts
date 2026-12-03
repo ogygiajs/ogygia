@@ -9,7 +9,7 @@
  * permalink scrolls to the block with no JavaScript. (CodeChrome's copy/permalink buttons then just
  * read `pre.id`; it keeps a matching client-side fallback for blocks a live region inserts later.)
  *
- * Mechanism — why remark, not rehype: Shiki's highlighter returns an opaque HTML STRING per fence, so
+ * Mechanism — why remark, not rehype: the highlighter returns an opaque HTML STRING per fence, so
  * by the rehype (hast) stage there is no traversable `<pre>` node to tag. Here at the mdast stage the
  * `code` nodes are still real nodes and document order + heading context exist. We stash the computed
  * id onto `code.meta` (mdsvex threads `meta` into the highlighter as its third argument), and

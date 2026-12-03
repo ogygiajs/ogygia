@@ -2,7 +2,7 @@
 import { next_tag } from '@ogygia/core/internal/instruments';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-/** Exact inverse of `escape_svelte` (shiki.ts). In escaped text every backslash was produced by one
+/** Exact inverse of `escape_svelte` (highlight.ts). In escaped text every backslash was produced by one
  *  of its three rules (`\\` ← `\`, `` \` `` ← `` ` ``, `\$` ← `${`'s `$`), so dropping each backslash
  *  and keeping the escaped char is a total, lossless decode. */
 export function unescape_svelte(escaped: string): string {

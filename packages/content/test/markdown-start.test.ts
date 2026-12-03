@@ -1,24 +1,24 @@
-// The markdown pipeline's lazy starts (#248): Shiki's highlighter and the mdsvex instance are made
-// on first use and kept. A start that fails (a grammar or a plugin that failed to load) is not kept:
-// the next render starts again. The real Shiki and mdsvex, each failing its first start.
+// The markdown pipeline's lazy starts (#248): the highlighter and the mdsvex instance are made
+// on first use and kept. A start that fails (a language or a plugin that failed to load) is not
+// kept: the next render starts again. The real languages and mdsvex, each failing its first start.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { highlight } from '../src/markdown/shiki.ts';
+import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 const fail = vi.hoisted(() => ({ highlighter: 0, mdsvex: 0, highlighters: 0 }));
 
-vi.mock('shiki', async (importOriginal) => {
-	const real = await importOriginal<typeof import('shiki')>();
+vi.mock('../src/markdown/languages.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof import('../src/markdown/languages.ts')>();
 	return {
 		...real,
-		createHighlighter: async (...args: Parameters<typeof real.createHighlighter>) => {
-			fail.highlighters++;
-			if (fail.highlighter > 0) {
+		load_language: (name: string) => {
+			if (name === 'javascript') fail.highlighters++;
+			if (name === 'javascript' && fail.highlighter > 0) {
 				fail.highlighter--;
-				throw new Error('a grammar failed to load');
+				return Promise.reject(new Error('a grammar failed to load'));
 			}
-			return real.createHighlighter(...args);
+			return real.load_language(name);
 		}
 	};
 });

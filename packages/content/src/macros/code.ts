@@ -1,15 +1,15 @@
 /**
  * `import.meta.og.code(source, lang, meta?)` — a highlighted code SNIPPET, rendered at BUILD through
- * the app's own Shiki fence pipeline and inlined as a static region:
+ * the app's own fence pipeline and inlined as a static region:
  *
  *   const example = import.meta.og.code(`
  *     const cart = new Cart();
  *     cart.add(item);
- *   `, 'ts', 'twoslash {2}');
+ *   `, 'ts', '{2}');
  *   // …then:  <Region of={example} />
  *
  * The macro dedents the source (the indentation is an artifact of where the call sits), renders it
- * with the same themes/transformers/meta parsers a markdown fence uses (so `meta` behaves exactly
+ * with the same languages/meta parsers a markdown fence uses (so `meta` behaves exactly
  * like a fence infostring), and rewrites the call to `og_html_region("<baked html>")` — a pure-HTML
  * region, no client JS. Content-addressed via the fence cache, so a snippet renders once per build.
  *
@@ -154,7 +154,7 @@ function import_anchor(regions: JsRegion[]): number {
 
 /**
  * Rewrite every `import.meta.og.code(...)` in `src` to an inlined `og_html_region("…")`. ASYNC:
- * `render` bakes each snippet (Shiki) and returns its html. Extension-aware. Returns the input
+ * `render` bakes each snippet (highlighted) and returns its html. Extension-aware. Returns the input
  * unchanged (same reference) when there is nothing to do.
  */
 export async function rewrite_code(

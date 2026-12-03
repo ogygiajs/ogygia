@@ -69,7 +69,7 @@ export interface ContentPreset {
 }
 
 export interface ContentOptions extends ContentHmrOptions {
-	/** The markdown pipeline (mdsvex + Shiki: themes, remark plugins, heading ids…): the defaults for
+	/** The markdown pipeline (mdsvex + twinkleplop: languages, remark plugins, heading ids…): the defaults for
 	 *  every markdown file. Setting it turns markdown on (`extensions()` adds its extensions). */
 	markdown?: MarkdownOptions;
 	/** Named variants a loader macro opts a whole collection into (`{ preset: 'name' }`). Requires

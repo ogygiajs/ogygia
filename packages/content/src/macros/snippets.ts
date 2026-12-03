@@ -1,6 +1,6 @@
 /**
  * `import.meta.og.code(…)` and `.md(…)` as plugin macros: each call baked through the app's markdown
- * config (Shiki fences, remark/rehype plugins) and inlined as a static region. The `content()` plugin
+ * config (highlighted fences, remark/rehype plugins) and inlined as a static region. The `content()` plugin
  * registers these in a build.
  */
 import type { MarkdownOptions } from '../markdown/index.ts';

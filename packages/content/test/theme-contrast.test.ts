@@ -1,15 +1,15 @@
 // Every built-in theme, light and dark (by the media query and by `data-theme`), keeps its text
 // pairs at WCAG AA (4.5:1): the accent fill under its contrast text, the faint text on the page and
-// the sidebar, and every token color of the default code themes on the code surface. And no rule
+// the sidebar, and every token color of the default code palette on the code surface. And no rule
 // dims faint text further with `opacity`, which would undo its ratio.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { highlight } from '../src/markdown/shiki.ts';
-import { warm_shiki } from './_shiki-warm.ts';
+import { highlight } from '../src/markdown/highlight.ts';
+import { warm_highlighter } from './_highlight-warm.ts';
 
-warm_shiki();
+warm_highlighter();
 
 const SITE = fileURLToPath(new URL('../src/site/', import.meta.url));
 const THEMES: [string, string][] = [
@@ -114,9 +114,22 @@ describe('the default code themes on the built-in code surfaces (#2328)', () => 
 			<style>p { color: red; }</style>
 		`;
 		const html = (await highlight(sample, 'ts', {})) + (await highlight(markup, 'svelte', {}));
-		const pairs = [...html.matchAll(/light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\)/gi)].map(
-			([, light, dark]) => ({ light: light.toLowerCase(), dark: dark.toLowerCase() })
+		const types = new Set([...html.matchAll(/class="tok ([\w]+)"/g)].map(([, type]) => type));
+		const palette = new Map(
+			[
+				...readFileSync(`${SITE}theme.css`, 'utf8').matchAll(
+					/--twp-(\w+): light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/gi
+				)
+			].map(([, type, light, dark]) => [
+				type,
+				{ light: light.toLowerCase(), dark: dark.toLowerCase() }
+			])
 		);
+		const pairs = [...types].map((type) => {
+			const pair = palette.get(type);
+			if (!pair) throw new Error(`theme.css has no --twp-${type} color`);
+			return pair;
+		});
 		expect(pairs.length).toBeGreaterThan(5);
 		const colors = {
 			light: [...new Set(pairs.map((p) => p.light))],

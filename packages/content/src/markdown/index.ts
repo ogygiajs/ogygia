@@ -1,5 +1,5 @@
 /**
- * Opinionated markdown for Kit content apps: mdsvex + Shiki.
+ * Opinionated markdown for Kit content apps: mdsvex + twinkleplop.
  *
  * Drop into `svelte.config.js` — discovery stays `import.meta.glob` + `format: mdsvex`.
  *
@@ -31,14 +31,14 @@ import { DEFAULT_OVERRIDE_TAGS, rehypeOverrides, SLOT_TAG } from './rehype-overr
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
 import {
-	configure_shiki,
+	configure_highlight,
 	create_mdsvex_highlighter,
-	type MarkdownShikiOptions,
-	type MarkdownThemePair
-} from './shiki.ts';
+	highlight_key,
+	refuse_removed_options,
+	type MarkdownHighlightOptions
+} from './highlight.ts';
 
-export type { MarkdownShikiOptions, MarkdownThemePair, RemarkHeadingsOptions };
-import type { ShikiTransformer } from 'shiki';
+export type { RemarkHeadingsOptions };
 import type { MetaParser, VariantGenerator } from './code.ts';
 import { default_pipeline } from './code-render.ts';
 import { OgygiaError } from '../messages/build.ts';
@@ -55,20 +55,18 @@ const TAB_IMPORT_RE = /^\s*import\b[^\n]*\bTab(?:Group)?\b[^\n]*\bfrom\b/m;
 
 /**
  * The CODE fence pipeline config — one bag for the whole fence dialect. Core knows CONTRACTS, not
- * features: each slot takes imported adapter VALUES, never feature flags. (Stages `meta` and
- * `variants` arrive in later steps; `transformers` is the Shiki decoration contract.)
+ * features: each slot takes imported adapter VALUES, never feature flags.
  */
 export type CodeOptions = {
-	/** Shiki transformers applied to every fence — diff/focus/highlight, twoslash, or your own. */
-	transformers?: ShikiTransformer[];
-	/** Fence-meta parsers (LAYER). Default `[infostring()]`; add `slash_meta()` for `/// file:` etc. */
+	/** Fence-meta parsers (LAYER). Default `[infostring()]`; add `slash_meta()` for `/// file:`,
+	 *  `diff_markers()` / `inline_markers()` for the `+++` / `---` dialects. */
 	meta?: MetaParser[];
 	/** Variant generators (RACE) — one authored fence → N switchable versions (a JS↔TS converter,
 	 *  package-manager tabs, …). App-authored values; core ships the contract, not the features. */
 	variants?: VariantGenerator[];
 	/**
-	 * Folded into the cache address. The cache follows: each remark/rehype plugin's, transformer's,
-	 * meta parser's and variant generator's OWN source text and its options; the app's lockfile;
+	 * Folded into the cache address. The cache follows: each remark/rehype plugin's, meta
+	 * parser's and variant generator's OWN source text and its options; the app's lockfile;
 	 * and the Vite and Svelte config files at the app's root. It stops there. It does not see a
 	 * helper a local plugin imports from another file, options built in a file other than those
 	 * configs, a file a plugin reads, or an environment value. Bump this when you change any of
@@ -77,7 +75,7 @@ export type CodeOptions = {
 	cacheSalt?: string;
 };
 export type { Heading } from '../index.ts';
-export { highlight, escape_svelte, wrap_html, normalize_shiki } from './shiki.ts';
+export { highlight, escape_svelte, wrap_html } from './highlight.ts';
 export { remarkHeadingId } from './remark-heading-id.ts';
 export { remarkHeadings, slugify } from './remark-headings.ts';
 export { remarkLinks } from './remark-links.ts';
@@ -146,7 +144,7 @@ function split_staged(list: Array<StagedPlugin> | undefined): {
 /** Default file extensions handled by {@link markdown}. */
 export const extensions = ['.svx', '.md'] as const;
 
-export type MarkdownOptions = MarkdownShikiOptions & {
+export type MarkdownOptions = MarkdownHighlightOptions & {
 	/**
 	 * Enable pandoc-style `## Title {#id}` heading ids (default `true`).
 	 */
@@ -195,7 +193,7 @@ export type MarkdownOptions = MarkdownShikiOptions & {
 	 *  run after the ogygia override wrap (before heading anchors); `{ enforce: 'pre', plugin }` runs
 	 *  before the wrap. */
 	rehype?: Array<StagedPlugin>;
-	/** The fence pipeline — `{ transformers, … }`. See {@link CodeOptions}. */
+	/** The fence pipeline — `{ meta, variants, … }`. See {@link CodeOptions}. */
 	code?: CodeOptions;
 	/** Override extensions (default `.svx` / `.md`). */
 	extensions?: string[];
@@ -336,7 +334,7 @@ function register_island_scanner(
 }
 
 /**
- * ogygia's svelte preprocessor — mdsvex (Shiki fences + heading ids) with the island transform
+ * ogygia's svelte preprocessor — mdsvex (highlighted fences + heading ids) with the island transform
  * composed after it, so islands authored inside `.svx` / `.md` become real islands.
  *
  * Called with **no args** it reads its config from `content({ markdown })`, so all config lives in
@@ -347,7 +345,7 @@ function register_island_scanner(
  * preprocess: [vitePreprocess(), ...preprocess()],
  * ```
  *
- * Pass options directly to override (`ogygiaPreprocess({ themes })`). Synchronous: mdsvex is loaded
+ * Pass options directly to override (`ogygiaPreprocess({ langs })`). Synchronous: mdsvex is loaded
  * and constructed lazily on first use via {@link load_mdsvex}.
  */
 export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
@@ -365,7 +363,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 		extensions: exts = [...extensions],
 		layout,
 		region: region_mode = false,
-		...shiki_opts
+		...highlight_opts
 	} = options ?? (bridge.markdownConfig as MarkdownOptions | null) ?? {};
 
 	// Element overrides: which tags get wrapped in the ogygia slot (values live in `site()`).
@@ -373,11 +371,8 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 	if (overrides === true) override_tags = [...DEFAULT_OVERRIDE_TAGS];
 	else if (overrides) override_tags = overrides.tags ?? [...DEFAULT_OVERRIDE_TAGS];
 
-	// The fence pipeline's transformers ride the shiki config (applied at codeToHtml).
-	const cfg = configure_shiki({
-		...shiki_opts,
-		...(code?.transformers ? { transformers: code.transformers } : {})
-	});
+	refuse_removed_options(code, 'markdown.code.');
+	const cfg = configure_highlight(highlight_opts);
 	// meta parsers (default infostring) + variant generators — the meta/variants stages.
 	const pipeline = {
 		meta: code?.meta ?? default_pipeline().meta,
@@ -432,11 +427,8 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			String(codeIds),
 			cache_identity([remark_staged.pre, remark_staged.post]),
 			'text-lt2',
-			cfg.lightName,
-			cfg.darkName,
-			String(cfg.defaultColor),
+			highlight_key(cfg),
 			String(cfg.wrapperClass),
-			cache_identity(cfg.transformers),
 			installed_now(),
 			cache_identity(pipeline.meta),
 			pipeline.variants.map((g) => `${g.pref.name}:${cache_identity(g.generate)}`).join(','),

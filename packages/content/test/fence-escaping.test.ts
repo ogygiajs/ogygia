@@ -4,18 +4,18 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
-import { normalize_shiki, render_code_region } from '../src/markdown/shiki.ts';
+import { normalize_highlight, render_code_region } from '../src/markdown/highlight.ts';
 import { default_pipeline } from '../src/markdown/code-render.ts';
 import { fc } from '@ogygia/config/sim';
 import { decodeText } from '@ogygia/core/plugin/utils';
-import { warm_shiki } from './_shiki-warm.ts';
+import { warm_highlighter } from './_highlight-warm.ts';
 
-warm_shiki();
+warm_highlighter();
 
 beforeAll(() => __set_fence_cache_dir(null));
 afterAll(() => __set_fence_cache_dir(undefined));
 
-const cfg = normalize_shiki();
+const cfg = normalize_highlight();
 const render = (lang: string, meta = '') =>
 	render_code_region(cfg, default_pipeline(), ['escaping'], 'let a = 1;', lang, meta);
 

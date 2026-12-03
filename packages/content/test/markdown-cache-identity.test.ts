@@ -1,5 +1,5 @@
 // The on-disk markdown cache keys a page on everything its output depends on: which remark and
-// rehype plugins run and with what options, which Shiki transformers decorate its fences, and the
+// rehype plugins run and with what options, which meta parsers read its fences, and the
 // app's installed packages (#2279). A changed plugin never serves the output of the old one.
 import { afterAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
@@ -54,7 +54,7 @@ describe("the markdown cache follows the app's installs and config", () => {
 	it('reads a CommonJS Vite config too', () => {
 		const dir = (config?: string) => {
 			const d = fs.mkdtempSync(path.join(tmp, 'app-'));
-			fs.writeFileSync(path.join(d, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
+			fs.writeFileSync(path.join(d, 'pnpm-lock.yaml'), 'mdsvex: 0.12.0\n');
 			if (config) fs.writeFileSync(path.join(d, 'vite.config.cjs'), config);
 			return install_identity(d);
 		};
@@ -68,15 +68,15 @@ describe("the markdown cache follows the app's installs and config", () => {
 			fs.writeFileSync(path.join(dir, 'vite.config.ts'), config);
 			return install_identity(dir);
 		};
-		const first = app('shiki: 3.0.0\n', 'export default { a: 1 };\n');
-		const upgraded = app('shiki: 3.1.0\n', 'export default { a: 1 };\n');
-		const configured = app('shiki: 3.0.0\n', 'export default { a: 2 };\n');
+		const first = app('mdsvex: 0.12.0\n', 'export default { a: 1 };\n');
+		const upgraded = app('mdsvex: 0.12.1\n', 'export default { a: 1 };\n');
+		const configured = app('mdsvex: 0.12.0\n', 'export default { a: 2 };\n');
 		expect(new Set([first, upgraded, configured]).size).toBe(3);
 	});
 
 	it('a dev restart after a vite.config edit (one process, a new preprocessor) re-keys the page', async () => {
 		const dir = fs.mkdtempSync(path.join(tmp, 'app-'));
-		fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
+		fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'mdsvex: 0.12.0\n');
 		fs.writeFileSync(path.join(dir, 'vite.config.ts'), 'export default { a: 1 };\n');
 		const saved = bridge.root;
 		bridge.root = dir;
@@ -96,8 +96,8 @@ describe("the markdown cache follows the app's installs and config", () => {
 	it('reads the app at the Vite root, not the process’s folder', async () => {
 		const one = fs.mkdtempSync(path.join(tmp, 'app-'));
 		const two = fs.mkdtempSync(path.join(tmp, 'app-'));
-		fs.writeFileSync(path.join(one, 'pnpm-lock.yaml'), 'shiki: 3.0.0\n');
-		fs.writeFileSync(path.join(two, 'pnpm-lock.yaml'), 'shiki: 3.1.0\n');
+		fs.writeFileSync(path.join(one, 'pnpm-lock.yaml'), 'mdsvex: 0.12.0\n');
+		fs.writeFileSync(path.join(two, 'pnpm-lock.yaml'), 'mdsvex: 0.12.1\n');
 		const saved = bridge.root;
 		try {
 			const entries = () => fs.readdirSync(path.join(tmp, 'markup')).length;
@@ -163,30 +163,22 @@ describe('the markdown cache follows the plugins', () => {
 		expect(swapped).toContain('PLAIN WORDS');
 	});
 
-	it('a Shiki transformer of the same name with other code re-keys every fence', async () => {
+	it('a meta parser with other code re-keys every fence', async () => {
 		const fence = `${dedent`
 			\`\`\`ts
 			const a = 1;
 			\`\`\`
 		`}\n`;
-		type Pre = (node: { properties: Record<string, unknown> }) => void;
-		const page = async (pre: Pre) =>
+		type Parser = NonNullable<NonNullable<MarkdownOptions['code']>['meta']>[number];
+		const page = async (parser: Parser) =>
 			(
 				(await ogygiaPreprocess({
-					transformers: [{ name: 'mark', pre }]
+					code: { meta: [parser] }
 				} as MarkdownOptions).markup!({ content: fence, filename: '/app/src/content/c.md' })) as {
 					code: string;
 				}
 			).code;
-		expect(
-			await page((node) => {
-				node.properties['data-first'] = '';
-			})
-		).toContain('data-first');
-		expect(
-			await page((node) => {
-				node.properties['data-second'] = '';
-			})
-		).toContain('data-second');
+		expect(await page((f) => ({ ...f, source: `${f.source} // first` }))).toContain('first');
+		expect(await page((f) => ({ ...f, source: `${f.source} // second` }))).toContain('second');
 	});
 });

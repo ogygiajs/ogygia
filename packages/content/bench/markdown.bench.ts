@@ -4,8 +4,8 @@
 // ids, scoping, dedupe), and the search index's section split, prose strip and excerpt.
 //
 // The pages are generated, not read from apps/docs: a docs edit must never move these counts.
-// The full `ogygiaPreprocess` run (mdsvex, Shiki fences) reaches @ogygia/core's built compiler
-// (`dist`) and Shiki's WASM engine, so it waits for Heisenbench's coverage run of a built tree.
+// The full `ogygiaPreprocess` run (mdsvex, highlighted fences) reaches @ogygia/core's built
+// compiler (`dist`), so it waits for Heisenbench's coverage run of a built tree.
 import { bench } from '@bench/heisenbench/bench';
 import { transform_containers } from '../src/markdown/containers.ts';
 import { parseFrontmatter } from '../src/markdown/frontmatter.ts';

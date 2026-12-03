@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { component_tag_in, try_region_emit, unescape_svelte } from '../src/markdown/region-emit.ts';
-import { escape_svelte, fence_embed } from '../src/markdown/shiki.ts';
+import { escape_svelte, fence_embed } from '../src/markdown/highlight.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 /** A compiled-module skeleton: module script (metadata) + template markup. */
@@ -19,7 +19,7 @@ describe('unescape_svelte', () => {
 	});
 
 	it('round-trips real fence HTML through the embed codec', () => {
-		const html = `<pre class="shiki"><code>const x = \`hi \${name}\`; // {braces}</code></pre>`;
+		const html = `<pre class="twinkleplop"><code>const x = \`hi \${name}\`; // {braces}</code></pre>`;
 		const embedded = fence_embed(html);
 		const m = /\{@html `([\s\S]*)`\}/.exec(embedded)!;
 		expect(unescape_svelte(m[1]!)).toBe(html);
@@ -29,7 +29,7 @@ describe('unescape_svelte', () => {
 describe('try_region_emit', () => {
 	it('emits a serialized region for pure prose + fences', () => {
 		const fence = fence_embed(
-			`<pre class="shiki"><code>function load() { return { user }; }</code></pre>`
+			`<pre class="twinkleplop"><code>function load() { return { user }; }</code></pre>`
 		);
 		const out = try_region_emit(
 			mod(dedent`
@@ -58,7 +58,7 @@ describe('try_region_emit', () => {
 	});
 
 	it('a fence with backticks, backslashes and `${` lands in the region exactly as highlighted', () => {
-		const html = `<pre class="shiki"><code>const x = \`hi \${name}\`; // a \\ b</code></pre>`;
+		const html = `<pre class="twinkleplop"><code>const x = \`hi \${name}\`; // a \\ b</code></pre>`;
 		const out = try_region_emit(mod(`<p>x</p>\n${fence_embed(html)}`), []);
 		expect(out!.html).toBe(`<p>x</p>\n${html}`);
 	});

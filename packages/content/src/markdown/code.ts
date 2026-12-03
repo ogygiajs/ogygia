@@ -63,9 +63,9 @@ const BOOL_WORD: ReadonlyMap<string, boolean> = new Map([
  * `key="value"` and `key=value` pairs (`title="app.js"` / `file="app.js"`, `copy=false`,
  * `link=false`). Booleans coerce; `title` mirrors to `file` (the filename-label key).
  *
- * It DELIBERATELY does not touch line-highlight syntax (`{1-3,5}`, `/word/`, `// [!code …]`) — that
- * is a Shiki transformer's job (`@shikijs/transformers`, `transformerMetaHighlight`), fed by the raw
- * infostring which the pipeline passes straight to `codeToHtml`. Zero config: ` ```js title="x" ` just works.
+ * It DELIBERATELY does not touch line-highlight syntax (`{1-3,5}`, `/word/`, `// [!code …]`) — the
+ * highlighter reads that from the raw infostring and the code's comments. Zero config:
+ * ` ```js title="x" ` just works.
  */
 export function infostring(): MetaParser {
 	return (fence) => {

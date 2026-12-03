@@ -15,7 +15,7 @@
 
 @layer ogygia {
 	:root {
-		/* Drives `light-dark()` (Shiki code themes, native controls, scrollbars) to match the theme. */
+		/* Drives `light-dark()` (code token colors, native controls, scrollbars) to match the theme. */
 		color-scheme: light;
 
 		/* ── type ──────────────────────────────────────────────────────────── */
@@ -664,10 +664,10 @@
 		padding: 1rem var(--og-code-pad);
 		border-radius: var(--og-radius-lg);
 		border: 1px solid var(--og-line);
-		/* `!important`: Shiki writes an INLINE background on the <pre> (the code theme's own bg), which
-		 * beats any layered rule — override it so the block paints on the ogygia surface instead, and
-		 * the recess reads in both themes. Syntax colors still come from Shiki. */
-		background: var(--og-bg-subtle) !important;
+		/* The block paints on the ogygia surface, so the recess reads in both themes; syntax colors
+		 * come from the `--twp-*` tokens below. */
+		background: var(--og-bg-subtle);
+		color: var(--twp-identifier);
 		/* recessed panel + a hairline top sheen — gives the block a defined edge against the page */
 		box-shadow:
 			var(--og-shadow-sm),
@@ -683,39 +683,500 @@
 		background: transparent !important;
 	}
 
-	/* ── diff-marked lines (the `+++` / `---` fence dialect — content/markdown/diff.ts) ──
-	   A marked line is a full-bleed tinted stripe with a +/- gutter sign; the code itself stays
-	   Shiki-colored. Lines are inline elements inside <code>, so the stripe pads out to the pre's
+	/* ── diff-marked lines (the `+++` / `---` fence dialect — content/markdown/diff.ts, and the
+	   `// [!code ++]` / `[!add]` comment markers) ──
+	   A marked line is a full-bleed tinted stripe with a +/- gutter sign; the code itself keeps its
+	   token colors. Lines are inline elements inside <code>, so the stripe pads out to the pre's
 	   edges with negative margins. */
-	pre.og-has-diff .og-diff {
+	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l:is(.og-diff, .diff-add, .diff-del),
+	pre.twinkleplop .l.highlight {
 		display: inline-block;
 		width: calc(100% + 2 * var(--og-code-pad, 1rem));
 		margin-inline: calc(-1 * var(--og-code-pad, 1rem));
 		padding-inline: calc(var(--og-code-pad, 1rem) - 0.75em);
 	}
-	pre.og-has-diff .og-diff::before {
+	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l::before {
 		display: inline-block;
 		width: 0.75em;
 		opacity: 0.75;
 		user-select: none;
 	}
-	.og-diff-add {
+	.og-diff-add,
+	pre.twinkleplop .l.diff-add {
 		background: light-dark(rgb(16 185 129 / 0.12), rgb(16 185 129 / 0.16));
 	}
-	.og-diff-add::before {
+	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l:is(.og-diff-add, .diff-add)::before {
 		content: '+';
 		color: light-dark(rgb(4 120 87), rgb(52 211 153));
 	}
-	.og-diff-remove {
+	.og-diff-remove,
+	pre.twinkleplop .l.diff-del {
 		background: light-dark(rgb(239 68 68 / 0.1), rgb(239 68 68 / 0.14));
 	}
-	.og-diff-remove::before {
+	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l:is(.og-diff-remove, .diff-del)::before {
 		content: '-';
 		color: light-dark(rgb(185 28 28), rgb(248 113 113));
 	}
 
+	/* ── highlight conventions: `{1,3}` lines, `/word/` words, `[!code focus]`, line numbers ── */
+	pre.twinkleplop .l.highlight {
+		background: var(--og-accent-soft);
+		box-shadow: inset 2px 0 0 var(--og-accent-line);
+	}
+	pre.twinkleplop .highlighted-word {
+		border-radius: 0.25em;
+		background: var(--og-accent-soft);
+		outline: 1px solid var(--og-accent-line);
+	}
+	pre.twinkleplop.has-focus .l:not(.focus) {
+		opacity: 0.5;
+		transition: opacity var(--og-dur-slow) var(--og-ease);
+	}
+	pre.twinkleplop.has-focus:hover .l:not(.focus) {
+		opacity: 1;
+	}
+	pre.twinkleplop .ln {
+		display: inline-block;
+		min-width: 2ch;
+		margin-inline-end: 1.5ch;
+		text-align: end;
+		color: var(--twp-comment);
+		user-select: none;
+	}
+	pre.twinkleplop :is(.error, .warning, .info) {
+		text-decoration: underline wavy;
+		text-decoration-skip-ink: none;
+	}
+	pre.twinkleplop .error {
+		text-decoration-color: light-dark(rgb(185 28 28), rgb(248 113 113));
+	}
+	pre.twinkleplop .warning {
+		text-decoration-color: light-dark(rgb(180 83 9), rgb(251 191 36));
+	}
+	pre.twinkleplop .info {
+		text-decoration-color: var(--og-accent);
+	}
+
+	/* ── code tokens (twinkleplop: a `span.tok <type>` per token) ──
+	   GitHub light and dark, picked by `color-scheme` (the light comment and function colors a
+	   shade darker, to reach 4.5:1 on every built-in code surface: theme-contrast.test.ts). Each
+	   type is a `--twp-<type>` property on
+	   the root, so a twinkleplop theme stylesheet (unlayered) or a few overrides repaint the code. */
+	:root {
+		--twp-boolean: light-dark(#0550ae, #79c0ff);
+		--twp-comment: light-dark(#59636e, #8b949e);
+		--twp-identifier: light-dark(#1f2328, #e6edf3);
+		--twp-keyword: light-dark(#cf222e, #ff7b72);
+		--twp-number: light-dark(#0550ae, #79c0ff);
+		--twp-operator: light-dark(#cf222e, #ff7b72);
+		--twp-punctuation: light-dark(#1f2328, #e6edf3);
+		--twp-regex: light-dark(#0a3069, #a5d6ff);
+		--twp-string: light-dark(#0a3069, #a5d6ff);
+		--twp-template: light-dark(#0a3069, #a5d6ff);
+		--twp-attribute: light-dark(#0550ae, #79c0ff);
+		--twp-builtin: light-dark(#0550ae, #79c0ff);
+		--twp-class_name: light-dark(#953800, #ffa657);
+		--twp-constant: light-dark(#0550ae, #79c0ff);
+		--twp-decorator: light-dark(#6f42c1, #d2a8ff);
+		--twp-lifetime: light-dark(#cf222e, #ffa657);
+		--twp-namespace: light-dark(#953800, #ffa657);
+		--twp-parameter: light-dark(#953800, #ffa657);
+		--twp-property: light-dark(#0550ae, #79c0ff);
+		--twp-type: light-dark(#0550ae, #79c0ff);
+		--twp-variable: light-dark(#1f2328, #e6edf3);
+		--twp-variant: light-dark(#0550ae, #79c0ff);
+		--twp-function: light-dark(#6f42c1, #d2a8ff);
+		--twp-attr_name: light-dark(#0550ae, #79c0ff);
+		--twp-doctype: light-dark(#59636e, #8b949e);
+		--twp-entity: light-dark(#0550ae, #79c0ff);
+		--twp-tag_name: light-dark(#116329, #7ee787);
+		--twp-css_variable: light-dark(#953800, #ffa657);
+		--twp-selector: light-dark(#116329, #7ee787);
+		--twp-selector_class: light-dark(#0550ae, #79c0ff);
+		--twp-selector_id: light-dark(#0550ae, #79c0ff);
+		--twp-selector_pseudo: light-dark(#0550ae, #79c0ff);
+		--twp-unit: light-dark(#cf222e, #ff7b72);
+		--twp-changed: light-dark(#953800, #ffa657);
+		--twp-changed_marker: light-dark(#953800, #ffa657);
+		--twp-deleted: light-dark(#82071e, #ffa198);
+		--twp-deleted_marker: light-dark(#82071e, #ffa198);
+		--twp-hash: light-dark(#59636e, #8b949e);
+		--twp-heading: light-dark(#0550ae, #79c0ff);
+		--twp-inserted: light-dark(#116329, #7ee787);
+		--twp-inserted_marker: light-dark(#116329, #7ee787);
+		--twp-label: light-dark(#59636e, #8b949e);
+		--twp-autolink: light-dark(#0a3069, #a5d6ff);
+		--twp-bold: light-dark(#1f2328, #e6edf3);
+		--twp-code: light-dark(#0550ae, #79c0ff);
+		--twp-code_block: light-dark(#0550ae, #79c0ff);
+		--twp-code_language: light-dark(#0550ae, #79c0ff);
+		--twp-italic: light-dark(#1f2328, #e6edf3);
+		--twp-link_text: light-dark(#0a3069, #a5d6ff);
+		--twp-strike: light-dark(#1f2328, #e6edf3);
+		--twp-url: light-dark(#0a3069, #a5d6ff);
+		--twp-url_link: light-dark(#0a3069, #a5d6ff);
+		--twp-url_title: light-dark(#0a3069, #a5d6ff);
+		--twp-autolink_open: light-dark(#0a3069, #a5d6ff);
+		--twp-autolink_close: light-dark(#0a3069, #a5d6ff);
+		--twp-bold_open: light-dark(#1f2328, #e6edf3);
+		--twp-bold_close: light-dark(#1f2328, #e6edf3);
+		--twp-code_open: light-dark(#0550ae, #79c0ff);
+		--twp-code_close: light-dark(#0550ae, #79c0ff);
+		--twp-italic_open: light-dark(#1f2328, #e6edf3);
+		--twp-italic_close: light-dark(#1f2328, #e6edf3);
+		--twp-link_text_open: light-dark(#0a3069, #a5d6ff);
+		--twp-link_text_close: light-dark(#0a3069, #a5d6ff);
+		--twp-strike_open: light-dark(#1f2328, #e6edf3);
+		--twp-strike_close: light-dark(#1f2328, #e6edf3);
+		--twp-blockquote_marker: light-dark(#59636e, #8b949e);
+		--twp-code_fence: light-dark(#59636e, #8b949e);
+		--twp-front_matter_marker: light-dark(#59636e, #8b949e);
+		--twp-heading_marker: light-dark(#0550ae, #79c0ff);
+		--twp-hr: light-dark(#59636e, #8b949e);
+		--twp-list_marker: light-dark(#953800, #ffa657);
+		--twp-task_marker: light-dark(#1a7f37, #3fb950);
+		--twp-escape: light-dark(#116329, #7ee787);
+		--twp-hard_break: light-dark(#59636e, #8b949e);
+		--twp-expression: light-dark(#cf222e, #ff7b72);
+		--twp-svelte_block: light-dark(#cf222e, #ff7b72);
+		--twp-svelte_directive: light-dark(#0550ae, #79c0ff);
+		--twp-output: light-dark(#0550ae, #79c0ff);
+		--twp-prompt: light-dark(#1f2328, #e6edf3);
+		--twp-prompt_prefix: light-dark(#0550ae, #79c0ff);
+		--twp-raw_code_block: light-dark(#1f2328, #e6edf3);
+		--twp-raw_front_matter: light-dark(#1f2328, #e6edf3);
+		--twp-raw_json: light-dark(#1f2328, #e6edf3);
+		--twp-raw_markup: light-dark(#1f2328, #e6edf3);
+		--twp-raw_script: light-dark(#1f2328, #e6edf3);
+		--twp-raw_shell: light-dark(#1f2328, #e6edf3);
+		--twp-raw_style: light-dark(#1f2328, #e6edf3);
+		--twp-raw_svelte_expression: light-dark(#1f2328, #e6edf3);
+		--twp-string_escape: light-dark(#116329, #7ee787);
+		--twp-format: light-dark(#cf222e, #ff7b72);
+		--twp-attr_sigil: light-dark(#cf222e, #ff7b72);
+		--twp-bit: light-dark(#0550ae, #79c0ff);
+		--twp-array_table_header: light-dark(#116329, #7ee787);
+		--twp-datetime: light-dark(#0550ae, #79c0ff);
+		--twp-block_scalar_header: light-dark(#59636e, #8b949e);
+		--twp-directive: light-dark(#cf222e, #ff7b72);
+		--twp-doc_marker: light-dark(#59636e, #8b949e);
+		--twp-plain_scalar: light-dark(#1f2328, #e6edf3);
+		--twp-tag: light-dark(#cf222e, #ff7b72);
+		--twp-null: light-dark(#0550ae, #79c0ff);
+	}
+	.twinkleplop .boolean {
+		color: var(--twp-boolean);
+	}
+	.twinkleplop .comment {
+		color: var(--twp-comment);
+	}
+	.twinkleplop .identifier {
+		color: var(--twp-identifier);
+	}
+	.twinkleplop .keyword {
+		color: var(--twp-keyword);
+	}
+	.twinkleplop .number {
+		color: var(--twp-number);
+	}
+	.twinkleplop .operator {
+		color: var(--twp-operator);
+	}
+	.twinkleplop .punctuation {
+		color: var(--twp-punctuation);
+	}
+	.twinkleplop .regex {
+		color: var(--twp-regex);
+	}
+	.twinkleplop .string {
+		color: var(--twp-string);
+	}
+	.twinkleplop .template {
+		color: var(--twp-template);
+	}
+	.twinkleplop .attribute {
+		color: var(--twp-attribute);
+	}
+	.twinkleplop .builtin {
+		color: var(--twp-builtin);
+	}
+	.twinkleplop .class_name {
+		color: var(--twp-class_name);
+	}
+	.twinkleplop .constant {
+		color: var(--twp-constant);
+	}
+	.twinkleplop .decorator {
+		color: var(--twp-decorator);
+	}
+	.twinkleplop .lifetime {
+		color: var(--twp-lifetime);
+	}
+	.twinkleplop .namespace {
+		color: var(--twp-namespace);
+	}
+	.twinkleplop .parameter {
+		color: var(--twp-parameter);
+	}
+	.twinkleplop .property {
+		color: var(--twp-property);
+	}
+	.twinkleplop .type {
+		color: var(--twp-type);
+	}
+	.twinkleplop .variable {
+		color: var(--twp-variable);
+	}
+	.twinkleplop .variant {
+		color: var(--twp-variant);
+	}
+	.twinkleplop .function {
+		color: var(--twp-function);
+	}
+	.twinkleplop .attr_name {
+		color: var(--twp-attr_name);
+	}
+	.twinkleplop .doctype {
+		color: var(--twp-doctype);
+	}
+	.twinkleplop .entity {
+		color: var(--twp-entity);
+	}
+	.twinkleplop .tag_name {
+		color: var(--twp-tag_name);
+	}
+	.twinkleplop .css_variable {
+		color: var(--twp-css_variable);
+	}
+	.twinkleplop .selector {
+		color: var(--twp-selector);
+	}
+	.twinkleplop .selector_class {
+		color: var(--twp-selector_class);
+	}
+	.twinkleplop .selector_id {
+		color: var(--twp-selector_id);
+	}
+	.twinkleplop .selector_pseudo {
+		color: var(--twp-selector_pseudo);
+	}
+	.twinkleplop .unit {
+		color: var(--twp-unit);
+	}
+	.twinkleplop .changed {
+		color: var(--twp-changed);
+	}
+	.twinkleplop .changed_marker {
+		color: var(--twp-changed_marker);
+	}
+	.twinkleplop .deleted {
+		color: var(--twp-deleted);
+	}
+	.twinkleplop .deleted_marker {
+		color: var(--twp-deleted_marker);
+	}
+	.twinkleplop .hash {
+		color: var(--twp-hash);
+	}
+	.twinkleplop .heading {
+		color: var(--twp-heading);
+		font-weight: bold;
+	}
+	.twinkleplop .inserted {
+		color: var(--twp-inserted);
+	}
+	.twinkleplop .inserted_marker {
+		color: var(--twp-inserted_marker);
+	}
+	.twinkleplop .label {
+		color: var(--twp-label);
+	}
+	.twinkleplop .autolink {
+		color: var(--twp-autolink);
+		text-decoration: underline;
+	}
+	.twinkleplop .bold {
+		color: var(--twp-bold);
+		font-weight: bold;
+	}
+	.twinkleplop .code {
+		color: var(--twp-code);
+	}
+	.twinkleplop .code_block {
+		color: var(--twp-code_block);
+	}
+	.twinkleplop .code_language {
+		color: var(--twp-code_language);
+	}
+	.twinkleplop .italic {
+		color: var(--twp-italic);
+		font-style: italic;
+	}
+	.twinkleplop .link_text {
+		color: var(--twp-link_text);
+	}
+	.twinkleplop .strike {
+		color: var(--twp-strike);
+		text-decoration: line-through;
+	}
+	.twinkleplop .url {
+		color: var(--twp-url);
+	}
+	.twinkleplop .url_link {
+		color: var(--twp-url_link);
+	}
+	.twinkleplop .url_title {
+		color: var(--twp-url_title);
+	}
+	.twinkleplop .autolink_open {
+		color: var(--twp-autolink_open);
+	}
+	.twinkleplop .autolink_close {
+		color: var(--twp-autolink_close);
+	}
+	.twinkleplop .bold_open {
+		color: var(--twp-bold_open);
+	}
+	.twinkleplop .bold_close {
+		color: var(--twp-bold_close);
+	}
+	.twinkleplop .code_open {
+		color: var(--twp-code_open);
+	}
+	.twinkleplop .code_close {
+		color: var(--twp-code_close);
+	}
+	.twinkleplop .italic_open {
+		color: var(--twp-italic_open);
+	}
+	.twinkleplop .italic_close {
+		color: var(--twp-italic_close);
+	}
+	.twinkleplop .link_text_open {
+		color: var(--twp-link_text_open);
+	}
+	.twinkleplop .link_text_close {
+		color: var(--twp-link_text_close);
+	}
+	.twinkleplop .strike_open {
+		color: var(--twp-strike_open);
+	}
+	.twinkleplop .strike_close {
+		color: var(--twp-strike_close);
+	}
+	.twinkleplop .blockquote_marker {
+		color: var(--twp-blockquote_marker);
+	}
+	.twinkleplop .code_fence {
+		color: var(--twp-code_fence);
+	}
+	.twinkleplop .front_matter_marker {
+		color: var(--twp-front_matter_marker);
+	}
+	.twinkleplop .heading_marker {
+		color: var(--twp-heading_marker);
+		font-weight: bold;
+	}
+	.twinkleplop .hr {
+		color: var(--twp-hr);
+		font-weight: bold;
+	}
+	.twinkleplop .list_marker {
+		color: var(--twp-list_marker);
+	}
+	.twinkleplop .task_marker {
+		color: var(--twp-task_marker);
+	}
+	.twinkleplop .escape {
+		color: var(--twp-escape);
+	}
+	.twinkleplop .hard_break {
+		color: var(--twp-hard_break);
+	}
+	.twinkleplop .expression {
+		color: var(--twp-expression);
+	}
+	.twinkleplop .svelte_block {
+		color: var(--twp-svelte_block);
+	}
+	.twinkleplop .svelte_directive {
+		color: var(--twp-svelte_directive);
+	}
+	.twinkleplop .output {
+		color: var(--twp-output);
+	}
+	.twinkleplop .prompt {
+		color: var(--twp-prompt);
+	}
+	.twinkleplop .prompt_prefix {
+		color: var(--twp-prompt_prefix);
+	}
+	.twinkleplop .raw_code_block {
+		color: var(--twp-raw_code_block);
+	}
+	.twinkleplop .raw_front_matter {
+		color: var(--twp-raw_front_matter);
+	}
+	.twinkleplop .raw_json {
+		color: var(--twp-raw_json);
+	}
+	.twinkleplop .raw_markup {
+		color: var(--twp-raw_markup);
+	}
+	.twinkleplop .raw_script {
+		color: var(--twp-raw_script);
+	}
+	.twinkleplop .raw_shell {
+		color: var(--twp-raw_shell);
+	}
+	.twinkleplop .raw_style {
+		color: var(--twp-raw_style);
+	}
+	.twinkleplop .raw_svelte_expression {
+		color: var(--twp-raw_svelte_expression);
+	}
+	.twinkleplop .string_escape {
+		color: var(--twp-string_escape);
+	}
+	.twinkleplop .format {
+		color: var(--twp-format);
+	}
+	.twinkleplop .attr_sigil {
+		color: var(--twp-attr_sigil);
+	}
+	.twinkleplop .bit {
+		color: var(--twp-bit);
+	}
+	.twinkleplop .array_table_header {
+		color: var(--twp-array_table_header);
+	}
+	.twinkleplop .datetime {
+		color: var(--twp-datetime);
+	}
+	.twinkleplop .block_scalar_header {
+		color: var(--twp-block_scalar_header);
+	}
+	.twinkleplop .directive {
+		color: var(--twp-directive);
+	}
+	.twinkleplop .doc_marker {
+		color: var(--twp-doc_marker);
+	}
+	.twinkleplop .plain_scalar {
+		color: var(--twp-plain_scalar);
+	}
+	.twinkleplop .tag {
+		color: var(--twp-tag);
+	}
+	.twinkleplop .null {
+		color: var(--twp-null);
+	}
+	.twinkleplop :is(.space, .tab, .newline) {
+		white-space: pre;
+	}
+
 	/* ── inline diff marks (the `+++added+++` / `---removed---` dialect — inline-markers.ts) ──
-	   A marked SPAN inside a line: tinted pill, code keeps its Shiki colors. */
+	   A marked SPAN inside a line: tinted pill, code keeps its token colors. */
 	.og-mark {
 		border-radius: 0.25em;
 		padding: 0.08em 0.25em;

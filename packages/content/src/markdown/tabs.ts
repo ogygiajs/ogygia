@@ -4,7 +4,7 @@
  * module scope by the preprocessor when this pass fires, so authors write zero imports.
  *
  * **`::: code-group`** — VitePress-compatible. Each fenced block carries its tab label in the info
- * string as `[label]`; the label is stripped so Shiki still sees a clean language.
+ * string as `[label]`; the label is stripped so the highlighter still sees a clean language.
  *
  *   ::: code-group
  *   ```bash [npm]

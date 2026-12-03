@@ -3,14 +3,15 @@ import {
 	escape_svelte,
 	extensions,
 	ogygiaPreprocess,
-	normalize_shiki,
 	remarkHeadingId,
 	wrap_html
 } from '../src/markdown/index.ts';
+import { normalize_highlight } from '../src/markdown/highlight.ts';
+import { LANGUAGES } from '../src/markdown/languages.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { warm_shiki } from './_shiki-warm.ts';
+import { warm_highlighter } from './_highlight-warm.ts';
 
-warm_shiki();
+warm_highlighter();
 
 describe('markdown preset', () => {
 	it('exposes .svx / .md extensions', () => {
@@ -24,12 +25,10 @@ describe('markdown preset', () => {
 		expect(typeof pp).toBe('object');
 	});
 
-	it('normalize_shiki defaults to github dual themes + light-dark()', () => {
-		const cfg = normalize_shiki();
-		expect(cfg.lightName).toBe('github-light');
-		expect(cfg.darkName).toBe('github-dark');
-		expect(cfg.defaultColor).toBe('light-dark()');
+	it('the highlighter defaults to every language it has, inside the code-only wrapper', () => {
+		const cfg = normalize_highlight();
 		expect(cfg.wrapperClass).toBe('code-only');
+		expect(cfg.langs).toEqual([...LANGUAGES]);
 		expect(cfg.langs).toContain('svelte');
 	});
 });
@@ -83,25 +82,15 @@ const metadataOf = (
 	return JSON.parse(m[1]!);
 };
 
-describe('code dialect — shiki transformers passthrough', () => {
-	it('applies a transformer to every fence (the ecosystem contract)', async () => {
-		// A transformer that stamps the <pre> — proof the shiki decoration contract is wired.
-		const stamp = {
-			name: 'stamp',
-			pre(node: { properties: Record<string, unknown> }) {
-				node.properties['data-tx'] = 'on';
-			}
-		};
-		const pp = ogygiaPreprocess({ code: { transformers: [stamp] } });
-		const out = await pp.markup?.({
-			content: dedent`
-			\`\`\`ts
-			const a = 1;
-			\`\`\`
-		`,
-			filename: '/x/page.md'
-		});
-		expect((out as { code: string }).code).toContain('data-tx="on"');
+describe('code dialect', () => {
+	it('an option only Shiki took fails the build, naming it, never silently ignored', () => {
+		expect(() => ogygiaPreprocess({ code: { transformers: [] } } as never)).toThrow(
+			/markdown\.code\.transformers is gone/
+		);
+		expect(() => ogygiaPreprocess({ themes: {} } as never)).toThrow(/markdown\.themes is gone/);
+		expect(() => ogygiaPreprocess({ defaultColor: 'light' } as never)).toThrow(
+			/markdown\.defaultColor is gone/
+		);
 	});
 
 	it('a variant generator produces a multi-variant switcher (both versions inline)', async () => {
@@ -128,8 +117,8 @@ describe('code dialect — shiki transformers passthrough', () => {
 		expect(c).toContain('class="og-code"');
 		expect(c).toContain('data-pref="case"');
 		expect(c).toContain('data-pref-set="upper"');
-		// two variant panels inline, and the UPPER variant's uppercased token is present (shiki splits
-		// tokens into spans, so assert on the distinguishing token, not the whole line)
+		// two variant panels inline, and the UPPER variant's uppercased token is present (the
+		// highlighter splits tokens into spans, so assert on the distinguishing token, not the line)
 		expect((c.match(/class="og-variant"/g) ?? []).length).toBe(2);
 		expect(c).toContain('ECHO');
 		expect((c.match(/class="og-variant-btn"/g) ?? []).length).toBe(2);
@@ -159,27 +148,35 @@ describe('code dialect — shiki transformers passthrough', () => {
 		expect((out as { code: string }).code).toContain('data-lang="ts"');
 	});
 
-	it('passes the raw fence infostring to transformers as meta.__raw (so {1-3} line highlight works)', async () => {
-		// A transformer that echoes the raw meta it received — proves the __raw passthrough.
-		const echo = {
-			name: 'echo-meta',
-			pre(
-				this: { options: { meta?: { __raw?: string } } },
-				node: { properties: Record<string, unknown> }
-			) {
-				node.properties['data-raw'] = this.options.meta?.__raw ?? '';
-			}
-		};
-		const pp = ogygiaPreprocess({ code: { transformers: [echo] } });
+	it('the raw fence infostring highlights its lines ({1,3}) and words (/word/) with no setup', async () => {
+		const pp = ogygiaPreprocess();
 		const out = await pp.markup?.({
 			content: dedent`
-				\`\`\`js {1,3}
+				\`\`\`js {1,3} /b/
 				const a = 1;
+				const b = 2;
+				const c = 3;
 				\`\`\`
 			`,
 			filename: '/x/page.md'
 		});
-		expect((out as { code: string }).code).toContain('data-raw="{1,3}"');
+		const code = (out as { code: string }).code;
+		expect(code.match(/class="l highlight"/g)).toHaveLength(2);
+		expect(code).toContain('highlighted-word');
+	});
+
+	it('a line highlight past the end of the fence fails the build, naming the fence', async () => {
+		const pp = ogygiaPreprocess();
+		await expect(
+			pp.markup!({
+				content: dedent`
+					\`\`\`js {9}
+					const a = 1;
+					\`\`\`
+				`,
+				filename: `/x/page-${Date.now()}.md`
+			})
+		).rejects.toThrow(/`js` fence's meta `\{9\}` does not read: line 9 is beyond/);
 	});
 });
 
@@ -424,7 +421,7 @@ describe('tab component injection (plain barrel)', () => {
 		expect(code.match(/import \{ TabGroup, Tab \} from '@ogygia\/content';/g)).toHaveLength(1);
 	});
 
-	it('an import inside a fenced code SAMPLE is not treated as a real import (Shiki escapes it)', async () => {
+	it('an import inside a fenced code SAMPLE is not treated as a real import (the highlighter escapes it)', async () => {
 		const code = await render(
 			dedent`
 				# T

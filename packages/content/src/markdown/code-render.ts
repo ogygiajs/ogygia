@@ -40,15 +40,15 @@ export type FenceRender = {
 };
 
 /**
- * Run the pipeline for one fence. `highlight(source, lang, rawMeta)` produces the Shiki HTML for a
- * variant (rawMeta flows through as `__raw` for meta transformers).
+ * Run the pipeline for one fence. `highlight(fence)` produces the highlighted HTML for a variant
+ * (its source, language, infostring, and the meta its parsers set).
  */
 export async function render_fence(
 	code: string,
 	lang: string,
 	raw_meta: string,
 	pipeline: CodePipeline,
-	highlight: (source: string, lang: string, rawMeta: string) => Promise<string>
+	highlight: (fence: Fence) => Promise<string>
 ): Promise<FenceRender> {
 	let fence: Fence = { lang, raw_meta, meta: {}, source: code };
 	fence = run_meta(pipeline.meta, fence);
@@ -64,7 +64,7 @@ export async function render_fence(
 
 	// Single variant — return the bare highlighted <pre>; the caller stamps + wraps (unchanged path).
 	if (!claimed || claimed.variants.length < 2) {
-		const html = await highlight(fence.source, fence.lang, fence.raw_meta);
+		const html = await highlight(fence);
 		return { html, count: 1, source: fence.source, ...(file ? { file } : {}) };
 	}
 
@@ -73,10 +73,7 @@ export async function render_fence(
 	const rendered = await Promise.all(
 		claimed.variants.map(async (v) => ({
 			v,
-			highlighted: trustedHtml(
-				await highlight(v.fence.source, v.fence.lang, v.fence.raw_meta),
-				"the highlighter's own markup"
-			)
+			highlighted: trustedHtml(await highlight(v.fence), "the highlighter's own markup")
 		}))
 	);
 	const panels = rendered
