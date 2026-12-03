@@ -221,6 +221,18 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/rewrite/src/pass.ts > Outside > #put",
+			"reason": "at most four calls per chunk with a rewritten element (the waiting items, the stand-in style, the meta, the sheets), each a short insertion; it writes to the live response (not replayable); test/used-by.test.ts and test/rewrite.test.ts prove each placement"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > render_targets > map:0~cc83b3",
+			"reason": "one lookup per repeat whose render took an id (none when ids are not used); its targets hold live units (not replayable); test/context-id.test.ts proves each repeat renders apart"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > IdUse > constructor > ctx > id",
+			"reason": "one flag set and one call through per ctx.id(); the request's ids are not replayable on their own (a counter and a random prefix per response); test/context-id.test.ts proves the repeats it marks render apart"
+		},
+		{
 			"id": "packages/rewrite/src/pass.ts > render_targets > map:0~ae0427",
 			"reason": "one null per target of a batch cancelled while it rendered, constant work per target; rewrite.test.ts's cancelled-request tests run it (the request's signal: not replayable)"
 		},
@@ -2961,8 +2973,44 @@
 			"reason": "the handle per request (a RequestEvent and resolve: not recorded): files its step under the request, constant work; test/plugin.test.ts proves it"
 		},
 		{
-			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~55d167 > html",
+			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~04f545 > html",
 			"reason": ".html(str): the app's page function on a plain string, ogygia's own work constant; test/rewrite.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~04f545 > html > page:1~34a8ed > id",
+			"reason": "ctx.id() of .html(str): one counter step per call the app makes (stateful: not replayable); test/context-id.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > Ids > next",
+			"reason": "ctx.id(): one counter step per call the app makes, and its answer's prefix made once (stateful: not replayable); test/context-id.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > Response > ctx > id",
+			"reason": "ctx.id(): hands the call to the response's Ids, constant work (stateful: not replayable); test/context-id.test.ts proves it"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > answer_prefix",
+			"reason": "random by design (not replayable): seven random bytes, once per region answer whose render asks for an id; test/context-id.test.ts proves its shape"
+		},
+		{
+			"id": "packages/rewrite/src/pass.ts > answer_prefix > from:1~d694ea",
+			"reason": "random by design (not replayable): one character per random byte, seven per region answer; test/context-id.test.ts proves its shape"
+		},
+		{
+			"id": "packages/rewrite/src/hold.ts > with_attrs > map:0~3a6621",
+			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
+		},
+		{
+			"id": "packages/rewrite/src/hold.ts > with_attrs > visit_attrs:2~364ca9",
+			"reason": "one step per attribute of the held element's start tag, linear in its attributes; test/hold.test.ts proves the render's value wins and class tokens join (the callback is a closure: not replayable)"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > text",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/rewrite/src/index.ts > rewrite > assign:1~f8c3a6 > check",
@@ -3125,7 +3173,7 @@
 			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~543c6f",
+			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~8e09ad",
 			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
 		},
 		{
@@ -3141,7 +3189,7 @@
 			"reason": "off the restorer bench's path (a Kit-hydrated page only, csr = true): adds a host to the document's one class watch (a MutationObserver, not recorded), constant work; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~66e0d9 > MutationObserver:0~19a5fb",
+			"id": "packages/rewrite/src/restore.ts > restore_with > watch > data:2~aa9163 > MutationObserver:0~8d43a5",
 			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
@@ -3167,10 +3215,6 @@
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry > flatMap:0~992beb",
 			"reason": "off the restorer bench's path (no morph there): one replace node mapped to its copy (a Map lookup), constant work"
-		},
-		{
-			"id": "packages/rewrite/src/pass.ts > sheet_attrs_error",
-			"reason": "one check per sheet a render returns, linear in its attrs (none for most sheets); every refused and accepted shape is proven in packages/rewrite/test/rewrite.test.ts › sheet attributes"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > restore_handoff_unknown > details",
@@ -3239,6 +3283,14 @@
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rule_rewrite_after_cancel > text",
 			"reason": "a message table entry: wording only (a rule broken; rewrite.test.ts 'rule_rewrite_after_cancel: …' says it)"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rule_rewrite_outside_unplaced > details",
+			"reason": "a message table entry: wording only (a rule's explanation)"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rule_rewrite_outside_unplaced > text",
+			"reason": "a message table entry: wording only (a rule broken; rewrite.test.ts says it for text with no element to go by)"
 		},
 		{
 			"id": "packages/core/src/server/page-stream.ts > swap_tracked",

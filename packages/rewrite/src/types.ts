@@ -16,6 +16,12 @@ export interface RewriteContext {
 	event: RequestEvent;
 	/** Fires when the request is cancelled (the visitor left): stop the render, nothing reads it. */
 	signal: AbortSignal;
+	/** A new id on each call, unique within the page, parts it loads later included: `"1"`, `"2"`, …
+	 *  in a document response, and with a short random prefix of the answer's own in a region answer
+	 *  or a page the router fetches (`"k3x9ab2-1"`), so it never clashes with the page it lands in.
+	 *  For an `id` and the `for` or `aria-*` that names it. Equal elements in one batch are rendered
+	 *  once, unless that render took an id: then each repeat gets a render, and ids, of its own. */
+	id(): string;
 }
 
 /** One outermost element `match` picked, as `render` gets it. */
@@ -34,6 +40,9 @@ export interface RewriteElement {
 /** A sheet a render needs, sent once per key per response (the first one with a key wins). A
  *  restored host names the sheets for its shadow root by key in `og-shadow`, whatever their scope. */
 export interface RewriteSheet {
+	/** The sheet's name, with no HTML whitespace (space, tab, line feed, form feed, carriage
+	 *  return), since `og-shadow` lists keys split by it: a key with one fails the element
+	 *  (`rewrite_element_failed`), a page sheet too. */
 	key: string;
 	css: string;
 	/** Does the document apply it too. `'page'`: a `<style>` the document applies (and any shadow
@@ -47,6 +56,12 @@ export interface RewriteSheet {
 	 *  the rendering request's: it fits a document response's own sheets, never a region answer's or
 	 *  an incoming page's, which go into the page's head under the page's nonce. */
 	attrs?: Readonly<Record<string, string>>;
+	/** The elements that need this sheet in their shadow root too: a tag name (`x-button`), a class
+	 *  (`.sc-x-button`), or `'*'` (every restored element whose render wrote an `og-shadow`). Each restored host of the response
+	 *  whose own tree (what its shadow root will hold) has a matching element gets the key added to
+	 *  its `og-shadow`, after the keys its render named. Only sheets the response declared before the
+	 *  host is sent count: from any render, in any chunk before it or its own. */
+	usedBy?: string | readonly string[];
 }
 
 /** One element's render: its HTML and the sheets it needs. A string is shorthand for `{ html }`. */
@@ -58,8 +73,28 @@ export interface ElementRewrite {
 	 *  exactly these names, or the names this test accepts. Only the outermost match is sent; a match
 	 *  inside it goes with it. */
 	match: MatchSpec;
+	/** Elements inside a matched element that `render` never sees: the same forms as `match`, on any
+	 *  tag name, or a test that also gets `el.restored` (the element is one ogygia restores, it
+	 *  carries `og-h`). Each outermost one is swapped for `<og-held og-i="N"></og-held>` (N from 0 in each
+	 *  element) before `render`, and put back wherever the render left its mark, with the attributes
+	 *  the render wrote on the mark (the render's value wins; `class` tokens are joined). A mark the
+	 *  render dropped, repeated or made up fails the element (`rewrite_held_lost`). */
+	hold?:
+		| string
+		| readonly string[]
+		| ((name: string, el: { readonly restored: boolean }) => boolean);
+	/** Elements whose CHILDREN `render` never sees (the forms of `hold`). The element stays, with
+	 *  one `<og-held og-i="N"></og-held>` as its only child (numbered with `hold`'s marks) and an
+	 *  `og-hc` mark of ogygia's to carry along; after `render` its children go back inside it, in
+	 *  place of the mark, or at its start when the render moved the mark away (the moved mark goes).
+	 *  A dropped element or mark fails the element (`rewrite_held_lost`). */
+	holdContent?:
+		| string
+		| readonly string[]
+		| ((name: string, el: { readonly restored: boolean }) => boolean);
 	/** Renders a batch: one result per element, in order. Called once per chunk of the page with
-	 *  that chunk's elements, and once per region answer. */
+	 *  that chunk's elements, and once per region answer, plus one call for repeats when the render
+	 *  took an id (`ctx.id()`): each repeat of an equal element then renders again. */
 	render(
 		elements: readonly RewriteElement[],
 		ctx: RewriteContext

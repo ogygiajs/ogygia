@@ -636,7 +636,7 @@
 		"id": "rewrite-split-element-rendered",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (start !== -1) spans.push({ start, end: at.end, name, owned, context, shadow });",
+		"code": "if (start !== -1)",
 		"operator": "statement",
 		"from": "if (start !== -1)",
 		"to": "if (start !== -2)",
@@ -694,9 +694,9 @@
 		"id": "rewrite-local-ids-kept",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "run_steps",
-		"code": "unit.cur = unit.cur.slice(0, start) + back(r.html) + unit.cur.slice(end);",
+		"code": "let html = local.back(r.html);",
 		"operator": "statement",
-		"from": "back(r.html)",
+		"from": "local.back(r.html)",
 		"to": "r.html"
 	},
 	{
@@ -712,10 +712,10 @@
 		"id": "rewrite-script-anywhere",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "place",
-		"code": "if (safe) out.push(all);",
+		"code": "if (!body && !safe) {",
 		"operator": "statement",
-		"from": "if (safe)",
-		"to": "if (true)"
+		"from": "if (!body && !safe)",
+		"to": "if (false)"
 	},
 	{
 		"id": "rewrite-restore-call-dropped",
@@ -738,38 +738,110 @@
 	{
 		"id": "rewrite-sheet-never-sent",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "sheets_for",
-		"code": "if (res.sent.has(s.key)) continue;",
+		"in": "choose_sheets",
+		"code": "if (res.sent.has(sheet.key)) continue;",
 		"operator": "statement",
-		"from": "if (res.sent.has(s.key))",
+		"from": "if (res.sent.has(sheet.key))",
 		"to": "if (true)"
 	},
 	{
 		"id": "rewrite-sheets-not-placed",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "rewrite_chunk",
-		"code": "if (units[i].changed) out.push(sheets_for(units[i], res, head));",
+		"in": "Outside > add",
+		"code": "if (!span.template) return this.#put(span.start, text);",
 		"operator": "statement",
-		"from": "if (units[i].changed)",
+		"from": "return this.#put(span.start, text);",
+		"to": "return;"
+	},
+	{
+		"id": "rewrite-sheets-in-template",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "Outside > add",
+		"code": "if (!span.template) return this.#put(span.start, text);",
+		"operator": "statement",
+		"from": "!span.template",
+		"to": "true"
+	},
+	{
+		"id": "rewrite-outside-at-inner-template",
+		"file": "packages/rewrite/src/scan.ts",
+		"in": "read",
+		"code": "if (state.templates === 0) frees.push(at.end - offset);",
+		"operator": "statement",
+		"from": "state.templates === 0",
+		"to": "true"
+	},
+	{
+		"id": "rewrite-outside-after-script",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "place",
+		"code": "const now = `${res.outside}${all}`;",
+		"operator": "statement",
+		"from": "`${res.outside}${all}`",
+		"to": "all"
+	},
+	{
+		"id": "rewrite-outside-lost-at-end",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "left_at_end",
+		"code": "const left = `${res.outside}${res.waiting}`;",
+		"operator": "statement",
+		"from": "`${res.outside}${res.waiting}`",
+		"to": "res.waiting"
+	},
+	{
+		"id": "rewrite-sheets-lost-in-template",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "Outside > put",
+		"code": "if (at === -1) {",
+		"operator": "statement",
+		"from": "if (at === -1)",
 		"to": "if (false)"
+	},
+	{
+		"id": "rewrite-outside-waiting-at-last-free",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "Outside > constructor",
+		"code": "this.#put(this.#frees.length ? this.#frees[0] : -1, waiting);",
+		"operator": "statement",
+		"from": "this.#frees[0]",
+		"to": "this.#frees[this.#frees.length - 1]"
+	},
+	{
+		"id": "rewrite-used-by-keys-split-on-space",
+		"file": "packages/rewrite/src/reversible.ts",
+		"in": "with_used_sheets",
+		"code": "const keys = h.shadow.value.split(HTML_SPACE).filter(Boolean);",
+		"operator": "statement",
+		"from": "split(HTML_SPACE)",
+		"to": "split(' ')"
+	},
+	{
+		"id": "rewrite-sheets-against-page-order",
+		"file": "packages/rewrite/src/pass.ts",
+		"in": "run_steps",
+		"code": "if (step_sheets) step_sheets.unshift(...r.sheets);",
+		"operator": "statement",
+		"from": "step_sheets.unshift(",
+		"to": "step_sheets.push("
 	},
 	{
 		"id": "rewrite-stand-in-style-dropped",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "rewrite_chunk",
-		"code": "if (stand_ins && !res.stand_ins) {",
+		"code": "const style = stand_ins && !res.stand_ins ? `<style ${OG_STAND_INS}>${STAND_IN_CSS}</style>` : '';",
 		"operator": "statement",
-		"from": "if (stand_ins && !res.stand_ins) {",
-		"to": "if (false) {"
+		"from": "stand_ins && !res.stand_ins ?",
+		"to": "false ?"
 	},
 	{
 		"id": "rewrite-first-load-dropped",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "rewrite_chunk",
-		"code": "if (first_load && !res.first_load) {",
+		"code": "const meta = first_load && !res.first_load ? FIRST_LOAD : '';",
 		"operator": "statement",
-		"from": "if (first_load && !res.first_load) {",
-		"to": "if (false) {"
+		"from": "first_load && !res.first_load ?",
+		"to": "false ?"
 	},
 	{
 		"id": "rewrite-nothing-rendered",

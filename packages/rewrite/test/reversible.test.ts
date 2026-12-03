@@ -10,8 +10,10 @@ import {
 	mark,
 	restored_ids,
 	settle,
+	tag_name,
 	transformMarkup
 } from '../src/reversible.ts';
+import { matcher } from '../src/scan.ts';
 import { fake_scoped } from './fixtures/fake-scoped-render.ts';
 
 const island = (inner: string) =>
@@ -130,6 +132,15 @@ describe('settle', () => {
 		// whitespace-only "  " was dropped (kept with its original, to be put back)
 		expect(s.html).toContain('<!--og-c 0.1 t "   Sign in "-->');
 		expect(s.html).toContain('<!--og-c 0.3 t "  "-->');
+	});
+
+	it('og-keep lists attributes split on any HTML whitespace: a tab keeps data-title as a space does', async () => {
+		const html = page(`<demo-card class="own">x</demo-card>`);
+		const tabbed = (h: string) =>
+			fake_scoped(h).replace('og-keep="data-title"', 'og-keep="x\tdata-title"');
+		const s = await transformMarkup(html, tabbed, { kind: 'document' });
+		expect(s.html).toContain(`og-r="${'{&quot;class&quot;:&quot;own&quot;}'}"`);
+		expect(s.html).not.toContain('data-title&quot;:null');
 	});
 
 	it('a host without a plan loses every mark: left exactly as the transform wrote it', async () => {
@@ -285,5 +296,21 @@ describe('localize_marks', () => {
 		);
 		const rendered = local.html.replace('class="x"', 'class="x sc-h" og-shadow="k"');
 		expect(local.back(rendered)).toBe(block.replace('class="x"', 'class="x sc-h" og-shadow="k"'));
+	});
+});
+
+describe('tag_name', () => {
+	it('lowers ASCII letters only, as HTML does: <X-É> reads as x-É', () => {
+		expect(tag_name('<X-É>', 1, 4)).toBe('x-É');
+		expect(tag_name('<x-É>', 1, 4)).toBe('x-É');
+		expect(tag_name('<DIV>', 1, 4)).toBe('div');
+	});
+
+	it('a match names its tags as tag_name reads them: x-É matches <X-É>, not <x-é>', () => {
+		for (const spec of ['X-É', ['X-É']]) {
+			const m = matcher(spec);
+			expect(m.test(tag_name('<X-É>', 1, 4))).toBe(true);
+			expect(m.test(tag_name('<x-é>', 1, 4))).toBe(false);
+		}
 	});
 });

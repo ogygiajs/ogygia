@@ -89,6 +89,9 @@ export function restore_with(
 	const page = roots.page;
 	const head = page.head;
 	const W = roots.g;
+	const words = (s: string | null | undefined): string[] =>
+		(s ?? '').split(/[\t\n\f\r ]+/).filter(Boolean);
+	const trim = (s: string): string => s.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, '');
 	const sheets = roots.data(
 		'__og_sheets',
 		(v) => v instanceof Map,
@@ -143,9 +146,8 @@ export function restore_with(
 						if (now === undefined) now = host.getAttribute('class');
 						if ((now ?? '') !== host.__og_svelte_class) continue;
 						hosts.delete(host);
-						const own = new Set((now ?? '').split(' '));
-						for (const t of (records[i].oldValue ?? '').split(' '))
-							if (t && !own.has(t)) host.classList.add(t);
+						const own = new Set(words(now));
+						for (const t of words(records[i].oldValue)) if (!own.has(t)) host.classList.add(t);
 					}
 					// (a host moved in one task is back in: only one out of the document now has left it)
 					if (removed) for (const host of hosts) if (!host.isConnected) hosts.delete(host);
@@ -219,8 +221,7 @@ export function restore_with(
 	const reset = (el: Element) => {
 		const r = el.getAttribute('og-r');
 		const custom =
-			el.localName.indexOf('-') !== -1 &&
-			` ${el.getAttribute('og-keep') ?? ''} `.indexOf(' class ') === -1;
+			el.localName.indexOf('-') !== -1 && words(el.getAttribute('og-keep')).indexOf('class') === -1;
 		let svelte_class: string | null | undefined;
 		if (r) {
 			try {
@@ -229,10 +230,10 @@ export function restore_with(
 					const v = diff[name];
 					if (custom && name === 'class') {
 						svelte_class = v;
-						const own = new Set((v ?? '').split(' '));
+						const own = new Set(words(v));
 						const theirs = [v ?? ''];
 						for (const t of Array.from(el.classList)) if (!own.has(t)) theirs.push(t);
-						const merged = theirs.join(' ').trim();
+						const merged = trim(theirs.join(' '));
 						if (merged) el.setAttribute('class', merged);
 						else el.removeAttribute('class');
 					} else if (v === null) el.removeAttribute(name);
@@ -384,20 +385,17 @@ export function restore_with(
 	 *  as its declarations, an empty value as absent (Svelte's hydration reads neither; a render's
 	 *  serializer rewrites both). */
 	const norm = (name: string, value: string | null): string | null => {
-		if (value === null || value.trim() === '')
+		if (value === null || trim(value) === '')
 			return name === 'class' || name === 'style' ? null : value;
-		if (name === 'class') return value.split(/\s+/).filter(Boolean).sort().join(' ');
+		if (name === 'class') return words(value).sort().join(' ');
 		if (name === 'style')
 			return value
 				.split(';')
 				.map((d) => {
 					const c = d.indexOf(':');
 					return c === -1
-						? d.trim()
-						: `${d.slice(0, c).trim().toLowerCase()}:${d
-								.slice(c + 1)
-								.trim()
-								.replace(/\s+/g, ' ')}`;
+						? trim(d)
+						: `${trim(d.slice(0, c)).toLowerCase()}:${trim(d.slice(c + 1)).replace(/[\t\n\f\r ]+/g, ' ')}`;
 				})
 				.filter(Boolean)
 				.join(';');
@@ -405,8 +403,8 @@ export function restore_with(
 	};
 	/** Every class token of `want` is in `got`. */
 	const within = (want: string, got: string | null): boolean => {
-		const have = new Set((got ?? '').split(/\s+/));
-		for (const t of want.split(/\s+/)) if (t && !have.has(t)) return false;
+		const have = new Set(words(got));
+		for (const t of words(want)) if (!have.has(t)) return false;
 		return true;
 	};
 	const describe = (n: Node): string => {
@@ -488,7 +486,7 @@ export function restore_with(
 		const late = served.shadowRoot !== null;
 		const host = late ? served : (roots.declarative(served) ?? served);
 		const k = host.getAttribute('og-h')!;
-		const keys = (host.getAttribute('og-shadow') ?? '').split(' ').filter(Boolean);
+		const keys = words(host.getAttribute('og-shadow'));
 		let shadow: ShadowRoot | null = null;
 		if (!late)
 			try {
@@ -613,8 +611,9 @@ export function restore_with(
  *
  *  `arm` watches a `replace` root from the moment it holds the server's tree, out of the page too:
  *  the first node added to it while the host is `:defined` removes the server's nodes still
- *  directly in it (in the observer's microtask, or at `adopt`, so before paint), and the observer
- *  goes. The `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
+ *  directly in it (in the observer's microtask, or at `adopt`, so before paint), the observer goes,
+ *  and the host hears `ogygia:handoff` (bubbles, composed; `detail: { host, root }`), once. The
+ *  `__og_carry` it sets gives the morph's copy of a waiting host its root (declarative
  *  when the copy is not defined), copies of the children, the record (its `replace` nodes named by
  *  their copies) and a new observer; the record keeps its place in `__og_waiting`. */
 export function restore_roots(
@@ -660,6 +659,14 @@ export function restore_roots(
 		served.replaceWith(fresh);
 		return fresh;
 	};
+	const tell = (rec: RootWait, type: string) =>
+		rec.root.host.dispatchEvent(
+			new CustomEvent(type, {
+				bubbles: true,
+				composed: true,
+				detail: { host: rec.key, root: rec.root }
+			})
+		);
 	const arm = (rec: RootWait) => {
 		if (!rec.replace) return;
 		const root = rec.root;
@@ -678,6 +685,8 @@ export function restore_roots(
 						mo.disconnect();
 						rec.watch = null;
 						for (const s of rec.replace!) if (s.parentNode === root) root.removeChild(s);
+						rec.replace = null;
+						tell(rec, 'ogygia:handoff');
 						return;
 					}
 		};
@@ -731,13 +740,7 @@ export function restore_roots(
 		judge();
 		for (const rec of ready) {
 			(rec.root as PendingShadow).__og_pending = undefined;
-			rec.root.host.dispatchEvent(
-				new CustomEvent('ogygia:restored', {
-					bubbles: true,
-					composed: true,
-					detail: { host: rec.key, root: rec.root }
-				})
-			);
+			tell(rec, 'ogygia:restored');
 			judge(rec);
 		}
 	};

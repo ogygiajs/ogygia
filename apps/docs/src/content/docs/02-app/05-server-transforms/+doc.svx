@@ -54,10 +54,28 @@ export const handle = sequence(components, ogygia.handle());
 
 - **`match`** picks the elements: a tag prefix (`'my-'`), a list of tags (`['my-card', 'my-nav']`), or a test on the name. Only the outermost match is sent. A match inside it goes with it.
 - **`render(elements, ctx)`** is called once per chunk of the page, with every match in that chunk, and once per region answer. It returns one result per element, in order: `{ html, sheets }`, or just the HTML string.
-- **`ctx`** has `kind` (`'document'` or `'region'`), `csr` (Kit hydrates the page), `url`, `event`, and `signal`, which fires when the request is cancelled.
+- **`ctx`** has `kind` (`'document'` or `'region'`), `csr` (Kit hydrates the page), `url`, `event`, `signal`, which fires when the request is cancelled, and `id()` (see [Ids](#rendering-custom-elements-ids)).
 - A chunk with no match goes out byte for byte, and `render` is not called.
 
 Each element's `html` has ogygia's marks numbered from 0, so the same element has the same bytes on every page. A cache can key on it. Equal elements in one call are sent once.
+
+### Ids
+
+`ctx.id()` gives a new id on each call, for an `id` your render writes and the `for` or `aria-*` that names it. It is unique within the page, parts it loads later included. A document response counts `"1"`, `"2"`, …. A region answer, and a page the router fetches, put a short random prefix of their own in front (`"k3x9ab2-1"`), so their ids never clash with the page's (whose held regions stay) or another answer's, even when another server rendered them. Equal elements in one call are rendered once, unless that render took an id: then each repeat is rendered again, in a second call, so every element has ids of its own. A render cached across responses replays the ids of the response that first rendered it. An id never holds a `.`, `--` or whitespace and is never `"0"` (counting starts at 1), so it fits in an HTML comment or a marker split on `.`. You may call `ctx.id()` after `render` resolved, while the request lasts: it goes on counting.
+
+### Holding elements back
+
+`hold` names elements inside a matched one that `render` never sees: markup your renderer must not touch, like a Svelte island in a card's slot. It takes the same forms as `match`, on any tag name, or a test that also gets `el.restored`, to hold only the elements ogygia restores: `hold: (name, el) => el.restored && name === 'my-panel'`.
+
+```ts
+export const components = rewrite({ match: 'my-', hold: ['my-panel'], render });
+```
+
+Before `render`, each outermost held element inside a matched one (never the matched element itself) is swapped for a mark, `<og-held og-i="N"></og-held>`, N from 0 in each element. So `el.html` is the same whatever the held elements hold, and a cache can key on it.
+
+After `render`, each held element goes back where its mark is, wherever the render moved it, into a slot for example. Attributes the render wrote on the mark go on the element: the render's value wins, and `class` tokens are joined. A mark may not carry an `on…` handler or one of ogygia's marks (refused like a sheet's `attrs`, `rewrite_element_failed`), and stays empty (whitespace aside; `<og-held og-i="0"/>` with or without its end tag counts as empty): a render that writes into one fails the element the same way. An `og-hc` where no content is held, written by the render or already in the page's own markup, fails it with `rewrite_held_lost`. A mark the render dropped, wrote twice or made up fails the element: it goes out as ogygia rendered it, with `rewrite_held_lost`. A later rewrite sees the held element back in place.
+
+`holdContent` takes the same forms and holds an element's children instead, leaving the element itself to `render`. The element keeps an `og-hc="N"` mark of ogygia's (carry it along) and gets one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away, and the moved mark goes. A group of children takes no attributes, so a mark that carries one fails the element (`rewrite_element_failed`), and so does an element mark that carries `og-hc`. A dropped or repeated holding element or mark fails it with `rewrite_held_lost`, and so does a holding element the render closed on itself (`<my-panel og-hc="0"/>`), since its children would have no place. Nothing inside held content is held again. The content of a raw-text element (`textarea`, `script`, `style`, `title` and the like) is never held: a mark there would be text, not a tag.
 
 ### The page streams
 
@@ -67,7 +85,7 @@ A streamed page goes chunk by chunk. Each chunk's matches are rendered in one ca
 
 - If the batch throws or returns the wrong number of results, each element is tried again on its own.
 - An element that still fails goes out as ogygia rendered it and renders in the browser. Only that element is affected. ogygia warns `rewrite_element_failed` once per response and element name, in every build.
-- A result that drops `og-h` from an element ogygia restores goes out the same way, with `rewrite_marks_lost`.
+- A result that drops `og-h` from an element ogygia restores goes out the same way, with `rewrite_marks_lost`; one that loses a [held](#rendering-custom-elements-holding-elements-back) element's mark, with `rewrite_held_lost`.
 - A result whose HTML does not close what it opens fails too: it would take in the rest of the page.
 - When the request was cancelled, nothing is retried and nothing is said.
 
@@ -113,7 +131,19 @@ A shadow root that names the sheet adopts its CSS, and its `media` with it: a pr
 
 A `nonce` in `attrs` is the nonce of the request that rendered the sheet. That only matches the page's policy for a document response's own sheets. A region answer or an incoming page is another request: its sheets go into the page's head, where the page's policy checks them against the page's nonce, so a nonce-based `style-src` blocks them. Don't rely on a sheet nonce outside the document response.
 
-Each key goes out once per response, the first sheet with that key. While the head is still open, a sheet goes into `<head>`. Once it has gone out, a sheet goes inline right before the first element that needs it. In a region answer it goes inline, and the runtime moves it into the head.
+Each key goes out once per response, the first sheet with that key (see the order rule below), and the tags go out in that order. While the head is still open, a chunk's sheets go into `<head>`. Once it has gone out, they all go inline right before the chunk's first rewritten element, so no element comes before a sheet it names. A sheet inside a `<template>` or a declarative shadow root would never reach the document, so when that element is inside one, the sheets go right after the template closes, even when it closes in a later chunk (and ahead of that chunk's own sheets). The stand-in style and the first-load mark follow the same rule. In a region answer they go inline, and the runtime moves them into the head.
+
+A key has no HTML whitespace (space, tab, line feed, form feed, carriage return), since `og-shadow` lists keys split by it. A sheet with a key like `'a b'` fails the element (`rewrite_element_failed`), a page sheet too.
+
+### Sheets for nested components
+
+A component library renders nested components inside a component's own tree, so a restored root needs their sheets too. `usedBy` (optional) says which elements need a sheet: a tag name (`'my-button'`), a class (`'.sc-my-button'`), `'*'` (every restored element whose render wrote an `og-shadow`), or a list of them.
+
+```ts
+{ key: 'my-button', css, scope: 'shadow', usedBy: ['my-button', '.sc-my-button'] }
+```
+
+When the response sends a restored element, ogygia looks through its own tree (what its shadow root will hold, not the children Svelte gave it) and adds to its `og-shadow` the key of each sheet that names an element there. The keys go after the ones your render named, without repeats, in the order the sheets were declared. That order is one rule for a region answer, a page the router fetches and each chunk of a document: rewrite order first (every sheet of the first rewrite before any of the second), then page order within a rewrite. The first sheet of a key in that order is the one sent and the one whose `usedBy` counts, except that a key an earlier chunk already sent keeps that sheet, since it is already out. So the same page styles the same on a first load and on a router fetch. A sheet counts once any render of the response declared it, in any rewrite, in this chunk or an earlier one. A later chunk's sheet does not reach an element already sent. Only tag names and single classes match, never other selectors, and a `usedBy` of another shape fails the element (`rewrite_element_failed`).
 
 ## What ogygia restores, and when
 
@@ -142,6 +172,8 @@ Most component libraries look for a root before they make one (`this.shadowRoot 
 ```
 
 What counts as the component's write: a node added to the root while the element is defined, as seen when the observer's callback runs. The root is watched from the moment it holds your tree, before a region answer or an incoming page goes in, so a component that is defined already and renders as its element goes in counts too: its root holds its render alone by the time `ogygia:restored` fires. Nodes added to an element's root while its own `ogygia:restored` event is dispatched are the listener's and never count, even when a listener defines the element or makes its component render then: the two cannot be told apart. To hand off from a listener, make the component render after the event, for example in `queueMicrotask(() => …)`. Nodes added to another element's root during that event count for that element. Nodes another script adds before the element is defined, in the same task as its `customElements.define()`, do count, so they can start the handoff before the component renders. An element that was upgraded before the restore reached it keeps its own root and ignores `og-handoff`. Any other value, an empty one too, is `adopt`, said once per element name and value, `restore_handoff_unknown`.
+
+With `replace`, the element hears `ogygia:handoff` once, right after that first write removed the server's tree (bubbles, composed, `detail: { host, root }`, like `ogygia:restored`). It runs in the same microtask as the removal, so before paint. It can come before `ogygia:restored`: an element already defined that writes as it goes in hands off before the restore is done. A copy the morph makes of an element that already handed off never hears it again.
 
 ## The `ogygia:restored` event
 

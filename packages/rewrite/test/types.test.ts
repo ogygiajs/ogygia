@@ -34,6 +34,7 @@ describe('rewrite()', () => {
 			url: URL;
 			event: RequestEvent;
 			signal: AbortSignal;
+			id(): string;
 		}>();
 		expectTypeOf<RewriteElement>().toEqualTypeOf<{
 			readonly name: string;
@@ -60,6 +61,27 @@ describe('rewrite()', () => {
 			// @ts-expect-error a sheet attribute's value is a string
 			const bad_attr: RewriteSheet = { key: 'k', css: '', scope: 'page', attrs: { media: 1 } };
 			void bad_attr;
+			const used: RewriteSheet[] = [
+				{ key: 'a', css: '', scope: 'shadow', usedBy: 'x-button' },
+				{ key: 'b', css: '', scope: 'shadow', usedBy: ['.sc-x-button', '*'] }
+			];
+			void used;
+			// @ts-expect-error usedBy names elements by strings
+			const bad_used: RewriteSheet = { key: 'k', css: '', scope: 'shadow', usedBy: 1 };
+			void bad_used;
+			rewrite({ match: 'x-', hold: ['x-panel'], render: (els) => els.map((e) => e.html) });
+			rewrite({
+				match: 'x-',
+				hold: (name) => name === 'form',
+				render: (els) => els.map((e) => e.html)
+			});
+			rewrite({
+				match: 'x-',
+				hold: (name, el) => el.restored && name === 'x-panel',
+				render: (els) => els.map((e) => e.html)
+			});
+			// @ts-expect-error a page rewrite holds nothing
+			rewrite({ page: (html: string) => html, hold: 'x-' });
 			// @ts-expect-error render gives results back, never nothing
 			rewrite({ match: 'x-', render: () => undefined });
 			// @ts-expect-error an element rewrite has no .html()

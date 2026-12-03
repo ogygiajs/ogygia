@@ -20,7 +20,7 @@ export function note_host_classes(region: Element): Array<[Element, string[]]> |
 	for (const el of region.getElementsByTagName('*')) {
 		const svelte = (el as Hosted)[SVELTE_CLASS];
 		if (svelte === undefined) continue;
-		const own = new Set(svelte.split(' '));
+		const own = new Set(svelte.split(/[\t\n\f\r ]+/));
 		let theirs: string[] | null = null;
 		for (const t of el.classList) if (!own.has(t)) (theirs ??= []).push(t);
 		if (theirs) (out ??= []).push([el, theirs]);

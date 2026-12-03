@@ -1,5 +1,6 @@
 import { MarkupCursor } from '@ogygia/core/internal/instruments';
 import {
+	ascii_lower,
 	custom_name,
 	page_close,
 	page_open,
@@ -23,10 +24,10 @@ const MAX_NEEDLES = 8;
 export function matcher(spec: MatchSpec): Matcher {
 	if (typeof spec === 'function') return { test: spec, needles: null };
 	if (typeof spec === 'string') {
-		const prefix = spec.toLowerCase();
+		const prefix = ascii_lower(spec);
 		return { test: (name) => name.startsWith(prefix), needles: [`<${prefix}`] };
 	}
-	const names = new Set(spec.map((s) => s.toLowerCase()));
+	const names = new Set(spec.map(ascii_lower));
 	const needles = names.size <= MAX_NEEDLES ? [...names].map((n) => `<${n}`) : null;
 	return { test: (name) => names.has(name), needles };
 }
@@ -77,7 +78,8 @@ export function scan_state(region: boolean): ScanState {
 
 const NONE: Matcher = { test: () => false, needles: [] };
 
-const RAW_TEXT: ReadonlySet<string> = new Set([
+/** Elements whose children are text to the parser: a mark inside one is never a tag. */
+export const RAW_TEXT: ReadonlySet<string> = new Set([
 	'script',
 	'style',
 	'textarea',
@@ -101,6 +103,8 @@ export interface Span {
 	context: readonly string[];
 	/** it sits in a declarative shadow root the page opened */
 	shadow: boolean;
+	/** it sits in a `<template>`, by the same count the chunk's free points read */
+	template: boolean;
 }
 
 export interface Scanned {
@@ -110,9 +114,12 @@ export interface Scanned {
 	/** the chunk ends where a script may go: outside every region, matched element, template,
 	 *  svg or math, and outside any tag, comment or raw text (`false` when it was not read) */
 	safe: boolean;
+	/** each point where the chunk leaves its last open template (right after that `</template>`),
+	 *  in order: where the document applies a sheet again */
+	frees: number[];
 }
 
-const NOTHING: Scanned = { spans: [], split: null, safe: false };
+const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [] };
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
@@ -168,6 +175,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let raw_from = -1;
 	let context: readonly string[] = [];
 	let shadow = false;
+	let template = false;
+	const frees: number[] = [];
 	for (const at = new MarkupCursor(html); at.next();) {
 		carry_from = -1;
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
@@ -195,12 +204,14 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				context = state.tags.map((t) => t.name);
 				shadow = false;
 				for (const t of state.tags) if (t.shadow) shadow = true;
+				template = state.templates > 0;
 			} else page_open(state.tags, html, name, at.ne, html.charCodeAt(at.end - 2) === 47);
 		} else if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
 			if (open !== null) {
 				if (name === open.name && --open.depth === 0) {
-					if (start !== -1) spans.push({ start, end: at.end, name, owned, context, shadow });
+					if (start !== -1)
+						spans.push({ start, end: at.end, name, owned, context, shadow, template });
 					open = null;
 					start = -1;
 				}
@@ -210,7 +221,10 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				if (name === 'svg' || name === 'math') state.foreign--;
 			} else {
 				if (name === 'ogygia-region') state.regions.pop();
-				else if (name === 'template' && state.templates > 0) state.templates--;
+				else if (name === 'template' && state.templates > 0) {
+					state.templates--;
+					if (state.templates === 0) frees.push(at.end - offset);
+				}
 				page_close(state.tags, name);
 			}
 		}
@@ -228,7 +242,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
 		else split ??= s.name;
-	return { spans: own, split, safe };
+	return { spans: own, split, safe, frees };
 }
 
 function opens_at(html: string, from: number, to: number): number {

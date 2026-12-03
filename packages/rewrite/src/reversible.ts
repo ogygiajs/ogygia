@@ -46,7 +46,7 @@ type Tok =
 	| { t: 'raw'; start: number; end: number }
 	| { t: 'other'; start: number; end: number };
 
-const VOID: ReadonlySet<string> = new Set([
+export const VOID: ReadonlySet<string> = new Set([
 	'area',
 	'base',
 	'br',
@@ -84,15 +84,30 @@ function read_name(html: string, from: number): number {
 	return i;
 }
 
-/** A tag name, lower-cased only when it has an upper-case letter (the common case allocates nothing
- *  beyond the slice). */
-export function tag_name(html: string, from: number, to: number): string {
-	const name = html.slice(from, to);
-	for (let k = from; k < to; k++) {
-		const c = html.charCodeAt(k);
-		if (c >= 65 && c <= 90) return name.toLowerCase();
+/** `s` with its ASCII letters lower-cased and every other character as it is, as HTML lowers a tag
+ *  name (`X-É` is `x-É`). A name with no upper-case ASCII letter comes back as it is. */
+export function ascii_lower(s: string): string {
+	let ascii = true;
+	let upper = false;
+	for (let k = 0; k < s.length; k++) {
+		const c = s.charCodeAt(k);
+		if (c > 127) ascii = false;
+		else if (c >= 65 && c <= 90) upper = true;
 	}
-	return name;
+	if (!upper) return s;
+	if (ascii) return s.toLowerCase();
+	let out = '';
+	for (let k = 0; k < s.length; k++) {
+		const c = s.charCodeAt(k);
+		out += c >= 65 && c <= 90 ? String.fromCharCode(c + 32) : s[k];
+	}
+	return out;
+}
+
+/** A tag name, lower-cased (ASCII only) when it has an upper-case letter (the common case allocates
+ *  nothing beyond the slice). */
+export function tag_name(html: string, from: number, to: number): string {
+	return ascii_lower(html.slice(from, to));
 }
 
 /**
@@ -1073,7 +1088,7 @@ export function settle(
 				} else {
 					planned_host = true;
 					const keep = new Set(
-						(attrs.find((a) => a.name === 'og-keep')?.value ?? '').split(' ').filter(Boolean)
+						(attrs.find((a) => a.name === 'og-keep')?.value ?? '').split(HTML_SPACE).filter(Boolean)
 					);
 					reset = attr_diff(attrs, record.hosts.get(k)?.attrs ?? {}, keep);
 				}
@@ -1142,6 +1157,121 @@ export function settle(
 		}
 	}
 	return { html: out.join(''), planned: plan.size, stand_ins, head, ...(check ? { check } : {}) };
+}
+
+/** A sheet a response declared with `usedBy`: the elements that need it in a shadow root. */
+export interface UsedSheet {
+	key: string;
+	/** `'*'`: every planned host */
+	all: boolean;
+	tags: ReadonlySet<string>;
+	classes: ReadonlySet<string>;
+}
+
+interface TreeFrame {
+	name: string;
+	owner: number;
+	tree: boolean;
+	foreign: boolean;
+}
+
+interface TreeHost {
+	k: string;
+	shadow: Attr;
+	hits: Uint8Array;
+}
+
+/** One HTML whitespace character: what the parser splits attribute values and tags on (never a
+ *  no-break space). */
+export const HTML_SPACE: RegExp = /[ \t\n\f\r]/;
+
+/**
+ * Each planned host's `og-shadow` (a render's output, before {@link settle}) with the key of every
+ * sheet in `used` it needs added, after its own, in `used`'s order: the sheets whose `usedBy` names
+ * an element of its own tree (what the render put inside it, outside the children Svelte gave it
+ * and outside another planned host's tree), and the `all` ones.
+ */
+export function with_used_sheets(html: string, used: readonly UsedSheet[]): string {
+	const hosts: TreeHost[] = [];
+	const stack: Stack<TreeFrame> = [];
+	let at_og = html.indexOf(' og-');
+	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.t === 'end') {
+			pop_to(stack, tok.name);
+			continue;
+		}
+		if (tok.t !== 'start') continue;
+		const name = tok.name;
+		const close = implied_close(stack, name);
+		if (close === DROP) continue;
+		if (close !== -1) cut(stack, close);
+		const parent = stack[stack.length - 1];
+		const owner = parent ? parent.owner : -1;
+		if (at_og !== -1 && at_og < tok.start) at_og = html.indexOf(' og-', tok.start);
+		const has_og = at_og !== -1 && at_og < tok.end;
+		let tree = owner !== -1 && parent.tree;
+		const attrs = has_og || tree ? parse_attrs(html, tok.name_end) : NO_ATTRS;
+		let og_h: Attr | undefined;
+		let shadow: Attr | undefined;
+		if (has_og)
+			for (const a of attrs) {
+				if (a.name === 'og-c' && tree && a.value.slice(0, a.value.indexOf('.')) === hosts[owner].k)
+					tree = false;
+				else if (a.name === 'og-h') og_h ??= a;
+				else if (
+					a.name === 'og-shadow' &&
+					html.charCodeAt(a.start - 1) === 32 &&
+					html.startsWith('og-shadow=', a.start)
+				)
+					shadow ??= a;
+			}
+		if (tree) need_sheets(name, attrs, used, hosts[owner].hits);
+		const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+		let frame: TreeFrame = { name, owner, tree, foreign };
+		if (og_h && shadow) {
+			hosts.push({ k: og_h.value, shadow, hits: new Uint8Array(used.length) });
+			frame = { name, owner: hosts.length - 1, tree: true, foreign };
+		}
+		if (!VOID.has(name) && !(tok.self && foreign)) push(stack, frame);
+	}
+	const out: string[] = [];
+	let pos = 0;
+	for (const h of hosts) {
+		const keys = h.shadow.value.split(HTML_SPACE).filter(Boolean);
+		const before = keys.length;
+		for (let u = 0; u < used.length; u++)
+			if ((used[u].all || h.hits[u]) && !keys.includes(used[u].key)) keys.push(used[u].key);
+		if (keys.length === before) continue;
+		out.push(html.slice(pos, h.shadow.start), `og-shadow="${escape_amp_quot(keys.join(' '))}"`);
+		pos = h.shadow.end;
+	}
+	if (pos === 0) return html;
+	out.push(html.slice(pos));
+	return out.join('');
+}
+
+function need_sheets(
+	name: string,
+	attrs: readonly Attr[],
+	used: readonly UsedSheet[],
+	hits: Uint8Array
+): void {
+	let classes: string[] | null = null;
+	for (let u = 0; u < used.length; u++) {
+		const s = used[u];
+		if (hits[u] || s.all) continue;
+		if (s.tags.has(name)) {
+			hits[u] = 1;
+			continue;
+		}
+		if (!s.classes.size) continue;
+		classes ??= (attrs.find((a) => a.name === 'class')?.value ?? '').split(HTML_SPACE);
+		for (const c of classes)
+			if (s.classes.has(c)) {
+				hits[u] = 1;
+				break;
+			}
+	}
 }
 
 /** The dev check's payload: each planned Svelte-owned host's original children, by its id. */
