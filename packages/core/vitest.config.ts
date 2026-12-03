@@ -154,6 +154,25 @@ const hold_downloads: BrowserCommand<[path: string]> = (ctx, path) =>
 	network.set(ctx, path, { left: 0, held: [] });
 const keep_downloads: BrowserCommand<[path: string]> = (ctx, path) => network.lift(ctx, path);
 
+/** A formal rig's plan (internal/formal/src/rigs.ts): with no `bug`, its design's graph at the rig's
+ *  sizes with `today` planted and walks over every step; with one, the walks to the steps it adds. */
+const formal_rig: BrowserCommand<[name: string, bug?: string]> = async (_ctx, name, bug) => {
+	const { rig_plan, rig_bug_plan } = await import('../../internal/formal/src/rigs.ts');
+	return bug === undefined ? rig_plan(name) : rig_bug_plan(name, bug);
+};
+/** A formal rig's planted bugs: every one of its model's, the ones `today` names, and the ones it
+ *  cannot tell, by name. */
+const formal_rig_bugs: BrowserCommand<[name: string]> = async (_ctx, name) => {
+	const { RIGS } = await import('../../internal/formal/src/rigs.ts');
+	const { MODELS } = await import('../../internal/formal/src/models.ts');
+	const model = MODELS.find((m) => m.name === name)!;
+	return {
+		planted: model.bugs.map((b) => b.name),
+		today: model.today.map((t) => t.bug),
+		unseen: Object.keys(RIGS.find((r) => r.name === name)!.unseen)
+	};
+};
+
 /** Which part of Region's grid runs, `<i>/<n>`; and the fuzz's runs and seed. */
 const GRID = {
 	region_grid_shard: process.env.OGYGIA_REGION_GRID_SHARD ?? '1/1',
@@ -278,6 +297,8 @@ export default defineConfig({
 						commands: {
 							region_grid_ssr,
 							region_grid_ssr_specs,
+							formal_rig,
+							formal_rig_bugs,
 							...(playwright_run() ? { drop_downloads, hold_downloads, keep_downloads } : {})
 						}
 					}

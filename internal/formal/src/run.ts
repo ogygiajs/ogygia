@@ -122,7 +122,7 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 /** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
  *  `Rests`, `Next` and `Spec` built from it, and `HELD`; and, for a run of its initial states
  *  alone (`from_init`), the design with no bug planted, whose `Init` each planted run must keep. */
-function root_of(m: Model, from_init: boolean): { name: string; text: string } {
+export function root_of(m: Model, from_init: boolean): { name: string; text: string } {
 	const over =
 		m.over === undefined
 			? ''
@@ -173,7 +173,7 @@ function root_of(m: Model, from_init: boolean): { name: string; text: string } {
 
 /** The configuration of a run: its constants, the planted bugs, its `spec`, and what it checks.
  *  The checker's deadlock check is off: `GoesOnOrRests` is the stricter one. */
-function config(
+export function config(
 	m: Model,
 	bugs: readonly string[],
 	invariants: readonly string[],

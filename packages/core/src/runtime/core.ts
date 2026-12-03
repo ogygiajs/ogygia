@@ -128,6 +128,7 @@ import {
 	note_handed,
 	note_left,
 	note_mount,
+	note_region,
 	note_shown,
 	note_turn,
 	note_unbound,
@@ -566,6 +567,12 @@ class OgygiaRegion extends HTMLElement {
 	}
 
 	connectedCallback() {
+		note_region(this, () => ({
+			life: this.#region.kind,
+			wake: this.#wake.kind,
+			live: this.#app !== null,
+			runs: [this.#region, this.#wake]
+		}));
 		// its lifetime in the page starts, and its mailbox with it (a move, or a connect called again,
 		// keeps the ones it has; a connect called on an element out of the page starts none)
 		if (this.isConnected && this.#region.kind === 'detached') {

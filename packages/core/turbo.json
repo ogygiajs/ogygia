@@ -3,7 +3,15 @@
 	"extends": ["//"],
 	"tasks": {
 		"check": {
-			"dependsOn": ["^build", "build"]
+			"dependsOn": ["^build", "build"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"!e2e/app/**",
+				"$TURBO_ROOT$/internal/formal/designs/**",
+				"$TURBO_ROOT$/internal/formal/promises/**",
+				"$TURBO_ROOT$/internal/formal/machines/**",
+				"$TURBO_ROOT$/internal/formal/src/**"
+			]
 		},
 		"test": {
 			"dependsOn": ["^build", "build"]

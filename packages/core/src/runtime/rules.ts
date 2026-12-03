@@ -77,6 +77,7 @@ class RuleRows {
 	readonly mounts = new Map<Element, number>();
 	readonly shows = new Map<Element, Shows>();
 	readonly left = new Map<Element, () => readonly string[]>();
+	readonly regions = new WeakMap<Element, () => RegionNow>();
 	readonly visits: Array<{ visit: Visit; n: number }> = [];
 	readonly uncoded: string[] = [];
 	readonly parsed_built: string[] = [];
@@ -123,6 +124,28 @@ export const note_left: (region: Element, busy: () => readonly string[]) => void
 		R.left.set(region, busy);
 	}
 );
+
+/** Where a region element's lifetime and wake are, and whether it holds its island; `runs` are the
+ *  two machines themselves, so a watcher of moves (`observe`) can tell which element moved. */
+export type RegionNow = {
+	life: string;
+	wake: string;
+	live: boolean;
+	runs: readonly [life: object, wake: object];
+};
+
+/** A region element connected: `now` reads its machines (read by the formal rigs,
+ *  internal/notes/FORMAL.md). */
+export const note_region: (region: Element, now: () => RegionNow) => void = $rules(
+	function note_region(region: Element, now: () => RegionNow): void {
+		R.regions.set(region, now);
+	}
+);
+
+/** Where `region`'s machines are, when rules are on and it ever connected; null else. */
+export function region_now(region: Element): RegionNow | null {
+	return R.regions.get(region)?.() ?? null;
+}
 
 function regions_left_at_rest(): string | null {
 	for (const [region, read_busy] of R.left) {

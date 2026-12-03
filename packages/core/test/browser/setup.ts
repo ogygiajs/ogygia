@@ -16,6 +16,7 @@ import { TEST_MARK_ATTR } from './_response-mark.ts';
 import Counter from './fixtures/Counter.svelte';
 import Heavy from './fixtures/Heavy.svelte';
 import Label from './fixtures/Label.svelte';
+import RigProbe from './fixtures/RigProbe.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
 import NestedProbe from './fixtures/NestedProbe.svelte';
 import LakeKitHost from './fixtures/LakeKitHost.svelte';
@@ -125,6 +126,8 @@ declare module 'vitest' {
 		 *  (a deferred answer's and a live region's shape) — base64. */
 		counter_render_b64: string;
 		label_render_b64: string;
+		/** `render(RigProbe)`, the formal rigs' island (fixtures/rig-entry.ts) — base64. */
+		rig_render_b64: string;
 		/** Two `HeadStyle` islands (`a`, then `b`): their `<svelte:head>` blocks as the page head
 		 *  holds them, and their regions with props. */
 		head_style_head_b64: string;
@@ -232,6 +235,7 @@ export default async function setup(project: TestProject) {
 	project.provide('counter_ssr_b64', b64(island(COUNTER, body, props)));
 	project.provide('counter_render_b64', b64(render(Counter, { props: { start: 5 } }).body));
 	project.provide('label_render_b64', b64(render(Label, { props: { text: 'one' } }).body));
+	project.provide('rig_render_b64', b64(render(RigProbe).body));
 	// two islands with a <svelte:head> style each: the page head holds their blocks in this order
 	const head_a = render(HeadStyle, { props: { name: 'a' } });
 	const head_b = render(HeadStyle, { props: { name: 'b' } });

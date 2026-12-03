@@ -6,6 +6,9 @@ import type { Life } from '@ogygia/machine';
 import { createRun, graph } from '@ogygia/machine';
 import { passQueue } from '@ogygia/machine';
 
+const RULES =
+	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+
 export type Turn = {
 	el: Element;
 	order: number;
@@ -377,9 +380,39 @@ function first_unsnapped(t: number): Turn | undefined {
 	return undefined;
 }
 
+/** Rules builds: turns held for a rig to give by hand, one region at a time (the formal rigs,
+ *  internal/notes/FORMAL.md). */
+class HeldTurns {
+	held = false;
+}
+const H = /* @__PURE__ */ new HeldTurns();
+
+/** Rules builds: from now on the drain gives no turn (`held`) until `give_turn` names its region;
+ *  or, let go, it drains as ever. */
+export const hold_turns: (held: boolean) => void = $rules(function hold_turns(held: boolean): void {
+	H.held = held;
+	if (!held && P.count) schedule_drain();
+});
+
+/** Rules builds, turns held: `el`'s turn, the first it asked for, is given now, if it has one. */
+export const give_turn: (el: Element) => void = $rules(function give_turn(el: Element): void {
+	const turn = P.turns_of.get(el)?.[0];
+	if (turn === undefined) return;
+	retire(turn);
+	stop_loading(el);
+	stop_snapshot(el);
+	turn.resolve();
+});
+
+/** Does `el` wait for its turn now? */
+export function turn_waiting(el: Element): boolean {
+	return P.turns_of.has(el);
+}
+
 function drain(): void {
 	drainer.go('idle');
 	if (!P.count) return;
+	if (RULES && H.held) return;
 	const t = now();
 	const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
 	if (!hidden) {
