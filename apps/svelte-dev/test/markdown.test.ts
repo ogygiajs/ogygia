@@ -4,6 +4,7 @@ import { dedent } from 'ogygia/plugin/utils';
 import type { Fence } from '@ogygia/content/markdown';
 import { admonitions } from '../src/lib/markdown/admonitions.ts';
 import { twoslash } from '../src/lib/markdown/twoslash.ts';
+import { expandTypes } from '../src/lib/markdown/expand-types.ts';
 
 const html = (md: string) => compile(md, { highlight: false, parse_plugins: [admonitions] }).code;
 
@@ -96,5 +97,18 @@ describe('twoslash', () => {
 	it('leaves other languages alone', () => {
 		expect(mark(fence('css')).raw_meta).toBe('');
 		expect(mark(fence('bash')).raw_meta).toBe('');
+	});
+});
+
+describe('expandTypes', () => {
+	type Transform = (this: unknown, code: string, id: string) => Promise<unknown>;
+	const run = (code: string, id: string) =>
+		(expandTypes().transform as Transform).call({ addWatchFile() {}, warn() {} }, code, id);
+
+	it('a page imported as text (?raw, ?url, ?inline) is left as written: its directive is not expanded', async () => {
+		for (const q of ['?raw', '?url', '?inline'])
+			expect(await run('# Motion\n\n> MODULE: svelte/motion\n', `/app/content/motion.md${q}`)).toBe(
+				null
+			);
 	});
 });
