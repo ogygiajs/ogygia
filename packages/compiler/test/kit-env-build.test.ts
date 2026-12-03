@@ -187,8 +187,13 @@ describe("the build's identity on Kit's env channel (KIT-PUBLIC-ENV)", () => {
 		expect(at('/a/web', tmpdir())).toBe(one);
 	});
 
-	it("is the same served and built: dev's identity is made from the same values", () => {
-		expect(id_of({ is_build: false })).toBe(id_of({ is_build: true }));
+	it("dev's identity is made of the package name, base and app dir, never of Kit's version.name, as Kit's own dev payload global is fixed: two dev servers of one app, started at two times, write one page (#2211)", () => {
+		const dev = (at: At) => id_of({ ...at, is_build: false });
+		expect(dev({ version: '1700000000001' })).toBe(dev({ version: '1700000000000' }));
+		expect(dev({ version: '1700000000000' })).toMatch(ID_RE);
+		expect(dev({ name: 'other-app' })).not.toBe(dev({}));
+		expect(dev({ base: '/shop' })).not.toBe(dev({}));
+		expect(dev({ app_dir: '_other' })).not.toBe(dev({}));
 	});
 
 	it("a build makes its identity once, kept on the build its next leg's context carries on: both legs bear one", () => {
