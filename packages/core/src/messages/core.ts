@@ -1013,7 +1013,7 @@ export const WARNINGS = {
 	},
 	kit_env_missing: {
 		text: (a: { why: keyof typeof KIT_ENV_MISSING_WHY }): string => prose`
-			an island imports SvelteKit's \`$app/env/public\` on a page Kit does not start, and the
+			an island imports SvelteKit's \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`) on a page Kit does not start, and the
 			page ${KIT_ENV_MISSING_WHY[a.why]}:
 			its dynamic public variables read \`undefined\`.
 		`,

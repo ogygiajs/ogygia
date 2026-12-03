@@ -296,7 +296,7 @@ export const SERVER_WARNINGS = {
 		`,
 		details: (): string => prose`
 			On a \`csr = false\` page Kit's client never starts, so ogygia writes Kit's public env into
-			the page for the islands that import \`$app/env/public\`. A variable's value could not be
+			the page for the islands that import \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`). A variable's value could not be
 			serialized: a schema returned a value devalue cannot carry (a function, a class
 			instance). Return plain data from the variable's \`schema\`: Kit itself cannot send that
 			value to a \`csr = true\` page either.

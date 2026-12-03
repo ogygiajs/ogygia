@@ -119,6 +119,19 @@ describe("the build's identity on Kit's env channel (KIT-PUBLIC-ENV)", () => {
 		);
 	});
 
+	it("Kit 2's server module bears it too, and reads the env Kit 2 puts in its payload: its public env, or its rendered env under explicit env variables (#2211)", () => {
+		const build = id_of();
+		const shared = '/k/src/runtime/shared-server.js';
+		const code = kit_public_env_module(2, build, shared);
+		expect(server_build(code)).toBe(build);
+		expect(code).toContain(`import { public_env } from ${JSON.stringify(shared)};`);
+		expect(code).toContain(`import { rendered_env } from '__sveltekit/env';`);
+		expect(code).toContain(
+			'return __SVELTEKIT_EXPERIMENTAL_EXPLICIT_ENVIRONMENT_VARIABLES__ ? rendered_env : public_env;'
+		);
+		expect(kit_public_env_module(2, build, null)).toContain('return null;');
+	});
+
 	it('differs for another app: another package name, base or app dir', () => {
 		const host = id_of();
 		expect(id_of({ name: 'peer-app' })).not.toBe(host);
@@ -174,8 +187,13 @@ describe("the build's identity on Kit's env channel (KIT-PUBLIC-ENV)", () => {
 		expect(at('/a/web', tmpdir())).toBe(one);
 	});
 
-	it("is the same served and built: dev's identity is made from the same values", () => {
-		expect(id_of({ is_build: false })).toBe(id_of({ is_build: true }));
+	it("dev's identity is made of the package name, base and app dir, never of Kit's version.name, as Kit's own dev payload global is fixed: two dev servers of one app, started at two times, write one page (#2211)", () => {
+		const dev = (at: At) => id_of({ ...at, is_build: false });
+		expect(dev({ version: '1700000000001' })).toBe(dev({ version: '1700000000000' }));
+		expect(dev({ version: '1700000000000' })).toMatch(ID_RE);
+		expect(dev({ name: 'other-app' })).not.toBe(dev({}));
+		expect(dev({ base: '/shop' })).not.toBe(dev({}));
+		expect(dev({ app_dir: '_other' })).not.toBe(dev({}));
 	});
 
 	it("a build makes its identity once, kept on the build its next leg's context carries on: both legs bear one", () => {

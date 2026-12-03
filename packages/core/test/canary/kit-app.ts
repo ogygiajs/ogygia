@@ -28,6 +28,8 @@ export interface KitAppOptions {
 	bundle?: 'split' | 'single' | 'inline';
 	/** Kit's `inlineStyleThreshold`. */
 	inline_style_threshold?: number;
+	/** Kit 2's `experimental.explicitEnvironmentVariables` (Kit 3 always has it). */
+	explicit_env?: boolean;
 }
 
 /** The `kit.outDir` and `kit.appDir` every canary app sets, so a canary sees Kit honour both. */
@@ -114,7 +116,10 @@ export class KitApp {
 			appDir: APP_DIR,
 			inlineStyleThreshold: options.inline_style_threshold ?? 0,
 			output: { bundleStrategy: options.bundle ?? 'split' },
-			experimental: { remoteFunctions: true }
+			experimental: {
+				remoteFunctions: true,
+				...(options.explicit_env ? { explicitEnvironmentVariables: true } : {})
+			}
 		};
 		const compilerOptions = { experimental: { async: true } };
 		if (this.major < 3)

@@ -73,6 +73,34 @@
 			"reason": "module constant: builds the two env rows of the patch table once when the compiler loads (#2177)"
 		},
 		{
+			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~10c678 > read_when_dynamic",
+			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~10c678 > read_when_static_or_kept",
+			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~1c4b84 > read_when_dynamic",
+			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~665259 > read_when_dynamic",
+			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~665259 > read_when_static_or_kept",
+			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/kit-patches.ts > public_env_patch:0~71f466 > read_when_dynamic",
+			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > kit_shared_server",
+			"reason": "build time, once per load of the server's kit-env module: one resolve and one stat; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
+		},
+		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > reads_env",
 			"reason": "build time, once per client build: one regex test per module id of an island's closure, beside the remotes walk over the same ids; proven in packages/compiler/test/island-deps.test.ts (#2177)"
 		},
@@ -115,6 +143,22 @@
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_unpatched > details",
 			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server",
+			"reason": "build time, once per build: the lookup is kept on the build state; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~0b5788",
+			"reason": "build time, once per build: one resolve and one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_version_unread > text",

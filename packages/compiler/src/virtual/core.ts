@@ -100,6 +100,8 @@ export interface CoreApp {
 	plugins(): CorePlugins;
 	/** the app's identity on Kit's env channel, one per build (`Compiler.kit_env_build`) */
 	kit_env_build(): string;
+	/** Kit 2's `runtime/shared-server.js`, one lookup per build (`Compiler.kit_shared_server`) */
+	kit_shared_server(): string | null;
 }
 
 /** The plugins listed beside `ogygia()`: their server halves, browser halves, and the route
@@ -120,7 +122,8 @@ export const CORE_PARTS: Parts<CoreApp> = {
 	router_css_roots: 'styles',
 	routes_dir: 'routes',
 	plugins: 'plugins',
-	kit_env_build: 'options'
+	kit_env_build: 'options',
+	kit_shared_server: 'options'
 };
 
 type Value<T extends object> = ValueEntry<CoreApp, T>;
@@ -494,7 +497,12 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 	load(app: CoreApp, { ssr }) {
 		const { ctx } = app;
 		const major = ssr ? kit_major_of(ctx.root) : null;
-		return kit_public_env_module(major, major === null || major < 3 ? '' : app.kit_env_build());
+		if (major === null) return kit_public_env_module(null, '');
+		return kit_public_env_module(
+			major,
+			app.kit_env_build(),
+			major < 3 ? app.kit_shared_server() : null
+		);
 	}
 });
 
@@ -507,7 +515,7 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
 		const major = kit_major_of(ctx.root);
-		return kit_env_reader_module(file, major === null || major < 3 ? '' : app.kit_env_build());
+		return kit_env_reader_module(file, major === null ? '' : app.kit_env_build());
 	}
 });
 
