@@ -6041,6 +6041,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > region_function_prop > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > region_function_prop > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > region_import_bare > details",
 			"reason": "a message table entry: wording only"
 		},
