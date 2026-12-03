@@ -10,6 +10,19 @@ import type { RegionFailedEvent } from '../../src/contract/runtime-hooks.ts';
 const { subscribe_realms, hear_none } = await import('../_hooks.ts');
 const { snapshot, clear, configure } = await import('../../src/events/bus.ts');
 const { bootDev } = await import('../../src/runtime/full.ts');
+const { observe } = await import('@ogygia/machine');
+const { mark_live_head } = await import('./_response-mark.ts');
+
+const THROWS_ON_MOUNT = '/test/browser/fixtures/ThrowsOnMount.svelte';
+type LiveRegion = HTMLElement & {
+	applyLive(desc: {
+		id: string;
+		module: string;
+		props: Record<string, unknown>;
+		html: string;
+		hydrate?: string;
+	}): Promise<void>;
+};
 
 let errors: string[] = [];
 let heard: RegionFailedEvent[] = [];
@@ -55,4 +68,38 @@ test('a woken region whose render throws after a click says so once: on the cons
 	expect(failed.map((e) => (e as unknown as { message: string }).message)).toEqual([
 		'a render after the wake threw'
 	]);
+});
+
+test('a live region whose first effect throws as it hydrates fails that hydrate: never live, said once, the regionFailed hook told, and its next tick pushes nothing into it', async () => {
+	const unmark = mark_live_head();
+	const live = document.createElement('ogygia-region') as LiveRegion;
+	live.setAttribute('live', '');
+	document.body.append(live);
+	bootDev(realms);
+	const steps: string[] = [];
+	const off = observe((name, _from, to) => {
+		if (name === 'live-region' && to) steps.push(to.kind);
+	});
+	const tick = (text: string) =>
+		live.applyLive({
+			id: 'live-mount-throws',
+			module: THROWS_ON_MOUNT,
+			props: { text },
+			html: from_b64(inject('throws_on_mount_render_b64')),
+			hydrate: 'load'
+		});
+	try {
+		await tick('one');
+		await expect.poll(() => steps.includes('failed'), { timeout: 10_000 }).toBe(true);
+		await tick('two');
+		await new Promise((r) => setTimeout(r, 100));
+	} finally {
+		off();
+		unmark();
+	}
+	expect(steps, 'never live').not.toContain('live');
+	expect(errors.filter((e) => e.includes('island_hydrate_failed')).length, 'said once').toBe(1);
+	expect(errors.filter((e) => e.includes('region_rerender_failed'))).toEqual([]);
+	expect(heard.map((e) => [e.el === live, e.message])).toEqual([[true, 'a first effect threw']]);
+	expect(live.querySelector('p')?.textContent, 'no props pushed into it').not.toBe('two');
 });
