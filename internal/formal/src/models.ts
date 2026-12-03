@@ -100,7 +100,7 @@ export const MODELS: readonly Model[] = [
 		constants: { Waiters: '{"w1", "w2"}' },
 		over: 'Machine_machine_stage_stage',
 		invariants: ['NeverHangs', 'ValueIsItsState'],
-		properties: ['StaleOnlyWhenOut'],
+		properties: ['StaleOnlyWhenOut', 'NoMoveAfterStop', 'MovesOnlyFromItsFrom'],
 		liveness: [],
 		bugs: [
 			{
@@ -127,6 +127,16 @@ export const MODELS: readonly Model[] = [
 				name: 'reach_one_step',
 				breaks: 'StaleOnlyWhenOut',
 				what: 'the states ahead are read one step deep, so a wait for a state two steps away is STALE at once'
+			},
+			{
+				name: 'move_after_stop',
+				breaks: 'NoMoveAfterStop',
+				what: 'move(from, to) after stop() still moves the machine'
+			},
+			{
+				name: 'move_from_anywhere',
+				breaks: 'MovesOnlyFromItsFrom',
+				what: 'move(from, to) moves even when something else moved the machine out of from first'
 			}
 		],
 		owes_nothing:

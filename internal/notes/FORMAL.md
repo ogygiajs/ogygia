@@ -180,3 +180,18 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   (a region's `wake`, the router's `navigation`), so "every state can reach a final one" is not a
   rule. The generated modules are kept matching the code (`pnpm lint`) for the designs that read
   them.
+
+## What the models do not say yet
+
+Promises in `packages/machine/README.md` (or a primitive's JSDoc) with no property and no planted
+bug yet, tracked in #2375:
+
+- **Queue:** a `start` that throws gives its place back, and the jobs after it still start;
+  `cancel(job)` leaves a started job untouched.
+- **Outbox:** a put of an id still out joins it; the mode that is not `inOrder`; the deadline.
+- **Mailbox:** a queued handler that throws is reported and the box goes on; `ask` gives `STALE`
+  when its handler is dropped; `turn.wait(work)` outside a turn.
+- **Flights:** `fresh`; retries; priority is never lowered; every caller of a failed flight gets
+  the failure.
+- **Scope:** a close runs its children first, then aborts its signal, then the rest; it throws what
+  cleanups threw, after all ran.

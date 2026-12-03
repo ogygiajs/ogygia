@@ -4,10 +4,13 @@ It breaks NeverHangs.
 1. It starts.
      stopped = FALSE
      state = "building"
+     asked = "none"
      wait = [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
 2. Moves.
      state: "building"
        -> "built"
+     asked: "none"
+       -> "go"
 3. Waits.
      wait: [w1 |-> [kind |-> "none", status |-> "idle", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]
        -> [w1 |-> [kind |-> "building", status |-> "pending", got |-> "none"], w2 |-> [kind |-> "none", status |-> "idle", got |-> "none"]]

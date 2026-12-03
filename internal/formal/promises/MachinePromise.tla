@@ -19,4 +19,12 @@ Once(runs) == runs = 1
 \* go(to): "Moves along a step from wherever it is. `true` when it moved." A move answers: every
 \* move made, and every move made inside it, returns. `moving` is the moves still in progress.
 Returned(moving) == moving = <<>>
+
+\* stop(): "Ends the machine: aborts its tasks, runs its cleanups, settles its waits, refuses every
+\* move after."
+NoMoveAfterStop(stopped, was, now) == stopped => now = was
+
+\* move(from, to, data?): "Moves only if it is still in `from` (`false`, quietly, when something
+\* else moved it first)."
+MovesOnlyWhenIn(was, from, now) == now # was => was = from
 ====

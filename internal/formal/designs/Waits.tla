@@ -3,16 +3,19 @@
 \* stop, reach_of). `pnpm formal` runs it over the generated module of stage, whose states lie one,
 \* two and three steps apart.
 \* A wait settles at once when the machine is in its state, or when the state can no longer come;
-\* each move settles the waits it answers or puts out of reach; stop settles every wait.
+\* each move settles the waits it answers or puts out of reach; stop settles every wait and
+\* refuses every move after. A move is go(to), from wherever it is, or move(from, to), only if it
+\* is still in from (asked: the from of the last move(from, to), "go" for a go, "none" else).
 EXTENDS Prelude, Planted
 
 CONSTANTS States, Initial, Steps(_), Waiters
 
-VARIABLES state, stopped, wait
+VARIABLES state, stopped, wait, asked
 
-vars == <<state, stopped, wait>>
+vars == <<state, stopped, wait, asked>>
 
 P == INSTANCE StalePromise
+Machine == INSTANCE MachinePromise
 
 \* The states s reaches in one or more steps.
 Reach(s) ==
@@ -29,6 +32,7 @@ Init ==
     /\ state = Initial
     /\ stopped = FALSE
     /\ wait = [w \in Waiters |-> None]
+    /\ asked = "none"
 
 Waits(w, k) ==
     /\ wait[w].status = "idle"
@@ -38,7 +42,7 @@ Waits(w, k) ==
            ELSE IF k \notin Ahead(state) /\ ~Bug("no_check_at_wait")
                 THEN [kind |-> k, status |-> "stale", got |-> "none"]
            ELSE [kind |-> k, status |-> "pending", got |-> "none"]]
-    /\ UNCHANGED <<state, stopped>>
+    /\ UNCHANGED <<state, stopped, asked>>
 
 Settled(x, t) ==
     IF x.status # "pending" THEN x
@@ -46,12 +50,27 @@ Settled(x, t) ==
     ELSE IF x.kind \notin Ahead(t) /\ ~Bug("keep_unreachable") THEN [x EXCEPT !.status = "stale"]
     ELSE x
 
-Moves(t) ==
-    /\ ~stopped
-    /\ t \in Steps(state)
+\* The machine enters t, and every wait hears it.
+Enters(t) ==
     /\ state' = t
     /\ wait' = [w \in Waiters |-> Settled(wait[w], t)]
     /\ UNCHANGED stopped
+
+\* go(t): along a step from wherever it is.
+Moves(t) ==
+    /\ ~stopped
+    /\ t \in Steps(state)
+    /\ Enters(t)
+    /\ asked' = "go"
+
+\* move(f, t): only if it is still in f; else it answers false and nothing moves.
+MovesFrom(f, t) ==
+    /\ t \in Steps(f)
+    /\ asked' = f
+    /\ IF /\ state = f \/ Bug("move_from_anywhere")
+          /\ ~stopped \/ Bug("move_after_stop")
+       THEN Enters(t)
+       ELSE UNCHANGED <<state, stopped, wait>>
 
 Stops ==
     /\ ~stopped
@@ -59,7 +78,7 @@ Stops ==
     /\ wait' = [w \in Waiters |->
            IF wait[w].status = "pending" /\ ~Bug("stop_keeps_waits")
            THEN [wait[w] EXCEPT !.status = "stale"] ELSE wait[w]]
-    /\ UNCHANGED state
+    /\ UNCHANGED <<state, asked>>
 
 \* Nothing is ever owed: every step is the app's (a wait, a move, a stop), and a wait settles in
 \* the step that answers it or puts it out of reach.
@@ -68,6 +87,7 @@ Rests == UNCHANGED vars
 App ==
     \/ \E w \in Waiters, k \in States : Waits(w, k)
     \/ \E t \in States : Moves(t)
+    \/ \E f, t \in States : MovesFrom(f, t)
     \/ Stops
 
 Owers == {}
@@ -82,4 +102,9 @@ ValueIsItsState == \A w \in Waiters :
 StaleOnlyWhenOut == [][\A w \in Waiters :
     (wait[w].status # "stale" /\ wait'[w].status = "stale")
         => P!StaleOnlyWhenOut(stopped', wait'[w].kind, state', Reach(state'))]_vars
+
+NoMoveAfterStop == [][Machine!NoMoveAfterStop(stopped, state, state')]_vars
+
+MovesOnlyFromItsFrom ==
+    [][asked' \notin {"go", "none"} => Machine!MovesOnlyWhenIn(state, asked', state')]_vars
 ====
