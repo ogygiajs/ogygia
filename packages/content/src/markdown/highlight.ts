@@ -1,5 +1,10 @@
 import type { PluginHighlightOptions } from 'mdsvex';
-import type { HighlightConfig, HighlightOptions, LanguageModule } from 'mdsvex/highlight';
+import type {
+	HighlightConfig,
+	HighlightOptions,
+	HtmlHighlighter,
+	LanguageModule
+} from 'mdsvex/highlight';
 import { fence_meta } from 'mdsvex/compile';
 import { cache, flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
@@ -77,6 +82,11 @@ async function optional<T>(load: () => Promise<T>, name: string): Promise<T> {
 	}
 }
 
+function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
+	let built: HtmlHighlighter | null = null;
+	return (code, render) => (built ??= build())(code, render);
+}
+
 async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfig> {
 	const hl = await import('mdsvex/highlight');
 	let languages: Record<string, LanguageModule>;
@@ -101,16 +111,16 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfi
 	if (twoslash) {
 		const ts = await optional(() => import('@twinkleplop/twoslash'), '@twinkleplop/twoslash');
 		twoslash_map = {
-			typescript: ts.create_highlighter({ lang: 'ts' }),
-			javascript: ts.create_highlighter({ lang: 'js' }),
-			tsx: ts.create_highlighter({ lang: 'tsx' })
+			typescript: on_first_use(() => ts.create_highlighter({ lang: 'ts' })),
+			javascript: on_first_use(() => ts.create_highlighter({ lang: 'js' })),
+			tsx: on_first_use(() => ts.create_highlighter({ lang: 'tsx' }))
 		};
 		if (typeof twoslash === 'object' && twoslash.svelte) {
 			const svelte = await optional(
 				() => import('@twinkleplop/twoslash-svelte'),
 				'@twinkleplop/twoslash-svelte'
 			);
-			twoslash_map.svelte = svelte.create_highlighter();
+			twoslash_map.svelte = on_first_use(() => svelte.create_highlighter());
 		}
 	}
 	return hl.create_highlight({
