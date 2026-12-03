@@ -148,6 +148,6 @@ test('a live region whose next tick’s props throw where they are read fails al
 		console.error = real_error;
 		off();
 	}
-	expect(said.filter((s) => s.includes('region_render_failed')).length, 'said once').toBe(1);
+	expect(said.filter((s) => s.includes('region_rerender_failed')).length, 'said once').toBe(1);
 	expect(live.querySelector('p'), 'taken down').toBeNull();
 });

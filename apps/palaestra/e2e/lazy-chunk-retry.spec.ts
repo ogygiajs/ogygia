@@ -383,11 +383,11 @@ test.describe('a class in the page context or seed whose module drops is tried a
 	/** The lines the page said for the class (not a region's failure that carries it). */
 	const page_said = async (logged: string[]) =>
 		(await said(logged)).filter(
-			(t) => !t.includes('island_hydrate_failed') && !t.includes('region_render_failed')
+			(t) => !t.includes('island_hydrate_failed') && !t.includes('region_rerender_failed')
 		);
 	/** The woken regions taken down for a render that threw, each a line. */
 	const renders_failed = async (logged: string[]) =>
-		(await all_logged(logged)).filter((t) => t.includes('region_render_failed'));
+		(await all_logged(logged)).filter((t) => t.includes('region_rerender_failed'));
 	/** The regions that failed to wake for the class, each a line. */
 	const readers_failed = async (logged: string[]) =>
 		(await all_logged(logged)).filter(
@@ -606,7 +606,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			{ timeout: 15_000 }
 		);
 		const failed = async () =>
-			(await all_logged(logged)).filter((t) => t.includes('region_render_failed'));
+			(await all_logged(logged)).filter((t) => t.includes('region_rerender_failed'));
 		await expect.poll(async () => (await failed()).length, { timeout: 15_000 }).toBe(1);
 		await expect(
 			stamp_region(page, 'reader').locator('button'),

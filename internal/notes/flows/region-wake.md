@@ -96,7 +96,7 @@ stateDiagram-v2
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
   server markup stays as it is. Or, awake, a later render threw (a page value whose class did not
   load, read after a navigation): its root's own boundary (`RegionRoot.svelte`) takes the throw,
-  says `region_render_failed` once, and the island is taken down; every other region keeps
+  says `region_rerender_failed` once, and the island is taken down; every other region keeps
   updating (#2296).
 
 Where each move is made (all in `core.ts`):

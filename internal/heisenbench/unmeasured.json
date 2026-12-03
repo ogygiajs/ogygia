@@ -10985,11 +10985,11 @@
 			"reason": "dev only (#2296): the warning itself (console output: not replayable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
-			"id": "packages/core/src/messages/core.ts > ERRORS > region_render_failed > text",
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_rerender_failed > text",
 			"reason": "message text, a template string over its args: runs only when a woken region's render threw (#2296); proven in apps/palaestra/e2e/lazy-chunk-retry.spec.ts"
 		},
 		{
-			"id": "packages/core/src/messages/core.ts > ERRORS > region_render_failed > details",
+			"id": "packages/core/src/messages/core.ts > ERRORS > region_rerender_failed > details",
 			"reason": "message details, a constant string (#2296)"
 		},
 		{

@@ -169,7 +169,7 @@ export const ERRORS = {
 			usually the component itself throwing while it initializes.
 		`
 	},
-	region_render_failed: {
+	region_rerender_failed: {
 		text: (a: { entry: string }): string => prose`
 			region ${a.entry} threw while it rendered after it woke, so it is taken down; every other
 			region goes on updating
