@@ -314,7 +314,7 @@
 			</div>
 			<figure class="content-code">
 				<div class="demo-code"><Region of={contentMarkdownCode} /></div>
-				<a class="content-code-link" href="/docs/content/collections">Markdown &amp; Shiki →</a>
+				<a class="content-code-link" href="/docs/content/collections">Markdown &amp; code →</a>
 			</figure>
 		</div>
 

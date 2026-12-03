@@ -78,16 +78,18 @@ Groups with the same labels stay **in sync**: pick pnpm once and every install b
 
 ## Fence meta
 
-The infostring after the language goes through the fence pipeline (line highlighting, filenames, [twoslash](/docs/content/macros/code)), and it works the same way for a markdown fence and a `code()` call:
+The infostring after the language goes through the fence pipeline (line highlighting, word highlighting, filenames, line numbers), and it works the same way for a markdown fence and a `code()` call:
 
 - ` ```ts title=src/lib/site.server.ts ` puts a **filename** in the code block's header, to the left of the copy and permalink actions. This is the common case. When a fence gives no filename, the header falls back to the language name, so it is never empty. `title=` reads to the end of the token, so paths containing `/`, `.` and `+page`-style route files work as written.
-- ` ```ts {2-4} ` highlights lines 2–4, using `transformerMetaHighlight` from `@shikijs/transformers`.
-- ` ```ts twoslash ` adds type-aware hovers through the twoslash transformer.
+- ` ```ts {2-4} ` highlights lines 2–4. A line past the end of the fence fails the build, naming the fence.
+- ` ```ts /count/ ` highlights every `count` in the fence; `/count/2` only the second.
+- ` ```ts showLineNumbers ` numbers the lines.
+- A comment marker on a line, such as `// [!code ++]`, `// [!code focus]` or `// [!code highlight]`, marks that line and is taken out of the rendered code.
 - `/// file: app.ts` on the first line gives the same filename as a special comment that is stripped from the rendered code (by the `slash_meta()` parser). Prefer `title=` unless you are porting content that already uses the comment form.
 
 ## Diff markers
 
-Two dialects for "change this code" prose ship as fence-pipeline transformers. The **line-level** dialect marks a whole line with a `+++ ` / `--- ` prefix, and the marker never reaches the reader:
+Two dialects for "change this code" prose ship as fence meta parsers. The **line-level** dialect marks a whole line with a `+++ ` / `--- ` prefix, and the marker never reaches the reader:
 
 ````md
 ```js
@@ -101,7 +103,7 @@ Two dialects for "change this code" prose ship as fence-pipeline transformers. T
 +++ let { count } = $props();
 ```
 
-The **inline** dialect wraps a span _inside_ a line in `+++added+++` / `---removed---`. It is the dialect svelte.dev uses, and it works together with twoslash:
+The **inline** dialect wraps a span _inside_ a line in `+++added+++` / `---removed---`. It is the dialect svelte.dev uses:
 
 ````md
 ```js
@@ -117,22 +119,22 @@ Wire them once in your app config. They have no effect on fences that carry no m
 
 ```ts
 import { content } from '@ogygia/content/vite';
-import { diff_markers, inline_markers } from '@ogygia/content/markdown';
+import { diff_markers, infostring, inline_markers } from '@ogygia/content/markdown';
 
-plugins: [ogygia(), content({ markdown: { code: { transformers: [diff_markers(), inline_markers()] } } }), sveltekit()]
+plugins: [ogygia(), content({ markdown: { code: { meta: [infostring(), diff_markers(), inline_markers()] } } }), sveltekit()]
 ```
 
 ::: note Where each dialect is off
-Line markers skip languages in which a leading `---` is real syntax (`yaml`, `md`, `diff`). Inline markers never treat a `---` alone on its line as a delimiter, so frontmatter shown inside a fence renders untouched. For those cases, use `// [!code ++]` comments from `@shikijs/transformers`.
+Line markers skip languages in which a leading `---` is real syntax (`yaml`, `md`, `diff`). Inline markers never treat a `---` alone on its line as a delimiter, so frontmatter shown inside a fence renders untouched. For those cases, use `// [!code ++]` and `// [!code --]` comments, which work in every fence with no setup.
 :::
 
 ## Extending the pipeline
 
-Each stage above is a **value you pass** rather than a flag you set. `transformers` follow Shiki's ecosystem contract (`@shikijs/transformers`, twoslash, the diff markers, or your own), `meta` parsers extend the infostring, and `variants` turn one authored fence into switchable versions (such as a JS↔TS converter or package-manager tabs). The prose features (`containers`, `tabs`, heading ids and anchors, code ids) are on by default, and each can be turned off with one key. The full option list is in the [API reference](/docs/reference/api).
+Each stage above is a **value you pass** rather than a flag you set. `meta` parsers extend the infostring (the diff markers are two of them), and `variants` turn one authored fence into switchable versions (such as a JS↔TS converter or package-manager tabs). The prose features (`containers`, `tabs`, heading ids and anchors, code ids) are on by default, and each can be turned off with one key. The full option list is in the [API reference](/docs/reference/api).
 
 ## Do / don't
 
 - **Do** write with the dialect, because tabs and admonitions carry structure that plain paragraphs lose.
 - **Do** keep install commands in a `code-group`, so readers pick their package manager once and every block on the page follows.
 - **Don't** import `TabGroup` by hand in a content page. The compiler injects it exactly when the syntax appears, and your own import only duplicates it.
-- **Don't** fake diffs with `diff` fences when you mean "edit this code". The diff language loses real syntax highlighting, while the markers keep the Shiki colours and strip themselves out.
+- **Don't** fake diffs with `diff` fences when you mean "edit this code". The diff language loses real syntax highlighting, while the markers keep the code's colours and strip themselves out.

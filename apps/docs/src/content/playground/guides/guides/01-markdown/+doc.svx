@@ -1,6 +1,6 @@
 ---
 title: Markdown & MDX
-summary: Frontmatter, headings, Shiki highlighting, component overrides, and smart links.
+summary: Frontmatter, headings, code highlighting, component overrides, and smart links.
 related:
   - concepts/content-collections
   - guides/tabs-and-code
@@ -68,9 +68,9 @@ And ordered, for steps:
 > several lines to hold a longer aside without
 > breaking the flow of the surrounding prose.
 
-## Code highlighting with Shiki
+## Code highlighting
 
-Fenced code blocks are highlighted at build time with [Shiki](https://shiki.style/), the same engine VS Code uses. That means the exact grammar your editor shows, rendered to static HTML — no client-side highlighter, no flash of unstyled code.
+Fenced code blocks are highlighted at build time with [twinkleplop](https://twinkleplop.pngwn.at), rendered to static HTML: no client-side highlighter, no flash of unstyled code. The colors come from CSS, so a theme is a stylesheet.
 
 Name the language after the opening fence:
 

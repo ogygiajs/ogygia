@@ -20,7 +20,6 @@
 		"ogygia": "workspace:*",
 		"satori": "catalog:",
 		"satori-html": "catalog:",
-		"shiki": "catalog:",
 		"valibot": "catalog:"
 	},
 	"devDependencies": {

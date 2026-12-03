@@ -142,7 +142,7 @@ Every fenced block gets a copy button in its top corner. It copies the raw sourc
 
 ## Code in every language
 
-Highlighting is powered by Shiki at build time, so any language VS Code knows, ogygia renders. Here is a tour.
+Highlighting runs at build time, across the common web languages (Svelte, TypeScript, HTML, CSS, JSON, shell and more). Here is a tour.
 
 ### Shell
 

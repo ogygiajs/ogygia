@@ -3,8 +3,9 @@
 A rebuild of the svelte.dev docs and blog on ogygia, as a stress test. The content is the real
 thing: `import.meta.og.loader.git()` reads the Svelte, SvelteKit, CLI and AI-tools docs, and the
 blog, straight from their public `sveltejs/*` repos (`src/lib/site.server.ts`). That is a large,
-real corpus with twoslash hovers, JS-to-TS code variants and admonitions, all plugged in as values
-through `@ogygia/content`.
+real corpus with JS-to-TS code variants and admonitions, all plugged in as values through
+`@ogygia/content`. Its fences' twoslash directives are stripped: `@ogygia/content` does not run
+twoslash yet.
 
 Internal. Never published. `vercel.json` deploys it from `latest` and `main`, building the
 libraries it needs first.

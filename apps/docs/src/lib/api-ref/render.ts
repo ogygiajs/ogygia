@@ -1,6 +1,6 @@
 /**
  * API-reference rendering — ApiModule → plain markdown, so everything downstream is the ordinary
- * pipeline: heading ids + TOC, search indexing, the link audit, Shiki on every signature fence,
+ * pipeline: heading ids + TOC, search indexing, the link audit, highlighting on every signature fence,
  * and CodeChrome's header bar. No bespoke markup, no bespoke CSS.
  */
 import type { ApiExport, ApiModule } from './extract.ts';

@@ -1,0 +1,103 @@
+/* The site's code palette (forest neutrals + green) for twinkleplop's token spans: each token type
+   reads a `--twp-<type>` color, light and dark by the page's color-scheme. Types not listed here
+   keep the block's text color. */
+:root {
+	--twp-fg: light-dark(#121a16, #e6eee9);
+	--twp-faint: light-dark(#5f7268, #708278);
+	--twp-keyword: light-dark(#0f7a4f, #6fe3b0);
+	--twp-string: light-dark(#1a6b4a, #9fc9b0);
+	--twp-tag: light-dark(#0a5c3b, #8ff0c6);
+	--twp-function: light-dark(#2f4f7a, #a8b8e8);
+	--twp-type: light-dark(#5a3d7a, #c4a8e0);
+	--twp-constant: light-dark(#0e6e8c, #7ec8e0);
+	--twp-warn: light-dark(#9a6b1c, #e0b56f);
+	--twp-warn-soft: light-dark(#8b3a2a, #f0c9a0);
+	--twp-dim: light-dark(#4a5c52, #9aaba1);
+}
+
+pre.twinkleplop {
+	color: var(--twp-fg);
+}
+
+.twinkleplop :is(.comment, .doctype, .hash, .label, .code_fence, .hr, .blockquote_marker) {
+	color: var(--twp-faint);
+}
+.twinkleplop :is(.keyword, .operator, .unit, .directive, .svelte_block, .expression, .format) {
+	color: var(--twp-keyword);
+}
+.twinkleplop :is(.string, .template, .regex, .string_escape, .escape, .inserted, .url, .autolink) {
+	color: var(--twp-string);
+}
+.twinkleplop :is(.tag_name, .selector, .tag, .heading, .heading_marker) {
+	color: var(--twp-tag);
+}
+.twinkleplop :is(.function, .decorator) {
+	color: var(--twp-function);
+}
+.twinkleplop :is(.type, .class_name, .namespace, .builtin, .selector_class, .selector_id) {
+	color: var(--twp-type);
+}
+.twinkleplop
+	:is(
+		.constant,
+		.number,
+		.boolean,
+		.null,
+		.property,
+		.attribute,
+		.attr_name,
+		.svelte_directive,
+		.code,
+		.selector_pseudo,
+		.datetime
+	) {
+	color: var(--twp-constant);
+}
+.twinkleplop :is(.parameter, .css_variable, .list_marker, .changed, .lifetime, .variant) {
+	color: var(--twp-warn);
+}
+.twinkleplop :is(.deleted, .deleted_marker) {
+	color: var(--twp-warn-soft);
+}
+.twinkleplop :is(.punctuation, .prompt_prefix, .output) {
+	color: var(--twp-dim);
+}
+
+/* Diff-marked lines (the `+++ ` / `--- ` line dialect and `// [!code ++]` markers): a tinted
+   stripe with a +/- sign; the code keeps its token colors. */
+pre.twinkleplop .l:is(.og-diff, .diff-add, .diff-del),
+pre.twinkleplop .l.highlight {
+	display: inline-block;
+	width: 100%;
+}
+pre.twinkleplop .l:is(.og-diff-add, .diff-add) {
+	background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+pre.twinkleplop .l:is(.og-diff-remove, .diff-del) {
+	background: color-mix(in srgb, var(--warn, #e5484d) 14%, transparent);
+}
+pre.twinkleplop .l:is(.og-diff-add, .diff-add)::before {
+	content: '+ ';
+	color: var(--accent);
+	user-select: none;
+}
+pre.twinkleplop .l:is(.og-diff-remove, .diff-del)::before {
+	content: '- ';
+	color: var(--warn);
+	user-select: none;
+}
+pre.twinkleplop .l.highlight {
+	background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+pre.twinkleplop .highlighted-word {
+	border-radius: 0.25em;
+	background: color-mix(in srgb, var(--accent) 17%, transparent);
+}
+pre.twinkleplop .ln {
+	display: inline-block;
+	min-width: 2ch;
+	margin-inline-end: 1.5ch;
+	text-align: end;
+	color: var(--twp-faint);
+	user-select: none;
+}

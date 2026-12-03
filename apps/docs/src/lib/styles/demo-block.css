@@ -1,3 +1,5 @@
+@import './code-theme.css';
+
 .demo-block {
 	margin: 0;
 	border: 1px solid var(--line);
@@ -159,9 +161,9 @@
 	pointer-events: none;
 }
 
-.demo-code .shiki {
+.demo-code .twinkleplop {
 	margin: 0;
-	background: transparent !important;
+	background: transparent;
 	font-family: var(--font-mono);
 	font-weight: 400;
 	font-size: 0.8125rem;
@@ -171,7 +173,7 @@
 	tab-size: 2;
 }
 
-.demo-code .shiki code {
+.demo-code .twinkleplop code {
 	font-family: inherit;
 	font-size: inherit;
 	line-height: inherit;

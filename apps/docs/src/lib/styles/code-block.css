@@ -7,9 +7,11 @@
 	overflow-x: auto;
 }
 
-.code-only .shiki {
+@import './code-theme.css';
+
+.code-only .twinkleplop {
 	margin: 0;
-	background: transparent !important;
+	background: transparent;
 	font-family: var(--font-mono);
 	font-weight: 400;
 	font-size: 0.8125rem;
@@ -19,7 +21,7 @@
 	tab-size: 2;
 }
 
-.code-only .shiki code {
+.code-only .twinkleplop code {
 	font-family: inherit;
 	font-size: inherit;
 	line-height: inherit;

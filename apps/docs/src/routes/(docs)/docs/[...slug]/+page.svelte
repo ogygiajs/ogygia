@@ -7,7 +7,7 @@
 	import PageHead from '$lib/PageHead.svelte';
 	import { sameSection } from '$lib/sections';
 	// The `.og-*` doc body painted in the SITE's look (the customization-ladder skin — no ogygia
-	// theme.css anywhere); code-block.css styles the Shiki fences.
+	// theme.css anywhere); code-block.css styles the code fences.
 	import '$lib/styles/doc-skin.css';
 	import '$lib/styles/code-block.css';
 

@@ -1,6 +1,6 @@
 ---
 title: Overview
-summary: Typed content collections for ogygia, from markdown files, JSON or a CMS, with markdown compiled through mdsvex and Shiki. On top of them sits a docs-site layer with a nav tree, search, sitemap and llms.txt, and ready-made docs and blog shells.
+summary: Typed content collections for ogygia, from markdown files, JSON or a CMS, with markdown compiled through mdsvex and its code highlighted at build time. On top of them sits a docs-site layer with a nav tree, search, sitemap and llms.txt, and ready-made docs and blog shells.
 related:
   - content/collections
   - content/sites/site

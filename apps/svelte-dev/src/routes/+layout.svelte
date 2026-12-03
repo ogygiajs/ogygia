@@ -14,7 +14,6 @@
 	import '$lib/styles/tokens.css';
 	import '$lib/styles/base.css';
 	import '$lib/styles/content.css';
-	import '$lib/styles/twoslash.css';
 
 	import * as ogygia from 'ogygia';
 	import { preference } from 'ogygia';

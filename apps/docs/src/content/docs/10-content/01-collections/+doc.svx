@@ -153,9 +153,9 @@ A body from `get()` is a live component, so it stays in the SSR pass and renders
 
 ## Load markdown (`.svx` / `.md`)
 
-`markdown()` is the built-in source for a glob of `.svx` / `.md` files. It runs an opinionated pipeline: mdsvex for the body, Shiki for code fences, pandoc-style heading ids, and a headings collector that fills each entry's `meta.headings`.
+`markdown()` is the built-in source for a glob of `.svx` / `.md` files. It runs an opinionated pipeline: mdsvex for the body, [twinkleplop](https://github.com/pngwn/twinkleplop) for code fences, pandoc-style heading ids, and a headings collector that fills each entry's `meta.headings`.
 
-You turn the pipeline on with the `content()` plugin from `@ogygia/content/vite`, listed beside `ogygia()`. An empty `markdown: {}` uses the defaults: Shiki `github-light` / `github-dark` through `light-dark()`, pandoc `## Title {#id}` heading ids, collected `h2`–`h4`, and the wrapper class `code-only`.
+You turn the pipeline on with the `content()` plugin from `@ogygia/content/vite`, listed beside `ogygia()`. An empty `markdown: {}` uses the defaults: every built-in language highlighted (its colors come from CSS, `--twp-*` properties that `theme.css` sets), pandoc `## Title {#id}` heading ids, collected `h2`–`h4`, and the wrapper class `code-only`.
 
 ```ts title=vite.config.ts
 import { content } from '@ogygia/content/vite';
@@ -164,14 +164,14 @@ export default defineConfig({
   plugins: [
     ogygia(),
     content({
-      markdown: {} // defaults: Shiki themes, heading ids, headings collector
+      markdown: {} // defaults: highlighting, heading ids, headings collector
     }),
     sveltekit()
   ]
 });
 ```
 
-The full option list (`themes`, `defaultColor`, `wrapperClass`, `headingIds`, `headings`, `langs`, `remarkPlugins`, `rehypePlugins`) is in the [API reference](/docs/reference/api). Every fenced code block on this site is highlighted by this pipeline.
+The full option list (`wrapperClass`, `headingIds`, `headings`, `langs`, `remarkPlugins`, `rehypePlugins`) is in the [API reference](/docs/reference/api). Every fenced code block on this site is highlighted by this pipeline.
 
 ### Headings without extra work
 
@@ -314,7 +314,7 @@ In the demo below, a `query.live` yields a rendered [held region](/docs/regions/
 
 - **Do** define the collection once in a `.server.ts` module, reach it from server code (`get`), and create the wire crossings (`list` or a body-baking getter) in a `.remote.ts`.
 - **Do** answer 404 in `load` with `error()`, not in the component's top-level `await`.
-- **Do** start with `markdown: {}` at the defaults; the built-in Shiki themes and heading collector cover most sites.
+- **Do** start with `markdown: {}` at the defaults; the built-in code colors and heading collector cover most sites.
 - **Do** build your table of contents from `entry.meta.headings` instead of parsing the body again.
 - **Do** map wire entries to a held region of your own `with { region }` component when the client must render them, because `<Region>` is the one renderable that crosses the wire.
 - **Don't** register a separate mdsvex plugin; all configuration lives under `content({ markdown })`.

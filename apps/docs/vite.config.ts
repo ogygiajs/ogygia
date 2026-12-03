@@ -6,19 +6,14 @@ import { ogygia } from 'ogygia/vite';
 import { content } from '@ogygia/content/vite';
 import { devtools } from '@ogygia/devtools/vite';
 import { cloudflare, image } from '@ogygia/image/vite';
-import { diff_markers, inline_markers } from '@ogygia/content/markdown';
+import { diff_markers, infostring, inline_markers } from '@ogygia/content/markdown';
 import { defineConfig, type Plugin } from 'vite';
-import { load_ogygia_themes } from './src/lib/code/shiki-themes.ts';
 import { release_dates } from './src/lib/releases/dates.ts';
 import {
 	expandApi,
 	expandApiCacheKey,
 	expandApiDependencies
 } from './src/lib/api-ref/expand-api.ts';
-
-// Custom site Shiki themes (forest neutrals + green) — the same ogygia-light / ogygia-dark used by
-// the snippets highlighter, so .svx fences match hand-highlighted code.
-const themes = await load_ogygia_themes();
 
 // The Releases pages' dates, once at build into `virtual:release-dates`: when npm published each
 // version (the registry's `time`, fetched once per package and kept in Vite's cache dir, so dev does
@@ -83,12 +78,10 @@ export default defineConfig(({ command }) => ({
 		devtools({ dock: command === 'serve', profiler: command === 'serve' }),
 		content({
 			markdown: {
-				themes: { light: themes.light, dark: themes.dark },
-				defaultColor: 'light-dark()',
 				wrapperClass: 'code-only',
 				// The two diff dialects (line `+++ `/`--- ` prefixes + inline `+++x+++`/`---x---`),
 				// dogfooded on the markdown-authoring page.
-				code: { transformers: [diff_markers(), inline_markers()] },
+				code: { meta: [infostring(), diff_markers(), inline_markers()] },
 				// expandApi: `> MODULE: ogygia/…` → the auto-generated API reference, regenerated from
 				// the package's own d.ts on every build — cache_key re-keys the doc cache when the
 				// d.ts set changes; dependencies lets Vite recompile affected pages in dev.
@@ -103,17 +96,15 @@ export default defineConfig(({ command }) => ({
 			},
 			// The /playground sub-app's markdown variant: its collections name this preset on their
 			// loader macros. Depth-2 merge means unstated keys INHERIT the docs base above — and the
-			// playground must rely on NOTHING of ours (its own shell, its own themes: the whole
+			// playground must rely on NOTHING of ours (its own shell, its own colors: the whole
 			// point of the sub-layout split). So the preset restates EVERY key the base sets —
-			// stock Shiki themes, stock defaults, no docs transformers, no changelog remark — making
+			// stock defaults, no docs fence markers, no changelog remark — making
 			// it byte-equivalent to the standalone playground's pipeline (defaults + overrides). A
 			// future edit to the docs base above can never reach it.
 			presets: {
 				playground: {
 					markdown: {
 						overrides: true,
-						themes: { light: 'github-light', dark: 'github-dark' },
-						defaultColor: 'light-dark()',
 						wrapperClass: 'code-only',
 						code: {},
 						remark: []

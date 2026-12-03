@@ -45,7 +45,7 @@ import { content } from '@ogygia/content/vite';
 plugins: [ogygia(), content({ markdown: {} }), sveltekit()]
 ```
 
-`content(options)` is the Vite plugin of the `@ogygia/content` package (`pnpm add @ogygia/content`), listed beside `ogygia()`. It brings the content macros (`import.meta.og.loader`, `og.code`, `og.md`, `og.regions`), and the `markdown` option turns on the markdown pipeline (mdsvex, Shiki and heading collection) for `.svx` / `.md` files. See [Content collections](/docs/content/collections).
+`content(options)` is the Vite plugin of the `@ogygia/content` package (`pnpm add @ogygia/content`), listed beside `ogygia()`. It brings the content macros (`import.meta.og.loader`, `og.code`, `og.md`, `og.regions`), and the `markdown` option turns on the markdown pipeline (mdsvex, code highlighting and heading collection) for `.svx` / `.md` files. See [Content collections](/docs/content/collections).
 
 **`markdown`** is the pipeline's configuration and the defaults for every markdown file. Setting it, even to an empty `{}`, turns markdown on.
 

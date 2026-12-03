@@ -96,9 +96,9 @@ import * as ogygia from 'ogygia';
 export const transport = { ...ogygia.transport };
 ```
 
-### Markdown, Shiki & mdsvex (optional)
+### Markdown & mdsvex (optional)
 
-For `.svx` and `.md` [content collections](/docs/content/collections), add the content package, which brings mdsvex and Shiki, and list its `content()` plugin beside `ogygia()`. The [`@ogygia/content` section](/docs/content/overview) covers the package itself:
+For `.svx` and `.md` [content collections](/docs/content/collections), add the content package, which brings mdsvex and a code highlighter, and list its `content()` plugin beside `ogygia()`. The [`@ogygia/content` section](/docs/content/overview) covers the package itself:
 
 ```bash
 pnpm add @ogygia/content
@@ -113,7 +113,7 @@ import { defineConfig } from 'vite';
 export default defineConfig({
   plugins: [
     ogygia(),
-    content({ markdown: {} }), // {} = defaults: Shiki + heading ids + collected headings
+    content({ markdown: {} }), // {} = defaults: code highlighting + heading ids + collected headings
     sveltekit()
   ]
 });

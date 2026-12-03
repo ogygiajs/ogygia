@@ -87,7 +87,6 @@ catalog:
   valibot: ^1.4.2
   # content
   mdsvex: ^0.12.8
-  shiki: ^4.4.1
   # content's code highlighting: the engine, the fence meta conventions, the comment markers, and
   # one package per language
   '@twinkleplop/core': ^0.4.1
@@ -150,7 +149,6 @@ catalogs:
     satori: '>=0.33.0 <1'
     satori-html: ^0.3.0
     '@resvg/resvg-js': ^2.6.0
-    shiki: ^3.0.0 || ^4.0.0
     svelte: ^5.56.8
     vite: ^8.2.4
   # TypeScript 7 (the native compiler): the root's, and `@typescript/native` beside TypeScript 6 in

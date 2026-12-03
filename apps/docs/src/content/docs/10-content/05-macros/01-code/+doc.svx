@@ -1,13 +1,13 @@
 ---
 title: code
-summary: A highlighted code snippet, rendered at build time through your app's own Shiki pipeline and inlined as a static region. It gets the same themes, transformers and meta infostring as a markdown fence, for a snippet that lives in a component.
+summary: A highlighted code snippet, rendered at build time through your app's own fence pipeline and inlined as a static region. It gets the same languages, markers and meta infostring as a markdown fence, for a snippet that lives in a component.
 related:
   - content/macros/md
   - content/collections
   - macros/overview
 ---
 
-`import.meta.og.code(source, lang, meta?)` highlights a code snippet **at build time** and inlines it as a static region. It runs the snippet through your app's own Shiki configuration, with the same themes, transformers and meta parsers a markdown fence uses, so a snippet in a component renders exactly like the same snippet in a `.svx` document.
+`import.meta.og.code(source, lang, meta?)` highlights a code snippet **at build time** and inlines it as a static region. It runs the snippet through your app's own markdown configuration, with the same languages and meta parsers a markdown fence uses, so a snippet in a component renders exactly like the same snippet in a `.svx` document.
 
 ```svelte
 <script>
@@ -27,8 +27,8 @@ The result is a region, which you render with `<Region of={…} />`. It ships as
 ## The three arguments
 
 - **`source`** is the code, as a static string or template literal. A template literal is usually the convenient choice, because code is full of quotes and `<`, none of which need escaping inside one. A `${…}` interpolation is a build error, since it is a runtime value.
-- **`lang`** is the language, written exactly as the first word of a fence infostring: `'ts'`, `'svelte'`, `'bash'`, or anything else your Shiki langs include.
-- **`meta`** is optional and holds the **raw fence infostring**, so `'twoslash {2-4} file=app.ts'` behaves exactly as it would after the language in a markdown fence. Line highlighting, filename bars, twoslash and diff markers all work, because `code()` runs your fence pipeline.
+- **`lang`** is the language, written exactly as the first word of a fence infostring: `'ts'`, `'svelte'`, `'bash'`, or anything else your `langs` include.
+- **`meta`** is optional and holds the **raw fence infostring**, so `'{2-4} file=app.ts'` behaves exactly as it would after the language in a markdown fence. Line highlighting, filename bars and diff markers all work, because `code()` runs your fence pipeline.
 
 ## Dedent is automatic
 
