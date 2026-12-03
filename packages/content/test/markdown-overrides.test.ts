@@ -37,3 +37,56 @@ describe('element overrides keep what a heading and a link read', () => {
 		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
 	});
 });
+
+describe('every element markdown writes can be overridden', () => {
+	it('a table, its head, body, rows and cells each render through the slot, aligned as written', async () => {
+		const code = await render(
+			dedent`
+				| a | b |
+				|:-|-:|
+				| 1 | *2* |
+				| 3 | 4 |
+			`,
+			['table', 'thead', 'tbody', 'tr', 'th', 'td']
+		);
+		for (const tag of ['table', 'thead', 'tbody', 'tr', 'th', 'td'])
+			expect(code).toContain(`<Og__Slot tag="${tag}"`);
+		expect(code).toContain('<Og__Slot tag="th" align="left">a</Og__Slot>');
+		expect(code).toContain('<Og__Slot tag="td" align="right"><strong>2</strong></Og__Slot>');
+		expect(code.match(/tag="tbody"/g)).toHaveLength(1);
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+
+	it('one table part overridden leaves the rest of the table as plain elements', async () => {
+		const code = await render('| a |\n|-|\n| 1 |\n', ['td']);
+		expect(code).toMatch(/<table>\s*<thead>\s*<tr>\s*<th>a<\/th>/);
+		expect(code).toContain('<Og__Slot tag="td">1</Og__Slot>');
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+
+	it('a rule and a line break render through the slot', async () => {
+		const code = await render('a\\\nb\n\n---\n', ['hr', 'br']);
+		expect(code).toContain('<Og__Slot tag="br"');
+		expect(code).toContain('<Og__Slot tag="hr"');
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+
+	it("a task item's checkbox renders through the slot, checked as written", async () => {
+		const code = await render('- [x] done\n- [ ] todo\n', ['input']);
+		expect(code).toContain('<Og__Slot tag="input" type="checkbox" checked disabled');
+		expect(code).toContain('<Og__Slot tag="input" type="checkbox" disabled');
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+
+	it('an overridden task item keeps its checkbox', async () => {
+		const code = await render('- [x] done\n', ['li']);
+		expect(code).toMatch(/<Og__Slot tag="li">\s*<Og__Slot tag="input" type="checkbox" checked/);
+	});
+
+	it("a code block's pre renders through the slot, highlighted as before", async () => {
+		const code = await render('```ts\nlet a = 1;\n```\n', ['pre']);
+		expect(code).toMatch(/<Og__Slot tag="pre"[^>]*class="twinkleplop/);
+		expect(code).not.toMatch(/<pre[\s>]/);
+		expect(() => compile(code, { generate: 'server', filename: 'a.svelte' })).not.toThrow();
+	});
+});
