@@ -7,10 +7,11 @@ import { lifeOf } from '@ogygia/machine';
 import { scope } from '@ogygia/machine';
 import { early_holes_head } from '../../src/early-holes-head.ts';
 import { adopt_early_holes } from '../../src/runtime/early-holes.ts';
-import { join_batch } from '../../src/runtime/frame-nav.ts';
+import { join_batch, send_batches } from '../../src/runtime/frame-nav.ts';
+import { capability_expired } from '../../src/runtime/region-endpoint-url.ts';
 import { _reset, ensure, peek } from '../_frames.ts';
 import { frameAddress } from '../../src/frame.ts';
-import { done_parcel } from '../../src/server/stream-regions.ts';
+import { build_parcel, done_parcel } from '../../src/server/stream-regions.ts';
 
 const ep = (sig: string) => `./__ogygia__?id=bbbbbbbbbbbb&props=${sig}&exp=9999999999&sig=${sig}`;
 
@@ -184,5 +185,116 @@ describe('a hole the page started early', () => {
 		expect(own).toHaveBeenCalledTimes(1);
 		expect(window.fetch).toHaveBeenCalledTimes(1);
 		visit.close();
+	});
+});
+
+/** A request as it goes on the wire: what the server sees of it. */
+async function on_wire(input: RequestInfo | URL, init?: RequestInit) {
+	const { signal: _, ...rest } = init ?? {};
+	const r = new Request(new URL(String(input), document.baseURI), rest);
+	return {
+		method: r.method,
+		url: r.url,
+		credentials: r.credentials,
+		referrer: r.referrer,
+		mode: r.mode,
+		cache: r.cache,
+		headers: [...r.headers],
+		body: await r.text()
+	};
+}
+
+/** Every request, as it goes on the wire; a POST (a batch) answers each of its holes. */
+function record_network() {
+	const sent: Promise<Awaited<ReturnType<typeof on_wire>>>[] = [];
+	vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+		sent.push(on_wire(input, init));
+		await new Promise((r) => setTimeout(r, 20));
+		if (init?.method !== 'POST') {
+			const sig = new URL(String(input), location.href).searchParams.get('sig');
+			return new Response(`<p>${sig}</p>`, { status: 200 });
+		}
+		const calls = JSON.parse(String(init.body)) as string[];
+		const parts = calls.map((c) => {
+			const sig = new URL(c, location.href).searchParams.get('sig')!;
+			return build_parcel(sig, `<p>${sig}</p>`);
+		});
+		return new Response(parts.join('') + done_parcel(), { status: 200 });
+	});
+	return { all: () => Promise.all(sent) };
+}
+
+const at = (path: string, sig: string, extra = '') =>
+	`${path}?id=bbbbbbbbbbbb&props=${sig}&exp=9999999999${extra}&sig=${sig}`;
+
+describe('the holes a page starts early, together', () => {
+	it('go out as the batches send_batches sends for them, byte for byte; the rest go alone', async () => {
+		const many = Array.from({ length: 34 }, (_, i) => at('./__ogygia__', `m${i}`));
+		const holes = [
+			...many,
+			at('/elsewhere/__ogygia__', 'lone'),
+			at('./__ogygia__', 'kept', '&ttl=60'),
+			`./__ogygia__?id=bbbbbbbbbbbb&props=old&exp=1&sig=old`,
+			'/plugin/answer?thing=1'
+		];
+		const head = record_network();
+		start_early(holes);
+		const from_head = await head.all();
+		vi.restoreAllMocks();
+		_reset();
+
+		const runtime = record_network();
+		const visit = scope();
+		const joins = (h: string) => !h.includes('&ttl=') && !capability_expired(h);
+		await send_batches(holes.filter(joins), 'page', lifeOf(visit));
+		const from_runtime = await runtime.all();
+		visit.close();
+
+		const posts = from_head.filter((r) => r.method === 'POST');
+		expect(posts).toEqual(from_runtime);
+		expect(posts.map((p) => JSON.parse(p.body).length)).toEqual([32, 2]);
+		expect(from_head.filter((r) => r.method === 'GET').map((r) => r.url)).toEqual(
+			holes.slice(34).map((h) => new URL(h, document.baseURI).href)
+		);
+	});
+
+	it('are one batch the runtime takes over: each hole joins its part, nothing asks again', async () => {
+		const net = record_network();
+		start_early([ep('t1'), ep('t2')]);
+		const visit = scope();
+		adopt_early_holes(lifeOf(visit));
+		const own = vi.fn(async () => 'own');
+		expect(
+			await Promise.all([ensure(frameAddress(ep('t1')), own), ensure(frameAddress(ep('t2')), own)])
+		).toEqual(['<p>t1</p>', '<p>t2</p>']);
+		expect(own).not.toHaveBeenCalled();
+		expect((await net.all()).map((r) => r.method)).toEqual(['POST']);
+		visit.close();
+	});
+
+	it('a hole the batch does not carry asks on its own', async () => {
+		vi.spyOn(window, 'fetch').mockImplementation(async () => {
+			await new Promise((r) => setTimeout(r, 20));
+			return new Response(build_parcel('u1', '<p>u1</p>') + done_parcel(), { status: 200 });
+		});
+		start_early([ep('u1'), ep('u2')]);
+		const visit = scope();
+		adopt_early_holes(lifeOf(visit));
+		const own = vi.fn(async () => '<p>own</p>');
+		expect(await ensure(frameAddress(ep('u1')), own)).toBe('<p>u1</p>');
+		expect(await ensure(frameAddress(ep('u2')), own)).toBe('<p>own</p>');
+		expect(own).toHaveBeenCalledTimes(1);
+		visit.close();
+	});
+
+	it('left before the batch answers: the batch is cancelled in the network, nothing written', async () => {
+		const { cancelled } = stub_network();
+		start_early([ep('c1'), ep('c2')]);
+		const visit = scope();
+		adopt_early_holes(lifeOf(visit));
+		visit.close();
+		await expect.poll(() => cancelled).toHaveLength(1);
+		expect(peek(frameAddress(ep('c1')))).toBeNull();
+		expect(peek(frameAddress(ep('c2')))).toBeNull();
 	});
 });
