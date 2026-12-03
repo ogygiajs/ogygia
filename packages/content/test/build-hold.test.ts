@@ -23,7 +23,18 @@ afterEach(() => {
 
 type Built = { finished: boolean; status: number | null; output: string; held: boolean };
 
-function build(files: Record<string, string>): Built {
+const CRAWLER = dedent`
+	{
+		name: 'crawler',
+		async transform(_code, id) {
+			if (id.endsWith('/src/entry.js'))
+				await this.resolve('./held.js', id.replace(/entry\.js$/, 'one.js'));
+			return null;
+		}
+	}
+`;
+
+function build(files: Record<string, string>, crawler = false): Built {
 	const app = fs.mkdtempSync(path.join(os.tmpdir(), 'og-content-build-hold-'));
 	apps.push(app);
 	fs.mkdirSync(path.join(app, 'node_modules'));
@@ -47,7 +58,8 @@ function build(files: Record<string, string>): Built {
 					hold('test-hold', {
 						before_resolve: (source) => (source === './held.js' ? ['/src/shared.js'] : []),
 						after_transform: (id) => (id.endsWith('/src/shared.js') ? ['/src/shared.js'] : [])
-					})
+					}),
+					${crawler ? CRAWLER : ''}
 				]
 			};
 		`
@@ -89,24 +101,38 @@ test(
 	BUILD_MS * 2
 );
 
+const OPENED_ELSEWHERE: Record<string, string> = {
+	'src/entry.js': dedent`
+		import 'node:fs';
+		import { one } from './one.js';
+		import { other } from './other.js';
+		console.log(one, other);
+	`,
+	'src/one.js': "export { held as one } from './held.js';",
+	'src/held.js': HELD,
+	'src/other.js': dedent`
+		import { shared } from './shared.js';
+		export const other = shared;
+	`,
+	'src/shared.js': SHARED
+};
+
 test(
 	'a held build whose gate another importer opens waits for it, then finishes',
 	() => {
-		const built = build({
-			'src/entry.js': dedent`
-				import 'node:fs';
-				import { one } from './one.js';
-				import { other } from './other.js';
-				console.log(one, other);
-			`,
-			'src/one.js': "export { held as one } from './held.js';",
-			'src/held.js': HELD,
-			'src/other.js': dedent`
-				import { shared } from './shared.js';
-				export const other = shared;
-			`,
-			'src/shared.js': SHARED
-		});
+		const built = build(OPENED_ELSEWHERE);
+
+		expect(built.finished, 'the build did not finish').toBe(true);
+		expect(built.status, built.output).toBe(0);
+		expect(built.held).toBe(true);
+	},
+	BUILD_MS * 2
+);
+
+test(
+	"a held build holds only the bundler's own import, never a resolve another plugin asks for from inside a transform (#2343: ogygia's export index resolved ./Region.svelte from core's internal.js and the held resolve stopped the client build)",
+	() => {
+		const built = build(OPENED_ELSEWHERE, true);
 
 		expect(built.finished, 'the build did not finish').toBe(true);
 		expect(built.status, built.output).toBe(0);
