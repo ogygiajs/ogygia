@@ -683,37 +683,34 @@
 		background: transparent !important;
 	}
 
-	/* ── diff-marked lines (the `+++` / `---` fence dialect — content/markdown/diff.ts, and the
-	   `// [!code ++]` / `[!add]` comment markers) ──
+	/* ── diff-marked lines (the `+++` / `---` fence dialect, and the `[!add]` / `[!del]` markers) ──
 	   A marked line is a full-bleed tinted stripe with a +/- gutter sign; the code itself keeps its
 	   token colors. Lines are inline elements inside <code>, so the stripe pads out to the pre's
 	   edges with negative margins. */
-	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l:is(.og-diff, .diff-add, .diff-del),
+	pre:is(.has-diff-add, .has-diff-del) .l:is(.diff-add, .diff-del),
 	pre.twinkleplop .l.highlight {
 		display: inline-block;
 		width: calc(100% + 2 * var(--og-code-pad, 1rem));
 		margin-inline: calc(-1 * var(--og-code-pad, 1rem));
 		padding-inline: calc(var(--og-code-pad, 1rem) - 0.75em);
 	}
-	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l::before {
+	pre:is(.has-diff-add, .has-diff-del) .l::before {
 		display: inline-block;
 		width: 0.75em;
 		opacity: 0.75;
 		user-select: none;
 	}
-	.og-diff-add,
 	pre.twinkleplop .l.diff-add {
 		background: light-dark(rgb(16 185 129 / 0.12), rgb(16 185 129 / 0.16));
 	}
-	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l:is(.og-diff-add, .diff-add)::before {
+	pre:is(.has-diff-add, .has-diff-del) .l.diff-add::before {
 		content: '+';
 		color: light-dark(rgb(4 120 87), rgb(52 211 153));
 	}
-	.og-diff-remove,
 	pre.twinkleplop .l.diff-del {
 		background: light-dark(rgb(239 68 68 / 0.1), rgb(239 68 68 / 0.14));
 	}
-	pre:is(.has-og-diff, .has-diff-add, .has-diff-del) .l:is(.og-diff-remove, .diff-del)::before {
+	pre:is(.has-diff-add, .has-diff-del) .l.diff-del::before {
 		content: '-';
 		color: light-dark(rgb(185 28 28), rgb(248 113 113));
 	}

@@ -321,7 +321,7 @@ describe("ogygia's diff markers", () => {
 	it('regression: a bare marker on the last line marks an empty line, inside the fence', async () => {
 		const { html } = await render_snippet(opts, 'let a;\n+++', 'typescript');
 		expect(lines_of(html)).toHaveLength(2);
-		expect(lines_of(html)[1]).toContain('og-diff-add');
+		expect(lines_of(html)[1]).toContain('diff-add');
 	});
 
 	it('the markers come out of the text exactly (a marked block loses its trailing blanks), and each marked line or span is classed', async () => {
@@ -346,9 +346,9 @@ describe("ogygia's diff markers", () => {
 					expect(line_leaks(pre), pre).toBeNull();
 					const lines = lines_of(pre);
 					for (const [i, [p, segs]] of rows.entries()) {
-						if (p === '+++ ') expect(lines[i]).toContain('og-diff-add');
-						if (p === '--- ') expect(lines[i]).toContain('og-diff-remove');
-						if (!p) expect(lines[i]).not.toContain('og-diff');
+						if (p === '+++ ') expect(lines[i]).toContain('diff-add');
+						if (p === '--- ') expect(lines[i]).toContain('diff-del');
+						if (!p) expect(lines[i]).not.toContain('diff-');
 						if (segs.some((s) => s.marked)) expect(lines[i]).toContain('og-mark');
 					}
 				}

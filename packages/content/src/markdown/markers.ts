@@ -25,8 +25,8 @@ const DIFF_SKIP: ReadonlySet<string> = new Set([
 	'svx'
 ]);
 const INLINE_SKIP: ReadonlySet<string> = new Set(['diff', 'markdown', 'md', 'mdx', 'svx']);
-const DIFF_ADD = 'og-diff og-diff-add';
-const DIFF_REMOVE = 'og-diff og-diff-remove';
+const DIFF_ADD = 'diff-add';
+const DIFF_REMOVE = 'diff-del';
 
 function marked(fence: Fence, marks: Marks): Fence {
 	const have = fence.meta.marks as Marks | undefined;
@@ -36,7 +36,8 @@ function marked(fence: Fence, marks: Marks): Fence {
 /**
  * `+++` / `---` DIFF MARKERS, svelte.dev's fence dialect for "change this code" prose. A line
  * starting `+++ ` reads as added, `--- ` as removed; the marker is taken out before the code is
- * highlighted, and the line is classed `og-diff og-diff-add` / `og-diff og-diff-remove`:
+ * highlighted, and the line is classed `diff-add` / `diff-del`, as mdsvex's `[!add]` / `[!del]`
+ * markers class it:
  *
  *   ```js
  *   --- export let count;
