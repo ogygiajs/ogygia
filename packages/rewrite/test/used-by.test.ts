@@ -432,6 +432,27 @@ describe('sheet order', () => {
 			);
 		});
 
+		it('a template inside a rewritten element is no free point: sheets waiting from an earlier chunk go before that element, not inside it', async () => {
+			const { chunk } = response([
+				with_sheets('x-a', [page_sheet('A')]),
+				with_sheets('x-b', [page_sheet('B')])
+			]);
+			await chunk(head_part, { done: false });
+			await chunk(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
+			const two = await chunk('</template></x-host><x-b><template><i>t</i></template></x-b>', {
+				done: false
+			});
+			expect(two.html).toBe(`</template>${A}</x-host>${B}<x-b><template><i>t</i></template></x-b>`);
+			// still inside the outer template: the inner one of a rewritten element frees nothing, A waits on
+			const { chunk: inside } = response([with_sheets('x-a', [page_sheet('A')])]);
+			await inside(head_part, { done: false });
+			await inside(`${region_open}<x-host><template><x-a>a</x-a>`, { done: false });
+			const held = await inside('<x-a><template><i>t</i></template></x-a>', { done: false });
+			expect(held.html).toBe('<x-a><template><i>t</i></template></x-a>');
+			const closed = await inside('</template></x-host><p>p</p>', { done: false });
+			expect(closed.html).toBe(`</template>${A}</x-host><p>p</p>`);
+		});
+
 		it('a template inside a template: the sheet waits for the outer one to close, not the inner', async () => {
 			const { chunk } = response([with_sheets('x-a', [page_sheet('A')])]);
 			await chunk(head_part, { done: false });

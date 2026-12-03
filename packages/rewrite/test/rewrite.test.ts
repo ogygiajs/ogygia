@@ -441,6 +441,32 @@ describe('element rewrites: failures cost only the element', () => {
 		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
 	});
 
+	it('rule_rewrite_outside_unplaced: text put at a point inside a rewritten element, which is never written, is said with the rule’s code', () => {
+		const html = '<p></p><x-a><template></template></x-a><p></p>';
+		const start = html.indexOf('<x-a>');
+		const end = html.indexOf('</x-a>') + 6;
+		const span = {
+			start,
+			end,
+			name: 'x-a',
+			owned: false,
+			context: [],
+			shadow: false,
+			template: false
+		};
+		const outside = new Outside({ outside: '<meta name="w">' } as never, {
+			spans: [span],
+			split: null,
+			safe: true,
+			frees: [html.indexOf('</template>') + 11]
+		});
+		const out: string[] = [];
+		outside.write(html, 0, start, out);
+		outside.write(html, end, html.length, out);
+		expect(out.join('')).not.toContain('<meta name="w">');
+		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
+	});
+
 	it('production says each failure with its code, once per response and element name', async () => {
 		const pass = rewrite_pass(
 			[
