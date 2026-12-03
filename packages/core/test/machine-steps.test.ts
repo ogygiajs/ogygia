@@ -50,6 +50,7 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'waking -> retrying': '#wake_again: its code got no response online, tries left',
 			'waking -> failed': '#hydrate: hydrating threw',
 			'awake -> cold': 'disconnectedCallback',
+			'awake -> failed': '#wake_link render_failed: a render after it woke threw (#2296)',
 			'offline -> cold': 'disconnectedCallback',
 			'offline -> armed': '#wake_again: back online',
 			'retrying -> cold': 'disconnectedCallback',

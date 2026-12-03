@@ -1,10 +1,15 @@
-import type { Life } from '@ogygia/machine';
+import { say, type Life } from '@ogygia/machine';
 
 /** How a class module's loads failed for good: no response came on any try (`dropped`), a
  *  download got an answer and the module still did not load (`failed`: an error status, or a
- *  module it imports that failed), or its loader could not tell which (`unknown`: a module that
- *  shares its chunk). */
-export type ClassFailure = 'dropped' | 'failed' | 'unknown';
+ *  module it imports that failed), its loader refused its URL (`refused`: on no origin the page
+ *  loads code from), its file came and its code threw as it ran (`threw`), or its loader could not
+ *  tell which (`unknown`: a module that shares its chunk). */
+export type ClassFailure = 'dropped' | 'failed' | 'refused' | 'threw' | 'unknown';
+
+/** The failures no later try heals, so a give-up for them lasts for the tab: the server answered,
+ *  or the code itself threw. */
+export const FOR_TAB: ReadonlySet<ClassFailure> = new Set<ClassFailure>(['failed', 'threw']);
 
 type GivenUp = { readonly failure: ClassFailure; readonly until: Life | null };
 
@@ -56,8 +61,9 @@ export function give_up_class(tag: string, failure: ClassFailure, until: Life | 
 }
 
 /** How the module of the class `tag` was given up ({@link give_up_class}) for `owner` (a page's
- *  visit): by that page, or for the tab; `null` when it was not. With no `owner`, by any page
- *  still open (a decode of a page value, which runs once its own page settled the class). */
+ *  visit): by that page, or for the tab; `null` when it was not. With no `owner`, by any holder
+ *  still open, a navigation in flight included: never what a page reads by, only what a look at
+ *  the whole record asks. */
 export function class_give_up(tag: string, owner?: Life | null): ClassFailure | null {
 	for (const given of open_give_ups(path_of(tag)))
 		if (owner === undefined || given.until === null || given.until === owner) return given.failure;
@@ -76,19 +82,66 @@ function open_give_ups(path: string): GivenUp[] {
 	return open;
 }
 
+const fail_read = (error: unknown) => (): never => {
+	throw error;
+};
+
+const FAILED = Symbol.for('ogygia.failed-value');
+
+/** The error the failed value `value` throws where it is read, or `undefined` for any other value:
+ *  read without reading the value, so a compare of two values (page facts against the page data)
+ *  can tell a failed one, and which class it failed for. */
+export function failed_value_error(value: unknown): unknown {
+	return typeof value === 'object' && value !== null
+		? (value as Record<symbol, unknown>)[FAILED]
+		: undefined;
+}
+
+function failed_value(error: unknown): object {
+	const fail = fail_read(error);
+	return new Proxy(
+		{},
+		{
+			get: (_target, key) => {
+				if (key === FAILED) return error;
+				if (key !== 'toJSON') fail();
+			},
+			set: fail,
+			has: fail,
+			ownKeys: fail,
+			getOwnPropertyDescriptor: fail,
+			defineProperty: fail,
+			deleteProperty: fail,
+			getPrototypeOf: fail,
+			setPrototypeOf: fail,
+			isExtensible: fail,
+			preventExtensions: fail
+		}
+	);
+}
+
 /**
- * A page value's reviver (the page seed, a provided context) over `inner`, the hub's: an instance
- * of a class whose module was given up ({@link give_up_class}) reads as `undefined`, the failure
- * said already; any other failure is the decode's.
+ * A page value's reviver (the page seed, page facts, a streamed page value, a remote seed, a
+ * provided context) over `inner`, the hub's: an instance whose class is not loaded (its module
+ * failed, or was never loaded here) reads as a failed value, which throws the decode's
+ * `transportable_class_missing` where it is read (#2296). The page said its give-up already
+ * (../runtime/wire-classes.ts); a region that reads it fails with it. Any other failure is the
+ * decode's.
  */
 export function page_value_reviver(inner: (ref: never) => unknown): (ref: never) => unknown {
 	return (ref) => {
 		try {
 			return inner(ref);
 		} catch (error) {
-			const tag = (ref as { t?: unknown } | null)?.t;
-			if (typeof tag === 'string' && class_given_up(tag)) return undefined;
-			throw error;
+			if ((error as { code?: unknown } | null)?.code !== 'transportable_class_missing') throw error;
+			say_unimported(error as Error);
+			return failed_value(error);
 		}
 	};
 }
+
+const unimported = import.meta.env?.DEV ? say() : null;
+
+const say_unimported: (error: Error) => void = $dev(function say_unimported(error: Error): void {
+	if (error.cause === undefined) unimported?.once(error.message, () => console.warn(error));
+});

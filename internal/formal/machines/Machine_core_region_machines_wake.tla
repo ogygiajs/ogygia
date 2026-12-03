@@ -11,7 +11,7 @@ Steps == [s \in States |->
     CASE s = "cold" -> {"armed"}
       [] s = "armed" -> {"cold", "waking"}
       [] s = "waking" -> {"cold", "awake", "offline", "retrying", "failed"}
-      [] s = "awake" -> {"cold"}
+      [] s = "awake" -> {"cold", "failed"}
       [] s = "offline" -> {"cold", "armed"}
       [] s = "retrying" -> {"cold", "armed"}
       [] s = "failed" -> {"cold"}]
@@ -29,6 +29,7 @@ Go_waking_offline == ~stopped /\ state = "waking" /\ state' = "offline" /\ UNCHA
 Go_waking_retrying == ~stopped /\ state = "waking" /\ state' = "retrying" /\ UNCHANGED stopped
 Go_waking_failed == ~stopped /\ state = "waking" /\ state' = "failed" /\ UNCHANGED stopped
 Go_awake_cold == ~stopped /\ state = "awake" /\ state' = "cold" /\ UNCHANGED stopped
+Go_awake_failed == ~stopped /\ state = "awake" /\ state' = "failed" /\ UNCHANGED stopped
 Go_offline_cold == ~stopped /\ state = "offline" /\ state' = "cold" /\ UNCHANGED stopped
 Go_offline_armed == ~stopped /\ state = "offline" /\ state' = "armed" /\ UNCHANGED stopped
 Go_retrying_cold == ~stopped /\ state = "retrying" /\ state' = "cold" /\ UNCHANGED stopped
@@ -46,6 +47,7 @@ Next ==
     \/ Go_waking_retrying
     \/ Go_waking_failed
     \/ Go_awake_cold
+    \/ Go_awake_failed
     \/ Go_offline_cold
     \/ Go_offline_armed
     \/ Go_retrying_cold

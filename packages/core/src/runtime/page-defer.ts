@@ -1,5 +1,6 @@
+import { STALE } from '@ogygia/machine';
 import { boot_link } from './lazy-link.ts';
-import { L_WITH_DEVALUE } from './boot-link-index.ts';
+import { L_PAGE_TEXT_READY, L_WITH_DEVALUE } from './boot-link-index.ts';
 import { OgygiaError } from '../messages/lazy.ts';
 import {
 	PAGE_DEFER_KEY,
@@ -102,6 +103,14 @@ export function install_page_defer(
 	r.revivers = page_defer_revivers(extra_revivers);
 	r.live = (id, ok, encoded) => {
 		(r.arriving ??= new Set()).add(id);
+		const ready = boot_link()[L_PAGE_TEXT_READY]?.(encoded);
+		if (ready === STALE) gone(id);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a page's settle of its classes never rejects: it resolves once each is loaded or given up, or STALE once its page ended
+		else if (ready) void ready.then((all) => (all === STALE ? gone(id) : read(id, ok, encoded)));
+		else read(id, ok, encoded);
+	};
+	const gone = (id: number): void => settle(id, false, unresolved('stream'));
+	const read = (id: number, ok: boolean, encoded: string): void =>
 		boot_link()[L_WITH_DEVALUE](
 			({ parse }) => {
 				let value: unknown = null;
@@ -113,7 +122,6 @@ export function install_page_defer(
 			},
 			() => settle(id, false, unresolved('devalue'))
 		);
-	};
 	const queued = r.q;
 	r.q = [];
 	if (queued) for (const [id, ok, encoded] of queued) r.live(id, ok, encoded);

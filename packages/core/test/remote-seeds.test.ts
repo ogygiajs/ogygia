@@ -5,6 +5,7 @@ import { beforeEach, afterEach, expect, test, vi } from 'vitest';
 
 const seeded = vi.hoisted(() => [] as string[]);
 vi.mock('../src/shims/kit-remote/client-stub.ts', () => ({
+	app: { decoders: {} },
 	seed_query_responses: (text: string) => seeded.push(text)
 }));
 

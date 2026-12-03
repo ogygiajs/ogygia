@@ -221,6 +221,13 @@ describe('page-defer codec round-trip', () => {
 		await expect(p).resolves.toBe('EARLY');
 	});
 
+	it('a mangled streamed chunk settles its promise with null, never leaving its {#await} pending', async () => {
+		install_page_defer();
+		const p = create_deferred(13);
+		(g[PAGE_DEFER_GLOBAL] as (i: number, o: boolean, e: string) => void)(13, true, '[{"x":9}');
+		await expect(p).resolves.toBeNull();
+	});
+
 	it('a rejected promise streams as an error and rejects the client Promise', async () => {
 		install_page_defer();
 		const p = create_deferred(3);
