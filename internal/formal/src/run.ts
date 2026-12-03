@@ -74,16 +74,35 @@ function check_model(
 const said = (c: Checked): string =>
 	`${c.result.status}${c.result.name === undefined ? '' : ` ${c.result.name}`}${c.result.message === undefined ? '' : `: ${c.result.message}`}`;
 
-function main(): void {
-	const started = performance.now();
-	const modules = read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
+/** What a check of the models found. */
+export interface Outcome {
+	/** Every way a model failed; none when they all hold and every planted bug is caught. */
+	readonly failures: readonly string[];
+	/** Each caught bug's trace, by file name in `traces/`. */
+	readonly traces: ReadonlyMap<string, string>;
+	/** One line per model. */
+	readonly lines: readonly string[];
+	readonly states: number;
+	readonly properties: number;
+	readonly live: number;
+	readonly planted: number;
+}
+
+/** The formal area's modules: promises, designs and the generated machines. */
+export function formal_modules(): Record<string, string> {
+	return read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
+}
+
+/** Checks `models` over `modules`: each design with no bug, and each planted bug alone. */
+export function check_models(models: readonly Model[], modules: Record<string, string>): Outcome {
 	const failures: string[] = [];
-	const traces = new Set<string>();
+	const traces = new Map<string, string>();
+	const lines: string[] = [];
 	let states = 0;
 	let properties = 0;
 	let planted = 0;
 	let live = 0;
-	for (const m of MODELS) {
+	for (const m of models) {
 		const all = [...m.invariants, ...m.properties, ...m.liveness];
 		properties += all.length;
 		live += m.liveness.length;
@@ -107,7 +126,7 @@ function main(): void {
 			failures.push(`${m.name}: the design does not hold: ${said(design)}`);
 			for (const line of steps(design)) failures.push(`    ${line}`);
 		}
-		console.log(
+		lines.push(
 			`formal: ${m.name}: ${design.result.status}, ${design.result.distinct} states, ${all.length} properties (${Math.round(design.ms)} ms)`
 		);
 		for (const b of m.bugs) {
@@ -138,9 +157,8 @@ function main(): void {
 			}
 			const file = `${m.name}.${b.name}.txt`;
 			const today = m.today.find((t) => t.bug === b.name);
-			traces.add(file);
-			writeFileSync(
-				join(TRACES, file),
+			traces.set(
+				file,
 				[
 					`${m.name}, with the planted bug ${b.name}: ${b.what}`,
 					`${stuck ? 'It leaves the design stuck.' : `It breaks ${b.breaks}.`}${today === undefined ? '' : ` Main still has this bug: #${today.issue}.`}`,
@@ -151,15 +169,23 @@ function main(): void {
 			);
 		}
 	}
-	for (const file of readdirSync(TRACES)) if (!traces.has(file)) rmSync(join(TRACES, file));
+	return { failures, traces, lines, states, properties, live, planted };
+}
+
+function main(): void {
+	const started = performance.now();
+	const out = check_models(MODELS, formal_modules());
+	for (const line of out.lines) console.log(line);
+	mkdirSync(TRACES, { recursive: true });
+	for (const [file, text] of out.traces) writeFileSync(join(TRACES, file), text);
+	for (const file of readdirSync(TRACES)) if (!out.traces.has(file)) rmSync(join(TRACES, file));
 	const seconds = ((performance.now() - started) / 1000).toFixed(1);
 	console.log(
-		`formal: ${MODELS.length} models, ${properties} properties (${live} liveness), ${planted} planted bugs, ${states} states, ${seconds} s`
+		`formal: ${MODELS.length} models, ${out.properties} properties (${out.live} liveness), ${out.planted} planted bugs, ${out.states} states, ${seconds} s`
 	);
-	if (failures.length === 0) return;
-	for (const f of failures) console.error(`formal: ${f}`);
+	if (out.failures.length === 0) return;
+	for (const f of out.failures) console.error(`formal: ${f}`);
 	process.exit(1);
 }
 
-mkdirSync(TRACES, { recursive: true });
-main();
+if (process.argv[1] === import.meta.filename) main();
