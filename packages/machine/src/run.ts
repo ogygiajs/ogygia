@@ -78,7 +78,7 @@ class Telling {
 	}
 }
 
-const telling = new Telling();
+const telling = /* @__PURE__ */ new Telling();
 
 function told(name: string, from: State, to: State | null, m: { readonly now: State }): void {
 	telling.tell([name, from, to, m]);
