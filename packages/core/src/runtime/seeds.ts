@@ -8,6 +8,7 @@ import { kit_page_thread } from './kit-page-thread.svelte.ts';
 import { boot_link } from './lazy-link.ts';
 import { remote_seeds, remote_seeds_on } from 'ogygia:boot/remote-seeds';
 import { page_value_decoders } from './page-decoders.ts';
+import { failed_value_error } from '../class-downloads.ts';
 import {
 	L_ROUTER,
 	L_RUNTIME_SESSION,
@@ -159,9 +160,17 @@ function absorb_page_facts(): void {
 	);
 }
 
+/** A failed value (its class did not load), written as the error it throws, never read. */
+const failed_as_written = (_key: string, value: unknown): unknown => {
+	const error = failed_value_error(value);
+	return error === undefined
+		? value
+		: { failed: String((error as Error | null)?.message ?? error) };
+};
+
 function same_json(a: unknown, b: unknown): boolean {
 	try {
-		return JSON.stringify(a) === JSON.stringify(b);
+		return JSON.stringify(a, failed_as_written) === JSON.stringify(b, failed_as_written);
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a value that cannot be written is told apart: it counts as newer, and the warning names its key
 	} catch {
 		return false;

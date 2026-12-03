@@ -261,28 +261,6 @@ it('a remote seed holding a class that was given up seeds every other query, and
 	}
 });
 
-it('a streamed page value holding a class that was given up resolves with the rest of it, and that value fails when read (#2326)', async () => {
-	const Stamp = wired(SENT('streamed-gone'));
-	seed('streamed-gone', { round: 'a' });
-	seed_page_once();
-	note_class_download(away_path('streamed-gone'), DROPPED);
-	give_up_class(AWAY('streamed-gone'), 'failed', null);
-	(globalThis as unknown as Record<string, (i: number, o: boolean, e: string) => void>)[
-		PAGE_DEFER_GLOBAL
-	](
-		2326,
-		true,
-		stringify(
-			{ stamp: new Stamp('streamed'), fresh: 'b' },
-			{ [REF_WIRE_KEY]: ref_reducer() }
-		).replaceAll(SENT('streamed-gone'), AWAY('streamed-gone'))
-	);
-
-	const value = (await create_deferred(2326)) as { stamp?: unknown; fresh?: unknown } | null;
-	expect(value?.fresh, 'the value beside it is not lost').toBe('b');
-	fails_when_read(value?.stamp);
-});
-
 it('a class given up as dropped is given up while its page lasts, then tried again; one that failed with an answer stays given up', () => {
 	const page = rootLife();
 	expect(give_up_class('test/given-dropped#A', 'dropped', page)).toBe(true);

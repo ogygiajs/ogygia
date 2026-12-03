@@ -86,12 +86,25 @@ const fail_read = (error: unknown) => (): never => {
 	throw error;
 };
 
+/** What a failed value answers with the error it throws (a `Symbol.for` key: the codec that made it
+ *  can be another bundle's copy of this module). */
+const FAILED = Symbol.for('ogygia.failed-value');
+
+/** The error the failed value `value` throws where it is read, or `undefined` for any other value:
+ *  read without reading the value, so a compare of two values (page facts against the page data)
+ *  can tell a failed one, and which class it failed for. */
+export function failed_value_error(value: unknown): unknown {
+	return typeof value === 'object' && value !== null
+		? (value as Record<symbol, unknown>)[FAILED]
+		: undefined;
+}
+
 function failed_value(error: unknown): object {
 	const fail = fail_read(error);
 	return new Proxy(
 		{},
 		{
-			get: fail,
+			get: (_target, key) => (key === FAILED ? error : key === 'toJSON' ? undefined : fail()),
 			set: fail,
 			has: fail,
 			ownKeys: fail,

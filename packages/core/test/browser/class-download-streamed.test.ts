@@ -43,6 +43,7 @@ const { transport_decoders } = await import('../../src/runtime/app-transport.ts'
 const { register_wire_kind, __register_transportable, wire } =
 	await import('../../src/live-transport.ts');
 const { REF_WIRE_KEY, ref_reducer, ref_reviver } = await import('../../src/ref.ts');
+const { give_up_class, note_class_download } = await import('../../src/class-downloads.ts');
 
 /** The tag the server's class is sent under here, renamed to {@link TAG} on the way. */
 const SENT = 'test/streamed-sent#Stamp';
@@ -91,6 +92,43 @@ test('a streamed page value holding a class no island loaded yet reads with its 
 		unmark();
 		seed.remove();
 	}
+});
+
+test('a streamed page value holding a class that was given up resolves with the rest of it, and that value fails when read (#2326)', async () => {
+	const SENT_GONE = 'test/streamed-sent-gone#Stamp';
+	const GONE = 'test/streamed-gone#Stamp';
+	class Gone {
+		static [wire] = { encode: (s: Gone) => s.label, decode: (label: string) => new Gone(label) };
+		readonly label: string;
+		constructor(label: string) {
+			this.label = label;
+		}
+	}
+	__register_transportable(SENT_GONE, Gone);
+	const DROPPED = new TypeError('Failed to fetch dynamically imported module: gone.js');
+	note_class_download('test/streamed-gone', DROPPED);
+	give_up_class(GONE, 'failed', null);
+	(globalThis as unknown as Record<string, (i: number, o: boolean, e: string) => void>)[
+		PAGE_DEFER_GLOBAL
+	](
+		2326,
+		true,
+		stringify(
+			{ stamp: new Gone('streamed'), fresh: 'b' },
+			{ [REF_WIRE_KEY]: ref_reducer() }
+		).replaceAll(SENT_GONE, GONE)
+	);
+
+	const value = (await create_deferred(2326)) as { stamp?: { label?: unknown }; fresh?: unknown };
+	expect(value.fresh, 'the value beside it is not lost').toBe('b');
+	let thrown: { code?: unknown; cause?: unknown } | null = null;
+	try {
+		void value.stamp?.label;
+	} catch (error) {
+		thrown = error as { code?: unknown; cause?: unknown };
+	}
+	expect(thrown?.code, 'it fails when read').toBe('transportable_class_missing');
+	expect(thrown?.cause).toBe(DROPPED);
 });
 
 test('a streamed value of the page a navigation swapped out loads nothing for the page on screen, is never decoded and says nothing, not even a dev warning: the stream is its own document’s page’s (#2326)', async () => {
