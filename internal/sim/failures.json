@@ -2942,6 +2942,12 @@
 			"name": "errors as a FUNCTION (not a snippet), naming the prop and the callback case"
 		},
 		{
+			"site": "packages/core/src/region-snippet.ts > prepare_region_props > throw:0",
+			"reason": "a test reaches it: a callback that takes no arguments is refused before it runs; the throw removed lets the callback run and the test red",
+			"test": "packages/core/test/plain-function-prop.test.ts",
+			"name": "a callback that does not throw is refused before it runs, never crossing as an empty snippet"
+		},
+		{
 			"site": "packages/core/src/region-snippet.ts > capture_static > throw:0",
 			"reason": "a test reaches it: with no snippet renderer installed the throw removed turns the test red",
 			"test": "packages/core/test/snippet-freeze-not-installed.test.ts",
@@ -5118,6 +5124,18 @@
 			"reason": "a test reaches its recovery path; proved by the autopilot: the throw removed turns the test red",
 			"test": "packages/compiler/test/audit-fixes.test.ts",
 			"name": "errors when marked import is used as dotted Menu.Item"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > FileCompilation > lower > throw:2",
+			"reason": "a test reaches it: a callback in an island-child snippet that the portable step keeps in place; the throw removed lets the build pass and the test red",
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "a callback in an island-child snippet that stays in place (it changes page state) is refused"
+		},
+		{
+			"site": "packages/compiler/src/region/transform.ts > FileCompilation > visit_usages > throw:1",
+			"reason": "a test reaches it: a callback written into a wake island's props on a csr=false route; the throw removed lets the build pass and the test red",
+			"test": "packages/compiler/test/transform-edges.test.ts",
+			"name": "names the host with its line and column, the island and the prop"
 		},
 		{
 			"site": "packages/compiler/src/region/transform.ts > FileCompilation > analyze > catch:0",

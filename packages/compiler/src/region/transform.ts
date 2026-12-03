@@ -21,6 +21,13 @@ import {
 } from './emit.ts';
 import type { SvelteNode, HostImport, RegionMark } from './ir.ts';
 import { check_marked_uses, marked_import_bindings } from './marked-imports.ts';
+import {
+	function_prop,
+	scope_after_const,
+	scope_inside,
+	script_functions,
+	type FunctionScope
+} from './function-props.ts';
 import path from 'node:path';
 import { blank_styles } from '../blank-styles.ts';
 import { OgygiaError, warn } from '../messages.ts';
@@ -729,6 +736,7 @@ class FileCompilation {
 	#export_names!: Map<string, string>;
 	#has_island_children!: boolean;
 	#static_placed!: Set<string>;
+	#function_props_in_snippets: Array<{ root: SvelteNode; refusal: Error }> = [];
 	#has_island_hint!: boolean;
 	#to_kit: Array<{ start: number; end: number; text: string }> = [];
 
@@ -1059,8 +1067,16 @@ class FileCompilation {
 		});
 	}
 
-	#visit_usages(nodes: SvelteNode[]) {
+	#visit_usages(
+		nodes: SvelteNode[],
+		scope: FunctionScope | null,
+		island_child = false,
+		live_root: SvelteNode | null = null
+	) {
 		for (const node of nodes ?? []) {
+			if (scope && node.type === 'ConstTag') scope = scope_after_const(node, scope);
+			const root = island_child && node.type === 'SnippetBlock' ? (live_root ?? node) : live_root;
+			let live = false;
 			if (node.type === 'Component') {
 				const name = node.name || '';
 				if (name.includes('.')) {
@@ -1090,11 +1106,29 @@ class FileCompilation {
 							(n: SvelteNode) => !(n.type === 'Text' && !String(n.data ?? '').trim())
 						);
 						if (kids.length) this.#has_island_children = true;
+						live = this.#snippets_go_live(mark);
+						const attr = scope && function_prop(node, scope);
+						if (attr) {
+							const refusal = new OgygiaError('region_function_prop', {
+								at: `${this.#rel_host}:${line_col(this.#source, attr.start)}`,
+								tag: name,
+								prop: String(attr.name)
+							});
+							if (!root) throw refusal;
+							this.#function_props_in_snippets.push({ root, refusal });
+						}
 					}
 				}
 			}
-			for (const k of CHILD_KEYS) if (node[k]?.nodes) this.#visit_usages(node[k].nodes);
+			const inner = scope && scope_inside(node, scope);
+			for (const k of CHILD_KEYS)
+				if (node[k]?.nodes)
+					this.#visit_usages(node[k].nodes, inner, live && k === 'fragment', root);
 		}
+	}
+
+	#snippets_go_live(mark: RegionMark | undefined): boolean {
+		return !this.#id.includes('node_modules') && !!mark && is_wake_island(mark);
 	}
 
 	#posix_rel(abs: string) {
@@ -1205,7 +1239,12 @@ class FileCompilation {
 
 		this.#has_island_children = false;
 		this.#static_placed = new Set();
-		this.#visit_usages(ast.fragment?.nodes ?? []);
+		this.#visit_usages(
+			ast.fragment?.nodes ?? [],
+			ctx.routeCsr === false && [...marked_components.values()].some(is_wake_island)
+				? script_functions([instance_body, module_body])
+				: null
+		);
 
 		this.#ast = ast;
 		this.#instance_body = instance_body;
@@ -1474,7 +1513,7 @@ class FileCompilation {
 				if (is_component_node(node)) {
 					const base_name = String(node.name || '').split('.')[0];
 					const mark = marked_components.get(base_name);
-					const island_site = !!mark && !['lake', 'server', 'held'].includes(mark.strategy);
+					const island_site = this.#snippets_go_live(mark);
 					const import_spec = String(imports.get(base_name)?.node?.source?.value ?? '');
 					const from_generated = import_spec.startsWith(OGYGIA_SCHEME);
 					for (const child of node.fragment?.nodes ?? []) {
@@ -1537,6 +1576,7 @@ class FileCompilation {
 		const portable_imports: string[] = [];
 		const portable_seen = new Set<string>();
 		let native_seq = 0;
+		const went_live = new Set<SvelteNode>();
 		const host_style_src = ast.css ? source.slice(ast.css.start, ast.css.end) : '';
 		for (const { comp, snip } of outer_candidates) {
 			const name = snip.expression.name;
@@ -1720,7 +1760,10 @@ ${host_style}`;
 				` ${name}={${OG_PORTABLE}(${native_name}, ${entry_ref}, ${cap_obj}, ${JSON.stringify(url)})}`
 			);
 			portable_emitted = true;
+			went_live.add(snip);
 		}
+		for (const { root, refusal } of this.#function_props_in_snippets)
+			if (!went_live.has(root)) throw refusal;
 
 		{
 			if (portable_emitted) {

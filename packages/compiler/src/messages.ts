@@ -337,6 +337,35 @@ export const BUILD_ERRORS = {
 			until its HTML arrives.
 		`
 	},
+	region_function_prop: {
+		text: (a: { at: string; tag: string; prop: string }): string => prose`
+			${a.at}: island <${a.tag}> gets a function for its prop \`${a.prop}\`. This page has
+			\`csr = false\`, so the island's props are sent to the browser as data, and a function
+			cannot be sent that way. Keep the behavior inside the island component and pass plain
+			data, or wrap the function in import.meta.og.$((…) => …) so a handle to it crosses.
+			og.$ captures the locals it reads by value, so a callback that changes the page's state
+			does not change it there.
+		`,
+		details: (): string => prose`
+			An island's props travel from the server to the browser as data. A callback such as
+			\`onSave={() => save()}\` cannot travel that way, and a snippet is the only function that
+			can. On a route with \`csr = false\` the build refuses a function it can see in an
+			island's props: an inline function, or a name the component's script or a \`{@const}\`
+			binds to one. An island inside a \`{#snippet}\` handed to another island is not checked:
+			that snippet crosses as browser code, so a callback there works.
+
+			The build cannot see every function. A spread (\`{...props}\`), and a callback that comes
+			from the component's own \`$props()\`, are checked only when the page renders: a function
+			that takes no arguments stops the render with \`function_prop_cannot_cross\`, and one that
+			takes arguments is still taken for a snippet.
+
+			Move the behavior into the island, so it runs where the island runs. When the island
+			really must call back into code outside it, mark that function with
+			\`import.meta.og.$((args) => …)\`, which crosses as a handle. The handle carries the
+			locals the function reads as values, so a callback that assigns to the page's state
+			changes only its own copy.
+		`
+	},
 	region_dotted_tag: {
 		text: (a: { host: string; tag: string; import: string }): string => prose`
 			${a.host}: dotted tag \`<${a.tag}>\` is not supported for region import '${a.import}'.
