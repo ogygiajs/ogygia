@@ -19,8 +19,6 @@ import { TEST_MARK, mark_live_head } from './_response-mark.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { seed_once } from '../../src/runtime/remote-seeds.ts';
 import { query_responses } from '../../src/shims/kit-remote/client-stub.ts';
-import { create_deferred } from '../../src/runtime/page-defer.ts';
-import { PAGE_DEFER_GLOBAL } from '../../src/page-defer.ts';
 import { publish_kit_page, unpublish_kit_page } from './_kit-thread.svelte.ts';
 
 init(link_boot());

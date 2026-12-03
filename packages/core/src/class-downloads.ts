@@ -102,7 +102,10 @@ function failed_value(error: unknown): object {
 	return new Proxy(
 		{},
 		{
-			get: (_target, key) => (key === FAILED ? error : key === 'toJSON' ? undefined : fail()),
+			get: (_target, key) => {
+				if (key === FAILED) return error;
+				if (key !== 'toJSON') fail();
+			},
 			set: fail,
 			has: fail,
 			ownKeys: fail,
