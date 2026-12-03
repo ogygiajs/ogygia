@@ -400,10 +400,7 @@ function unfollowed(ast: unknown, d: Definers, own: boolean, from: string | unde
 				node,
 				`a dynamic import of ${MACHINE_PACKAGE} hands its definers on where the reader cannot follow them: import { machine } from '${MACHINE_PACKAGE}' at the top of the module`
 			);
-		if (
-			is(node, 'CallExpression') &&
-			(node.arguments as unknown[]).some((a) => whole(text_of(a)))
-		)
+		if (is(node, 'CallExpression') && (node.arguments as unknown[]).some((a) => whole(text_of(a))))
 			say(
 				node,
 				`${MACHINE_PACKAGE} is loaded here at run time (require, createRequire), which hands its definers on where the reader cannot follow them: import { machine } from '${MACHINE_PACKAGE}' at the top of the module`
