@@ -379,12 +379,13 @@ const REMOTE_PAGE_DATA = `${JSON.stringify({
 	type: 'data',
 	nodes: [{ type: 'data', data: [{ who: 1 }, 'alice'], uses: {} }]
 })}\n`;
-function remote_calls(n: number) {
+function remote_calls(n: number, remote = true) {
 	const lookups = { n: 0 };
 	const events = Array.from({ length: n }, (_, i) => {
-		const request = new Request(`https://app.test/_app/remote/abc/header${i}`, {
-			headers: { referer: `https://app.test/p/${i}`, 'sec-fetch-site': 'same-origin' }
-		});
+		const request = new Request(
+			remote ? `https://app.test/_app/remote/abc/header${i}` : `https://app.test/p/${i}`,
+			{ headers: { referer: `https://app.test/p/${i}`, 'sec-fetch-site': 'same-origin' } }
+		);
 		return {
 			url: new URL(request.url),
 			request,
@@ -393,7 +394,7 @@ function remote_calls(n: number) {
 			route: { id: null },
 			params: {},
 			isDataRequest: false,
-			isRemoteRequest: true,
+			isRemoteRequest: remote,
 			setHeaders() {},
 			platform: undefined,
 			locals: {},
@@ -494,6 +495,36 @@ bench(
 		remote_renders(
 			ctx,
 			() => render_region_html(RemoteWho, '/who.js', REMOTE_LONG_PROPS, false, REMOTE_READS),
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'in-page render: a region the build proves reads nothing never walks its long plain list',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteMenu, '/menu.js', REMOTE_LONG_PROPS, false, REMOTE_PLAIN),
+			0
+		),
+	{ setup: () => remote_calls(20, false), scale: (_ctx, k) => remote_calls(20 * k, false) }
+);
+
+bench(
+	'remote call: a region proven to read nothing, after one that looked its page up, never walks its long plain list',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			async () =>
+				(await render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS)) +
+				(await render_region_html(
+					RemoteMenu,
+					'/menu.js',
+					REMOTE_LONG_PROPS,
+					false,
+					REMOTE_PLAIN
+				)),
 			1
 		),
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
