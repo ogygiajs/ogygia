@@ -2573,6 +2573,50 @@
 			"reason": "test isolation: closes the process's lookups scope, runs only between tests"
 		},
 		{
+			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > get tag",
+			"reason": "asked only by a cache that would keep a render (a cached hole's key, a kept render's check), never by a render no cache keeps: one native SHA-256 of the data answer's text the lookup already read, once per looked-up facts, a field read after; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > LookedUpFacts > constructor",
+			"reason": "once per looked-up page facts a render reads: one field write; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > facts_read",
+			"reason": "per read of looked-up page.data in a render for a page: one WeakMap read (and one LookedUpFacts the first time), no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > note_facts_read",
+			"reason": "per read of looked-up page.data in a render for a page: two WeakMap reads and one read-set note by reference, no hashing; proven in packages/core/test/render-cache-page-identity.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > render_page_facts_tag",
+			"reason": "once per cached hole that reads page.data (the islands endpoint's key, a request not cloneable): two WeakMap reads and the facts' tag, hashed once per looked-up facts; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/reads.ts > ReadSet > get pageFacts",
+			"reason": "a field read: one per kept-or-not decision of a cached render; proven in packages/core/test/render-cache-page-identity.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/reads.ts > ReadSet > get pageKeys",
+			"reason": "a field read: one per facts script of an answer rendered for a page; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/plugin/reads.ts > ReadSet > ask",
+			"reason": "once per island that asks for page.data keys in a render for a page (Region.svelte's record): one merge_seed_ask per set up the chain (two or three sets); proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > reads_now",
+			"reason": "one async-context read and one WeakMap read, per island ask and per facts script in a render for a page; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-cache.ts > render_alone",
+			"reason": "once per hole render no cache keeps: one AsyncLocalStorage run and one read set around a whole Svelte render (an async render body, not cloneable); proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-cache.ts > render_alone > trace_reads:0~ecd5f1",
+			"reason": "the arrow render_alone hands trace_reads: one call of the caller's render body; proven in packages/core/test/hole-cache-page-visitor.test.ts"
+		},
+		{
 			"id": "packages/core/src/server/page-facts.ts > answering_lookup",
 			"reason": "once per lookup data request ogygia's handle answers (a Kit resolve promise, not cloneable): one map read, one then, constant work; proven in packages/core/test/handle-failures.test.ts"
 		},
