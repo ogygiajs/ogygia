@@ -95,6 +95,101 @@ function no_flight_out(test: unknown): boolean {
 	);
 }
 
+/** A machine definition as its source spells it, and where its call starts. */
+export interface ReadDefinition {
+	readonly name: string;
+	readonly initial: string;
+	readonly steps: Readonly<Record<string, readonly string[]>>;
+	/** Each state that ends on its own: its step, and its `ms` when written as a number. */
+	readonly after: Readonly<Record<string, { readonly to: string; readonly ms: number | null }>>;
+	/** The offset of the definition's call in the source. */
+	readonly at: number;
+}
+
+/** A definer call whose definition is not plain data, and why. */
+export interface Unread {
+	readonly at: number;
+	readonly why: string;
+}
+
+/** A state's timeout config as data; null when it is not plain. */
+function after_of(
+	n: unknown,
+	consts: Map<string, unknown>
+): Record<string, { to: string; ms: number | null }> | null {
+	let o = bare(n);
+	if (o === undefined) return {};
+	if (is(o, 'Identifier')) o = bare(consts.get(o.name as string));
+	if (!is(o, 'ObjectExpression')) return null;
+	const out: Record<string, { to: string; ms: number | null }> = {};
+	for (const p of o.properties as Node[]) {
+		if (!is(p, 'Property')) return null;
+		const k = p.key as Node;
+		const from = is(k, 'Identifier') ? (k.name as string) : literal(k);
+		const v = bare(p.value);
+		if (from === null || !is(v, 'ObjectExpression')) return null;
+		const to = literal(prop(v, 'to'));
+		if (to === null) return null;
+		const ms = bare(prop(v, 'ms'));
+		out[from] = { to, ms: is(ms, 'Literal') && typeof ms.value === 'number' ? ms.value : null };
+	}
+	return out;
+}
+
+/** The definer of a `definer<S>()({ ... })` call, or null. */
+function definer_of(n: Node): string | null {
+	const callee = n.callee as Node;
+	const definer = is(callee, 'CallExpression') ? (callee.callee as Node) : null;
+	if (is(definer, 'Identifier') && DEFINERS.has(definer.name as string))
+		return definer.name as string;
+	if (
+		is(definer, 'MemberExpression') &&
+		is(definer.property, 'Identifier') &&
+		DEFINERS.has(definer.property.name as string)
+	)
+		return definer.property.name as string;
+	return null;
+}
+
+/**
+ * Every machine definition in a parsed module (`machine<S>()({ ... })`, `$machine`, the runtime's
+ * `definition` and `runDefinition`), read as data: its steps written in place or a const of the
+ * module. A definer call whose name, initial, steps or timeouts are not plain data is `unread`,
+ * with the reason.
+ */
+export function read_definitions(ast: unknown): { defs: ReadDefinition[]; unread: Unread[] } {
+	const consts = new Map<string, unknown>();
+	for (const s of (ast as Node).body as Node[])
+		if (is(s, 'VariableDeclaration'))
+			for (const d of s.declarations as Node[])
+				if (is(d.id, 'Identifier')) consts.set(d.id.name as string, d.init);
+	const defs: ReadDefinition[] = [];
+	const unread: Unread[] = [];
+	walk(ast, (n) => {
+		if (!is(n, 'CallExpression') || definer_of(n) === null) return;
+		const at = n.start as number;
+		const config = bare((n.arguments as unknown[])[0]);
+		if (!is(config, 'ObjectExpression'))
+			return void unread.push({ at, why: 'its config is not an object literal' });
+		const name = literal(prop(config, 'name'));
+		if (name === null) return void unread.push({ at, why: 'its name is not a string literal' });
+		const initial = literal(prop(config, 'initial'));
+		if (initial === null)
+			return void unread.push({ at, why: `${name}: its initial is not a string literal` });
+		const steps = steps_of(prop(config, 'steps'), consts);
+		if (steps === null)
+			return void unread.push({
+				at,
+				why: `${name}: its steps are not an object literal of string lists (in place, or a const of the module)`
+			});
+		const after = after_of(prop(config, 'after'), consts);
+		if (after === null)
+			return void unread.push({ at, why: `${name}: its after is not an object literal` });
+		defs.push({ name, initial, steps, after, at });
+	});
+	return { defs, unread };
+}
+
 function walk(n: unknown, visit: (n: Node) => void): void {
 	if (Array.isArray(n)) {
 		for (const c of n) walk(c, visit);
@@ -189,27 +284,14 @@ export function universe(root: string): Map<string, MachineDef> {
 						? 'kept'
 						: 'any';
 			const named_here = flights_named.length;
+			for (const d of read_definitions(ast).defs)
+				out.set(d.name, { name: d.name, pkg, file: rel, initial: d.initial, steps: d.steps });
 			walk(ast, (n) => {
 				if (!is(n, 'CallExpression')) return;
 				const callee = n.callee as Node;
 				const config = bare((n.arguments as unknown[])[0]);
 				if (!is(config, 'ObjectExpression')) return;
-				// machine<S>()({ ... }), $machine<S>()({ ... }), rt.definition<S>()({ ... })
-				const definer = is(callee, 'CallExpression') ? (callee.callee as Node) : null;
-				if (
-					(is(definer, 'Identifier') && DEFINERS.has(definer.name as string)) ||
-					(is(definer, 'MemberExpression') &&
-						is(definer.property, 'Identifier') &&
-						DEFINERS.has(definer.property.name as string))
-				) {
-					const steps = steps_of(prop(config, 'steps'), consts);
-					const initial = literal(prop(config, 'initial'));
-					if (steps === null || initial === null) return;
-					const name = literal(prop(config, 'name'));
-					if (name === null) return;
-					out.set(name, { name, pkg, file: rel, initial, steps });
-					return;
-				}
+				if (definer_of(n) !== null) return;
 				// flights({ name }), flights.keyed<I>()({ name }), link().flights.keyed<I>()({ name }),
 				// plainFlights({ name }), plainFlights.keyed<I>()({ name })
 				const names_flights = (n: unknown): boolean =>
