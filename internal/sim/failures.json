@@ -3164,6 +3164,12 @@
 			"name": "a hole and its island: at rest off the page, its answer and its island on it"
 		},
 		{
+			"site": "packages/core/src/runtime/core.ts > say_stale_load > reject:0",
+			"reason": "a module that throws after its wake went STALE is said here, since nothing else hears it; a test reaches it, and the handler emptied turns that test red (run by hand)",
+			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
+			"name": "a module that throws after its region left the page says its failure"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/core/test/browser/hole-lifecycle.test.ts",

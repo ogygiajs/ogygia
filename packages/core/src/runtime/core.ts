@@ -335,6 +335,11 @@ function say_island_failed(entry: string | null, err: unknown): void {
 		console.error(new OgygiaError('island_hydrate_failed', { entry }), err);
 	}
 }
+function say_stale_load(entry: string, code: Promise<unknown>): void {
+	code.then(undefined, (err: unknown) => {
+		if (failed_download(err) === null) say_island_failed(entry, err);
+	});
+}
 function say_program_missing(entry: string, program: 'hole' | 'live'): void {
 	console.error(new OgygiaError('region_program_missing', { entry, program }));
 }
@@ -1298,6 +1303,7 @@ class OgygiaRegion extends HTMLElement {
 		const times: WakeTimes = { t0, loaded: t0, turn: undefined };
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'region.hydrate.start', ...dt_ids(this) });
 		if (regionMount) client_region_mount(this);
+		let woke: string | null = null;
 		try {
 			// wait for full parse so the end-of-body props sidecars (and the seed) are in the DOM. On an
 			// SPA swap (and any post-load hydrate) the document is already parsed, so skip the await
@@ -1307,6 +1313,7 @@ class OgygiaRegion extends HTMLElement {
 			} else if (!this.isConnected) return;
 			const entry = island_entry_of(this);
 			if (!entry) return;
+			woke = entry;
 			const cls = () => (this.#visitor ? 'user' : viewport_class(this));
 			const slot = new LoadSlot({ kind: 'code', cls, label: entry, el: this });
 			// (gone while it queued: the slot, when it comes, goes straight back)
@@ -1316,10 +1323,6 @@ class OgygiaRegion extends HTMLElement {
 			try {
 				hydrate_started(this); // a viewport island in flight holds ready islands below the fold
 				const code = load_island(entry, cls());
-				code.then(undefined, (err: unknown) => {
-					if (this.#wake.epoch !== mine && failed_download(err) === null)
-						say_island_failed(entry, err);
-				});
 				// The island's module first: its graph links go in before the lazy runtime chunks' own preloads.
 				const loaded = $await(
 					turn.wait(
@@ -1330,7 +1333,8 @@ class OgygiaRegion extends HTMLElement {
 							wire_for_wake(this),
 							devalue_for_wake()
 						])
-					)
+					),
+					say_stale_load(entry, code)
 				);
 				[mod, core] = loaded;
 			} finally {
@@ -1347,7 +1351,7 @@ class OgygiaRegion extends HTMLElement {
 					? (await download_next(download, tries + 1, region_fetch)).next
 					: GIVE_UP;
 			if (this.#wake.epoch !== mine) {
-				if (download === null) say_island_failed(this.getAttribute('entry'), err);
+				if (download === null) say_island_failed(woke, err);
 				return;
 			}
 			if (next !== GIVE_UP) {

@@ -7121,8 +7121,12 @@
 			"reason": "rules tier only (its call folds out of production with note_region): reads a region's two machines for the formal rig, constant work; packages/core/test/browser/formal-region-wake.test.ts runs it"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #hydrate > then:1~16a770",
-			"reason": "error path only: runs when an island's module fails to load, once per failed load, and says the failure when its visit is already over; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
+			"id": "packages/core/src/runtime/core.ts > say_stale_load",
+			"reason": "STALE path only: called by #hydrate's $await give_up, so only a wake whose wait went STALE (its region left while its code loaded) pays its one promise and closure; a wake that lands pays nothing; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > say_stale_load > then:1~4b3b40",
+			"reason": "error path only: runs once when a STALE wake's module fails, and says its failure, since nothing else hears it; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/rules.ts > note_region",
