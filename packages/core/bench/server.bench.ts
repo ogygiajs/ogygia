@@ -518,13 +518,7 @@ bench(
 			ctx,
 			async () =>
 				(await render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS)) +
-				(await render_region_html(
-					RemoteMenu,
-					'/menu.js',
-					REMOTE_LONG_PROPS,
-					false,
-					REMOTE_PLAIN
-				)),
+				(await render_region_html(RemoteMenu, '/menu.js', REMOTE_LONG_PROPS, false, REMOTE_PLAIN)),
 			1
 		),
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
