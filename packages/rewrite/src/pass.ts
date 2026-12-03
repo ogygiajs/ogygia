@@ -788,6 +788,7 @@ export class Outside {
 	readonly #spans: readonly Span[];
 	readonly #frees: readonly number[];
 	readonly #puts: { at: number; text: string }[] = [];
+	#written = 0;
 
 	constructor(res: { outside: string }, scanned: Scanned) {
 		this.#res = res;
@@ -832,8 +833,14 @@ export class Outside {
 			if (p.at >= from && p.at <= to) {
 				out.push(html.slice(pos, p.at), p.text);
 				pos = p.at;
+				this.#written++;
 			}
 		out.push(html.slice(pos, to));
+		if (RULES && to === html.length && this.#written !== this.#puts.length) {
+			let text = '';
+			for (const p of this.#puts) text += p.text;
+			warn('rule_rewrite_outside_unplaced', { text: text.slice(0, 60) });
+		}
 	}
 }
 

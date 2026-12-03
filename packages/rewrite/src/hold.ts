@@ -87,6 +87,7 @@ export function hold_out(html: string, hold: Holds | null, content: Holds | null
 			const closed = VOID.has(name) || (self && foreign > 0);
 			if (root) {
 				root = false;
+				if ((name === 'svg' || name === 'math') && !self) foreign++;
 				continue;
 			}
 			if (held !== null) {
