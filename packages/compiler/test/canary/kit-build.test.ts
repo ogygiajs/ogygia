@@ -111,10 +111,11 @@ function with_public_env(app: KitApp, explicit = app.major >= 3): KitApp {
 			path.join(app.dir, 'src/env.js'),
 			dedent`
 				import { defineEnvVars } from '@sveltejs/kit/env';
+				const or = ${app.major < 3 ? `(d) => ({ '~standard': { version: 1, vendor: 'canary', validate: (v) => ({ value: v ?? d }) } })` : '(d) => (v) => v ?? d'};
 				export const variables = defineEnvVars({
-					PUBLIC_REGION: { public: true, static: false, schema: (v) => v ?? ${JSON.stringify(REGION_DEFAULT)} },
-					SECRET_TOKEN: { public: false, static: false, schema: (v) => v ?? ${JSON.stringify(PRIVATE_DEFAULT)} },
-					PUBLIC_BUILT_IN: { public: true, static: true, schema: (v) => v ?? ${JSON.stringify(STATIC_DEFAULT)} }
+					PUBLIC_REGION: { public: true, static: false, schema: or(${JSON.stringify(REGION_DEFAULT)}) },
+					SECRET_TOKEN: { public: false, static: false, schema: or(${JSON.stringify(PRIVATE_DEFAULT)}) },
+					PUBLIC_BUILT_IN: { public: true, static: true, schema: or(${JSON.stringify(STATIC_DEFAULT)}) }
 				});
 			`
 		);
@@ -130,7 +131,10 @@ function with_public_env(app: KitApp, explicit = app.major >= 3): KitApp {
 	} else {
 		fs.writeFileSync(
 			path.join(app.dir, '.env'),
-			`PUBLIC_REGION=${REGION_DEFAULT}\nSECRET_TOKEN=${PRIVATE_DEFAULT}\n`
+			`${dedent`
+				PUBLIC_REGION=${REGION_DEFAULT}
+				SECRET_TOKEN=${PRIVATE_DEFAULT}
+			`}\n`
 		);
 		fs.writeFileSync(
 			path.join(app.dir, 'src/pages/env/+page.svelte'),
@@ -202,7 +206,10 @@ async function expect_patches_apply(
 			expect(row.id.test(file), row.name).toBe(true);
 			code = await app.text(`/@id/${file.replace('\0', '__x00__')}`);
 			if (row.explicit_env && !explicit) {
-				expect(code.trim(), broke(PATCHES, `"${row.name}" without explicit env`)).toBe('');
+				expect(
+					code.replace(/^\/\/# sourceMappingURL=.*$/m, '').trim(),
+					broke(PATCHES, `"${row.name}" without explicit env`)
+				).toBe('');
 				continue;
 			}
 		}
@@ -211,7 +218,7 @@ async function expect_patches_apply(
 			patched,
 			broke(PATCHES, `"${row.name}" finds nothing to patch in ${file}:\n${code}`)
 		).not.toBeNull();
-		if (KIT_PUBLIC_ENV_CLIENT_RE.test(file))
+		if (KIT_PUBLIC_ENV_CLIENT_RE.test(file!))
 			expect(
 				patched,
 				broke(PATCHES, `"${row.name}" does not see the app's dynamic variable in ${file}:\n${code}`)
@@ -246,9 +253,10 @@ async function expect_ogygia_env_is_kit_env(app: KitApp): Promise<void> {
 	expect(sent).toMatchObject({ PUBLIC_REGION: REGION_DEFAULT });
 	const { env, channel } = await ogygia_env(app);
 	expect_no_private_or_static(channel);
-	expect(env, broke(PUBLIC_ENV, "ogygia's server module renders another env than Kit sends")).toEqual(
-		sent
-	);
+	expect(
+		env,
+		broke(PUBLIC_ENV, "ogygia's server module renders another env than Kit sends")
+	).toEqual(sent);
 	expect(devalue.parse(channel)).toEqual({ build: 'canary-build', env: sent });
 }
 

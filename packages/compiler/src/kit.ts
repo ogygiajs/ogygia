@@ -194,6 +194,23 @@ export function resolve_kit_paths(root: string): KitPaths {
 }
 
 /**
+ * Kit 2's `runtime/shared-server.js`, resolved off the app root like {@link resolve_kit_paths}: the
+ * module whose `public_env` Kit 2's page render sends as `env` (KIT-PUBLIC-ENV). Null when no Kit
+ * resolves or it has no such file.
+ */
+export function kit_shared_server(root: string): string | null {
+	try {
+		const require = createRequire(path.join(root, 'noop.js'));
+		const kit_root = path.dirname(require.resolve('@sveltejs/kit/package.json'));
+		const file = path.join(kit_root, 'src', 'runtime', 'shared-server.js');
+		return fs.existsSync(file) ? file : null;
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no Kit resolves from the app root: the documented null (a standalone compile)
+	} catch {
+		return null;
+	}
+}
+
+/**
  * The app's Kit MAJOR version (resolved off the app root, like {@link resolve_kit_paths}), or null when
  * no Kit resolves. The one fact `kit_asset` needs: Kit 2's `asset()` takes a path with its leading
  * slash, Kit 3's without — and no runtime probe can tell them apart (Kit 2 refuses a slash-less path

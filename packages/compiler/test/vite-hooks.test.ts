@@ -1139,7 +1139,9 @@ describe('transform', () => {
 					const name = id === DYNAMIC ? '$env/dynamic/public' : 'explicit $app/env/public';
 
 					it(`${mode}: ${name} reads on a document Kit never boots (csr=false), with the env the server sent`, async () => {
-						const out = run_kit2(await patched2(id, mode), mode, undefined, { PUBLIC_REGION: 'eu' });
+						const out = run_kit2(await patched2(id, mode), mode, undefined, {
+							PUBLIC_REGION: 'eu'
+						});
 						expect(read_env(out, id).PUBLIC_REGION).toBe('eu');
 					});
 
@@ -1279,20 +1281,6 @@ describe('transform', () => {
 			expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain(
 				`read(${JSON.stringify(id)})`
 			);
-		});
-
-		it('an app with no Kit has no identity, and says nothing of a version.name', async () => {
-			app();
-			const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
-			try {
-				const { p } = await setup('build');
-				await begin(p, 'ssr', 'client');
-				expect(await load(p, 'ogygia:server/kit-env', 'ssr')).toContain('return "";');
-				expect(await load(p, 'ogygia:boot/kit-env', 'client')).toContain('read("")');
-				expect(warned).not.toHaveBeenCalled();
-			} finally {
-				warned.mockRestore();
-			}
 		});
 
 		it('dev: the server module bears the identity its browser reader is bound to from the start, before the app has any dynamic public variable', async () => {

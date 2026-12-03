@@ -836,12 +836,12 @@ const WARNED = {
 	},
 	kit_env_unpatched: {
 		text: (a: { file: string }): string => prose`
-			${a.file}: SvelteKit's browser \`$app/env/public\` module is not in the shape ogygia knows,
+			${a.file}: SvelteKit's browser \`$app/env/public\` (Kit 2: \`$env/dynamic/public\`) module is not in the shape ogygia knows,
 			so it still reads only Kit's boot payload. A region that imports it on a \`csr = false\`
 			page will fail to hydrate. ${BUG}
 		`,
 		details: (): string => prose`
-			SvelteKit's browser module for \`$app/env/public\` reads its dynamic public variables
+			SvelteKit's browser module for \`$app/env/public\` (on Kit 2, also \`$env/dynamic/public\`) reads its dynamic public variables
 			from the payload Kit's client boot writes. A \`csr = false\` page never boots Kit's
 			client, so ogygia makes that module fall back to the env the server writes into the
 			page. This time it could not: the module did not read the payload the way ogygia

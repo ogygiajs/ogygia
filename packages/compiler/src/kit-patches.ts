@@ -21,6 +21,10 @@ export interface KitPatch {
 	 *  every one); the canary asks each of them for it */
 	readonly kits: readonly number[];
 	readonly mode?: 'dev' | 'build';
+	/** the id Kit's Vite plugin serves the module under, for a module Kit writes no file of */
+	readonly virtual?: string;
+	/** the module holds something only under Kit 2's `experimental.explicitEnvironmentVariables` */
+	readonly explicit_env?: true;
 	/** the module's text, patched; `null`: left as Kit wrote it */
 	readonly patch: (code: string, id: string) => string | null;
 }
@@ -34,31 +38,51 @@ const KIT_DISCLOSE_VERSION = `(({}.hasOwnProperty.call(globalThis, '__ogygia') &
 
 const kit_public_env_re = (mode: string) =>
 	new RegExp(`/generated/${mode}/env/public/client\\.js$`);
-/** Kit 3's browser `$app/env/public`, as Kit generates it under its out dir (dev and build). */
-export const KIT_PUBLIC_ENV_CLIENT_RE: RegExp = kit_public_env_re('(?:build|dev)');
+const KIT2_DYNAMIC_PUBLIC = '\0virtual:env/dynamic/public';
+const KIT2_EXPLICIT_PUBLIC = '\0virtual:__sveltekit/env/public/client';
+/** Every browser module of Kit's that reads its dynamic public env from Kit's boot payload: Kit 3's
+ *  `$app/env/public` as Kit generates it under its out dir (dev and build), and Kit 2's
+ *  `$env/dynamic/public` and explicit `$app/env/public`, which Kit's Vite plugin serves. */
+export const KIT_PUBLIC_ENV_CLIENT_RE: RegExp =
+	/\/generated\/(?:build|dev)\/env\/public\/client\.js$|^\0virtual:(?:env\/dynamic\/public|__sveltekit\/env\/public\/client)$/;
 const KIT_ENV_READER = `import { kit_env as __og_kit_env } from 'ogygia:boot/kit-env';\n`;
 const DYNAMIC_READ_RE = /=\s*env\./;
+const EXPORTS_ENV_RE = /\bexport const env\b/;
 const STRING_OR_COMMENT_G =
 	/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`|\/\/[^\n]*|\/\*[\s\S]*?\*\//g;
 const ENV_REFERENCE_RE = /(?<![\w$.])env(?![\w$]|\s*:)/;
+const KIT2_GLOBAL = String.raw`globalThis\.__sveltekit_\w+`;
 
-function public_env_patch(read: string, fallback: string, inert: string | null): KitPatch['patch'] {
+interface PayloadRead {
+	readonly read_capturing_payload_holder: RegExp;
+	readonly reads_a_dynamic_variable: RegExp;
+	readonly read_when_dynamic: (holder: string) => string;
+	readonly read_when_static_or_kept: ((holder: string) => string) | null;
+}
+
+function public_env_patch({
+	read_capturing_payload_holder: read,
+	reads_a_dynamic_variable: dynamic_re,
+	read_when_dynamic: fallback,
+	read_when_static_or_kept: inert
+}: PayloadRead): KitPatch['patch'] {
 	return (code, id) => {
 		if (code.trim() === '') return null;
+		const file = id.replace(/^\0/, '');
 		const bare = code.replace(STRING_OR_COMMENT_G, (m) => (m[0] === '/' ? ' ' : '""'));
-		const dynamic = DYNAMIC_READ_RE.test(bare);
-		const anchored = code.includes(read);
+		const dynamic = dynamic_re.test(bare);
+		const anchored = read.test(code);
 		if (!dynamic && anchored && ENV_REFERENCE_RE.test(bare.replace(read, ''))) {
-			warn('kit_env_unpatched', { file: id });
+			warn('kit_env_unpatched', { file });
 			return null;
 		}
 		const to = dynamic ? fallback : inert;
 		if (to === null) return null;
 		if (!anchored) {
-			warn('kit_env_unpatched', { file: id });
+			warn('kit_env_unpatched', { file });
 			return null;
 		}
-		return (dynamic ? KIT_ENV_READER : '') + code.replace(read, () => to);
+		return (dynamic ? KIT_ENV_READER : '') + code.replace(read, (_, holder: string) => to(holder));
 	};
 }
 
@@ -75,22 +99,49 @@ export const KIT_PATCHES: readonly KitPatch[] = [
 		id: kit_public_env_re('dev'),
 		kits: [3],
 		mode: 'dev',
-		patch: public_env_patch(
-			'const { env } = globalThis.__sveltekit_dev;',
-			'const { env } = globalThis.__sveltekit_dev ?? { env: __og_kit_env() };',
-			'const { env } = globalThis.__sveltekit_dev ?? { env: {} };'
-		)
+		patch: public_env_patch({
+			read_capturing_payload_holder: /const \{ env \} = (globalThis\.__sveltekit_dev);/,
+			reads_a_dynamic_variable: DYNAMIC_READ_RE,
+			read_when_dynamic: (g) => `const { env } = ${g} ?? { env: __og_kit_env() };`,
+			read_when_static_or_kept: (g) => `const { env } = ${g} ?? { env: {} };`
+		})
 	},
 	{
 		name: "Kit 3's built $app/env/public: the env of a page Kit never started",
 		id: kit_public_env_re('build'),
 		kits: [3],
 		mode: 'build',
-		patch: public_env_patch(
-			'const env = payload.env;',
-			'const env = payload.env ?? __og_kit_env();',
-			null
-		)
+		patch: public_env_patch({
+			read_capturing_payload_holder: /const env = (payload)\.env;/,
+			reads_a_dynamic_variable: DYNAMIC_READ_RE,
+			read_when_dynamic: (g) => `const env = ${g}.env ?? __og_kit_env();`,
+			read_when_static_or_kept: null
+		})
+	},
+	{
+		name: "Kit 2's $env/dynamic/public: the env of a page Kit never started",
+		id: /^\0virtual:env\/dynamic\/public$/,
+		kits: [2],
+		virtual: KIT2_DYNAMIC_PUBLIC,
+		patch: public_env_patch({
+			read_capturing_payload_holder: new RegExp(`export const env = (${KIT2_GLOBAL})\\.env;`),
+			reads_a_dynamic_variable: EXPORTS_ENV_RE,
+			read_when_dynamic: (g) => `export const env = ${g}?.env ?? __og_kit_env();`,
+			read_when_static_or_kept: null
+		})
+	},
+	{
+		name: "Kit 2's explicit $app/env/public: the env of a page Kit never started",
+		id: /^\0virtual:__sveltekit\/env\/public\/client$/,
+		kits: [2],
+		virtual: KIT2_EXPLICIT_PUBLIC,
+		explicit_env: true,
+		patch: public_env_patch({
+			read_capturing_payload_holder: new RegExp(`const env = (${KIT2_GLOBAL})\\.env;`),
+			reads_a_dynamic_variable: DYNAMIC_READ_RE,
+			read_when_dynamic: (g) => `const env = ${g}?.env ?? __og_kit_env();`,
+			read_when_static_or_kept: (g) => `const env = ${g}?.env;`
+		})
 	}
 ];
 
@@ -151,10 +202,24 @@ export function kit_env_build(app: KitEnvApp): string {
  * `ogygia:server/kit-env` for the app's Kit major: Kit 3's `rendered_env`, the object Kit puts in its
  * boot payload as `env` on a csr=true page (public variables only, set again as Kit's server starts),
  * and the identity its channel is written with (`kit_env_build()`, the build's or the dev server's).
- * Any other Kit: a `null` env.
+ * Kit 2's: what Kit 2's page render sends as `env`, its `public_env` (from `shared_server`, Kit's
+ * `runtime/shared-server.js`), or `rendered_env` under `experimental.explicitEnvironmentVariables`.
+ * No Kit, or a Kit 2 whose `shared_server` was not found: a `null` env.
  */
-export function kit_public_env_module(major: number | null, build: string): string {
+export function kit_public_env_module(
+	major: number | null,
+	build: string,
+	shared_server: string | null = null
+): string {
 	const id = `export function kit_env_build() { return ${JSON.stringify(build)}; }\n`;
+	if (major !== null && major < 3 && shared_server !== null)
+		return `${id}${dedent`
+			import { public_env } from ${JSON.stringify(shared_server)};
+			import { rendered_env } from '__sveltekit/env';
+			export function kit_public_env() {
+				return __SVELTEKIT_EXPERIMENTAL_EXPLICIT_ENVIRONMENT_VARIABLES__ ? rendered_env : public_env;
+			}
+		`}`;
 	if (major === null || major < 3)
 		return `${id}export function kit_public_env() { return null; }\n`;
 	return `${id}${dedent`

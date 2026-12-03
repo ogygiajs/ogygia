@@ -1,6 +1,6 @@
 /**
  * KIT'S PUBLIC ENV ON A PAGE KIT NEVER STARTS (KIT-PUBLIC-ENV). Kit's browser `$app/env/public`
- * reads its dynamic public variables from Kit's boot payload, which only Kit's client boot fills.
+ * (and Kit 2's `$env/dynamic/public`) reads its dynamic public variables from Kit's boot payload, which only Kit's client boot fills.
  * On a csr=false page that boot never runs, so the compiler makes the module read this instead
  * (compiler kit-patches.ts): the env the server rendered for the page, written as the
  * `application/ogygia-env` side channel (server/env-seed.ts `env_seed_script`) with the build that

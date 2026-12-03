@@ -5,6 +5,7 @@ import {
 	csrTrueRouteIds,
 	errorCsrTrueRouteIds,
 	kit_major as kit_major_of,
+	kit_shared_server,
 	rootLayoutCsrTrue
 } from '../kit.ts';
 import { kit_env_reader_module, kit_public_env_module } from '../kit-patches.ts';
@@ -494,7 +495,12 @@ export const kit_env: Family<KitEnvModule> = virtual.family({
 	load(app: CoreApp, { ssr }) {
 		const { ctx } = app;
 		const major = ssr ? kit_major_of(ctx.root) : null;
-		return kit_public_env_module(major, major === null || major < 3 ? '' : app.kit_env_build());
+		if (major === null) return kit_public_env_module(null, '');
+		return kit_public_env_module(
+			major,
+			app.kit_env_build(),
+			major < 3 ? kit_shared_server(ctx.root) : null
+		);
 	}
 });
 
@@ -507,7 +513,7 @@ export const kit_env_reader: Family<KitEnvReaderModule> = virtual.family({
 		const rt = ctx.is_build ? null : dev_runtime_of(ctx.runtime_dir);
 		const file = posix(`${rt?.dir ?? ctx.runtime_dir}/kit-env${rt?.ts ? '.ts' : '.js'}`);
 		const major = kit_major_of(ctx.root);
-		return kit_env_reader_module(file, major === null || major < 3 ? '' : app.kit_env_build());
+		return kit_env_reader_module(file, major === null ? '' : app.kit_env_build());
 	}
 });
 
