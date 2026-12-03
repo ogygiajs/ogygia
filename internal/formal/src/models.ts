@@ -395,10 +395,26 @@ export const MODELS: readonly Model[] = [
 		name: 'Lock',
 		code: ['packages/machine/src/lock.ts'],
 		constants: { Owners: '{"o1", "o2", "o3"}', MaxTokens: '4', MaxAsks: '3' },
-		invariants: ['Exclusive', 'NoWaitWhileFree', 'InOrderAsked'],
+		invariants: [
+			'Exclusive',
+			'NoWaitWhileFree',
+			'InOrderAsked',
+			'TakeNullWhileHeld',
+			'AbortedNeverGets'
+		],
 		properties: ['StaleFreeRefused'],
 		liveness: ['WaiterServed'],
 		bugs: [
+			{
+				name: 'take_while_held',
+				breaks: 'TakeNullWhileHeld',
+				what: 'take() while the lock is held gets a token instead of null'
+			},
+			{
+				name: 'abort_keeps_ask',
+				breaks: 'AbortedNeverGets',
+				what: 'an acquire whose signal aborted is rejected but keeps its place in line, and later gets the lock'
+			},
 			{
 				name: 'token_reused',
 				breaks: 'Exclusive',

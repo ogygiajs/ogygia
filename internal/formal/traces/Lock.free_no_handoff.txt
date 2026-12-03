@@ -2,10 +2,12 @@ Lock, with the planted bug free_no_handoff: a free() with waiters leaves the loc
 It breaks NoWaitWhileFree.
 
 1. It starts.
+     aborted = {}
      cur = 0
      minted = 0
      tok = [o1 |-> 0, o2 |-> 0, o3 |-> 0]
      asks = 0
+     took = [held |-> FALSE, got |-> FALSE]
      queue = <<>>
      granted = <<>>
 2. Takes.
@@ -15,6 +17,8 @@ It breaks NoWaitWhileFree.
        -> 1
      tok: [o1 |-> 0, o2 |-> 0, o3 |-> 0]
        -> [o1 |-> 1, o2 |-> 0, o3 |-> 0]
+     took: [held |-> FALSE, got |-> FALSE]
+       -> [held |-> FALSE, got |-> TRUE]
 3. Acquire waits.
      asks: 0
        -> 1
