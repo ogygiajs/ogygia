@@ -54,6 +54,12 @@ export interface OgygiaPreset {
 	/** Continuity name (the `keep` import attribute): the live island relocates across SPA
 	 *  navigation instead of remounting when the next page carries the same name. */
 	keep?: string;
+	/**
+	 * A `render: 'deferred'` hole on an artifact serve: where its HTML fills. `true` or `'serve'`
+	 * fills it at origin on every serve; `'edge'` emits an ESI include the CDN fills, so the shell
+	 * stays edge-cached.
+	 */
+	stitch?: true | 'serve' | 'edge';
 }
 
 /** Per-IP budget for the signed deferred-region / lake-remount endpoint. */

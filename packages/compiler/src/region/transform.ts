@@ -3,6 +3,7 @@ import MagicString from 'magic-string';
 import type { SourceMap } from 'magic-string';
 import { dedent } from '@ogygia/core/contract';
 import type { IslandDescriptor } from '../program.ts';
+import type { OgygiaPreset } from '../vite/options.ts';
 import { createHash } from 'node:crypto';
 import { foucCssVirtualId } from '../fouc-css.ts';
 import { collectCaptureInfo, collect_pattern_names as pattern_names } from '../free-vars.ts';
@@ -167,18 +168,20 @@ export type ImportKeys = {
 
 /** The keys a region preset takes, by their standard names: a preset is config, so `importKeys`
  * never renames them. */
-export const PRESET_KEYS: ReadonlySet<string> = new Set([
-	'render',
-	'wake',
-	'fetch',
-	'margin',
-	'maxAge',
-	'onExpire',
-	'revalidate',
-	'keep',
-	'stitch',
-	'prefetch'
-]);
+export const PRESET_KEYS: ReadonlySet<string> = new Set(
+	Object.keys({
+		render: true,
+		wake: true,
+		fetch: true,
+		margin: true,
+		maxAge: true,
+		onExpire: true,
+		revalidate: true,
+		keep: true,
+		stitch: true,
+		prefetch: true
+	} satisfies Record<keyof OgygiaPreset, true>)
+);
 
 const RENDER_MODES: ReadonlySet<string> = new Set(['static', 'deferred', 'live']);
 
