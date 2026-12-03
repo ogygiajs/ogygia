@@ -10,6 +10,7 @@ import { in_head } from './_in-head.ts';
 import { link_boot } from '../../src/runtime/boot-link.ts';
 import { init } from '../../src/runtime/lazy-link.ts';
 import { SpaRouter } from '../../src/runtime/router.ts';
+import { arm_form_restore, snapshot_forms } from '../../src/runtime/form-continuity.ts';
 import { prepare_spa_document } from '../../src/runtime/seeds.ts';
 import { runtime_session } from '../../src/runtime/session.ts';
 import { set_remote_seeds } from '../_stubs/boot.remote-seeds.ts';
@@ -852,6 +853,55 @@ test('form continuity: the page left is read before the swap, the next page is g
 		[link[L_FORMS_SNAPSHOT], link[L_FORMS_RESTORE]] = forms;
 	}
 	expect(calls).toEqual(['snapshot /rn-forms-left first', 'restore /rn-forms next']);
+});
+
+/** A hydrated region holding one text input: the same markup on every page that uses it. */
+const FORM_REGION =
+	'<ogygia-region entry="/rn-kept.js" endpoint="/islands" data-hydrated=""><input id="kept"></ogygia-region>';
+
+/** Navigations with the real form continuity: what the visitor typed is saved and given back. */
+async function with_real_forms(run: () => Promise<void>): Promise<void> {
+	const link = link_boot();
+	const forms = [link[L_FORMS_SNAPSHOT], link[L_FORMS_RESTORE]] as const;
+	link[L_FORMS_SNAPSHOT] = snapshot_forms;
+	link[L_FORMS_RESTORE] = arm_form_restore;
+	try {
+		await run();
+	} finally {
+		[link[L_FORMS_SNAPSHOT], link[L_FORMS_RESTORE]] = forms;
+	}
+}
+
+function type_into_kept(value: string): void {
+	(document.getElementById('kept') as HTMLInputElement).value = value;
+}
+
+const kept_value = () => (document.getElementById('kept') as HTMLInputElement).value;
+
+test('two pages that differ only by their query are two pages: what was typed on one never comes back on the other', async () => {
+	pages['/rn-search'] = { body: FORM_REGION };
+	await with_real_forms(async () => {
+		await go('/rn-search?q=a');
+		type_into_kept('typed on q=a');
+		await go('/rn-search?q=b');
+		expect(kept_value()).toBe('');
+		await go('/rn-search?q=a');
+		expect(kept_value()).toBe('typed on q=a');
+	});
+});
+
+test('a page reached again through a redirect gets back what was typed on it', async () => {
+	pages['/rn-landing'] = { body: FORM_REGION };
+	pages['/rn-away'] = { body: '<p>away</p>' };
+	pages['/rn-moved'] = { body: FORM_REGION, landed: '/rn-landing' };
+	await with_real_forms(async () => {
+		await go('/rn-landing');
+		type_into_kept('typed on the landing');
+		await go('/rn-away');
+		await go('/rn-moved');
+		expect(location.pathname).toBe('/rn-landing');
+		expect(kept_value()).toBe('typed on the landing');
+	});
 });
 
 test('a streamed page’s late chunks go into their slots after a client navigation', async () => {
