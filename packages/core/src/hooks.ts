@@ -278,7 +278,8 @@ configure_render_page({ warn: dev ? (m) => console.warn(m) : null });
 
 set_kit_event_reader(live_event);
 set_asset_request_reader(() => KitRequestStore.state(), RULES ? note_kit_asset : null);
-/** Does this hole's server tree read `page.data` (the build's answer; unknown in dev → yes). */
+/** Does this hole's server tree read what its page lookup gives (`page.data`, `page.params`,
+ *  `page.route`; the build's answer; unknown in dev → yes). */
 const hole_reads_page_data = (id: string): boolean =>
 	region_reads_page_data === null || region_reads_page_data[id] !== false;
 set_render_page_port({
