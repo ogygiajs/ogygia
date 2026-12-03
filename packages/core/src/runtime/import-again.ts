@@ -23,7 +23,7 @@
  * imports nothing of the boot (only `@ogygia/machine`, which the boot runs on); the boot hands it
  * its message (`on_reload_needed`).
  */
-import { buggify, noop, registry, say, STALE } from '@ogygia/machine';
+import { buggify, net, noop, registry, say, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import * as life from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -209,7 +209,7 @@ function status_told(url: string, landed: number | null): Promise<number | null>
 	if (landed !== 0) return Promise.resolve(landed);
 	// oxlint-disable-next-line ogygia/no-silent-failures -- a status read whose own code did not load tells nothing: the retry reads as one whose file did not come, so it is asked for again
 	return import('./status-told.ts').then(
-		(m) => m.status_told(url, life.net, life.rootLife()),
+		(m) => m.status_told(url, net.fetch, life.rootLife()),
 		() => null
 	);
 }
