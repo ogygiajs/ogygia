@@ -96,7 +96,7 @@ export async function definitions(
 			const file = relative(root, path);
 			const stem = basename(path).replace(SOURCE, '');
 			for (const program of programs(path, text)) {
-				const { defs, unread } = read_definitions(program);
+				const { defs, unread } = read_definitions(program, { own: pkg === 'machine' });
 				for (const u of unread) unreadable.push({ file, line: line_at(text, u.at), why: u.why });
 				for (const d of defs) {
 					const after = Object.fromEntries(
