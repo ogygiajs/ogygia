@@ -23,7 +23,7 @@
  * imports nothing of the boot (only `@ogygia/machine`, which the boot runs on); the boot hands it
  * its message (`on_reload_needed`).
  */
-import { buggify, noop, registry, say, STALE } from '@ogygia/machine';
+import { buggify, net, noop, registry, say, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import { rootLife } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -205,6 +205,15 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
+function status_told(url: string, landed: number | null): Promise<number | null> {
+	if (landed !== 0) return Promise.resolve(landed);
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a status read whose own code did not load tells nothing: the retry reads as one whose file did not come, so it is asked for again
+	return import('./status-told.ts').then(
+		(m) => m.status_told(url, net.fetch, rootLife()),
+		() => null
+	);
+}
+
 /** What the page says when a chunk cannot load until it reloads: the boot's message (./core.ts). */
 let say_reload_needed: (url: string, error: unknown) => void = noop;
 /** Said once per page (for the first such chunk: one reload loads them all). */
@@ -271,13 +280,15 @@ export function import_again<T>(
 						error,
 						landed.then((status) => status === null)
 					);
-				const verdict: Promise<void> = landed.then((status) => {
-					// its own file came, and it still failed: a dependency's failure, which no URL fixes
-					if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
-						reload.once('reload', () => say_reload_needed(url, error));
-					// (only a failed state holds a verdict)
-					else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
-				});
+				const verdict: Promise<void> = landed
+					.then((status) => status_told(url, status))
+					.then((status) => {
+						// its own file came, and it still failed: a dependency's failure, which no URL fixes
+						if (status !== null && status < 400 && state.move('failed', 'stuck', { error }))
+							reload.once('reload', () => say_reload_needed(url, error));
+						// (only a failed state holds a verdict)
+						else if ((state.now as { verdict?: unknown }).verdict === verdict) wait();
+					});
 				wait(verdict);
 				throw error;
 			});

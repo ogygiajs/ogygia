@@ -106,6 +106,7 @@ export function scan_file(file: string, text: string): Entry[] {
 	// goes back to 0: a local inside it is not an owner)
 	let owner = '(module)';
 	let depth = 0;
+	let parens = 0;
 	// (a Svelte component's markup comment, `<!-- @component … -->`, holds usage samples, not code)
 	const svelte = file.endsWith('.svelte');
 	let in_markup_comment = false;
@@ -149,8 +150,11 @@ export function scan_file(file: string, text: string): Entry[] {
 				}
 			}
 		}
-		for (const ch of code) depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
-		if (depth <= 0) owner = '(module)';
+		for (const ch of code) {
+			depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
+			parens += ch === '(' ? 1 : ch === ')' ? -1 : 0;
+		}
+		if (depth <= 0 && parens <= 0) owner = '(module)';
 	}
 	return [...found.values()];
 }
