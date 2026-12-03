@@ -2445,6 +2445,30 @@
 			"reason": "reads the request's kept page facts (a Request, not cloneable), constant work; run by packages/core/test/render-page.test.ts"
 		},
 		{
+			"id": "packages/core/src/server/render-page.ts > Lookups > static get",
+			"reason": "the process's page-lookup places, made once (one field read after), constant work; run by packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > bounded_look_up",
+			"reason": "once per request that looks its page up (a Kit fetch and a request scope, not cloneable): one gate run around look_up_page, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > bounded_look_up > catch:0~ddf52e",
+			"reason": "a page lookup that timed out, found no place or whose request ended: one abort and one miss string, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > bounded_look_up > defer:0~84f8ec",
+			"reason": "aborts a page lookup's data request when its request ends: one abort, constant work"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > bounded_look_up > run:0~62a1db",
+			"reason": "starts one page lookup in its place (a Kit fetch, not cloneable), constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > request_local:0~f63933 > trustedFlights:0~13854e > run > then:0~070be8 > once:1~877de5",
+			"reason": "says a failed page lookup, once per page path per failing streak: one warn, constant work; proven in packages/core/test/render-page-bounded.test.ts"
+		},
+		{
 			"id": "packages/devtools/src/profiler/index.ts > Profiler > #record_page > finally:0~9b8aec",
 			"reason": "closes the store write bound's scope, constant work"
 		},

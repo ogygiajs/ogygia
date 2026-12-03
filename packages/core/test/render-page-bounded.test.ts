@@ -9,19 +9,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as devalue from 'devalue';
 import type { RequestEvent } from '@sveltejs/kit';
 
-vi.mock('../src/policies.ts', async (original) => {
-	const actual = await original<typeof import('../src/policies.ts')>();
-	const { policy } = await import('@ogygia/machine');
-	return {
-		...actual,
-		page_facts: policy({ attempts: 1, backoff: 0, jitter: 0, deadline: 200 })
-	};
-});
+import {
+	prepare_render_page,
+	render_page,
+	PAGE_LOOKUPS_AT_ONCE
+} from '../src/server/render-page.ts';
+import { configure_islands_endpoint } from '../src/server/endpoint.ts';
+import { end_request_scope, request_scope } from '../src/plugin/request-scope.ts';
 
-const { prepare_render_page, render_page, PAGE_LOOKUPS_AT_ONCE } =
-	await import('../src/server/render-page.ts');
-const { configure_islands_endpoint } = await import('../src/server/endpoint.ts');
 configure_islands_endpoint(undefined);
+const DEADLINE_MS = 5_000;
 
 const kit_data = (data: Record<string, unknown>) =>
 	`${JSON.stringify({
@@ -30,11 +27,11 @@ const kit_data = (data: Record<string, unknown>) =>
 	})}\n`;
 
 let n = 0;
-function hole_request(fetch: RequestEvent['fetch']): RequestEvent {
+function hole_request(fetch: RequestEvent['fetch'], page = 'https://a.test/landing'): RequestEvent {
 	const url = `https://a.test/__ogygia__?r=${n++}`;
 	return {
 		url: new URL(url),
-		request: new Request(url, { headers: { referer: 'https://a.test/landing' } }),
+		request: new Request(url, { headers: { referer: page } }),
 		params: {},
 		route: { id: null },
 		fetch,
@@ -42,22 +39,62 @@ function hole_request(fetch: RequestEvent['fetch']): RequestEvent {
 	} as unknown as RequestEvent;
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.restoreAllMocks();
+});
 
 describe('a page lookup', () => {
 	it('whose data request never answers ends at its deadline, renders an empty page and is said in production', async () => {
+		vi.useFakeTimers();
 		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
-		const event = hole_request((() => new Promise<Response>(() => {})) as RequestEvent['fetch']);
-		const started = Date.now();
-		const ready = Promise.resolve(prepare_render_page(event, undefined, true)).then(() => 'ready');
-		const outcome = await Promise.race([
-			ready,
-			new Promise((r) => setTimeout(() => r('still waiting'), 1_000))
-		]);
-		expect(outcome).toBe('ready');
-		expect(Date.now() - started).toBeLessThan(1_000);
+		let aborted = false;
+		const event = hole_request(((_: string, init?: RequestInit) => {
+			init?.signal?.addEventListener('abort', () => (aborted = true));
+			return new Promise<Response>(() => {});
+		}) as RequestEvent['fetch']);
+		let ready = false;
+		void Promise.resolve(prepare_render_page(event, undefined, true)).then(() => (ready = true));
+		await vi.advanceTimersByTimeAsync(DEADLINE_MS - 1);
+		expect(ready).toBe(false);
+		await vi.advanceTimersByTimeAsync(1);
+		expect(ready).toBe(true);
+		expect(aborted).toBe(true);
 		expect(render_page(undefined, event)!.data).toEqual({});
 		expect(said.mock.calls.flat().join('\n')).toContain('outside_page_data_unavailable');
+	});
+
+	it('whose request ends stops its data request and settles at once', async () => {
+		let aborted = false;
+		const event = hole_request(((_: string, init?: RequestInit) => {
+			return new Promise<Response>((_resolve, reject) => {
+				init?.signal?.addEventListener('abort', () => {
+					aborted = true;
+					reject(init.signal!.reason);
+				});
+			});
+		}) as RequestEvent['fetch']);
+		const looking = Promise.resolve(prepare_render_page(event, undefined, true));
+		await new Promise((r) => setTimeout(r, 0));
+		end_request_scope(request_scope(event.request));
+		await looking;
+		expect(aborted).toBe(true);
+	});
+
+	it('that fails is said once per page until a lookup of that page works again', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const failing = (async () => new Response(null, { status: 503 })) as RequestEvent['fetch'];
+		const working = (async () => new Response(kit_data({ ok: 1 }))) as RequestEvent['fetch'];
+		const times = () =>
+			said.mock.calls.flat().join('\n').split('outside_page_data_unavailable').length - 1;
+		const look = (fetch: RequestEvent['fetch']) =>
+			prepare_render_page(hole_request(fetch, 'https://a.test/streak'), undefined, true);
+		await look(failing);
+		await look(failing);
+		expect(times()).toBe(1);
+		await look(working);
+		await look(failing);
+		expect(times()).toBe(2);
 	});
 
 	it('runs only a few at once per process: the rest wait their turn and each still answers', async () => {

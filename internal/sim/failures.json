@@ -1418,6 +1418,30 @@
 			"name": "recovered, and not: each once, with the identity and the location that failed"
 		},
 		{
+			"site": "packages/core/src/policies.ts > (module) > policy:8",
+			"reason": "a page lookup's deadline (page_facts, 5 s): proved: a longer or no deadline turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > bounded_look_up > .catch:0",
+			"reason": "a page lookup past its deadline becomes a miss: proved: without it the look-up rejects and the test turns red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > bounded_look_up > abort:0",
+			"reason": "a page lookup given up aborts its data request: proved: without the abort the test turns red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > bounded_look_up > abort:1",
+			"reason": "a page lookup whose request ended aborts its data request: proved: without it the look-up waits for its deadline and the test turns red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose request ends stops its data request and settles at once"
+		},
+		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:0",
 			"reason": "a hole's look-up of its page's data whose request throws: proved: the failure thrown instead of a miss turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",

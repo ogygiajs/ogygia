@@ -82,8 +82,6 @@ const ONE_PER_REQUEST = 'a request has one look-up';
 /** The most page lookups running at once in a process: each runs the page's whole server load. */
 export const PAGE_LOOKUPS_AT_ONCE = 8;
 
-/** The process's lookup places, and the failed lookups it has said (once per page path until one of
- *  that page's lookups works again). */
 class Lookups {
 	static #held: Lookups | undefined;
 	static get(): Lookups {
@@ -93,8 +91,6 @@ class Lookups {
 	readonly said = say();
 }
 
-/** One lookup of `page`: in its turn among the process's lookups, within the `page_facts` deadline
- *  (the wait for its turn included), aborted once given up or once its request ends. */
 function bounded_look_up(
 	{ page, fetch, decoders }: LookUp,
 	owner: Scope
@@ -123,7 +119,7 @@ function bounded_look_up(
 /**
  * Each request's look-up of its page's facts, a flight of one key the request owns: looked up once
  * per request (a failed one is not kept), its answer the page's facts (null: unavailable), its
- * streamed reader let go when the request ends. A failed one is said in production too.
+ * streamed reader let go when the request ends.
  */
 const looked_up = request_local((owner: Scope) =>
 	flights.keyed<LookUp>()({
