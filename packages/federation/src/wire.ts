@@ -223,7 +223,9 @@ const sig_payload = (
 ) => Buffer.from(`${ts}.${method.toUpperCase()}.${pathq}.${bhash}.${claims}.${aud}.${nonce}`);
 
 /** Caller side: headers proving "the holder of this private key sent EXACTLY this request, to
- *  THIS audience, now". `audience` defaults to the target URL's host. */
+ *  THIS audience, now". `audience` defaults to the target URL's host. Send the request with
+ *  `redirect: 'manual'` and treat a redirect as a failure: a followed redirect hands these headers
+ *  to the redirect's target, which can replay them to the peer. */
 export function sign_headers(
 	privateKey: string,
 	method: string,

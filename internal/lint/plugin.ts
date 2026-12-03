@@ -15,6 +15,7 @@ import { no_silent_failures } from './rules/no-silent-failures.ts';
 import { no_string_concat } from './rules/no-string-concat.ts';
 import { one_hash } from './rules/one-hash.ts';
 import { one_markup_walk } from './rules/one-markup-walk.ts';
+import { one_signed_hop } from './rules/one-signed-hop.ts';
 import { owned_effects } from './rules/owned-effects.ts';
 import { ports } from './rules/ports.ts';
 import { prefer_class_for_state } from './rules/prefer-class-for-state.ts';
@@ -44,6 +45,7 @@ export default {
 		'tests-read-source': tests_read_source,
 		'fake-timers-whole': fake_timers_whole,
 		'downloads-heard': downloads_heard,
+		'one-signed-hop': one_signed_hop,
 		'prefer-class-for-state': prefer_class_for_state,
 		'runes-as-fields': runes_as_fields,
 		ports

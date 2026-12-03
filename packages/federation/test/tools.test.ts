@@ -224,6 +224,43 @@ describe('probePeer', () => {
 			'stopped mid-read'
 		);
 	});
+
+	it('a peer that redirects is never followed: its page endpoint reads as the redirect, and it has no catalog', async () => {
+		const elsewhere_asked: string[] = [];
+		const elsewhere = createServer((req, res) => {
+			elsewhere_asked.push(req.url ?? '');
+			res.writeHead(200, { 'content-type': 'application/json' });
+			res.end(JSON.stringify({ names: ['card'], widgets: {} }));
+		});
+		await new Promise<void>((r) => elsewhere.listen(0, '127.0.0.1', r));
+		try {
+			const to = `http://localhost:${(elsewhere.address() as AddressInfo).port}`;
+			const origin = await peer_at((req, res) => {
+				res.writeHead(302, { location: `${to}${req.url ?? '/'}` });
+				res.end();
+			});
+			const probe = await probePeer(origin);
+			expect(elsewhere_asked).toEqual([]);
+			expect(probe.pages).toBe(302);
+			expect(probe.catalog).toBeNull();
+		} finally {
+			await new Promise((r) => elsewhere.close(r));
+		}
+	});
+
+	it('an answer a replaced fetch brought back from another origin is not the peer’s', async () => {
+		vi.stubGlobal('fetch', async (url: string) => {
+			const res = url.endsWith('/__catalog')
+				? Response.json({ names: ['card'], widgets: {} })
+				: new Response(null, { status: 200 });
+			Object.defineProperty(res, 'url', { value: 'https://evil.example/og/fragment/__catalog' });
+			Object.defineProperty(res, 'redirected', { value: true });
+			return res;
+		});
+		const probe = await probePeer('https://peer.example.com');
+		expect(probe.pages).toBe('unreachable');
+		expect(probe.catalog).toBeNull();
+	});
 });
 
 describe('widgetStubs', () => {

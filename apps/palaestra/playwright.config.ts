@@ -11,11 +11,13 @@
 import { suite } from '@ogygia/tooling/e2e/config.ts';
 import { port } from '@ogygia/tooling/e2e/servers.ts';
 import { fileURLToPath } from 'node:url';
+import { PUBLIC_OG_REGION } from './e2e/_public-env.ts';
 
 const PORT = Number(process.env.PORT || 3051);
 
 export default suite({
 	port: PORT,
 	serve: fileURLToPath(new URL('.', import.meta.url)),
+	env: { PUBLIC_OG_REGION },
 	command: `node e2e/e2e-build.ts && node node_modules/vite/bin/vite.js preview --port ${port(PORT)} --strictPort`
 });

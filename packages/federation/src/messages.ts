@@ -123,8 +123,16 @@ export const FEDERATION_WARNINGS = {
 			used. An error status means the peer failed, refused the call (a 401 or 403: check the
 			two apps' keys), or does not have that widget (a 404). A body that does not parse means
 			something between the apps changed it (a proxy or CDN error page, a cut-off response), or
-			the URL reached something that is not the peer's ogygia handle. Ask the URL yourself,
-			signed as this app, and see what comes back.
+			the URL reached something that is not the peer's ogygia handle.
+
+			A redirect (a 3xx status) is never followed. A peer sends a page's redirect inside its
+			document, so a redirect on the wire came from something else: a proxy, an edge rule, or a
+			peer origin that moved. Following it would send this app's signature and the visitor's
+			claims to another server, which could use them to call the peer as this app. Set the
+			peer's \`origin\` to the address that answers without a redirect (often the https one, or
+			the one with or without \`www\`).
+
+			Ask the URL yourself, signed as this app, and see what comes back.
 		`
 	},
 	federation_peer_unreachable: {

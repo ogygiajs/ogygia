@@ -843,6 +843,13 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 		expect(collectIslandDepModulepreloads(lazy).env[FACADE]).toBe(true);
 	});
 
+	test("an island whose closure holds Kit 2's $env/dynamic/public, or its explicit $app/env/public, reads it (#2211)", () => {
+		for (const id of ['\0virtual:env/dynamic/public', '\0virtual:__sveltekit/env/public/client'])
+			expect(collectIslandDepModulepreloads(bundle([facade([id])])).env[FACADE], id).toBe(true);
+		for (const id of ['\0virtual:env/dynamic/private', '\0virtual:env/static/public'])
+			expect(collectIslandDepModulepreloads(bundle([facade([id])])).env[FACADE], id).toBe(false);
+	});
+
 	test('an island without it reads none, and the server answers so; an unknown entry fails open', () => {
 		const r = collectIslandDepModulepreloads(bundle([facade(['/app/src/lib/A.svelte'])]));
 		expect(r.env[FACADE]).toBe(false);

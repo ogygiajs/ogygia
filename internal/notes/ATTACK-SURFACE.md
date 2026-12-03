@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-134 entries.
+135 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/contract/switch.ts` | `testing_lean` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `cookies.get(TESTING_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `headers.get('content-type')` | 3 |
+| `packages/core/src/hooks.ts` | `#render_hole` | `headers.get(PAGE_LOOKUP_ID_HEADER)` | 1 |
 | `packages/core/src/hooks.ts` | `#render_hole` | `searchParams(TESTING_PARAM)` | 1 |
 | `packages/core/src/hooks.ts` | `devtools_switch` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/hooks.ts` | `router_fetched` | `headers.get('x-ogygia-spa')` | 1 |
@@ -315,7 +316,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
 
-24 entries.
+25 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -337,6 +338,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `createHmac` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `timingSafeEqual` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `window_ids` | `hkdfSync` | 1 |
+| `packages/federation/src/hop.ts` | `peer_fetch` | `sign_headers (a signed request)` | 1 |
 | `packages/federation/src/tools.ts` | `mintKeys` | `generateKeyPairSync` | 1 |
 | `packages/federation/src/wire.ts` | `private_key` | `createPrivateKey` | 1 |
 | `packages/federation/src/wire.ts` | `public_key` | `createPublicKey` | 1 |

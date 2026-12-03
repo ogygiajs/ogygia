@@ -27,9 +27,9 @@ import {
 import { decodeText, escapeAttr } from '@ogygia/core/plugin/utils';
 import { fed_app } from './app.ts';
 import { warn } from './messages.ts';
+import { moved, peer_fetch, Redirected, type Hop } from './hop.ts';
 import {
 	absolutize,
-	sign_headers,
 	child_traceparent,
 	FRAGMENT_ROUTES_PATH,
 	FRAGMENT_BASE,
@@ -101,7 +101,7 @@ interface Fetched {
 	tags: Set<string>;
 }
 
-type SignedInit = RequestInit & { body?: ArrayBuffer };
+type SignedInit = Pick<Hop, 'method' | 'headers' | 'body'>;
 
 /**
  * One peer handle. `me` is the federating app's name (the tag prefix a consumed fragment's
@@ -234,7 +234,7 @@ export class PeerHandle implements Peer {
 		const origins = this.#origins;
 		// (the request asking: its end aborts the fetch)
 		const signal = current_request_scope()?.signal;
-		let res: Response | undefined;
+		let res: Response | Redirected | undefined;
 		let last_err: unknown;
 		for (let i = 0; i < origins.length; i++) {
 			const u = new URL(FRAGMENT_BASE + widget_name, origins[i]);
@@ -242,6 +242,10 @@ export class PeerHandle implements Peer {
 			try {
 				res = await this.#signed_fetch(u, undefined, w.claims, w.traceparent, signal);
 			} catch (e) {
+				if (e instanceof Redirected) {
+					res = e;
+					break;
+				}
 				last_err = e;
 				if (signal?.aborted) break;
 				continue;
@@ -260,7 +264,7 @@ export class PeerHandle implements Peer {
 	 *  test/peer-answer-invalid.test.ts (#929, #931), test/peer-unreachable.test.ts (#933),
 	 *  test/property-peer-answer.test.ts (#1103). */
 	async #answer<K extends 'page' | 'widget'>(
-		res: Response | undefined,
+		res: Response | Redirected | undefined,
 		kind: K,
 		none: { error: unknown; signal?: AbortSignal }
 	): Promise<K extends 'page' ? FragmentDocument : WidgetDocument> {
@@ -269,6 +273,10 @@ export class PeerHandle implements Peer {
 				throw none.error instanceof Error ? none.error : new Error(String(none.error));
 			warn('federation_peer_unreachable', { peer: this.name, url: this.origin });
 			throw new HopFailed('gave no answer', 504);
+		}
+		if (res instanceof Redirected) {
+			warn('federation_peer_answer_invalid', { peer: this.name, url: res.asked, what: res.what });
+			throw new HopFailed('answered a redirect', 502);
 		}
 		const url = res.url || this.origin;
 		if (!res.ok && !(kind === 'page' && res.status === 404)) {
@@ -356,24 +364,14 @@ export class PeerHandle implements Peer {
 		traceparent?: string,
 		signal?: AbortSignal
 	): Promise<Response> {
-		const signed = this.#sign_key
-			? sign_headers(
-					this.#sign_key,
-					init?.method ?? 'GET',
-					u,
-					init?.body,
-					claims,
-					this.#cfg.audience
-				)
-			: {};
-		return net.fetch(u, {
-			signal: timers.timeout(this.#timeout, signal),
+		return peer_fetch(u, {
+			key: this.#sign_key,
+			audience: this.#cfg.audience,
 			...init,
-			headers: {
-				...(init?.headers as Record<string, string>),
-				...signed,
-				...(traceparent ? { traceparent } : {})
-			}
+			claims,
+			traceparent,
+			timeout: this.#timeout,
+			signal
 		});
 	}
 
@@ -387,7 +385,7 @@ export class PeerHandle implements Peer {
 	): Promise<FragmentDocument> {
 		const is_read = !init?.method || init.method === 'GET';
 		const pool = is_read ? this.#origins : [this.origin]; // mutations never fail over (double-write risk)
-		let res: Response | undefined;
+		let res: Response | Redirected | undefined;
 		let last_err: unknown;
 		for (let i = 0; i < pool.length; i++) {
 			const u = new URL(FRAGMENT_ROUTES_PATH, pool[i]);
@@ -396,6 +394,10 @@ export class PeerHandle implements Peer {
 			try {
 				res = await this.#signed_fetch(u, init, claims, traceparent, signal);
 			} catch (e) {
+				if (e instanceof Redirected) {
+					res = e;
+					break;
+				}
 				last_err = e;
 				if (signal?.aborted) break;
 				continue;
@@ -409,20 +411,16 @@ export class PeerHandle implements Peer {
 			if (e instanceof HopFailed) error(e.status, e.message);
 			throw e;
 		}
-		// (an answer read means a response came)
-		const answered = res!.url;
-		// its runtime's origin becomes a code origin of the page that uses it (#856): only from an
-		// answer of this peer's own origins (a redirect elsewhere is not the peer), only http(s)
-		const runtime = doc.runtime === undefined ? null : this.#own_url(doc.runtime, answered);
+		const runtime = doc.runtime === undefined ? null : this.#own_url(doc.runtime);
 		if (runtime === null) delete doc.runtime;
 		return doc;
 	}
 
-	/** `url` when the answer came from one of this peer's origins and it is an http(s) URL, else
-	 *  null. `answered`: the answer's final URL (after any redirect). */
-	#own_url(url: string, answered: string): string | null {
+	/** `url` when it is an http(s) URL, else null. A document's runtime origin becomes a code origin
+	 *  of the page that uses it (#856); the document is the peer's own, since {@link peer_fetch}
+	 *  never reads an answer a redirect led to. */
+	#own_url(url: string): string | null {
 		try {
-			if (!this.#origins.some((o) => new URL(o).origin === new URL(answered).origin)) return null;
 			const u = new URL(url);
 			return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null;
 			// oxlint-disable-next-line ogygia/no-silent-failures -- not a URL: no origin to allow
@@ -522,6 +520,11 @@ export class PeerHandle implements Peer {
 				if (signal?.aborted) return null;
 				// oxlint-disable-next-line ogygia/no-silent-failures -- a replica that does not answer: the next is asked
 				continue;
+			}
+			if (moved(res, u)) {
+				// oxlint-disable-next-line ogygia/no-silent-failures -- the answer is not read, only let go
+				res.body?.cancel().then(undefined, noop);
+				return null;
 			}
 			if (res.status >= 500) continue;
 			if (res.status === 204) return { status: 204 };

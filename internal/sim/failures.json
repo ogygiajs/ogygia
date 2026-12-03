@@ -1418,6 +1418,42 @@
 			"name": "recovered, and not: each once, with the identity and the location that failed"
 		},
 		{
+			"site": "packages/core/src/policies.ts > (module) > policy:8",
+			"reason": "a page lookup's deadline (page_facts, 5 s): proved: a longer or no deadline turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > Lookups > look_up > enter > timer:0",
+			"reason": "a page load for a lookup that never ends is written off at 60 s, so its place comes back: proved: a write-off that never fires turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose page loads never end hears the give-up on its signal, says once that every place is stuck, and recovers when the stuck loads are written off"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > Lookups > look_up > enter > timer:1",
+			"reason": "a page lookup past its deadline becomes a miss while its load runs on: proved: a timer that never fires in time turns the test red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose data request never answers ends at its deadline, renders an empty page and is said in production"
+		},
+		{
+			"site": "packages/core/src/hooks.ts > OgygiaHandle > route > abort:0",
+			"reason": "a lookup data request that reaches the handle after its lookup gave up runs no page load: proved: without the check the test turns red",
+			"test": "packages/core/test/handle-failures.test.ts",
+			"name": "whose lookup already gave up runs no page load"
+		},
+		{
+			"site": "packages/core/src/server/page-facts.ts > answering_lookup > reject:0",
+			"reason": "a lookup data request whose handle answer fails still gives the lookup's place back: proved: without the rejection handler the test turns red",
+			"test": "packages/core/test/handle-failures.test.ts",
+			"name": "gives its lookup's place back when the page's answer fails"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > load > .catch:0",
+			"reason": "a page load that rejects becomes a miss said with its reason, and its place goes back: proved: without the catch the test turns red",
+			"test": "packages/core/test/render-page-bounded.test.ts",
+			"name": "whose answer cannot be read is said with its reason and gives its place back"
+		},
+		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:0",
 			"reason": "a hole's look-up of its page's data whose request throws: proved: the failure thrown instead of a miss turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",
@@ -3284,6 +3320,30 @@
 			"name": "one peer refuses: only it is sent the thaw again, the others take it once"
 		},
 		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > fetch:0",
+			"reason": "every signed request to a peer, sent with redirect: 'manual': a peer's 302 to another origin comes back as a 302, its caller fails the hop, and the other origin is never asked",
+			"test": "packages/federation/test/peer-redirect.test.ts",
+			"name": "a page read: the redirect is not followed, the read is a 502, and it is said"
+		},
+		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > timer:0",
+			"reason": "the peer's timeout aborts the request on the realm's timers, and the hop is a 504",
+			"test": "packages/federation/test/peer-timeout.test.ts",
+			"name": "a hop the peer never answers gives up after its timeout, on the realm's timers"
+		},
+		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > throw:0",
+			"reason": "`throw new Redirected(u.href, res.status);`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/peer-redirect.test.ts",
+			"name": "a page read: the redirect is not followed, the read is a 502, and it is said"
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > answer > throw:4",
+			"reason": "`throw new HopFailed('answered a redirect', 502);`: proved: the throw removed turns the test red, twice",
+			"test": "packages/federation/test/property-peer-answer.test.ts",
+			"name": "%s: a widget shows the card, a page read is a 502, and the code is said"
+		},
+		{
 			"site": "packages/federation/src/mount.ts > mount_fn > resolve_peer > throw:0",
 			"reason": "`throw new OgygiaError('federation_mount_no_peer', { via: typeof targe…`: proved: the throw removed turns the test red, twice",
 			"test": "packages/federation/test/router-when.test.ts",
@@ -4590,6 +4650,12 @@
 			"reason": "`catch { kit_wire_path = null; // ok: no Kit resolves (a standalone co…`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/compiler/test/kit-absent.test.ts",
 			"name": "a Kit that does not resolve (its manifest not exported) has none of Kit's paths"
+		},
+		{
+			"site": "packages/compiler/src/kit.ts > kit_shared_server > catch:0",
+			"reason": "no Kit resolves from the app root: no shared-server module, so a Kit 2 app's server module reads a null env and writes no channel; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-absent.test.ts",
+			"name": "a Kit that does not resolve (its manifest not exported) has no shared-server module, so a Kit 2 app's server reads no public env"
 		},
 		{
 			"site": "packages/compiler/src/kit.ts > kit_major > catch:0",
@@ -6532,6 +6598,22 @@
 			"why": "it cancels the body of a catalog that answered not ok, of which only the status is read (the catalog is null). A cancel that fails leaves that body to the request's own end: the probe answers the same either way."
 		},
 		{
+			"site": "packages/federation/src/peer-probe.ts > probe_peer > get > .catch:0",
+			"why": "it cancels the body of an answer a replaced fetch brought back from another origin, of which nothing is read: the request reads as no answer either way. A cancel that fails leaves that body to the request's own end (the probe's scope aborts it when the probe ends): the probe answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/peer.ts > PeerHandle > endpoint > reject:0",
+			"why": "it cancels the body of a region answer a redirect led to, of which nothing is read: the hole fails either way. A cancel that fails leaves that body to the request's own end (its timeout or the asking request aborts it): the hole answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/hop.ts > peer_fetch > reject:0",
+			"why": "it cancels the body of a redirect, of which nothing is read: the hop fails with Redirected either way. A cancel that fails leaves that body to the request's own end (its timeout or the asking request aborts it): the hop answers the same either way."
+		},
+		{
+			"site": "packages/federation/src/federate.ts > post_thaw > reject:0",
+			"why": "it cancels the body of a thaw notice a peer refused, of which only the status is read: the send fails and is retried either way. A cancel that fails leaves that body to the request's own end (the try's timeout aborts it): the notice is handled the same either way."
+		},
+		{
 			"site": "packages/core/src/runtime/wire-classes.ts > attempt > stale:0",
 			"why": "the load's wait is STALE only when its machine left `loading` or stopped, and only its holder's life ending stops it (nothing else moves it mid-load). Without the check, the attempt goes on against a stopped machine: every `go` is refused, a timer or listener on its ended visit never runs, and a give-up it records lives on its ended holder, so no reader sees it (test: wire-classes › a page that ends while its class loads gives nothing up and says nothing)."
 		},
@@ -7242,16 +7324,12 @@
 		"packages/devtools/src/server.ts > mount > stale:0",
 		"packages/devtools/src/server.ts > never_stored > catch:0",
 		"packages/federation/src/federate.ts > (module) > policy:0",
-		"packages/federation/src/federate.ts > post_thaw > fetch:0",
-		"packages/federation/src/federate.ts > post_thaw > timer:0",
 		"packages/federation/src/mount.ts > mount_fn > stream_slot > import:0",
 		"packages/federation/src/mount.ts > kit_mount > kit > import:0",
 		"packages/federation/src/peer.ts > PeerHandle > widgetDoc > abort:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > reject:0",
 		"packages/federation/src/peer.ts > PeerHandle > answer > parse:0",
 		"packages/federation/src/peer.ts > PeerHandle > widget > throw:0",
-		"packages/federation/src/peer.ts > PeerHandle > signed_fetch > fetch:0",
-		"packages/federation/src/peer.ts > PeerHandle > signed_fetch > timer:0",
 		"packages/federation/src/peer.ts > PeerHandle > own_url > catch:0",
 		"packages/federation/src/peer.ts > PeerHandle > own_target > catch:0",
 		"packages/federation/src/peer.ts > PeerHandle > endpoint > ask > fetch:0",

@@ -216,18 +216,16 @@ describe("Kit's public env (KIT-PUBLIC-ENV)", () => {
 		expect(await page(reads_none)).not.toContain('application/ogygia-env');
 	});
 
-	it("a page whose env holds no variable never asks the build's identity", async () => {
+	it('a page whose region asked, on an app whose public env holds no variable, carries an empty env: an empty env is an answer, not an absence (#2211)', async () => {
 		set_kit_public_env({});
+		expect(await channel(await page(reads_env))).toEqual({ build: FIXTURE_BUILD, env: {} });
+	});
+
+	it("none ships where ogygia reads no env (no Kit), and that page never asks the build's identity", async () => {
+		set_kit_public_env(null);
 		const before = kit_env_build_asks();
 		expect(await page(reads_env)).not.toContain('application/ogygia-env');
 		expect(kit_env_build_asks()).toBe(before);
-	});
-
-	it('none ships where Kit has no dynamic public variable, or no env ogygia reads (Kit 2)', async () => {
-		set_kit_public_env({});
-		expect(await page(reads_env)).not.toContain('application/ogygia-env');
-		set_kit_public_env(null);
-		expect(await page(reads_env)).not.toContain('application/ogygia-env');
 	});
 
 	it('without the page feature: a region that imports it and reads no page still gets it', async () => {

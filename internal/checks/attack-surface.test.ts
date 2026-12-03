@@ -73,6 +73,21 @@ test('comments, secrets and routes', () => {
 	);
 });
 
+test('every place a request is signed with the app key is listed, but not the signer itself', () => {
+	const src = dedent`
+		export function sign_headers(key: string, url: URL) {
+			return { sig: key + url };
+		}
+		export async function peer_fetch(u: URL, key: string) {
+			return net.fetch(u, { redirect: 'manual', headers: sign_headers(key, u) });
+		}
+	`;
+	assert.deepEqual(
+		scan_file('f.ts', src).map((e) => `${e.kind} ${e.where} ${e.what} ${e.count}`),
+		['secret peer_fetch sign_headers (a signed request) 1']
+	);
+});
+
 test("a usage sample in a Svelte component's markup comment is not a surface", () => {
 	const src = dedent`
 		<!--
