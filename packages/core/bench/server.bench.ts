@@ -25,7 +25,15 @@ import { mint_server_region } from '../src/server/region-endpoint.ts';
 import { region_sign as real_region_sign } from '../src/server/hmac.ts';
 import { signing_key } from '../src/server/signing-key.ts';
 import { islands_endpoint } from '../src/server/endpoint.ts';
-import { set_server_regions } from '../test/_stubs/server.server-manifest.ts';
+import {
+	set_region_reads_page_data,
+	set_server_regions
+} from '../test/_stubs/server.server-manifest.ts';
+import { set_request_event_stub } from '../test/_stubs/server.request-event.ts';
+import type { Component } from 'svelte';
+import { kit_render_context } from '../src/server/kit-context.ts';
+import { render_region_html } from '../src/server/render-region-html.ts';
+import { reset_page_lookups } from '../src/server/render-page.ts';
 
 /** A wired instance a hole's props can hold (a ref: named by its place, #816). */
 class BenchBadge {
@@ -356,4 +364,69 @@ bench(
 		},
 		scale: (_ctx, k) => hole_requests(20 * k)
 	}
+);
+
+const REMOTE_PLAIN = 'abcdef0123e1';
+const REMOTE_READS = 'abcdef0123e2';
+const RemoteMenu = (($$renderer: { push(s: string): void }) => {
+	$$renderer.push('<nav><a href="/">Home</a><a href="/about">About</a></nav>');
+}) as unknown as Component<Record<string, unknown>>;
+const RemoteWho = (($$renderer: { push(s: string): void }) => {
+	const request = kit_render_context().get('__request__') as { page: { data: { who?: string } } };
+	$$renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+const REMOTE_PAGE_DATA = `${JSON.stringify({
+	type: 'data',
+	nodes: [{ type: 'data', data: [{ who: 1 }, 'alice'], uses: {} }]
+})}\n`;
+function remote_calls(n: number) {
+	const lookups = { n: 0 };
+	const events = Array.from({ length: n }, (_, i) => {
+		const request = new Request(`https://app.test/_app/remote/abc/header${i}`, {
+			headers: { referer: `https://app.test/p/${i}`, 'sec-fetch-site': 'same-origin' }
+		});
+		return {
+			url: new URL(request.url),
+			request,
+			getClientAddress: () => '203.0.113.7',
+			cookies: { get: () => undefined, getAll: () => [] },
+			route: { id: null },
+			params: {},
+			isDataRequest: false,
+			isRemoteRequest: true,
+			setHeaders() {},
+			platform: undefined,
+			locals: {},
+			fetch: async () => {
+				lookups.n++;
+				return new Response(REMOTE_PAGE_DATA);
+			}
+		};
+	});
+	return { events, lookups };
+}
+
+bench(
+	'remote call: a region it renders looks its page up only when the build says its tree reads page.data',
+	async ({ events, lookups }) => {
+		let bytes = 0;
+		lookups.n = 0;
+		set_region_reads_page_data({ [REMOTE_PLAIN]: false, [REMOTE_READS]: true });
+		try {
+			for (const event of events) {
+				set_request_event_stub(() => event);
+				const menu = await render_region_html(RemoteMenu, '/menu.js', {}, false, REMOTE_PLAIN);
+				const who = await render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS);
+				bytes += menu.length + who.length;
+			}
+		} finally {
+			set_request_event_stub(null);
+			set_region_reads_page_data(null);
+			reset_page_lookups();
+		}
+		if (lookups.n !== events.length)
+			throw new Error(`${lookups.n} lookups for ${events.length} remote calls`);
+		return bytes;
+	},
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );
