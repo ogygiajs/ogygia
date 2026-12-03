@@ -387,21 +387,29 @@ export function render_page(
 		const facts = facts_of(request);
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
+		const unpredicted = RULES && !facts && look_up_said.get(event.request) === 'skipped';
 		const data =
 			facts && warn
 				? watched_data(facts, warn)
-				: (facts?.data ??
-					(RULES && look_up_said.get(event.request) === 'skipped'
-						? unpredicted_data(url.pathname)
-						: {}));
+				: (facts?.data ?? (unpredicted ? unpredicted_data(url.pathname) : {}));
+		const params = facts?.params ?? {};
+		const route = facts?.route ?? { id: null };
 		return {
 			// (its page's url: a read of it is in the render's read set too)
 			get url() {
 				open_reads()?.page();
 				return url;
 			},
-			params: facts?.params ?? {},
-			route: facts?.route ?? { id: null },
+			get params() {
+				if (unpredicted) note_hole_page_read(url.pathname, 'page.params');
+				note_facts_read(request);
+				return params;
+			},
+			get route() {
+				if (unpredicted) note_hole_page_read(url.pathname, 'page.route');
+				note_facts_read(request);
+				return route;
+			},
 			status: 200,
 			// (one page's data: a read of it is in the render's read set, plugin/reads.ts)
 			get data() {
@@ -442,7 +450,8 @@ const warned_keys = new WeakMap<PageFacts, Set<string>>();
 function unpredicted_data(path: string): Record<string, unknown> {
 	return new Proxy({} as Record<string, unknown>, {
 		get(target, key, receiver) {
-			if (typeof key === 'string' && !NOT_A_KEY.has(key)) note_hole_page_read(path, key);
+			if (typeof key === 'string' && !NOT_A_KEY.has(key))
+				note_hole_page_read(path, `page.data.${key}`);
 			return Reflect.get(target, key, receiver);
 		}
 	});
