@@ -169,6 +169,19 @@ export const ERRORS = {
 			usually the component itself throwing while it initializes.
 		`
 	},
+	region_render_failed: {
+		text: (a: { entry: string }): string => prose`
+			region ${a.entry} threw while it rendered after it woke, so it is taken down; every other
+			region goes on updating
+		`,
+		details: (): string => prose`
+			A region that woke renders again when what it reads changes: its page's data after a
+			navigation, a live tick, a kept region's next props. This render threw (the error follows
+			the message), so the region is taken down, and nothing else is: the other regions on the
+			page keep updating. A value of a transportable class whose module did not load throws
+			where it is read, and is the usual cause; its own error names the class.
+		`
+	},
 	region_program_missing: {
 		text: (a: { entry: string; program: 'hole' | 'live' }): string => prose`
 			region ${a.entry} needs the ${a.program} program, which this build left out: it keeps the
@@ -400,7 +413,7 @@ export const ERRORS = {
 	transportable_class_missing: {
 		text: (a: {
 			tag: string;
-			failure?: 'load' | 'dropped' | 'failed' | 'threw' | 'unknown';
+			failure?: 'load' | 'dropped' | 'failed' | 'refused' | 'threw' | 'unknown';
 		}): string => {
 			if (a.failure === 'unknown')
 				return prose`
@@ -423,6 +436,13 @@ export const ERRORS = {
 					or a module it imports that failed). A value of them in the page's seed, facts or
 					provided contexts fails where it is read, so a region that reads one does not wake; a
 					reload loads the current build.
+				`;
+			if (a.failure === 'refused')
+				return prose`
+					cannot revive the transportable classes of module "${a.tag}": its URL is on no origin
+					this page loads code from, so it was never asked for (\`island_code_refused\` names
+					the URL). A value of them in the page's seed, facts or provided contexts fails where
+					it is read, so a region that reads one does not wake.
 				`;
 			if (a.failure === 'threw')
 				return prose`

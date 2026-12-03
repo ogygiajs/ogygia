@@ -151,6 +151,27 @@ it('a page context root whose class no page gave up still provides its other key
 	expect(error?.code).toBe('transportable_class_missing');
 });
 
+it('in dev, a page value whose class no region imports (never loaded, never failed) is said once, coded, however often it is decoded (#2296)', () => {
+	const Stamp = wired(SENT('unimported'));
+	const warned: unknown[] = [];
+	const warn = console.warn;
+	console.warn = (...args: unknown[]) => void warned.push(...args);
+	try {
+		context_root('unimported', { stamp: new Stamp('a'), theme: 'dark' });
+		const first = collect_provided_context(null);
+		const again = collect_provided_context(null);
+		expect(first?.get('theme')).toBe('dark');
+		expect(again?.get('theme')).toBe('dark');
+	} finally {
+		console.warn = warn;
+	}
+	const said = warned.filter(
+		(w) => (w as { code?: unknown } | null)?.code === 'transportable_class_missing'
+	);
+	expect(said, 'said once').toHaveLength(1);
+	expect((said[0] as Error).cause, 'no download failed: no region imports it').toBeUndefined();
+});
+
 it('a page context root whose decode fails for another reason than a class provides nothing, as before', () => {
 	script(
 		{ type: 'application/ogygia-ctx', 'data-ogygia-provide-page': '' },

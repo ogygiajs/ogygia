@@ -100,3 +100,54 @@ test('a live region whose page context holds a class whose load failed goes live
 	expect(said.filter((s) => s.includes('transportable_class_missing')).length, 'said once').toBe(1);
 	expect(said.filter((s) => s.includes('island_hydrate_failed'))).toEqual([]);
 });
+
+test('a live region whose next tick’s props throw where they are read fails alone: said once, coded, and a live region beside it takes its own next tick (#2296)', async () => {
+	unmark.push(mark_live_head());
+	const live = document.createElement('ogygia-region') as LiveRegion;
+	live.setAttribute('live', '');
+	const beside = document.createElement('ogygia-region') as LiveRegion;
+	beside.setAttribute('live', '');
+	document.body.append(live, beside);
+	bootDev();
+
+	const steps: string[] = [];
+	const off = observe((name, _from, to) => {
+		if (name === 'live-region' && to) steps.push(to.kind);
+	});
+	const said: string[] = [];
+	const real_error = console.error;
+	console.error = (...args: unknown[]) => void said.push(args.map(String).join(' '));
+	const tick = (el: LiveRegion, id: string, text: unknown) =>
+		el.applyLive({
+			id,
+			module: LABEL,
+			props: { text } as Record<string, unknown>,
+			html: label_html(),
+			hydrate: 'load'
+		});
+	try {
+		await tick(live, 'live-throws', 'one');
+		await tick(beside, 'live-beside', 'one');
+		await expect
+			.poll(() => document.querySelectorAll('ogygia-region[data-hydrated]').length, {
+				timeout: 10_000
+			})
+			.toBe(2);
+		const reads_badly = {
+			toString(): string {
+				throw new Error('a value that fails where it is read');
+			}
+		};
+		await tick(live, 'live-throws', reads_badly);
+		await tick(beside, 'live-beside', 'two');
+		await expect.poll(() => steps.includes('failed'), { timeout: 10_000 }).toBe(true);
+		await expect
+			.poll(() => beside.querySelector('p')?.textContent, { timeout: 10_000 })
+			.toBe('two');
+	} finally {
+		console.error = real_error;
+		off();
+	}
+	expect(said.filter((s) => s.includes('region_render_failed')).length, 'said once').toBe(1);
+	expect(live.querySelector('p'), 'taken down').toBeNull();
+});

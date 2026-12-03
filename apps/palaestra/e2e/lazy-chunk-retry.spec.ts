@@ -382,7 +382,12 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		(await all_logged(logged)).filter((t) => t.includes('transportable_class_missing'));
 	/** The lines the page said for the class (not a region's failure that carries it). */
 	const page_said = async (logged: string[]) =>
-		(await said(logged)).filter((t) => !t.includes('island_hydrate_failed'));
+		(await said(logged)).filter(
+			(t) => !t.includes('island_hydrate_failed') && !t.includes('region_render_failed')
+		);
+	/** The woken regions taken down for a render that threw, each a line. */
+	const renders_failed = async (logged: string[]) =>
+		(await all_logged(logged)).filter((t) => t.includes('region_render_failed'));
 	/** The regions that failed to wake for the class, each a line. */
 	const readers_failed = async (logged: string[]) =>
 		(await all_logged(logged)).filter(
@@ -548,7 +553,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		});
 	}
 
-	test('a navigation to a seed that holds it, dropped every time: the kept island that reads it fails at its read, and the page says it once (#2296)', async ({
+	test('a navigation to a seed that holds it, dropped every time: the kept island that reads it is taken down at its read and says so once, and the page says it once (#2296)', async ({
 		page
 	}) => {
 		const thrown = errors(page);
@@ -566,17 +571,20 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		);
 		check('a router navigation (no full load)', same_doc);
 		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
-		await expect.poll(() => thrown.length, { timeout: 10_000 }).toBeGreaterThan(0);
+		await expect
+			.poll(async () => (await renders_failed(logged)).length, { timeout: 10_000 })
+			.toBe(1);
 		await page.waitForTimeout(1_500);
 		const lines = await page_said(logged);
 		check('said exactly once for the page', lines.length === 1, lines.join('\n'));
+		const failed = await renders_failed(logged);
 		check(
-			'the kept island failed where it read the value, with the class’s own error, and nothing else failed',
-			thrown.every((t) => t.includes('transportable_class_missing')),
-			thrown.join('\n')
+			'the kept island was taken down once, with the class’s own error',
+			failed.length === 1 && failed[0]!.includes('transportable_class_missing'),
+			failed.join('\n')
 		);
-		const text = await page.locator('[data-stamp-counter="kept"] button').innerText();
-		check('the island was kept (its count stayed)', text.includes('count is 1'), text);
+		await expect(stamp_region(page, 'kept').locator('button')).toHaveCount(0);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
 	test('two kept regions, a navigation makes the first one’s value fail: the first is taken down and says so once, and the one after it keeps updating on that navigation and the next (#2296)', async ({
@@ -621,7 +629,7 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
-	test('invalidateAll brings a seed that holds it, dropped every time: the island that reads it fails at its read, and the page says it once (#2296)', async ({
+	test('invalidateAll brings a seed that holds it, dropped every time: the island that reads it is taken down at its read and says so once, and the page says it once (#2296)', async ({
 		page,
 		context
 	}) => {
@@ -647,15 +655,19 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		);
 		check('the refresh ran', refreshed === 'ok', refreshed);
 		await expect.poll(async () => (await page_said(logged)).length, { timeout: 15_000 }).toBe(1);
-		await expect.poll(() => thrown.length, { timeout: 10_000 }).toBeGreaterThan(0);
+		await expect
+			.poll(async () => (await renders_failed(logged)).length, { timeout: 10_000 })
+			.toBe(1);
 		await page.waitForTimeout(1_500);
 		const lines = await page_said(logged);
 		check('said exactly once for the page', lines.length === 1, lines.join('\n'));
+		const failed = await renders_failed(logged);
 		check(
-			'the island failed where it read the value, with the class’s own error, and nothing else failed',
-			thrown.every((t) => t.includes('transportable_class_missing')),
-			thrown.join('\n')
+			'the island was taken down once, with the class’s own error',
+			failed.length === 1 && failed[0]!.includes('transportable_class_missing'),
+			failed.join('\n')
 		);
+		check('no uncaught error', thrown.length === 0, thrown.join('\n'));
 	});
 
 	test('a dropped class is given up for its page only: the next page that holds it tries it afresh, and says it again', async ({
@@ -679,8 +691,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			JSON.stringify({ before, seen })
 		);
 		check(
-			'nothing uncaught but a read of the value',
-			thrown.every((t) => t.includes('transportable_class_missing')),
+			'nothing uncaught: a region that reads the value is taken down by its own boundary',
+			thrown.length === 0,
 			thrown.join('\n')
 		);
 	});
@@ -707,8 +719,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 		await page.waitForTimeout(1_500);
 		check('said once per page', (await page_said(logged)).length === 3, logged.join('\n'));
 		check(
-			'nothing uncaught but a read of the value',
-			thrown.every((t) => t.includes('transportable_class_missing')),
+			'nothing uncaught: a region that reads the value is taken down by its own boundary',
+			thrown.length === 0,
 			thrown.join('\n')
 		);
 	});
@@ -875,8 +887,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			logged.join('\n')
 		);
 		check(
-			'nothing uncaught but a read of the value',
-			thrown.every((t) => t.includes('transportable_class_missing')),
+			'nothing uncaught: a region that reads the value is taken down by its own boundary',
+			thrown.length === 0,
 			thrown.join('\n')
 		);
 	});
@@ -909,8 +921,8 @@ test.describe('a class in the page context or seed whose module drops is tried a
 			lines.join('\n')
 		);
 		check(
-			'nothing uncaught but a read of the value',
-			thrown.every((t) => t.includes('transportable_class_missing')),
+			'nothing uncaught: a region that reads the value is taken down by its own boundary',
+			thrown.length === 0,
 			thrown.join('\n')
 		);
 	});

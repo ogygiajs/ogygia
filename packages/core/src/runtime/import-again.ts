@@ -23,7 +23,7 @@
  * imports nothing of the boot (only `@ogygia/machine`, which the boot runs on); the boot hands it
  * its message (`on_reload_needed`).
  */
-import { buggify, net, noop, registry, say, STALE } from '@ogygia/machine';
+import { buggify, noop, registry, say, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
 import * as life from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
@@ -205,22 +205,13 @@ function status_of(entries: readonly PerformanceEntry[]): number | null {
 	return status;
 }
 
-const STATUS_WAIT_MS = 5000;
-
 function status_told(url: string, landed: number | null): Promise<number | null> {
-	// @why WebKit's resource timing has no responseStatus, and a 404 has a response start, so the timing alone cannot tell a 404 from a file that came (test: test/import-again.test.ts › a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325))
 	if (landed !== 0) return Promise.resolve(landed);
-	const wait = life.rootLife();
-	const ask = new AbortController();
-	wait.later(() => ask.abort(), STATUS_WAIT_MS);
-	// oxlint-disable-next-line ogygia/no-silent-failures -- a read that got no response tells nothing: the retry reads as one whose file did not come, so it is asked for again
-	return net
-		.fetch(url, { method: 'HEAD', cache: 'no-store', signal: ask.signal })
-		.then(
-			(response) => response.status,
-			() => null
-		)
-		.finally(() => wait.close());
+	// oxlint-disable-next-line ogygia/no-silent-failures -- a status read whose own code did not load tells nothing: the retry reads as one whose file did not come, so it is asked for again
+	return import('./status-told.ts').then(
+		(m) => m.status_told(url),
+		() => null
+	);
 }
 
 /** What the page says when a chunk cannot load until it reloads: the boot's message (./core.ts). */

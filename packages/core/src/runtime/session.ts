@@ -56,6 +56,9 @@ export class RuntimeSession {
 	}
 
 	#visit: PageVisit = page_visit();
+	/** The visit of the page the document loaded with: the page its streamed values are (a router
+	 *  navigation's page never streams, ../page-defer.ts). Closed once a navigation swaps it out. */
+	readonly document_visit: PageVisit = this.#visit;
 	/** The visit of the page on screen (see {@link PageVisit}). */
 	get visit(): PageVisit {
 		return this.#visit;

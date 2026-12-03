@@ -150,7 +150,7 @@ const wake_steps = {
 	cold: ['armed'],
 	armed: ['cold', 'waking'],
 	waking: ['cold', 'awake', 'offline', 'retrying', 'failed'],
-	awake: ['cold'],
+	awake: ['cold', 'failed'],
 	offline: ['cold', 'armed'],
 	retrying: ['cold', 'armed'],
 	failed: ['cold']
@@ -169,8 +169,8 @@ const wake_definition = $machine<WakeStates>()({
  *  again once the browser is back online, its server markup staying meanwhile (`error`: the failed
  *  download, #891). `retrying`: its code got no response online; it wakes again after the
  *  `region_fetch` backoff, as a hole's fetch does (#2271). `failed`: hydrating threw, its code
- *  could not load (a 404, a stuck loader), or its code's tries ran out; its server markup stays as
- *  it is. */
+ *  could not load (a 404, a stuck loader), or its code's tries ran out, and its server markup stays
+ *  as it is; or, awake, a later render threw, and the island is taken down (#2296). */
 export type Wake = Run<WakeStates, typeof wake_steps>;
 
 /** The wake machine's states and steps, as data (internal/notes/flows/region-wake.md draws it). */
@@ -199,7 +199,7 @@ const live_steps = {
 	idle: ['static', 'hydrating'],
 	static: ['idle', 'hydrating'],
 	hydrating: ['idle', 'static', 'hydrating', 'live', 'failed'],
-	live: ['idle', 'static', 'hydrating'],
+	live: ['idle', 'static', 'hydrating', 'failed'],
 	failed: ['idle', 'static', 'hydrating']
 } as const;
 
@@ -215,8 +215,8 @@ const live_definition = $machine<LiveStates>()({
  *  its island loads and hydrates (`pending`: the props a same-module tick brought meanwhile, pushed
  *  once it is live). `live`: its island is live; a tick
  *  of the same module pushes props, and leaving disposes it. `failed`: its island's file could not
- *  load (said once, coded); a tick of the same module shows its HTML and loads nothing, another
- *  module or a static tick starts afresh (#942). */
+ *  load, or, live, a render threw (#2296; said once, coded); a tick of the same module shows its
+ *  HTML and loads nothing, another module or a static tick starts afresh (#942). */
 export type Live = Run<LiveStates, typeof live_steps>;
 
 /** A live region's machine, before its first tick. */

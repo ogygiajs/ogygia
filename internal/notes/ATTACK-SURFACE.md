@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-132 entries.
+134 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -21,26 +21,26 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/plugin/request-scope.ts` | `body_unread` | `headers.get('if-none-match')` | 1 |
 | `packages/core/src/runtime/core.ts` | `#fetch_html` | `searchParams('id')` | 1 |
 | `packages/core/src/runtime/form-continuity.ts` | `region_kind` | `searchParams('id')` | 1 |
-| `packages/core/src/runtime/hole-fetch.ts` | `(module)` | `headers.get('x-ogygia-capability')` | 1 |
-| `packages/core/src/runtime/region-endpoint-url.ts` | `(module)` | `searchParams('exp')` | 1 |
+| `packages/core/src/runtime/hole-fetch.ts` | `read_hole` | `headers.get('x-ogygia-capability')` | 1 |
+| `packages/core/src/runtime/region-endpoint-url.ts` | `capability_expired` | `searchParams('exp')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `headers.get('x-ogygia-deny')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `headers.get('x-ogygia-key')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `deny_of` | `searchParams('k')` | 1 |
 | `packages/core/src/runtime/region-endpoint-url.ts` | `retry_after_ms` | `headers.get('retry-after')` | 1 |
-| `packages/core/src/runtime/router-nav.ts` | `(module)` | `headers.get('cache-control')` | 1 |
-| `packages/core/src/runtime/router-nav.ts` | `(module)` | `headers.get('content-disposition')` | 1 |
-| `packages/core/src/runtime/router-nav.ts` | `(module)` | `headers.get('content-type')` | 1 |
-| `packages/core/src/server/capped-body.ts` | `(module)` | `headers.get('content-length')` | 1 |
+| `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('cache-control')` | 1 |
+| `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('content-disposition')` | 1 |
+| `packages/core/src/runtime/router-nav.ts` | `run_page_fetch` | `headers.get('content-type')` | 1 |
+| `packages/core/src/server/capped-body.ts` | `read_capped` | `headers.get('content-length')` | 1 |
 | `packages/core/src/server/cookie-carry.ts` | `header_cookies` | `headers.get('cookie')` | 1 |
 | `packages/core/src/server/cookie-carry.ts` | `set_cookies_of` | `headers.get('set-cookie')` | 1 |
-| `packages/core/src/server/document-seeds.ts` | `(module)` | `headers.get('sec-fetch-mode')` | 1 |
-| `packages/core/src/server/early-holes-csp.ts` | `(module)` | `headers.get(name)` | 1 |
+| `packages/core/src/server/document-seeds.ts` | `ship_page_seed` | `headers.get('sec-fetch-mode')` | 1 |
+| `packages/core/src/server/early-holes-csp.ts` | `add_early_holes_csp` | `headers.get(name)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `headers.get('sec-fetch-site')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('renew')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `headers.get('sec-fetch-site')` | 1 |
-| `packages/core/src/server/page-facts.ts` | `(module)` | `headers.get(PAGE_FACTS_ROUTE_HEADER)` | 1 |
+| `packages/core/src/server/page-facts.ts` | `look_up_page` | `headers.get(PAGE_FACTS_ROUTE_HEADER)` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-known')` | 1 |
 | `packages/core/src/server/region-endpoint.ts` | `reuse_known_region` | `headers.get('x-ogygia-spa')` | 1 |
@@ -53,7 +53,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/document-request.ts` | `is_document_request` | `headers.get('accept')` | 1 |
 | `packages/devtools/src/document-request.ts` | `is_document_request` | `headers.get('sec-fetch-dest')` | 1 |
 | `packages/devtools/src/profiler/amondin-standalone.ts` | `build_visit_now` | `searchParams('id')` | 1 |
-| `packages/devtools/src/profiler/amondin.ts` | `(module)` | `searchParams('id')` | 2 |
+| `packages/devtools/src/profiler/amondin.ts` | `beacon_hole_answered` | `searchParams('id')` | 1 |
+| `packages/devtools/src/profiler/amondin.ts` | `beacon_hole_batch_missed` | `searchParams('id')` | 1 |
 | `packages/devtools/src/profiler/busy.ts` | `busy_wait` | `headers.get('retry-after')` | 1 |
 | `packages/devtools/src/profiler/compress.ts` | `gzip_large` | `headers.get('accept-encoding')` | 1 |
 | `packages/devtools/src/profiler/compress.ts` | `gzip_large` | `headers.get('content-length')` | 1 |
@@ -93,18 +94,19 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/net.ts` | `wrap_fetch` | `headers.get('content-type')` | 1 |
 | `packages/devtools/src/profiler/net.ts` | `wrap_fetch` | `headers.get('server-timing')` | 1 |
 | `packages/devtools/src/profiler/net.ts` | `wrap_fetch` | `headers.get(TRACE_HEADER)` | 1 |
-| `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('content-type')` | 1 |
-| `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `headers.get('location')` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `profilePage` | `headers.get('content-type')` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `profilePage` | `headers.get('location')` | 1 |
 | `packages/devtools/src/profiler/profile-page.ts` | `sends_to_login` | `headers.get('location')` | 1 |
-| `packages/devtools/src/profiler/session-cookie.ts` | `(module)` | `cookies.get(name)` | 1 |
-| `packages/devtools/src/profiler/session-cookie.ts` | `(module)` | `headers.get('cookie')` | 1 |
+| `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `cookies.get(name)` | 1 |
+| `packages/devtools/src/profiler/session-cookie.ts` | `session_cookie_values` | `headers.get('cookie')` | 1 |
 | `packages/devtools/src/server.ts` | `dock_measures` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
-| `packages/federation/src/mount.ts` | `(module)` | `headers.get('content-type')` | 1 |
-| `packages/federation/src/mount.ts` | `(module)` | `headers.get('traceparent')` | 4 |
-| `packages/federation/src/mount.ts` | `(module)` | `request.arrayBuffer()` | 1 |
+| `packages/federation/src/mount.ts` | `kit_mount` | `headers.get('content-type')` | 1 |
+| `packages/federation/src/mount.ts` | `kit_mount` | `headers.get('traceparent')` | 2 |
+| `packages/federation/src/mount.ts` | `kit_mount` | `request.arrayBuffer()` | 1 |
 | `packages/federation/src/mount.ts` | `mount_action` | `headers.get('content-type')` | 1 |
 | `packages/federation/src/mount.ts` | `mount_action` | `headers.get('traceparent')` | 1 |
 | `packages/federation/src/mount.ts` | `mount_action` | `request.arrayBuffer()` | 1 |
+| `packages/federation/src/mount.ts` | `mount_fn` | `headers.get('traceparent')` | 2 |
 | `packages/federation/src/peer.ts` | `#own_target` | `headers.get('x-ogygia-deny')` | 1 |
 | `packages/federation/src/serve.ts` | `serve_expose` | `headers.get('location')` | 1 |
 | `packages/federation/src/serve.ts` | `serve_expose` | `headers.get('traceparent')` | 1 |
@@ -112,11 +114,11 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/federation/src/serve.ts` | `serve_expose` | `searchParams('search')` | 1 |
 | `packages/federation/src/serve.ts` | `serve_hole` | `headers.get('traceparent')` | 1 |
 | `packages/federation/src/serve.ts` | `serve_widget` | `headers.get('traceparent')` | 1 |
-| `packages/federation/src/wire.ts` | `(module)` | `headers.get(CAP_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `(module)` | `headers.get(NONCE_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `(module)` | `headers.get(SIG_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `(module)` | `headers.get(TS_HEADER)` | 1 |
-| `packages/federation/src/wire.ts` | `(module)` | `headers.get(USER_HEADER)` | 1 |
+| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(CAP_HEADER)` | 1 |
+| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(NONCE_HEADER)` | 1 |
+| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(SIG_HEADER)` | 1 |
+| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(TS_HEADER)` | 1 |
+| `packages/federation/src/wire.ts` | `verify_signed_request` | `headers.get(USER_HEADER)` | 1 |
 | `packages/flags/src/index.ts` | `override` | `searchParams('og-exp')` | 1 |
 | `packages/image/src/makers/binding.ts` | `open` | `headers.get('content-length')` | 1 |
 | `packages/image/src/remote-fetch.ts` | `body_of` | `headers.get('content-length')` | 1 |
@@ -128,9 +130,9 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/insights/src/page-assets.ts` | `weigh_one` | `headers.get('content-encoding')` | 1 |
 | `packages/insights/src/page-assets.ts` | `weigh_one` | `headers.get('content-length')` | 1 |
 | `packages/insights/src/page-assets.ts` | `weigh_one` | `headers.get('vary')` | 1 |
-| `packages/postrender/src/server.ts` | `(module)` | `headers.get('if-modified-since')` | 1 |
-| `packages/postrender/src/server.ts` | `(module)` | `headers.get('if-none-match')` | 1 |
-| `packages/postrender/src/server.ts` | `(module)` | `headers.get('location')` | 1 |
+| `packages/postrender/src/server.ts` | `capture` | `headers.get('location')` | 1 |
+| `packages/postrender/src/server.ts` | `postrender_response` | `headers.get('if-modified-since')` | 1 |
+| `packages/postrender/src/server.ts` | `postrender_response` | `headers.get('if-none-match')` | 1 |
 | `packages/postrender/src/server.ts` | `refusal` | `headers.get('cache-control')` | 1 |
 | `packages/postrender/src/server.ts` | `refusal` | `headers.get('content-type')` | 1 |
 | `packages/postrender/src/server.ts` | `refusal` | `headers.get('location')` | 1 |
@@ -141,11 +143,11 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/router/src/client-api.ts` | `api` | `headers.get('content-type')` | 1 |
 | `packages/router/src/router.ts` | `dispatch` | `headers.get('accept')` | 1 |
 | `packages/router/src/router.ts` | `run_endpoint` | `headers.get('content-type')` | 1 |
-| `packages/router/src/stream.ts` | `(module)` | `headers.get('cache-control')` | 1 |
+| `packages/router/src/stream.ts` | `stream_document` | `headers.get('cache-control')` | 1 |
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-126 entries.
+127 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -155,14 +157,14 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/kit.ts` | `kit_major` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/emit-gate.ts` | `parse_server_handoff` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/island-deps.ts` | `HANDLER_RE` | `JSON.parse` | 2 |
-| `packages/compiler/src/link/server-manifest.ts` | `(module)` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/server-manifest.ts` | `PAGE_DATA_READS_PLACEHOLDER` | `JSON.parse` | 2 |
+| `packages/compiler/src/link/server-manifest.ts` | `server_manifest_module` | `JSON.parse` | 1 |
 | `packages/compiler/src/virtual/core.ts` | `dev_runtime_of` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/core-halves.ts` | `read` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/package-files.ts` | `read_manifest` | `JSON.parse` | 1 |
 | `packages/core/src/context-bridge.ts` | `parse_ctx` | `devalue parse` | 1 |
-| `packages/core/src/contract/core-files.ts` | `(module)` | `JSON.parse` | 1 |
+| `packages/core/src/contract/core-files.ts` | `OGYGIA_VERSION` | `JSON.parse` | 1 |
 | `packages/core/src/early-code.ts` | `start_early_code` | `JSON.parse` | 1 |
 | `packages/core/src/early-holes.ts` | `start_early_holes` | `JSON.parse` | 1 |
 | `packages/core/src/events/sinks.ts` | `ingest_server_events` | `JSON.parse` | 1 |
@@ -173,26 +175,27 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/runtime/hole-facts.ts` | `parse_record` | `JSON.parse` | 1 |
 | `packages/core/src/runtime/kit-env.ts` | `kit_env` | `devalue parse` | 1 |
 | `packages/core/src/runtime/kit-page-thread.svelte.ts` | `kit_boot` | `JSON.parse` | 1 |
-| `packages/core/src/runtime/page-defer.ts` | `(module)` | `devalue parse` | 1 |
+| `packages/core/src/runtime/page-defer.ts` | `install_page_defer` | `devalue parse` | 1 |
 | `packages/core/src/runtime/seeds.ts` | `watch_unshipped` | `JSON.parse` | 1 |
-| `packages/core/src/runtime/wire-format.ts` | `(module)` | `devalue parse` | 1 |
-| `packages/core/src/runtime/wire-format.ts` | `(module)` | `JSON.parse` | 1 |
+| `packages/core/src/runtime/wire-format.ts` | `parse_wire_text` | `devalue parse` | 1 |
+| `packages/core/src/runtime/wire-format.ts` | `parse_wire_text` | `JSON.parse` | 1 |
 | `packages/core/src/server/cookie-carry.ts` | `read_value` | `decodeURIComponent` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#verify_region_mac` | `devalue parse` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `JSON.parse` | 1 |
-| `packages/core/src/server/page-facts.ts` | `(module)` | `decodeURIComponent` | 1 |
-| `packages/core/src/server/page-facts.ts` | `(module)` | `devalue unflatten` | 1 |
-| `packages/core/src/server/page-facts.ts` | `(module)` | `JSON.parse` | 3 |
+| `packages/core/src/server/page-facts.ts` | `look_up_page` | `decodeURIComponent` | 1 |
+| `packages/core/src/server/page-facts.ts` | `look_up_page` | `devalue unflatten` | 1 |
+| `packages/core/src/server/page-facts.ts` | `look_up_page` | `JSON.parse` | 2 |
+| `packages/core/src/server/page-facts.ts` | `settle_streamed` | `JSON.parse` | 1 |
 | `packages/core/src/server/payload.ts` | `decode` | `atob` | 1 |
-| `packages/core/src/shims/kit-remote/client-stub.ts` | `(module)` | `devalue parse` | 1 |
+| `packages/core/src/shims/kit-remote/client-stub.ts` | `seed_query_responses` | `devalue parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `maps_app_code` | `JSON.parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `slim_map` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/Devtools.svelte` | `load_layout` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/IslandDetail.svelte` | `decode_props` | `devalue parse` | 1 |
 | `packages/devtools/src/devtools/page.ts` | `fp_drift` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/page.ts` | `previous_load` | `JSON.parse` | 1 |
-| `packages/devtools/src/devtools/profile-store.ts` | `(module)` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/profile-store.ts` | `load` | `JSON.parse` | 1 |
+| `packages/devtools/src/devtools/profile-store.ts` | `run_profile` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/session.ts` | `start_session` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/session.ts` | `take_saved_session` | `JSON.parse` | 1 |
 | `packages/devtools/src/devtools/source-lines.ts` | `parse` | `atob` | 1 |
@@ -200,7 +203,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/devtools/ui.ts` | `was_open` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/analyze.ts` | `clean_url` | `decodeURIComponent` | 1 |
 | `packages/devtools/src/profiler/analyze.ts` | `text_nearby` | `JSON.parse` | 1 |
-| `packages/devtools/src/profiler/crypto.ts` | `(module)` | `JSON.parse` | 1 |
+| `packages/devtools/src/profiler/crypto.ts` | `ogp_decode` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/crypto.ts` | `recover_ogp_bytes` | `Buffer.from base64` | 1 |
 | `packages/devtools/src/profiler/embedded-maps.ts` | `loaded` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/embedded-maps.ts` | `source_index` | `JSON.parse` | 1 |
@@ -223,9 +226,9 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/ui/ExportButton.svelte` | `download` | `atob` | 1 |
 | `packages/devtools/src/profiler/ui/permalink.ts` | `b64url_decode` | `atob` | 1 |
 | `packages/devtools/src/profiler/ui/permalink.ts` | `decode_permalink` | `JSON.parse` | 1 |
-| `packages/devtools/src/profiler/ui/report-request.ts` | `(module)` | `atob` | 1 |
-| `packages/devtools/src/profiler/ui/row-anchor.svelte.ts` | `(module)` | `decodeURIComponent` | 1 |
-| `packages/federation/src/peer-probe.ts` | `(module)` | `JSON.parse` | 1 |
+| `packages/devtools/src/profiler/ui/report-request.ts` | `carried` | `atob` | 1 |
+| `packages/devtools/src/profiler/ui/row-anchor.svelte.ts` | `follow_hash` | `decodeURIComponent` | 1 |
+| `packages/federation/src/peer-probe.ts` | `probe_peer` | `JSON.parse` | 1 |
 | `packages/federation/src/peer.ts` | `constructor` | `JSON.parse` | 1 |
 | `packages/federation/src/serve.ts` | `serve_thaw` | `JSON.parse` | 1 |
 | `packages/federation/src/shared-state.ts` | `read_seed` | `JSON.parse` | 1 |
@@ -240,7 +243,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/flags/src/inventory-files.ts` | `read_flags_manifest` | `JSON.parse` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `Buffer.from base64` | 1 |
 | `packages/image/src/cards/images.ts` | `data_bytes` | `decodeURIComponent` | 1 |
-| `packages/image/src/cards/read.ts` | `(module)` | `JSON.parse` | 1 |
+| `packages/image/src/cards/read.ts` | `card_original` | `JSON.parse` | 1 |
 | `packages/image/src/handoff.ts` | `build_handoff` | `JSON.parse` | 1 |
 | `packages/image/src/recipe.ts` | `b64url_decode` | `atob` | 1 |
 | `packages/image/src/recipe.ts` | `parse_recipe` | `JSON.parse` | 1 |
@@ -255,8 +258,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/image/src/vite/markdown.ts` | `markdown_extension` | `JSON.parse` | 2 |
 | `packages/image/src/vite/peers.ts` | `peer_state` | `JSON.parse` | 1 |
 | `packages/image/src/vite/remote.ts` | `read_kept` | `JSON.parse` | 1 |
-| `packages/image/src/vite/vercel-config.ts` | `(module)` | `JSON.parse` | 1 |
-| `packages/insights/src/fp-drift.ts` | `(module)` | `JSON.parse` | 2 |
+| `packages/image/src/vite/vercel-config.ts` | `vercel_config_check` | `JSON.parse` | 1 |
+| `packages/insights/src/fp-drift.ts` | `props_diff` | `JSON.parse` | 2 |
 | `packages/insights/src/fp-drift.ts` | `revive` | `devalue unflatten` | 1 |
 | `packages/insights/src/page-insights.ts` | `defer_keys` | `JSON.parse` | 1 |
 | `packages/insights/src/page-insights.ts` | `encoding_only` | `decodeURIComponent` | 2 |
@@ -264,7 +267,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/postrender/src/adapters/cloudflare-kv.ts` | `get` | `JSON.parse` | 1 |
 | `packages/postrender/src/adapters/upstash.ts` | `get` | `JSON.parse` | 1 |
 | `packages/postrender/src/adapters/valkey.ts` | `get` | `JSON.parse` | 1 |
-| `packages/rewrite/src/restore.ts` | `(module)` | `JSON.parse` | 3 |
+| `packages/rewrite/src/restore.ts` | `restore_with` | `JSON.parse` | 3 |
 | `packages/router/src/match.ts` | `safe_decode` | `decodeURIComponent` | 1 |
 | `packages/testing/src/index.ts` | `hydration` | `JSON.parse` | 3 |
 | `packages/tooling/src/e2e/index.ts` | `island_graph` | `JSON.parse` | 1 |
@@ -302,12 +305,12 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/runtime/html-sink.ts` | `parse_region_html` | `innerHTML =` | 1 |
 | `packages/core/src/runtime/html-sink.ts` | `set_inner_html` | `innerHTML =` | 1 |
 | `packages/core/src/runtime/html-sink.ts` | `write_unsafe` | `innerHTML =` | 1 |
-| `packages/devtools/src/profiler/ui/ReportBody.svelte` | `(module)` | `{@html}` | 1 |
-| `packages/insights/src/session-insights.ts` | `(module)` | `{@html}` | 1 |
-| `packages/rewrite/src/check.ts` | `(module)` | `DOMParser` | 1 |
-| `packages/rewrite/src/check.ts` | `(module)` | `innerHTML =` | 1 |
-| `packages/rewrite/src/restore.ts` | `(module)` | `innerHTML =` | 1 |
-| `packages/rewrite/src/restore.ts` | `(module)` | `setHTMLUnsafe` | 1 |
+| `packages/devtools/src/profiler/ui/ReportBody.svelte` | `contention_self` | `{@html}` | 1 |
+| `packages/insights/src/session-insights.ts` | `analyze_session` | `{@html}` | 1 |
+| `packages/rewrite/src/check.ts` | `check` | `DOMParser` | 1 |
+| `packages/rewrite/src/check.ts` | `check` | `innerHTML =` | 1 |
+| `packages/rewrite/src/restore.ts` | `restore_roots` | `setHTMLUnsafe` | 1 |
+| `packages/rewrite/src/restore.ts` | `restore_with` | `innerHTML =` | 1 |
 | `packages/router/src/RawHtml.svelte` | `(module)` | `{@html}` | 1 |
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
@@ -330,7 +333,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/key-check.ts` | `mac_hex` | `subtle.sign` | 1 |
 | `packages/devtools/src/profiler/key-check.ts` | `mac_key` | `subtle.deriveKey` | 1 |
 | `packages/devtools/src/profiler/key-check.ts` | `mac_key` | `subtle.importKey` | 1 |
-| `packages/devtools/src/profiler/profile-page.ts` | `(module)` | `env OGYGIA_PROFILER_SECRET` | 1 |
+| `packages/devtools/src/profiler/profile-page.ts` | `profilePage` | `env OGYGIA_PROFILER_SECRET` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `createHmac` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `hmac_signer` | `timingSafeEqual` | 1 |
 | `packages/devtools/src/profiler/window-id.ts` | `window_ids` | `hkdfSync` | 1 |

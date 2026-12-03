@@ -276,7 +276,10 @@ async function live_hydrate(
 		);
 		if (!ours()) return;
 		if (HOOK_REGION_MOUNT) link.client_region_mount(el);
-		const app = core.hydrate_live(el, entry, mod, props);
+		const app = core.hydrate_live(el, entry, mod, props, (error) => {
+			const now = live.now;
+			if (now.kind === 'live' && now.app === app) live.go('failed', { module, error });
+		});
 		if (!app) return;
 		live.go('live', { module, app });
 		live.visit().defer(() => {

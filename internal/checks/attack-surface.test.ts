@@ -39,6 +39,24 @@ test('an entry names its file, the function it sits in, and what it does, with a
 	);
 });
 
+test('a function whose parameters span lines (one with a default) still owns what its body does', () => {
+	const src = dedent`
+		export function seed(
+			text: string,
+			with_decoders: Record<string, unknown> = {}
+		): void {
+			JSON.parse(text);
+		}
+		const after = JSON.parse('1');
+	`;
+	assert.deepEqual(
+		scan_file('c.ts', src)
+			.map((e) => `${e.kind} ${e.where} ${e.what}`)
+			.sort(),
+		['decode after JSON.parse', 'decode seed JSON.parse']
+	);
+});
+
 test('comments, secrets and routes', () => {
 	const src = dedent`
 		// el.innerHTML = x (a comment is not a sink)

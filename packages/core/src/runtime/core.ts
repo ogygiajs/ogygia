@@ -1370,7 +1370,11 @@ class OgygiaRegion extends HTMLElement {
 				hydrate_settled(this);
 				if (failure) this.#wake.go('failed', failure);
 				else if (again) this.#wake_again(again.error, again.next, tries + 1);
-				else this.#wake.go(this.#app ? 'awake' : 'cold');
+				else {
+					const app = this.#app as IslandHandle | null;
+					this.#wake.go(app ? 'awake' : 'cold');
+					app?.arm?.();
+				}
 			}
 		}
 	}
@@ -1447,6 +1451,14 @@ class OgygiaRegion extends HTMLElement {
 			},
 			mounted: (el) => {
 				note_mount(el);
+			},
+			render_failed: (el, error) => {
+				const r = el as OgygiaRegion;
+				if (r.#wake.kind !== 'awake' || !r.#app) return;
+				r.#app.dispose();
+				r.#app = null;
+				note_unmount(r);
+				r.#wake.go('failed', { error });
 			}
 		};
 	}

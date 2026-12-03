@@ -4376,28 +4376,40 @@
 			"name": "a page seed whose class was given up fails only where that value is read: the rest of it reads (#2296)"
 		},
 		{
-			"site": "packages/core/src/runtime/import-again.ts > status_told > fetch:0",
+			"site": "packages/core/src/runtime/status-told.ts > status_told > fetch:0",
 			"reason": "a WebKit retry's status is read from the file: without the read a 404 reads as a file that came, and the loader is stuck",
 			"test": "packages/core/test/import-again.test.ts",
 			"name": "a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325)"
 		},
 		{
-			"site": "packages/core/src/runtime/import-again.ts > status_told > reject:0",
+			"site": "packages/core/src/runtime/status-told.ts > status_told > reject:0",
 			"reason": "a status read that got no response tells nothing: the retry is asked for again, never stuck",
 			"test": "packages/core/test/import-again.test.ts",
 			"name": "a status read that gets no response leaves the loader asking again, never stuck (#2325)"
 		},
 		{
-			"site": "packages/core/src/runtime/import-again.ts > status_told > timer:0",
+			"site": "packages/core/src/runtime/status-told.ts > status_told > timer:0",
 			"reason": "a status read is called off after its wait: without the timer a read that never answers holds the loader's verdict, and every later call, for good",
 			"test": "packages/core/test/import-again.test.ts",
 			"name": "a status read that gets no answer in its wait, and is called off leaves the loader asking again, never stuck (#2325)"
 		},
 		{
-			"site": "packages/core/src/runtime/import-again.ts > status_told > abort:0",
+			"site": "packages/core/src/runtime/status-told.ts > status_told > abort:0",
 			"reason": "the wait's end calls the read off: without the abort the read never settles and the loader's verdict waits for good",
 			"test": "packages/core/test/import-again.test.ts",
 			"name": "a status read that gets no answer in its wait, and is called off leaves the loader asking again, never stuck (#2325)"
+		},
+		{
+			"site": "packages/core/src/runtime/import-again.ts > status_told > import:0",
+			"reason": "the status read's own code is loaded on use: when it does not load the status tells nothing, and the retry is asked for again, never stuck",
+			"test": "packages/core/test/import-again-status-lost.test.ts",
+			"name": "a status read whose own code did not load tells nothing: the loader asks again, never stuck, and asks the server nothing (#2325)"
+		},
+		{
+			"site": "packages/core/src/runtime/import-again.ts > status_told > reject:0",
+			"reason": "a status read whose code did not load reads as no response: without the catch the verdict rejects, and the loader's next call waits on it for good",
+			"test": "packages/core/test/import-again-status-lost.test.ts",
+			"name": "a status read whose own code did not load tells nothing: the loader asks again, never stuck, and asks the server nothing (#2325)"
 		},
 		{
 			"site": "packages/core/src/runtime/seeds.ts > same_json > catch:0",

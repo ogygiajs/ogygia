@@ -41,9 +41,13 @@ export function next_try(network: boolean, tries: number, rule: Policy): number 
 
 /** How a failed download went: no response came, or the browser is offline (`dropped`); a response
  *  came (`answered`: an error status, a stuck loader, or a first load its caller gave up on); its
- *  file came and its code threw as it ran (`threw`: no failed import at all); or its loader knows
- *  no file to ask, so it cannot tell (`unknown`: a module that shares its chunk). */
-export type DownloadVerdict = 'dropped' | 'answered' | 'threw' | 'unknown';
+ *  loader refused to ask, its URL on no origin the page loads code from (`refused`); its file came
+ *  and its code threw as it ran (`threw`: no failed import, no refusal); or its loader knows no file
+ *  to ask, so it cannot tell (`unknown`: a module that shares its chunk). */
+export type DownloadVerdict = 'dropped' | 'answered' | 'refused' | 'threw' | 'unknown';
+
+const refused = (error: unknown): boolean =>
+	(error as { code?: unknown } | null)?.code === 'island_code_refused';
 
 /**
  * THE rule for a download `error` that failed after `tries` tries of `rule`: an island's code (its
@@ -61,6 +65,7 @@ export async function download_next(
 	let verdict: DownloadVerdict = 'answered';
 	if (browser_offline() || (await import_dropped(error))) verdict = 'dropped';
 	else if (import_unknown(error)) verdict = 'unknown';
+	else if (refused(error)) verdict = 'refused';
 	else if (!is_failed_import(error)) verdict = 'threw';
 	return { verdict, next: verdict === 'dropped' ? next_try(true, tries, rule) : GIVE_UP };
 }

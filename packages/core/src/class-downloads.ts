@@ -1,10 +1,11 @@
-import type { Life } from '@ogygia/machine';
+import { say, type Life } from '@ogygia/machine';
 
 /** How a class module's loads failed for good: no response came on any try (`dropped`), a
  *  download got an answer and the module still did not load (`failed`: an error status, or a
- *  module it imports that failed), its file came and its code threw as it ran (`threw`), or its
- *  loader could not tell which (`unknown`: a module that shares its chunk). */
-export type ClassFailure = 'dropped' | 'failed' | 'threw' | 'unknown';
+ *  module it imports that failed), its loader refused its URL (`refused`: on no origin the page
+ *  loads code from), its file came and its code threw as it ran (`threw`), or its loader could not
+ *  tell which (`unknown`: a module that shares its chunk). */
+export type ClassFailure = 'dropped' | 'failed' | 'refused' | 'threw' | 'unknown';
 
 /** The failures no later try heals, so a give-up for them lasts for the tab: the server answered,
  *  or the code itself threw. */
@@ -118,9 +119,15 @@ export function page_value_reviver(inner: (ref: never) => unknown): (ref: never)
 		try {
 			return inner(ref);
 		} catch (error) {
-			if ((error as { code?: unknown } | null)?.code === 'transportable_class_missing')
-				return failed_value(error);
-			throw error;
+			if ((error as { code?: unknown } | null)?.code !== 'transportable_class_missing') throw error;
+			if (import.meta.env.DEV) say_unimported(error as Error);
+			return failed_value(error);
 		}
 	};
+}
+
+const unimported = say();
+
+function say_unimported(error: Error): void {
+	if (error.cause === undefined) unimported.once(error.message, () => console.warn(error));
 }

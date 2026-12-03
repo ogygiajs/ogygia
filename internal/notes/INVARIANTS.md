@@ -32,6 +32,8 @@ with no line, or a line naming something that does not exist (`internal/checks/i
 
 **Why:** `entry`, `src` and `og-r` are markup. Markup that cannot run script by itself (a rich-text field, a sanitizer that keeps custom elements and unknown attributes) must not become script through ogygia, and under `'strict-dynamic'` the runtime's `import()` is trusted, so a CSP would not stop it. One injected `src` must not re-point the code of every region with that identity.
 
+**A retry's status:** whether a failed retry's own file came is read from its resource timing. WebKit's has no status, so the runtime asks the same URL once with a `HEAD` (`import-again.ts` `status_told`, 5 s at most). A code origin that answers without CORS (a CDN that sends no `Access-Control-Allow-Origin`) rejects that ask, which reads as no response: the retry falls back to the download rule's backoff (`network.ts` `download_next`), never to a stuck loader or a reload (`packages/core/test/import-again.test.ts`).
+
 **Do not:**
 
 - Call `import_file` with anything but a `CodeUrl` (only `runtime/code-origins.ts` makes one; the type stops the rest).

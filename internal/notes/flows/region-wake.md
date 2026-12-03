@@ -51,6 +51,7 @@ stateDiagram-v2
     waking --> retrying
     waking --> failed
     awake --> cold
+    awake --> failed
     offline --> cold
     offline --> armed
     retrying --> cold
@@ -93,7 +94,10 @@ stateDiagram-v2
   (`page_classes_for`), on its own holder, so its give-ups stay its own until it commits (a
   called-off one leaves none). Page facts settle the page's own seed classes before they seed it.
 - **failed** `{error}`: hydrating threw, its code could not load, or its code's tries ran out. The
-  server markup stays as it is.
+  server markup stays as it is. Or, awake, a later render threw (a page value whose class did not
+  load, read after a navigation): its root's own boundary (`RegionRoot.svelte`) takes the throw,
+  says `region_render_failed` once, and the island is taken down; every other region keeps
+  updating (#2296).
 
 Where each move is made (all in `core.ts`):
 
@@ -104,6 +108,7 @@ Where each move is made (all in `core.ts`):
 | `waking → awake` / `failed` / `cold` | `#hydrate()` `finally`                    | hydrated; threw; or nothing was mounted (not this region's to wake)            |
 | `waking → offline` / `retrying`      | `#wake_again()`                           | its code failed to download: offline, or online with tries left                |
 | `offline`/`retrying → armed`         | `#wake_again()`, its `rewake`             | back online; or the backoff ran out                                            |
+| `awake → failed`                     | the wake link's `render_failed`           | a render after it woke threw; its boundary took it                             |
 | any → `cold`                         | teardown                                  | the region left the page: its schedules and capture go with the visit          |
 
 ## 4. Scenarios

@@ -196,6 +196,7 @@ type PageClass = Run<PageClassStates, typeof page_class_steps>;
 const VERDICT_FAILURE: Readonly<Record<DownloadVerdict, ClassFailure>> = {
 	dropped: 'dropped',
 	answered: 'failed',
+	refused: 'refused',
 	threw: 'threw',
 	unknown: 'unknown'
 };
@@ -293,15 +294,17 @@ export function page_values_ready(region: Element): Promise<unknown> | null {
 
 /**
  * The classes the page value `text` holds (a streamed page value, resolved after the seed), settled
- * for the page on screen as {@link page_values_ready} settles a seed's, before it is read (#2326).
- * A page that ends meanwhile settles nothing more: the value is the page's that asked. `null` when
- * it holds none.
+ * for the page the document loaded with, its stream's page, as {@link page_values_ready} settles a
+ * seed's, before it is read (#2326). Once a navigation swapped that page out (or swaps it out
+ * meanwhile), nothing more loads and nothing is said: no page on screen reads the value. `null`
+ * when there is nothing to wait for.
  */
 export function page_text_ready(text: string): Promise<unknown> | null {
-	if (!paths.length) return null;
+	const visit = runtime_session.document_visit;
+	if (!paths.length || visit.scope.closed) return null;
 	const want = new Set<string>();
 	scan(text, want);
-	return read_for(runtime_session.visit, want, () => null);
+	return read_for(visit, want, () => null);
 }
 
 function read_for(
