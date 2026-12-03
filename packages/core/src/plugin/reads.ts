@@ -1,5 +1,6 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { slot as shared } from '@ogygia/machine';
+import { merge_seed_ask, type SeedAsk, type SeedKeys } from '../server/seed-shape.ts';
 
 /**
  * One render's read set: what it read that is not the same for every visitor, or for every page. A
@@ -10,7 +11,11 @@ import { slot as shared } from '@ogygia/machine';
  * - a cookie, personal header, `locals` value, client address, platform value or credentialed
  *   `fetch` the render saw ({@link observe_reads});
  * - the `page.data` or `page.url` a hole's tree read (server/render-page.ts). The page is the
- *   render's identity, not the visitor's: ogygia's own look-up of it is no read at all.
+ *   render's identity, not the visitor's: ogygia's own look-up of it is no read at all. Looked-up
+ *   page data was made with the visitor's inputs, so a read of it names those facts
+ *   ({@link Reads.pageFacts}): a render is kept only under a key that names the same facts.
+ * - the `page.data` keys its islands' clients read ({@link Reads.pageKeys}): what its answer
+ *   carries of the looked-up page, so it carries none of another render's.
  *
  * A request's facts hold its read set (`facts.reads`). Work that may be kept (a cached hole render)
  * runs in its own set under it, its `parent` (server/read-trace.ts): a read lands in the innermost
@@ -25,17 +30,43 @@ export interface Reads {
 	/** The render read its page (`page.data`, or the url of the page it renders for): its output
 	 *  is one page's. */
 	readonly pageData: boolean;
+	/** The looked-up page facts the render read ({@link UNNAMED_READ}: facts that cannot be named, a
+	 *  failed lookup's empty page among them), or null when it read none. */
+	readonly pageFacts: FactsRead | null;
+	/** The `page.data` keys the render's islands asked for (`'all'`, or the key set), or null when
+	 *  none asked. */
+	readonly pageKeys: SeedKeys | null;
 	/** A per-visitor input was read (the first one names the set). */
 	visitor(input: string): void;
-	/** The render's page was read. */
-	page(): void;
+	/** The render's page was read; `facts`: the looked-up facts it read them from. */
+	page(facts?: FactsRead): void;
+	/** An island in the render asked for these `page.data` keys. */
+	ask(keys: SeedAsk): void;
 }
+
+/** The tag of page facts that cannot be named: a failed lookup's empty page, facts that stream, or
+ *  two different facts read in one set. No cache key names them, so a render that read them is
+ *  never kept. */
+export const UNNAMED_FACTS = '';
+
+/** Looked-up page facts as a read set holds them: by reference, one per lookup answer. Only a
+ *  cache that would keep a render asks for their {@link FactsRead.tag}, so a render no cache keeps
+ *  never names them. */
+export interface FactsRead {
+	/** The facts' tag ({@link UNNAMED_FACTS}: they cannot be named), worked out on first ask. */
+	readonly tag: string;
+}
+
+/** The read of facts that cannot be named (a failed lookup, or two different facts in one set). */
+export const UNNAMED_READ: FactsRead = Object.freeze({ tag: UNNAMED_FACTS });
 
 /** A read set ({@link Reads}) that keeps its own reads and passes each up to `parent`. */
 export class ReadSet implements Reads {
 	readonly #parent: Reads | null;
 	#per_visitor: string | null = null;
 	#page_data = false;
+	#page_facts: FactsRead | null = null;
+	#page_keys: SeedKeys | null = null;
 
 	/** A new read set inside `parent` (its reads pass up to it). */
 	constructor(parent: Reads | null = null) {
@@ -50,14 +81,30 @@ export class ReadSet implements Reads {
 		return this.#page_data;
 	}
 
+	get pageFacts(): FactsRead | null {
+		return this.#page_facts;
+	}
+
+	get pageKeys(): SeedKeys | null {
+		return this.#page_keys;
+	}
+
 	visitor(input: string): void {
 		if (this.#per_visitor === null) this.#per_visitor = input;
 		this.#parent?.visitor(input);
 	}
 
-	page(): void {
+	page(facts?: FactsRead): void {
 		this.#page_data = true;
-		this.#parent?.page();
+		if (facts !== undefined)
+			this.#page_facts =
+				this.#page_facts === null || this.#page_facts === facts ? facts : UNNAMED_READ;
+		this.#parent?.page(facts);
+	}
+
+	ask(keys: SeedAsk): void {
+		this.#page_keys = merge_seed_ask(this.#page_keys, keys);
+		this.#parent?.ask(keys);
 	}
 }
 

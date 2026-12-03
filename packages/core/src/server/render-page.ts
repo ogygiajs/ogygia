@@ -33,12 +33,20 @@ import {
 } from '@ogygia/machine';
 import { page_facts as page_facts_policy } from '../policies.ts';
 import { request_local } from '../plugin/request-scope.ts';
-import { open_reads } from '../plugin/reads.ts';
+import { createHash } from 'node:crypto';
+import {
+	open_reads,
+	UNNAMED_FACTS,
+	UNNAMED_READ,
+	type FactsRead,
+	type Reads
+} from '../plugin/reads.ts';
+import { facts_of as request_facts } from '../plugin/facts.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
 import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
-import { merge_seed_ask, shape_page_data, type SeedAsk, type SeedKeys } from './seed-shape.ts';
+import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
 import { line, warn } from '../messages/server.ts';
 import { note_hole_page_read } from './rules.ts';
@@ -291,6 +299,50 @@ function facts_of(request: Request): PageFacts | undefined {
 	return answered.get(request) ?? undefined;
 }
 
+class LookedUpFacts implements FactsRead {
+	readonly #facts: PageFacts;
+	#tag: string | null = null;
+
+	constructor(facts: PageFacts) {
+		this.#facts = facts;
+	}
+
+	get tag(): string {
+		const source = this.#facts.source;
+		this.#tag ??=
+			source === null ? UNNAMED_FACTS : createHash('sha256').update(source, 'utf8').digest('hex');
+		return this.#tag;
+	}
+}
+
+const facts_reads = new WeakMap<PageFacts, FactsRead>();
+
+function facts_read(facts: PageFacts | null | undefined): FactsRead {
+	if (!facts) return UNNAMED_READ;
+	let read = facts_reads.get(facts);
+	if (read === undefined) {
+		read = new LookedUpFacts(facts);
+		facts_reads.set(facts, read);
+	}
+	return read;
+}
+
+/**
+ * The page facts a render in this request reads, named for its cache key: their tag, or
+ * {@link UNNAMED_FACTS} when the lookup failed or the facts cannot be named (a render made from them
+ * is never kept); null when this request looked nothing up (its renders see no looked-up data).
+ */
+export function render_page_facts_tag(event: RequestEvent): string | null {
+	const request = event.request;
+	if (!answered.has(request)) return null;
+	return facts_read(answered.get(request)).tag;
+}
+
+function note_facts_read(request: Request): void {
+	if (!answered.has(request)) return;
+	open_reads()?.page(facts_read(answered.get(request)));
+}
+
 /**
  * Before an async render root starts: in a request rendering FOR a page, that page's facts, looked
  * up once. `reads_data`: does this render read `page.data` (`null`: unknown here — a remote call
@@ -316,7 +368,7 @@ export function prepare_render_page(
 	return looked_up(request)
 		.get({ page, fetch: event.fetch, decoders })
 		.then((facts) => {
-			if (facts !== STALE) answered.set(request, facts);
+			answered.set(request, facts === STALE ? null : facts);
 		});
 }
 
@@ -331,7 +383,8 @@ export function render_page(
 	if (!snapshot && !event) return null;
 	if (event && renders_for_a_page(event)) {
 		// FOR A PAGE: the Referer's page — its looked-up facts, else its url alone
-		const facts = facts_of(event.request);
+		const request = event.request;
+		const facts = facts_of(request);
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
 		const data =
@@ -352,7 +405,7 @@ export function render_page(
 			status: 200,
 			// (one page's data: a read of it is in the render's read set, plugin/reads.ts)
 			get data() {
-				if (facts) open_reads()?.page();
+				note_facts_read(request);
 				return data;
 			},
 			form: null,
@@ -431,9 +484,11 @@ export function render_page_version(
 	snapshot: PageSnapshot | undefined
 ): string {
 	if (!event) return '';
+	const for_a_page = renders_for_a_page(event);
+	if (for_a_page) note_facts_read(event.request);
 	const known = versions.get(event.request);
 	if (known !== undefined) return known;
-	const data = renders_for_a_page(event) ? facts_of(event.request)?.data : snapshot?.data;
+	const data = for_a_page ? facts_of(event.request)?.data : snapshot?.data;
 	let v = '';
 	if (data && typeof data === 'object') {
 		try {
@@ -451,27 +506,26 @@ export function render_page_version(
 // wrong content), and a wider tag would re-tag every hole on deploy for no correctness gain
 const fnv1a = (text: string): string => bucket32(text).toString(36);
 
-const asks_of = new WeakMap<Request, SeedKeys>();
+const reads_now = (request: Request): Reads => open_reads() ?? request_facts(request).reads;
 
 /**
  * An island rendering FOR a page asks for the `page.data` keys its client reads (Region.svelte's
- * record, the build's answer): kept for the answer's facts. `true` when the request renders for a
- * page — the ask is this model's, never a page render's snapshot.
+ * record, the build's answer): kept in the read set of the render it is in, for that answer's
+ * facts. `true` when the request renders for a page — the ask is this model's, never a page
+ * render's snapshot.
  */
 export function note_render_page_ask(event: RequestEvent, seed: SeedAsk): boolean {
 	if (!renders_for_a_page(event)) return false;
-	if (seed !== false) {
-		const merged = merge_seed_ask(asks_of.get(event.request) ?? null, seed);
-		if (merged) asks_of.set(event.request, merged);
-	}
+	if (seed !== false) reads_now(event.request).ask(seed);
 	return true;
 }
 
 /**
  * ONE PAGE, NOT TWO: what an answer rendered FOR a page carries — the looked-up `page.data` keys its
- * islands read, so they hydrate against the values their HTML was rendered from (the runtime merges
- * them into the page store: seeds.ts). `''` when no island in it reads the page, the page was not
- * looked up, or a value does not serialize (a still-streaming promise).
+ * own islands read (another hole's in the same batch are not its), so they hydrate against the
+ * values their HTML was rendered from (the runtime merges them into the page store: seeds.ts). `''`
+ * when no island in it reads the page, the page was not looked up, or a value does not serialize (a
+ * still-streaming promise).
  */
 export function render_page_facts_script(
 	event: RequestEvent | undefined,
@@ -479,8 +533,9 @@ export function render_page_facts_script(
 ): string {
 	if (!event || !renders_for_a_page(event)) return '';
 	const facts = facts_of(event.request);
-	const keys = asks_of.get(event.request);
+	const keys = reads_now(event.request).pageKeys;
 	if (!facts || !keys) return '';
+	note_facts_read(event.request);
 	const encoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) encoders[name] = transport![name].encode;
 	try {

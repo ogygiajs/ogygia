@@ -23,7 +23,7 @@ import { signing_key } from './signing-key.ts';
 import { measures } from 'ogygia:server/server-plugins';
 import { kit_page_ready, kit_page_facts_tail } from './kit-context.ts';
 import { hole_answer_context } from './answer-context.ts';
-import { page_url_of } from './render-page.ts';
+import { page_url_of, render_page_facts_tag } from './render-page.ts';
 import { absolutize_hole_html } from './hole-urls.ts';
 import { read_capped } from './capped-body.ts';
 import { KEEP_FALLBACK_HTML, is_keep_fallback } from '../keep-fallback.ts';
@@ -38,7 +38,7 @@ import { render as render_policy } from '../policies.ts';
 import { B64Url } from './payload.ts';
 import { REF_WIRE_KEY, ref_reviver } from '../ref.ts';
 import { facts_of } from '../plugin/facts.ts';
-import { observe_reads } from '../plugin/reads.ts';
+import { observe_reads, UNNAMED_FACTS } from '../plugin/reads.ts';
 import { request_scope } from '../plugin/request-scope.ts';
 import type { HtmlPass } from '../plugin/index.ts';
 import { register_wire_kind } from '../live-transport.ts';
@@ -296,8 +296,6 @@ export class IslandsEndpoint {
 		timing?: { queue_ms?: number; render_ms?: number },
 		/** the endpoint request's URL: the answer's island graph is made root-absolute against it */
 		base?: URL,
-		/** the hole's server tree reads `page.data`: its page is looked up before it renders (a cache
-		 *  hit never pays it) */
 		reads_page_data = false,
 		/** aborts when nobody waits on this render any more (a cancelled batch): one not started
 		 *  yet never starts, and never takes a render slot (#245) */
@@ -371,25 +369,35 @@ export class IslandsEndpoint {
 
 	/** A hole's render cache: none for a `ttl` of 0 (a dynamic hole). A cached hole's memo key is the
 	 *  call and the visitor's session, and — when its tree reads `page.data` — the page it renders for
-	 *  (one page's facts never answer another page's hole). Its render notes the event's personal
-	 *  reads (a cookie, a header, `locals`): one that read them is not kept for others (#434). */
-	#hole_cache(
+	 *  and the facts this visitor's lookup of it gave (one page's facts never answer another page's
+	 *  hole, nor one visitor's another's): the page is looked up first, so a hit pays the lookup too.
+	 *  A failed lookup, or facts that cannot be named, renders with no cache. Its render notes the
+	 *  event's personal reads (a cookie, a header, `locals`): one that read them is not kept for
+	 *  others (#434). */
+	async #hole_cache(
 		id: string,
 		payload: string,
 		wakes: boolean,
 		event: RequestEvent,
 		ttl: number,
 		reads_page_data: boolean
-	): { key: RenderKey; ttl: number } | undefined {
+	): Promise<{ key: RenderKey; ttl: number } | undefined> {
 		if (ttl <= 0) return undefined;
+		observe_reads(event, facts_of(event.request).reads);
+		let facts: string | null = null;
+		if (reads_page_data) {
+			await kit_page_ready(true);
+			facts = render_page_facts_tag(event);
+			if (facts === UNNAMED_FACTS) return undefined;
+		}
 		const key = render_cache_key(
 			id,
 			payload,
 			this.#region_session(event),
 			reads_page_data ? page_url_of(event).href : null,
-			wakes
+			wakes,
+			facts
 		);
-		observe_reads(event, facts_of(event.request).reads);
 		return { key, ttl };
 	}
 
@@ -551,7 +559,7 @@ export class IslandsEndpoint {
 		const ttl = Number(cap.ttl) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
 		const wakes = cap.wakes === '1';
-		const cache = this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
+		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
 		// (the profiler logs each batched hole as its own hole request — only when one listens)
 		const stats = batch && has_batch_hole_listener();
 		const t0 = stats ? clock.mono() : 0;
@@ -711,7 +719,7 @@ export class IslandsEndpoint {
 		const ttl = Number(ttl_raw) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
 		const wakes = cap.wakes === '1';
-		const cache = this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
+		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
 		const timing: { queue_ms?: number; render_ms?: number } = {};
 		let outcome: 'hit' | 'miss' | 'none' = 'none';
 		if (!r.go('rendering')) return region_response('Region render failed', { status: 500 });
