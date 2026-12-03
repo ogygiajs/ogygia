@@ -62,7 +62,10 @@
 				</p>
 				<h1>ogygia</h1>
 				<p class="tagline">The missing layer for SvelteKit.</p>
-				<p class="lede">Islands. Server islands. Lakes. Web components. And more.</p>
+				<p class="lede">
+					Zero JavaScript until it matters. Zero data it doesn't use. Content, docs, flags and
+					federation, out of the box.
+				</p>
 				<div class="btns">
 					<a class="btn btn--main" href="/docs/start/overview">Get started →</a>
 					<a class="btn" href="/docs/start/install">Install</a>
