@@ -260,12 +260,6 @@
 			"name": "the first start fails: the next highlight starts it again"
 		},
 		{
-			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > throw:0",
-			"reason": "a name in langs mdsvex has no language for fails the build with content_langs_unknown, naming it, rather than highlighting nothing",
-			"test": "packages/content/test/highlighters.test.ts",
-			"name": "a name in langs that mdsvex has no language for fails the build, naming it"
-		},
-		{
 			"site": "packages/content/src/markdown/highlight.ts > start_highlighter > import:1",
 			"reason": "twoslash on without its optional peer installed fails the build with content_twoslash_missing, naming the package",
 			"test": "packages/content/test/twoslash-missing.test.ts",
@@ -345,9 +339,45 @@
 		},
 		{
 			"site": "packages/content/src/markdown/text-ranges.ts > text_ranges > catch:0",
-			"reason": "a page mdsvex refuses gives the macro check no ranges and does not throw there: the page's own compile names the fault",
+			"reason": "a page mdsvex refuses is caught where the macro check reads its ranges, and nothing is kept: the next read parses the page again",
 			"test": "packages/content/test/markdown-start.test.ts",
-			"name": "a page mdsvex refuses gives no ranges and does not throw: its own compile names the fault"
+			"name": "a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges"
+		},
+		{
+			"site": "packages/content/src/markdown/text-ranges.ts > text_ranges > throw:0",
+			"reason": "the caught refusal becomes content_markdown_compile_failed at the page's line and column, with mdsvex's message",
+			"test": "packages/content/test/markdown-start.test.ts",
+			"name": "a page mdsvex refuses fails coded, naming the page, and keeps nothing: the next read has its ranges"
+		},
+		{
+			"site": "packages/content/src/markdown/index.ts > load_math > import:0",
+			"reason": "the math renderer, loaded only when math is on; a load that fails is coded content_markdown_compile_failed with its reason, and is not kept: the next compile loads it again",
+			"test": "packages/content/test/markdown-math-load.test.ts",
+			"name": "a math renderer that does not load fails the page coded, and the next compile loads it again"
+		},
+		{
+			"site": "packages/content/src/site/search-sections.ts > parsed_headings > catch:0",
+			"reason": "a page mdsvex refuses is caught where the search index reads its headings, never a partial read",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
+		},
+		{
+			"site": "packages/content/src/site/search-sections.ts > parsed_headings > throw:0",
+			"reason": "the caught refusal becomes content_search_page_refused, with mdsvex's reason",
+			"test": "packages/content/test/search-sections.test.ts",
+			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
+		},
+		{
+			"site": "packages/content/src/site/search.ts > build_docs > import:0",
+			"reason": "the section reader, loaded only when a page with a source is indexed; a load that fails rejects the index build with its error, so no partial index is written",
+			"test": "packages/content/test/search-sections-load.test.ts",
+			"name": "a section reader that does not load fails the index with its own error, and builds no partial index"
+		},
+		{
+			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > markup > throw:0",
+			"reason": "a markup format with no text reader fails at registration with plugin_markup_text_missing, naming the plugin, rather than every sample on its pages being checked as code",
+			"test": "packages/compiler/test/plugins.test.ts",
+			"name": "a markup format with no text reader fails at registration, naming the plugin"
 		},
 		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
@@ -6664,7 +6694,7 @@
 			"name": "HighlighterStarts"
 		},
 		{
-			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
+			"site": "packages/content/src/site/search-sections.ts > split_sections > throw:0",
 			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
 			"by": "packages/content/test/search-sections.test.ts",
 			"name": "two collected headings with one text pair with two headings in the source, never one twice"
