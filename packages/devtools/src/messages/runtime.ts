@@ -20,19 +20,19 @@ import {
  *  failure that is caught. */
 export const DEVTOOLS_ERRORS = {
 	devtools_profiler_store_init_failed: {
-		text: (): string => 'store init failed; falling back to in-memory:',
+		text: (): string => 'store init failed; reports stay in memory until it starts:',
 		details: (): string => prose`
 			The profiler's \`store\` threw while it initialized (a missing driver, a bad path, a
-			database it cannot reach; the error follows the message). The profiler keeps its reports
-			in memory instead, so they are gone when the server restarts.
+			database it cannot reach; the error follows the message). Until it starts, the profiler
+			keeps its reports in memory. The next use of the store tries to start it again.
 		`
 	},
 	devtools_profiler_mount_failed: {
 		text: (): string => 'the profiler could not start; requests are served without it:',
 		details: (): string => prose`
 			The profiler (\`devtools({ profiler })\`) loads on the first request, and loading it
-			failed (the error follows the message): a runtime without \`node:inspector\` (an edge
-			runtime), or a dev server in the middle of an edit. Every request is still answered,
+			failed (the error follows the message): a profiler module that would not load, or a dev
+			server in the middle of an edit. Every request is still answered,
 			unprofiled, and the next request tries to start it again. Said once per server.
 		`
 	},

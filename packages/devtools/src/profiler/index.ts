@@ -51,7 +51,7 @@ import {
 } from './analyze.ts';
 import { route_dirs as route_folders } from './route-files.ts';
 import type { AnswerKeep, CallerSite, NetCall, NetContext } from './net.ts';
-import { TRACE_HEADER, encode_trace } from './net.ts';
+import { TRACE_HEADER, encode_trace, upstream_name } from './net.ts';
 import type { IoOp } from './async-io.ts';
 import {
 	report_json,
@@ -66,6 +66,7 @@ import {
 import { ogp_encode, ogp_decode, is_ogp, recover_ogp_bytes, OGP_MAX_UNPACKED } from './crypto.ts';
 import {
 	AFTER_LOGIN_PARAM,
+	DEVICE_COOKIE,
 	SESSION_COOKIE,
 	describe_cookie_diagnosis,
 	raw_cookie_values,
@@ -1138,6 +1139,11 @@ const MAX_REVOKED = 4096;
 const SESSION_RE = /^s1\.([A-Za-z0-9_-]{24})\.(\d{13})\.([0-9a-f]{64})$/;
 /** The beacon flag: `f1.<its session's id>.<that session's expiry>.<HMAC of the three>`. */
 const FLAG_RE = /^f1\.([A-Za-z0-9_-]{24})\.(\d{13})\.([0-9a-f]{64})$/;
+const DEVICE_MS = 90 * 24 * 60 * 60 * 1000;
+const DEVICE_SKEW_MS = 5 * 60 * 1000;
+const MAX_DEVICE_VALUES = 4;
+const DEVICE_RE = /^d1\.([A-Za-z0-9_-]{24})\.(\d{13})\.([0-9a-f]{64})$/;
+type KeyBudget = { fails: RateLimiter; id: string };
 
 /**
  * Page mode renders the SAME page N times, so its outbound calls are the same handful repeated N
@@ -1189,6 +1195,8 @@ class Profiler {
 	/** Wrong keys per address (the login form and the key headers): a spent budget is refused
 	 *  before any compare; a right key spends nothing. */
 	readonly #key_fails = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
+	readonly #device_fails = new RateLimiter({ max: 10, windowMs: 15 * 60_000 });
+	#device_key: Promise<CryptoKey> | null = null;
 	/** Sessions ended by a logout before their expiry (session id → its expiry), at most
 	 *  {@link MAX_REVOKED}; each is dropped once it would have expired anyway. */
 	readonly #revoked = new Map<string, number>();
@@ -2775,16 +2783,53 @@ class Profiler {
 		}
 	}
 
-	/** Is this the secret (the login form, `x-profiler-key`, `x-profile`)? A wrong key spends the
-	 *  address's budget; once it is spent, nothing is compared until the window passes. */
-	async #key_ok(provided: string | null | undefined, event: RequestEvent): Promise<boolean> {
+	async #budget(event: RequestEvent): Promise<KeyBudget> {
+		const device = await this.#device_id(event);
+		return device !== null
+			? { fails: this.#device_fails, id: device }
+			: { fails: this.#key_fails, id: this.#address(event) };
+	}
+
+	async #key_ok(
+		provided: string | null | undefined,
+		event: RequestEvent,
+		budget?: KeyBudget
+	): Promise<boolean> {
 		if (this.dev) return true;
 		if (!this.secret || !this.#secret_ok || !provided) return false;
-		const ip = this.#address(event);
-		if (this.#key_fails.over(ip)) return false;
+		const { fails, id } = budget ?? (await this.#budget(event));
+		if (fails.over(id)) return false;
 		const ok = await same_key(provided, this.secret);
-		if (!ok) this.#key_fails.limited(ip);
+		if (!ok) fails.limited(id);
 		return ok;
+	}
+
+	async #device_mac(nonce: string, exp: string): Promise<string> {
+		this.#device_key ??= mac_key(this.secret, 'ogygia-profiler-device-v1');
+		return mac_hex(await this.#device_key, `d1|${nonce}|${exp}`);
+	}
+
+	async #device_id(event: RequestEvent): Promise<string | null> {
+		if (!this.secret || !this.#secret_ok) return null;
+		const now = Date.now();
+		const values = session_cookie_values(event, DEVICE_COOKIE).slice(0, MAX_DEVICE_VALUES);
+		for (const value of values) {
+			const m = DEVICE_RE.exec(value);
+			if (!m) continue;
+			const [, nonce, exp, mac] = m as unknown as [string, string, string, string];
+			const at = Number(exp);
+			if (!(at > now && at <= now + DEVICE_MS + DEVICE_SKEW_MS)) continue;
+			if (same_text(await this.#device_mac(nonce, exp), mac)) return nonce;
+		}
+		return null;
+	}
+
+	async #device_cookie(event: RequestEvent): Promise<string> {
+		const nonce = random_id(18);
+		const exp = String(Date.now() + DEVICE_MS);
+		const value = `d1.${nonce}.${exp}.${await this.#device_mac(nonce, exp)}`;
+		const secure = event.url.protocol === 'https:' ? '; Secure' : '';
+		return `${DEVICE_COOKIE}=${value}; Path=${this.base}; HttpOnly; SameSite=Strict${secure}; Max-Age=${DEVICE_MS / 1000}`;
 	}
 
 	/** The session MAC (hex): HMAC-SHA256 under a key derived from the secret for sessions alone. */
@@ -2877,9 +2922,11 @@ class Profiler {
 		const key = String(body?.key ?? '');
 		const next = this.#safe_next(String(body?.next ?? this.base)); // no open redirect
 		// (an address that spent its wrong keys waits out the window, whatever it sends now)
-		if (!this.dev && this.#key_fails.over(this.#address(ctx.event!)))
+		const budget = this.dev ? undefined : await this.#budget(ctx.event!);
+		if (budget?.fails.over(budget.id))
 			return ctx.json({ ok: false }, { status: 429, headers: { 'retry-after': '900' } });
-		if (!(await this.#key_ok(key, ctx.event!))) return ctx.json({ ok: false }, { status: 401 });
+		if (!(await this.#key_ok(key, ctx.event!, budget)))
+			return ctx.json({ ok: false }, { status: 401 });
 		// `next` carries the after-login marker: if the navigation it drives still arrives without a
 		// session, the guard explains why instead of looping back here (#auth_guard).
 		const res = ctx.json({
@@ -2949,9 +2996,14 @@ class Profiler {
 		// (a flag for another session, an ended one, or an older form is replaced on the next response)
 		const session = await this.#live_session(event);
 		const flag = await this.#flag_session(event);
-		if (session ? flag === session.nonce : !event.cookies.get('og_profiler_beacon')) return res;
+		const flag_due = session ? flag !== session.nonce : !!event.cookies.get('og_profiler_beacon');
+		let cookie: string | null = null;
+		if (flag_due) cookie = await this.#beacon_cookie(session, event);
+		else if (session && (await this.#device_id(event)) === null)
+			cookie = await this.#device_cookie(event);
+		if (cookie === null) return res;
 		const out = new Response(res.body, res);
-		out.headers.append('set-cookie', await this.#beacon_cookie(session, event));
+		out.headers.append('set-cookie', cookie);
 		return out;
 	}
 
@@ -2983,6 +3035,7 @@ class Profiler {
 				});
 			const target = new URL(ctx.url);
 			target.searchParams.delete(AFTER_LOGIN_PARAM);
+			target.searchParams.delete('key');
 			// (the browser goes to `next` with a GET: a state change is a POST only, so its `next` is
 			// the dashboard; test: profiler-login-guard › where it goes after)
 			const next = encodeURIComponent(
@@ -7101,19 +7154,12 @@ class Profiler {
 							`net;desc="outbound (${ctx.net.length})";dur=${net_ms.toFixed(1)}`
 						);
 						// the slowest outbound calls by name (`up1`…`up3`): the browser shows which upstream a
-						// slow request waited on (no query strings: they can carry tokens)
+						// slow request waited on
 						const top = [...ctx.net]
 							.sort((x, y) => y.ms + (y.body_ms ?? 0) - (x.ms + (x.body_ms ?? 0)))
 							.slice(0, 3);
 						top.forEach((x, i) => {
-							// host + path only, relative or absolute (a query can carry a token)
-							let where = x.url.split('?')[0].split('#')[0];
-							try {
-								const u = new URL(x.url, 'http://relative.invalid');
-								where = (u.host === 'relative.invalid' ? '' : u.host) + u.pathname;
-								// oxlint-disable-next-line ogygia/no-silent-failures -- not a URL: the stripped string is kept
-							} catch {}
-							const desc = `${x.method ?? 'GET'} ${where}`
+							const desc = `${x.method ?? 'GET'} ${upstream_name(x.url)}`
 								.slice(0, 120)
 								.split('"')
 								.join("'")
@@ -7140,7 +7186,10 @@ class Profiler {
 								top: [...net]
 									.sort((x, y) => y.ms - x.ms)
 									.slice(0, 5)
-									.map((x) => ({ url: x.url.slice(0, 200), ms: round2(x.ms + (x.body_ms ?? 0)) })),
+									.map((x) => ({
+										url: upstream_name(x.url).slice(0, 200),
+										ms: round2(x.ms + (x.body_ms ?? 0))
+									})),
 								profiler: this.base
 							})
 						);

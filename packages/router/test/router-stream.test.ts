@@ -48,7 +48,8 @@ describe('a streamed response', () => {
 			throw new Error('db down');
 		}
 		const html = await stream_document(DOC, new Response(''), broken(), 'slot-7').text();
-		expect(html).toMatch(/<template[^>]*slot-7[^>]*>[^]*data-og-late-error[^]*db down/);
+		expect(html).toMatch(/<template[^>]*slot-7[^>]*>[^]*data-og-late-error/);
+		expect(html).not.toContain('db down');
 	});
 
 	it('ends the page generator when the request it belongs to ends', async () => {

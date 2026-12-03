@@ -315,6 +315,8 @@ routes(table, { visitor: (c) => session_from(c.cookies) ?? anon(c) });   // a se
 
 `c.visitor` is lazy and memoized, so the resolver runs at most once per request and only when something reads it. [Experiments](/docs/flags/guide) stick to it, [mounts](/docs/federation/guide) sign it onward to other teams, and loads personalize with it. When the request arrived through a signed federation hop, the upstream's signature-bound claims **take precedence** over the local resolver, because a proven identity outranks configuration.
 
+Read `c.visitor` before the answer leaves (in a load, or the page's first part) when it may be a first visit. If `anonymousVisitor()` first meets a visitor in a part streamed after the answer, the cookie can no longer go with it: the id still serves that render, the next request gets a new one, and dev says so as [`visitor_not_saved`](https://ogygiajs.dev/e/visitor_not_saved).
+
 ## Control flow: redirect, error, fail
 
 These are thrown from a load, action or handler, and they use Kit's exact names, imported from `@ogygia/router`:
@@ -327,7 +329,7 @@ error(404, 'Not found');            // → the nearest error boundary (page) / J
 return fail(400, { invalid: true }); // action only — re-render with `form` = data, given status
 ```
 
-A thrown `error()` on a page branch renders the **nearest** layout `error` component inside whatever chrome survived, which matches Kit's `+error.svelte` semantics. You set the root boundary with `routes(table, { error: ErrorPage })` and scope one to a subtree with `layout('name', C, { error })`. On an endpoint, `error()` becomes a JSON response.
+A thrown `error()` on a page branch renders the **nearest** layout `error` component inside whatever chrome survived, which matches Kit's `+error.svelte` semantics. Its `data` holds only the data of the layouts it renders inside (and the table-wide load's), never the page's or a deeper layout's, even when those loads ran beside the one that failed. You set the root boundary with `routes(table, { error: ErrorPage })` and scope one to a subtree with `layout('name', C, { error })`. On an endpoint, `error()` becomes a JSON response.
 
 ## Typed input
 
@@ -428,10 +430,10 @@ The idea that a slot's next state is a region already powers [live regions](/doc
 
 - You can yield regions or raw HTML strings. A component region bakes with its islands inside, and because islands are self-waking custom elements, they connect and hydrate the moment the late chunk lands, with no orchestration layer.
 - Several late yields are applied in order, so progressive states come at no extra cost.
-- A throw after the flush becomes an inline error card in the slot, and the page always closes cleanly.
+- A throw after the flush becomes an inline error card in the slot, and the page always closes cleanly. The card shows the message of an `error(status, message)` you threw on purpose, as Kit shows an expected error, and ogygia's own failure shows its code (such as [`region_not_baked`](https://ogygiajs.dev/e/region_not_baked), a yielded region whose import is not marked). Any other error shows the visitor no detail: the server logs it as [`late_region_failed`](https://ogygiajs.dev/e/late_region_failed).
 - There are trade-offs to accept. Status, title and headers go out with the first yield, so a late failure cannot change a 200 that has already been sent, and `setHeaders` after the flush is lost. Non-GET requests are buffered until the final yield, because actions need a complete answer.
 - Streamed responses carry `Cache-Control: no-transform`, because a compressing intermediary buffers while it gzips, which would collapse the early flush into one late paint. If your CDN compresses anyway, exempt these routes from compression or accept buffered delivery on them.
-- A component you yield from a server-only module needs a mark (`with { region: 'raw' }` or a wake). A plain import has no client side, so its region cannot bake. This mistake fails loudly, in the slot's error card.
+- A component you yield from a server-only module needs a mark (`with { region: 'raw' }` or a wake). A plain import has no client side, so its region cannot bake. This mistake fails loudly: the slot shows its error card, and the server logs why.
 
 **Streamed load data** needs no generator at all. Pass a _promise of a region_ from the load to a `<Region of={…}>`, and the region resolves down the initial response: a placeholder goes out in the flushed document, the baked region follows as a chunk in completion order, and the islands inside wake when they are adopted. You can put as many of these holes on one page as you like, and each fails into its own error card.
 
@@ -480,12 +482,14 @@ import { router } from '$lib/router';
 export const handle = sequence(ogygiaHandle(), router.handle);
 ```
 
-`router.handle` dispatches a match, or falls through to the rest of the app for URLs it does not own. The second seam is a Kit catch-all route that owns a subtree:
+`router.handle` dispatches a match, or falls through to the rest of the app for URLs it does not own. Its answers carry the cookies the request set (`c.cookies.set()` in a load or an action, `anonymousVisitor()`'s, those a hook between `ogygiaHandle()` and `router.handle` sets, and those Kit copies from a `c.fetch()` sub-request the app itself answered), as Kit's own do. Like Kit, it carries none from an answer that came from elsewhere: another origin, or one your `handleFetch` made or proxied itself. Keep `ogygiaHandle()` **first** in `sequence()`: it starts recording the request's cookies, and a cookie a hook sets before it cannot reach an answer the router builds (dev says so, as [`cookie_set_before_handle`](https://ogygiajs.dev/e/cookie_set_before_handle)). A cookie set after the answer has gone out, from a late region or a streamed part, is refused with [`cookie_after_answer`](https://ogygiajs.dev/e/cookie_after_answer), as Kit refuses one after its response. The second seam is a Kit catch-all route that owns a subtree:
 
 ```ts title="src/routes/[...path]/+server.ts"
 import { router } from '$lib/router';
 export const GET = (event) => router.fetch(event.request, event);
-export const entries = router.entries;      // static routes + declared dynamic entries → Kit's crawl
+// static routes + declared dynamic entries → Kit's crawl, as the catch-all's own param (no leading /)
+export const entries = async () =>
+  (await router.entries()).map(({ path }) => ({ path: path.slice(1) }));
 export const prerender = 'auto';
 ```
 
@@ -506,7 +510,7 @@ routes(table, {
 
 `miss` applies only under a `base`. It answers the way an endpoint does: a returned `Response` is sent as it is, another value is sent as JSON, a thrown `redirect()` redirects, and a thrown `error()` becomes a JSON error with its status. Without `miss`, a browser that asks for an unmatched page under `base` gets the root `error` component (when you set one) with a 404, and every other request gets a plain-text 404.
 
-The table-wide `load` is Kit's root `+layout.server.ts` load without a component. It runs before every route, pages _and_ endpoints, can throw `redirect` or `error` to act as a gate, and merges its data into every page. That makes it the place for auth when there is no shared shell to attach it to.
+The table-wide `load` is Kit's root `+layout.server.ts` load without a component. It runs before every route, pages _and_ endpoints, can throw `redirect` or `error` to act as a gate, and merges its data into every page. A gate that throws turns the visitor away before any layout or page load starts, so the error page gets none of their data. That makes it the place for auth when there is no shared shell to attach it to.
 
 `config` is Kit's `config` page option, the counterpart of `export const config = { … }` in a `+page.server.ts`. Plugins read their own keys from it, for example `{ postrender: false }` to keep a route out of [postrender](/docs/postrender/guide). You can set it at three levels, `routes(table, { config })`, `layout(name, C, { config })` and `page(C, { config })`, and they merge as in Kit: the table first, then each layout from the outermost in, then the page, with a later level replacing a key of the same name (top-level keys only). Endpoints have no `config`.
 

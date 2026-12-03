@@ -36,6 +36,18 @@ describe('anonymousVisitor()', () => {
 		]);
 	});
 
+	it('lets a cookie error other than "the answer left" through, as the store threw it', () => {
+		const c = as_ctx({
+			cookies: {
+				get: () => undefined,
+				set: () => {
+					throw new Error('Cookie "og-vid" is too large, and will be discarded by the browser');
+				}
+			}
+		});
+		expect(() => anonymousVisitor()(c)).toThrow(/too large/);
+	});
+
 	it('mints a different random id for each new visitor', () => {
 		const visitor = anonymousVisitor();
 		const ids = new Set(Array.from({ length: 20 }, () => visitor(as_ctx({}))!.vid));

@@ -10,7 +10,7 @@ import {
 	lateSlot as slot_html
 } from '@ogygia/core/plugin';
 import { componentCssHead as router_css_head } from '@ogygia/core/plugin/css';
-import { request_scope } from '@ogygia/core/internal/server';
+import { CookieCarry, request_scope } from '@ogygia/core/internal/server';
 import { html, type StandardSchemaV1 } from '@ogygia/core/plugin/utils';
 import LayoutChain from './LayoutChain.svelte';
 import RawHtml from './RawHtml.svelte';
@@ -67,8 +67,9 @@ export interface RoutesOptions {
 	 *  layout boundary. */
 	error?: AnyComponent;
 	/** A table-wide load run before EVERY route (pages and endpoints) — Kit's root `+layout.server.ts`
-	 *  load without a component. The place for a guard with no shared chrome: it throws
-	 *  `redirect`/`error` to gate, and its returned data merges into every page's `data` (outermost). */
+	 *  load without a component. The place for a guard with no shared chrome: a thrown `redirect()`
+	 *  or `error()` turns the visitor away before any layout or page load starts (the error page gets
+	 *  none of their data), and its returned data merges into every page's `data` (outermost). */
 	load?: LoadInput;
 	/** WHO is this request? Derived ONCE here, read everywhere as `c.visitor` — experiments stick
 	 *  on it, mounts sign it into claims, loads personalize with it. Signature-bound claims from
@@ -91,14 +92,18 @@ export interface Router<T extends TableShape = RouteTable> {
 	readonly __ogrouter: true;
 	/** `(request) => Response | null` — null on no-match (a catchall 404s its own way). */
 	fetch(request: Request, event?: RequestEvent): Promise<Response | null>;
-	/** Kit handle: dispatches, else falls through to the rest of the app. */
+	/** Kit handle: dispatches, else falls through to the rest of the app. Its answers carry the
+	 *  cookies the request set, as the ones `resolve()` builds do. */
 	handle: (input: {
 		event: RequestEvent;
 		resolve: (e: RequestEvent) => Response | Promise<Response>;
 	}) => Promise<Response>;
 	/** Rename-safe URL to a route in this table. */
 	href<P extends keyof T & string>(pattern: P, ...args: HrefArgs<P>): string;
-	/** The catchall crawl list (static page routes) — `export const entries = app.entries`. */
+	/** The paths of the table's pages to prerender, each `{ path }` with `base` in front: the static
+	 *  pages, and each dynamic page once per param set its `entries` option gives. Kit's `entries`
+	 *  wants a catch-all's own param, so map the list in the catch-all at `/app/[...path]`:
+	 *  `(await app.entries()).map(({ path }) => ({ path: path.slice('/app/'.length) }))`. */
 	entries(): Promise<Array<{ path: string }>>;
 	/** Type-only phantom map: `export type App = typeof app.$infer`. */
 	readonly $infer: InferMap<T>;
@@ -129,6 +134,27 @@ export function when<T extends object>(gate: (c: Ctx) => boolean, entry: T): T {
 }
 
 const HEAD_AS_GET = (m: string) => (m === 'HEAD' ? 'GET' : m);
+
+class Stopped {
+	readonly at: number;
+	readonly cause: unknown;
+	constructor(at: number, cause: unknown) {
+		this.at = at;
+		this.cause = cause;
+	}
+}
+const GUARD = 0;
+const PAST_LOADS = Number.POSITIVE_INFINITY;
+
+type Outcome =
+	| { readonly ok: true; readonly value: unknown }
+	| { readonly ok: false; readonly error: unknown };
+const NO_LOAD: Promise<Outcome> = Promise.resolve({ ok: true, value: undefined });
+const outcome = (p: Promise<unknown>): Promise<Outcome> =>
+	p.then(
+		(value) => ({ ok: true, value }),
+		(error: unknown) => ({ ok: false, error })
+	);
 const LAST_SLASH_RE = /\/$/;
 
 /**
@@ -198,8 +224,16 @@ export function routes<const T extends KeyedTable<T>>(
 	const href_fn = (pattern: string, params?: Record<string, string | number>) =>
 		base + fill(pattern, params ?? {});
 
-	async function dispatch(request: Request, event?: RequestEvent): Promise<Response | null> {
+	async function dispatch(
+		request: Request,
+		event?: RequestEvent,
+		outside_resolve = false
+	): Promise<Response | null> {
 		const url = new URL(request.url);
+		const ctx_for = (params: Record<string, string | undefined>, pattern: string): Ctx => {
+			if (outside_resolve) CookieCarry.start(event);
+			return make_ctx(params, url, request, event, href_fn, pattern, opts.visitor);
+		};
 		let path = url.pathname;
 		if (base) {
 			if (path === base) path = '/';
@@ -217,7 +251,7 @@ export function routes<const T extends KeyedTable<T>>(
 		const hit = match_path(compiled, path);
 		const unmatched = async (): Promise<Response | null> => {
 			if (base && opts.miss) {
-				const ctx = make_ctx({}, url, request, event, href_fn, '', opts.visitor);
+				const ctx = ctx_for({}, '');
 				try {
 					return finalize(await opts.miss(ctx));
 				} catch (thrown) {
@@ -233,7 +267,7 @@ export function routes<const T extends KeyedTable<T>>(
 			if (base && opts.error && (request.method === 'GET' || request.method === 'HEAD')) {
 				const accept = request.headers.get('accept') ?? '';
 				if (accept.includes('text/html')) {
-					const ctx = make_ctx({}, url, request, event, href_fn, '', opts.visitor);
+					const ctx = ctx_for({}, '');
 					const of = region(LayoutChain as never, {
 						chain: [],
 						component: opts.error,
@@ -260,7 +294,7 @@ export function routes<const T extends KeyedTable<T>>(
 		if (!hit) return unmatched();
 
 		const leaf = by_pattern.get(hit.pattern)!;
-		const ctx = make_ctx(hit.params, url, request, event, href_fn, hit.pattern, opts.visitor);
+		const ctx = ctx_for(hit.params, hit.pattern);
 		if (opts.flags) for (const f of opts.flags) f(ctx);
 		if (leaf.when && !leaf.when(ctx)) return unmatched();
 
@@ -279,11 +313,16 @@ export function routes<const T extends KeyedTable<T>>(
 				const rl = await root_load(ctx);
 				if (rl instanceof Response) return with_collected(rl);
 			}
+		} catch (thrown) {
+			return with_collected(await handle_thrown(new Stopped(GUARD, thrown), leaf.def, ctx));
+		}
+		try {
 			if ((leaf.def as { __ogkind?: string }).__ogkind === 'endpoint')
 				return with_collected(await run_endpoint(leaf.def as EndpointDef, ctx, request.method));
 			return with_collected(await render_page(leaf.def as PageDef, ctx, request.method, url));
 		} catch (thrown) {
-			return with_collected(await handle_thrown(thrown, leaf.def, ctx));
+			const stopped = thrown instanceof Stopped ? thrown : new Stopped(PAST_LOADS, thrown);
+			return with_collected(await handle_thrown(stopped, leaf.def, ctx));
 		}
 	}
 
@@ -327,13 +366,13 @@ export function routes<const T extends KeyedTable<T>>(
 			...node.layouts.map((l) => l.load),
 			node.load
 		];
-		const results = await Promise.all(
-			load_defs.map((l) => (l ? l(ctx) : Promise.resolve(undefined)))
-		);
+		const outcomes = load_defs.map((l) => (l ? outcome(l(ctx)) : NO_LOAD));
 		const data: Record<string, unknown> = {};
-		for (const r of results) {
-			if (r instanceof Response) return r;
-			if (r && typeof r === 'object') Object.assign(data, r);
+		for (let at = 0; at < outcomes.length; at++) {
+			const o = await outcomes[at];
+			if (!o.ok) throw new Stopped(at, o.error);
+			if (o.value instanceof Response) return o.value;
+			if (o.value && typeof o.value === 'object') Object.assign(data, o.value);
 		}
 
 		const chain = node.layouts.map((l) => l.component);
@@ -423,10 +462,11 @@ export function routes<const T extends KeyedTable<T>>(
 	}
 
 	async function handle_thrown(
-		thrown: unknown,
+		stopped: Stopped,
 		def: PageDef | EndpointDef,
 		ctx: Ctx
 	): Promise<Response> {
+		const thrown = stopped.cause;
 		if (is_redirect(thrown)) return redirect_response(thrown.status, thrown.location);
 		if (is_action_failure(thrown)) return json_response(thrown.data, { status: thrown.status });
 		if (!is_http_error(thrown)) throw thrown;
@@ -436,40 +476,25 @@ export function routes<const T extends KeyedTable<T>>(
 			return json_response({ error: message, status }, { status });
 		const pnode = def as PageDef;
 
-		// @why an error page renders only inside layouts whose loads ended well; the memoized loads, awaited again, name the one that failed (test: packages/router/test/router-dispatch.test.ts › a layout load’s error skips that layout’s own error page: the one above renders, without the failed layout)
-		const load_defs: (LoadDef | undefined)[] = [
-			root_load,
-			...pnode.layouts.map((l) => l.load),
-			pnode.load
-		];
-		const settled = await Promise.allSettled(
-			load_defs.map(async (l) => (l ? await l(ctx) : undefined))
-		);
-		let failing = settled.length;
-		for (let i = 0; i < settled.length; i++) {
-			if (settled[i].status === 'rejected') {
-				failing = i;
-				break;
-			}
-		}
-		const renderable = failing === 0 ? 0 : Math.min(failing - 1, pnode.layouts.length);
-		const data: Record<string, unknown> = {};
-		for (const s of settled) {
-			if (
-				s.status === 'fulfilled' &&
-				s.value &&
-				typeof s.value === 'object' &&
-				!(s.value instanceof Response)
-			)
-				Object.assign(data, s.value);
-		}
-
+		const passed = Math.min(stopped.at, pnode.layouts.length + 1);
 		let boundary = -1;
-		for (let i = renderable - 1; i >= 0; i--) {
+		for (let i = Math.min(passed - 1, pnode.layouts.length) - 1; i >= 0; i--) {
 			if (pnode.layouts[i].error) {
 				boundary = i;
 				break;
 			}
+		}
+		const above: (LoadDef | undefined)[] =
+			passed === GUARD
+				? []
+				: [root_load, ...pnode.layouts.slice(0, boundary + 1).map((l) => l.load)];
+		const outcomes = above.map((l) => (l ? outcome(l(ctx)) : NO_LOAD));
+		const data: Record<string, unknown> = {};
+		for (let at = 0; at < outcomes.length; at++) {
+			const o = await outcomes[at];
+			if (!o.ok) return handle_thrown(new Stopped(at, o.error), def, ctx);
+			if (o.value && typeof o.value === 'object' && !(o.value instanceof Response))
+				Object.assign(data, o.value);
 		}
 		const err_component = boundary >= 0 ? pnode.layouts[boundary].error! : opts.error;
 		if (!err_component) return json_response({ error: message, status }, { status });
@@ -502,8 +527,8 @@ export function routes<const T extends KeyedTable<T>>(
 		__ogrouter: true,
 		fetch: dispatch,
 		handle: async ({ event, resolve }) => {
-			const r = await dispatch(event.request, event);
-			return r ?? resolve(event);
+			const r = await dispatch(event.request, event, true);
+			return r ? CookieCarry.send(event, r) : resolve(event);
 		},
 		href: ((pattern: string, params?: Record<string, string | number>) =>
 			href_fn(pattern, params)) as Router<T>['href'],

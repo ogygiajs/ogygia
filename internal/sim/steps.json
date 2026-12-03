@@ -195,6 +195,12 @@
 	],
 	"covered": [
 		{
+			"step": "cookie carry: recording -> sent",
+			"reason": "new with the hook-served router's cookies (#2292): the sim's apps serve no route table from the hook; a real test sends a hook answer's cookies",
+			"test": "packages/router/test/router-hook.test.ts",
+			"name": "a cookie a handler sets reaches the response"
+		},
+		{
 			"step": "page class: idle -> loading",
 			"reason": "new with the page's settle of a page value's class (#2289): the sim's apps hold no transportable class in a page seed or context yet; a real test settles one",
 			"test": "packages/core/test/browser/wire-classes.test.ts",

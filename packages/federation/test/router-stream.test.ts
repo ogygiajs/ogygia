@@ -40,17 +40,22 @@ describe('page(async function*) — the streamed slot', () => {
 		expect(html.trimEnd().endsWith('</html>')).toBe(true); // tail held back until the end
 	});
 
-	it('a throw AFTER the flush becomes an error-card chunk, page still closes', async () => {
+	it('a throw AFTER the flush becomes an error-card chunk that hides its message, logged on the server, and the page still closes', async () => {
+		const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const cause = new Error('upstream <died>');
 		const boom = routes({
 			'/s': page(async function* () {
 				yield '<p data-first>ok</p>';
-				throw new Error('upstream <died>');
+				throw cause;
 			})
 		});
 		const html = await (await boom.fetch(new Request('http://x/s')))!.text();
 		expect(html).toContain('data-og-late-error');
-		expect(html).toContain('upstream &lt;died&gt;'); // escaped into the card
+		expect(html).not.toContain('upstream');
 		expect(html.trimEnd().endsWith('</html>')).toBe(true);
+		const logged = said.mock.calls.find((c) => String(c[0]).includes('late_region_failed'));
+		expect(logged).toContain(cause);
+		said.mockRestore();
 	});
 
 	it('yields REAL regions — async generators auto-await them, the resolved shapes must bake', async () => {
@@ -80,7 +85,7 @@ describe('page(async function*) — the streamed slot', () => {
 		});
 		const html = await (await app2.fetch(new Request('http://x/s')))!.text();
 		expect(html).toContain('data-og-late-error');
-		expect(html).toContain('did not bake');
+		expect(html).toContain('region_not_baked'); // ogygia's own failure shows its code
 	});
 
 	it('non-GET buffers to the FINAL yield (actions need a whole answer)', async () => {
