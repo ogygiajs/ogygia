@@ -454,3 +454,29 @@ bench(
 		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS), 1),
 	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );
+
+const REMOTE_LONG_PROPS = {
+	rows: Array.from({ length: 500 }, (_, i) => ({ id: i, label: `Row ${i}`, tags: ['a', 'b'] }))
+};
+
+bench(
+	'remote call: a region the build proves reads no page.data walks a long plain list once, with no page lookup',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteMenu, '/menu.js', REMOTE_LONG_PROPS, false, REMOTE_PLAIN),
+			0
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'remote call: a region whose tree reads page.data never walks its long plain list, and looks up once',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteWho, '/who.js', REMOTE_LONG_PROPS, false, REMOTE_READS),
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);

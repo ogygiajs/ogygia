@@ -41,8 +41,13 @@ interface RenderPagePort {
 	/** Before the root renders: its page ready for the reader. `reads_data` — `true`: this render
 	 *  reads `page.data`; `false`: it does not; `null`: unknown here (the request's kind decides).
 	 *  `region_id`: the server region the root renders, whose build answer can prove it reads none
-	 *  (`null`: no region known; an id the build has no answer for proves nothing). */
-	ready(reads_data: boolean | null, region_id: string | null): Promise<void> | void;
+	 *  (`null`: no region known; an id the build has no answer for proves nothing). `given_code`:
+	 *  do its props hold code the build never saw (asked only once the build proves it reads none). */
+	ready(
+		reads_data: boolean | null,
+		region_id: string | null,
+		given_code: (() => boolean) | null
+	): Promise<void> | void;
 	/** After it rendered: what its answer carries of the page it rendered for (`''`: nothing). */
 	tail(): string;
 	/** A hole minted in this render: the address part naming the page facts it renders from
@@ -82,13 +87,15 @@ export function set_render_page_port(port: RenderPagePort | null): void {
 /**
  * Await before an async render root starts: the page this render belongs to, ready for the reader.
  * Inside a page request, on the client, or for a render that reads no `page.data`: nothing to wait for
- * (`undefined`, no microtask). `region_id`: the server region the root renders, when it is one.
+ * (`undefined`, no microtask). `region_id`: the server region the root renders, when it is one;
+ * `given_code`: whether its props hold code, asked only when the build proves the region reads none.
  */
 export function kit_page_ready(
 	reads_data: boolean | null = null,
-	region_id: string | null = null
+	region_id: string | null = null,
+	given_code: (() => boolean) | null = null
 ): Promise<void> | void {
-	return slots.render_page?.ready(reads_data, region_id);
+	return slots.render_page?.ready(reads_data, region_id, given_code);
 }
 
 /** Append to a render root's HTML: the page facts its islands read, when it rendered for a page. */

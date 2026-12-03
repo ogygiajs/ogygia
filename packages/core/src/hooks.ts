@@ -283,8 +283,11 @@ set_asset_request_reader(() => KitRequestStore.state(), RULES ? note_kit_asset :
 const hole_reads_page_data = (id: string): boolean =>
 	region_reads_page_data === null || region_reads_page_data[id] !== false;
 set_render_page_port({
-	ready(reads_data, region_id) {
-		const reads = region_id !== null && !hole_reads_page_data(region_id) ? false : reads_data;
+	ready(reads_data, region_id, given_code) {
+		const reads =
+			region_id !== null && !hole_reads_page_data(region_id) && !given_code?.()
+				? false
+				: reads_data;
 		return prepare_render_page(live_event() ?? undefined, app_transport, reads);
 	},
 	tail() {
