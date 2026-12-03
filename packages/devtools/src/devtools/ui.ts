@@ -64,7 +64,7 @@ const dock_definition = machine<DockStates>()({
 
 /** The page's dock: its machine, and what turning it off takes away. */
 interface Dock {
-	readonly machine: Machine<DockStates, typeof dock_steps>;
+	readonly run: Machine<DockStates, typeof dock_steps>;
 	/** the host element, and the launcher's button and Alt+O listener */
 	readonly host: HTMLElement;
 	readonly launcher: AbortController;
@@ -122,9 +122,9 @@ function mount_launcher(opts?: { csr_true?: boolean }): void {
 	document.documentElement.appendChild(host);
 	const root = host.attachShadow({ mode: 'open' });
 	const csr_true = opts?.csr_true ?? false;
-	const here: Dock = { machine: dock_definition.create(), host, launcher: new AbortController() };
+	const here: Dock = { run: dock_definition.create(), host, launcher: new AbortController() };
 	dock = here;
-	const state = here.machine;
+	const state = here.run;
 
 	// The button shows at once; the dock replaces it when its code is in. A click while it loads is
 	// remembered (`want_open`), so the dock opens when it arrives.
@@ -245,7 +245,7 @@ export function devtools_off(): void {
 	} catch {}
 	// the dock goes whatever it is doing: a mounted one is unmounted, a download's answer is dropped
 	if (dock) {
-		dock.machine.go('off');
+		dock.run.go('off');
 		dock.launcher.abort();
 		dock.host.remove();
 		dock = null;

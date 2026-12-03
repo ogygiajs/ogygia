@@ -2,7 +2,7 @@ import { import_file } from './import-again.ts';
 import { code_url_or_refuse, is_location_of } from './code-origins.ts';
 import { backoffAfter, net, STALE } from '@ogygia/machine';
 import { plainFlights } from '@ogygia/machine';
-import * as life from '@ogygia/machine';
+import { rootLife } from '@ogygia/machine';
 import { lru } from '@ogygia/machine';
 import { rollover } from '../policies.ts';
 import { OG_LOCATIONS } from '../wire-markup.ts';
@@ -163,7 +163,7 @@ function is_gone(url: string): Promise<boolean> {
 
 async function recover_location(entry: string, failed: string): Promise<string | null> {
 	let current: string | null | undefined;
-	const waits = life.rootLife();
+	const waits = rootLife();
 	try {
 		for (let n = 1; n <= rollover.attempts; n++) {
 			if (n > 1) {
