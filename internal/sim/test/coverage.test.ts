@@ -4,6 +4,7 @@ import {
 	all_steps,
 	Coverage,
 	new_moves,
+	read_definitions,
 	step_key,
 	step_of_move,
 	universe
@@ -12,6 +13,15 @@ import {
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
 describe('coverage', () => {
+	it('reads a definition made by a renamed import of its definer, and one with no type arguments', async () => {
+		const { parseAst } = await import('rolldown/parseAst');
+		const ast = parseAst(
+			"import { machine as make, $machine as core_make } from 'x';\nmake()({ name: 'door', initial: 'shut', steps: { shut: [] } });\ncore_make<{ a: {} }>()({ name: 'lamp', initial: 'a', steps: { a: [] } });\n",
+			{ lang: 'ts' }
+		);
+		expect(read_definitions(ast).defs.map((d) => d.name)).toEqual(['door', 'lamp']);
+	});
+
 	it('reads every machine the packages define, a flights by its own name', () => {
 		const u = universe(ROOT);
 		expect(u.get('hole')?.pkg).toBe('core');

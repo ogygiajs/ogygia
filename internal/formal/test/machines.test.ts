@@ -57,6 +57,20 @@ describe('the generated machines', () => {
 		]);
 	});
 
+	it('find a machine made by a renamed import of its definer, written with no type arguments', async () => {
+		const { root, dir } = await copy_of(STAGE);
+		made.push(root);
+		const door = join(root, 'packages/demo/src/door.ts');
+		mkdirSync(dirname(door), { recursive: true });
+		writeFileSync(
+			door,
+			"import { machine as make } from '@ogygia/machine';\nexport const door = make()({ name: 'door', initial: 'shut', steps: { shut: ['open'], open: ['shut'] } });\n"
+		);
+		assert.deepEqual(await drift(root, dir), [
+			'Machine_demo_door_door.tla: a machine with no generated module'
+		]);
+	});
+
 	it('go red on a machine definition that is not data', async () => {
 		const { root, dir } = await copy_of(STAGE);
 		made.push(root);
