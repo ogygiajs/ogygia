@@ -219,6 +219,51 @@ describe('a region the build proves reads no page.data, given code by the remote
 		expect(out.lookups).toBe(1);
 	});
 
+	it.each([
+		[
+			'a proxy that lists a key it has no descriptor for',
+			() => ({
+				user: new Proxy({} as Record<string, unknown>, {
+					ownKeys: () => ['get'],
+					get: (_t, k) => (k === 'get' ? () => read_who() : undefined)
+				})
+			})
+		],
+		[
+			'a proxy that lists no keys but answers with code',
+			() => ({
+				user: new Proxy({} as Record<string, unknown>, {
+					ownKeys: () => [],
+					get: (_t, k) => (k === 'get' ? () => read_who() : undefined)
+				})
+			})
+		],
+		[
+			'a proxy over plain data whose trap answers with code',
+			() => ({
+				user: new Proxy({ get: 'plain' } as Record<string, unknown>, {
+					get: (_t, k) => (k === 'get' ? () => read_who() : undefined)
+				})
+			})
+		]
+	])('%s renders, and still looks its page up', async (_name, props) => {
+		const out = await remote_call(() =>
+			render_region_html(calls_prop, '/calls.js', props(), false, PLAIN)
+		);
+		expect(out.html[0]).toContain('<p>alice</p>');
+		expect(out.lookups).toBe(1);
+	});
+
+	it('a revoked proxy in its props does not break the render, and still looks its page up', async () => {
+		const { proxy, revoke } = Proxy.revocable({}, {});
+		revoke();
+		const out = await remote_call(() =>
+			render_region_html(plain, '/plain.js', { user: proxy }, false, PLAIN)
+		);
+		expect(out.html[0]).toContain('<p>menu</p>');
+		expect(out.lookups).toBe(1);
+	});
+
 	it('given only plain data does not look its page up', async () => {
 		const out = await remote_call(() =>
 			render_region_html(
