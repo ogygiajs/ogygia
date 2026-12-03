@@ -64,9 +64,11 @@ export const CONTENT_BUILD_ERRORS = {
 			\`@ogygia/content\` compiles markdown with mdsvex 1.x, which has its own markdown parser
 			and highlights code with twinkleplop. Options that only meant something to mdsvex 0.x,
 			remark, rehype or Shiki are gone: \`remark\` and \`rehype\` (mdsvex parse plugins take
-			their place, in \`parse_plugins\`), \`layout\` (wrap the page in its route instead),
+			their place, in \`parsePlugins\`), \`layout\` (wrap the page in its route instead),
 			\`themes\` and \`defaultColor\` (colors come from a stylesheet, the ogygia theme or your
-			own), and \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place).
+			own), \`code.transformers\` (mdsvex's \`highlight.annotations\` take their place), and
+			\`langs\` (every language mdsvex's highlighter has is loaded; \`highlight.languages\` adds
+			one).
 			The message names the option and what to use.
 		`
 	},
@@ -85,15 +87,6 @@ export const CONTENT_BUILD_ERRORS = {
 			ogygia adds the outline and the links to the \`metadata\` mdsvex exports from a page's
 			frontmatter, and finds that export by its text. This mdsvex wrote it another way, so the
 			two do not fit: install the mdsvex version \`@ogygia/content\` names, or report it.
-		`
-	},
-	content_langs_unknown: {
-		text: (a: { name: string; known: string }): string =>
-			`markdown.langs names '${a.name}', which is not a language the highlighter has. It has: ${a.known}.`,
-		details: (): string => prose`
-			\`langs\` picks which of the highlighter's languages to load. One name in it is not one
-			of them, so fences in it would render as plain text. Fix the name, or give the language
-			to \`highlight.languages\` as a twinkleplop language package.
 		`
 	},
 	content_overrides_tag_unknown: {

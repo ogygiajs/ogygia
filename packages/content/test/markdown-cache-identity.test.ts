@@ -152,15 +152,15 @@ describe('the markdown cache follows the fence pipeline', () => {
 
 describe('the markdown cache follows the plugins', () => {
 	it("a parse plugin's changed options render the page again", async () => {
-		const one = await compile({ parse_plugins: [stamp({ mark: 'one' })] });
+		const one = await compile({ parsePlugins: [stamp({ mark: 'one' })] });
 		expect(one).toContain('plain words one');
-		const two = await compile({ parse_plugins: [stamp({ mark: 'two' })] });
+		const two = await compile({ parsePlugins: [stamp({ mark: 'two' })] });
 		expect(two).toContain('plain words two');
 	});
 
 	it('a swapped parse plugin renders the page again', async () => {
-		await compile({ parse_plugins: [stamp({ mark: 'kept' })] }, '/app/src/content/b.md');
-		const swapped = await compile({ parse_plugins: [shout] }, '/app/src/content/b.md');
+		await compile({ parsePlugins: [stamp({ mark: 'kept' })] }, '/app/src/content/b.md');
+		const swapped = await compile({ parsePlugins: [shout] }, '/app/src/content/b.md');
 		expect(swapped).toContain('plain words SHOUTED');
 	});
 

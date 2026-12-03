@@ -128,7 +128,7 @@ export type MarkdownOptions = MarkdownHighlightOptions & {
 	 * what they add is seen as if it was written. A file a plugin reads with `ctx.depend` (or
 	 * `ctx.read`) recompiles the page when it changes.
 	 */
-	parse_plugins?: ParsePlugin[];
+	parsePlugins?: ParsePlugin[];
 	/** The fence pipeline — `{ meta, variants, … }`. See {@link CodeOptions}. */
 	code?: CodeOptions;
 	/** Override extensions (default `.svx` / `.md`). */
@@ -282,7 +282,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 		tabs = true,
 		headingAnchors = true,
 		codeIds = true,
-		parse_plugins = [],
+		parsePlugins = [],
 		code,
 		extensions: exts = [...extensions],
 		region: region_mode = false,
@@ -322,7 +322,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			String(tabs),
 			String(headingAnchors),
 			String(codeIds),
-			cache_identity(parse_plugins),
+			cache_identity(parsePlugins),
 			highlight_key(cfg),
 			String(cfg.wrapperClass),
 			installed_now(),
@@ -380,7 +380,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				result = await compile_async(raw, {
 					filename: path,
 					parse_plugins: [
-						...parse_plugins,
+						...parsePlugins,
 						...extensions_now.flatMap((e) => e.parse ?? []),
 						doc.plugin
 					],

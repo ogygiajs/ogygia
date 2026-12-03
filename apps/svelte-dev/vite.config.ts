@@ -32,7 +32,7 @@ export default defineConfig({
 				// plain-HTML string (data, not template source), bodies arrive pre-baked, and the
 				// fence cache holds plain HTML.
 				region: true,
-				parse_plugins: [admonitions],
+				parsePlugins: [admonitions],
 				highlight: { twoslash: { svelte: true } },
 				code: {
 					meta: [

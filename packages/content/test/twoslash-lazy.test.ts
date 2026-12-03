@@ -7,7 +7,7 @@ vi.mock('@twinkleplop/twoslash', async (importOriginal) => {
 	const real = await importOriginal<typeof import('@twinkleplop/twoslash')>();
 	return {
 		...real,
-		create_highlighter: (options: { lang?: string }) => {
+		create_highlighter: (options: Parameters<typeof real.create_highlighter>[0] = {}) => {
 			built.push(options.lang ?? '');
 			return real.create_highlighter(options);
 		}

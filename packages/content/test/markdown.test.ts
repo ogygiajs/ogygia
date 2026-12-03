@@ -21,10 +21,8 @@ describe('markdown preset', () => {
 		expect(typeof pp).toBe('object');
 	});
 
-	it('the highlighter defaults to every language mdsvex has, inside the code-only wrapper', () => {
-		const cfg = normalize_highlight();
-		expect(cfg.wrapperClass).toBe('code-only');
-		expect(cfg.langs).toBeNull();
+	it('the highlighter defaults to the code-only wrapper', () => {
+		expect(normalize_highlight().wrapperClass).toBe('code-only');
 	});
 });
 
@@ -199,7 +197,7 @@ describe('parse plugins', () => {
 				}
 			}
 		};
-		const pp = ogygiaPreprocess({ parse_plugins: [stamp] });
+		const pp = ogygiaPreprocess({ parsePlugins: [stamp] });
 		const out = await pp.markup?.({ content: '# hi', filename: '/x/page.md' });
 		expect((out as { code: string }).code).toContain('data-stamped="yes"');
 	});

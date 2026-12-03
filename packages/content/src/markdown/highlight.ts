@@ -2,8 +2,7 @@ import type { PluginHighlightOptions } from 'mdsvex';
 import type {
 	HighlightConfig,
 	HighlightOptions,
-	HtmlHighlighter,
-	LanguageModule
+	HtmlHighlighter
 } from 'mdsvex/highlight';
 import { fence_meta } from 'mdsvex/compile';
 import { cache, flights, STALE } from '@ogygia/machine';
@@ -28,12 +27,6 @@ const BRACE_CLOSE_G = /\}/g;
  *  time only). */
 export type MarkdownHighlightOptions = {
 	/**
-	 * The languages to load (default: every language mdsvex's highlighter has). A fence in any
-	 * other language renders as plain code, with a warning. Each language also answers to its
-	 * usual aliases (`ts`, `js`, `sh`, `yml`, `md`, …).
-	 */
-	langs?: string[];
-	/**
 	 * Class on the wrapper around the highlighted HTML (default `'code-only'`).
 	 * Pass `false` for the bare `<pre>`.
 	 */
@@ -49,7 +42,6 @@ export type MarkdownHighlightOptions = {
 };
 
 export type ResolvedHighlight = {
-	langs: string[] | null;
 	wrapperClass: string | false;
 	highlight: PluginHighlightOptions;
 };
@@ -89,23 +81,7 @@ function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 
 async function start_highlighter(cfg: ResolvedHighlight): Promise<HighlightConfig> {
 	const hl = await import('mdsvex/highlight');
-	let languages: Record<string, LanguageModule>;
-	if (cfg.langs === null) languages = await hl.load_default_languages();
-	else {
-		const names = cfg.langs.map((name) => {
-			const lang = hl.default_aliases[name] ?? name;
-			if (!Object.hasOwn(hl.language_loaders, lang)) {
-				throw new OgygiaError('content_langs_unknown', {
-					name,
-					known: Object.keys(hl.language_loaders).join(', ')
-				});
-			}
-			return lang;
-		});
-		const unique = [...new Set(names)];
-		const modules = await Promise.all(unique.map((n) => hl.language_loaders[n]!()));
-		languages = Object.fromEntries(unique.map((n, i) => [n, modules[i]!]));
-	}
+	const languages = await hl.load_default_languages();
 	const { twoslash, render, parse_meta, ...rest } = cfg.highlight;
 	let twoslash_map: HighlightOptions['twoslash'] = false;
 	if (twoslash) {
@@ -151,7 +127,6 @@ const kept = cache<string, HighlightConfig>({ name: 'code highlighters', max: MA
 export function normalize_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
 	refuse_removed_options(options, 'markdown.');
 	return {
-		langs: options.langs ? [...options.langs] : null,
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
 		highlight: options.highlight ?? {}
 	};
@@ -164,12 +139,16 @@ const REMOVED: ReadonlyMap<string, string> = new Map([
 		'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'
 	],
 	['transformers', 'Use `highlight.annotations`, mdsvex’s annotation plugins.'],
-	['remark', 'Use `parse_plugins`, mdsvex 1.x parse plugins.'],
-	['rehype', 'Use `parse_plugins`, mdsvex 1.x parse plugins.'],
-	['layout', 'Wrap the page in its route or template instead.']
+	['remark', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
+	['rehype', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
+	['layout', 'Wrap the page in its route or template instead.'],
+	[
+		'langs',
+		'Every language mdsvex’s highlighter has is loaded; add one, or a name for one, with `highlight.languages`.'
+	]
 ]);
 
-/** Refuse an option mdsvex 0.x, remark, rehype or Shiki took, so a config written for them fails
+/** Refuse an option mdsvex 0.x, remark, rehype, Shiki or an earlier ogygia took, so a config written for them fails
  *  loudly, not silently. */
 export function refuse_removed_options(options: object | null | undefined, where: string): void {
 	if (!options) return;
@@ -198,7 +177,7 @@ const identity = new WeakMap<ResolvedHighlight, string>();
 export function highlight_key(cfg: ResolvedHighlight): string {
 	let key = identity.get(cfg);
 	if (key === undefined) {
-		key = `mdsvex|${cfg.langs?.join(',') ?? '*'}|${cache_identity(cfg.highlight)}`;
+		key = `mdsvex|${cache_identity(cfg.highlight)}`;
 		identity.set(cfg, key);
 	}
 	return key;
@@ -333,7 +312,7 @@ function one_variant(
 	}
 	if (!markers.length) return block_of(inner, marked, fence.lang, meta, ctx);
 	ctx.warn(
-		'twoslash_markers',
+		'twoslash_markers' as Parameters<Context['warn']>[0],
 		`a twoslash ${fence.lang} fence cannot show ${markers.join(', ')}, so it renders without twoslash`
 	);
 	return plain ?? block_of(inner, marked, fence.lang, plain_meta, ctx);
