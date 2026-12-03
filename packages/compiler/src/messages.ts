@@ -978,6 +978,25 @@ const WARNED = {
 			an ogygia bug, or another plugin rewrote the chunk after ogygia filled it.
 		`
 	},
+	server_wait_gave_up: {
+		text: (a: { modules: string; seconds: number }): string => prose`
+			the server build waited ${a.seconds} s for ${a.modules} to compile, and nothing moved, so
+			it fixed the server's runtime features without them.
+		`,
+		details: (): string => prose`
+			The server build fixes which runtime features its code carries once it has compiled every
+			module. A module that never finishes would make it wait forever, so it waits only while
+			the bundle keeps moving, then goes on without the modules it still waits for. If one of
+			them needs a feature nothing else does, the build stops with \`server_features_late\`, so
+			the output is never wrong.
+
+			Most often another plugin's transform loads ogygia's server runtime module
+			(\`ogygia:server/runtime-flags\`) with \`this.load\`: that module waits for every module,
+			the one being transformed too, so each waits on the other. Load it from that plugin only
+			after the build, or import it instead. A module whose importer failed in its
+			\`moduleParsed\` hook is never begun: the build reports that failure after this.
+		`
+	},
 	island_context_unprovided: {
 		text: (a: { file: string; key: string }): string => prose`
 			island code ${a.file} reads getContext(${a.key}), but this app registers no ogygia
