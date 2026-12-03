@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
-import { MODELS, type Model } from '../src/models.ts';
-import { check_models, formal_modules, owes_nothing } from '../src/run.ts';
+import { DEADLOCK, MODELS, type Model } from '../src/models.ts';
+import { check_models, formal_modules } from '../src/run.ts';
 
 const MODULES = formal_modules();
 
@@ -16,9 +16,9 @@ function edited(design: string, edit: (text: string) => string): Record<string, 
 
 const model = (name: string): Model => MODELS.find((m) => m.name === name)!;
 
-/** A design's `Rests`, widened to rest in any state. */
-const rests_anywhere = (text: string): string =>
-	text.replace(/^Rests ==\n(?: {4}.*\n)+/m, 'Rests == UNCHANGED vars\n');
+/** A design's `Busy`, made `to` for every one it owes. */
+const busy_is = (to: string) => (text: string) =>
+	text.replace(/^Busy\((\w+)\) ==\n?(?:.*\n)(?: {4}.*\n)*/m, `Busy($1) == ${to}\n`);
 
 /** A design, with `added` defined before its app steps. */
 const before_app = (text: string, added: string): string =>
@@ -52,6 +52,18 @@ const never_for_3 = (name: string) => (text: string) =>
 		`
 	);
 
+/** A model of a design written in a test, with no properties of its own. */
+const made = (name: string, bugs: Model['bugs'] = [], liveness: string[] = []): Model => ({
+	name,
+	code: [],
+	constants: {},
+	invariants: [],
+	properties: [],
+	liveness,
+	bugs,
+	today: []
+});
+
 describe('pnpm formal', () => {
 	const clean = check_models(MODELS, MODULES);
 
@@ -74,11 +86,20 @@ describe('pnpm formal', () => {
 			}
 		});
 
-		if (!owes_nothing(MODULES[m.name]!))
-			it(`fails ${m.name} when its Rests rests in any state`, () => {
-				const out = check_models([m], edited(m.name, rests_anywhere));
-				assert.notDeepEqual(out.failures, []);
+		if (m.owes_nothing === undefined) {
+			it(`fails ${m.name} when nothing is ever busy, though owed steps are taken`, () => {
+				const out = check_models([m], edited(m.name, busy_is('FALSE')));
+				assert.match(
+					out.failures[0] ?? '',
+					new RegExp(`^${m.name}: the design does not hold: invariant(-init)? BusyWhileOwed`)
+				);
 			});
+
+			it(`fails ${m.name} when everything is always busy`, () => {
+				const out = check_models([m], edited(m.name, busy_is('TRUE')));
+				assert.match(out.failures[0] ?? '', new RegExp(`^${m.name}: the design does not hold`));
+			});
+		}
 	}
 
 	it('fails Scope when a close inside a close stands still instead of returning', () => {
@@ -86,14 +107,14 @@ describe('pnpm formal', () => {
 			[model('Scope')],
 			edited('Scope', (text) =>
 				text.replace(/^CloseReturns ==$/m, 'Returning ==').replace(
-					/^Rests ==$/m,
+					/^App ==$/m,
 					dedent`
 						CloseReturns ==
 						    IF Len(stack) > 1
 						    THEN stack # <<>> /\\ Top.phase = "cleanups" /\\ Top.list = <<>> /\\ UNCHANGED vars
 						    ELSE Returning
 
-						Rests ==
+						App ==
 					`
 				)
 			)
@@ -139,36 +160,115 @@ describe('pnpm formal', () => {
 		]);
 	});
 
-	it('fails a design whose Rests reads what is enabled, and says so', () => {
+	it('fails a design whose Busy reads what is enabled, and says so', () => {
 		const out = check_models(
 			[model('Lock')],
-			edited('Lock', (text) =>
-				rests_anywhere(text).replace(
-					/^Rests == UNCHANGED vars$/m,
-					'Rests == ~ENABLED <<\\E o \\in Owers : OwedBy(o)>>_vars /\\ UNCHANGED vars'
-				)
-			)
+			edited('Lock', busy_is('ENABLED <<OwedBy(o)>>_vars'))
 		);
 		assert.deepEqual(out.failures, [
-			'Lock: Lock.tla reads ENABLED: only the run reads what is enabled, so a Rests or a property written from it says nothing of its own; write it from the state'
+			'Lock: Lock.tla reads ENABLED: only the run reads what is enabled, so Busy or a property written from it says nothing of its own; write it from the state'
 		]);
 	});
 
-	it('fails a design whose Rests reads what it owes, and says so', () => {
-		for (const owed of ['OwedBy(o)', 'Frees(o)']) {
-			const out = check_models(
-				[model('Lock')],
-				edited('Lock', (text) =>
-					rests_anywhere(text).replace(
-						/^Rests == UNCHANGED vars$/m,
-						`Rests == UNCHANGED vars /\\ ~\\E o \\in Owers : ${owed}`
-					)
+	it('runs a Busy written through other definitions as any other', () => {
+		const out = check_models(
+			[model('Lock')],
+			edited('Lock', (text) =>
+				busy_is('Holds(o) \\/ Waits(o)')(text).replace(
+					/^Busy\(o\) ==/m,
+					'Holds(o) == tok[o] # 0\nWaits(o) == Queued(o)\nBusy(o) =='
 				)
-			);
+			)
+		);
+		assert.deepEqual(out.failures, []);
+	});
+
+	it('fails a design that writes its own Rests, however it is spaced, or in a module it extends, and says so', () => {
+		const lock = model('Lock');
+		const rests = 'Rests == cur = 0 /\\ queue = <<>> /\\ UNCHANGED vars';
+		for (const written of [rests, rests.replace(' ==', '=='), rests.replace(' ==', '  =='), rests.replace(' ==', '\n    ==')]) {
+			const out = check_models([lock], edited('Lock', (text) => before_app(text, written)));
 			assert.deepEqual(out.failures, [
-				`Lock: Lock.tla's Rests reads ${owed.slice(0, owed.indexOf('('))}, which is what it owes: write Rests from the state (nothing held, nobody waiting), never from what it owes`
+				'Lock: Lock.tla defines Rests itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
 			]);
 		}
+		const out = check_models(
+			[lock],
+			edited('Prelude', (text) => text.replace(/^====$/m, 'Rests == TRUE\n===='))
+		);
+		assert.deepEqual(out.failures, [
+			'Lock: Prelude.tla defines Rests itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
+		]);
+	});
+
+	it('fails two owed that pass their work back and forth for ever, each briefly done on every lap', () => {
+		const modules = {
+			...MODULES,
+			PingPong: dedent`
+				---- MODULE PingPong ----
+				EXTENDS Naturals, Planted
+				VARIABLES turn, laps
+				vars == <<turn, laps>>
+				Init == turn = 0 /\\ laps = 0
+				Serves == turn = 0 /\\ turn' = 1 /\\ UNCHANGED laps
+				Passes(o) == turn = o /\\ turn' = (IF Bug("drops") THEN 0 ELSE 3 - o) /\\ laps' = (laps + 1) % 2
+				App == Serves
+				Owers == {1, 2}
+				Busy(o) == turn = o
+				OwedBy(o) == Passes(o)
+				====
+			`
+		};
+		const out = check_models(
+			[made('PingPong', [{ name: 'drops', breaks: DEADLOCK, what: 'a pass drops the work' }])],
+			modules
+		);
+		assert.match(
+			out.failures[0] ?? '',
+			/^PingPong: the design does not hold: action-property OnlyTheAppStartsWork/
+		);
+	});
+
+	it('fails a Busy copied from the guards of what is owed, where a planted bug shows it hides a stuck state', () => {
+		const modules = {
+			...MODULES,
+			Job: dedent`
+				---- MODULE Job ----
+				EXTENDS Naturals, Planted
+				VARIABLES work, ready
+				vars == <<work, ready>>
+				Init == work = "idle" /\\ ready = FALSE
+				Starts == work = "idle" /\\ work' = "busy" /\\ UNCHANGED ready
+				Readies == work = "busy" /\\ ~ready /\\ ~Bug("never_ready") /\\ ready' = TRUE /\\ UNCHANGED work
+				Ends == work = "busy" /\\ ready /\\ work' = "done" /\\ UNCHANGED ready
+				App == Starts
+				Owers == {"job"}
+				Busy(o) ==
+				    \\/ work = "busy" /\\ ~ready /\\ ~Bug("never_ready")
+				    \\/ work = "busy" /\\ ready
+				OwedBy(o) == Readies \\/ Ends
+				JobEnds == (work = "busy") ~> (work = "done")
+				====
+			`
+		};
+		const bugs = [{ name: 'never_ready', breaks: 'JobEnds', what: 'the work is never ready' }];
+		const out = check_models([made('Job', bugs, ['JobEnds'])], modules);
+		assert.deepEqual(out.failures, [
+			'Job: planted bug never_ready breaks JobEnds and passes every safety check, yet WhatStartedEnds holds (ok): Busy is narrower than the work that started, so a stuck state would rest'
+		]);
+		const honest = {
+			...modules,
+			Job: modules.Job.replace(/^Busy\(o\) ==\n(?: {4}.*\n)+/m, 'Busy(o) == work = "busy"\n')
+		};
+		assert.deepEqual(check_models([made('Job', bugs, ['JobEnds'])], honest).failures, []);
+	});
+
+	it('fails a Mailbox whose Busy is copied from the guards of what each handler is owed', () => {
+		const out = check_models(
+			[model('Mailbox')],
+			edited('Mailbox', busy_is('pc[h] \\in {"running", "waiting", "settled"}'))
+		);
+		assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
 	});
 
 	it('fails a design whose owed steps go round for ever without ending, with no liveness property of its own', () => {
@@ -200,18 +300,32 @@ describe('pnpm formal', () => {
 		assert.match(out.failures[0] ?? '', /^Queue: .*does not hold/);
 	});
 
+	it('fails fair_only_on that names all of Owers, and says so', () => {
+		const queue = model('Queue');
+		const out = check_models(
+			[{ ...queue, fair_only_on: { TimedWaiterServed: 'Owers' } }],
+			MODULES
+		);
+		assert.ok(
+			out.failures.includes(
+				"Queue: fair_only_on gives TimedWaiterServed fairness on Owers, which is all of Owers: its run checks nothing the design's own run does not; name a part of Owers"
+			),
+			out.failures.join('\n')
+		);
+	});
+
 	it('fails a design that owes nothing when its model does not say why', () => {
 		const lock = model('Lock');
 		const out = check_models(
 			[{ ...lock, liveness: [], bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed') }],
 			edited('Lock', (text) =>
-				rests_anywhere(text)
+				text
 					.replace(/^Owers == Owners$/m, 'Owers == {}')
 					.replace(/^App ==$/m, 'App ==\n    \\/ \\E o \\in Owners : Frees(o)')
 			)
 		);
 		assert.deepEqual(out.failures, [
-			'Lock: Lock.tla owes nothing (Owers == {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends'
+			'Lock: Lock.tla owes nothing (Owers is {}), and its model does not say why (owes_nothing): a design with anything in flight owes that it ends'
 		]);
 	});
 
@@ -221,7 +335,7 @@ describe('pnpm formal', () => {
 			edited('Queue', (text) => before_app(text, 'Spec == Init /\\ [][App]_vars'))
 		);
 		assert.deepEqual(out.failures, [
-			'Queue: Queue.tla defines Spec itself: the run builds Owed, Next and Spec from App, Owers, OwedBy and Rests'
+			'Queue: Queue.tla defines Spec itself: the run builds Owed, Rests, Next and Spec from App, Owers, OwedBy and Busy, and every rule it holds the design to'
 		]);
 	});
 
