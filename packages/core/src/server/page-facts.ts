@@ -69,6 +69,9 @@ export type PageFacts = {
 	params: Record<string, string | undefined>;
 	route: { id: string | null };
 	data: Record<string, unknown>;
+	/** The whole answer the facts were decoded from (its route header and its data line), so equal
+	 *  text means equal facts; null when its data streams (what arrives later is not in it). */
+	source: string | null;
 };
 
 type Decoders = Record<string, (value: unknown) => unknown>;
@@ -183,7 +186,8 @@ export async function look_up_page(
 			// oxlint-disable-next-line ogygia/no-silent-failures -- a mangled header: the page keeps no route
 		} catch {}
 	}
-	return { url: page, params, route, data };
+	const source = deferreds.size ? null : `${named ?? ''}\n${first}`;
+	return { url: page, params, route, data, source };
 }
 
 async function read_first_line(
