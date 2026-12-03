@@ -299,8 +299,6 @@ function facts_of(request: Request): PageFacts | undefined {
 	return answered.get(request) ?? undefined;
 }
 
-/** A request's looked-up facts as its read sets hold them: named (one SHA-256 of the answer's text)
- *  only when a cache asks for the tag, and then once. */
 class LookedUpFacts implements FactsRead {
 	readonly #facts: PageFacts;
 	#tag: string | null = null;
