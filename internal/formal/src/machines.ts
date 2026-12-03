@@ -14,7 +14,7 @@
  * test/machines.test.ts.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
 import { parse as parse_svelte } from 'svelte/compiler';
 import { may_define, read_definitions } from 'ogygia-internal-sim/src/coverage.ts';
@@ -96,7 +96,10 @@ export async function definitions(
 			const file = relative(root, path);
 			const stem = basename(path).replace(SOURCE, '');
 			for (const program of programs(path, text)) {
-				const { defs, unread } = read_definitions(program, { own: pkg === 'machine' });
+				const { defs, unread } = read_definitions(program, {
+					own: pkg === 'machine',
+					from: file.split(sep).join('/')
+				});
 				for (const u of unread) unreadable.push({ file, line: line_at(text, u.at), why: u.why });
 				for (const d of defs) {
 					const after = Object.fromEntries(

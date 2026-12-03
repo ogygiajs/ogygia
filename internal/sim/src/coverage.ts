@@ -13,7 +13,7 @@
  * under `Symbol.for('ogygia.server.moves')`, in the instance's own registry).
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { parseAst } from 'rolldown/parseAst';
 
 /** One machine's definition, as its source spells it. */
@@ -155,8 +155,23 @@ const MACHINE_PACKAGE = '@ogygia/machine';
 /** The runtime's maker of a definition from a config it is handed at run time. */
 const RUN_DEF = 'runDef';
 
-/** Whether an import or export source is the package the definers come from. */
-const may_hold_definers = (source: string | null): boolean => source === MACHINE_PACKAGE;
+/** The machine package's source, from the repository root. */
+const MACHINE_SRC = 'packages/machine/src/';
+
+/** Whether an import or export source names one of the machine package's source files by a path
+ *  relative to `from` (the module's path from the repository root). */
+const relative_machine_source = (source: string | null, from: string | undefined): boolean =>
+	source !== null &&
+	from !== undefined &&
+	source.startsWith('.') &&
+	posix.join(posix.dirname(from), source).startsWith(MACHINE_SRC);
+
+/** Whether an import or export source is where the definers come from: the package, or one of its
+ *  source files by a relative path from `from`. */
+const may_hold_definers = (source: string | null, from: string | undefined): boolean =>
+	source === MACHINE_PACKAGE ||
+	(source?.startsWith(`${MACHINE_PACKAGE}/`) ?? false) ||
+	relative_machine_source(source, from);
 
 /** The node under `as const`, `satisfies`, parentheses and type arguments given with no call. */
 function bare_value(n: unknown): unknown {
@@ -298,20 +313,52 @@ function text_of(n: unknown): string | null {
 	return literal(b);
 }
 
-/** The definer's name a member read or a destructured key names (`x.machine`, `x['machine']`,
- *  `{ machine } = x`), or null. */
-function definer_key(n: unknown): string | null {
-	if (is(n, 'MemberExpression')) {
+/** A key read off a name bound to where the definers come from that is not written out: it may be
+ *  any of them. */
+const COMPUTED = 'a computed key';
+
+/** Whether `n` is a name the module bound by an import from where the definers come from. */
+const bound_to = (n: unknown, bound: ReadonlySet<string>): boolean => {
+	const b = bare_value(n);
+	return is(b, 'Identifier') && bound.has(b.name as string);
+};
+
+/** The definer's name a member read or a destructured key names, off a name the module imported
+ *  from where the definers come from (`x.machine`, `x['machine']`, `const { machine } = x`), or
+ *  null. A field of that name on anything else is the app's own: a definer reaches it only through
+ *  a name the module binds, whose every use is followed. */
+function definer_key(n: unknown, up: readonly At[], bound: ReadonlySet<string>): string | null {
+	const definer = (name: string | null): string | null =>
+		name !== null && (DEFINERS.has(name) || name === RUN_DEF) ? name : null;
+	if (is(n, 'MemberExpression') && bound_to(n.object, bound)) {
 		const p = n.property as Node;
-		const name = n.computed === true ? text_of(p) : is(p, 'Identifier') ? (p.name as string) : null;
-		return name !== null && (DEFINERS.has(name) || name === RUN_DEF) ? name : null;
+		if (n.computed !== true) return definer(is(p, 'Identifier') ? (p.name as string) : null);
+		return definer(text_of(p)) ?? (text_of(p) === null ? COMPUTED : null);
 	}
-	if (is(n, 'Property') && n.computed !== true) {
+	if (is(n, 'Property') && n.computed !== true && is(up[0]?.node, 'ObjectPattern')) {
+		const from = up[1];
+		const source =
+			from === undefined
+				? undefined
+				: is(from.node, 'VariableDeclarator') && from.key === 'id'
+					? from.node.init
+					: is(from.node, 'AssignmentExpression') && from.key === 'left'
+						? from.node.right
+						: undefined;
+		if (!bound_to(source, bound)) return null;
 		const k = n.key as Node;
-		const name = is(k, 'Identifier') ? (k.name as string) : literal(k);
-		return name !== null && (DEFINERS.has(name) || name === RUN_DEF) ? name : null;
+		return definer(is(k, 'Identifier') ? (k.name as string) : literal(k));
 	}
 	return null;
+}
+
+/** The names a module imports from where the definers come from (`from`: its path). */
+function bound_names(ast: unknown, from: string | undefined): Set<string> {
+	const out = new Set<string>();
+	for (const s of (ast as Node).body as Node[])
+		if (is(s, 'ImportDeclaration') && may_hold_definers(literal(s.source), from))
+			for (const spec of s.specifiers as Node[]) out.add((spec.local as Node).name as string);
+	return out;
 }
 
 /**
@@ -325,9 +372,12 @@ function definer_key(n: unknown): string | null {
  * (only the machine package's own modules, `own`, export the definers) or kept in an exported
  * const, a definer's name read off any object or taken out of one, and `runDef`.
  */
-function unfollowed(ast: unknown, d: Definers, own: boolean): Unread[] {
+function unfollowed(ast: unknown, d: Definers, own: boolean, from: string | undefined): Unread[] {
 	const out: Unread[] = [];
 	const say = (n: Node, why: string): void => void out.push({ at: n.start as number, why });
+	const bound = bound_names(ast, from);
+	const whole = (source: string | null): boolean =>
+		may_hold_definers(source, from) && !(own && relative_machine_source(source, from));
 	const visit = (n: unknown, up: At[]): void => {
 		if (Array.isArray(n)) {
 			for (const c of n) visit(c, up);
@@ -339,26 +389,26 @@ function unfollowed(ast: unknown, d: Definers, own: boolean): Unread[] {
 			for (const spec of node.specifiers as Node[]) {
 				if (is(spec, 'ImportSpecifier') && spec_name(spec, 'imported') === RUN_DEF)
 					say(spec, RUN_DEF_WHY);
-				else if (!is(spec, 'ImportSpecifier') && may_hold_definers(literal(node.source)))
+				else if (!is(spec, 'ImportSpecifier') && whole(literal(node.source)))
 					say(
 						spec,
-						`${MACHINE_PACKAGE} is imported whole here, so its definers can be reached where the reader cannot follow them: import each name you use by name, import { machine, scope } from '${MACHINE_PACKAGE}'`
+						`${literal(node.source)!} is imported whole here, so the definers of ${MACHINE_PACKAGE} can be reached where the reader cannot follow them: import each name you use by name, import { machine, scope } from '${MACHINE_PACKAGE}'`
 					);
 			}
-		if (is(node, 'ImportExpression') && literal(node.source) === MACHINE_PACKAGE)
+		if (is(node, 'ImportExpression') && whole(literal(node.source)))
 			say(
 				node,
 				`a dynamic import of ${MACHINE_PACKAGE} hands its definers on where the reader cannot follow them: import { machine } from '${MACHINE_PACKAGE}' at the top of the module`
 			);
 		if (
 			is(node, 'CallExpression') &&
-			(node.arguments as unknown[]).some((a) => text_of(a) === MACHINE_PACKAGE)
+			(node.arguments as unknown[]).some((a) => whole(text_of(a)))
 		)
 			say(
 				node,
 				`${MACHINE_PACKAGE} is loaded here at run time (require, createRequire), which hands its definers on where the reader cannot follow them: import { machine } from '${MACHINE_PACKAGE}' at the top of the module`
 			);
-		if (is(node, 'ExportAllDeclaration') && may_hold_definers(literal(node.source)))
+		if (is(node, 'ExportAllDeclaration') && whole(literal(node.source)))
 			say(
 				node,
 				`${MACHINE_PACKAGE} is re-exported whole here, so a module that imports from here reaches its definers where the reader cannot follow them: import each name you use by name from '${MACHINE_PACKAGE}' where it is used`
@@ -366,7 +416,8 @@ function unfollowed(ast: unknown, d: Definers, own: boolean): Unread[] {
 		if (is(node, 'ExportNamedDeclaration') && node.source != null) {
 			for (const spec of node.specifiers as Node[]) {
 				const local = spec_name(spec, 'local') ?? '';
-				if (local === RUN_DEF && may_hold_definers(literal(node.source))) say(spec, RUN_DEF_WHY);
+				if (local === RUN_DEF && may_hold_definers(literal(node.source), from))
+					say(spec, RUN_DEF_WHY);
 				else if (DEFINERS.has(local) && !own)
 					say(
 						spec,
@@ -375,11 +426,13 @@ function unfollowed(ast: unknown, d: Definers, own: boolean): Unread[] {
 			}
 			return;
 		}
-		const key = definer_key(node);
-		if (key !== null && !(is(node, 'Property') && !is(up[0]?.node, 'ObjectPattern')))
+		const key = definer_key(node, up, bound);
+		if (key !== null)
 			say(
 				node,
-				`${key} is read off an object here, where the reader cannot follow it: import { ${key} } from '${MACHINE_PACKAGE}' by name, and name no other field ${key}`
+				key === COMPUTED
+					? `${COMPUTED} is read here off a name imported from where the definers of ${MACHINE_PACKAGE} come from, so it may be one the reader cannot follow: read each name you use by name`
+					: `${key} is read here off a name imported from where the definers of ${MACHINE_PACKAGE} come from, where the reader cannot follow it: import { ${key} } from '${MACHINE_PACKAGE}' by name`
 			);
 		if (
 			is(node, 'VariableDeclarator') &&
@@ -425,11 +478,12 @@ export function may_define(source: string): boolean {
  * module, or a call of a definer kept in a const. A definer call whose name, initial, steps or
  * timeouts are not plain data is `unread`, with the reason, and so is each way the module reaches
  * the machine package or a definer that the reader cannot follow. `own`: a module of the machine
- * package itself, which exports the definers.
+ * package itself, which exports the definers. `from`: the module's path from the repository root,
+ * so an import of the machine package's source by a relative path is read as one of the package.
  */
 export function read_definitions(
 	ast: unknown,
-	{ own = false }: { readonly own?: boolean } = {}
+	{ own = false, from }: { readonly own?: boolean; readonly from?: string } = {}
 ): { defs: ReadDefinition[]; unread: Unread[] } {
 	const consts = new Map<string, unknown>();
 	for (const s of (ast as Node).body as Node[])
@@ -460,7 +514,7 @@ export function read_definitions(
 		if (after === null) return not_data(at, `${name}: its after is not an object literal`);
 		defs.push({ name, initial, steps, after, at });
 	});
-	unread.push(...unfollowed(ast, definers, own));
+	unread.push(...unfollowed(ast, definers, own, from));
 	unread.sort((a, b) => a.at - b.at);
 	return { defs, unread };
 }
