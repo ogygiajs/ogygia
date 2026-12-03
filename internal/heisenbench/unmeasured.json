@@ -11021,10 +11021,6 @@
 			"reason": "browser only (#2325): a status read that got no answer in its wait is called off, constant work; proven in packages/core/test/import-again.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/status-told.ts > status_told > then:0~f44402",
-			"reason": "browser only (#2325): the status of the read's response (a Response: not cloneable), constant work; proven in packages/core/test/import-again.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/status-told.ts > status_told > then:1~ae0427",
 			"reason": "browser only (#2325): a status read that got no response tells nothing, constant work; proven in packages/core/test/import-again.test.ts"
 		},
