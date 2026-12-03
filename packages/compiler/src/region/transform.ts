@@ -21,7 +21,12 @@ import {
 } from './emit.ts';
 import type { SvelteNode, HostImport, RegionMark } from './ir.ts';
 import { check_marked_uses, marked_import_bindings } from './marked-imports.ts';
-import { reject_function_props } from './function-props.ts';
+import {
+	function_prop,
+	scope_after_const,
+	scope_inside,
+	script_functions
+} from './function-props.ts';
 import path from 'node:path';
 import { blank_styles } from '../blank-styles.ts';
 import { OgygiaError, warn } from '../messages.ts';
@@ -212,6 +217,7 @@ function warn_once(key: string, speak: () => void): void {
 }
 
 type MarkAttr = 'hydrate' | 'defer' | 'margin' | 'keep' | 'stitch' | 'prefetch';
+const NO_NAMES: ReadonlySet<string> = new Set();
 const CHILD_KEYS: readonly string[] = [
 	'consequent',
 	'alternate',
@@ -730,6 +736,7 @@ class FileCompilation {
 	#export_names!: Map<string, string>;
 	#has_island_children!: boolean;
 	#static_placed!: Set<string>;
+	#script_functions: ReadonlySet<string> | null = null;
 	#has_island_hint!: boolean;
 	#to_kit: Array<{ start: number; end: number; text: string }> = [];
 
@@ -1060,8 +1067,10 @@ class FileCompilation {
 		});
 	}
 
-	#visit_usages(nodes: SvelteNode[]) {
+	#visit_usages(nodes: SvelteNode[], shadowed: ReadonlySet<string> = NO_NAMES) {
+		const functions = this.#script_functions;
 		for (const node of nodes ?? []) {
+			if (functions && node.type === 'ConstTag') shadowed = scope_after_const(node, shadowed);
 			if (node.type === 'Component') {
 				const name = node.name || '';
 				if (name.includes('.')) {
@@ -1091,10 +1100,18 @@ class FileCompilation {
 							(n: SvelteNode) => !(n.type === 'Text' && !String(n.data ?? '').trim())
 						);
 						if (kids.length) this.#has_island_children = true;
+						const attr = functions && function_prop(node, shadowed, functions);
+						if (attr)
+							throw new OgygiaError('region_function_prop', {
+								at: `${this.#rel_host}:${line_col(this.#source, attr.start)}`,
+								tag: name,
+								prop: String(attr.name)
+							});
 					}
 				}
 			}
-			for (const k of CHILD_KEYS) if (node[k]?.nodes) this.#visit_usages(node[k].nodes);
+			const inner = functions ? scope_inside(node, shadowed) : shadowed;
+			for (const k of CHILD_KEYS) if (node[k]?.nodes) this.#visit_usages(node[k].nodes, inner);
 		}
 	}
 
@@ -1206,16 +1223,11 @@ class FileCompilation {
 
 		this.#has_island_children = false;
 		this.#static_placed = new Set();
+		this.#script_functions =
+			ctx.routeCsr === false && [...marked_components.values()].some(is_wake_island)
+				? script_functions([instance_body, module_body])
+				: null;
 		this.#visit_usages(ast.fragment?.nodes ?? []);
-		reject_function_props(
-			ast.fragment?.nodes ?? [],
-			[instance_body, module_body],
-			(tag) => {
-				const mark = marked_components.get(tag);
-				return !!mark && is_wake_island(mark);
-			},
-			rel_host
-		);
 
 		this.#ast = ast;
 		this.#instance_body = instance_body;

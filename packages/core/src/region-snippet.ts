@@ -347,7 +347,10 @@ export function region_snippet(input: Snippet | RawRegionSnippet): RegionSnippet
  * each with its installed renderer (snippet-render.ts). A branded (live) snippet, at any depth, is swapped for its PORTABLE form; non-snippet values
  * pass through untouched. Returns the original object when nothing changed (no needless copy).
  */
-export function prepare_region_props(input: Record<string, unknown>): Record<string, unknown> {
+export function prepare_region_props(
+	input: Record<string, unknown>,
+	island = ''
+): Record<string, unknown> {
 	// JSON-exact props hold no function at any depth, so no snippet to freeze or swap: skip both walks.
 	// (The measure is cached per props object, and the props wire asks for the same one right after.)
 	if (analyze(input).json) return input;
@@ -362,10 +365,10 @@ export function prepare_region_props(input: Record<string, unknown>): Record<str
 			!(v as RegionSnippet).__ogRegion &&
 			(v as unknown as Record<symbol, unknown>)[Symbol.for('ogygia.fn')] === undefined // og.$ fn: crosses as a fn ref
 		) {
-			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a callback that does not throw is refused before it runs, never crossing as an empty snippet)
+			// @why every compiled Svelte snippet and createRawSnippet takes its renderer or anchor first, so a function that takes nothing is a callback (test: test/plain-function-prop.test.ts › a compiled parameterless snippet and a createRawSnippet take an argument, so they freeze and are never refused)
 			if (v.length === 0)
 				throw new OgygiaError('function_prop_cannot_cross', {
-					where: `prop \`${k}\``,
+					where: island ? `island ${island}: prop \`${k}\`` : `prop \`${k}\``,
 					reason: 'it takes no arguments, so it is a plain function: a snippet takes its renderer'
 				});
 			(out ??= { ...props })[k] = capture_static(v as Snippet, k);

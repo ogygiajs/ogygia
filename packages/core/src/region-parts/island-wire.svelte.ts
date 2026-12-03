@@ -46,7 +46,7 @@ export class IslandWire {
 		return dual ? (dual.props as Props) : this.#props();
 	}
 	props_ready: Props = $derived.by(() =>
-		this.#rp.plan.inline ? this.props : prepare_region_props(this.props!)
+		this.#rp.plan.inline ? this.props : prepare_region_props(this.props!, this.entry)
 	);
 	get has_slot_children(): boolean {
 		return this.#children() != null;

@@ -338,21 +338,24 @@ export const BUILD_ERRORS = {
 		`
 	},
 	region_function_prop: {
-		text: (a: { host: string; tag: string; prop: string }): string => prose`
-			${a.host}: island <${a.tag}> gets a function for its prop \`${a.prop}\`. A function cannot
+		text: (a: { at: string; tag: string; prop: string }): string => prose`
+			${a.at}: island <${a.tag}> gets a function for its prop \`${a.prop}\`. A function cannot
 			cross into an island: it would run on the server and arrive as nothing. Keep the behavior
 			inside the island component and pass plain data, or wrap the function in
-			import.meta.og.$((…) => …) so a handle to it crosses.
+			import.meta.og.$((…) => …) so a handle to it crosses. og.$ captures the locals it reads
+			by value, so a callback that changes the page's state does not change it there.
 		`,
 		details: (): string => prose`
 			An island's props travel from the server to the browser as data. A callback such as
 			\`onSave={() => save()}\` cannot travel that way, and a snippet is the only function that
-			can. The build refuses a function it can see in an island's props: an inline function, or
-			a name the component's script binds to one.
+			can. On a route with \`csr = false\` the build refuses a function it can see in an
+			island's props: an inline function, or a name the component's script binds to one.
 
 			Move the behavior into the island, so it runs where the island runs. When the island
 			really must call back into code outside it, mark that function with
-			\`import.meta.og.$((args) => …)\`, which crosses as a handle.
+			\`import.meta.og.$((args) => …)\`, which crosses as a handle. The handle carries the
+			locals the function reads as values, so a callback that assigns to the page's state
+			changes only its own copy.
 		`
 	},
 	region_dotted_tag: {
