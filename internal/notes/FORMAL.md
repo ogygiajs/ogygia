@@ -198,7 +198,10 @@ bug yet, tracked in #2375:
   `cancel(job)` leaves a started job untouched.
 - **Outbox:** a put of an id still out joins it; the mode that is not `inOrder`; the deadline.
 - **Mailbox:** a queued handler that throws is reported and the box goes on; `ask` gives `STALE`
-  when its handler is dropped; `turn.wait(work)` outside a turn.
+  when its handler is dropped; `turn.wait(work)` outside a turn; a handler that loops on
+  `turn.wait` for ever while the others still get their turns (`turn.wait` "ends the turn ...
+  then queues for a turn again", so the box serves the rest meanwhile). The model bounds each
+  handler to `MaxWaits` waits, so every handler's work ends, and cannot say this.
 - **Flights:** `fresh`; retries; priority is never lowered; every caller of a failed flight gets
   the failure.
 - **Scope:** a close runs its children first, then aborts its signal, then the rest; it throws what
