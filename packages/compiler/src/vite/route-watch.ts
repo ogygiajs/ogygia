@@ -4,6 +4,13 @@ import type { FileEvent } from '../kit.ts';
 // @why chokidar (Vite's watcher) drops a path's `change` that comes within 50 ms of the one it reported, with no trailing event (test: test/vite-hooks.test.ts › a save the watcher reports half-written is read again once it is written)
 const WATCHER_DROPS_CHANGES_MS = 50;
 
+/** The event Vite's watcher (chokidar) emits for each file event a plugin's `watchChange` hears. */
+export const WATCHER_EVENT: Readonly<Record<FileEvent, 'add' | 'change' | 'unlink'>> = {
+	create: 'add',
+	update: 'change',
+	delete: 'unlink'
+};
+
 /** DEV: a dev server a file event is heard on, and the scope it serves in (closed when it closes). */
 export interface RouteServer<S> {
 	readonly scope: Scope;
@@ -12,6 +19,7 @@ export interface RouteServer<S> {
 
 interface SecondRead<S> {
 	readonly file: string;
+	readonly event: FileEvent;
 	readonly at: RouteServer<S>;
 	readonly life: Scope;
 }
@@ -21,21 +29,23 @@ interface SecondRead<S> {
  * once more after the watcher's quiet window, while the dev server it was heard on is open. The
  * answers are the program's, read once for every server, so each change is `invalidate`d on every
  * open dev server. A save that truncates the file and then writes it is reported at the truncate,
- * so its first read can be a write in progress. When any read finds a change, the event a watcher
- * may have dropped is `replay`ed on every open server that heard the file before and has not read
- * it again yet, so each updates what it ran from the file as it does for any event: the read is
- * shared, so another server's read can be the one that sees the change.
+ * and a new file can be reported before its write lands, so a first read can be a write in
+ * progress: the second read is the same event read again (a create lists its folders again).
+ * When any read finds a change, the event a watcher may have dropped is `replay`ed, as the event it
+ * was, on every open server that heard the file before and has not read it again yet, so each
+ * updates what it ran from the file as it does for any event: the read is shared, so another
+ * server's read can be the one that sees the change.
  */
 export class RouteWatch<S> {
 	readonly #changed: (file: string, event: FileEvent) => readonly string[];
 	readonly #invalidate: (id: string) => void;
-	readonly #replay: (server: S, file: string) => void;
+	readonly #replay: (server: S, file: string, event: FileEvent) => void;
 	readonly #waits: Registry<SecondRead<S>> = registry<SecondRead<S>>();
 
 	constructor(
 		changed: (file: string, event: FileEvent) => readonly string[],
 		invalidate: (id: string) => void,
-		replay: (server: S, file: string) => void
+		replay: (server: S, file: string, event: FileEvent) => void
 	) {
 		this.#changed = changed;
 		this.#invalidate = invalidate;
@@ -47,24 +57,24 @@ export class RouteWatch<S> {
 		if (this.#read(file, event) && event !== 'delete') this.#found(file, at);
 		if (!at || event === 'delete') return;
 		const life = at.scope.child();
-		this.#waits.add({ file, at, life }, life);
+		this.#waits.add({ file, event, at, life }, life);
 		life.timeout(() => {
-			if (this.#read(file, 'update')) this.#found(file, null);
+			if (this.#read(file, event)) this.#found(file, null);
 			life.close();
 		}, WATCHER_DROPS_CHANGES_MS * 2);
 	}
 
 	/** A read found `file` changed: each second read of it still pending ends, and every server
-	 *  one was pending on heard the file before, so is replayed (`heard`: the one that just reported
-	 *  it, not replayed). */
+	 *  one was pending on heard the file before, so is replayed with the first event it heard of it
+	 *  (`heard`: the one that just reported it, not replayed). */
 	#found(file: string, heard: RouteServer<S> | null): void {
-		const replay = new Set<RouteServer<S>>();
+		const replay = new Map<RouteServer<S>, FileEvent>();
 		for (const wait of this.#waits.snapshot())
 			if (wait.file === file) {
-				if (wait.at !== heard) replay.add(wait.at);
+				if (wait.at !== heard && !replay.has(wait.at)) replay.set(wait.at, wait.event);
 				wait.life.close();
 			}
-		for (const s of replay) this.#replay(s.server, file);
+		for (const [s, event] of replay) this.#replay(s.server, file, event);
 	}
 
 	#read(file: string, event: FileEvent): boolean {

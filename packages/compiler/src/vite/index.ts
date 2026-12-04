@@ -171,7 +171,7 @@ import {
 import type { OgygiaOptions } from './options.ts';
 import { SVELTE_DEV_ISLAND_ENTRIES } from './svelte-entries.ts';
 import { OgygiaError, warn, line } from '../messages.ts';
-import { RouteWatch } from './route-watch.ts';
+import { RouteWatch, WATCHER_EVENT } from './route-watch.ts';
 import { scope } from '@ogygia/machine';
 
 const DEV_CSS_FILE_RE = /\.(css|scss|sass|less|styl)$/;
@@ -463,8 +463,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const route_watch = new RouteWatch<ViteDevServer>(
 		(file, event) => compiler_of(session, 'watchChange').routes_changed(file, event),
 		(id) => drop_on_every_open_server(id),
-		(server, file) => {
-			server.watcher.emit('change', file);
+		(server, file, event) => {
+			server.watcher.emit(WATCHER_EVENT[event], file);
 		}
 	);
 
