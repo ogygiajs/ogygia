@@ -821,6 +821,8 @@ export class OpenElements {
 			}
 		}
 		const k = this.#html_end(name);
+		if (read_in === 2 && k >= 0 && SVG_CAMEL.has(name))
+			this.contest(`a </${name}> in svg that closes an HTML <${name}>`);
 		const own = this.#own;
 		this.#take_plan();
 		if (k >= 0) this.#cut(k, own);
