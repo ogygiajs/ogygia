@@ -64,7 +64,6 @@ function function_keys(fn: Node): Set<string> | null {
 	return keys;
 }
 
-/** The names a binding pattern binds, or null for a node it does not know. */
 function bound_names(n: Node | null, out: string[]): boolean {
 	if (!n) return true;
 	switch (n.type) {
@@ -87,8 +86,6 @@ function bound_names(n: Node | null, out: string[]): boolean {
 	}
 }
 
-/** The names an assignment anywhere in the module may write (`x = …`, `x++`, `({ x } = …)`,
- *  `for (x of …)`), or null when a target is one it does not know. */
 function assigned_names(program: Node): Set<string> | null {
 	const out: string[] = [];
 	let known = true;
@@ -128,7 +125,6 @@ function assigned_names(program: Node): Set<string> | null {
 	return known ? new Set(out) : null;
 }
 
-/** The names an exported declaration binds, or null for a shape it does not know. */
 function declared_names(decl: Node): string[] | null {
 	if (decl.type === 'VariableDeclaration') {
 		const out: string[] = [];

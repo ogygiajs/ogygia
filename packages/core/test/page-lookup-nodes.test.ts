@@ -408,4 +408,11 @@ describe('a hole whose props carry code', () => {
 		expect(payload_holds_code(B64Url.encode('[{"extra":1},["OgygiaRef",2],{}]'))).toBe(true);
 		expect(payload_holds_code('a'.repeat(MAX_REGION_PROPS_LEN + 1))).toBe(true);
 	});
+
+	it('reads keys the build does not know when its payload does not decode', () => {
+		vi.spyOn(B64Url, 'decode').mockImplementation(() => {
+			throw new Error('not base64');
+		});
+		expect(payload_holds_code('abc')).toBe(true);
+	});
 });

@@ -3,4 +3,4 @@
 '@ogygia/compiler': patch
 ---
 
-A server region's page-facts lookup now runs only the server loads whose keys its regions read, plus every layout above them; a load whose keys the build cannot read still runs.
+A server region's page-facts lookup now runs every layout load and skips the page's own server load when the build proves it returns no key the regions read.

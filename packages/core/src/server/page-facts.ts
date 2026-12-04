@@ -98,7 +98,7 @@ type Deferred = { fulfil: (v: unknown) => void; reject: (e: unknown) => void };
 export function data_url_of(page: URL, mask?: string): string {
 	const u = new URL(page.href);
 	u.hash = '';
-	for (const key of [...u.searchParams.keys()])
+	for (const key of new Set(u.searchParams.keys()))
 		if (key.startsWith(KIT_PARAM_PREFIX)) u.searchParams.delete(key);
 	const p = page.pathname;
 	u.pathname = p.endsWith('.html')

@@ -1658,6 +1658,12 @@
 			"name": "a streamed promise nobody awaits, rejected at the answer’s end, leaves nothing unhandled"
 		},
 		{
+			"site": "packages/core/src/server/islands-endpoint.ts > payload_holds_code > catch:0",
+			"reason": "a hole payload that does not decode is taken to hold code, so its lookup runs every load and the batch goes on: proved: the throw let through turns the test red",
+			"test": "packages/core/test/page-lookup-nodes.test.ts",
+			"name": "reads keys the build does not know when its payload does not decode"
+		},
+		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:3",
 			"reason": "a node an app's transport decoder throws on: proved: the failure thrown instead of a miss turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",
