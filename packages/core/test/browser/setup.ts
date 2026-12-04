@@ -19,6 +19,7 @@ import ThrowsOnMount from './fixtures/ThrowsOnMount.svelte';
 import Heavy from './fixtures/Heavy.svelte';
 import Label from './fixtures/Label.svelte';
 import BlockThenRead from './fixtures/BlockThenRead.svelte';
+import ReadThenBlock from './fixtures/ReadThenBlock.svelte';
 import LakeThenReadPage from './fixtures/LakeThenReadPage.svelte';
 import HoverThenRead from './fixtures/HoverThenRead.svelte';
 import HeadStyle from './fixtures/HeadStyle.svelte';
@@ -135,6 +136,8 @@ declare module 'vitest' {
 		label_render_b64: string;
 		/** `render(BlockThenRead)`: a finished `{#if}` block, then a read of a value — base64. */
 		block_then_read_render_b64: string;
+		/** `render(ReadThenBlock)`: a read of a value, then a finished `{#if}` block — base64. */
+		read_then_block_render_b64: string;
 		/** LakeThenReadPage: an island whose render has a lake in a finished `{#if}` block, then a read
 		 *  of a value — base64. */
 		lake_then_read_render_b64: string;
@@ -256,6 +259,10 @@ export default async function setup(project: TestProject) {
 	project.provide(
 		'block_then_read_render_b64',
 		b64(render(BlockThenRead, { props: { read: () => '3' } }).body)
+	);
+	project.provide(
+		'read_then_block_render_b64',
+		b64(render(ReadThenBlock, { props: { read: () => '3' } }).body)
 	);
 	project.provide(
 		'lake_then_read_render_b64',

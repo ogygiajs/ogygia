@@ -19,6 +19,7 @@ const { snapshot, clear, configure } = await import('../../src/events/bus.ts');
 const { hydrate_island } = await import('../../src/runtime/hydrate-core.ts');
 const Counter = (await import('./fixtures/Counter.svelte')).default;
 const BlockThenRead = (await import('./fixtures/BlockThenRead.svelte')).default;
+const ReadThenBlock = (await import('./fixtures/ReadThenBlock.svelte')).default;
 const LakeThenRead = (await import('./fixtures/LakeThenRead.svelte')).default;
 const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
 const { lake_state } = await import('../../src/runtime/lakes.ts');
@@ -371,4 +372,34 @@ test('an island whose hydrate failed keeps no listener its walk added on the ser
 	expect(region.innerHTML).toBe(HOVER_THEN_READ);
 	region.querySelector('[data-hover]')!.dispatchEvent(new MouseEvent('mouseenter'));
 	expect(hovered).not.toHaveBeenCalled();
+});
+
+test('an island that catches a failed read and shows a fallback, then meets a mismatch (its {#if} block’s marker missing), still recovers and mounts (#2437 review 3)', () => {
+	const sent = from_b64(inject('read_then_block_render_b64'));
+	const drifted = sent.replace('<!--[0-->', '');
+	expect(drifted).not.toBe(sent);
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = drifted;
+	document.body.append(region);
+	const { value } = given_up_value();
+	const runs: string[] = [];
+	const read = () => {
+		runs.push('read');
+		try {
+			return String(value.count);
+		} catch {
+			return '3';
+		}
+	};
+	const app = hydrate_island(
+		region,
+		'/caught-read-then-drift',
+		with_props(ReadThenBlock, { read }),
+		drifted,
+		false
+	);
+	expect(app, 'the recovery mounted it').not.toBeNull();
+	expect(runs, 'the strict run read it, then the recovery').toEqual(['read', 'read']);
+	expect(region.querySelector('p')!.textContent).toBe('3');
+	app!.dispose();
 });
