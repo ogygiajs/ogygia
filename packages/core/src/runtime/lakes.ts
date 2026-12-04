@@ -4,7 +4,6 @@ import { clock } from '@ogygia/machine';
 import { createRun, type RunOf } from '@ogygia/machine';
 import { lru, type Lru } from '@ogygia/machine';
 import {
-	FROZEN_SELECTOR,
 	document_is_stored,
 	is_awake,
 	is_frozen,
@@ -16,7 +15,7 @@ import {
 import { runtime_session, type PageVisit, type RuntimeSession } from './session.ts';
 import type { ScheduleArms } from '../contract/trigger.ts';
 import { warn } from '../messages/core.ts';
-import { OG_LAKE } from '../wire-markup.ts';
+import { FROZEN_SELECTOR, OG_LAKE } from '../wire-markup.ts';
 import { note_lake_restore } from './rules.ts';
 
 /** A lake an island's hydrate adopts in place, held by its key to find it again after. */

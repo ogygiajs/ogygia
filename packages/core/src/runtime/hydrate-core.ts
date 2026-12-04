@@ -30,8 +30,14 @@ import {
 import type { LazyHooks } from '../contract/runtime-hooks.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import { OgygiaError, warn } from '../messages/lazy.ts';
-import { OG_FP, OG_HEALED, OG_LAKE, OG_RECOVERED, OGYGIA_KEEP } from '../wire-markup.ts';
-import { FROZEN_SELECTOR } from './region-attrs.ts';
+import {
+	FROZEN_SELECTOR,
+	OG_FP,
+	OG_HEALED,
+	OG_LAKE,
+	OG_RECOVERED,
+	OGYGIA_KEEP
+} from '../wire-markup.ts';
 import { clock, say, type Fresh, type Stale } from '@ogygia/machine';
 import type { Life } from '@ogygia/machine';
 import { ANCHOR, BLOCK_CLOSE, BLOCK_OPEN, FIRST_BRANCH_OPEN } from './svelte-markers.ts';

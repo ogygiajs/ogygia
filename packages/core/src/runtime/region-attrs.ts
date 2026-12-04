@@ -1,8 +1,5 @@
-import { OG_BAKED } from '../wire-markup.ts';
+import { FROZEN_SELECTOR, OG_BAKED } from '../wire-markup.ts';
 import { BLOCK_CLOSE, BLOCK_OPEN } from './svelte-markers.ts';
-
-/** CSS selector for frozen regions (`hydrate: 'none'`). */
-export const FROZEN_SELECTOR = 'ogygia-region[wake="none"]';
 
 /** True if this region is a wake boundary (JS will / did run for its subtree). */
 export function is_awake(el: Element): boolean {
