@@ -3212,6 +3212,12 @@
 			"name": "a module that throws after its region left the page says its failure"
 		},
 		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure > throw:0",
+			"reason": "a first effect that threw while its wake went STALE is thrown here so the wake its region left says it; emptying the throw turns that test red (run by hand)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "a first effect that takes its own region off the page and then throws is said once, as a failed hydrate"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > catch:0",
 			"reason": "a test reaches its recovery path; proved by the autopilot: the catch body emptied turns the test red",
 			"test": "packages/core/test/browser/hole-lifecycle.test.ts",
