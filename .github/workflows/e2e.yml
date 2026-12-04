@@ -12,8 +12,8 @@ on:
 # A STAGED JOB GRAPH: the expensive jobs run only when needed, and only after the cheap ones pass.
 #
 #   plan ─┬─ check ─┬─ e2e (Chromium slices) ── e2e (Firefox and WebKit slices)
-#         │         ├─ browsers (Firefox, WebKit, released Firefox)
-#         │         └─ formal rig (Chromium: nightly, and when the runtime, formal area or a rig changes)
+#         │         └─ browsers (Firefox, WebKit, released Firefox)
+#         ├─ formal rig (Chromium, four parts: nightly, and when the runtime, formal area or a rig changes)
 #         └─ size
 #   ci ok: after all of them; THE required check
 #
@@ -402,16 +402,22 @@ jobs:
           key: browsers-pass-${{ matrix.browser }}-${{ needs.plan.outputs.browsers_hash }}
 
   # The formal rigs' long walks (internal/notes/FORMAL.md): the designs walked from where each
-  # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR's
-  # busy `check`, so they run in Chromium, nightly and when the runtime, the formal area or a rig
-  # changes (ci-plan-inputs.ts `formal_rig_job`). The rigs' walks of the designs at their own sizes
-  # run in every engine with core's browser project (`check`, `browsers`).
+  # planted bug forks, and the code told apart from each planted bug. Too many walks for every PR,
+  # so they run in Chromium, nightly and when the runtime, the formal area or a rig changes
+  # (ci-plan-inputs.ts `formal_rig_job`), in four parts side by side (each walks its share of the
+  # walks, and tells its share of the planted bugs apart), beside `check` rather than after it: each
+  # part builds the libraries itself. The rigs' walks of the designs at their own sizes run in every
+  # engine with core's browser project (`check`, `browsers`).
   formal-rig:
-    name: formal rig (chromium)
-    needs: [plan, check]
-    if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' && needs.check.result != 'failure' }}
+    name: formal rig (chromium ${{ matrix.shard }}/4)
+    needs: [plan]
+    if: ${{ !cancelled() && needs.plan.outputs.formal_rig == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -449,6 +455,7 @@ jobs:
         env:
           OGYGIA_BROWSERS: chromium
           OGYGIA_FORMAL_RIG: '1'
+          OGYGIA_FORMAL_RIG_SHARD: ${{ matrix.shard }}/4
 
   # The runtime's size against the PR's base branch, both measured here with this PR's tool
   # (apps/palaestra/e2e/bundle-size.ts: per page kind, brotli, as a production browser build ships it).
