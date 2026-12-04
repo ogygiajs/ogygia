@@ -467,7 +467,7 @@ function render_fence(
 		if (b === null) return null;
 		if (b.attributes === null) return wrap(b, cfg.wrapperClass);
 		const own = escape_braces(
-			`${String(attr('data-lang', lang && !inner.plain(lang) ? lang : null))}${String(attr('id', id))}${String(attr('data-file', file))}`
+			`${String(attr('data-lang', lang === 'text' && inner.plain(lang) ? null : lang || null))}${String(attr('id', id))}${String(attr('data-file', file))}`
 		);
 		return wrap({ ...b, attributes: `${own}${b.attributes}` }, cfg.wrapperClass);
 	}
