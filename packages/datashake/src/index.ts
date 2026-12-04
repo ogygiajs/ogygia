@@ -4,58 +4,75 @@ import {
 	follow_pending_page_calls,
 	mentions_page_store,
 	page_data_keys_answer,
+	page_data_keys_answers,
 	read_file_sync,
 	summarize_export,
-	type AllReason,
 	type PageKeys,
-	type PendingCall
+	type PendingReads,
+	type Side
 } from './analysis.ts';
 
 const SCRIPT_MODULE_RE = /\.(?:[cm]?[jt]sx?)$/;
+const SIDES: readonly Side[] = ['client', 'server'];
+
+const side_reads = (): PendingReads => ({
+	page_keys: new Map(),
+	page_key_reasons: new Map(),
+	page_pending: new Map(),
+	page_route: new Set()
+});
 
 /** One build's answers (a plugin instance per configured `ogygia()`: Kit 2 builds each leg in its
  *  own). `read` is the build's file reader, threaded in so this stays testable. */
 export function page_reads(read: (file: string) => string | null = read_file_sync): PageReads {
-	const state = {
-		page_keys: new Map<string, PageKeys>(),
-		page_key_reasons: new Map<string, AllReason>(),
-		page_pending: new Map<string, PendingCall[]>(),
-		page_route: new Set<string>(),
-		page_imports: new Map<string, string[] | null>()
+	const sides: Readonly<Record<Side, PendingReads>> = {
+		client: side_reads(),
+		server: side_reads()
 	};
+	const page_imports = new Map<string, string[] | null>();
+	const { client, server } = sides;
 	const kind_of = (id: string): 'svelte' | 'script' =>
 		id.endsWith('.svelte') ? 'svelte' : 'script';
 	return {
 		module(id, code) {
 			if (!mentions_page_store(code)) return;
 			if (!id.endsWith('.svelte') && !SCRIPT_MODULE_RE.test(id)) return;
-			const { keys, reason, pending, route, imports } = page_data_keys_answer(
-				code,
-				id,
-				kind_of(id)
-			);
-			if (keys !== null && keys !== 'all') state.page_imports.set(id, imports);
-			else state.page_imports.delete(id);
-			if (keys !== null) state.page_keys.set(id, keys);
-			if (reason) state.page_key_reasons.set(id, reason);
-			if (pending.length) state.page_pending.set(id, pending);
-			else state.page_pending.delete(id);
-			if (route) state.page_route.add(id);
-			else state.page_route.delete(id);
+			const answers = page_data_keys_answers(code, id, kind_of(id));
+			const pinned = SIDES.find((side) => {
+				const k = answers[side].keys;
+				return k !== null && k !== 'all';
+			});
+			if (pinned) page_imports.set(id, answers[pinned].imports);
+			else page_imports.delete(id);
+			for (const side of SIDES) {
+				const state = sides[side];
+				const { keys, reason, pending, route } = answers[side];
+				if (keys !== null) state.page_keys.set(id, keys);
+				if (reason) state.page_key_reasons.set(id, reason);
+				if (pending.length) state.page_pending.set(id, pending);
+				else state.page_pending.delete(id);
+				if (route) state.page_route.add(id);
+				else state.page_route.delete(id);
+			}
 		},
 		async settle(resolve) {
-			await follow_pending_page_calls(state, resolve, read);
-			await account_page_imports(state, resolve);
+			await follow_pending_page_calls(client, resolve, read);
+			await account_page_imports(page_imports, [client, server], resolve);
 		},
 		keys(id) {
-			if (state.page_pending.has(id) || state.page_imports.has(id)) return 'unknown';
-			const k = state.page_keys.get(id);
+			if (client.page_pending.has(id) || page_imports.has(id)) return 'unknown';
+			const k = client.page_keys.get(id);
 			if (k === undefined) return null;
 			return k === 'all' ? 'unknown' : k;
 		},
-		route: (id) =>
-			state.page_pending.has(id) || state.page_imports.has(id) || state.page_route.has(id),
-		why: (id) => state.page_key_reasons.get(id) ?? null,
+		server(id) {
+			if (server.page_pending.has(id) || page_imports.has(id)) return 'unknown';
+			const k = server.page_keys.get(id);
+			if (k === undefined) return null;
+			if (k === 'all') return 'unknown';
+			return k.size > 0 || server.page_route.has(id);
+		},
+		why: (id) => client.page_key_reasons.get(id) ?? server.page_key_reasons.get(id) ?? null,
 		async dev(files, resolve) {
 			const read_keys = new Set<string>();
 			let all = false;

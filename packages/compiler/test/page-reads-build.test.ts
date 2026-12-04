@@ -79,7 +79,10 @@ function reads_plugin(
 			if (rel in pending) return settled.done ? pending[rel] : 'unknown';
 			return keys[rel] ?? null;
 		},
-		route: () => false,
+		server(id) {
+			const k = this.keys(id);
+			return k === null || k === 'unknown' ? k : k.size > 0;
+		},
 		why: () => null,
 		dev: async () => ({ keys: null, why: [] })
 	};

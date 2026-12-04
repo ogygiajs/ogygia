@@ -62,7 +62,7 @@ describe('relocate', () => {
 		expect(counts.size).toBe(0);
 		const shaped = {
 			...cx(),
-			page_reads: { keys: () => null, route: () => false, why: () => null }
+			page_reads: { keys: () => null, server: () => null, why: () => null }
 		};
 		expect(relocate(`"${PAGE_DATA_READS_TOKEN}"`, true, counts, shaped)).toBe('"{}"');
 		expect(counts.get('page data reads')).toBe(1);

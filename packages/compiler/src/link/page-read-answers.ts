@@ -83,7 +83,7 @@ export interface PageReadCx {
 	rendered(id: string): boolean;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
 	 *  region looks its page up. */
-	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'why'> | null;
+	readonly page_reads: Pick<PageReadsSink, 'keys' | 'server' | 'why'> | null;
 	/** Kit's modules as the server build resolves them ({@link kit_modules}); null when they did
 	 *  not resolve, and then every region looks its page up. */
 	readonly kit: KitModules | null;
@@ -136,18 +136,19 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 	): { why: string; line: number | null } | null => {
 		const c = clean(id);
 		const k = page_reads.keys(c);
-		if (k === 'unknown')
+		const s = page_reads.server(c);
+		if (k === 'unknown' || s === 'unknown')
 			return page_reads.why(c) ?? { why: 'its reads of the page could not be pinned', line: null };
-		if (k !== null) {
+		if (k !== null || s !== null) {
 			if (!cx.rendered(id)) return null;
-			if (k.size > 0)
+			if (k !== null && k.size > 0)
 				return {
 					why: `it reads page.data.${[...k].sort().join(', page.data.')}`,
 					line: null
 				};
-			if (page_reads.route(c))
+			if (s === true)
 				return {
-					why: 'it reads page.params or page.route (or hands the page to a helper that may)',
+					why: 'its server render reads page.data, page.params or page.route',
 					line: null
 				};
 			return null;

@@ -60,13 +60,14 @@ type PartStates = {
 	promised: {};
 	landed: { html: VerifiedHtml };
 	missed: {};
+	failed: { error: Error };
 };
 
 const part_definition = () =>
 	$machine<PartStates>()({
 		name: 'frame-part',
 		initial: 'promised',
-		steps: { promised: ['landed', 'missed'], landed: [], missed: [] }
+		steps: { promised: ['landed', 'missed', 'failed'], landed: [], missed: [], failed: [] }
 	});
 
 type Part = RunOf<ReturnType<typeof part_definition>>;
@@ -265,7 +266,12 @@ export function reserve(a: string): void {
 	if (shown_of(e) !== null || flying(a)) return;
 	const s = store();
 	const part = (e.part = createRun(s.parts));
-	const landed = part.wait('landed').then((p) => (p === STALE ? STALE : p.html));
+	const landed = part.wait('landed').then((p) => {
+		if (p !== STALE) return p.html;
+		const now = part.now;
+		if (now.kind === 'failed') throw now.error;
+		return STALE;
+	});
 	const settled = () => schedule_evict(a, e);
 	s.flights.get({ a, work: landed }).then(settled, settled);
 }
@@ -291,6 +297,16 @@ export function start(a: string, fetcher: FrameFetcher, signal: AbortSignal): vo
 export function release(a: string): void {
 	const part = store().entries.peek(a)?.part;
 	if (part != null) part.move('promised', 'missed');
+}
+
+/**
+ * Fail an unfulfilled batch part with `error` (the server answered the whole batch with an error of
+ * its own, #2371): the binders joined there hear it as their own fetch failing, and retry by their
+ * policy; nobody asks again on their own at once. No-op once a frame has landed.
+ */
+export function fail(a: string, error: Error): void {
+	const part = store().entries.peek(a)?.part;
+	if (part != null) part.move('promised', 'failed', { error });
 }
 
 /**

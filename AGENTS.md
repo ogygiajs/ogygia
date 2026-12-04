@@ -161,7 +161,8 @@ path needs a bench or a listed exemption (the `unmeasured` gate).
 - Dependencies: shared versions come from pnpm catalogs (`catalog:`). Package scripts are `.ts` run
   by plain Node. No `.mjs` scripts. All package source lives in `src/`. No dependency cycles between
   packages.
-- Edit source by hand, not with scripted find-and-replace, so every change is read as it is made.
+- Scripted edits (find-and-replace, small scripts) are fine. Read every change you make, and review the
+  diff before you commit.
 
 ## 5. Before you call something done
 

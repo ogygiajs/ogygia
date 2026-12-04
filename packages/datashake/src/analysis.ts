@@ -40,7 +40,11 @@ const WHOLE_USE: ReadonlyMap<string, string> = new Map([
 	['ReturnStatement', '`page.data` is returned whole'],
 	['ArrowFunctionExpression', '`page.data` is returned whole']
 ]);
-const FLIP_SIDE: Readonly<Record<'server' | 'client', 'server' | 'client'>> = {
+/** Which run an answer is about: the client's (what its seed must carry) or the server render's
+ *  (whether it needs the page lookup). A branch the other side alone runs reads nothing here. */
+export type Side = 'server' | 'client';
+
+const FLIP_SIDE: Readonly<Record<Side, Side>> = {
 	server: 'client',
 	client: 'server'
 };
@@ -92,50 +96,98 @@ export function page_data_keys(
 	return page_data_keys_answer(code, id, kind).keys;
 }
 
-/** The same answer with the reason an `'all'` was given (for the build report). */
+/** The same answer with the reason an `'all'` was given (for the build report), about the client's
+ *  run: what its seed carries. */
 export function page_data_keys_answer(
 	code: string,
 	id: string,
 	kind: 'svelte' | 'script'
 ): PageKeysAnswer {
-	if (!PAGE_SPECIFIER_HINT_RE.test(code))
-		return { keys: null, reason: null, pending: [], route: false, imports: [] };
+	return answers_of(code, id, kind, CLIENT_ONLY).client!;
+}
+
+/** {@link page_data_keys_answer} for each side's run, from one parse: the bindings are found once
+ *  and the module walked once per side. */
+export function page_data_keys_answers(
+	code: string,
+	id: string,
+	kind: 'svelte' | 'script'
+): Readonly<Record<Side, PageKeysAnswer>> {
+	return answers_of(code, id, kind, BOTH_SIDES) as Record<Side, PageKeysAnswer>;
+}
+
+const CLIENT_ONLY: readonly Side[] = ['client'];
+const BOTH_SIDES: readonly Side[] = ['client', 'server'];
+
+function answers_of(
+	code: string,
+	id: string,
+	kind: 'svelte' | 'script',
+	sides: readonly Side[]
+): Partial<Record<Side, PageKeysAnswer>> {
+	const both = (a: () => PageKeysAnswer) => per_side(sides, a);
+	const none = (): PageKeysAnswer => ({
+		keys: null,
+		reason: null,
+		pending: [],
+		route: false,
+		imports: []
+	});
+	if (!PAGE_SPECIFIER_HINT_RE.test(code)) return both(none);
 	const roots = parse_roots(code, id, kind);
 	if (!roots)
-		return {
+		return both(() => ({
 			keys: 'all',
 			reason: { why: 'the module did not parse here (the bundler will say why)', line: null },
 			pending: [],
 			route: true,
 			imports: []
-		};
+		}));
 	const scan = new Scan(code);
+	let imports: string[] | null;
 	try {
 		for (const root of roots) scan.collect_bindings(root);
-		if (!scan.refs.size)
-			return { keys: null, reason: null, pending: [], route: false, imports: [] };
-		const imports = scan.computed_import ? null : [...scan.imports];
+		if (!scan.refs.size) return both(none);
+		imports = scan.computed_import ? null : [...scan.imports];
 		let grew = true;
 		while (grew) grew = roots.map((root) => scan.grow(root)).some(Boolean);
-		for (const root of roots) scan.walk(root, null, null);
-		return {
-			keys: scan.keys,
-			reason: null,
-			pending: scan.pending,
-			route: scan.route,
-			imports
-		};
 	} catch (e) {
-		if (e instanceof All)
-			return {
-				keys: 'all',
-				reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
-				pending: [],
-				route: true,
-				imports: []
-			};
+		if (e instanceof All) return both(() => all_answer(code, e));
 		throw e;
 	}
+	const walk = (side: Side): PageKeysAnswer => {
+		scan.begin(side);
+		try {
+			for (const root of roots) scan.walk(root, null, null);
+			return {
+				keys: scan.keys,
+				reason: null,
+				pending: scan.pending,
+				route: scan.route,
+				imports
+			};
+		} catch (e) {
+			if (e instanceof All) return all_answer(code, e);
+			throw e;
+		}
+	};
+	return per_side(sides, walk);
+}
+
+function per_side<T>(sides: readonly Side[], walk: (side: Side) => T): Partial<Record<Side, T>> {
+	const out: Partial<Record<Side, T>> = {};
+	for (const side of sides) out[side] = walk(side);
+	return out;
+}
+
+function all_answer(code: string, e: All): PageKeysAnswer {
+	return {
+		keys: 'all',
+		reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
+		pending: [],
+		route: true,
+		imports: []
+	};
 }
 
 /**
@@ -301,8 +353,8 @@ const SCOPE_TYPES: ReadonlySet<string> = new Set([
 class Scan {
 	readonly refs = new Set<string>();
 	readonly #scopes = new Map<string, Set<Node | null>>();
-	readonly keys = new Set<string>();
-	readonly pending: PendingCall[] = [];
+	keys = new Set<string>();
+	pending: PendingCall[] = [];
 	route = false;
 	readonly imports = new Set<string>();
 	computed_import = false;
@@ -313,9 +365,17 @@ class Scan {
 	readonly #assigned = new Set<string>();
 
 	private readonly code: string;
+	private side: Side = 'client';
 
 	constructor(code: string) {
 		this.code = code;
+	}
+
+	begin(side: Side): void {
+		this.side = side;
+		this.keys = new Set();
+		this.pending = [];
+		this.route = false;
 	}
 
 	seed_param(name: string, fn: Node): void {
@@ -535,21 +595,20 @@ class Scan {
 			if (node.type === 'CallExpression') return;
 		}
 		if (node.type === 'IfStatement' || node.type === 'ConditionalExpression') {
-			const side = runs_on(node.test);
-			if (side) {
+			const when = runs_on(node.test, this.side === 'client');
+			if (when) {
 				this.walk(node.test, node, 'test');
-				if (side !== 'server') this.walk(node.consequent, node, 'consequent');
-				if (side !== 'client' && node.alternate) this.walk(node.alternate, node, 'alternate');
+				if (when === this.side) this.walk(node.consequent, node, 'consequent');
+				else if (node.alternate) this.walk(node.alternate, node, 'alternate');
 				return;
 			}
 		}
-		if (
-			node.type === 'LogicalExpression' &&
-			node.operator === '&&' &&
-			runs_on(node.left) === 'server'
-		) {
-			this.walk(node.left, node, 'left');
-			return;
+		if (node.type === 'LogicalExpression' && node.operator === '&&') {
+			const when = runs_on(node.left, this.side === 'client');
+			if (when && when !== this.side) {
+				this.walk(node.left, node, 'left');
+				return;
+			}
 		}
 		for (const k of Object.keys(node)) {
 			if (SKIP_KEYS.has(k)) continue;
@@ -706,16 +765,16 @@ class Scan {
 	}
 }
 
-function runs_on(test: Node | null | undefined): 'server' | 'client' | null {
+function runs_on(test: Node | null | undefined, by_globals: boolean): 'server' | 'client' | null {
 	const t = test ? unwrap_down(test) : null;
 	if (!t) return null;
 	if (t.type === 'UnaryExpression' && t.operator === '!') {
-		const inner = runs_on(t.argument);
+		const inner = runs_on(t.argument, by_globals);
 		return inner && FLIP_SIDE[inner];
 	}
 	if (t.type === 'LogicalExpression' && t.operator === '??') {
-		const side = runs_on(t.left);
-		return side !== null && side === runs_on(t.right) ? side : null;
+		const side = runs_on(t.left, by_globals);
+		return side !== null && side === runs_on(t.right, by_globals) ? side : null;
 	}
 	if (
 		t.type === 'MemberExpression' &&
@@ -726,7 +785,7 @@ function runs_on(test: Node | null | undefined): 'server' | 'client' | null {
 		t.object.object?.type === 'MetaProperty'
 	)
 		return 'server';
-	if (t.type !== 'BinaryExpression') return null;
+	if (!by_globals || t.type !== 'BinaryExpression') return null;
 	const eq = t.operator === '===' || t.operator === '==';
 	if (!eq && t.operator !== '!==' && t.operator !== '!=') return null;
 	const typeof_global = (n: Node) =>
@@ -942,6 +1001,13 @@ export type PendingResolver = (
 	importer: string
 ) => Promise<{ id: string } | null | undefined>;
 
+export type PendingReads = {
+	page_keys: Map<string, PageKeys>;
+	page_key_reasons: Map<string, AllReason>;
+	page_pending: Map<string, PendingCall[]>;
+	page_route: Set<string>;
+};
+
 /**
  * For every module with pending `helper(page)` calls: resolve each helper, summarize its export,
  * fold the answer into the module's keys (`'all'` with a reason when the helper cannot be
@@ -950,12 +1016,7 @@ export type PendingResolver = (
  * bundler's resolver), threaded in so this stays testable.
  */
 export async function follow_pending_page_calls(
-	program: {
-		page_keys: Map<string, PageKeys>;
-		page_key_reasons: Map<string, AllReason>;
-		page_pending: Map<string, PendingCall[]>;
-		page_route: Set<string>;
-	},
+	program: PendingReads,
 	resolve: PendingResolver,
 	read: (file: string) => string | null = read_file_sync
 ): Promise<void> {
@@ -985,18 +1046,14 @@ export async function follow_pending_page_calls(
  * For every module whose keys were read from its source: resolve each other module it imports the
  * way the build does. The analysis reads Kit's page modules only under the spellings it knows
  * (`$app/state`, `$app/stores`, with `.js` or `/index.js`), so one that resolves to any module of
- * Kit's page state under another (an alias, `$app/state/server.js`) makes the answer `'all'`, with
- * the specifier as its reason; so does one that does not resolve, a computed `import()`, or a build
+ * Kit's page state under another (an alias, `$app/state/server.js`) makes every side's answer
+ * `'all'`, with the specifier as its reason; so does one that does not resolve, a computed `import()`, or a build
  * where Kit's page modules do not resolve at all. An id a plugin already resolved (`\0…`) is
  * compared as it is. Runs after {@link follow_pending_page_calls}, once per module.
  */
 export async function account_page_imports(
-	program: {
-		page_keys: Map<string, PageKeys>;
-		page_key_reasons: Map<string, AllReason>;
-		page_route: Set<string>;
-		page_imports: Map<string, string[] | null>;
-	},
+	page_imports: Map<string, string[] | null>,
+	sides: readonly PendingReads[],
 	resolve: PendingResolver
 ): Promise<void> {
 	const settle = async (specifier: string, importer: string) => {
@@ -1009,12 +1066,14 @@ export async function account_page_imports(
 		}
 	};
 	const unaccounted = (module: string, why: string) => {
-		program.page_keys.set(module, 'all');
-		program.page_key_reasons.set(module, { why, line: null });
-		program.page_route.add(module);
+		for (const side of sides) {
+			side.page_keys.set(module, 'all');
+			side.page_key_reasons.set(module, { why, line: null });
+			side.page_route.add(module);
+		}
 	};
 	let kit: { pages: Set<string>; runtime: null } | null = null;
-	for (const [module, specifiers] of program.page_imports) {
+	for (const [module, specifiers] of page_imports) {
 		if (kit === null) {
 			kit = { pages: new Set(), runtime: null };
 			for (const s of KIT_PAGE_SPECIFIERS) {
@@ -1045,7 +1104,7 @@ export async function account_page_imports(
 			}
 		}
 	}
-	program.page_imports.clear();
+	page_imports.clear();
 }
 
 function clean_id(id: string): string {

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { lifeOf } from '@ogygia/machine';
 import { scope } from '@ogygia/machine';
 import { early_holes_head } from '../../src/early-holes-head.ts';
+import { CLOCK_SKEW_SEC } from '../../src/batches.ts';
 import { adopt_early_holes } from '../../src/runtime/early-holes.ts';
 import { batch_times, join_batch, send_batches } from '../../src/runtime/frame-nav.ts';
 import { hear, hear_none } from '../_hooks.ts';
@@ -269,6 +270,38 @@ describe('the holes a page starts early, together', () => {
 			holes.map((h) => `GET ${new URL(h, document.baseURI).href}`)
 		);
 		expect(holes.map(joins_batch)).toEqual([true, false]);
+	});
+
+	it('the head and the runtime read a capability against one clock slack', async () => {
+		const near = (by: number) =>
+			`./__ogygia__?id=bbbbbbbbbbbb&props=s${by}&exp=${Math.floor(Date.now() / 1000) + CLOCK_SKEW_SEC + by}&sig=s${by}`;
+		const holes = [at('./__ogygia__', 'fine'), near(-30), at('./__ogygia__', 'also'), near(30)];
+		const head = record_network();
+		start_early([holes[0], holes[1]]);
+		const inside = await head.all();
+		vi.restoreAllMocks();
+		const head2 = record_network();
+		start_early([holes[2], holes[3]]);
+		const outside = await head2.all();
+		expect(
+			inside.map((r) => r.method),
+			'inside the slack: alone, as the runtime sends it'
+		).toEqual(['GET', 'GET']);
+		expect(
+			outside.map((r) => r.method),
+			'past the slack: batched, as the runtime sends it'
+		).toEqual(['POST']);
+		expect(holes.map(joins_batch)).toEqual([true, false, true, true]);
+	});
+
+	it('a hole whose capability this clock knows expired is not asked for: the runtime asks for its renewal', async () => {
+		const gone = `./__ogygia__?id=bbbbbbbbbbbb&props=gone&exp=${Math.floor(Date.now() / 1000) - CLOCK_SKEW_SEC - 60}&sig=gone`;
+		const head = record_network();
+		start_early([at('./__ogygia__', 'fine'), gone]);
+		const sent = await head.all();
+		expect(sent.map((r) => `${r.method} ${r.url}`)).toEqual([
+			`GET ${new URL(at('./__ogygia__', 'fine'), document.baseURI).href}`
+		]);
 	});
 
 	it('a batch the head sent is timed from when it left, not from when the runtime took it over', async () => {

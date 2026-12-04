@@ -39,7 +39,11 @@ function compiler_with(
 	const plugin = reads && {
 		module() {},
 		keys: (id: string) => reads[id] ?? null,
-		route: (id: string) => routed.has(id),
+		server: (id: string) => {
+			const k = reads[id];
+			if (k === undefined) return null;
+			return k === 'unknown' ? 'unknown' : k.size > 0 || routed.has(id);
+		},
 		why: (id: string) =>
 			reads[id] === 'unknown' ? { why: '`page.data` is spread', line: 7 } : null
 	};
