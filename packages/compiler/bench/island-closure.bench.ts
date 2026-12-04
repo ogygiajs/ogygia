@@ -1,0 +1,147 @@
+// The island closure walk (src/driver.ts, src/link/island-imports.ts): a client build's prescan,
+// which reads every module's imports, then the walk past the package imports through the
+// bundler's resolver; and a watch rebuild of the same app by the same compiler.
+import path from 'node:path';
+import { bench } from '@bench/heisenbench/bench';
+import { Compiler } from '../src/driver.ts';
+import { Program } from '../src/program.ts';
+import { CompileCtx, type CompileCtxInit } from '../src/ctx.ts';
+import { normalize_import_keys } from '../src/region/transform.ts';
+import { memory_fs } from '../src/fs.ts';
+
+const ROOT = '/bench-app';
+const PKG = `${ROOT}/node_modules/pkg`;
+const ISLANDS = 20;
+const PAGE_MODULES = 200;
+const PKG_MODULES = 30;
+
+function app(): Record<string, string> {
+	const files: Record<string, string> = {
+		[`${ROOT}/src/routes/+layout.ts`]: 'export const csr = false;\n'
+	};
+	const page: string[] = [];
+	for (let i = 0; i < ISLANDS; i++) {
+		page.push(`import I${i} from '$lib/I${i}.svelte' with { wake: 'load' };`);
+		files[`${ROOT}/src/lib/I${i}.svelte`] = [
+			'<script lang="ts">',
+			`import { m } from './m${i}.ts';`,
+			`import { p${i % PKG_MODULES} } from 'pkg';`,
+			"import type { T } from './types.ts';",
+			'let { t }: { t: T } = $props();',
+			'</script>',
+			`<p>{m} {p${i % PKG_MODULES}} {t}</p>`,
+			''
+		].join('\n');
+		files[`${ROOT}/src/lib/m${i}.ts`] = [
+			`import { n } from './n${i}.ts';`,
+			"export {} from './side.ts';",
+			`export const m = () => import('./lazy${i}.ts').then((x) => x.v + n);`,
+			''
+		].join('\n');
+		files[`${ROOT}/src/lib/n${i}.ts`] = `export const n = ${i};\n`;
+		files[`${ROOT}/src/lib/lazy${i}.ts`] = `export const v = ${i};\n`;
+	}
+	files[`${ROOT}/src/lib/side.ts`] = 'console.log(1);\n';
+	files[`${ROOT}/src/lib/types.ts`] = 'export type T = number;\n';
+	files[`${ROOT}/src/routes/+page.svelte`] = [
+		'<script>',
+		...page,
+		'</script>',
+		...Array.from({ length: ISLANDS }, (_, i) => `<I${i} t={${i}} />`),
+		''
+	].join('\n');
+	for (let i = 0; i < PAGE_MODULES; i++)
+		files[`${ROOT}/src/lib/page/x${i}.ts`] = [
+			`import { y } from './x${(i + 1) % PAGE_MODULES}.ts';`,
+			"import type { T } from '../types.ts';",
+			`/* import { gone } from './gone${i}.ts'; */`,
+			`export const x${i}: T = y + ${i};`,
+			''
+		].join('\n');
+	const index: string[] = [];
+	for (let i = 0; i < PKG_MODULES; i++) {
+		index.push(`export { p${i} } from './p${i}.js';`);
+		files[`${PKG}/p${i}.js`] =
+			`import { q } from './q${i % 5}.js';\nexport const p${i} = () => q + ${i};\n`;
+	}
+	for (let i = 0; i < 5; i++) files[`${PKG}/q${i}.js`] = `export const q = ${i};\n`;
+	files[`${PKG}/index.js`] = `${index.join('\n')}\n`;
+	return files;
+}
+
+function compiler_for(files: Record<string, string>): Compiler {
+	const init: Partial<CompileCtxInit> = {
+		root: ROOT,
+		base: '/',
+		libDir: `${ROOT}/src/lib`,
+		is_dev: false,
+		is_build: true,
+		rules: false,
+		id_salt: '',
+		visibleMargin: '0px',
+		presets: {},
+		import_keys: normalize_import_keys(undefined),
+		resolve_alias: [],
+		pkg_root: '/nowhere/ogygia',
+		app_shims: { '$app/state': '/nowhere/ogygia/shims/app-state.svelte.js' },
+		fs: memory_fs(files)
+	};
+	return new Compiler(
+		new Program({ forms: true, router: true }),
+		{
+			prof: {
+				transformMs: 0,
+				transformN: 0,
+				transformHit: 0,
+				prescanMs: 0,
+				macroMs: 0,
+				macroN: 0,
+				resolveMs: 0,
+				loadMs: 0
+			},
+			P: false,
+			outHash: new Map<string, number>()
+		},
+		new CompileCtx(init as CompileCtxInit)
+	);
+}
+
+function resolver(files: Record<string, string>) {
+	return async (spec: string, importer: string): Promise<string | null> => {
+		if (spec === 'pkg') return `${PKG}/index.js`;
+		if (!spec.startsWith('.')) return null;
+		const abs = path.resolve(path.dirname(importer), spec);
+		return Object.hasOwn(files, abs) ? abs : null;
+	};
+}
+
+async function client_build(compiler: Compiler, files: Record<string, string>): Promise<number> {
+	compiler.start_leg('client', false);
+	compiler.prescan();
+	await compiler.follow_island_closure(resolver(files));
+	return compiler.program.island_graph.size;
+}
+
+bench(
+	'island closure: a client build of an app of 300 modules, prescan and package walk',
+	({ files, compiler }) => client_build(compiler, files),
+	{
+		setup: () => {
+			const files = app();
+			return { files, compiler: compiler_for(files) };
+		}
+	}
+);
+
+bench(
+	'island closure: a watch rebuild of the same app by the same compiler',
+	({ files, compiler }) => client_build(compiler, files),
+	{
+		setup: async () => {
+			const files = app();
+			const compiler = compiler_for(files);
+			await client_build(compiler, files);
+			return { files, compiler };
+		}
+	}
+);

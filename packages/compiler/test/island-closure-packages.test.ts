@@ -216,6 +216,130 @@ describe('a client build follows each island through its package imports before 
 	});
 });
 
+describe('a long watch session keeps the walk’s caches to what its last build reached', () => {
+	test('a package that moves on every rebuild leaves no entries behind', async () => {
+		const source = app_files();
+		const files = memory_fs(source);
+		const { compiler } = make_compiler(files);
+		const pkg_files = Object.keys(source).filter((f) => f.startsWith(`${PKG}/`));
+		let at = PKG;
+		const resolve = async (spec: string, importer: string): Promise<string | null> => {
+			if (spec === 'pkg-shared') return `${at}/index.js`;
+			if (!spec.startsWith('.')) return null;
+			const abs = path.resolve(path.dirname(importer), spec);
+			return files.stat(abs) === 'file' ? abs : null;
+		};
+		const sizes: string[] = [];
+		for (let i = 1; i <= 30; i++) {
+			const next = `${ROOT}/node_modules/.pnpm/pkg-shared@${i}/node_modules/pkg-shared`;
+			for (const f of pkg_files) {
+				files.set(f.replace(PKG, at), null);
+				files.set(f.replace(PKG, next), source[f]);
+			}
+			at = next;
+			compiler.start_leg('client', false);
+			compiler.prescan();
+			await compiler.follow_island_closure(resolve);
+			expect(compiler.program.island_graph.has(`${at}/lazy.js`), `rebuild ${i}`).toBe(true);
+			sizes.push(JSON.stringify(compiler.closure_cache()));
+		}
+		expect(new Set(sizes.slice(1)).size, sizes.join(' ')).toBe(1);
+	});
+
+	test('a package import whose resolved file is gone is asked again, and the walk goes on to where it moved', async () => {
+		const source = {
+			...app_files(),
+			[`${PKG}/lazy.js`]: `export { dep as lazy } from 'pkg-dep';\n`
+		};
+		const files = memory_fs(source);
+		const { compiler } = make_compiler(files);
+		const dep = (v: number) => `${ROOT}/node_modules/.pnpm/pkg-dep@${v}/index.js`;
+		let version = 1;
+		files.set(dep(1), `export const dep = 1;\n`);
+		const base = fake_resolver(source);
+		const resolve = (spec: string, importer: string) =>
+			spec === 'pkg-dep' ? Promise.resolve(dep(version)) : base.resolve(spec, importer);
+		const build = async () => {
+			compiler.start_leg('client', false);
+			compiler.prescan();
+			await compiler.follow_island_closure(resolve);
+		};
+		await build();
+		expect(compiler.program.island_graph.has(dep(1))).toBe(true);
+		files.set(dep(1), null);
+		files.set(dep(2), `export const dep = 2;\n`);
+		version = 2;
+		await build();
+		expect(compiler.program.island_graph.has(dep(2))).toBe(true);
+	});
+});
+
+describe('a rules build stops when island code imports a module that bound Kit’s own `$app/*`', () => {
+	const READER = `${ROOT}/src/lib/Reader.svelte`;
+	const LOCAL = `${ROOT}/src/lib/local.ts`;
+	const BELOW = `${ROOT}/src/lib/below.ts`;
+	const DEEPER = `${ROOT}/src/lib/deeper-below.ts`;
+	const KIT_STATE = `${ROOT}/node_modules/@sveltejs/kit/src/runtime/app/state/index.js`;
+	const SHIM = '/nowhere/ogygia/shims/app-state.svelte.js';
+
+	function graph(edges: Record<string, { static?: string[]; dynamic?: string[] }>) {
+		return {
+			getModuleInfo: (id: string) =>
+				Object.hasOwn(edges, id)
+					? {
+							importedIds: edges[id].static ?? [],
+							dynamicallyImportedIds: edges[id].dynamic ?? []
+						}
+					: null
+		};
+	}
+
+	async function built(rules = true) {
+		const source = app_files();
+		const { compiler } = make_compiler(memory_fs(source), rules);
+		await client_build(compiler, fake_resolver(source));
+		return compiler;
+	}
+
+	test('a module outside the island graph that island code imports, at any depth, fails the rule when it imports Kit’s `$app/*`', async () => {
+		const compiler = await built();
+		expect(compiler.program.island_graph.has(BELOW)).toBe(false);
+		const g = graph({
+			[READER]: { static: [LOCAL] },
+			[LOCAL]: { static: [BELOW] },
+			[BELOW]: { static: [DEEPER] },
+			[DEEPER]: { static: [KIT_STATE] }
+		});
+		expect(() => compiler.check_island_order(g)).toThrow(/src\/lib\/deeper-below\.ts/);
+	});
+
+	test('behind an import() too', async () => {
+		const compiler = await built();
+		const g = graph({
+			[READER]: { dynamic: [BELOW] },
+			[BELOW]: { static: [KIT_STATE] }
+		});
+		expect(() => compiler.check_island_order(g)).toThrow(/src\/lib\/below\.ts/);
+	});
+
+	test('one that reads the island’s shim, and page code that reads Kit’s, pass', async () => {
+		const compiler = await built();
+		const page = `${ROOT}/src/routes/+page.svelte`;
+		const g = graph({
+			[READER]: { static: [BELOW] },
+			[BELOW]: { static: [SHIM] },
+			[page]: { static: [READER, KIT_STATE] }
+		});
+		expect(() => compiler.check_island_order(g)).not.toThrow();
+	});
+
+	test('a build without the rules does not check', async () => {
+		const compiler = await built(false);
+		const g = graph({ [READER]: { static: [BELOW] }, [BELOW]: { static: [KIT_STATE] } });
+		expect(() => compiler.check_island_order(g)).not.toThrow();
+	});
+});
+
 describe('a rules build stops when a module that reads `$app/*` joins the island graph after its client transform', () => {
 	const READER = `${ROOT}/src/lib/Reader.svelte`;
 

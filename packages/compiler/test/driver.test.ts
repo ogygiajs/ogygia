@@ -166,6 +166,23 @@ describe('the prescan', () => {
 		expect(seen.sort()).toEqual(['pkg/src/b.ts', 'src/lib/a.ts']);
 	});
 
+	test('a plugin reader is handed the modules that import its package at run time, not one that names it in a comment, in markup or in a type import', () => {
+		const seen: string[] = [];
+		const { compiler, program } = make_compiler(
+			counting({
+				[`${ROOT}/src/lib/static.ts`]: `import 'probe';\n`,
+				[`${ROOT}/src/lib/lazy.ts`]: `export const load = () => import('probe');\n`,
+				[`${ROOT}/src/lib/commented.ts`]: `/*\nimport 'probe';\n*/\nexport const a = 1;\n`,
+				[`${ROOT}/src/lib/typed.ts`]: `import type { P } from 'probe';\nexport let p: P;\n`,
+				[`${ROOT}/src/lib/Shown.svelte`]: `<pre>\nimport { x } from 'probe';\n</pre>\n`
+			}).fs,
+			{ prescans: [{ imports: ['probe'], module: (m) => seen.push(m.rel) }] }
+		);
+		compiler.prescan();
+		expect(seen.sort()).toEqual(['src/lib/lazy.ts', 'src/lib/static.ts']);
+		expect(program.module_specs.get(`${ROOT}/src/lib/Shown.svelte`)).toBeUndefined();
+	});
+
 	test('a declared package file is scanned like app source', () => {
 		const pkg = '/store/pkg@1';
 		const seen: string[] = [];
