@@ -152,6 +152,22 @@ export const REWRITE_WARNINGS = {
 			Write the end tag of every element a rewrite holds (\`<x-panel></x-panel>\`).
 		`
 	},
+	rewrite_host_unplanned: {
+		text: (a: { name: string; error: string }): string =>
+			`<${a.name}> gets no plan, so ogygia will not restore it: ${a.error}.`,
+		details: (): string => prose`
+			A transform reshapes each custom element it renders, and ogygia puts back the children and
+			attributes Svelte rendered, in the browser, by a plan it writes beside the element. Where the
+			browser may build an element's children apart from how the markup reads (content it moves
+			out of a table, a formatting element it opens again, an end tag that closes nothing), the
+			plan could put back what the browser never kept, so the element gets none. It stays as the
+			transform rendered it, and Svelte's hydration of it may not match. Said once per response and
+			element name, in every build.
+
+			Write markup the browser builds as it reads: close each element with its own end tag, and
+			keep content out of a table except in its cells and caption.
+		`
+	},
 	rewrite_element_split: {
 		text: (a: { name: string }): string =>
 			`<${a.name}> did not close before its chunk of the page ended; it went out unrendered.`,

@@ -44,7 +44,7 @@ export const handle = sequence(components, ogygia.handle());
 - `hold`: elements inside a matched one that `render` never sees (see [Holding elements back](#holding-elements-back)).
 - `holdContent`: elements inside a matched one whose children `render` never sees; the element itself is rendered (same section).
 - A sheet's `usedBy`: the elements whose shadow root needs it (see [Sheets](#sheets)).
-- An element that fails goes out as ogygia rendered it, said with a code (`rewrite_element_failed`, `rewrite_marks_lost`, `rewrite_held_lost`, `rewrite_held_unclosed`). A `match`, `hold` or `holdContent` test that throws fails only the matched element it was asked about (`rewrite_element_failed`); the rest of the response renders.
+- An element that fails goes out as ogygia rendered it, said with a code (`rewrite_element_failed`, `rewrite_marks_lost`, `rewrite_held_lost`, `rewrite_held_unclosed`). An element the browser may build apart from its markup is rendered but not restored (`rewrite_host_unplanned`). A `match`, `hold` or `holdContent` test that throws fails only the matched element it was asked about (`rewrite_element_failed`); the rest of the response renders.
 - `rewrite({ page: (html, ctx) => html })` rewrites the whole document or answer instead, and has `.html(str)` for a plain string.
 - List rewrites before `ogygia.handle()`. Several run in the order listed.
 

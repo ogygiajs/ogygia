@@ -38,6 +38,10 @@ export interface EngineRead {
  *  parenting, foreign content and its integration points (start and end tags), and formatting
  *  elements the browser opens again after `</p>` turn on. `#` is a fresh `og-h` number. */
 export const ORACLE_PIECES: readonly string[] = [
+	'<colgroup>',
+	'</colgroup>',
+	'<col>',
+	'<input type="hidden">',
 	'<select>',
 	'</select>',
 	'<select og-h="#">',
@@ -286,6 +290,9 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<template><col og-h="2"><tr og-h="3">A</tr></template>',
 	'<template><td>A</td><tr og-h="2"><td og-h="3">B</td></tr></template>',
 	'<i og-h="2">A<dialog>B</i>C</dialog>',
+	'<table><colgroup>Hello<col></table><x-card og-h="1">A</x-card>',
+	'<table><colgroup><x-card og-h="1">A</x-card></table>',
+	'<table><input type="hidden"><x-card og-h="1">A</x-card></table>',
 	'<math>A<li>B<a>C</object>D<tr og-h="2">E<i og-h="3"></desc>F<input><dialog>G</i>H<x-card og-h="1">I<mn>J'
 ];
 
