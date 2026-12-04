@@ -12,9 +12,12 @@ import {
 } from '../../src/runtime/entry-locations.ts';
 import { is_failed_import } from '../../src/runtime/import-again.ts';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
-test('the HEAD for the failed file gets no answer: the import’s own failure stands at once', async () => {
+test('the HEAD for the failed file gets no answer: the import’s own failure stands at once, with the clock stopped and no timer left waiting', async () => {
 	const identity = '/test/browser/fixtures/ogygia/og-region.000000000aa6.js';
 	const gone = './immutable/og-region.000000000aa6.Ww55Xx66.js';
 	note_entry_location(identity, `/test/browser/fixtures/${gone.slice(2)}`);
@@ -31,9 +34,9 @@ test('the HEAD for the failed file gets no answer: the import’s own failure st
 	});
 	const reported: boolean[] = [];
 	on_entry_fallback((r) => reported.push(r.recovered));
-	const started = performance.now();
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 	const error = await import_entry(identity).catch((e: unknown) => e);
-	expect(performance.now() - started).toBeLessThan(900);
+	expect(vi.getTimerCount()).toBe(0);
 	expect(is_failed_import(error), String(error)).toBe(true);
 	expect(reads).toBe(1);
 	expect(reported, 'a recovery onto the file that just failed is no recovery').toEqual([]);

@@ -39,6 +39,19 @@ export function streamed(k = 1): string[] {
 	return out;
 }
 
+const ICON =
+	'<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><title>Star</title><defs><linearGradient id="g"><stop offset="0"/><stop offset="1"/></linearGradient></defs><g fill="url(#g)"><path d="M12 2l3 7h7l-6 4 2 7-6-4-6 4 2-7-6-4h7z"/><circle cx="12" cy="12" r="2"/></g></svg>';
+
+/** The same page with an inline svg icon in every block and in every card (in place of its
+ *  `x-icon`): a page that draws its icons inline. */
+export function svg_heavy(k = 1): string[] {
+	return streamed(k).map((chunk) =>
+		chunk
+			.replaceAll('<em>emphasis</em>', `<em>emphasis</em>${ICON}`)
+			.replaceAll('<x-icon name="star"></x-icon>', ICON)
+	);
+}
+
 /** The same page, one chunk, no element any rewrite matches. */
 export function unmatched(k = 1): string {
 	return streamed(k).join('').replaceAll('x-card', 'y-card').replaceAll('x-icon', 'y-icon');

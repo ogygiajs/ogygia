@@ -4,21 +4,6 @@
  * Dogfood: this replaced a bespoke Shiki remote (snippets.server/remote + highlight.server).
  * Render with `<Region of={…} />`; ships as HTML, no client JS of its own.
  */
-export const heroCode = import.meta.og.code(
-	`<script>
-  import Counter from '$lib/Counter.svelte' with {
-    +++wake: 'load'+++
-  };
-</script>
-
-<Counter />`,
-	'svelte'
-);
-
-// HeroDemo is an ISLAND: an inline region carries a live component and can't devalue-cross
-// a captured-prop boundary — hand the island the BAKED HTML string instead (strings cross).
-export const heroCodeHtml = String(heroCode.props.html);
-
 export const loadCode = import.meta.og.code(
 	`<script>
   import Panel from '$lib/Panel.svelte' with {

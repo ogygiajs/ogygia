@@ -7,9 +7,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { import_entry, note_entry_location } from '../../src/runtime/entry-locations.ts';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+});
 
-test('the host still has the failed file: the failure stands at once, after one read of the map', async () => {
+test('the host still has the failed file: the failure stands at once, with the clock stopped and no timer left waiting, after one read of the map', async () => {
 	const identity = '/test/browser/fixtures/ogygia/og-region.000000000aa6.js';
 	const failed = './immutable/og-region.000000000aa6.Yy77Zz88.js';
 	note_entry_location(identity, `/test/browser/fixtures/${failed.slice(2)}`);
@@ -24,8 +27,8 @@ test('the host still has the failed file: the failure stands at once, after one 
 		if (url.endsWith(failed.slice(1))) return Promise.resolve(new Response('', { status: 200 }));
 		return real(input, init);
 	});
-	const started = performance.now();
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 	await expect(import_entry(identity)).rejects.toBeTruthy();
-	expect(performance.now() - started).toBeLessThan(900);
+	expect(vi.getTimerCount()).toBe(0);
 	expect(reads).toBe(1);
 });

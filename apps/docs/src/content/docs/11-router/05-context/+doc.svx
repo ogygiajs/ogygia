@@ -1,0 +1,180 @@
+---
+title: Request context
+summary: Every load, action, handler and gate gets c, the router's view of the request. It holds the typed params and query, Kit's request event, response helpers, a per-request scratch object and c.visitor, the one identity flags and federation read.
+related:
+  - router/loads
+  - flags/visitor
+  - federation/identity
+---
+
+Code in a table needs the same things a Kit load does: the params, the query, cookies, a way to set a header, and who's asking. Every load, action, endpoint handler, `when()` gate and `miss` gets them in one argument, `c`. It's Kit's `RequestEvent` reshaped for the table: the params and query come typed, the response helpers are on it, and it carries the visitor's identity.
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Search from '$lib/views/Search.svelte';
+import { search } from '$lib/server/search';
+
+export const router = routes({
+  '/search/[scope]': page(Search, {
+    load: async (c) => {
+      c.setHeaders?.({ 'x-robots-tag': 'noindex' });
+      return {
+        scope: c.params.scope,
+        hits: await search(
+          c.params.scope,
+          c.search.q ?? '',
+          c.visitor?.sub
+        )
+      };
+    }
+  })
+});
+```
+
+## Members
+
+| Member                                         | What it is                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `c.params`                                     | The path params, typed by the route's key, or the [`params` schema's](/docs/router/types#params) output.           |
+| `c.search`                                     | The query: one string per key, first value wins. Or the [`search` schema's](/docs/router/types#search) output.     |
+| `c.input`                                      | An endpoint's validated JSON body, with a [body schema](/docs/router/endpoints#body). Otherwise `undefined`.       |
+| `c.url`, `c.request`                           | The request's URL and the `Request`.                                                                               |
+| `c.route.id`                                   | The matched pattern, like `/posts/[slug]`. `''` in `miss`.                                                         |
+| `c.fetch`                                      | Kit's `fetch`, which forwards cookies and answers same-origin requests in-process. The global `fetch` outside Kit. |
+| `c.cookies`                                    | Kit's cookies. See [below](#cookies).                                                                              |
+| `c.locals`, `c.platform`, `c.getClientAddress` | Kit's, from the request event.                                                                                     |
+| `c.setHeaders(headers)`                        | Sets headers on the response. See [below](#headers).                                                               |
+| `c.event`                                      | Kit's whole `RequestEvent`.                                                                                        |
+| `c.json()`, `c.text()`, `c.redirect()`         | Build a `Response`. See [What a handler can return](/docs/router/endpoints#returns).                               |
+| `c.href(pattern, params)`                      | A URL to a route of this table, with its `base`. See [Build a link](/docs/router/routes#href).                     |
+| `c.state`                                      | A plain object for this request only, for a guard to hand something to a later load or handler.                    |
+| `c.visitor`                                    | Who's asking. See [below](#visitor).                                                                               |
+
+`c.cookies`, `c.locals`, `c.platform`, `c.getClientAddress` and `c.event` come from Kit, so they're typed as possibly `undefined`. Served from Kit through `router.handle` or a catch-all route that passes the event, they're always there. A table called with `router.fetch(request)` and no event, in a test say, doesn't have them. `c.setHeaders` is typed as possibly `undefined` too, but it's always there, event or not ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)); write `c.setHeaders?.(…)` to satisfy the type.
+
+Each request gets its own `c`. The page's loads, its action and its gate all see the same one, so `c.state` set in the [table-wide load](/docs/router/loads#table-load) is there in the handler.
+
+## Headers
+
+`c.setHeaders({ name: value })` sets headers on the response the router builds, from a load, an action or a handler. Use it rather than `c.event.setHeaders`: Kit's own reaches only responses Kit builds through `resolve()`, which a table served from the hook skips.
+
+- **Once per header, per request.** `c.setHeaders` also hands the headers to Kit, and Kit answers `500` when the same header is set twice in one request: a layout's load and the page's load both setting `x-robots-tag`, say. Set each header in one place. `server-timing` is the exception, which Kit joins; from the hook, though, only the last value set reaches the response.
+- **Not `set-cookie`.** Kit refuses it in `setHeaders` (a `500`). Use [`c.cookies`](#cookies).
+- **`cache-control` depends on [how the table is served](/docs/router/serve#modes).** A page, and JSON from a returned value or `c.json()`, already carry `cache-control: no-store`. From the hook, a header the response already has isn't replaced, so `c.setHeaders({ 'cache-control': … })` has no effect there. From a catch-all route, Kit applies it on top and it does replace `no-store`. For an endpoint served either way, pass the header to `c.json(data, { headers })` or return your own `Response`.
+- **A `Response` you got from `fetch()`** has headers that can't be changed. Returning one from a handler in a request where `c.setHeaders` was called answers `500`. Copy it first: `new Response(res.body, res)`.
+
+These rough edges are tracked in [#2293](https://github.com/ogygiajs/ogygia/issues/2293).
+
+A [streamed](/docs/router/streaming) page sends its headers with the first yield, so set them in a load or before the first yield.
+
+## Cookies
+
+Read cookies with `c.cookies.get()`, and set them with `c.cookies.set()` and `c.cookies.delete()`, however the table is served. From a [catch-all route](/docs/router/serve#catch-all), Kit adds them to the response as usual. From the hook (`router.handle`), `ogygia.handle()` records every cookie the request sets and adds them to the router's answer:
+
+- a cookie set in a load or an action, a sign-in cookie before a `redirect()` included, and the one [`anonymousVisitor()`](#anonymous) sets;
+- a cookie a hook between `ogygia.handle()` and the table sets, such as an auth hook's refreshed session;
+- a cookie Kit copies from a `c.fetch()` sub-request your app answered.
+
+Like Kit, it carries none from an answer that came from elsewhere: another origin, or one your `handleFetch` made or proxied itself.
+
+A hook that sets a cookie before `ogygia.handle()` runs can't reach that answer, which is one more reason to keep `ogygia.handle()` first. In dev, the server says so with [`cookie_set_before_handle`](/e/cookie_set_before_handle).
+
+The headers go out with the first part of the answer. A cookie set after that, from a [late region](/docs/router/streaming#late-regions) or a streamed page after its first yield, throws [`cookie_after_answer`](/e/cookie_after_answer), as Kit does for a cookie set after its response.
+
+```ts title=src/lib/router.ts
+import { routes, page, fail, redirect } from '@ogygia/router';
+import Login from '$lib/views/Login.svelte';
+import { auth } from '$lib/server/auth';
+
+export const router = routes({
+  '/login': page(Login, {
+    actions: {
+      default: async (c) => {
+        const form = await c.request.formData();
+        const session = await auth.login(
+          String(form.get('email') ?? ''),
+          String(form.get('password') ?? '')
+        );
+        if (!session) return fail(400, { incorrect: true });
+        c.cookies?.set('session', session.id, {
+          path: '/',
+          httpOnly: true
+        });
+        +++redirect(303, '/');+++ // the cookie goes with it
+      }
+    }
+  })
+});
+```
+
+## c.visitor {#visitor}
+
+You say once, on the table, how to work out who a request is from, and every part of the app reads `c.visitor`. [Flags](/docs/flags/visitor) stick to it, [federation mounts](/docs/federation/mounts#identity) sign it onward to other teams, and loads can personalize with it.
+
+`routes(table, { visitor })` takes a function of `c` that returns the visitor: an object with `sub`, the signed-in user's id, and any other claims you want to carry, like roles. Return `undefined` for nobody.
+
+```ts title=src/lib/router.ts
+import { routes, page } from '@ogygia/router';
+import Home from '$lib/views/Home.svelte';
+import { sessions } from '$lib/server/sessions';
+
+export const router = routes(
+  { '/': page(Home) },
+  {
+    +++visitor: (c) => {+++
+      const s = sessions.read(c.cookies?.get('session'));
+      return s ? { sub: s.userId, roles: s.roles } : undefined;
+    }
+  }
+);
+```
+
+`c.visitor` is worked out once per request, and only when something reads it: an endpoint that never asks never pays for it. When the request came through a signed [federation](/docs/federation/identity#reading-claims) hop that carries claims, those claims are the visitor, and your function doesn't run.
+
+### Give logged-out visitors an identity {#anonymous}
+
+With no identity, a flag split puts a visitor in the control group. To keep a rollout sticky for visitors who never sign in, use `anonymousVisitor()`. On a visitor's first request it makes a random id, sets it in a cookie and returns `{ vid: id, anonymous: true }`; on later requests it reads the id back from the cookie and returns the same.
+
+It sticks however the table is served, as long as the cookie can go out with the answer. Read `c.visitor` before the answer leaves (in a load, or the page's first part) when it may be a first visit. If `anonymousVisitor()` first meets a visitor in a part streamed after the answer, the id still serves that render, the next request gets a new one, and dev says so ([`visitor_not_saved`](/e/visitor_not_saved)).
+
+- The id is `vid`, never `sub`: `sub` is a signed-in user's id, and a cookie is whatever the browser sends.
+- `cookie` names the cookie, `og-vid` by default, the same one flags fall back to.
+- `days` is its lifetime, 365 by default.
+- The cookie is first-party, `HttpOnly`, `SameSite=Lax` and on `/`. Clearing it gives the visitor a new id.
+
+```ts title=src/lib/router.ts
+import { routes, page, anonymousVisitor } from '@ogygia/router';
+import Home from '$lib/views/Home.svelte';
+import { sessions } from '$lib/server/sessions';
+
+const anon = +++ anonymousVisitor({
+  cookie: 'og-vid',
+  days: 365
+}); +++
+
+export const router = routes(
+  { '/': page(Home) },
+  {
+    visitor: (c) => {
+      const s = sessions.read(c.cookies?.get('session'));
+      return s ? { sub: s.userId } : anon(c);
+    }
+  }
+);
+```
+
+## Feature flags {#flags}
+
+A flag a page reads is decided on that request and carried into every federation mount the page makes. Static and deferred remote regions don't carry it ([Flag decisions](/docs/federation/identity#flag-decisions)). A shell that only routes to other teams' apps may read no flag itself, yet still want the visitor's buckets to travel. List those flags in `routes(table, { flags: [...] })`: each is decided on every request the table matches, before any `when()` gate or load. See [Shell flags](/docs/flags/routing#shell-flags).
+
+```ts title=src/lib/router.ts
+import { routes } from '@ogygia/router';
+import { mount } from '@ogygia/federation';
+import { cms } from '$lib/server/peers';
+import { newNav, checkoutV2 } from '$lib/flags';
+
+export const router = routes(
+  { '/cms/[...rest]': mount(cms) },
+  { +++flags: [newNav, checkoutV2]+++ }
+);
+```

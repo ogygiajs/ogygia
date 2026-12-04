@@ -1,47 +1,50 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import type { ImageDescriptor } from '@ogygia/image';
-	import { ShareCard } from '$lib/og/share';
+	import { page_card, ShareCard } from '$lib/og/share';
 
 	/** Per-route document head. Title segments join as `A · ogygia`. */
 	let {
 		title = '',
-		description = 'ogygia: Astro-style SSR islands for SvelteKit. Hydrate only what needs JavaScript.',
+		description = 'ogygia: the missing layer for SvelteKit. Pages ship as HTML, and only what you mark gets JavaScript.',
 		category = '',
 		home = false,
 		share
 	}: {
 		title?: string;
 		description?: string;
-		/** Section label shown as a chip on the OG image (e.g. "Regions", "App"). */
+		/** Section label, the share card's crumb before the title (e.g. "Regions", "App"). */
 		category?: string;
-		/** Homepage variant — big italic tagline instead of a titled card. */
+		/** Homepage variant: the card shows the wordmark and the tagline. */
 		home?: boolean;
 		/** The page's share card, made by its server load: a page Kit hydrates passes it. */
 		share?: ImageDescriptor;
 	} = $props();
 
-	const full_title = $derived(title ? `${title} · ogygia` : 'ogygia — SSR islands for SvelteKit');
+	const full_title = $derived(
+		title ? `${title} · ogygia` : 'ogygia - The missing layer for SvelteKit'
+	);
 
 	const card = $derived(
 		share ??
-			ShareCard(
-				home
-					? { home: true }
-					: { title: title || 'SSR islands for SvelteKit', ...(category ? { category } : {}) }
-			)
+			(home
+				? ShareCard({ home: true, title: 'ogygia', summary: 'The missing layer for SvelteKit.' })
+				: page_card({ title: title || 'SSR islands for SvelteKit', category, description }))
 	);
 	const og_image = $derived(new URL(card.src, page.url).href);
+	const canonical = $derived(new URL(page.url.pathname, 'https://ogygiajs.dev').href);
 	const og_alt = $derived(
-		home ? 'ogygia — SSR islands for SvelteKit' : title ? `${title} — ogygia` : 'ogygia'
+		home ? 'ogygia - The missing layer for SvelteKit' : title ? `${title} · ogygia` : 'ogygia'
 	);
 </script>
 
 <svelte:head>
 	<title>{full_title}</title>
 	<meta name="description" content={description} />
-	<meta name="theme-color" content="#0a0f0d" />
-	<meta name="color-scheme" content="dark" />
+	<link rel="canonical" href={canonical} />
+	<meta name="theme-color" content="#0d110f" media="(prefers-color-scheme: dark)" />
+	<meta name="theme-color" content="#f3f4ef" media="(prefers-color-scheme: light)" />
+	<meta name="color-scheme" content="dark light" />
 
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="ogygia" />

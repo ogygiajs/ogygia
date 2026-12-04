@@ -27,7 +27,8 @@ vi.mock('ogygia:server/server-manifest', () => ({
 	region_name: {},
 	region_render: {},
 	render_region: {},
-	region_reads_page_data: { [READS]: true, [PLAIN]: false }
+	region_reads_page_data: { [READS]: true, [PLAIN]: false },
+	route_page_nodes: null
 }));
 
 const { handle } = await import('../src/hooks.ts');

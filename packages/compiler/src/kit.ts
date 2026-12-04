@@ -35,6 +35,8 @@ export interface Routes {
 	readonly csr_of_file: Query<string, boolean | undefined>;
 	/** Each option file: does it export `csr` in a form the build cannot read (not a literal)? */
 	readonly csr_unread_of_file: Query<string, boolean>;
+	/** Each universal module: can it export a `load` (one that does not parse, or `export *`, can)? */
+	readonly load_of_file: Query<string, boolean>;
 	/** Each module's claimed `config` keys. */
 	readonly config_of_file: Query<Keyed, Record<string, unknown>>;
 	/** routesDir → Kit's route tree of it (its shape: which nodes, which layouts each page uses). */
@@ -81,6 +83,9 @@ export function route_reader(files: Fs): Routes {
 		),
 		csr_unread_of_file: derived('route csr unread', own, (cx, file: string) =>
 			csr_unread_of_text(cx.get(text, file), file)
+		),
+		load_of_file: derived('route universal load', own, (cx, file: string) =>
+			load_of_text(cx.get(text, file), file)
 		),
 		config_of_file: derived('route config', keyed, (cx, [file, keys]: Keyed) =>
 			route_config_of_text(cx.get(text, file), file, keys)
@@ -305,21 +310,54 @@ function csr_unread_of_text(src: string | null, file: string): boolean {
 	return typeof literal_value(page_option(program, 'csr')) !== 'boolean';
 }
 
+function load_of_text(src: string | null, file: string): boolean {
+	// oxlint-disable-next-line ogygia/no-silent-failures -- no such module on this level
+	if (src === null) return false;
+	const { program } = parse_module(src, file);
+	return !program || may_export(program, 'load');
+}
+
 function may_export(program: AstNode, name: string): boolean {
 	for (const statement of program.body ?? []) {
-		if (statement.type === 'ExportAllDeclaration') {
+		const type: string = statement.type;
+		if (type === 'ExportAllDeclaration') {
 			const as = statement.exported;
 			if (!as || as.name === name || as.value === name) return true;
 			continue;
 		}
-		if (statement.type !== 'ExportNamedDeclaration') continue;
-		const declaration = statement.declaration;
-		if (declaration?.id?.name === name) return true;
-		for (const d of declaration?.declarations ?? []) if (d.id?.name === name) return true;
+		if (type === 'ExportDefaultDeclaration') continue;
+		if (type !== 'ExportNamedDeclaration') {
+			if (type.includes('Export')) return true;
+			continue;
+		}
+		if (statement.exportKind === 'type') continue;
+		if (statement.declaration && declares(statement.declaration, name)) return true;
 		for (const s of statement.specifiers ?? [])
-			if (s.exported?.name === name || s.exported?.value === name) return true;
+			if (s.exportKind !== 'type' && (s.exported?.name === name || s.exported?.value === name))
+				return true;
 	}
 	return false;
+}
+
+function declares(declaration: AstNode, name: string): boolean {
+	switch (declaration.type) {
+		case 'VariableDeclaration':
+			for (const d of declaration.declarations ?? [])
+				if (d.id?.type !== 'Identifier' || d.id.name === name) return true;
+			return false;
+		case 'TSTypeAliasDeclaration':
+		case 'TSInterfaceDeclaration':
+			return false;
+		case 'FunctionDeclaration':
+		case 'TSDeclareFunction':
+		case 'ClassDeclaration':
+		case 'TSEnumDeclaration':
+		case 'TSModuleDeclaration':
+		case 'TSImportEqualsDeclaration':
+			return declaration.id?.name === name || declaration.id?.value === name;
+		default:
+			return true;
+	}
 }
 
 function unwrap_expression(node: AstNode | null | undefined): AstNode | null {
@@ -453,6 +491,8 @@ interface RouteNode {
 	readonly kind: RouteNodeKind;
 	readonly route: Route;
 	component: string | null;
+	server: string | null;
+	universal: string | null;
 	reset: string | undefined;
 	parent: RouteNode | null;
 	layouts: RouteNode[];
@@ -494,6 +534,8 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 		kind,
 		route,
 		component: null,
+		server: null,
+		universal: null,
 		reset: undefined,
 		parent: null,
 		layouts: [],
@@ -507,7 +549,8 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 		for (const e of entries) {
 			if (!e.is_file) continue;
 			const component = route_component(e.name);
-			const kind = component?.kind ?? ROUTE_MODULE_RE.exec(e.name)?.[1];
+			const module = component ? null : ROUTE_MODULE_RE.exec(e.name);
+			const kind = component?.kind ?? module?.[1];
 			let owner = route.error;
 			if (kind === 'error') owner = route.error ??= node('error', route);
 			else if (kind === 'layout') owner = route.layout ??= node('layout', route);
@@ -515,6 +558,10 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 			if (component && owner) {
 				owner.component = e.name;
 				owner.reset = component.reset;
+			}
+			if (module && owner) {
+				if (module[2]) owner.server = e.name;
+				else owner.universal = e.name;
 			}
 		}
 		for (const e of entries)
@@ -580,6 +627,45 @@ function host_node(r: Routes, hostFile: string, routesDir: string): RouteNode | 
 function route_id_of(route: Route, routesDir: string): string {
 	const rel = path.relative(routesDir, route.dir);
 	return normalize_route_id(`/${rel ? rel.split(path.sep).join('/') : ''}`);
+}
+
+/** A page route as Kit's server answers its data request: its id (groups kept, as `event.route.id`
+ *  names it), for each node in Kit's order (`[...layouts, leaf]`) the absolute path of the node's
+ *  server module, or null when it has none, and whether a universal `load` of one of those nodes
+ *  can make the page's `page.data` differ from what its server loads return. */
+export interface RouteServerNodes {
+	readonly id: string;
+	readonly nodes: readonly (string | null)[];
+	readonly universal: boolean;
+}
+
+/**
+ * Every page route's server nodes, in the order Kit's data request runs them: from the root down,
+ * one node for each route level that has a layout or an error page (a `@` reset skips the levels it
+ * jumps over), then the page itself. A level with only an error page is a node with no server
+ * module. The order is checked against Kit's own answer at run time (core server/render-page.ts):
+ * a route whose node count differs is looked up whole.
+ */
+export function route_server_nodes(r: Routes, routesDir: string): RouteServerNodes[] {
+	const out: RouteServerNodes[] = [];
+	const file = (route: Route, node: RouteNode | null) =>
+		node?.server ? path.join(route.dir, node.server) : null;
+	const loads = (route: Route, node: RouteNode | null) =>
+		!!node?.universal && r.db.get(r.load_of_file, path.join(route.dir, node.universal));
+	for (const leaf of page_leaves(route_tree(r, routesDir))) {
+		const nodes: (string | null)[] = [file(leaf.route, leaf)];
+		let universal = loads(leaf.route, leaf);
+		let reset = leaf.reset;
+		for (let at: Route | null = leaf.route; at; at = at.parent) {
+			if (reset !== undefined && at.segment !== reset) continue;
+			if (at.layout || at.error) nodes.unshift(file(at, at.layout));
+			universal ||= loads(at, at.layout);
+			reset = at.layout ? at.layout.reset : undefined;
+		}
+		const rel = path.relative(routesDir, leaf.route.dir);
+		out.push({ id: `/${rel ? rel.split(path.sep).join('/') : ''}`, nodes, universal });
+	}
+	return out;
 }
 
 /**
