@@ -10237,8 +10237,12 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~c3686b > CompileCtx:0~373f3b > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~b74977 > CompileCtx:0~29aaff > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~93435f",
+			"reason": "once per config, only when Kit's $app alias leads to a folder that is not Kit: says kit_app_alias_not_kit; proven in packages/compiler/test/kit-running.test.ts"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",

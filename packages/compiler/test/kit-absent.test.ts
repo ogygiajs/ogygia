@@ -50,4 +50,11 @@ describe('no Kit resolves from the app root', () => {
 		writeFileSync(path.join(kit, 'package.json'), '{"name": "@sveltejs/kit", "version": ');
 		expect(kit_major(running_kit(root, []))).toBe(null);
 	});
+
+	it("the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws", () => {
+		const kit = dir();
+		expect(kit_major(kit)).toBe(null);
+		writeFileSync(path.join(kit, 'package.json'), '{"name": "@sveltejs/kit", "version": ');
+		expect(kit_major(kit)).toBe(null);
+	});
 });
