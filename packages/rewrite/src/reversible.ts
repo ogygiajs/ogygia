@@ -178,8 +178,6 @@ class Lexer {
 	get space(): Space {
 		return this.#at.space;
 	}
-	/** The open elements as the browser keeps them, as of the last tag: a reader's per-element
-	 *  frames follow its `cut` and `pushed` (text and comments leave them as they were). */
 	get open(): OpenElements {
 		return this.#at.open;
 	}
@@ -299,8 +297,6 @@ function replace_all(s: string, from: string, to: string): string {
 	return s.indexOf(from) === -1 ? s : s.replaceAll(from, to);
 }
 
-// ─── per open element: what a walk keeps beside the cursor's open elements ──────────────────────────
-
 interface Frame {
 	/** a custom element's id (K), or -1 */
 	host: number;
@@ -329,10 +325,8 @@ export function drop_to(list: unknown[], k: number): void {
 	while (list.length > k) list.pop();
 }
 
-/** `OpenElements.would_close`: the parser ignores this start tag (a form in a form). */
 const DROP = -2;
 
-/** A start tag's attributes as `OpenElements.start` asks for them (`font`, `annotation-xml`). */
 function tag_html_attrs(html: string, name: string, name_end: number): boolean {
 	return (name === 'font' || name === 'annotation-xml') && html_attrs(html, name, name_end);
 }
@@ -836,7 +830,6 @@ export function settle(
 	const head_in = within(html, OG_HEAD);
 	const out: string[] = [];
 	let pos = 0;
-	// (the elements the OUTPUT opens, as the browser will keep them: a stand-in closes nothing)
 	const context = opts.context ?? [];
 	const elements = new OpenElements(context);
 	const stack: Frame[] = context.map(() => ({

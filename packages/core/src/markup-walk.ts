@@ -908,7 +908,6 @@ export function markup_text(html: string): string {
 	return out.join('');
 }
 
-/** Text inside svg or math with its CDATA sections' delimiters taken out (their text is words). */
 function cdata_words(text: string): string {
 	if (text.indexOf('<![') === -1) return text;
 	return text.replaceAll('<![CDATA[', ' ').replaceAll(']]>', ' ');

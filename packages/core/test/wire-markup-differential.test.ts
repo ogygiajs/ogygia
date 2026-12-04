@@ -145,6 +145,8 @@ it('inside svg or math, CDATA is text and style, title and script hold markup; H
 		'<svg><g></p><style><b></style>',
 		'<svg><foreignObject><div><svg><g></div><style><b></style>',
 		'<svg><foreignObject><div><svg><title><svg><g></div><style><b></style>',
+		'<svg><foreignObject><div></foreignObject><style><b></style>',
+		'<svg><clipPath><foreignObject><p></clippath><style><b></style>',
 		'<![CDATA[ a > <b> ]]>'
 	])
 		cuts_like_the_browser(html);

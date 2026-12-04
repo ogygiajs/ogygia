@@ -1,12 +1,3 @@
-/**
- * THE OPEN ELEMENTS: the parser's stack of open elements, as a walk of HTML text keeps it. One model
- * for every reader of the tag walk (./markup-walk.ts): the closes a start tag implies (`<p>` before
- * a `<div>`), the HTML tags that break out of svg and math, the integration points where HTML rules
- * come back, and the end tags the browser matches, ignores, or lets close what sits above them. Each
- * tag costs the same whatever the depth: a name's open elements, and the special, scope and HTML
- * ones, are kept as index lists, so no tag walks the stack.
- */
-
 /** Which rules a tag is read by: `false` for HTML, else the foreign space it sits in (svg or math),
  *  where `/>` closes a tag, CDATA is text, and a `style`, `title` or `script` holds markup. */
 export type Space = false | 'svg' | 'math';
@@ -41,7 +32,6 @@ function table(groups: readonly (readonly [number, readonly string[]])[]): Map<s
 
 const HEADINGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
 
-/** What each HTML element's name is to the parser. */
 const NAMES: ReadonlyMap<string, number> = table([
 	[
 		N_VOID,
@@ -315,7 +305,6 @@ export const IMPLIED_CLOSERS: ReadonlySet<string> = new Set([
 
 const SVG_HTML_POINTS: ReadonlySet<string> = new Set(['foreignobject', 'desc', 'title']);
 const MATH_TEXT_POINTS: ReadonlySet<string> = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
-/** svg element names the parser writes in camel case: an HTML end tag never matches one. */
 const SVG_CAMEL: ReadonlySet<string> = new Set([
 	'altglyph',
 	'altglyphdef',
@@ -363,10 +352,16 @@ function last(list: readonly number[] | undefined): number {
 }
 
 /**
- * The open elements where a walk is, innermost last. `start` and `end` take each tag (its name in
- * lower case) in document order and leave `cut` (how many elements stayed open before the tag's own)
- * and `pushed` (the tag opened an element, now the innermost); a reader that keeps something per
- * element keeps it in step: drop what is above `cut`, then add one when `pushed`.
+ * The parser's stack of open elements where a walk of HTML text is, innermost last: one model for
+ * every reader of the tag walk (./markup-walk.ts). It knows the closes a start tag implies (`<p>`
+ * before a `<div>`), the HTML tags that break out of svg and math, the integration points where HTML
+ * rules come back, and the end tags the browser matches, ignores, or lets close what sits above
+ * them. Each tag costs the same whatever the depth.
+ *
+ * `start` and `end` take each tag (its name in lower case) in document order and leave `cut` (how
+ * many elements stayed open before the tag's own) and `pushed` (the tag opened an element, now the
+ * innermost); a reader that keeps something per element keeps it in step: drop what is above `cut`,
+ * then add one when `pushed`.
  */
 export class OpenElements {
 	/** How many elements the last tag left open below its own (all of them, for an end tag). */

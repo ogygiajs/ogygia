@@ -357,9 +357,6 @@ export function standalone_beacon(): void {
 		'track',
 		'wbr'
 	];
-	/** Where an element `name` opened inside one whose children are read in `parent` (0 HTML, 2 svg,
-	 *  3 math) reads its own children: svg and math switch to theirs, their integration points back
-	 *  to HTML. (What `innerHTML` writes closes every element but HTML's voids.) */
 	function space_in(parent: number, name: string): number {
 		if (parent === 0) return name === 'svg' ? 2 : +(name === 'math') * 3;
 		if (parent === 2 && (name === 'foreignobject' || name === 'desc' || name === 'title')) return 0;
