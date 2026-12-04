@@ -15,7 +15,13 @@ type Tree = { node: string; svg: string; math: string };
 const TREE = fc.letrec<Tree>((tie) => ({
 	node: fc.oneof(
 		{ maxDepth: 4 },
-		fc.constantFrom('t', `<${HELD}/>`, '<br>'),
+		fc.constantFrom(
+			't',
+			`<${HELD}/>`,
+			'<br>',
+			'<svg><foreignObject></svg></foreignObject>',
+			'<svg><![CDATA[a>b<x-panel>c]]><style><x-panel/></style></svg>'
+		),
 		fc
 			.tuple(
 				fc.constantFrom(HELD, HELD, 'x-box', 'span', 'div', 'b'),

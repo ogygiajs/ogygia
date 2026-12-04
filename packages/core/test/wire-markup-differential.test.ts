@@ -95,28 +95,67 @@ it('text_of reads a raw-text element’s text as the browser does', () => {
 	});
 });
 
+const KIND = { 1: 'start', 2: 'end', 3: 'comment' } as const;
+
+function cuts_like_the_browser(html: string): void {
+	const mine: { kind: string; start: number; end: number }[] = [];
+	let at = 0;
+	markup_tokens(html, (kind, start, end) => {
+		// (pieces in order, covering the HTML whole)
+		expect(start, html).toBe(at);
+		at = end;
+		if (kind !== 0) mine.push({ kind: KIND[kind], start, end });
+	});
+	expect(at, html).toBe(html.length);
+	const truth = markup_tokens_of(html);
+	// (where the HTML ends inside a comment or doctype the browser still makes one; the walk
+	// leaves that tail as text)
+	const last = truth.at(-1);
+	if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
+		truth.pop();
+	expect(mine, html).toEqual(truth);
+}
+
 it('markup_tokens cuts the document at exactly the tags and comments the browser reads', () => {
-	const KIND = { 1: 'start', 2: 'end', 3: 'comment' } as const;
-	fuzz(
-		PAGE,
-		(html) => {
-			const mine: { kind: string; start: number; end: number }[] = [];
-			let at = 0;
-			markup_tokens(html, (kind, start, end) => {
-				// (pieces in order, covering the HTML whole)
-				expect(start, html).toBe(at);
-				at = end;
-				if (kind !== 0) mine.push({ kind: KIND[kind], start, end });
-			});
-			expect(at, html).toBe(html.length);
-			const truth = markup_tokens_of(html);
-			// (where the HTML ends inside a comment or doctype the browser still makes one; the walk
-			// leaves that tail as text)
-			const last = truth.at(-1);
-			if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
-				truth.pop();
-			expect(mine, html).toEqual(truth);
-		},
-		{ runs: 500 }
-	);
+	fuzz(PAGE, cuts_like_the_browser, { runs: 500 });
+});
+
+it('inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out', () => {
+	for (const html of [
+		'<svg><![CDATA[ a > <x-z og-h="1" og-shadow="k"> ]]></svg>',
+		'<svg><style><x-z og-h="5" og-shadow="k"></style></svg>',
+		'<svg><title><b>t</b></title><script><i>s</i></script></svg>',
+		'<math><mi><style><b></style></mi><mo><![CDATA[<b>]]></mo></math>',
+		'<svg><foreignObject><style><b></style><![CDATA[<i>]]></foreignObject><style><u></style></svg>',
+		'<svg><foreignObject></svg><style><b></style>',
+		'<svg><foreignObject><div></svg><style><b></style></div></foreignObject><style><i></style>',
+		'<svg><p><style><b></style>',
+		'<svg><g></p><style><b></style>',
+		'<![CDATA[ a > <b> ]]>'
+	])
+		cuts_like_the_browser(html);
+});
+
+const FOREIGN = html_arb({
+	tags: [
+		'svg',
+		'math',
+		'foreignObject',
+		'mi',
+		'g',
+		'style',
+		'title',
+		'script',
+		'textarea',
+		'div',
+		'p',
+		'b'
+	],
+	attrs: ['name', 'data-x'],
+	values: ['a'],
+	texts: ['<![CDATA[ a > <b> ]]>', '<meta name="x">', '</svg>', '</foreignObject>']
+});
+
+it('markup_tokens cuts svg and math, their integration points and CDATA where the browser does', () => {
+	fuzz(FOREIGN, cuts_like_the_browser, { runs: 500 });
 });

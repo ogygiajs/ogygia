@@ -89,6 +89,9 @@ const DECOYS = [
 	'<textarea><x-z og-h=0 og-shadow=k></textarea>',
 	'<title><x-z og-h=0 og-shadow=k></title>',
 	'<svg><![CDATA[<x-z og-h=0 og-shadow=k>]]></svg>',
+	'<svg><![CDATA[a>b<x-z og-h=0 og-shadow=k>c]]></svg>',
+	'<svg><style><x-z og-h=9 og-shadow=k></style><title><x-z og-h=8 og-shadow=k/></title></svg>',
+	'<svg><foreignObject></svg></foreignObject>',
 	'<svg><g og-h=0 og-shadow=k></g></svg>',
 	'<svg><g><x-y/></g><foreignObject><x-b>f</x-b></foreignObject></svg>',
 	'<math><mi><x-b>m</x-b></mi><mo/></math>'

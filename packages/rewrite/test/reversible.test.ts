@@ -346,6 +346,25 @@ describe('restored_ids', () => {
 		expect([...restored_ids(`<a og-h="1"><b og-h='2'><i og-h=3></i></b></a>`)]).toEqual([1, 2, 3]);
 	});
 
+	it('inside svg, CDATA is text: a host-looking tag in it is never restored, and mark writes nothing into it', () => {
+		const cdata = '<svg><![CDATA[ a > <x-z og-h="1" og-shadow="k"> ]]></svg>';
+		expect(restored_ids(`<x-a og-h="0" og-shadow="k">${cdata}</x-a>`)).toEqual(new Set([0]));
+		const m = mark(`<x-a>t${cdata}</x-a>`, 'region', false)!;
+		expect(m.html).toContain(cdata.slice(5, -6));
+		const s = settle(
+			`<x-a og-h="0" og-shadow="k">${m.html.slice(m.html.indexOf('>') + 1)}`,
+			m.record
+		);
+		expect(s.planned).toBe(1);
+		expect(restored_ids(s.html)).toEqual(new Set([0]));
+	});
+
+	it('inside svg, style holds markup as the browser reads it: an og-h there is read, not skipped as raw text', () => {
+		expect(restored_ids('<svg><style><x-z og-h="5" og-shadow="k"></style></svg>')).toEqual(
+			new Set([5])
+		);
+	});
+
 	it('reads an id only as settle plans one: an og-h of 00, 0x0, 1e1 or " 0" names no restored host', () => {
 		for (const id of ['00', '0x0', '1e1', ' 0', '01', ''])
 			expect(restored_ids(`<x-card og-h="${id}" og-shadow="k">`)).toEqual(new Set());
@@ -415,6 +434,14 @@ describe('localize_marks', () => {
 		expect(local.html).toBe(block);
 		expect(local.back('x')).toBe('x');
 	});
+	it('reads a comment mark’s id by the one id rule: 05.0 or 5.x is no id, and stays as written', () => {
+		const local = new LocalMarks('<demo-card og-h="5"><!--og-c 5.0 t-->a</demo-card>');
+		expect(local.html).toBe('<demo-card og-h="0"><!--og-c 0.0 t-->a</demo-card>');
+		expect(local.back('<demo-card og-h="0"><!--og-c 00.0 t--><!--og-c 0.x t-->a</demo-card>')).toBe(
+			'<demo-card og-h="5"><!--og-c 00.0 t--><!--og-c 0.x t-->a</demo-card>'
+		);
+	});
+
 	it('reads back ids a serializer requoted', () => {
 		const local = new LocalMarks('<demo-card og-h="7"></demo-card>');
 		expect(local.html).toBe('<demo-card og-h="0"></demo-card>');

@@ -488,6 +488,21 @@ describe('hold_out inside an svg foreignObject', () => {
 	});
 });
 
+describe('hold_out after an svg closes inside its foreignObject', () => {
+	it('</svg> there closes the svg as the browser does: a stray </foreignObject> after it changes nothing, and a tag closed on itself stays open', () => {
+		expect(
+			hold_out(
+				'<x-card><svg><foreignObject></svg></foreignObject><x-panel/>a</x-panel></x-card>',
+				holds('x-panel'),
+				null
+			)
+		).toEqual({
+			html: '<x-card><svg><foreignObject></svg></foreignObject><og-held og-i="0"></og-held></x-card>',
+			parts: [{ content: false, html: '<x-panel/>a</x-panel>' }]
+		});
+	});
+});
+
 describe('a test that throws', () => {
 	const throws_on_bad = (name: string) => {
 		if (name === 'x-bad') throw new Error('boom');

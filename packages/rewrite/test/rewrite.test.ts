@@ -393,6 +393,22 @@ describe('element rewrites: failures cost only the element', () => {
 		}
 	});
 
+	it('a render that spoils a child mark of a restored element (og-c="0.01", <!--og-c 0.x t-->) has lost the mark: said as rewrite_marks_lost', async () => {
+		const page = doc(island('<demo-link><b>x</b>t</demo-link>'));
+		for (const spoil of [
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, 'og-c="$1.0$2"'),
+			(h: string) => h.replace(/<!--og-c (\d+)\.(\d+)/, '<!--og-c $1.x'),
+			(h: string) => h.replace(/og-c="(\d+)\.(\d+)"/, '')
+		]) {
+			const { chunk, failed } = chunked([
+				{ match: 'demo-', render: (els) => els.map((el) => spoil(el.html)) }
+			]);
+			const out = await chunk(page);
+			expect(out.html).toContain('<demo-link><b>x</b>t</demo-link>');
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_marks_lost', 'demo-link']]);
+		}
+	});
+
 	it('a batch with the wrong count is retried one at a time', async () => {
 		const render = vi.fn((els: readonly RewriteElement[]) =>
 			els.length > 1 ? [] : els.map((e) => fake_scoped(e.html))
