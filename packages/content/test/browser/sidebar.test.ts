@@ -369,3 +369,21 @@ describe.runIf('startViewTransition' in document)(
 		});
 	}
 );
+
+describe.runIf('startViewTransition' in document)(
+	'the sidebar in a view transition, with no theme',
+	() => {
+		it('paints its own layer above the page, hides its old snapshot and does not animate', async () => {
+			const { finish } = await hold_mid_navigation('');
+			try {
+				expect(Number(vt_style('group', 'og-sidebar').zIndex)).toBeGreaterThan(0);
+				expect(vt_style('group', 'root').zIndex).toBe('auto');
+				expect(vt_style('old', 'og-sidebar').display).toBe('none');
+				expect(vt_style('group', 'og-sidebar').animationName).toBe('none');
+				expect(vt_style('new', 'og-sidebar').animationName).toBe('none');
+			} finally {
+				await finish();
+			}
+		});
+	}
+);

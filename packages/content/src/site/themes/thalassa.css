@@ -1461,7 +1461,6 @@
 	.og-tt {
 		display: none;
 	}
-	:root:not([data-theme]) .og-tt-system,
 	:root[data-theme='light'] .og-tt-light,
 	:root[data-theme='dark'] .og-tt-dark {
 		display: inline;

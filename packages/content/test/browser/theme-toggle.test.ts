@@ -191,3 +191,23 @@ describe('ThemeToggle', () => {
 		await t.done();
 	});
 });
+
+describe('ThemeToggle during a theme switch', () => {
+	it('drops the view-transition name an app gave an element while the root is switching', async () => {
+		const { done } = toggle();
+		const named = document.createElement('div');
+		named.style.viewTransitionName = 'app-hero';
+		document.body.append(named);
+		try {
+			expect(getComputedStyle(named).viewTransitionName).toBe('app-hero');
+			root.setAttribute('data-ph-switching', '');
+			expect(getComputedStyle(named).viewTransitionName).toBe('none');
+			root.removeAttribute('data-ph-switching');
+			expect(getComputedStyle(named).viewTransitionName).toBe('app-hero');
+		} finally {
+			named.remove();
+			root.removeAttribute('data-ph-switching');
+			await done();
+		}
+	});
+});
