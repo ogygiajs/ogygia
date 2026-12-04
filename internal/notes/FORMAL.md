@@ -185,7 +185,11 @@ would get wrong, in plain words. `pnpm formal` runs the design once with no bug 
 hold, and no state is stuck), then once per bug with only that bug planted and only its property
 checked: the checker must find that property broken. A bug it does not catch fails the run. A
 design reads `Bug` only as `Bug("name")`, by a bug's name (never passed to another operator), and
-never reads `Bugs`; each is refused by name. Each planted run starts from the design's own initial
+never reads `Bugs`; each is refused by name. A bug is planted in a step, never in a property:
+a property that reads `Bug`, itself or through any definition it reads on down (into the promise
+it instances too), is refused by name, with the definition that reads it. Such a property would
+hold of nothing in the design's own run (`Bug("x") => ...`), so the design could break it unseen
+while the bug's own run still caught it. Each planted run starts from the design's own initial
 states: the run checks, by meaning, that every initial state with the bug planted is one of the
 design's with no bug (`StartsAsTheDesign`, the design instanced with `Bugs <- {}`, over `Init`
 alone), however `Init` reaches `Bug`, and fails a planted run with no state to start from. A run

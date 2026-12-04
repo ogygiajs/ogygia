@@ -19,6 +19,8 @@
  * - A design and its properties read each set of names a model sizes (`Regions`) whole: a module
  *   the run reads that names one, or a property that picks one, is refused (`one_of`).
  * - Each model's sizes are at least their `LEAST`, kept apart from the model (`too_small`).
+ * - A bug is planted in a step, never in a property: a property that reads `Bug`, through any
+ *   definition it reads on down, is refused (`planted_in_property`).
  * - The temporal shape is the run's: `~>` once in a liveness property, `[][A]_vars` once in an
  *   action property, nothing else in any module it reads (`temporal`).
  * - A design that calls app code names the variables that hold what the app does there
@@ -134,8 +136,16 @@ const ANYWHERE_DOES: Readonly<Record<(typeof ANYWHERE)[number], string>> = {
 export interface AppCode {
 	readonly kinds: readonly string[];
 	readonly moves: readonly string[];
-	readonly call: { readonly kind: string; readonly idle: string; readonly attempt: string };
-	readonly states: { readonly on_page: string; readonly armed: string; readonly waking: string };
+	readonly call: {
+		readonly kind: string;
+		readonly idle: string;
+		readonly attempt: string;
+	};
+	readonly states: {
+		readonly on_page: string;
+		readonly armed: string;
+		readonly waking: string;
+	};
 }
 
 /** RegionWake (flows/region-wake.md): the app's module code, its component's code, its first
@@ -168,7 +178,13 @@ export const LEAST: Readonly<Record<string, Readonly<Record<string, number>>>> =
 	Lock: { Owners: 3, MaxTokens: 4, MaxAsks: 3 },
 	Mailbox: { Handlers: 3, MaxWaits: 2 },
 	RegionWake: { Regions: 2, MaxVisits: 2, MaxLeaves: 2, MaxRenders: 1 },
-	RegionHole: { Addresses: 2, MaxVisits: 2, MaxFetches: 2, MaxTries: 2, MaxArrivals: 1 },
+	RegionHole: {
+		Addresses: 2,
+		MaxVisits: 2,
+		MaxFetches: 2,
+		MaxTries: 2,
+		MaxArrivals: 1
+	},
 	PageRetry: { N: 3, Attempts: 3, Budget: 2 },
 	HydrateDrain: { N: 2 }
 };
@@ -336,6 +352,81 @@ function temporal(m: Model, modules: Record<string, string>): string | null {
 	return null;
 }
 
+/** A definition, as the module that defines it gives it. */
+interface Def {
+	readonly module: string;
+	readonly name: string;
+	readonly body: string;
+}
+
+/** The definitions `name`'s text can name: its own, then those of each module it extends, on
+ *  down (the first of a name wins), each kept with the module that defines it. */
+function scope_of(name: string, modules: Record<string, string>): ReadonlyMap<string, Def> {
+	const scope = new Map<string, Def>();
+	const seen = new Set<string>();
+	const next = [name];
+	for (let at = next.shift(); at !== undefined; at = next.shift()) {
+		const text = modules[at];
+		if (text === undefined || seen.has(at)) continue;
+		seen.add(at);
+		for (const [def, body] of definitions(plain_text(text)))
+			if (!scope.has(def)) scope.set(def, { module: at, name: def, body });
+		for (const e of text.matchAll(/^EXTENDS\s+(\w+(?:\s*,\s*\w+)*)/gm))
+			for (const n of e[1]!.split(',')) next.push(n.trim());
+	}
+	return scope;
+}
+
+/** The module a definition stands for when its body is `INSTANCE M`, or null. */
+const instance_of = (def: Def): string | null => /^\s*INSTANCE\s+(\w+)/.exec(def.body)?.[1] ?? null;
+
+/** Every definition `def` of `module` reads, through every definition it names, on down, each
+ *  name read in the module that defines the body naming it, and `I!Op` in the module `I` stands
+ *  for: by meaning, across the design, the modules it extends and the promises it instances. Each
+ *  with the definition that named it first. */
+function reads_from(
+	modules: Record<string, string>,
+	module: string,
+	def: string
+): Map<Def, string> {
+	const scopes = new Map<string, ReadonlyMap<string, Def>>();
+	const scope = (name: string) => {
+		let s = scopes.get(name);
+		if (s === undefined) scopes.set(name, (s = scope_of(name, modules)));
+		return s;
+	};
+	const read = new Map<Def, string>();
+	const next: [string, string, string][] = [[module, def, def]];
+	for (let at = next.shift(); at !== undefined; at = next.shift()) {
+		const [where, name, by] = at;
+		const found = scope(where).get(name);
+		if (found === undefined || read.has(found)) continue;
+		read.set(found, by);
+		for (const id of found.body.matchAll(/(?<![.!\w])([A-Za-z_]\w*)(?:!([A-Za-z_]\w*))?/g)) {
+			if (id[2] === undefined) {
+				next.push([found.module, id[1]!, found.name]);
+				continue;
+			}
+			const inst = scope(found.module).get(id[1]!);
+			const target = inst === undefined ? null : instance_of(inst);
+			if (target !== null) next.push([target, id[2], found.name]);
+		}
+	}
+	return read;
+}
+
+/** Why `m` is refused for a property that reads a planted bug, or null: a property, or any
+ *  definition it reads on down, asks `Bug`. A planted bug changes a step of the design; a
+ *  property that asks one holds of nothing in the design's own run, and checks only the runs that
+ *  plant it, so the design could break it unseen. */
+function planted_in_property(m: Model, modules: Record<string, string>): string | null {
+	for (const p of [...m.invariants, ...m.properties, ...m.liveness])
+		for (const [def, by] of reads_from(modules, m.name, p))
+			if (def.module === PLANTED && def.name === 'Bug')
+				return `${m.name}: ${p} reads Bug${by === p ? '' : `, through ${by}`}: a planted bug changes a step of the design, never what a property checks, so no bug can switch off the property that would catch it, or the design break it unseen`;
+	return null;
+}
+
 /** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
  *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
  *  names); or its design, or a module it extends, defines what the run builds (the checker would
@@ -355,7 +446,7 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 			if (!BY_NAME.test(read))
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
-	const one = one_of(m, modules) ?? temporal(m, modules);
+	const one = one_of(m, modules) ?? temporal(m, modules) ?? planted_in_property(m, modules);
 	if (one !== null) return one;
 	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
