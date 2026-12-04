@@ -99,6 +99,12 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    naming that part of `Owers` (`Timers`): the run checks it again, in a run of its own, under weak
    fairness on that part alone, with `WhatStartedEnds` for that part, so the rest of what is owed
    cannot stand in for it. The part must be smaller than `Owers`: the run refuses all of it by name.
+   A design and its properties read each set of names its model sizes (a constant written as a
+   set of strings, such as `Regions`) whole: a module the run reads that names one (`"r1"`), and a
+   property that picks one (a `CHOOSE` over the set, through any definition it reads), are refused
+   by name. So the design is the same for every name, and a property narrowed to one name (`\A r
+   \in {"r1"}`) cannot pass for all of them. Sets of numbers (`Handlers`, `Jobs`) are ordered in
+   their designs (post order, cleanup order), so they are not names: no symmetry holds there.
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute.
 8. Plant a bug for every property, and, for a design that owes anything, at least one that only a

@@ -16,6 +16,8 @@
  *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
  *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
+ * - A design and its properties read each set of names a model sizes (`Regions`) whole: a module
+ *   the run reads that names one, or a property that picks one, is refused (`one_of`).
  * - A design that calls app code names the variables that hold what the app does there
  *   (`app_calls`), and `APP_CODE`, kept apart from the models, lists the kinds of app code it calls,
  *   the moves the docs allow in each, and the values those variables take. The run writes every
@@ -171,6 +173,47 @@ function defines(text: string, names: readonly string[]): string | null {
 	return at === null ? null : at[1]!;
 }
 
+/** The model's sets of names (a constant written as a set of strings, such as `Regions`), each
+ *  with its names. */
+function name_sets(m: Model): [string, string[]][] {
+	return Object.entries(m.constants)
+		.filter(([, v]) => /^\{\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\}$/.test(v.trim()))
+		.map(([k, v]) => [k, [...v.matchAll(/"([^"]*)"/g)].map((n) => n[1]!)]);
+}
+
+/** Why `m` is refused for reading one of a set of names apart from the rest, or null: a module
+ *  its run reads names one (`"r1"`), or a property picks one (a `CHOOSE` over the set, through
+ *  any definition it reads). A design and its properties read each set of names whole, so the
+ *  design is the same for every name, and every property holds of every one. */
+function one_of(m: Model, modules: Record<string, string>): string | null {
+	const sets = name_sets(m);
+	if (sets.length === 0) return null;
+	for (const name of read_by(m, modules)) {
+		const text = modules[name]!.replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '');
+		for (const [set, names] of sets)
+			for (const n of names)
+				if (text.includes(`"${n}"`))
+					return `${m.name}: ${name}.tla names "${n}", one of ${set}: a design and its properties read a set of names whole, never one name, so the design is the same for each and every property holds of every one`;
+	}
+	const names = names_of(m, modules);
+	const set_names = new Set(sets.map(([set]) => set));
+	for (const p of [...m.invariants, ...m.properties, ...m.liveness]) {
+		const seen = new Set<string>();
+		const next = [p];
+		for (let d = next.shift(); d !== undefined; d = next.shift()) {
+			const body = names.defs.get(d);
+			if (body === undefined || seen.has(d)) continue;
+			seen.add(d);
+			for (const pick of body.matchAll(/\bCHOOSE\s+\w+\s*\\in\s*([^:]*):/g))
+				for (const set of reached(names, pick[1]!, set_names))
+					return `${m.name}: ${p} picks one of ${set} (CHOOSE${d === p ? '' : `, through ${d}`}): a property holds of every name of a set, never of one picked`;
+			for (const id of body.replace(/"[^"]*"/g, '""').matchAll(/(?<![.!\w])[A-Za-z_]\w*/g))
+				next.push(id[0]);
+		}
+	}
+	return null;
+}
+
 /** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
  *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
  *  names); or its design, or a module it extends, defines what the run builds (the checker would
@@ -190,6 +233,8 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 			if (!BY_NAME.test(read))
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
+	const one = one_of(m, modules);
+	if (one !== null) return one;
 	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
 		const defined = defines(modules[name]!, built);
@@ -409,14 +454,17 @@ function names_of(m: Model, modules: Record<string, string>): Names {
 
 /** The variables `expr` reads, through every definition it names, on down: by meaning, so a name
  *  that stands for some state reads it however it is spelled. */
-function reads_of({ defs, variables }: Names, expr: string): Set<string> {
+const reads_of = (names: Names, expr: string): Set<string> => reached(names, expr, names.variables);
+
+/** The names of `targets` that `expr` reads, through every definition it names, on down. */
+function reached({ defs }: Names, expr: string, targets: ReadonlySet<string>): Set<string> {
 	const read = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
 		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
 		for (const at of plain.matchAll(/(?<![.!\w])[A-Za-z_]\w*/g)) {
 			const id = at[0];
-			if (variables.has(id)) read.add(id);
+			if (targets.has(id)) read.add(id);
 			else if (defs.has(id) && !seen.has(id)) {
 				seen.add(id);
 				walk(defs.get(id)!);
