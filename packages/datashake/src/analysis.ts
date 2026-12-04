@@ -993,7 +993,7 @@ export async function follow_pending_page_calls(
  * (`$app/state`, `$app/stores`, with `.js` or `/index.js`), so one that resolves to them under
  * another (an alias, a deep path into Kit) makes the answer `'all'`, with the specifier as its
  * reason; so does one that does not resolve, a computed `import()`, or a build where Kit's page
- * modules do not resolve at all. Runs after {@link follow_pending_page_calls}, once per module.
+ * modules do not resolve at all. An id a plugin already resolved (`\0…`) is compared as it is. Runs after {@link follow_pending_page_calls}, once per module.
  */
 export async function account_page_imports(
 	program: {
@@ -1038,7 +1038,7 @@ export async function account_page_imports(
 			continue;
 		}
 		for (const specifier of specifiers) {
-			const id = await settle(specifier, module);
+			const id = specifier.startsWith('\0') ? specifier : await settle(specifier, module);
 			if (id === null) {
 				unaccounted(module, `\`${specifier}\` did not resolve, so it may be Kit's page module`);
 				break;
