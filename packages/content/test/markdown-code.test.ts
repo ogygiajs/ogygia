@@ -1,5 +1,5 @@
-// A markdown page's code (a fence, a code span) and frontmatter are text, not Svelte: mdsvex escapes
-// their braces, so a macro call written there is a sample, not a call. The compiler reads a page
+// A markdown page's code (a fence, a code span) and frontmatter are text, not Svelte: mdsvex
+// escapes their braces, so a macro call written there is a sample, not a call. The compiler reads a page
 // through the ranges content's `text_ranges` hands it, checked against mdsvex itself, the
 // preprocessor that compiles the page: a `{call}` is an expression exactly when mdsvex's output
 // keeps it as one.

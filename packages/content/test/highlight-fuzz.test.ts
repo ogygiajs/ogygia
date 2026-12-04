@@ -220,10 +220,12 @@ function line_leaks(html: string): string | null {
 
 const props = { seed: SEED, numRuns: RUNS };
 
-/** A marker the default annotations take out of the text: `[!`, a default verb, then a space, `#`, `]` or `:`. `[!code ++]` is not one. */
+/** A marker the default annotations take out of the text: `[!`, a default verb, then a space,
+ *  `#`, `]` or `:`. `[!code ++]` is not one. */
 const CONSUMED_MARKER = /\[!(?:hl|em|focus|dim|add|del|mod|err|warn|info|eval)(?=[\s#\]:])/;
 
-/** Whether `text` is `code` with characters taken out or turned to spaces, nothing added or moved. */
+/** Whether `text` is `code` with characters taken out or turned to spaces, nothing added or
+ *  moved. */
 function taken_from(text: string, code: string): boolean {
 	let at = 0;
 	for (let i = 0; i < text.length; i++) {

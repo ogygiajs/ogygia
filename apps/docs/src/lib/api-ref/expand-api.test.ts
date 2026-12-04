@@ -1,4 +1,5 @@
-// The API reference pre-transform, run by plain node: `node --test src/lib/api-ref/expand-api.test.ts`.
+// The API reference pre-transform, run by plain node:
+// `node --test src/lib/api-ref/expand-api.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Plugin } from 'vite';

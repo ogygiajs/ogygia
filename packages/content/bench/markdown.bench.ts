@@ -131,7 +131,8 @@ function folded(sections: number): { sections: TextSection[]; headings: Heading[
 	return { sections: page_parse(source).sections, headings };
 }
 
-/** A docs site's pages as the search index reads them: one plain text per page, `k` times longer. */
+/** A docs site's pages as the search index reads them: one plain text per page, `k` times
+ *  longer. */
 const site_text = (count: number, k: number): string[] =>
 	site(count, k).map((s) =>
 		page_parse(s)

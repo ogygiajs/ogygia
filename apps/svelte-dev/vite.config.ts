@@ -16,8 +16,9 @@ const plain = create_highlight({ languages: await load_default_languages() });
 // svelte-dev — the svelte.dev stress test. Its docs come from the ACTUAL source repos via
 // `import.meta.og.loader.git()` (see src/lib/topics.ts). Everything svelte.dev-specific is a
 // VALUE plugged into ogygia's contracts: the reference-page codegen, the admonition parse plugin,
-// the `+++/---` markers, `/// file:` meta, twoslash on every script fence that type-checks, and the JS↔TS variant
-// generator. The code colors are CSS (tokens.css supplies the `--twp-*` palette).
+// the `+++/---` markers, `/// file:` meta, twoslash on every script fence that type-checks, and
+// the JS↔TS variant generator. The code colors are CSS (tokens.css supplies the `--twp-*`
+// palette).
 
 export default defineConfig({
 	resolve: { dedupe: ['@sveltejs/kit'] },

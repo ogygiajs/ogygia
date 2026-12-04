@@ -154,8 +154,8 @@ function import_anchor(regions: JsRegion[]): number {
 
 /**
  * Rewrite every `import.meta.og.code(...)` in `src` to an inlined `og_html_region("…")`. ASYNC:
- * `render` bakes each snippet (highlighted) and returns its html. Extension-aware. Returns the input
- * unchanged (same reference) when there is nothing to do.
+ * `render` bakes each snippet (highlighted) and returns its html. Extension-aware. Returns the
+ * input unchanged (same reference) when there is nothing to do.
  */
 export async function rewrite_code(
 	src: string,

@@ -22,7 +22,8 @@ const ENTITY: Readonly<Record<string, string>> = {
 	'"': '&quot;'
 };
 
-/** A code block's id hash (core's `fnv1a32`, base36). The code chrome's client fallback matches it. */
+/** A code block's id hash (core's `fnv1a32`, base36). The code chrome's client fallback matches
+ *  it. */
 export function hash_code(text: string): string {
 	return fnv1a32(text).toString(36);
 }

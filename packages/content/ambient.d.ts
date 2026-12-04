@@ -58,8 +58,8 @@ interface ImportMetaOg {
 	code(source: string, lang: string, meta?: string): import('@ogygia/core').RegionValue;
 	/**
 	 * A Markdown STRING rendered at BUILD through the app's own markdown pipeline (same mdsvex parse
-	 * plugins, same highlighted fences) and inlined as a static region — so `md('…')` and a `.md` document
-	 * render identically. `text` is a STATIC string or template literal (no `${…}` interpolation).
+	 * plugins, same highlighted fences) and inlined as a static region — so `md('…')` and a `.md`
+	 * document render identically. `text` is a STATIC string or template literal (no `${…}` interpolation).
 	 * For static prose + fenced code only (dynamic content is a build error); render with
 	 * `<Region of={…} />`.
 	 */

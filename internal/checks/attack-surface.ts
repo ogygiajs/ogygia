@@ -107,8 +107,8 @@ const WS_RE = /\s/;
 const TAIL = 8;
 
 /** Reads a file's code line by line, leaving out the text of its strings, template literals (a
- *  template may span lines) and regex literals, and a trailing comment, so a brace written in one is
- *  not a block. */
+ *  template may span lines) and regex literals, and a trailing comment, so a brace written in one
+ *  is not a block. */
 export class CodeReader {
 	#stack: number[] = [];
 

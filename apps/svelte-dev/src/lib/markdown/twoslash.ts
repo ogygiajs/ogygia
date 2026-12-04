@@ -54,7 +54,8 @@ const CUT_LINE_RE = /^\s*\/\/ ---cut---\s*$/;
 
 const LANGS: ReadonlySet<string> = new Set(['js', 'ts', 'svelte']);
 
-/** The hidden files a `js` or `ts` snippet type-checks against, ending in its own file and the cut. */
+/** The hidden files a `js` or `ts` snippet type-checks against, ending in its own file and the
+ *  cut. */
 export function preamble(lang: string, source: string): string {
 	const lines: string[] = ['// @filename: injected.d.ts', '/// <reference types="svelte" />'];
 	if (KIT_RE.test(source)) lines.push('/// <reference types="@sveltejs/kit" />');
@@ -85,7 +86,8 @@ export function preamble(lang: string, source: string): string {
 	return `${lines.join('\n')}\n`;
 }
 
-/** A fence's code as shown without twoslash: what is above its last cut, and its directives, out. */
+/** A fence's code as shown without twoslash: what is above its last cut, and its directives,
+ *  out. */
 export function without_directives(source: string): string {
 	let lines = source.split('\n');
 	const cut = lines.findLastIndex((l) => CUT_LINE_RE.test(l));

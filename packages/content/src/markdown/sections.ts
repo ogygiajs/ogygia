@@ -7,7 +7,8 @@ const WS_G = /\s+/g;
 /** One search chunk of a page: the lead (`heading: null`), or a collected heading and its text. */
 export type PageSection = { heading: Heading | null; text: string };
 
-/** How to load the sections a compiled page's parse read, by the page module's `source` function. */
+/** How to load the sections a compiled page's parse read, by the page module's `source`
+ *  function. */
 export const compiled_sections: WeakMap<
 	() => Promise<string>,
 	() => Promise<readonly PageSection[]>
