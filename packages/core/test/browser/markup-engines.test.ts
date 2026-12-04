@@ -180,3 +180,18 @@ test('around a select, the walk reads the marks this engine builds, or says it i
 	}
 	expect(bad).toEqual([]);
 });
+
+test('a </p> or </br> at an svg or math integration point is read apart by the engines, and the walk says it is contested', () => {
+	for (const html of [
+		'<x-a><math><mi></p><x-b og-h="2"></x-a>',
+		'<x-a><svg><desc></br><x-b og-h="2"></x-a>',
+		'<x-a><svg><desc><g></p><x-b og-h="2"></x-a>'
+	]) {
+		const t = document.createElement('template');
+		t.innerHTML = html;
+		const foreign = t.content.querySelector('x-b')?.closest('math, svg') != null;
+		expect(foreign, html).toBe(server.browser !== 'firefox');
+		expect(walked(html).contested, html).toBe(true);
+	}
+	expect(walked('<x-a><math><mi><b></p><x-b og-h="2"></x-a>').contested).toBe(false);
+});
