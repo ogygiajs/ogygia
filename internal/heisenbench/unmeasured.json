@@ -1157,6 +1157,26 @@
 			"reason": "browser only: reads one field's (an Element, not cloneable) type and autocomplete tokens, constant work per field; proven in packages/core/test/browser/form-continuity-secrets.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/form-continuity.ts > kind_of",
+			"reason": "browser only: reads one field's (an Element, not cloneable) tag and type, constant work per field; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > selected_by_default",
+			"reason": "browser only: one pass over a select's (an Element, not cloneable) options, linear in its options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > selection_changed",
+			"reason": "browser only: one pass over a select's (an Element, not cloneable) options, linear in its options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > changed_kept",
+			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or options against its defaults, linear in a select's options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/form-continuity.ts > give_back",
+			"reason": "browser only: writes one saved value, checked state or set of chosen options into a field (an Element, not cloneable), linear in a select's options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
+		},
+		{
 			"id": "packages/core/src/runtime/interaction.ts > wake > then:1 > then:1",
 			"reason": "browser only: the replay chunk failed to load again after a failed wake: reports it, constant work"
 		},
@@ -1647,6 +1667,10 @@
 		{
 			"id": "packages/core/src/runtime/document-address.ts > document_address",
 			"reason": "reads the document's navigation timing entry (hidden state: the page's own load), one lookup per relative region URL pinned, constant work; proven in packages/core/test/pin-region-urls.test.ts (#1995)"
+		},
+		{
+			"id": "packages/core/src/runtime/document-address.ts > document_key",
+			"reason": "browser only: joins a URL's (a live URL object) path and query, constant work per navigation; proven in packages/core/test/browser/router-nav-claims.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > get nav_target",
