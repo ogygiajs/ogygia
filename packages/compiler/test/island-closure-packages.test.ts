@@ -361,6 +361,24 @@ describe('a rules build stops when island code imports a module that bound Kitâ€
 		expect(() => compiler.check_island_order(app)).toThrow(/src\/lib\/below\.ts/);
 	});
 
+	test('ogygiaâ€™s own modules a generated island module imports are not island code in a packed install either', async () => {
+		const compiler = await built();
+		const glue = [...compiler.program.registry].find(
+			([id, e]) => e.role === 'lazy' && compiler.program.island_graph.has(id)
+		)?.[0];
+		const core = `${ROOT}/node_modules/.pnpm/@ogygia+core@file+..+ogygia-core-0.17.1.tgz_x/node_modules/@ogygia/core/dist`;
+		const g = graph({
+			[glue!]: { static: [`${core}/internal.js`] },
+			[`${core}/internal.js`]: { static: [`${core}/Region.svelte`] },
+			[`${core}/Region.svelte`]: {
+				static: [`${core}/region-parts/plan.svelte.js`, `${core}/region-parts/seed-ask.js`]
+			},
+			[`${core}/region-parts/plan.svelte.js`]: { static: [KIT_STATE] },
+			[`${core}/region-parts/seed-ask.js`]: { static: [KIT_STATE] }
+		});
+		expect(() => compiler.check_island_order(g)).not.toThrow();
+	});
+
 	test('a bundler graph that holds none of the island modules fails the rule instead of checking nothing', async () => {
 		const compiler = await built();
 		expect(compiler.program.island_graph.size).toBeGreaterThan(0);
