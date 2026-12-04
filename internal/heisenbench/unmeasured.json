@@ -161,10 +161,6 @@
 			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
 		},
 		{
-			"id": "packages/compiler/src/link/external-kit.ts > package_root",
-			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
-		},
-		{
 			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess",
 			"reason": "build time, once per config: makes the reader of the app's preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
 		},
