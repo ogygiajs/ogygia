@@ -1000,7 +1000,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					exports: css_walk_index(this.environment.name),
 					kitCodec: kit_transport_init,
 					via: () => import_chain(id, importers_in(this), root),
-					dev_bridge: is_dev ? (serving(this)?.bridge_key ?? null) : null,
+					dev_bridge: () => (is_dev ? (serving(this)?.bridge_key ?? null) : null),
 					...(is_build && ssr
 						? {
 								compiled: (skip) => graph_compiled(this, skip, WAIT_LIMITS, leg_of(this).waits)
