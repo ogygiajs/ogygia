@@ -254,6 +254,18 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
+			"reason": "the restorer wait's bound: a restorer that never loads ends the wait after RESTORER_WAIT_MS and the visit goes to the browser; proved by hand: the timer made to close nothing turns the test red (the navigation waits on)",
+			"test": "packages/core/test/browser/router-nav-more.test.ts",
+			"name": "a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
+		},
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > reject:0",
+			"reason": "a restorer chunk whose load failed ends the wait at once and the visit goes to the browser; proved by hand: the handler made a no-op turns the test red (the visit waits out the 3 s bound)",
+			"test": "packages/core/test/browser/router-nav-more.test.ts",
+			"name": "a navigation whose page restorer fails to load gives the visit to the browser at once, without waiting out the restorer wait"
+		},
+		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
 			"reason": "a live region whose first effect throws as it hydrates fails that hydrate: taken down, said once, the regionFailed hook told, and never live",
 			"test": "packages/core/test/browser/region-rerender-said.test.ts",
@@ -6629,6 +6641,10 @@
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:3",
+			"why": "an abort that lands while the restorer wait settles true (a later visit ends this one's attempt first, which settles the wait false) is caught again by the check after seeds_ready: between the two, only the incoming document, never attached, is restored, and its deferred regions are batched on the next visit's scope, which the ended attempt closes. The navigation returns null either way and nothing reaches the live page."
+		},
 		{
 			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > .catch:0",
 			"why": "it cancels the pre-check's body, of which only the status and Location were read. A cancel that fails leaves that body to the request's own end (the call's scope aborts it when the call ends): the call answers the same either way."
