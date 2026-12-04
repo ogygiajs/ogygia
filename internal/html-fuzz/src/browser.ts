@@ -189,7 +189,9 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<x-card og-h="1"><svg><title><b>A</title></svg>B</x-card>C<x-b og-h="2"></x-b>',
 	'<svg><foreignObject><p><b>1</p>2</foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
 	'<svg><foreignObject><div><b>1</div>2</foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
-	'<x-card og-h="1"><h1><p><b>A</p>B<h2>C</h2>D</x-card>E</x-card>'
+	'<x-card og-h="1"><h1><p><b>A</p>B<h2>C</h2>D</x-card>E</x-card>',
+	'<p><foreignObject><svg><x-card og-h="1"></foreignObject><style><x-z og-h="0" og-shadow="k"></style>',
+	'<clippath><svg><g></clipPath><style><x-z og-h="0" og-shadow="k"></style>'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
