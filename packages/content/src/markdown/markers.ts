@@ -97,9 +97,6 @@ export function take_marks(fence: Fence): Marked {
 	return out;
 }
 
-/** `+++ ` and `--- ` line prefixes (or a bare `+++` / `---` line) taken out, each line classed
- *  added or removed.
- *  @heisenbench linear in source */
 function take_diff_lines(source: string): Marked {
 	const add: number[] = [];
 	const remove: number[] = [];
@@ -150,8 +147,6 @@ function line_of(src: string, i: number): Line {
 	return { end, first, last };
 }
 
-/** `+++added+++` and `---removed---` pairs: the delimiters taken out, what each pair held classed.
- *  @heisenbench linear in source */
 function take_inline_marks(source: string, classes: { add: string; remove: string }): Marked {
 	const found: Array<{ at: number; m: Marker }> = [];
 	let line = BEFORE_ANY_LINE;

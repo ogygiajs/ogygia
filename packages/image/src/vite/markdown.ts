@@ -189,9 +189,6 @@ function shipped_code(): string {
 	return (code_hash = h.digest('base64url').slice(0, 16));
 }
 
-/** One markdown image node, rewritten to the image component when it is local or listed; `mark`
- *  names the attribute that carries its import to `finish`.
- *  @heisenbench linear in node */
 function rewrite_image(
 	node: ImageNode,
 	ctx: { text(node: ImageNode): string; readonly filename: string | undefined },
