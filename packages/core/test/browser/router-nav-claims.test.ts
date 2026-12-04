@@ -999,12 +999,57 @@ test('a navigation whose restorer chunk failed (its wait resolves, no restorer s
 	}
 });
 
-test('a sheet a hole put in the live head is not doubled by a page that lists it', async () => {
+test("a sheet a hole put in the live head is not doubled by a page that lists it: the one left is the hole's own", async () => {
 	const sheet = '<style data-og-head="page.rn-k">.rn-k{color:red}</style>';
 	document.head.insertAdjacentHTML('beforeend', sheet);
+	const own = document.head.lastElementChild;
 	pages['/rn-sheet-twice'] = { head: sheet, body: '<p>sheet</p>' };
 	await go('/rn-sheet-twice');
-	expect(document.head.querySelectorAll('[data-og-head="page.rn-k"]').length).toBe(1);
+	expect([...document.head.querySelectorAll('[data-og-head="page.rn-k"]')]).toEqual([own]);
+});
+
+test("a hole's sheet a page listed is still there after the next page, which does not list it", async () => {
+	const sheet = '<style data-og-head="page.rn-abc">.rn-abc{color:red}</style>';
+	document.head.insertAdjacentHTML('beforeend', sheet);
+	const own = document.head.lastElementChild;
+	pages['/rn-sheet-b'] = { head: sheet, body: '<p>b</p>' };
+	pages['/rn-sheet-c'] = { body: '<p>c</p>' };
+	await go('/rn-sheet-b');
+	await go('/rn-sheet-c');
+	expect([...document.head.querySelectorAll('[data-og-head="page.rn-abc"]')]).toEqual([own]);
+});
+
+test("a hole's template with a key does not stand for a page's style with the same key", async () => {
+	document.head.insertAdjacentHTML(
+		'beforeend',
+		'<template data-og-head="page.rn-kind"><style>.rn-kind{color:red}</style></template>'
+	);
+	pages['/rn-sheet-kind'] = {
+		head: '<style data-og-head="page.rn-kind">.rn-kind{color:blue}</style>',
+		body: '<p>kind</p>'
+	};
+	await go('/rn-sheet-kind');
+	expect(document.head.querySelectorAll('style[data-og-head="page.rn-kind"]').length).toBe(1);
+});
+
+test('a navigation whose restorer was set before its chunk went on to fail swaps the page in, with no hand-off', async () => {
+	const page = globalThis as PageGlobals;
+	let fail!: (e: unknown) => void;
+	page.__og_restore_ready = new Promise<void>((_, reject) => (fail = reject));
+	page.__og_restore_ready.catch(() => {});
+	pages['/rn-restorer-late-fail'] = { body: '<p id="rn-late-fail">late</p>' };
+	try {
+		const nav = r.navigate(new URL('/rn-restorer-late-fail', location.href));
+		await expect.poll(() => fetched.includes('/rn-restorer-late-fail')).toBe(true);
+		page.__og_restore = () => 0;
+		fail(new Error('the report after the restorer was set threw'));
+		await nav;
+		expect(document.getElementById('rn-late-fail')).not.toBe(null);
+		expect(handed).toEqual([]);
+	} finally {
+		delete page.__og_restore_ready;
+		delete page.__og_restore;
+	}
 });
 
 test('a page built while the page loads its restorer waits for it and comes out restored, though another script swapped window.Promise after the restorer’s promise was written', async () => {
