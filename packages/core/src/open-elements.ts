@@ -530,6 +530,18 @@ function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
 
+/** Is `name` an HTML formatting element (one the browser opens again after a tag cut it)? */
+export function is_formatting(name: string): boolean {
+	return ((NAMES.get(name) ?? 0) & N_FORMATTING) !== 0;
+}
+
+/** `OpenElements.start`'s `attrs`: the tag carries what makes it HTML to svg and math (a `font`'s
+ *  `color`, `face` or `size`, an `annotation-xml`'s HTML `encoding`). */
+export const ATTRS_HTML = 1;
+/** `OpenElements.start`'s `attrs`: the tag carries a mark the browser may copy: an `og-` attribute
+ *  on a `body` or `html`, an `og-h` on a formatting element. */
+export const ATTRS_MARK = 2;
+
 /**
  * The parser's stack of open elements where a walk of HTML text is, innermost last: one model for
  * every reader of the tag walk (./markup-walk.ts). It knows the closes a start tag implies (`<p>`
@@ -550,18 +562,6 @@ function last(list: readonly number[] | undefined): number {
  * goes on `unsure` (and names why). Unsure matters once svg or math depends on it: from that tag on the walk
  * is `contested`, and what it reads there is not to be trusted.
  */
-/** Is `name` an HTML formatting element (one the browser opens again after a tag cut it)? */
-export function is_formatting(name: string): boolean {
-	return ((NAMES.get(name) ?? 0) & N_FORMATTING) !== 0;
-}
-
-/** `OpenElements.start`'s `attrs`: the tag carries what makes it HTML to svg and math (a `font`'s
- *  `color`, `face` or `size`, an `annotation-xml`'s HTML `encoding`). */
-export const ATTRS_HTML = 1;
-/** `OpenElements.start`'s `attrs`: the tag carries a mark the browser may copy: an `og-` attribute
- *  on a `body` or `html`, an `og-h` on a formatting element. */
-export const ATTRS_MARK = 2;
-
 export class OpenElements {
 	/** How many elements the last tag left open below its own (all of them, for an end tag). */
 	cut = 0;
