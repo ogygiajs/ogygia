@@ -223,7 +223,7 @@ export const MODELS: readonly Model[] = [
 				what: 'a close made inside another close, its cleanups all run, takes its cleanups again instead of returning, for ever, so neither close ends'
 			}
 		],
-		today: [{ bug: 'parent_runs_inside_child', issue: 2368 }]
+		today: []
 	},
 	{
 		name: 'Flights',

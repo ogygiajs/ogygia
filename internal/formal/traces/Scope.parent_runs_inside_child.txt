@@ -1,5 +1,5 @@
 Scope, with the planted bug parent_runs_inside_child: a parent closed by its child's cleanup runs its own cleanups at once, while the child still has cleanups to run
-It breaks ChildFirst. Main still has this bug: #2368.
+It breaks ChildFirst.
 
 1. It starts.
      ran = <<0, 0, 0>>
