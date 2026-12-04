@@ -63,15 +63,15 @@ function within(region: Element, node: Node): boolean {
 }
 
 /**
- * Put a failed hydrate's region back to its server nodes, as copies:the nodes themselves were
+ * Put a failed hydrate's region back to its server nodes, as copies: the nodes themselves were
  * walked by the hydrate, and keep the handlers it attached to them, so a click on them (or a held
  * click replayed onto them) would run the failed component's code. What the visitor did to them
  * comes over to each copy at the same place: typed values and ticks (half ticks too) with the copy
  * itself, chosen options and files, each open shadow root's content and options, and the focus
  * (`active`, inside an open shadow root too, read with {@link focused} before the hydrate's first
- * attempt, which can take the nodes out as it fails) with its selection. The lakes it `held` (which the hydrate never adopts) go back as
- * they are. A closed shadow root's content cannot be read, so its host comes back without it, and
- * an iframe in the markup loads again.
+ * attempt, which can take the nodes out as it fails) with its selection. The lakes it `held`
+ * (which the hydrate never adopts) go back as they are. A closed shadow root's content cannot be
+ * read, so its host comes back without it, and an iframe in the markup loads again.
  */
 export function put_back(
 	region: Element,
