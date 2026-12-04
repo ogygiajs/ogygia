@@ -20,6 +20,7 @@ import { spa_html_cacheable } from './spa-cacheable.ts';
 import { is_dangerous_head_node } from './head-deny.ts';
 import { pin_region_urls } from './entry-locations.ts';
 import { document_key } from './document-address.ts';
+import { region_box } from './region-box.ts';
 import { retire_page_head_copies } from './head-copies.ts';
 import { emit as dt_emit } from '../events/bus.ts';
 import {
@@ -906,7 +907,11 @@ function islands_above(y: number): Element[] {
 		if (r.parentElement?.closest('ogygia-region[entry]')) continue;
 		const wake = r.getAttribute('wake') || 'load';
 		if (wake !== 'load' && wake !== 'idle' && wake !== 'visible') continue;
-		const box = r.getBoundingClientRect();
+		const box = region_box(r);
+		if (!box) {
+			if (wake !== 'visible') out.push(r);
+			continue;
+		}
 		if (box.top + scrollY >= y) continue;
 		if (wake === 'visible' && box.bottom + scrollY <= y) continue;
 		out.push(r);

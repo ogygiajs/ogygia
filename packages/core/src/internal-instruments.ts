@@ -16,6 +16,7 @@ export {
 	type AttrChange
 } from './contract/markup-text.ts';
 export { hole_copy_of } from './contract/hash.ts';
+export { region_box, type Box } from './runtime/region-box.ts';
 export {
 	DEVTOOLS_COOKIE,
 	DEVTOOLS_ON,
