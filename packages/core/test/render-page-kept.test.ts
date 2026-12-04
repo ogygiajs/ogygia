@@ -925,7 +925,7 @@ describe('S1 (r2): what kept facts promise today, and where it is decided', () =
 		const saved = await with_request_store({ event, state: {} } as never, async () =>
 			answers_writes({
 				event,
-				resolve: (e) => ogygia({ event: e, resolve: page } as never)
+				resolve: (e: unknown) => ogygia({ event: e, resolve: page } as never)
 			} as never)
 		);
 		expect(await saved.text()).toBe('saved');
