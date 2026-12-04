@@ -175,6 +175,23 @@ describe('settle', () => {
 		expect(lined.html.replace(/\n(?=[a-z-]+=)/g, ' ')).toBe(spaced.html);
 	});
 
+	it('taking a mark out of a tag never runs what stays together: a value keeps its space before a slash, a name before the next name', () => {
+		const m = mark('<x-card class="own">x</x-card>', 'region', false)!;
+		const rest = m.html.slice(m.html.indexOf('>') + 1);
+		for (const [tag, kept] of [
+			['<x-card og-h="0"class="a">', '<x-card class="a">'],
+			['<x-card title=b og-h="0"/>', '<x-card title=b />'],
+			['<x-card title=b\nog-h="0"//data-x="1">', '<x-card title=b //data-x="1">'],
+			['<x-card class="a" og-h="0">', '<x-card class="a">'],
+			['<x-card og-h="0" class="a">', '<x-card class="a">']
+		] as const)
+			expect(settle(`${tag}${rest}`, m.record).html).toBe(`${kept}x</x-card>`);
+	});
+
+	it('a second og-h on one tag, which the browser drops, names no restored host', () => {
+		expect(restored_ids('<x-card og-h="0" title=x og-h="1" og-shadow="k">')).toEqual(new Set([0]));
+	});
+
 	it('marks named in another case are read as the browser reads them: OG-SHADOW plans the host', async () => {
 		const html = page(`<demo-card class="own">x</demo-card>`);
 		const upper = (h: string) =>
