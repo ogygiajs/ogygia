@@ -55,7 +55,10 @@ function cx(program: Program, order: readonly string[]): RelocateCx {
 		facade_file: () => undefined,
 		graph: () => null,
 		module_ids: () => [],
+		rendered: () => true,
 		page_reads: null,
+		kit: { pages: new Set(), runtime: null },
+		note_page_reads: () => {},
 		root: '/app'
 	};
 }

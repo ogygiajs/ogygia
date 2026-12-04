@@ -1,5 +1,6 @@
 import type { PageReads } from '@ogygia/compiler/vite';
 import {
+	account_page_imports,
 	follow_pending_page_calls,
 	mentions_page_store,
 	page_data_keys_answer,
@@ -28,6 +29,7 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		client: side_reads(),
 		server: side_reads()
 	};
+	const page_imports = new Map<string, string[] | null>();
 	const { client, server } = sides;
 	const kind_of = (id: string): 'svelte' | 'script' =>
 		id.endsWith('.svelte') ? 'svelte' : 'script';
@@ -36,6 +38,12 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 			if (!mentions_page_store(code)) return;
 			if (!id.endsWith('.svelte') && !SCRIPT_MODULE_RE.test(id)) return;
 			const answers = page_data_keys_answers(code, id, kind_of(id));
+			const pinned = SIDES.find((side) => {
+				const k = answers[side].keys;
+				return k !== null && k !== 'all';
+			});
+			if (pinned) page_imports.set(id, answers[pinned].imports);
+			else page_imports.delete(id);
 			for (const side of SIDES) {
 				const state = sides[side];
 				const { keys, reason, pending, route } = answers[side];
@@ -49,21 +57,23 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		},
 		async settle(resolve) {
 			await follow_pending_page_calls(client, resolve, read);
+			await account_page_imports(page_imports, [client, server], resolve);
 		},
 		wants: (code) => mentions_page_store(code),
 		keys(id) {
-			if (client.page_pending.has(id)) return 'unknown';
+			if (client.page_pending.has(id) || page_imports.has(id)) return 'unknown';
 			const k = client.page_keys.get(id);
 			if (k === undefined) return null;
 			return k === 'all' ? 'unknown' : k;
 		},
 		server(id) {
-			if (server.page_pending.has(id)) return true;
+			if (server.page_pending.has(id) || page_imports.has(id)) return 'unknown';
 			const k = server.page_keys.get(id);
 			if (k === undefined) return null;
-			return k === 'all' || k.size > 0 || server.page_route.has(id);
+			if (k === 'all') return 'unknown';
+			return k.size > 0 || server.page_route.has(id);
 		},
-		why: (id) => client.page_key_reasons.get(id) ?? null,
+		why: (id) => client.page_key_reasons.get(id) ?? server.page_key_reasons.get(id) ?? null,
 		async dev(files, resolve) {
 			const read_keys = new Set<string>();
 			let all = false;
