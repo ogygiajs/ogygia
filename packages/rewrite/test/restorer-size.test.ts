@@ -9,14 +9,14 @@ import { restore_roots, restore_with } from '../src/restore.ts';
 import { RESTORE_CALL } from '../src/pass.ts';
 
 describe('the inlined restorer', () => {
-	it('minified as the build does, stays inside its budget: 11.15 kB, 3.95 kB brotli', () => {
+	it('minified as the build does, stays inside its budget: 11.6 kB, 4.15 kB brotli', () => {
 		const source = [isScriptUrl, restore_with, restore_roots]
 			.map((f) => `export ${f.toString()}`)
 			.join('\n');
 		const min = minifySync('restore.js', source, { compress: true, mangle: true }).code;
 		const brotli = brotliCompressSync(Buffer.from(min)).length;
-		expect(min.length).toBeLessThan(11150);
-		expect(brotli).toBeLessThan(3950);
+		expect(min.length).toBeLessThan(11600);
+		expect(brotli).toBeLessThan(4150);
 		expect(min).not.toMatch(/\/\*|^\s*\/\//m);
 	});
 

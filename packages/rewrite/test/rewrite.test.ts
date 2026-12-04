@@ -206,6 +206,21 @@ describe('element rewrites: the restore', () => {
 		expect(none.html.endsWith(RESTORE_CALL)).toBe(true);
 	});
 
+	it("a later chunk's host directly in a table an earlier chunk opened, which the parser moves to before the table and so before the last restore's mark, gets the restore call that reads the whole document; one in a cell gets the short call", async () => {
+		const open = chunked([scoped()]);
+		await open.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+		await open.chunk('<ogygia-region entry="./a.js"><table><tbody>', { done: false });
+		const fostered = await open.chunk('<demo-card>b</demo-card></tbody></table></ogygia-region>');
+		expect(fostered.html.endsWith(RESTORE_CALL_FULL)).toBe(true);
+		const cell = chunked([scoped()]);
+		await cell.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+		await cell.chunk('<ogygia-region entry="./a.js"><table><tbody><tr><td>', { done: false });
+		const inside = await cell.chunk(
+			'<demo-card>b</demo-card></td></tr></tbody></table></ogygia-region>'
+		);
+		expect(inside.html.endsWith(RESTORE_CALL)).toBe(true);
+	});
+
 	it('a chunk that ends inside a region or a tag carries no script: the restore waits for a chunk that ends where one may go', async () => {
 		const { chunk } = chunked([scoped()]);
 		await chunk(doc('<p>x</p>').replace('</body></html>', ''), { done: false });

@@ -91,10 +91,21 @@ export interface PassOptions {
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
 export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
-/** @internal A later chunk's restore: the hosts not restored yet (`lite`: none inside a declarative
- *  shadow root), or every host in the document when the chunk put one inside such a root. */
+/** @internal A later chunk's restore: the hosts that came after the last restore (`lite`: none
+ *  inside a declarative shadow root, none the parser moves before an open table), or every host in
+ *  the document when the chunk put one where that does not reach (`FOSTERING`). */
 export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
+
+/** The open elements an element directly inside of is foster-parented: the HTML parser moves it to
+ *  before the table, so a later chunk's host there sits before the last restore's mark. */
+const FOSTERING: ReadonlySet<string | undefined> = new Set([
+	'table',
+	'tbody',
+	'thead',
+	'tfoot',
+	'tr'
+]);
 
 const FIRST_LOAD = '<meta name="ogygia-first-load">';
 
@@ -683,7 +694,11 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 		html,
 		restored: s.planned,
 		stand_ins: s.stand_ins,
-		full: s.planned > 0 && (span.shadow || html.indexOf('shadowrootmode') !== -1),
+		full:
+			s.planned > 0 &&
+			(span.shadow ||
+				FOSTERING.has(span.context[span.context.length - 1]) ||
+				html.indexOf('shadowrootmode') !== -1),
 		check,
 		first_load
 	};
