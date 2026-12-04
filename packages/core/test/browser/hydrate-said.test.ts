@@ -8,6 +8,7 @@ import type { Component } from 'svelte';
 import { claims } from './_walk.ts';
 import type { RegionMismatchedEvent } from '../../src/contract/runtime-hooks.ts';
 import { OgygiaError } from '../../src/messages/core.ts';
+import { page_value_reviver } from '../../src/class-downloads.ts';
 
 (globalThis as unknown as { __OGYGIA_DEVTOOLS__: boolean }).__OGYGIA_DEVTOOLS__ = true;
 const { link_boot } = await import('../../src/runtime/boot-link.ts');
@@ -17,6 +18,7 @@ const { hear, hear_none } = await import('../_hooks.ts');
 const { snapshot, clear, configure } = await import('../../src/events/bus.ts');
 const { hydrate_island } = await import('../../src/runtime/hydrate-core.ts');
 const Counter = (await import('./fixtures/Counter.svelte')).default;
+const BlockThenRead = (await import('./fixtures/BlockThenRead.svelte')).default;
 
 type Mod = { default: Component<Record<string, unknown>> };
 const counter: Mod = { default: Counter as unknown as Component<Record<string, unknown>> };
@@ -187,4 +189,59 @@ test('an island whose render reads a class that never downloaded fails its hydra
 	expect(region.hasAttribute('data-og-recovered')).toBe(false);
 	expect(said.filter((s) => s.startsWith('Failed to hydrate'))).toEqual([]);
 	expect(said.filter((s) => s.includes('hydration_discarded'))).toEqual([]);
+});
+
+/** A page value whose class never downloaded, as the page's reviver hands it out (#2296): any
+ *  read throws the decode's `transportable_class_missing`, its cause the module's failed import. */
+function given_up_value(): { value: { count: number }; error: Error } {
+	const { error } = missing_class();
+	const revive = page_value_reviver(() => {
+		throw error;
+	});
+	return { value: revive(undefined as never) as { count: number }, error };
+}
+
+const BLOCK_THEN_READ = from_b64(inject('block_then_read_render_b64'));
+const UNENVELOPED = BLOCK_THEN_READ.replace(/^<!--\[-->/, '').replace(/<!--\]-->$/, '');
+
+for (const [shape, sent] of [
+	['sent in its envelope', BLOCK_THEN_READ],
+	['sent with no envelope', UNENVELOPED]
+] as const)
+	test(`an island whose render reads a class that never downloaded after a finished {#if} block keeps every server node, ${shape} (#2437)`, () => {
+		expect(sent).toContain('<ul>');
+		const region = document.createElement('ogygia-region');
+		region.innerHTML = sent;
+		document.body.append(region);
+		const list = region.querySelector('ul')!;
+		const { value, error } = given_up_value();
+		const mod: Mod = {
+			default: ((anchor: unknown, props: Record<string, unknown>) =>
+				(BlockThenRead as unknown as (a: unknown, p: unknown) => unknown)(anchor, {
+					...props,
+					read: () => String(value.count)
+				})) as unknown as Component<Record<string, unknown>>
+		};
+		expect(() => hydrate_island(region, '/block-then-read', mod, sent, true)).toThrow(error);
+		expect(region.innerHTML).toBe(sent);
+		expect(list.isConnected || region.querySelector('ul') !== null).toBe(true);
+		expect(said.filter((s) => s.startsWith('Failed to hydrate'))).toEqual([]);
+	});
+
+test('an island that met a mismatch before it read a class that never downloaded still ends with the server HTML as sent (#2437)', () => {
+	const drifted = BLOCK_THEN_READ.replace('<ul>', '<!----><ul>');
+	expect(drifted).not.toBe(BLOCK_THEN_READ);
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = drifted;
+	document.body.append(region);
+	const { value, error } = given_up_value();
+	const mod: Mod = {
+		default: ((anchor: unknown, props: Record<string, unknown>) =>
+			(BlockThenRead as unknown as (a: unknown, p: unknown) => unknown)(anchor, {
+				...props,
+				read: () => String(value.count)
+			})) as unknown as Component<Record<string, unknown>>
+	};
+	expect(() => hydrate_island(region, '/drift-then-read', mod, drifted, false)).toThrow(error);
+	expect(region.innerHTML).toBe(drifted);
 });
