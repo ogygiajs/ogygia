@@ -199,5 +199,15 @@ with the `item` snippet; style the rest through the `.og-*` classes.
 		:global(::view-transition-new(og-sidebar)) {
 			animation: none;
 		}
+		/* @why a named layer is drawn without its scrolling panel's clip, so the panel becomes a group that holds the sidebar's layers and clips them to its box, where nested view-transition groups exist (test: packages/content/test/browser/sidebar.test.ts › rows scrolled out of the panel stay hidden mid-navigation, never painted over the page) */
+		@supports (view-transition-group: contain) {
+			:global(:has(> .og-sidebar)) {
+				view-transition-name: og-sidebar-panel;
+				view-transition-group: contain;
+			}
+			:global(::view-transition-group-children(og-sidebar-panel)) {
+				overflow: clip;
+			}
+		}
 	}
 </style>
