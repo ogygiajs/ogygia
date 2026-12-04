@@ -13,7 +13,8 @@ export interface KitModules {
 	 *  of Kit's page state counts as a page module ({@link is_kit_page}), not only these. */
 	readonly pages: ReadonlySet<string>;
 	/** Kit's runtime directory (ending in `/`), the parent of the page modules' `app/`; null when
-	 *  they sit in no `runtime/app/` directory, and then the walk goes on through Kit's runtime. */
+	 *  they sit in no `runtime/app/` directory, and then the walk goes on where Kit's code leads.
+	 *  The walk stops where an import leaves the directory above it, Kit's own source. */
 	readonly runtime: string | null;
 }
 
@@ -112,10 +113,12 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
  * there, since the page may leave it by a re-export that has no code of its own.
  *
  * The walk follows what a region's render can run, so it stops at the two dispatchers that only
- * reach code other requests run: Kit's runtime (whose server root imports the app's hooks, and
- * through them every region) and the server regions' loader (each region it loads renders in its
- * own request, under its own answer). Kit's page modules are judged through their importers, which
- * the walk reaches before it stops.
+ * reach code other requests run: an import that leaves Kit's own source (the directory above its
+ * runtime) for code that is not Kit's, such as `$app/server`'s `__sveltekit/server`, whose server
+ * root imports the app's hooks and through them every region; and the server regions' loader (each
+ * region it loads renders in its own request, under its own answer). Kit's own modules are walked
+ * like any other, so a Kit component that reads the page (its default error page) reads it. Kit's
+ * page modules are judged through their importers, which the walk reaches before it stops.
  *
  * Null, and every region looks its page up, when no seed-shaping plugin is listed (a read that
  * names no page module, such as Kit's request context, is then seen by nothing) or when Kit's page
@@ -165,10 +168,13 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 		if (ids) ids.push(id);
 		else ids_by_path.set(c, [id]);
 	}
-	const runtime = kit.runtime;
-	const dispatches = (id: string) =>
-		(runtime !== null && clean(id).startsWith(runtime)) ||
-		id.replace(/^\0/, '') === V_SERVER_REGIONS;
+	const kit_source =
+		kit.runtime === null
+			? null
+			: kit.runtime.slice(0, kit.runtime.slice(0, -1).lastIndexOf('/') + 1);
+	const in_kit = (id: string) => kit_source !== null && clean(id).startsWith(kit_source);
+	const dispatches = (from: string, next: string) =>
+		next.replace(/^\0/, '') === V_SERVER_REGIONS || (in_kit(from) && !in_kit(next));
 	const proven_clean = new Set<string>();
 	const cause_of = (roots: readonly string[]): PageReadCause | null => {
 		const from = new Map<string, string | null>();
@@ -187,7 +193,7 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 			}
 			if (!info) continue;
 			for (const next of [...info.importedIds, ...info.dynamicallyImportedIds])
-				if (!from.has(next) && !dispatches(next)) {
+				if (!from.has(next) && !dispatches(id, next)) {
 					from.set(next, id);
 					queue.push(next);
 				}
