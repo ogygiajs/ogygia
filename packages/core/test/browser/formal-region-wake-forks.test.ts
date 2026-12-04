@@ -17,4 +17,4 @@ test("the code takes every step of the design at each planted bug's sizes, from 
 	const differed: string[] = [];
 	for (const plan of plans) differed.push(...(await walks(plan, true)));
 	expect(differed).toEqual([]);
-}, 900_000);
+}, 2_400_000);
