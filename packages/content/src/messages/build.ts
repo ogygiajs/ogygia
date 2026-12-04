@@ -73,6 +73,17 @@ export const CONTENT_BUILD_ERRORS = {
 			The message names the option and what to use.
 		`
 	},
+	content_twoslash_invalid: {
+		text: (a: { keys: string }): string =>
+			`markdown.highlight.twoslash is an object with ${a.keys}: it takes \`{ svelte: true }\`, or a map of language to highlighter function.`,
+		details: (): string => prose`
+			\`markdown.highlight.twoslash\` takes \`true\`, \`{ svelte: true }\` (Svelte fences too), or
+			mdsvex's own map of language to highlighter, where every value is a function. An object
+			that is neither (an empty one, one that mixes \`svelte\` with highlighters, or one whose
+			values are not functions) would be read one way or the other with no word, so it fails
+			the build. The message lists its keys.
+		`
+	},
 	content_heading_id_taken: {
 		text: (a: { file: string; id: string; first: string; second: string }): string =>
 			`${a.file}: the heading ${a.second} asks for the id \`${a.id}\`, which the heading ${a.first} has. Give one of them another id with \`{#…}\`.`,

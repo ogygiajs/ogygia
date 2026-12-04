@@ -86,9 +86,14 @@ function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 function is_map(
 	twoslash: NonNullable<ResolvedHighlight['highlight']['twoslash']>
 ): twoslash is Record<string, HtmlHighlighter> {
-	return (
-		typeof twoslash === 'object' && Object.values(twoslash).some((v) => typeof v === 'function')
-	);
+	if (typeof twoslash !== 'object') return false;
+	const values = Object.entries(twoslash);
+	if (values.length > 0 && values.every(([, v]) => typeof v === 'function')) return true;
+	if (values.length === 1 && values[0]![0] === 'svelte' && typeof values[0]![1] === 'boolean')
+		return false;
+	throw new OgygiaError('content_twoslash_invalid', {
+		keys: values.map(([k, v]) => `${k}: ${typeof v}`).join(', ') || 'none'
+	});
 }
 
 async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
