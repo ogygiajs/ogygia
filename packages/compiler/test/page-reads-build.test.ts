@@ -357,6 +357,36 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 		expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], null, true] });
 	});
 
+	it('each page route says whether a universal load can change its page.data (a +page.ts or +layout.ts that exports load)', async () => {
+		app('Loc.svelte', {
+			...locale_reader,
+			'src/routes/+layout.server.ts': "export const load = () => ({ locale: 'en' });",
+			'src/routes/+layout.ts': 'export const csr = false;',
+			'src/routes/shop/+page.svelte': '<h1>shop</h1>',
+			'src/routes/shop/+page.server.ts': 'export const load = () => ({ heavy: 1 });',
+			'src/routes/shop/+page.ts': 'export const load = ({ data }) => ({ ...data, tags: [] });',
+			'src/routes/plain/+page.svelte': '<h1>plain</h1>',
+			'src/routes/plain/+page.ts': 'export const csr = false;',
+			'src/routes/deep/+layout.ts': 'export async function load() { return { x: 1 }; }',
+			'src/routes/deep/in/+page.svelte': '<h1>in</h1>',
+			'src/routes/star/+page.svelte': '<h1>star</h1>',
+			'src/routes/star/+page.ts': "export * from '$lib/options';",
+			'src/lib/options.ts': 'export const csr = false;',
+			'src/server.ts': dedent`
+				import { region_reads_page_data, route_page_nodes, load_server_regions } from 'ogygia:server/server-manifest';
+				export { region_reads_page_data, route_page_nodes, load_server_regions };
+			`
+		});
+		const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['locale']) }, {}, true);
+		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');
+		expect(nodes).toMatchObject({
+			'/shop': { nodes: [['locale'], ['heavy']], universal: true },
+			'/plain': { nodes: [['locale'], null], universal: false },
+			'/deep/in': { nodes: [['locale'], null, null], universal: true },
+			'/star': { nodes: [['locale'], null], universal: true }
+		});
+	});
+
 	it.each([
 		['after the module Kit runs', true],
 		['before the module Kit runs', false]

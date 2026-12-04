@@ -14,16 +14,22 @@ vi.mock('ogygia:server/sign', () => import('../src/server/hmac.ts'));
 vi.mock('ogygia:server/route-config', () => ({ route_config: {} }));
 vi.mock('ogygia:server/devtools-boot-url', () => ({ devtools_boot_url: '' }));
 
-const { FIRST, SECOND, CACHED, STATIC, PROFILE, WRITES, TAGS, counts } = vi.hoisted(() => ({
-	counts: { renders: 0 },
-	FIRST: 'abcdef0124c1',
-	SECOND: 'abcdef0124c2',
-	CACHED: 'abcdef0124c3',
-	STATIC: 'abcdef0124c4',
-	PROFILE: 'abcdef0124c5',
-	WRITES: 'abcdef0124c6',
-	TAGS: 'abcdef0124c7'
-}));
+const { FIRST, SECOND, CACHED, STATIC, PROFILE, WRITES, TAGS, DUMP, counts, kit } = vi.hoisted(
+	() => ({
+		counts: { renders: 0 },
+		/** The page's server nodes, when a test names them: Kit's data request answers each (or skips
+		 *  the ones its mask leaves out) and names the route. */
+		kit: { nodes: null as Record<string, unknown>[] | null },
+		FIRST: 'abcdef0124c1',
+		SECOND: 'abcdef0124c2',
+		CACHED: 'abcdef0124c3',
+		STATIC: 'abcdef0124c4',
+		PROFILE: 'abcdef0124c5',
+		WRITES: 'abcdef0124c6',
+		TAGS: 'abcdef0124c7',
+		DUMP: 'abcdef0124c8'
+	})
+);
 
 /** A hole that renders whom its page's data says the visitor is. */
 const reads_who = async () => {
@@ -85,6 +91,18 @@ const reads_tags = async () => {
 	};
 };
 
+/** A hole that renders its page's whole `page.data`, as devalue writes it. The build says it reads
+ *  `who`. */
+const dumps_data = async () => {
+	const { kit_render_context } = await import('../src/server/kit-context.ts');
+	return {
+		default: ($$renderer: { push(s: string): void }) => {
+			const { page } = kit_render_context().get('__request__') as PageOf<unknown>;
+			$$renderer.push(`<p>${devalue.stringify(page.data)}</p>`);
+		}
+	};
+};
+
 const reads_nothing = async () => ({
 	default: ($$renderer: { push(s: string): void }) => $$renderer.push('<p>static</p>')
 });
@@ -99,7 +117,8 @@ vi.mock('ogygia:server/server-manifest', () => ({
 			[STATIC]: reads_nothing,
 			[PROFILE]: reads_profile,
 			[WRITES]: writes_data,
-			[TAGS]: reads_tags
+			[TAGS]: reads_tags,
+			[DUMP]: dumps_data
 		}
 	}),
 	region_url: {
@@ -109,7 +128,8 @@ vi.mock('ogygia:server/server-manifest', () => ({
 		[STATIC]: '/static.js',
 		[PROFILE]: '/profile.js',
 		[WRITES]: '/writes.js',
-		[TAGS]: '/tags.js'
+		[TAGS]: '/tags.js',
+		[DUMP]: '/dump.js'
 	},
 	region_name: {},
 	region_render: {},
@@ -121,9 +141,11 @@ vi.mock('ogygia:server/server-manifest', () => ({
 		[STATIC]: false,
 		[PROFILE]: true,
 		[WRITES]: true,
-		[TAGS]: true
+		[TAGS]: true,
+		[DUMP]: ['who']
 	},
-	route_page_nodes: null
+	// `/landing`: a layout whose server load returns `who`, a page whose server load returns `heavy`
+	route_page_nodes: { '/landing': [['who'], ['heavy']], '/universal': [['who']] }
 }));
 
 const { handle } = await import('../src/hooks.ts');
@@ -162,6 +184,19 @@ function kit_fetch(outer: Request) {
 		const cookie = Headers.prototype.get.call(outer.headers, 'cookie');
 		lookups.push({ cookie });
 		void init;
+		if (kit.nodes) {
+			const page = new URL(_input, ORIGIN);
+			const mask = page.searchParams.get('x-sveltekit-invalidated');
+			const nodes = kit.nodes.map((data, i) =>
+				mask?.[i] === '0'
+					? { type: 'skip' }
+					: { type: 'data', data: JSON.parse(devalue.stringify(data)), uses: {} }
+			);
+			const id = page.pathname.replace(/\/__data\.json$/, '');
+			return new Response(`${JSON.stringify({ type: 'data', nodes })}\n`, {
+				headers: { 'x-ogygia-page-route': encodeURIComponent(JSON.stringify({ id, params: {} })) }
+			});
+		}
 		return new Response(kit_data({ who: cookie?.replace('who=', '') ?? 'guest' }));
 	};
 }
@@ -173,7 +208,9 @@ function event_for(request: Request, visitor: Visitor, remote = false) {
 		request,
 		getClientAddress: () => visitor.address ?? '198.51.100.4',
 		cookies: { get: () => undefined, getAll: () => [] },
-		route: { id: remote ? null : '/landing' },
+		route: {
+			id: remote ? null : url.pathname.startsWith('/__ogygia__') ? '/landing' : url.pathname
+		},
 		params: {},
 		isDataRequest: false,
 		isRemoteRequest: remote,
@@ -222,7 +259,7 @@ async function page_view(
 				data: { who: `${cookie?.replace('who=', '') ?? 'guest'}@page`, ...more },
 				url: { href },
 				params: {},
-				route: { id: '/landing' }
+				route: { id: new URL(href).pathname }
 			},
 			false
 		);
@@ -264,6 +301,7 @@ const pv_of = (endpoint: string) => new URL(endpoint, ORIGIN).searchParams.get('
 const ALICE: Visitor = { headers: { cookie: 'who=alice' } };
 
 afterEach(() => {
+	kit.nodes = null;
 	lookups = [];
 	render_cache_clear();
 	reset_page_lookups();
@@ -678,4 +716,75 @@ describe('the visitor’s address in the address of kept facts', () => {
 		};
 		expect(unwatched_address(event as never)).toBeNull();
 	});
+});
+
+/** The `page.data` a hole was given, as it rendered it. */
+const given = (out: string) => out.match(/<p>(.*?)<\/p>/)?.[1];
+
+describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () => {
+	const fake_time = () =>
+		vi.useFakeTimers({
+			toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
+		});
+
+	it('a route with a universal load: hit and miss give the same page.data (its server part)', async () => {
+		fake_time();
+		kit.nodes = [{ who: 'alice' }];
+		// the page render saw what the universal load made of its server data (`tags` added)
+		const [dump] = await page_view(ALICE, [[DUMP, 0]], [], `${ORIGIN}/universal`, {
+			who: 'alice',
+			tags: ['from-universal-load']
+		});
+		const first = await hole(dump, ALICE, `${ORIGIN}/universal`);
+		vi.advanceTimersByTime(31_000);
+		const later = await hole(dump, ALICE, `${ORIGIN}/universal`);
+		expect(given(first)).toBe(given(later));
+		expect(given(later)).toBe(devalue.stringify({ who: 'alice' }));
+	});
+
+	it("a hole whose lookup leaves out the page's own load: hit and miss give the same page.data", async () => {
+		fake_time();
+		kit.nodes = [{ who: 'alice' }, { heavy: 'h' }];
+		const [dump] = await page_view(ALICE, [[DUMP, 0]], [], PAGE, { who: 'alice', heavy: 'h' });
+		const first = await hole(dump, ALICE);
+		expect(lookups).toHaveLength(0);
+		vi.advanceTimersByTime(31_000);
+		const later = await hole(dump, ALICE);
+		expect(lookups).toHaveLength(1);
+		expect(given(first)).toBe(given(later));
+		expect(given(later)).toBe(devalue.stringify({ who: 'alice' }));
+	});
+
+	it('a route whose page.data is its server loads: a hit, and the same page.data as a miss', async () => {
+		fake_time();
+		kit.nodes = [{ who: 'alice' }, { heavy: 'h' }];
+		const [first_view] = await page_view(ALICE, [[FIRST, 0]], [], PAGE, {
+			who: 'alice',
+			heavy: 'h'
+		});
+		expect(await hole(first_view, ALICE)).toContain('<p>alice</p>');
+		expect(lookups).toHaveLength(0);
+	});
+});
+
+describe('C1 (r2): an identity header a proxy adds tells visitors apart', () => {
+	for (const header of [
+		'x-forwarded-user',
+		'x-forwarded-email',
+		'remote-user',
+		'x-ssl-client-s-dn',
+		'x-ms-client-principal-name',
+		'x-ms-client-principal-id',
+		'x-amzn-oidc-identity',
+		'x-amzn-oidc-data',
+		'cf-access-jwt-assertion',
+		'x-client-cert',
+		'x-user-email'
+	])
+		it(`${header}: another person behind the same proxy gets their own facts`, async () => {
+			const [first] = await page_view({ headers: { [header]: 'alice' } });
+			const out = await hole(first, { headers: { [header]: 'bob' } });
+			expect(out).not.toContain('@page');
+			expect(lookups).toHaveLength(1);
+		});
 });
