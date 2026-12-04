@@ -126,6 +126,33 @@ function cuts_like_the_browser(html: string): void {
 	expect(mine, html).toEqual(truth);
 }
 
+/** The walk reads `html` as the browser does, or says it may not (`contested`): it never misreads
+ *  without saying so. Returns which. */
+function same_or_contested(html: string): 'same' | 'contested' {
+	const mine: { kind: string; start: number; end: number }[] = [];
+	const at = new MarkupCursor(html);
+	while (at.next())
+		if (at.kind !== 0) mine.push({ kind: KIND[at.kind], start: at.start, end: at.end });
+	if (at.contested) return 'contested';
+	const truth = markup_tokens_of(html);
+	const last = truth.at(-1);
+	if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
+		truth.pop();
+	expect(mine, html).toEqual(truth);
+	return 'same';
+}
+
+/** The review's forgeries: each read as the browser reads it, or said contested, and never with
+ *  the host-looking tag in the style read as a tag. */
+function no_forgery(html: string): void {
+	const said = same_or_contested(html);
+	if (said === 'same') return;
+	const starts: string[] = [];
+	for (const at = new MarkupCursor(html); at.next();)
+		if (at.kind === 1 && !at.contested) starts.push(at.name);
+	expect(starts, html).not.toContain('x-z');
+}
+
 it('markup_tokens cuts the document at exactly the tags and comments the browser reads', () => {
 	fuzz(PAGE, cuts_like_the_browser, { runs: 500 });
 });
@@ -164,6 +191,64 @@ it('an end tag that closes an HTML element below svg or math closes them too, an
 		'<ul><li><svg></li><style><b></style>',
 		'<b><svg></b><style><i></style>',
 		'<h1><svg></h2><style><b></style>'
+	])
+		cuts_like_the_browser(html);
+});
+
+it('a formatting element the parser would reopen or adopt makes the walk contested where svg depends on it (review 4 H1)', () => {
+	no_forgery('<p><b>x</p><svg></b><style><x-z og-h="0" og-shadow="k"></style>');
+	no_forgery('<a href=1>x<div><svg></a><style><x-z og-h="0" og-shadow="k"></style>');
+	for (const html of [
+		'<p><b>x</p>y</b><svg><style><b></style>',
+		'<p><b><i>x</p><div><svg></i><style><b></style>',
+		'<b>1<p>2</b>3<svg></p><style><b></style>',
+		'<a>1<x-a><div><svg></a><style><b></style>',
+		'<b><b><b><b>x<p></b></b></b></b><svg></b><style><b></style>',
+		'<b class=a><b class=b><b class=c><b class=d><p>x</p><svg></b></b></b></b><style><i></style>',
+		'<nobr>1<nobr>2<svg></nobr><style><b></style>',
+		'<a>1<a>2<svg></a><style><b></style>',
+		'<table><td><b>x</td></table><svg></b><style><i></style>'
+	])
+		same_or_contested(html);
+	// (a formatting element closed by its own end tag, svg and all, is read exactly)
+	expect(same_or_contested('<b><svg></b><style><i></style>')).toBe('same');
+	expect(same_or_contested('<p><b>x</b></p><svg><style><i></style></svg>')).toBe('same');
+});
+
+it('a table part where the parser ignores it, or makes the parts around it, makes the walk contested where svg depends on it (review 4 H2)', () => {
+	no_forgery('<div><td><svg></div><style><x-z og-h="0" og-shadow="k"></style>');
+	no_forgery('<x-a><body><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>');
+	for (const html of [
+		'<div><tr><svg></div><style><b></style>',
+		'<div><caption><svg></div><style><b></style>',
+		'<div><tbody><svg></div><style><b></style>',
+		'<x-a><html><svg></x-a><style><b></style>',
+		'<x-a><head><svg></x-a><style><b></style>',
+		'<td><svg></td><style><b></style>',
+		'<tr><td><svg></tr><style><b></style>',
+		'<table><tr><td><svg></tbody><style><b></style>',
+		'<table><td><svg></table><style><b></style>',
+		'<table><caption><svg></caption><style><b></style>'
+	])
+		same_or_contested(html);
+	// (a table written whole, svg in its cells, is read exactly)
+	expect(
+		same_or_contested(
+			'<table><tbody><tr><td><svg><g></g></svg></td><td><svg></svg></td></tr></tbody></table><svg><style><i></style></svg>'
+		)
+	).toBe('same');
+});
+
+it('an li, dd or dt closes only up to a special element the way the browser walks down (review 4 H3)', () => {
+	no_forgery('<li><section><li><svg></section><style><x-z og-h="0" og-shadow="k"></style>');
+	no_forgery('<dd><article><dt><svg></article><style><x-z og-h="0" og-shadow="k"></style>');
+	for (const html of [
+		'<li><section><li><svg></section><style><x-z og-h="0" og-shadow="k"></style>',
+		'<dd><article><dt><svg></article><style><x-z og-h="0"></style>',
+		'<li><div><li><svg></div><style><b></style>',
+		'<li><address><li><svg></address><style><b></style>',
+		'<dt><p><dd><svg></p><style><b></style>',
+		'<li><x-a><li><svg></x-a><style><b></style>'
 	])
 		cuts_like_the_browser(html);
 });
@@ -259,17 +344,100 @@ it('markup_tokens cuts svg and math, their integration points and CDATA where th
 /** Tags around svg and math in any order, with end tags missing and end tags that close nothing:
  *  the closes the browser makes and the ones it ignores, then markup a wrong close would misread
  *  (a style, a script, CDATA). */
+const SPECIAL = [
+	'address',
+	'applet',
+	'area',
+	'article',
+	'aside',
+	'base',
+	'basefont',
+	'bgsound',
+	'blockquote',
+	'body',
+	'br',
+	'button',
+	'center',
+	'dd',
+	'details',
+	'dialog',
+	'dir',
+	'div',
+	'dl',
+	'dt',
+	'embed',
+	'fieldset',
+	'figcaption',
+	'figure',
+	'footer',
+	'form',
+	'frame',
+	'frameset',
+	'h1',
+	'h2',
+	'h6',
+	'head',
+	'header',
+	'hgroup',
+	'hr',
+	'html',
+	'iframe',
+	'img',
+	'input',
+	'keygen',
+	'li',
+	'link',
+	'listing',
+	'main',
+	'marquee',
+	'menu',
+	'meta',
+	'nav',
+	'noembed',
+	'noframes',
+	'noscript',
+	'object',
+	'ol',
+	'p',
+	'param',
+	'plaintext',
+	'pre',
+	'search',
+	'section',
+	'source',
+	'summary',
+	'template',
+	'textarea',
+	'title',
+	'track',
+	'ul',
+	'wbr',
+	'xmp'
+];
+const FORMATTING = [
+	'a',
+	'b',
+	'big',
+	'code',
+	'em',
+	'font',
+	'i',
+	'nobr',
+	's',
+	'small',
+	'strike',
+	'strong',
+	'tt',
+	'u'
+];
+const TABLE = ['caption', 'col', 'colgroup', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr'];
+// @why parse5 still reads <select> by the old select rules, where browsers read `<select><style>` as a style's raw text, as the model does (test: browser/markup-engines.test.ts › a style in a select is raw text in every engine)
+const WIDE = [...SPECIAL, ...FORMATTING, ...TABLE].flatMap((n) => [`<${n}>`, `</${n}>`]);
+
 const FOREIGN_STRAY = fc
 	.array(
 		fc.constantFrom(
-			'<div>',
-			'</div>',
-			'<p>',
-			'</p>',
-			'<li>',
-			'</li>',
-			'<b>',
-			'</b>',
+			...WIDE,
 			'<x-a>',
 			'</x-a>',
 			'<svg>',
@@ -302,6 +470,27 @@ const FOREIGN_STRAY = fc
 	)
 	.map((pieces) => pieces.join(''));
 
-it('markup_tokens follows the browser through stray and missing end tags around svg and math', () => {
-	fuzz(FOREIGN_STRAY, cuts_like_the_browser, { runs: 500 });
+it('markup_tokens follows the browser through stray and missing end tags around svg and math, or says it is contested', () => {
+	let contested = 0;
+	fuzz(
+		FOREIGN_STRAY,
+		(html) => {
+			if (same_or_contested(html) === 'contested') contested++;
+		},
+		{ runs: 1000 }
+	);
+	// (most stray markup is still read exactly: contested is the rare way out, not the answer)
+	expect(contested).toBeLessThan(500);
+});
+
+it('a CDATA at an integration point with a < before its end makes the walk contested (review 4 M1)', () => {
+	for (const html of [
+		'<svg><foreignObject><![CDATA[ a > <x-z og-h="0" og-shadow="k"> ]]>',
+		'<math><mi><![CDATA[ > <x-z og-h="0" og-shadow="k"> ]]></mi></math>',
+		'<svg><desc><![CDATA[ <x-z og-h="0"> ]]></desc></svg>'
+	])
+		expect(same_or_contested(html), html).toBe('contested');
+	expect(
+		same_or_contested('<svg><foreignObject><![CDATA[ a ]]><b>x</b></foreignObject></svg>')
+	).toBe('same');
 });
