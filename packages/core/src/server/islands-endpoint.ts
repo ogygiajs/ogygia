@@ -23,7 +23,7 @@ import { signing_key } from './signing-key.ts';
 import { measures } from 'ogygia:server/server-plugins';
 import { kit_page_ready, kit_page_facts_tail } from './kit-context.ts';
 import { hole_answer_context } from './answer-context.ts';
-import { page_url_of, render_page_facts_tag } from './render-page.ts';
+import { need_page_keys, page_url_of, render_page_facts_tag } from './render-page.ts';
 import { absolutize_hole_html } from './hole-urls.ts';
 import { read_capped } from './capped-body.ts';
 import { KEEP_FALLBACK_HTML, is_keep_fallback } from '../keep-fallback.ts';
@@ -104,6 +104,8 @@ export interface EndpointHost {
 	pass(event: RequestEvent): HtmlPass | undefined;
 	/** whether a hole's server tree reads `page.data` */
 	reads_page_data(id: string): boolean;
+	/** the `page.data` keys a hole's server tree reads, null when the build does not know them */
+	page_keys(id: string): readonly string[] | null;
 }
 
 function foreign_key(k: string | null): boolean {
@@ -252,6 +254,7 @@ export class IslandsEndpoint {
 			0,
 			MAX_BATCH
 		);
+		for (const call of calls) this.#need_page_keys(call, event);
 		// (the stream's signal aborts when the visitor leaves: the holes not rendered yet never are)
 		const stream = batch_stream(
 			calls,
@@ -267,6 +270,13 @@ export class IslandsEndpoint {
 				'x-accel-buffering': 'no'
 			}
 		});
+	}
+
+	#need_page_keys(endpoint: string, event: RequestEvent): void {
+		const q = endpoint.indexOf('?');
+		if (q === -1) return;
+		const target = capability_target(capability_of(new URLSearchParams(endpoint.slice(q + 1))));
+		if (target !== null) need_page_keys(event.request, this.#host.page_keys(target));
 	}
 
 	/** One signed hole rendered in place with THIS request's event (a plugin's `ctx.renderHole`:
@@ -718,6 +728,7 @@ export class IslandsEndpoint {
 
 		const ttl = Number(ttl_raw) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
+		need_page_keys(event.request, this.#host.page_keys(target));
 		const wakes = cap.wakes === '1';
 		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
 		const timing: { queue_ms?: number; render_ms?: number } = {};

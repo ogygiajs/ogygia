@@ -2,6 +2,7 @@ import path from 'node:path';
 import {
 	LATE_SERVER_REGIONS_TOKEN,
 	PAGE_DATA_READS_TOKEN,
+	PAGE_NODES_TOKEN,
 	RUNTIME_URL_TOKEN,
 	SERVER_MAP_TOKENS,
 	server_manifest_maps,
@@ -13,6 +14,8 @@ import { ISLAND_DEPS_INLINE_TOKEN } from './island-deps.ts';
 import { by_key } from './location-map.ts';
 import { page_read_answers, type PageReadAnswers, type PageReadCx } from './page-read-answers.ts';
 import type { Program } from '../program.ts';
+import type { RouteServerNodes } from '../kit.ts';
+import { load_keys } from './load-keys.ts';
 
 const LINE_SEPARATOR = String.fromCharCode(0x2028);
 const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
@@ -63,6 +66,8 @@ export interface RelocateCx extends PageReadCx {
 	note_page_reads(answers: PageReadAnswers): void;
 	/** The URL of the runtime the server leg's pages load, named from everything it compiled. */
 	runtime_url(): string;
+	/** Every page route's server nodes, in Kit's order (kit.ts `route_server_nodes`). */
+	route_nodes(): readonly RouteServerNodes[];
 }
 
 export interface Relocation<Cx = RelocateCx> {
@@ -91,8 +96,32 @@ const PAGE_DATA_READS: Relocation = {
 		const answers = page_read_answers(cx);
 		if (!answers) return () => 'null';
 		cx.note_page_reads(answers);
-		const out: Record<string, boolean> = {};
-		for (const [iid, cause] of answers) out[iid] = cause !== null;
+		const out: Record<string, boolean | string[]> = {};
+		for (const [iid, cause] of answers)
+			out[iid] = cause === null ? false : cause.keys === null ? true : [...cause.keys].sort();
+		const json = JSON.stringify(out);
+		return (quote) => in_literal(json, quote);
+	}
+};
+
+const PAGE_NODES: Relocation = {
+	name: 'page nodes',
+	token: PAGE_NODES_TOKEN,
+	server_only: true,
+	value(cx) {
+		if (!cx.page_reads || !cx.kit) return () => 'null';
+		const by_path = new Map<string, string>();
+		for (const id of cx.module_ids())
+			if (!id.startsWith('\0')) by_path.set(id.split('?')[0].split('\\').join('/'), id);
+		const keys_of = (file: string): true | string[] => {
+			const id = by_path.get(file.split('\\').join('/'));
+			const code = id === undefined ? null : cx.graph(id)?.code;
+			const keys = id === undefined || !code ? null : load_keys(code, id);
+			return keys === null ? true : [...keys].sort();
+		};
+		const out: Record<string, (true | string[] | null)[]> = {};
+		for (const route of cx.route_nodes())
+			out[route.id] = route.nodes.map((file) => (file === null ? null : keys_of(file)));
 		const json = JSON.stringify(out);
 		return (quote) => in_literal(json, quote);
 	}
@@ -173,6 +202,7 @@ export const FILE: Relocation = {
  */
 export const RELOCATIONS: readonly Relocation[] = [
 	PAGE_DATA_READS,
+	PAGE_NODES,
 	server_map('region_url'),
 	server_map('region_name'),
 	server_map('region_render'),

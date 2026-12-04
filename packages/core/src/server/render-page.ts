@@ -45,7 +45,14 @@ import { facts_of as request_facts } from '../plugin/facts.ts';
 import { renders_for_a_page } from './endpoint.ts';
 import type { KitPage } from './kit-context.ts';
 import type { PageSnapshot } from '../page-seed-registry.ts';
-import { look_up_page, lookup_fetched, lookup_opened, type PageFacts } from './page-facts.ts';
+import {
+	look_up_page,
+	lookup_fetched,
+	lookup_opened,
+	type NodeMask,
+	type PageFacts
+} from './page-facts.ts';
+import type { ServerManifestModule } from '../contract/virtual-modules.ts';
 import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
 import { line, warn } from '../messages/server.ts';
@@ -63,10 +70,100 @@ const RULES =
 
 const look_up_said = new WeakMap<Request, 'skipped' | 'asked'>();
 
-/** Where a dev warning goes (the handle's setting). */
-export function configure_render_page(o: { warn: ((message: string) => void) | null }): void {
+type RouteNodes = ServerManifestModule['route_page_nodes'];
+
+/** Where a dev warning goes, and the build's server nodes of each page route (the handle's
+ *  settings). */
+export function configure_render_page(o: {
+	warn: ((message: string) => void) | null;
+	nodes: RouteNodes;
+}): void {
 	const ports = server_ports();
-	if (ports) ports.render_page_warn = o.warn;
+	if (!ports) return;
+	ports.render_page_warn = o.warn;
+	ports.render_page_nodes = o.nodes;
+}
+
+/** The most page paths a process remembers the route of. */
+export const PAGE_ROUTES_KEPT = 512;
+
+class PageRoutes {
+	static #held: PageRoutes | undefined;
+	static get(): PageRoutes {
+		return (PageRoutes.#held ??= new PageRoutes());
+	}
+	static reset(): void {
+		PageRoutes.#held = undefined;
+	}
+	readonly #by_path = new Map<string, string>();
+	readonly #differ = new Set<string>();
+
+	seen(path: string, route: string): void {
+		const by = this.#by_path;
+		if (by.get(path) === route) return;
+		by.delete(path);
+		by.set(path, route);
+		if (by.size > PAGE_ROUTES_KEPT) by.delete(by.keys().next().value!);
+	}
+
+	route(path: string): string | undefined {
+		return this.#by_path.get(path);
+	}
+
+	newly_differs(route: string): boolean {
+		if (this.#differ.has(route)) return false;
+		this.#differ.add(route);
+		return true;
+	}
+
+	trusted(route: string): boolean {
+		return !this.#differ.has(route);
+	}
+}
+
+/** A page request Kit matched to `route_id`: its path's route, for the lookups of it that follow. */
+export function note_page_route(path: string, route_id: string | null): void {
+	const nodes = server_ports()?.render_page_nodes;
+	if (route_id !== null && nodes?.[route_id]) PageRoutes.get().seen(path, route_id);
+}
+
+/**
+ * Which nodes a lookup of `page` runs, for the `page.data` keys its request `need`s (null: every
+ * node). A node runs when its load can return a needed key, or its keys are unknown; so does every
+ * node above the deepest one that runs (a layout guard that may redirect or throw keeps guarding
+ * what is below it), and every node with no server module up to there (Kit answers each with
+ * nothing, which checks the build saw it). Null, and the page is looked up whole, when the route is
+ * not known yet, the build has no answer for it, Kit disagreed with the build about it, or every
+ * node runs anyway.
+ */
+export function plan_lookup(page: URL, need: ReadonlySet<string> | null): NodeMask | null {
+	const table = server_ports()?.render_page_nodes;
+	if (need === null || !table) return null;
+	const routes = PageRoutes.get();
+	const route = routes.route(page.pathname);
+	if (route === undefined || !routes.trusted(route)) return null;
+	const nodes = table[route];
+	if (!nodes) return null;
+	let deepest = -1;
+	nodes.forEach((keys, i) => {
+		if (keys === true || keys?.some((k) => need.has(k))) deepest = i;
+	});
+	if (deepest === nodes.length - 1) return null;
+	return { route, nodes, mask: nodes.map((_, i) => (i <= deepest ? '1' : '0')).join('') };
+}
+
+const needs = new WeakMap<Request, Set<string> | null>();
+
+/**
+ * The islands endpoint, before it renders a request's holes: the `page.data` keys one of them
+ * reads (null: not known). A request's lookup brings the union of what was declared; a request
+ * that declared nothing looks its page up whole.
+ */
+export function need_page_keys(request: Request, keys: readonly string[] | null): void {
+	const had = needs.get(request);
+	if (keys === null || had === null) needs.set(request, null);
+	else if (had === undefined) needs.set(request, new Set(keys));
+	else for (const k of keys) had.add(k);
 }
 
 export { renders_for_a_page };
@@ -92,6 +189,7 @@ type LookUp = {
 	page: URL;
 	fetch: (input: string, init?: RequestInit) => Promise<Response>;
 	decoders: Record<string, (v: unknown) => unknown>;
+	need: ReadonlySet<string> | null;
 };
 /** Why a page-facts look-up's inputs are not its key: a request has one look-up. */
 const ONE_PER_REQUEST = 'a request has one look-up';
@@ -109,6 +207,7 @@ export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
 export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
 
 type Missed = { miss: string };
+type Differs = { differs: string };
 type Waiter = { enter: (place: Place) => void; gone: () => void };
 
 class Lookups {
@@ -139,7 +238,7 @@ class Lookups {
 		return holding >= PAGE_LOOKUPS_AT_ONCE && this.#given_up.size >= holding;
 	}
 
-	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed> {
+	look_up(ask: LookUp, owner: Scope): Promise<PageFacts | Missed | Differs> {
 		const places = this.#places;
 		if (this.#all_given_up()) {
 			this.#stuck.once('stuck', () =>
@@ -160,7 +259,7 @@ class Lookups {
 			let hold: Scope | null = null;
 			let ended = false;
 			let done = false;
-			const settle = (answer: PageFacts | Missed) => {
+			const settle = (answer: PageFacts | Missed | Differs) => {
 				if (done) return;
 				done = true;
 				if (hold) {
@@ -246,19 +345,30 @@ class Lookups {
 	}
 }
 
-/** Ends every page lookup this process holds, and its line counts: the next lookup starts afresh. */
+/** Ends every page lookup this process holds, its line counts and the routes it learned: the next
+ *  lookup starts afresh. */
 export function reset_page_lookups(): void {
 	Lookups.reset();
+	PageRoutes.reset();
 }
 
 function load(
-	{ page, fetch, decoders }: LookUp,
+	{ page, fetch, decoders, need }: LookUp,
 	owner: Scope,
 	lookup: { id: string; signal: AbortSignal }
-): Promise<PageFacts | Missed> {
-	return look_up_page(page, fetch, decoders, owner, lookup).catch((e: unknown): Missed => ({
-		miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
-	}));
+): Promise<PageFacts | Missed | Differs> {
+	const plan = plan_lookup(page, need);
+	return look_up_page(page, fetch, decoders, owner, lookup, plan ?? undefined).then(
+		(answer) => {
+			if (!('differs' in answer) || !plan) return answer;
+			if (PageRoutes.get().newly_differs(plan.route))
+				warn('outside_page_nodes_differ', { path: page.pathname, why: answer.differs });
+			return answer;
+		},
+		(e: unknown): Missed => ({
+			miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
+		})
+	);
 }
 
 /**
@@ -271,16 +381,29 @@ const looked_up = request_local((owner: Scope) =>
 		name: 'page facts',
 		// one look-up: the request owns this flights, and its page, fetch and decoders are its own
 		key: [],
-		ignore: { page: ONE_PER_REQUEST, fetch: ONE_PER_REQUEST, decoders: ONE_PER_REQUEST },
+		ignore: {
+			page: ONE_PER_REQUEST,
+			fetch: ONE_PER_REQUEST,
+			decoders: ONE_PER_REQUEST,
+			need: ONE_PER_REQUEST
+		},
 		run: (ask): Promise<PageFacts | null> =>
 			owner.closed
 				? Promise.resolve(null)
 				: Lookups.get()
 						.look_up(ask, owner)
-						.then((facts) => {
+						.then((first) =>
+							'differs' in first && !owner.closed
+								? Lookups.get().look_up({ ...ask, need: null }, owner)
+								: first
+						)
+						.then((answer) => {
+							const facts: PageFacts | Missed =
+								'differs' in answer ? { miss: answer.differs } : answer;
 							const path = ask.page.pathname;
 							if (!('miss' in facts)) {
 								Lookups.get().worked(path);
+								if (facts.route.id !== null) note_page_route(path, facts.route.id);
 								return facts;
 							}
 							Lookups.get().missed(path, facts.miss);
@@ -370,8 +493,9 @@ export function prepare_render_page(
 	const decoders: Record<string, (v: unknown) => unknown> = {};
 	for (const name in transport ?? {}) decoders[name] = transport![name].decode;
 	// (STALE only once the request has ended: the render goes on without the facts)
+	const need = needs.get(request) ?? null;
 	return looked_up(request)
-		.get({ page, fetch: event.fetch, decoders })
+		.get({ page, fetch: event.fetch, decoders, need })
 		.then((facts) => {
 			answered.set(request, facts === STALE ? null : facts);
 		});
@@ -393,10 +517,12 @@ export function render_page(
 		const warn = server_ports()?.render_page_warn;
 		const url = facts?.url ?? page_url_of(event);
 		const unpredicted = RULES && !facts && look_up_said.get(event.request) === 'skipped';
-		const data =
+		const need = RULES && facts ? needs.get(request) : undefined;
+		const looked =
 			facts && warn
 				? watched_data(facts, warn)
 				: (facts?.data ?? (unpredicted ? unpredicted_data(url.pathname) : {}));
+		const data = need ? asked_data(looked, need, url.pathname) : looked;
 		const params = facts?.params ?? {};
 		const route = facts?.route ?? { id: null };
 		return {
@@ -457,6 +583,20 @@ function unpredicted_data(path: string): Record<string, unknown> {
 		get(target, key, receiver) {
 			if (typeof key === 'string' && !NOT_A_KEY.has(key))
 				note_hole_page_read(path, `page.data.${key}`);
+			return Reflect.get(target, key, receiver);
+		}
+	});
+}
+
+function asked_data(
+	data: Record<string, unknown>,
+	need: ReadonlySet<string>,
+	path: string
+): Record<string, unknown> {
+	return new Proxy(data, {
+		get(target, key, receiver) {
+			if (typeof key === 'string' && !NOT_A_KEY.has(key) && !need.has(key))
+				note_hole_page_read(path, `page.data.${key}, which its request did not ask for`);
 			return Reflect.get(target, key, receiver);
 		}
 	});

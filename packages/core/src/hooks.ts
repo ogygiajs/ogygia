@@ -27,6 +27,7 @@ import { transport as app_transport } from 'ogygia:region';
 import {
 	HAS,
 	region_reads_page_data,
+	route_page_nodes,
 	fn_manifest,
 	rate_limit,
 	router_enabled,
@@ -56,6 +57,7 @@ import {
 } from './server/page-facts.ts';
 import {
 	configure_render_page,
+	note_page_route,
 	note_render_page_ask,
 	prepare_render_page,
 	render_page,
@@ -279,12 +281,19 @@ set_page_recorder((snapshot, seed, remotes, entry, env) => {
 });
 set_tail_reader(() => bag_of()?.tail ?? null);
 set_measure_memo_reader(() => bag_of()?.measure_memo ?? null);
-configure_render_page({ warn: dev ? (m) => console.warn(m) : null });
+configure_render_page({
+	warn: dev ? (m) => console.warn(m) : null,
+	nodes: route_page_nodes
+});
 
 set_kit_event_reader(live_event);
 set_asset_request_reader(() => KitRequestStore.state(), RULES ? note_kit_asset : null);
 const hole_reads_page_data = (id: string): boolean =>
 	region_reads_page_data === null || region_reads_page_data[id] !== false;
+const hole_page_keys = (id: string): readonly string[] | null => {
+	const answer = region_reads_page_data === null ? true : (region_reads_page_data[id] ?? true);
+	return answer === false ? [] : answer === true ? null : answer;
+};
 set_render_page_port({
 	ready(reads_data, region_id, given_code) {
 		const proven = region_id !== null && !hole_reads_page_data(region_id);
@@ -502,7 +511,8 @@ class OgygiaHandle {
 						render_rate: this.render_rate,
 						render_over: (ip) => this.#render_over(ip),
 						pass: (event) => html_pass(plugins, event),
-						reads_page_data: hole_reads_page_data
+						reads_page_data: hole_reads_page_data,
+						page_keys: hole_page_keys
 					})
 				: null;
 	}
@@ -615,6 +625,7 @@ class OgygiaHandle {
 				} catch {}
 				return res;
 			}
+			if (HAS & F_FRAMES) note_page_route(event.url.pathname, event.route.id);
 			// DEVTOOLS for this browser (a BUILD: only one that turned it on — contract/switch.ts). Its
 			// page carries its own events, so it is never stored and never shared-cached.
 			const devtools_on = DEVTOOLS && (!DEVTOOLS_LAZY || devtools_switch(event));

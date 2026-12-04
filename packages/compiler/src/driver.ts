@@ -17,7 +17,8 @@ import {
 	clean_stale_ogygia_dirs,
 	is_route_component,
 	kit_shared_server,
-	type FileEvent
+	type FileEvent,
+	route_server_nodes
 } from './kit.ts';
 import { KIT_ENV_DEV_VERSION, kit_env_build, package_name } from './kit-patches.ts';
 import { run_module_macros } from './macros/pipeline.ts';
@@ -2038,7 +2039,8 @@ export class Compiler implements CoreApp {
 				leg.page_reads = answers;
 			},
 			root: ctx.root,
-			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
+			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash),
+			route_nodes: () => route_server_nodes(ctx.routes, ctx.kit_dirs.routes_dir)
 		});
 		if (out === null) return null;
 		const { s, mapped } = out;
