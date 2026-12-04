@@ -1,13 +1,3 @@
-// The image package's hot paths: laying out a page of images (every `<Img>` render on the server
-// calls lay_out and placeholder_style, and names each file by its recipe), reading a recipe back (every
-// image request), the markdown rewrite of a long post (mdsvex's parse with the image step, then
-// `finish` over its output with a frontmatter cover), the macro over a module
-// with many calls, and the option checks the plugin runs per image and per preset.
-//
-// Inputs are generated: descriptors shaped like the plan's, a post's markdown,
-// empty image files in a fixed scratch folder (the macro and markdown check
-// each file exists; their bytes are never read). The markdown extension is made in setup: making it
-// hashes the package's own files once per process.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

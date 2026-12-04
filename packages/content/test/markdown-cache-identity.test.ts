@@ -1,6 +1,3 @@
-// The on-disk markdown cache keys a page on everything its output depends on: which parse
-// plugins run and with what options, which meta parsers read its fences, and the
-// app's installed packages (#2279). A changed plugin never serves the output of the old one.
 import { afterAll, describe, expect, it } from 'vitest';
 import type { ParsePlugin } from 'mdsvex/compile';
 import fs from 'node:fs';

@@ -1,12 +1,3 @@
-/**
- * svelte.dev admonition blockquotes, as an mdsvex parse plugin. Ports the `blockquote()` handler
- * from @sveltejs/site-kit's renderer:
- *
- *   > [!NOTE] …        →  <blockquote class="note">…</blockquote>
- *   > [!DETAILS] Title →  <blockquote class="note"><details><summary>Title</summary>…</details></blockquote>
- *   > [!LEGACY] …      →  <blockquote><details class="legacy"><summary>Legacy mode</summary>…</details></blockquote>
- *   > [!DEPRECATED] …  →  <blockquote class="deprecated">…</blockquote>
- */
 import type { NodeView, ParsePlugin } from 'mdsvex/compile';
 
 const MARKER = /^\s*\[!(NOTE|LEGACY|DETAILS|DEPRECATED)\]\s?/;

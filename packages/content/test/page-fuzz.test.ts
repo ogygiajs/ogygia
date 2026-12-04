@@ -1,13 +1,3 @@
-/**
- * The whole markdown compile over generated pages: prose with markup and entities, headings with
- * and without `{#id}`, fences in many languages with meta, `:::` containers, code groups and tab
- * groups, under the options that change the page (element overrides, the `<pre>` slot, heading
- * anchors, the code wrapper, a variant generator, the region emit). A page either compiles or
- * fails with a code; one page compiles to one module; the module is a Svelte component Svelte
- * accepts with no warning (a code block's tab stop included); a page the region emit bakes keeps
- * every fence's text, and its search sections hold
- * no fence. Seeded (2334; OGYGIA_FUZZ_SEED, OGYGIA_FUZZ_RUNS).
- */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { compile as svelte_compile } from 'svelte/compiler';
 import { fc } from '@ogygia/config/sim';
@@ -178,7 +168,6 @@ const options: fc.Arbitrary<MarkdownOptions> = fc.record(
 	{ requiredKeys: [] }
 );
 
-/** One page compiled by a preprocess of its own: the module, or the code it failed with. */
 async function compile(
 	source: string,
 	o: MarkdownOptions,
@@ -203,7 +192,6 @@ const decoded = (text: string): string =>
 				: NAMED[name.toLowerCase()]!
 	);
 
-/** Text with no whitespace: a tag the highlighter writes between two tokens reads as a space. */
 const squeezed = (text: string): string => text.replace(WS_G, '');
 
 let warn: ReturnType<typeof vi.spyOn>;

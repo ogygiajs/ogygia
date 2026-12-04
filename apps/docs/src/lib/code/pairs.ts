@@ -1,15 +1,3 @@
-/**
- * Lays a docs page out as pairs: each `##` section's words on the left, its code examples beside
- * them on the right. A page with no top-level code example is left alone, and reads as one column.
- *
- * A Vite pre-transform, like `expandApi()`: it reads the page's top-level blocks from one mdsvex
- * parse and writes the page again, each section as a `section.og-pair` holding a `div.og-words` and
- * a `div.og-codes`, before the markdown compiles. mdsvex reads markdown inside an HTML block, so
- * what moves still compiles as markdown (heading ids, anchors, highlighted code). A fence nested in a
- * list, a callout or a component stays where it is, with its words. Component scripts and styles
- * stay at the top level, where Svelte needs them. The same parse finds each table, and the page is
- * written with the waiver for Svelte's focusable-table check before each one (./tables.ts).
- */
 import { CompilerSession, compile_inputs, type NodeView, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';

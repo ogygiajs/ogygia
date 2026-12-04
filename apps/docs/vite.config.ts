@@ -87,13 +87,6 @@ export default defineConfig(({ command }) => ({
 				code: { meta: [infostring(), diff_markers(), inline_markers()] },
 				parsePlugins: [tables]
 			},
-			// The /playground sub-app's markdown variant: its collections name this preset on their
-			// loader macros. Depth-2 merge means unstated keys INHERIT the docs base above — and the
-			// playground must rely on NOTHING of ours (its own shell, its own colors: the whole
-			// point of the sub-layout split). So the preset restates EVERY key the base sets —
-			// stock defaults, no docs fence markers — making it byte-equivalent to the standalone
-			// playground's pipeline (defaults + overrides). A future edit to the docs base above can
-			// never reach it.
 			presets: {
 				playground: {
 					markdown: {

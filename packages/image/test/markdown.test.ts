@@ -19,7 +19,6 @@ beforeAll(() => {
 
 type Extension = NonNullable<ReturnType<typeof markdown_extension>>;
 
-/** The extension `image()` offers content. */
 function bridge(width?: number, prose?: boolean, animated?: string): Extension {
 	return markdown_extension({
 		...(width === undefined && animated === undefined
@@ -34,7 +33,6 @@ function bridge(width?: number, prose?: boolean, animated?: string): Extension {
 	})!;
 }
 
-/** mdsvex 1.x's compile of `md` with the extension's parse plugin, then `finish` on its output. */
 function render(
 	md: string,
 	b: Extension = bridge(),
@@ -49,7 +47,6 @@ function render(
 	return { body: done.code, lines: done.lines, files: done.files, metadata: done.metadata };
 }
 
-/** `finish` on a document with this frontmatter. */
 function frontmatter(data: Record<string, unknown>): {
 	metadata: Record<string, string>;
 	lines: string[];

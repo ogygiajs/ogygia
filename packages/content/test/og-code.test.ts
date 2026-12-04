@@ -4,8 +4,6 @@ import { snippet_macros } from '../src/macros/snippets.ts';
 import { dedent } from '@ogygia/compiler';
 
 const MARKUP = ['.svelte'] as const;
-// A fake renderer: echoes its inputs so tests assert what the macro EXTRACTED (dedent, lang, meta),
-// independent of the highlighter. Real rendering is exercised by the app build.
 const echo = async (c: CodeCall) =>
 	c.kind === 'md'
 		? `<div data-md>${c.source}</div>`

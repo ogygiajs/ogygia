@@ -1,7 +1,3 @@
-// Every built-in theme, light and dark (by the media query and by `data-theme`), keeps its text
-// pairs at WCAG AA (4.5:1): the accent fill under its contrast text, the faint text on the page and
-// the sidebar, and every token color of the default code palette on the code surface. And no rule
-// dims faint text further with `opacity`, which would undo its ratio.
 import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';

@@ -9,6 +9,7 @@ import { twoslash_highlighters, twoslash_meta } from '../src/lib/markdown/twosla
 type Twoslash = ReturnType<typeof twoslash_highlighters>;
 import { brace_safe, expandTypes } from '../src/lib/markdown/expand-types.ts';
 import { commonmark, to_pfm } from '../src/lib/markdown/commonmark.ts';
+import { sanitize_doc } from '../src/lib/markdown/type-docs.ts';
 
 const html = (md: string) => compile(md, { highlight: false, parse_plugins: [admonitions] }).code;
 
@@ -318,6 +319,22 @@ describe('expandTypes', () => {
 			let c = { d };
 			\`\`\`
 		`);
+	});
+
+	it('a tag in generated reference prose is text, not an element, and one in code stays as written', () => {
+		const doc = dedent`
+			Write <svelte:options runes />, or \`<svelte:head>\`.
+
+			\`\`\`svelte
+			<svelte:window />
+			\`\`\`
+		`;
+		const out = html(sanitize_doc(doc));
+		expect(html(doc)).toContain('<svelte:options runes />');
+		expect(out).not.toContain('<svelte:options');
+		expect(out).toContain('&lt;svelte:options runes /&gt;');
+		expect(sanitize_doc(doc)).toContain('`<svelte:head>`');
+		expect(sanitize_doc(doc)).toContain('<svelte:window />');
 	});
 });
 

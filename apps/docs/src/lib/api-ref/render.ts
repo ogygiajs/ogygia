@@ -1,13 +1,6 @@
-/**
- * API-reference rendering — ApiModule → plain markdown, so everything downstream is the ordinary
- * pipeline: heading ids + TOC, search indexing, the link audit, highlighting on every signature
- * fence, and CodeChrome's header bar. No bespoke markup, no bespoke CSS.
- */
 import type { ApiExport, ApiModule } from './extract.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-/** JSDoc prose with `{@link X}` / `{@link X|label}` as inline code, outside fences and code spans
- *  (expand-api.ts makes the other braces characters). */
 function mdSafe(prose: string): string {
 	const lines = prose.split('\n');
 	let in_fence = false;

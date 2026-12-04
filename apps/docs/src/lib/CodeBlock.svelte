@@ -1,9 +1,4 @@
 <script lang="ts">
-	/**
-	 * Renders highlighted HTML baked at build (`snippets.remote.ts` via Kit `prerender()`, or a
-	 * `defer` server island that calls `highlight.server.ts`). No highlighter in the browser — only
-	 * finished markup.
-	 */
 	import '$lib/styles/code-block.css';
 
 	let {

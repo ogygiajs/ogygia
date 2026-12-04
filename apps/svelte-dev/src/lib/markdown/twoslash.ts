@@ -1,15 +1,3 @@
-/**
- * Twoslash on script fences, as svelte.dev runs it: a `MetaParser` that marks a `js`, `ts` or
- * `svelte` fence `twoslash`, so the highlighter type-checks it, shows its hovers, and reads its
- * `// @errors` / `// @filename` / `// ---cut---` directives. A `js` or `ts` fence gets svelte.dev's
- * hidden preamble first: the svelte and kit types, and stand-ins for `$lib/*`, `$env/*` and
- * `./$types`, which a snippet imports but no file holds.
- *
- * The corpus is written for svelte.dev's own setup, so some fences do not type-check here. The
- * twoslash highlighters render such a fence plain, as one with `+++` / `---` marks is (twoslash
- * drops marks: https://github.com/pngwn/twinkleplop/issues/193). Such a fence loses its directives
- * and what sits above its cut.
- */
 import type { Fence, MetaParser } from '@ogygia/content/markdown';
 import type { HighlightConfig, HtmlHighlighter } from 'mdsvex/highlight';
 import { create_highlighter } from '@twinkleplop/twoslash';
@@ -45,6 +33,7 @@ const PLAIN_CONTEXT: PlainContext = {
 
 const TWOSLASH_RE = /(?:^|\s)twoslash(?:\s|$)/;
 const CUT_G = /\/\/ ---cut(?:-before|-after|-start|-end)?---/g;
+// @why twoslash drops +++ / --- marks, https://github.com/pngwn/twinkleplop/issues/193 (test: test/markdown.test.ts › a fence with +++ / --- marks is not marked, and shows no directive or preamble)
 const MARKS_RE = /\+\+\+[\s\S]*?\+\+\+|---[\s\S]*?---/;
 const KIT_RE = /\$app\/|@sveltejs\/kit|\$service-worker/;
 const LIB_IMPORT_G = /from\s+['"](\$lib\/[^'"]+)['"]/g;

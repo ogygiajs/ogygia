@@ -1,9 +1,3 @@
-/**
- * Markdown extensions: another Vite plugin adds mdsvex parse plugins and a post-mdsvex `finish`
- * step to content's markdown through its plugin object's `api.ogygiaMarkdown`. `content()` holds
- * each offer for as long as the resolved config lists it, and the preprocessor reads the live set
- * per compile.
- */
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -34,7 +28,6 @@ function to_shout(node: NodeView): void {
 	node.attrs.attributes = {};
 }
 
-/** An extension that turns every strong span into a `<Shout>` component and imports it. */
 function shout(salt = 'a'): MarkdownExtension {
 	return {
 		name: 'shout',

@@ -22,7 +22,6 @@ const F = '```';
 
 const message_length = (e: unknown): number => (e instanceof Error ? e.message : String(e)).length;
 
-/** A run's own copy of an input: a cache keeps what it has read, and a run must count the work. */
 class Fresh {
 	#round = 0;
 	of(text: string): string {

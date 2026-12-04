@@ -8,8 +8,6 @@ const PAIR_RE =
 	/<section class="og-pair"><div class="og-words">([\s\S]*?)<\/div><div class="og-codes">([\s\S]*?)<\/div><\/section>/g;
 const TAG_G = /<(h2|p|pre|ul|div|Tab|DockMock|DockSketch)\b/g;
 
-/** Each pair of the compiled page as [its words' tags, its codes' tags]; anything outside a pair
- *  as its own tags. */
 function shape(md: string): unknown[] {
 	const out = page_of(md);
 	assert.ok(out !== null);

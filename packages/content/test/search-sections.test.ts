@@ -1,7 +1,3 @@
-// The search index splits a page into sections where the markdown parser found its headings, never
-// where a line merely looks like one (#2281). A page compiled through the real markdown pipeline
-// carries the sections its one parse read; another source's text is parsed once by the index.
-// Every section keeps its own anchor and text.
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,7 +17,6 @@ async function compile(source: string, options?: MarkdownOptions, filename = '/x
 	return (out as { code: string }).code;
 }
 
-/** The page module a compile of a page in `/x/` gives, as the markdown format reads it. */
 function module_of(code: string, source: () => Promise<string>) {
 	return {
 		default: () => null,

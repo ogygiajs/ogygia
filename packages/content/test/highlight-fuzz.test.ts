@@ -1,12 +1,3 @@
-/**
- * The code highlighter over generated code in every language the docs use, through the same
- * `highlight()` a markdown fence reaches: it never throws, its text is the code exactly, its markup
- * is a closed set of tags with every character escaped, each line's spans close on that line, and
- * one code highlights to one string (its steps as the code grows are bench/highlight.bench.ts's
- * growth cases). Generated fence
- * meta either reads or fails with a code, and ogygia's diff markers come out of the text exactly.
- * Seeded (314; OGYGIA_FUZZ_SEED, OGYGIA_FUZZ_RUNS).
- */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fc } from '@ogygia/config/sim';
 import { dedent } from '@ogygia/core/plugin/utils';
@@ -163,13 +154,10 @@ const ENTITIES: Readonly<Record<string, string>> = {
 const ENTITY_G = /&(?:lt|gt|amp|quot|#39|#123|#125);/g;
 const ENTITY_AT = /^&(?:lt|gt|amp|quot|#39|#123|#125);/;
 
-/** The text a reader sees: the tags taken out and the entities read back. */
 function text_of(html: string): string {
 	return html.replace(/<[^>]*>/g, '').replace(ENTITY_G, (e) => ENTITIES[e]!);
 }
 
-/** What the highlighter shows of `source`: one leading and one trailing newline dropped, as a
- *  fence's are. */
 function shown(source: string): string {
 	return source.replace(/^\n/, '').replace(/\n$/, '');
 }
@@ -177,7 +165,6 @@ function shown(source: string): string {
 const TAG = /<\/?([a-z]+)((?:\s+[a-z-]+="[^"<>{}]*")*)\s*>/gy;
 const ALLOWED: ReadonlySet<string> = new Set(['pre', 'code', 'span']);
 
-/** Why `html` is not a closed set of tags around escaped text, or `null`. */
 function malformed(html: string): string | null {
 	const stack: string[] = [];
 	let at = 0;
@@ -204,13 +191,11 @@ function malformed(html: string): string | null {
 	return stack.length ? `unclosed ${stack.join(', ')}` : null;
 }
 
-/** The body of each line: the markup between `<code>` and `</code>`, split on the newlines. */
 function lines_of(html: string): string[] {
 	const body = /<code>([\s\S]*)<\/code>/.exec(html)?.[1] ?? '';
 	return body.split('\n');
 }
 
-/** Why a line's spans do not all close on that line, or `null`. */
 function line_leaks(html: string): string | null {
 	for (const [i, line] of lines_of(html).entries()) {
 		const opens = line.match(/<span\b/g)?.length ?? 0;
@@ -222,12 +207,8 @@ function line_leaks(html: string): string | null {
 
 const props = { seed: SEED, numRuns: RUNS };
 
-/** A marker the default annotations take out of the text: `[!`, a default verb, then a space,
- *  `#`, `]` or `:`. `[!code ++]` is not one. */
 const CONSUMED_MARKER = /\[!(?:hl|em|focus|dim|add|del|mod|err|warn|info|eval)(?=[\s#\]:])/;
 
-/** Whether `text` is `code` with characters taken out or turned to spaces, nothing added or
- *  moved. */
 function taken_from(text: string, code: string): boolean {
 	let at = 0;
 	for (let i = 0; i < text.length; i++) {
@@ -593,7 +574,6 @@ describe('a string left open ends at its line', () => {
 	];
 	const tail = fc.array(fc.constantFrom(...TAILS), { minLength: 1, maxLength: 4 });
 
-	/** The markup of every line after the first. */
 	const after_first = (html: string): string[] => lines_of(html).slice(1);
 
 	it('an unclosed regex in TypeScript colors only its own line', async () => {

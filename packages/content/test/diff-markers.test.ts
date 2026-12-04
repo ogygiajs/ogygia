@@ -26,7 +26,6 @@ describe('diff_markers', () => {
 		expect(html).toContain('"l diff-add"');
 		expect(html).toContain('"l diff-del"');
 		expect(html).toMatch(/class="twinkleplop[^"]* has-diff-del has-diff-add/);
-		// the stripped source is what was tokenized — the removed line's code is present, marker-free
 		expect(html).toContain('export');
 		expect(html).toContain('$props');
 	});

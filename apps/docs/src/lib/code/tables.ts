@@ -1,14 +1,3 @@
-/**
- * Markdown tables, readable by keyboard and by screen reader.
- *
- * - Every table takes focus: a narrow screen scrolls a wide table sideways inside its own box
- *   (doc-skin.css), and a box that scrolls must take focus for the arrow keys to move it. Svelte
- *   checks a `<table>` that takes focus as a mistake, so `pairs()` writes the waiver for that check
- *   before each table, and the `tables` parse plugin gives the table its `tabindex`.
- * - A table whose top-left heading is blank is a two-way table: its first column names each row.
- *   Those cells become row headings, and the blank corner an ordinary cell, so every value has a
- *   heading on both sides.
- */
 import type { NodeView, ParsePlugin } from 'mdsvex/compile';
 
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';

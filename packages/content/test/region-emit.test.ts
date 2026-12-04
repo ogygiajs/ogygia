@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { component_tag_in, try_region_emit } from '../src/markdown/region-emit.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
-/** A fence as mdsvex 1.x emits it: static markup, every brace a character reference. */
 const fence_embed = (html: string) => html.replaceAll('{', '&#123;').replaceAll('}', '&#125;');
 
 /** A compiled-module skeleton: module script (metadata) + template markup. */

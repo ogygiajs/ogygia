@@ -1,5 +1,3 @@
-// A markdown page that names a plugin macro is read by its format once per text in a module's macro
-// run: the macro check's scripts and markup and the plugin's own regions read the same parse.
 import { expect, it } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
 import type { Profiler } from '../src/driver.ts';

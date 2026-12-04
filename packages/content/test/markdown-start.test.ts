@@ -1,6 +1,3 @@
-// The markdown pipeline's lazy starts (#248): the highlighter is made on first use and kept. A
-// start that fails (a language that failed to load) is not kept: the next render starts again. A
-// compile that fails keeps nothing either. The real languages and mdsvex, each failing once.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { highlight } from '../src/markdown/highlight.ts';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';

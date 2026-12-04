@@ -21,7 +21,6 @@ describe('fence meta parsers', () => {
 	it('infostring() reads chrome meta (title→file, quoted, bare, booleans); ignores line ranges', () => {
 		const f = run_meta([infostring()], fence({ raw_meta: 'title="app.js" copy=false {1-3,5}' }));
 		expect(f.meta).toEqual({ title: 'app.js', file: 'app.js', copy: false });
-		// the {1-3,5} is NOT parsed here — it's the raw infostring the highlighter reads
 		expect(f.meta.highlight).toBeUndefined();
 	});
 

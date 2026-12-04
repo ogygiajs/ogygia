@@ -1,11 +1,3 @@
-// The markdown pipeline's own passes on docs-shaped pages (frontmatter, nested headings, prose
-// with inline code and links, fences, code groups, callout containers): the frontmatter parser
-// over a site's worth of pages, the tab-group and container rewrites, the heading collector (TOC
-// ids, scoping, dedupe), the page parse, and the search index's section fold, split and excerpt.
-//
-// The pages are generated, not read from apps/docs: a docs edit must never move these counts.
-// The full `ogygiaPreprocess` run (mdsvex, highlighted fences) reaches @ogygia/core's built
-// compiler (`dist`), so it waits for Heisenbench's coverage run of a built tree.
 import { bench } from '@bench/heisenbench/bench';
 import { transform_containers } from '../src/markdown/containers.ts';
 import { is_mapping, parseFrontmatter, parse_yaml } from '../src/markdown/frontmatter.ts';
@@ -125,14 +117,11 @@ function sectioned(sections: number): { source: string; headings: Heading[] } {
 	return { source, headings };
 }
 
-/** A long page's plain-text sections, and the `##` headings its collector would hand the fold. */
 function folded(sections: number): { sections: TextSection[]; headings: Heading[] } {
 	const { source, headings } = sectioned(sections);
 	return { sections: page_parse(source).sections, headings };
 }
 
-/** A docs site's pages as the search index reads them: one plain text per page, `k` times
- *  longer. */
 const site_text = (count: number, k: number): string[] =>
 	site(count, k).map((s) =>
 		page_parse(s)
@@ -190,8 +179,6 @@ bench(
 	}
 );
 
-/** A run's own copy of the page: the parse cache keeps a page it has read, and a growth run must
- *  count the parse, not the cache. */
 class Fresh {
 	#round = 0;
 	of(source: string): string {

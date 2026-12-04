@@ -63,8 +63,6 @@ const doc = (i: number, title: unknown = `Page ${i}`): SourceEntry<Meta> =>
 		`
 	}) as unknown as SourceEntry<Meta>;
 
-/** One search over a page with a source, outside the counted run: the search index loads its
- *  section reader (and mdsvex) on its first such page, and a module load is not the case's work. */
 async function loaded_section_reader(): Promise<void> {
 	const c = content({ schema, loader: live_source([doc(0)]).source });
 	await create_search(site({ outline: c }).outline, in_memory)('islands');

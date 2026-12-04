@@ -101,8 +101,6 @@ describe('code dialect', () => {
 		expect(c).toContain('class="og-code"');
 		expect(c).toContain('data-pref="case"');
 		expect(c).toContain('data-pref-set="upper"');
-		// two variant panels inline, and the UPPER variant's uppercased token is present (the
-		// highlighter splits tokens into spans, so assert on the distinguishing token, not the line)
 		expect((c.match(/class="og-variant"/g) ?? []).length).toBe(2);
 		expect(c).toContain('ECHO');
 		expect((c.match(/class="og-variant-btn"/g) ?? []).length).toBe(2);

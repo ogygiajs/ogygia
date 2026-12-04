@@ -1,9 +1,3 @@
-/**
- * The upstream pages are CommonMark (GitHub's dialect), and mdsvex 1.x reads its own (PFM), where
- * `*x*` is strong, not emphasis. This Vite pre-transform migrates each page in memory, with
- * `@mdsvex/migrate`, before anything else reads it, so it renders as its authors wrote it. GitHub
- * alerts (`> [!NOTE]`) stay alerts: the admonitions parse plugin reads them.
- */
 import { migrate } from '@mdsvex/migrate';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';

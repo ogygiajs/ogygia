@@ -3,9 +3,6 @@ import type { MarkdownFormat } from '../src/parse/scan.ts';
 
 const FRONTMATTER_CLOSE_G = /^---[ \t]*\r?$/gm;
 
-/** What content's `text_ranges` reads (the test of the two together is content's
- *  test/markdown-code.test.ts), for the LF pages these tests write: mdsvex 1.x's frontmatter,
- *  fenced code and code spans. */
 export function mdsvex_text(src: string): Array<readonly [number, number]> {
 	const ranges: Array<readonly [number, number]> = [];
 	const code = {
@@ -33,7 +30,6 @@ export function mdsvex_text(src: string): Array<readonly [number, number]> {
 	return ranges;
 }
 
-/** A markdown format read as mdsvex 1.x reads it, for `extensions`. */
 export function markdown_format(...extensions: string[]): MarkdownFormat {
 	return { extensions, text: mdsvex_text };
 }
