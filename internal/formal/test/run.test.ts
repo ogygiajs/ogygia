@@ -1006,6 +1006,44 @@ describe('pnpm formal', () => {
 		);
 	});
 
+	it('fails a liveness property that leads only from the states where its planted bug shows, by the property', () => {
+		const out = check_at(
+			[model('Flights')],
+			edited('Flights', (text) =>
+				text.replace(
+					'(caller[c] = "waiting") ~>',
+					'(caller[c] = "waiting" /\\ Cardinality(Waiting(joined[c])) > 1) ~>'
+				)
+			)
+		);
+		assert.ok(
+			out.failures.some((f) => f.startsWith('Flights: CallerHears leads from')),
+			out.failures.join('\n') || 'no failure at all'
+		);
+	});
+
+	for (const [design, property, element] of [
+		['Flights', 'LastOutStops', 'f'],
+		['HydrateDrain', 'LeftHoldsNoTurn', 'r']
+	] as const)
+		it(`fails ${property} checked only where ${element} = 1, a number set's first element, by the element`, () => {
+			const out = check_at(
+				[model(design)],
+				edited(design, (text) =>
+					text.replace(
+						new RegExp(`^(${property} == \\\\A ${element} \\\\in \\w+ : )`, 'm'),
+						`$1${element} = 1 => `
+					)
+				)
+			);
+			assert.ok(
+				out.failures.some((f) =>
+					f.startsWith(`${design}: ${property} tells ${element} apart from the rest by ${element} = 1`)
+				),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
 		const wake = small_wake();
 		assert.deepEqual(check_models([wake], MODULES, {}).failures, [
