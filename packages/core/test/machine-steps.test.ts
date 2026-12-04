@@ -9,6 +9,7 @@ import type { MachineGraph } from '@ogygia/machine';
 import { batch_stream_graph } from '../src/runtime/frame-nav.ts';
 import { hole_graph, wake_graph } from '../src/runtime/region-machines.ts';
 import { drain_graph } from '../src/runtime/schedule.ts';
+import { page_retry_graph } from '../src/runtime/hole-retries.ts';
 import { region_request } from '../src/server/region-request.ts';
 
 /** Each machine: its graph, and each step with where it is taken. */
@@ -29,6 +30,7 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'retrying -> idle': '#answered: an answer came while it waited',
 			'retrying -> armed': '#hole_armed: the retry connects again and arms its schedule',
 			'retrying -> fetching': '#fetch_html: the retry fetches',
+			'retrying -> failed': "#fetch_failed: the page's retries gave it up while it waited",
 			'offline -> idle': '#answered: an answer came while it waited for the network',
 			'offline -> armed': '#hole_armed: back online, it connects again and arms its schedule',
 			'offline -> fetching': '#fetch_html: back online, it fetches',
@@ -66,6 +68,19 @@ const MACHINES: { graph: () => MachineGraph; taken: Record<string, string> }[] =
 			'sending -> stalled': 'after: no answer for the stream deadline',
 			'reading -> reading': 'streamFrames: a read brought bytes',
 			'reading -> stalled': 'after: quiet for the stream deadline'
+		}
+	},
+	{
+		// runtime/hole-retries.ts `HoleRetries`: its end (the page's) is the machine's stop
+		graph: page_retry_graph,
+		taken: {
+			'calm -> waiting': '#wait_for, from wait: the first hole waits',
+			'waiting -> waiting': '#wait_for, from wait: a 429 asks for a longer wait',
+			'waiting -> trying': "#try: the page's try goes",
+			'waiting -> calm': '#give_up, from #try: no hole waits, or the budget refuses the try',
+			'trying -> waiting': '#wait_for: every hole of the try failed, or it was out too long',
+			'trying -> calm':
+				"answered: the try got its answer; #give_up: the try failed with the policy's tries spent"
 		}
 	},
 	{
