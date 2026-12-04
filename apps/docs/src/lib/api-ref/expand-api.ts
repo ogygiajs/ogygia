@@ -1,48 +1,11 @@
-import { CompilerSession, compile_inputs, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_docs_page } from '../code/docs-page.ts';
 import { DistStamp, extractModule } from './extract.ts';
+import { spans } from './literal.ts';
 import { renderModule } from './render.ts';
 
 const DIRECTIVE = /^MODULE:\s*((?:ogygia|@ogygia\/[\w-]+)(?:\/[\w/-]+)?)\s*$/;
 const CRLF_G = /\r\n/g;
-const BRACE_G = /[{}]/g;
-
-type Span = readonly [start: number, end: number, text: string];
-
-const entity = (b: string) => (b === '{' ? '&#123;' : '&#125;');
-
-function spans(md: string, types: readonly string[]): Span[] {
-	const found: Span[] = [];
-	const plugin: ParsePlugin = { name: 'api-ref spans' };
-	for (const type of types)
-		plugin[type] = {
-			parse: (node, ctx) => () => {
-				const at = node.position;
-				if (at?.end) found.push([at.start.offset, at.end.offset, ctx.text(node)]);
-			}
-		};
-	new CompilerSession().parse(
-		md,
-		compile_inputs({
-			highlight: false,
-			parse_plugins: [plugin],
-			frontmatter: { parse: () => ({}) }
-		})
-	);
-	return found.sort((a, b) => a[0] - b[0]);
-}
-
-function brace_safe(md: string): string {
-	let out = '';
-	let at = 0;
-	for (const [start, end] of spans(md, ['code_span', 'code_fence'])) {
-		if (start < at) continue;
-		out += md.slice(at, start).replace(BRACE_G, entity) + md.slice(start, end);
-		at = end;
-	}
-	return out + md.slice(at).replace(BRACE_G, entity);
-}
 
 /** The Vite plugin: list it before `content()`. */
 export function expandApi(): Plugin {
@@ -70,7 +33,7 @@ export function expandApi(): Plugin {
 			for (const { start, end, name } of quotes) {
 				const mod = await extractModule(name, stamp);
 				for (const file of mod.files) this.addWatchFile(file);
-				out += md.slice(at, start) + brace_safe(renderModule(mod));
+				out += md.slice(at, start) + renderModule(mod);
 				at = end;
 			}
 			return { code: out + md.slice(at), map: null };
