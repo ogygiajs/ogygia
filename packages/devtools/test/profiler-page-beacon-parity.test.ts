@@ -111,6 +111,40 @@ test("attr_changes() is core's over serialized markup with svg and math in it", 
 	);
 });
 
+const SELF_CLOSING_PIECES = [
+	'<svg/>',
+	'<math/>',
+	'<svg><g/></svg>',
+	'<svg><g/><title>t</title></svg>',
+	'<svg><title><b class=x>b</b></title></svg>',
+	'<math><mi/><mi>m</mi></math>',
+	'<style>a<b class=x></style>',
+	'<b class=x>b</b>',
+	'<p>p</p>'
+];
+
+test("attr_changes() is core's over raw markup with foreign tags closed by />", () => {
+	const cases = [
+		'<svg/><style>a<b class=x></style>',
+		'<svg><g/><title><b class=x>b</b></title></svg><style><b class=x></style>'
+	];
+	let s = 7;
+	const rnd = (n: number): number => {
+		s = (s * 1103515245 + 12345) & 0x7fffffff;
+		return s % n;
+	};
+	for (let r = 0; r < 2000; r++) {
+		let html = '';
+		for (let k = 2 + rnd(8); k > 0; k--)
+			html += SELF_CLOSING_PIECES[rnd(SELF_CLOSING_PIECES.length)];
+		cases.push(html);
+	}
+	for (const a of cases) {
+		const b = a.replaceAll('class=x', 'class=y');
+		expect(page.attr_changes(a, b), a).toEqual(attr_changes(a, b));
+	}
+});
+
 test("copy_of() is core's hole_copy_of", () => {
 	for (const e of [
 		'/r?id=1&props=eyJhIjoxfQ',

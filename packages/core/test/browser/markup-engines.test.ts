@@ -236,11 +236,27 @@ test('an end tag a <dialog> keeps from closing in Chromium and WebKit closes thr
 	expect(walked('<x-a><dialog></dialog></x-a>').contested).toBe(false);
 });
 
+test('a formatting end tag with an open <dialog> inside it, which Firefox copies around the dialog, makes the walk contested (seed 5 of review 11)', () => {
+	const html = '<i og-h="2">A<dialog>B</i>C</dialog>';
+	const frame = document.createElement('iframe');
+	document.body.append(frame);
+	const d = frame.contentDocument!;
+	d.open();
+	// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives
+	d.write(`<!doctype html><body>${html}`);
+	d.close();
+	const copies = d.querySelectorAll('[og-h="2"]').length;
+	frame.remove();
+	expect(copies > 1).toBe(server.browser === 'firefox');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<i og-h="2">A<dialog>B</dialog></i>C').contested).toBe(false);
+});
+
 test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
 	for (const html of [
 		'<template><table><form og-h="2">A</form></table></template>',
-		'<template><x-card og-h="1"><tbody><form og-h="2">A</form></x-card></template>',
-		'<template><x-card og-h="1"><tr><form og-h="2">A</form></x-card></template>',
+		'<template><tbody><form og-h="2">A</form></tbody></template>',
+		'<template><tr><form og-h="2">A</form></tr></template>',
 		'<form><template><table><form og-h="2">A</form></table></template></form>'
 	])
 		expect(walked(html).contested, html).toBe(true);
@@ -292,4 +308,45 @@ test('an end tag that closes a formatting element with an og-h mark past a block
 	expect(page_marks(html)).toBe('i i');
 	expect(walked(html).contested).toBe(true);
 	expect(walked('<i>A<div>B</i>C</div>').contested).toBe(false);
+});
+
+test('a table part in a template whose first start tag was not one is dropped by every engine, and the walk drops it too (review 11 H1)', () => {
+	const dropped = (html: string): boolean => {
+		for (const at = new MarkupCursor(html); at.next();)
+			if (at.kind === 1 && html.slice(at.start, at.end).includes('og-h')) return at.open.ignored;
+		return false;
+	};
+	for (const html of [
+		'<template><x-y></x-y><tr og-h="2">A</tr></template>',
+		'<template>A<div></div><td og-h="2">B</td></template>',
+		'<template><span></span><caption og-h="2">C</caption></template>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		const content = (t.firstElementChild as HTMLTemplateElement).content;
+		expect(content.querySelector('[og-h]'), html).toBe(null);
+		expect(dropped(html), html).toBe(true);
+	}
+	expect(dropped('<template><tr><td og-h="2">A</td></tr></template>')).toBe(false);
+	expect(walked('<template><style></style><tr><td>A</td></tr></template>').contested).toBe(false);
+});
+
+test('text or an element the browser moves out of a table (foster parenting) leaves the walk unsure (review 11 H2)', () => {
+	const unsure = (html: string): string => {
+		const at = new MarkupCursor(html);
+		while (at.next());
+		return at.open.unsure;
+	};
+	for (const html of [
+		'<table> A </table>',
+		'<table><span>A</span></table>',
+		'<table><tr><td>X</td></tr><span>A</span></table>',
+		'<table><tbody>A</tbody></table>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		expect(t.firstChild?.nodeName, html).not.toBe('TABLE');
+		expect(unsure(html), html).not.toBe('');
+	}
+	expect(unsure('<table> \t<tr><td>A</td></tr> </table>')).toBe('');
 });

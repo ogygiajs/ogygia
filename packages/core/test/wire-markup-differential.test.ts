@@ -357,6 +357,59 @@ it('a raw-text element read again at the start of the next chunk (its carry) lea
 	expect(foreign.foreign_open).toBe(false);
 });
 
+it('a table part in a template whose first start tag was not one is dropped, and one in a template that opened with one is kept (review 11 H1)', () => {
+	const ignored = (html: string, tag: string): boolean => {
+		for (const at = new MarkupCursor(html); at.next();)
+			if (at.kind === 1 && html.startsWith(tag, at.start)) return at.open.ignored;
+		throw new Error(`no ${tag} in ${html}`);
+	};
+	expect(ignored('<template><x-y></x-y><tr og-h="2">A</tr></template>', '<tr')).toBe(true);
+	expect(ignored('<template>A<div></div><td og-h="2">', '<td')).toBe(true);
+	expect(ignored('<template><span></span><caption og-h="2">', '<caption')).toBe(true);
+	expect(ignored('<template><style></style><tr og-h="2"><td>A', '<tr')).toBe(false);
+	expect(ignored('<template><tr><td og-h="2">A', '<td')).toBe(false);
+	expect(ignored('<template><tbody></tbody><tr og-h="2">', '<tr')).toBe(false);
+	expect(ignored('<template><li><table>F<td og-h="2">H', '<table')).toBe(false);
+	expect(ignored('<template><tr><td>A</td></tr><caption og-h="2">', '<caption')).toBe(true);
+	expect(ignored('<template><col><tr og-h="2">', '<tr')).toBe(true);
+	expect(ignored('<template><td>A</td><tr og-h="2">', '<tr')).toBe(true);
+	expect(ignored('<template><caption></caption><table og-h="2">', '<table')).toBe(true);
+	const contested = (html: string): string => {
+		const open = new OpenElements();
+		for (const at = new MarkupCursor(html, open); at.next(););
+		return open.contested;
+	};
+	expect(
+		contested('<template><tr><td>A</td></tr><tr og-h="2"><td og-h="3">B</td></tr></template>')
+	).toBe('');
+	expect(contested('<template><tbody><tr og-h="2"><td>A</td></tr></tbody></template>')).toBe('');
+	expect(contested('<template><tr><td><tr og-h="2">')).not.toBe('');
+	expect(contested('<i og-h="2">A<dialog>B</i>C</dialog>')).not.toBe('');
+	expect(contested('<i og-h="2">A<dialog>B</dialog></i>C')).toBe('');
+});
+
+it('text or an element the browser moves before a table leaves the walk unsure; whitespace and table parts do not (review 11 H2)', () => {
+	const unsure = (html: string): string => {
+		const open = new OpenElements();
+		for (const at = new MarkupCursor(html, open); at.next(););
+		return open.unsure;
+	};
+	for (const html of [
+		'<table> A </table>',
+		'<table><span>A</span></table>',
+		'<table><tr><td>X</td></tr><span>A</span></table>',
+		'<table><tbody>A</tbody></table>',
+		'<table><tr>A</tr></table>'
+	])
+		expect(unsure(html), html).not.toBe('');
+	for (const html of [
+		'<table> \t<tr><td>A</td></tr> </table>',
+		'<table><caption>A</caption><colgroup><col></colgroup><tbody><tr><td>B</td></tr></tbody></table>',
+		'<table><form></form><style>x</style><script>y</script><template>A</template></table>'
+	])
+		expect(unsure(html), html).toBe('');
+});
+
 it('the walk keeps a form it saw after the form element closed, and lets it go at </form>, as the parser keeps its form pointer', () => {
 	const kept = (html: string): boolean => {
 		const open = new OpenElements();

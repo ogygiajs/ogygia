@@ -503,15 +503,20 @@ function judge(el: RewriteElement, out: unknown, at: Target): Rendered | Failure
 				: `its html does not close everything it opens: ${failure.why}`
 		};
 	if (el.restored) {
-		const lost = lost_mark(el.html, html);
+		const lost = lost_mark(el.html, html, at.context, at.form);
 		if (lost !== null) return { ok: false, code: 'rewrite_marks_lost', name, error: lost };
 	}
 	return { ok: true, html, sheets };
 }
 
-function lost_mark(before: string, after: string): string | null {
-	const was = restored_marks(before);
-	const now = restored_marks(after);
+function lost_mark(
+	before: string,
+	after: string,
+	context: readonly string[],
+	form: boolean
+): string | null {
+	const was = restored_marks(before, context, form);
+	const now = restored_marks(after, context, form);
 	for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h="${id}" was dropped or spoiled`;
 	for (const mark of was.children)
 		if (!now.children.has(mark)) return `the child mark ${mark} was dropped or spoiled`;
@@ -644,7 +649,7 @@ async function run_page(
 	if (ctx.signal.aborted) return;
 	if (typeof out !== 'string')
 		return page_failed(res, ctx, `page returned ${typeof out}, not a string`, null);
-	const lost = lost_mark(before, out);
+	const lost = lost_mark(before, out, unit.context, unit.form);
 	if (lost !== null) return page_failed(res, ctx, `it lost ogygia's marks: ${lost}`, null);
 	unit.cur = out;
 	unit.changed = true;

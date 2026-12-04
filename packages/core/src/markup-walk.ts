@@ -20,6 +20,7 @@ export {
 	ATTRS_HTML,
 	ATTRS_MARK,
 	IMPLIED_CLOSERS,
+	is_formatting,
 	OpenElements,
 	type Space
 } from './open-elements.ts';
@@ -776,10 +777,22 @@ function space_code(s: Space): number {
 	return s === 'svg' ? 2 : 3;
 }
 
+const TABLE_PARTS: ReadonlySet<string> = new Set([
+	'caption',
+	'col',
+	'colgroup',
+	'tbody',
+	'thead',
+	'tfoot',
+	'tr',
+	'td',
+	'th'
+]);
+
 /** What the start tag `name` (lower case), whose name ends at `ne`, carries that changes how it is
  *  read, as `OpenElements.start`'s `attrs` bits: {@link ATTRS_HTML} for a `font`'s `color`, `face`
  *  or `size` or an `annotation-xml`'s `encoding` of `text/html` or `application/xhtml+xml`;
- *  {@link ATTRS_MARK} for an `og-` attribute on a `body` or `html`, an `og-h` on a formatting element. */
+ *  {@link ATTRS_MARK} for an `og-` attribute on a `body` or `html`, an `og-h` on a formatting element or a table part. */
 export function html_attrs(html: string, name: string, ne: number): number {
 	if (name === 'body' || name === 'html') {
 		let bits = 0;
@@ -796,6 +809,14 @@ export function html_attrs(html: string, name: string, ne: number): number {
 			if (name_is(html, vs, ve, 'text/html') || name_is(html, vs, ve, 'application/xhtml+xml'))
 				bits = ATTRS_HTML;
 			return true;
+		});
+		return bits;
+	}
+	if (TABLE_PARTS.has(name)) {
+		let bits = 0;
+		read_attrs(html, ne, (ns, e) => {
+			if (name_is(html, ns, e, 'og-h')) bits = ATTRS_MARK;
+			return bits !== 0;
 		});
 		return bits;
 	}
