@@ -276,6 +276,17 @@ test('a formatting element with an og-h mark that the browser opens again is cop
 	expect(walked('<p><i og-h="2">A</i></p>B').contested).toBe(false);
 });
 
+test('where the model is unsure (a table in a template, an adoption past a block) with a formatting element with an og-h mark open, the browser may copy it, and the walk says it is contested (review 10 sweep)', () => {
+	for (const html of [
+		'<template>B<p><b>C<i og-h="2">D</h2></button>E<table>F</object></template>',
+		'<x-card><object>A<a>B</mi><div>C<i og-h="2"><x-a><a>D</x-card>',
+		'<b>A<div>D<i og-h="4"><td></b>F'
+	])
+		expect(walked(html).contested, html).toBe(true);
+	expect(page_marks('<b>A<div>D<i og-h="4"><td></b>F')).toBe('i i');
+	expect(walked('<b>A<div>D<i><td></b>F').contested).toBe(false);
+});
+
 test('an end tag that closes a formatting element with an og-h mark past a block makes the browser copy it, mark and all, and the walk says it is contested (review 10 sweep)', () => {
 	const html = '<i og-h="2">A<div>B</i>C</div>';
 	expect(page_marks(html)).toBe('i i');
