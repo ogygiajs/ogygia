@@ -1134,5 +1134,14 @@
 		"operator": "boolean",
 		"from": "last(this.#by_name.get('dialog')) > k",
 		"to": "false"
+	},
+	{
+		"id": "rewrite-self-closed-mark-hides-holder",
+		"file": "packages/rewrite/src/hold.ts",
+		"in": "hold_in",
+		"code": "if (at.open.pushed) holds_at.push(name === HELD ? parent_holds : -1);",
+		"operator": "literal",
+		"from": "name === HELD ? parent_holds : -1",
+		"to": "-1"
 	}
 ]
