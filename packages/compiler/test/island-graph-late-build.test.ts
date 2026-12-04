@@ -28,7 +28,7 @@ function write(rel: string, text: string): void {
 }
 
 /** island → a.ts → glob → b.ts → `$app/state`; `page_first`: the client entry imports b.ts too. */
-function glob_app(page_first: boolean): void {
+function glob_app(page_first: boolean, attrs = "wake: 'load'", deep = false): void {
 	root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-late-graph-')));
 	write('package.json', JSON.stringify({ name: 'app', type: 'module' }));
 	write('src/routes/+layout.ts', 'export const csr = false;\n');
@@ -36,7 +36,7 @@ function glob_app(page_first: boolean): void {
 		'src/routes/+page.svelte',
 		dedent`
 			<script>
-				import Island from '$lib/Island.svelte' with { wake: 'load' };
+				import Island from '$lib/Island.svelte' with { ${attrs} };
 			</script>
 			<Island />
 		`
@@ -58,15 +58,16 @@ function glob_app(page_first: boolean): void {
 		`
 	);
 	write(
-		'src/lib/b.ts',
+		deep ? 'src/lib/c.ts' : 'src/lib/b.ts',
 		dedent`
 			import { page } from '$app/state';
 			export const here = () => page.url.pathname;
 		`
 	);
+	if (deep) write('src/lib/b.ts', "export { here } from './c.ts';\n");
 	write(
 		'src/client.ts',
-		`${page_first ? "export { here } from './lib/b.ts';\n" : ''}export { default } from './lib/Island.svelte';\n`
+		`${page_first ? "export { here } from './lib/b.ts';\n" : ''}export { default } from '${attrs.startsWith('wake') && attrs !== "wake: 'none'" ? './lib/Island.svelte' : './routes/+page.svelte'}';\n`
 	);
 	const svelte_dir = path.dirname(createRequire(import.meta.url).resolve('svelte/package.json'));
 	fs.mkdirSync(path.join(root, 'node_modules'), { recursive: true });
@@ -106,6 +107,21 @@ function rules_build() {
 test('a rules build fails with island_graph_late when page code bundles a $app/state reader first and an island reaches it only through a glob', async () => {
 	glob_app(true);
 	await expect(rules_build()).rejects.toThrow(/e\/island_graph_late\?modules=src%2Flib%2Fb\.ts$/m);
+}, 60_000);
+
+test('a rules build fails with island_graph_late naming the $app/state reader one import below a glob-reached module page code bundled first', async () => {
+	glob_app(true, "wake: 'load'", true);
+	await expect(rules_build()).rejects.toThrow(/e\/island_graph_late\?modules=src%2Flib%2Fc\.ts$/m);
+}, 60_000);
+
+test('a rules build of an app whose only region is a hole passes: a hole ships no client code, so no island module is in the client graph', async () => {
+	glob_app(false, "render: 'deferred'");
+	await expect(rules_build()).resolves.toBeDefined();
+}, 60_000);
+
+test('a rules build of an app whose only region is a lake passes: a lake ships no client code, so no island module is in the client graph', async () => {
+	glob_app(false, "wake: 'none'");
+	await expect(rules_build()).resolves.toBeDefined();
 }, 60_000);
 
 test('a rules build passes when an island alone reaches a $app/state reader through a glob: it joins the island graph before its transform', async () => {
