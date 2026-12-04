@@ -262,3 +262,29 @@ for (const [where, html] of [
 		await Promise.resolve();
 		expect(writes.flat()).toEqual([]);
 	});
+
+const R = (inner: string) => `<ogygia-region style="display:contents">${inner}</ogygia-region>`;
+const nest = (n: number, inner: string): string => (n === 0 ? inner : R(nest(n - 1, inner)));
+
+for (const [what, inner] of [
+	['four regions deep, a box', nest(3, '<div style="height: 50px">x</div>')],
+	['five regions deep, text', nest(4, 'hello')],
+	[
+		'seventeen hidden elements, then a box',
+		'<div style="display: none">h</div>'.repeat(17) + '<div style="height: 50px">x</div>'
+	],
+	[
+		'seventeen empty box-less elements, then one with text',
+		'<span style="display: contents"></span>'.repeat(17) +
+			'<span style="display: contents">hello</span>'
+	]
+] as const)
+	it(`a region that holds, ${what}, on screen, is seen by the watch, by a one-off read and by the scroll hold’s box: what the walk can’t reach is not off screen (#2470 review 6)`, async () => {
+		const el = region(inner);
+		expect(on_screen(el), 'a one-off read').toBe(true);
+		const box = drawn_box(el);
+		expect(box !== null && box.top < innerHeight, 'the box').toBe(true);
+		let fired = 0;
+		once_on_screen(el, '0px', () => fired++);
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	});
