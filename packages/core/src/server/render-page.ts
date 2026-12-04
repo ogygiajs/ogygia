@@ -208,8 +208,7 @@ export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
 type Missed = { miss: string };
 type Differs = { differs: string; moved: boolean };
 
-/** The facts of lookups that ran only some loads (the rules build checks them). */
-const masked = new WeakSet<PageFacts>();
+const masked_lookup_facts = new WeakSet<PageFacts>();
 type Waiter = { enter: (place: Place) => void; gone: () => void };
 
 class Lookups {
@@ -367,7 +366,7 @@ function load(
 		.then((answer) => {
 			if (!plan || 'miss' in answer) return answer;
 			if (!('differs' in answer)) {
-				masked.add(answer);
+				if (RULES) masked_lookup_facts.add(answer);
 				return answer;
 			}
 			const routes = PageRoutes.get();
@@ -419,14 +418,9 @@ const looked_up = request_local((owner: Scope) =>
 	})
 );
 
-/**
- * RULES: a lookup that ran only some loads and lacks a key its holes read is looked up whole as
- * well; a key the whole page has breaks `rule_page_lookup_key_skipped` (the build's answer for a
- * load was wrong). The render keeps the answer it was given.
- */
 async function check_masked(ask: LookUp, facts: PageFacts, owner: Scope): Promise<PageFacts> {
 	const need = ask.need;
-	if (!need || !masked.has(facts) || owner.closed) return facts;
+	if (!need || !masked_lookup_facts.has(facts) || owner.closed) return facts;
 	const missing = [...need].filter((k) => !Object.hasOwn(facts.data, k));
 	if (missing.length === 0) return facts;
 	const whole = await Lookups.get().look_up({ ...ask, need: null }, owner);
