@@ -33,7 +33,11 @@ function read_page(source: string): { md: string; nodes: Node[]; waived: boolean
 	};
 	new CompilerSession().parse(
 		raw,
-		compile_inputs({ highlight: false, parse_plugins: [plugin, table_starts(tables)] })
+		compile_inputs({
+			highlight: false,
+			parse_plugins: [plugin, table_starts(tables)],
+			frontmatter: { parse: () => ({}) }
+		})
 	);
 	const { md, moved } = waive(raw, tables);
 	const nodes = spans.map((s) => {
