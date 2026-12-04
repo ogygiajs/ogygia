@@ -423,3 +423,16 @@ test('an island whose hydrate failed keeps every part its walk never owned: a ke
 	expect(region.querySelector('input')!.value, 'what the visitor typed').toBe('typed');
 	expect(region.querySelector('p')!.textContent).toBe('3');
 });
+
+test('an island whose hydrate failed with no server copy kept (a region over 512 KB) says it was not put back (#2437 review 3)', () => {
+	const region = document.createElement('ogygia-region');
+	const ssr = '<!--[--><p>server</p><!--]-->';
+	region.innerHTML = ssr;
+	document.body.append(region);
+	const { value, error } = given_up_value();
+	const mod: Mod = {
+		default: (() => value.count) as unknown as Component<Record<string, unknown>>
+	};
+	expect(() => hydrate_island(region, '/too-big', mod, null, true)).toThrow(error);
+	expect(said.filter((s) => s.includes('island_not_put_back'))).toHaveLength(1);
+});
