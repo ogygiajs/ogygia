@@ -2,6 +2,7 @@ import { MarkupCursor } from '@ogygia/core/internal/instruments';
 import {
 	ascii_lower,
 	custom_name,
+	ForeignStack,
 	page_close,
 	page_open,
 	region_at,
@@ -57,7 +58,7 @@ export interface ScanState {
 	/** the open regions, innermost last: `true` for an island (Svelte-owned inside) */
 	regions: boolean[];
 	/** open svg / math elements */
-	foreign: number;
+	foreign: ForeignStack;
 	/** a matched element still open at the end of the last chunk, how deep in its own name, and why
 	 *  its match test threw, if it did */
 	open: { name: string; depth: number; failed: string | null } | null;
@@ -76,7 +77,7 @@ export function scan_state(region: boolean): ScanState {
 	return {
 		in_body: region,
 		regions: [],
-		foreign: 0,
+		foreign: new ForeignStack(),
 		open: null,
 		pending: [],
 		templates: 0,
@@ -118,10 +119,16 @@ export interface Span {
 	failed: string | null;
 }
 
+/** A matched element a chunk boundary cuts: its name, and why its match test failed, if it threw. */
+export interface Split {
+	name: string;
+	failed: string | null;
+}
+
 export interface Scanned {
 	spans: Span[];
-	/** the name of a matched element the chunk ends inside, if it started in this chunk */
-	split: string | null;
+	/** a matched element the chunk ends inside, if it started in this chunk */
+	split: Split | null;
 	/** the chunk ends where a script may go: outside every region, matched element, template,
 	 *  svg or math, and outside any tag, comment or raw text (`false` when it was not read) */
 	safe: boolean;
@@ -199,11 +206,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				if (name === open.name) open.depth++;
 				continue;
 			}
-			if (name === 'svg' || name === 'math') {
-				if (html.charCodeAt(at.end - 2) !== 47) state.foreign++;
-				continue;
-			}
-			if (state.foreign > 0) continue;
+			if (state.foreign.open(name, html.charCodeAt(at.end - 2) === 47)) continue;
 			if (name === 'template') state.templates++;
 			else if (name === 'body') state.in_body = true;
 			else if (name === 'ogygia-region') state.regions.push(region_at(html, at.ne) === 'island');
@@ -238,9 +241,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				}
 				continue;
 			}
-			if (state.foreign > 0) {
-				if (name === 'svg' || name === 'math') state.foreign--;
-			} else {
+			if (!state.foreign.close(name) && !state.foreign.inside) {
 				if (name === 'ogygia-region') state.regions.pop();
 				else if (name === 'template' && state.templates > 0) {
 					state.templates--;
@@ -256,13 +257,14 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		carry_from === -1 &&
 		open === null &&
 		state.regions.length === 0 &&
-		state.foreign === 0 &&
+		!state.foreign.open_any &&
 		state.templates === 0;
-	let split = open !== null && start !== -1 ? open.name : null;
+	let split: Split | null =
+		open !== null && start !== -1 ? { name: open.name, failed: open.failed } : null;
 	const own: Span[] = [];
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
-		else split ??= s.name;
+		else split ??= { name: s.name, failed: s.failed };
 	return { spans: own, split, safe, frees };
 }
 

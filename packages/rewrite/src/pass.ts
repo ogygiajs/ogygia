@@ -719,12 +719,21 @@ async function rewrite_chunk(
 		res.waiting !== '' || res.outside !== ''
 	);
 	if (scanned.split)
-		res.failed({
-			ok: false,
-			code: 'rewrite_element_split',
-			name: scanned.split,
-			error: 'it did not close before its chunk ended'
-		});
+		res.failed(
+			scanned.split.failed === null
+				? {
+						ok: false,
+						code: 'rewrite_element_split',
+						name: scanned.split.name,
+						error: 'it did not close before its chunk ended'
+					}
+				: {
+						ok: false,
+						code: 'rewrite_element_failed',
+						name: scanned.split.name,
+						error: scanned.split.failed
+					}
+		);
 	if (!scanned.spans.length) {
 		if (res.waiting === '' && res.outside === '') return null;
 		const outside = new Outside(res, scanned);

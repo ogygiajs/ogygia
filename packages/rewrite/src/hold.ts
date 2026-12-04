@@ -1,6 +1,16 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
-import { attr_cuts, decode, HTML_SPACE, tag_name, VOID, type AttrCut } from './reversible.ts';
+import {
+	attr_cuts,
+	decode,
+	ForeignStack,
+	HTML_SPACE,
+	space_of,
+	tag_name,
+	VOID,
+	type AttrCut,
+	type Space
+} from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
@@ -91,7 +101,7 @@ export function hold_out(
 	const parts: HeldPart[] = [];
 	let pos = 0;
 	let root = true;
-	let foreign = 0;
+	const foreign = new ForeignStack();
 	let held: {
 		name: string;
 		start: number;
@@ -105,16 +115,14 @@ export function hold_out(
 		if (at.kind === 1) {
 			const name = tag_name(html, at.start + 1, at.ne);
 			const self = html.charCodeAt(at.end - 2) === 47;
-			const closed = VOID.has(name) || (self && foreign > 0);
-			const opens_foreign = (name === 'svg' || name === 'math') && !self;
+			const space = foreign.open(name, self);
+			const closed = VOID.has(name) || (self && space !== false);
 			if (root) {
 				root = false;
-				if (opens_foreign) foreign++;
 				continue;
 			}
 			if (held !== null) {
 				if (name === held.name && !closed) held.depth++;
-				if (opens_foreign) foreign++;
 				continue;
 			}
 			const el = hold?.asks || content?.asks ? { restored: carries_og_h(html, at.ne) } : NOT_ASKED;
@@ -130,7 +138,6 @@ export function hold_out(
 			} catch (thrown) {
 				return threw('holdContent', name, thrown);
 			}
-			if (opens_foreign) foreign++;
 			if (takes === 'hold') {
 				if (closed) {
 					out.push(html.slice(pos, at.start), mark(parts.length));
@@ -143,7 +150,7 @@ export function hold_out(
 			}
 		} else if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
-			if ((name === 'svg' || name === 'math') && foreign > 0) foreign--;
+			foreign.close(name);
 			if (held !== null) {
 				if (name === held.name && --held.depth === 0) {
 					if (held.content === -1) {
@@ -232,7 +239,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	const placed = new Uint8Array(parts.length);
 	const holders: number[] = Array.from({ length: parts.length }, () => -1);
 	const moved: number[] = [];
-	const stack: { name: string; holds: number; foreign: boolean }[] = [];
+	const stack: { name: string; holds: number; foreign: Space }[] = [];
 	const any_content = parts.some((p) => p.content) || HOLDER_IN.test(html);
 	let mark_end = -1;
 	for (const at = new MarkupCursor(html); at.next();) {
@@ -258,7 +265,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 		const name = tag_name(html, at.start + 1, at.ne);
 		if (name !== HELD) {
 			let holds = -1;
-			const foreign = name === 'svg' || name === 'math' || !!stack[stack.length - 1]?.foreign;
+			const foreign = space_of(name, stack[stack.length - 1]);
 			const self = html.charCodeAt(at.end - 2) === 47;
 			if (any_content) {
 				const { holder } = mark_attrs(html, at.ne);

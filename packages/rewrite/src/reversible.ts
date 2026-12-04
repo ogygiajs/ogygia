@@ -367,7 +367,7 @@ interface Frame {
 	/** settle: a stand-in's real tag */
 	as?: string;
 	/** inside svg / math */
-	foreign: boolean;
+	foreign: Space;
 	/** the region kind this element opened (an `<ogygia-region>`) */
 	region?: 'island' | 'lake' | 'hole';
 }
@@ -508,7 +508,64 @@ function pop_to(stack: Stack<{ name: string; as?: string }>, name: string): void
 	}
 }
 
-function is_custom(name: string, foreign: boolean): boolean {
+/** Which rules a start tag is read by: `false` for HTML, else the foreign space (svg or math), where
+ *  `/>` closes the tag. */
+export type Space = false | 'svg' | 'math';
+
+const SVG_HTML_POINTS: ReadonlySet<string> = new Set(['foreignobject', 'desc', 'title']);
+const MATH_TEXT_POINTS: ReadonlySet<string> = new Set(['mi', 'mo', 'mn', 'ms', 'mtext']);
+
+/** The space of an element named `name` whose parent is `parent`: svg and math open their own, and
+ *  an element inside one stays in it, except inside an HTML integration point (svg's
+ *  `foreignObject`, `desc` and `title`; math's `mi`, `mo`, `mn`, `ms` and `mtext`, `mglyph` and
+ *  `malignmark` aside), where HTML rules are back. */
+export function space_of(
+	name: string,
+	parent: { readonly name: string; readonly foreign: Space } | undefined
+): Space {
+	if (name === 'svg' || name === 'math') return name;
+	const p = parent?.foreign;
+	if (!p) return false;
+	if (p === 'svg') return SVG_HTML_POINTS.has(parent!.name) ? false : 'svg';
+	if (!MATH_TEXT_POINTS.has(parent!.name)) return 'math';
+	return name === 'mglyph' || name === 'malignmark' ? 'math' : false;
+}
+
+/** The svg and math elements open around a reader that keeps no stack of its own: each open
+ *  element of a foreign space, innermost last. HTML elements are not kept. */
+export class ForeignStack {
+	readonly #open: { name: string; foreign: Space }[] = [];
+
+	/** A start tag: its space, kept open unless it closed itself. */
+	open(name: string, self: boolean): Space {
+		const s = space_of(name, this.#open[this.#open.length - 1]);
+		if (s && !self) this.#open.push({ name, foreign: s });
+		return s;
+	}
+
+	/** An end tag: closes the innermost open foreign element of that name, and what it holds. */
+	close(name: string): boolean {
+		for (let i = this.#open.length - 1; i >= 0; i--)
+			if (this.#open[i].name === name) {
+				this.#open.length = i;
+				return true;
+			}
+		return false;
+	}
+
+	/** Some svg or math element is open. */
+	get open_any(): boolean {
+		return this.#open.length > 0;
+	}
+
+	/** Tags here are read by svg or math rules (not inside an HTML integration point). */
+	get inside(): boolean {
+		const top = this.#open[this.#open.length - 1];
+		return top !== undefined && space_of('', top) !== false;
+	}
+}
+
+function is_custom(name: string, foreign: Space): boolean {
 	if (foreign || name.indexOf('-') === -1 || !is_alpha(name.charCodeAt(0))) return false;
 	return !name.startsWith('ogygia-') && !name.startsWith('og-');
 }
@@ -607,7 +664,7 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 	const kind: TransformKind = o.doc ? 'document' : 'region';
 	const csr = o.csr;
 	const planned: boolean[] = [];
-	const stack: Stack<{ name: string; host: number; owned: boolean; foreign: boolean }> = [];
+	const stack: Stack<{ name: string; host: number; owned: boolean; foreign: Space }> = [];
 	let in_body = kind !== 'document';
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.t === 'start') {
@@ -617,7 +674,7 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 			if (close === DROP) continue;
 			if (close !== -1) cut(stack, close);
 			const parent = stack[stack.length - 1];
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+			const foreign = space_of(name, parent);
 			let owned =
 				(name === 'body' && kind === 'document' && csr) || (parent ? parent.owned : o.owned);
 			// a hole: ogygia swaps its inside rather than hydrating it — not Svelte-owned, but reached into
@@ -723,7 +780,7 @@ export function mark_with(
 				cut(stack, close);
 			}
 			const parent = top();
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+			const foreign = space_of(name, parent);
 			const custom = in_body && is_custom(name, foreign);
 			const child_of_host = !!parent && parent.host !== -1 && in_body;
 			// attributes are read only where something records them: a region's kind, a template's
@@ -846,7 +903,7 @@ export function mark_with(
  *  the page in place of its element: an unclosed tag, comment or raw-text element there would take
  *  in the rest of the page, and a stray end tag would close an element of the page around it. */
 export function closes_all(html: string): boolean {
-	const stack: Stack<{ name: string; foreign: boolean }> = [];
+	const stack: Stack<{ name: string; foreign: Space }> = [];
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 1) {
 			const name = tag_name(html, at.start + 1, at.ne);
@@ -854,7 +911,7 @@ export function closes_all(html: string): boolean {
 			if (close === DROP) continue;
 			if (close !== -1) cut(stack, close);
 			const parent = stack[stack.length - 1];
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+			const foreign = space_of(name, parent);
 			const self = html.charCodeAt(at.end - 2) === 47;
 			if (!(VOID.has(name) || (self && foreign))) push(stack, { name, foreign });
 		} else if (at.kind === 2) {
@@ -958,6 +1015,13 @@ function host_id(value: string): number {
 	return /^(?:0|[1-9]\d{0,8})$/.test(value) ? Number(value) : -1;
 }
 
+function child_ref(value: string): { k: number; i: number } | null {
+	const dot = value.indexOf('.');
+	const k = dot === -1 ? -1 : host_id(value.slice(0, dot));
+	const i = k === -1 ? -1 : host_id(value.slice(dot + 1));
+	return i === -1 ? null : { k, i };
+}
+
 /** The ids of the hosts a render's output gives a plan: the start tags that carry both `og-h` and
  *  `og-shadow`, as the browser reads them. Only the tags where `og-shadow` is spelled are read (no
  *  second tokenization; never a per-tag search, which is quadratic in the gap to the next mark). */
@@ -979,7 +1043,10 @@ export function planned_hosts(html: string): Set<number> {
 			const k = h === undefined ? -1 : host_id(decode(h));
 			if (shadow && k !== -1) plan.add(k);
 			at = find(html, OG_SHADOW, t.end);
-		} else at = find(html, OG_SHADOW, at + 1);
+			continue;
+		}
+		const next = t === null ? -1 : t.start > at ? t.start : html.indexOf('<', at);
+		at = next === -1 ? -1 : find(html, OG_SHADOW, next);
 	}
 	return plan;
 }
@@ -1099,10 +1166,9 @@ function settle_with(
 			const is_t = body.startsWith('og-t ');
 			if (!is_c && !is_t) continue;
 			const sp = body.indexOf(' ', 5);
-			const id = body.slice(5, sp === -1 ? body.length : sp);
-			const dot = id.indexOf('.');
-			const k = Number(id.slice(0, dot));
-			const i = Number(id.slice(dot + 1));
+			const ref = child_ref(body.slice(5, sp === -1 ? body.length : sp));
+			const k = ref?.k ?? -1;
+			const i = ref?.i ?? -1;
 			out.push(html.slice(pos, tok.start));
 			pos = tok.end;
 			if (is_c && body.endsWith(' c')) {
@@ -1145,7 +1211,7 @@ function settle_with(
 			const og_c = has_og ? attrs.find((a) => a.name === 'og-c') : undefined;
 			const og_h = has_og ? attrs.find((a) => a.name === 'og-h' || a.name === 'og-u') : undefined;
 			const og_s = has_og && attrs.some((a) => a.name === 'og-s');
-			const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+			const foreign = space_of(name, parent);
 			const is_host = !!og_h;
 			// the render introduced this element: inside a host, not a tagged child, or inherited
 			let introduced = false;
@@ -1185,14 +1251,13 @@ function settle_with(
 				}
 			}
 			if (og_c) {
-				const dot = og_c.value.indexOf('.');
-				const k = Number(og_c.value.slice(0, dot));
+				const ref = child_ref(og_c.value);
+				const k = ref?.k ?? -1;
 				if (!plan.has(k)) remove.add('og-c');
 				// (a tagged child that is itself a host ogygia won't restore is server markup: its own runtime
 				// adopts it by the attributes the render gave it — they are not Svelte's to reset)
 				else if (!planned_host && og_h?.name !== 'og-u') {
-					const was =
-						record.hosts.get(k)?.children.get(Number(og_c.value.slice(dot + 1)))?.attrs ?? {};
+					const was = record.hosts.get(k)?.children.get(ref!.i)?.attrs ?? {};
 					reset = attr_diff(attrs, was, new Set());
 				}
 			}
@@ -1272,11 +1337,11 @@ interface TreeFrame {
 	name: string;
 	owner: number;
 	tree: boolean;
-	foreign: boolean;
+	foreign: Space;
 }
 
 interface TreeHost {
-	k: string;
+	k: number;
 	shadow: Attr;
 	hits: Uint8Array;
 }
@@ -1314,16 +1379,16 @@ export function with_used_sheets(html: string, used: readonly UsedSheet[]): stri
 		let shadow: Attr | undefined;
 		if (has_og)
 			for (const a of attrs) {
-				if (a.name === 'og-c' && tree && a.value.slice(0, a.value.indexOf('.')) === hosts[owner].k)
-					tree = false;
+				if (a.name === 'og-c' && tree && child_ref(a.value)?.k === hosts[owner].k) tree = false;
 				else if (a.name === 'og-h') og_h ??= a;
 				else if (a.name === 'og-shadow') shadow ??= a;
 			}
 		if (tree) need_sheets(name, attrs, used, hosts[owner].hits);
-		const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
+		const foreign = space_of(name, parent);
 		let frame: TreeFrame = { name, owner, tree, foreign };
-		if (og_h && shadow) {
-			hosts.push({ k: og_h.value, shadow, hits: new Uint8Array(used.length) });
+		const k = og_h && shadow ? host_id(og_h.value) : -1;
+		if (k !== -1) {
+			hosts.push({ k, shadow: shadow!, hits: new Uint8Array(used.length) });
 			frame = { name, owner: hosts.length - 1, tree: true, foreign };
 		}
 		if (!VOID.has(name) && !(tok.self && foreign)) push(stack, frame);
@@ -1387,20 +1452,26 @@ export function remap(html: string, map: (id: number) => number | undefined): st
 	if (html.indexOf('og-') === -1) return html;
 	const parts: string[] = [];
 	let pos = 0;
-	const move = (at: number) => {
-		const r = read_id(html, at);
-		if (!r) return;
-		const to = map(r.id);
-		if (to === undefined || to === r.id) return;
-		parts.push(html.slice(pos, at), String(to));
-		pos = r.end;
+	const move = (at: number, end: number, id: number, tail: string) => {
+		const to = map(id);
+		if (to === undefined || to === id) return;
+		parts.push(html.slice(pos, at), String(to), tail);
+		pos = end;
 	};
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 1)
-			visit_attrs(html, at.ne, (ns, ne, vs, _ve, vq) => {
-				if (vq !== -1 && ne - ns === 4 && is_id_mark(html, ns)) move(vs);
+			visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
+				if (vq === -1 || ne - ns !== 4 || !is_id_mark(html, ns)) return;
+				const v = decode(html.slice(vs, ve));
+				const dot = (html.charCodeAt(ns + 3) | 32) === 99 ? v.indexOf('.') : v.length;
+				if (dot === -1 || (dot < v.length && host_id(v.slice(dot + 1)) === -1)) return;
+				const id = host_id(v.slice(0, dot));
+				if (id !== -1) move(vs, ve, id, v.slice(dot));
 			});
-		else if (at.kind !== 0 && at.kind !== 2 && is_id_comment(html, at.start)) move(at.start + 9);
+		else if (at.kind !== 0 && at.kind !== 2 && is_id_comment(html, at.start)) {
+			const r = read_id(html, at.start + 9);
+			if (r) move(at.start + 9, r.end, r.id, '');
+		}
 	}
 	if (pos === 0) return html;
 	parts.push(html.slice(pos));
@@ -1479,12 +1550,12 @@ export function restored_ids(html: string): Set<number> {
 	for (const at = new MarkupCursor(html); at.next();)
 		if (at.kind === 1) {
 			let first = true;
-			visit_attrs(html, at.ne, (ns, ne, vs, _ve, vq) => {
+			visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
 				if (!first || ne - ns !== 4 || !is_id_mark(html, ns)) return;
 				if ((html.charCodeAt(ns + 3) | 32) !== 104) return;
 				first = false;
-				const r = vq === -1 ? null : read_id(html, vs);
-				if (r) out.add(r.id);
+				const id = vq === -1 ? -1 : host_id(decode(html.slice(vs, ve)));
+				if (id !== -1) out.add(id);
 			});
 		}
 	return out;

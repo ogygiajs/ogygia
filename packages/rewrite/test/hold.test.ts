@@ -581,7 +581,7 @@ describe('a held element that never closes', () => {
 		for (const [html, part] of [
 			[
 				'<x-card><x-panel><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel><b>after</b></x-card>',
-				'<x-panel><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel>'
+				'<svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg>a</x-panel><b og-c="0.1">after</b>'
 			],
 			[
 				'<x-card><svg><foreignObject><x-panel/>z</x-panel></foreignObject></svg><b>after</b></x-card>',
