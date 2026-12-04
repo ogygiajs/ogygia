@@ -17,7 +17,9 @@ let heard: RegionFailedEvent[] = [];
 const realms = [
 	{
 		name: 'test',
-		client: { hooks: { regionFailed: (e: RegionFailedEvent) => void heard.push(e) } }
+		client: {
+			hooks: { regionFailed: (e: RegionFailedEvent) => void heard.push(e) }
+		}
 	}
 ];
 
@@ -102,6 +104,42 @@ test('a woken region whose later render throws is taken down: said once as a fai
 	expect(heard.map((e) => e.el === el)).toEqual([true]);
 	expect(region_now(el)?.live, 'its island taken down').toBe(false);
 	expect(el.querySelector('[data-rig]'), 'its markup gone').toBeNull();
+});
+
+test('a render a first effect queued for a few microtasks later, that throws, is said once whichever step of the wake it lands in', async () => {
+	for (let later = 0; later <= 24; later++) {
+		errors = [];
+		heard = [];
+		let rerender: (() => void) | undefined;
+		const { el, entry, wake, stop } = woken(`effect-queues-a-throw-${later}`, (code, again) => {
+			if (code === 'mount') rerender = again;
+			if (code === 'render') throw new Error('the render throws');
+			if (code !== 'effects') return undefined;
+			let left = later;
+			const on = () => (left-- > 0 ? queueMicrotask(on) : rerender!());
+			queueMicrotask(on);
+			return undefined;
+		});
+		try {
+			await expect
+				.poll(() => wake.at(-1), {
+					timeout: 5_000,
+					message: `${later} microtasks later`
+				})
+				.toBe('failed');
+			await settled();
+		} finally {
+			stop();
+		}
+		const told = said('island_hydrate_failed', entry) + said('region_rerender_failed', entry);
+		expect(told, `${later} microtasks later: said once`).toBe(1);
+		expect(
+			heard.map((e) => e.el === el),
+			`${later} microtasks later`
+		).toEqual([true]);
+		expect(region_now(el)?.live, `${later} microtasks later: taken down`).toBe(false);
+		document.body.innerHTML = '';
+	}
 });
 
 test('a first effect that takes its own region off the page and then throws is said once, as a failed hydrate', async () => {
