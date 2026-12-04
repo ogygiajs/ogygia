@@ -64,7 +64,13 @@ import {
 	registry_stub_source,
 	static_script_specs
 } from './link/registry-stub.ts';
-import { island_host_loaded, type HandedRuntime, type ServerHandoff } from './link/emit-gate.ts';
+import {
+	island_host_loaded,
+	skipped_islands,
+	type HandedRuntime,
+	type ServerHandoff,
+	type SkippedIsland
+} from './link/emit-gate.ts';
 import { opaque_stamp_edits } from './ownership-stamps.ts';
 import { MapChain, type StepMap } from './map-chain.ts';
 import type { SourceMapInput } from '@jridgewell/remapping';
@@ -1339,14 +1345,15 @@ export class Compiler implements CoreApp {
 	/**
 	 * Client leg: the runtime chunk + one deterministic chunk per deduped hydrate region. `loaded` —
 	 * the server leg's transformed-module set (the handoff the plugin reads) — gates the emit to
-	 * islands whose HOST the server bundle actually contains; `null` (no handoff: standalone, or a
-	 * client-only build) keeps every prescanned island, as before. Returns how many were skipped.
+	 * islands one of whose HOSTS the server bundle actually contains; `null` (no handoff: standalone,
+	 * or a client-only build) keeps every prescanned island, as before. Returns the skipped islands,
+	 * each with its region and hosts, root-relative and sorted.
 	 */
 	emit_build_chunks(
 		leg: BuildLeg,
 		emitFile: EmitChunk,
 		{ emitRuntime, loaded = null }: { emitRuntime: boolean; loaded?: Set<string> | null }
-	): number {
+	): SkippedIsland[] {
 		if (emitRuntime) {
 			const feat = this.#ctx.runtime_features(this.#feature_hash);
 			leg.runtime_entry_ref = emitFile({
@@ -1355,20 +1362,22 @@ export class Compiler implements CoreApp {
 				name: RUNTIME_ENTRY_NAME + (feat ? `-${feat}` : '')
 			});
 		}
-		const { region_kinds, by_id, registry } = this.program;
-		let skipped = 0;
+		const { region_kinds, by_id, registry, id_hosts } = this.program;
+		const skipped: SkippedIsland[] = [];
 		for (const [rid, kind] of region_kinds) {
 			if (kind !== 'hydrate') continue;
 			const virtualPath = by_id.get(rid);
 			if (!virtualPath) continue;
 			if (leg.island_entry_refs.has(rid)) continue;
-			if (!island_host_loaded(registry.get(virtualPath)?.hostPath, loaded)) {
-				skipped++;
+			const entry = registry.get(virtualPath);
+			const hosts = entry?.hostPath ? [...(id_hosts.get(rid) ?? [entry.hostPath])] : [];
+			if (!island_host_loaded(hosts, loaded)) {
+				skipped.push({ island: entry?.componentPath ?? virtualPath, region: rid, hosts });
 				continue;
 			}
 			this.emit_island_entry(leg, emitFile, rid, virtualPath);
 		}
-		return skipped;
+		return skipped_islands(this.#ctx.root, skipped);
 	}
 
 	/**
