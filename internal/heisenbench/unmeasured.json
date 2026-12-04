@@ -10241,8 +10241,12 @@
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~93435f",
-			"reason": "once per config, only when Kit's $app alias leads to a folder that is not Kit: says kit_app_alias_not_kit; proven in packages/compiler/test/kit-running.test.ts"
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc",
+			"reason": "once per config, only when Kit's $app alias leads to a folder that is not Kit: says kit_app_alias_not_kit once per folder; proven in packages/compiler/test/kit-running.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc > once:1~95d275",
+			"reason": "once per folder in a session: the kit_app_alias_not_kit warning itself; proven in packages/compiler/test/kit-running.test.ts"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
