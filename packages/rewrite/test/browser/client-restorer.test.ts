@@ -29,7 +29,6 @@ test('a mismatch the document’s own restore recorded is said once the boot has
 	w.__og_restore = restore as NonNullable<PageGlobals['__og_restore']>;
 	w.__og_restore_log = [{ kind: 'mismatch', host: 'demo-card', t: 0, diff: 'at <p>: text' }];
 	client.boot!({ kitPage: false });
-	// (the page has its restorer: an answer restores at once, so nothing waits on the wording)
 	const tpl = document.createElement('template');
 	tpl.innerHTML = '<p>in</p>';
 	expect(client.hooks!.answerParsed!({ fragment: tpl.content })).toBeUndefined();

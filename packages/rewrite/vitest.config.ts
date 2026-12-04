@@ -15,7 +15,7 @@ function chunks(name: string, load: (file: string) => Promise<never> | undefined
 			{
 				name,
 				load(id: string) {
-					const file = id.split('/rewrite/src/')[1];
+					const file = id.split('/rewrite/src/')[1]?.split('?')[0];
 					return file === undefined ? undefined : load(file);
 				}
 			}
