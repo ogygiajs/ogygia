@@ -194,3 +194,44 @@ describe('a page an earlier transform rewrote', () => {
 		expect(CODE_ID_RE.exec(again)?.[1]).toMatch(/^top-b-code-/);
 	});
 });
+
+describe('a page content rewrites itself before it parses', () => {
+	it('a link after a callout and a code group names the line it was written on', async () => {
+		const page = [
+			'::: tip Note',
+			'[a](/a)',
+			':::',
+			'',
+			'::: code-group',
+			'```bash [npm]',
+			'npm i x',
+			'```',
+			'```bash [pnpm]',
+			'pnpm add x',
+			'```',
+			':::',
+			'',
+			'[b](/b)',
+			''
+		].join('\n');
+		const code = await compile_plain('/app/src/content/ext/callout.md', page);
+		expect(/"href":"\/a","text":"a","line":(\d+)/.exec(code)?.[1]).toBe('2');
+		expect(/"href":"\/b","text":"b","line":(\d+)/.exec(code)?.[1]).toBe('14');
+	});
+
+	it('a rewritten page with a callout scopes a moved code block by the heading written before it', async () => {
+		const page = ['::: tip', 'x', ':::', '', MOVED_PAGE].join('\n');
+		const shifted = [0, 1, 2, 3, 4, ...MOVED_WRITTEN.slice(1).map((l) => l + 4)];
+		hold_markdown_extensions([
+			plugin({
+				name: 'moved',
+				cache_key: () => 'moved',
+				written: (source: string) =>
+					source === page ? { key: 'c', at: (line: number) => [shifted[line] ?? line, 0] } : null
+			})
+		]);
+		const code = await compile_plain('/app/src/content/ext/callout-moved.md', page);
+		expect(CODE_ID_RE.exec(code)?.[1]).toMatch(/^top-a-code-/);
+		expect(LINK_LINE_RE.exec(code)?.[1]).toBe('15');
+	});
+});
