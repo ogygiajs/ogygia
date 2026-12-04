@@ -7,6 +7,7 @@ import {
 	__heisenbench as highlight_private
 } from '../src/markdown/highlight.ts';
 import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
+import { first_cause } from '../src/messages/cause.ts';
 import { TAB_STOP_OK } from '../src/markdown/document.ts';
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
@@ -265,7 +266,7 @@ bench('twoslash load: a load error is walked to its cause and read as a missing 
 	const thrown = new Error('load failed', {
 		cause: new Error('import failed', { cause: missing })
 	});
-	const cause = highlight_private.first_cause(thrown);
+	const cause = first_cause(thrown);
 	return (
 		Number(highlight_private.not_installed(cause, TWOSLASH_PACKAGE)) +
 		Number(highlight_private.not_installed(new Error('a syntax error'), TWOSLASH_PACKAGE))

@@ -135,7 +135,8 @@ const DOCUMENT = {
 	headings: { min: 2, max: 4 },
 	anchors: true,
 	code_ids: true,
-	overrides: []
+	overrides: [],
+	written: (line: number): readonly [number, number] => [line, 0]
 } as const;
 
 bench(
