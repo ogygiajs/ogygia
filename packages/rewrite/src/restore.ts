@@ -167,12 +167,14 @@ export function restore_with(
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
 	const from: ParentNode | null = root === page ? page.body : (root as ParentNode);
-	if (from && 'querySelectorAll' in from) {
+	const into = root !== page && root === doc ? doc.head : head;
+	if (from && into && 'querySelectorAll' in from) {
 		for (const el of Array.from(from.querySelectorAll('[data-og-head],style[data-og-stand-ins]'))) {
+			if (el.parentNode === into) continue;
 			const key = el.getAttribute('data-og-head');
 			const sel = key === null ? 'style[data-og-stand-ins]' : `[data-og-head="${esc(key)}"]`;
-			if (head.querySelector(sel)) el.remove();
-			else head.appendChild(el);
+			if (into.querySelector(sel)) el.remove();
+			else into.appendChild(el);
 		}
 	}
 
