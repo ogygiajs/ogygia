@@ -1,6 +1,7 @@
 import type { Heading } from '../index.ts';
 import { OgygiaError } from '../messages/runtime.ts';
 import { page_parse } from '../markdown/page-parse.ts';
+import { error_at } from '../markdown/text-ranges.ts';
 import {
 	compiled_sections,
 	fold_sections,
@@ -8,7 +9,7 @@ import {
 	type PageSection
 } from '../markdown/sections.ts';
 
-type IndexedPage = { source?: () => Promise<string>; meta?: unknown };
+export type IndexedPage = { source?: () => Promise<string>; meta?: unknown };
 
 function headings_of(meta: unknown): Heading[] {
 	if (typeof meta !== 'object' || meta === null || !('headings' in meta)) return [];
@@ -22,10 +23,7 @@ async function parsed_sections(source: () => Promise<string>, page: string | nul
 	} catch (e) {
 		throw new OgygiaError('content_search_page_refused', {
 			page,
-			line:
-				typeof e === 'object' && e !== null && 'line' in e && typeof e.line === 'number'
-					? e.line
-					: null,
+			line: error_at(e).line,
 			message: e instanceof Error ? e.message : String(e)
 		});
 	}
@@ -42,20 +40,11 @@ export async function page_sections(
 	return fold_sections(await parsed_sections(source, name), headings_of(page.meta));
 }
 
-/**
- * Split a page into `{ heading, text }` chunks: the lead, then one per collected heading
- * (`meta.headings`), each with the plain text mdsvex reads under it up to the next one. A page
- * `markdown()` compiled brings the chunks its compile read, so it is not parsed again; another
- * source's text is parsed once here. A collected heading the page does not show keeps its chunk,
- * with no text.
- *
- * @heisenbench linear in page
- */
+/** @heisenbench linear in page */
 export function split_sections(page: IndexedPage): Promise<PageSection[]> {
 	return page_sections(page, null);
 }
 
-/** A page's plain text, its headings with it, as the search index reads it. */
 export async function strip_prose(page: IndexedPage): Promise<string> {
 	let out = '';
 	for (const c of await split_sections(page)) {

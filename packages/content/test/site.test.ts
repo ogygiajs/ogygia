@@ -15,8 +15,13 @@ const mint_site = (
 	opts: Partial<Parameters<typeof siteRaw>[0]> = {}
 ) => siteRaw({ outline: outlineArg, ...opts });
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
-import { build_docs, orama_engine, rerank } from '../src/site/search.ts';
-import { split_sections, strip_prose } from '../src/site/search-sections.ts';
+import {
+	build_docs,
+	orama_engine,
+	rerank,
+	split_sections,
+	strip_prose
+} from '../src/site/search.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { compiled } from './_compile.ts';
 

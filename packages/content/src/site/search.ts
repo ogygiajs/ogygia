@@ -1,6 +1,8 @@
 import type { LinkRef } from '../index.ts';
 import { href_of, OUTLINE_TOKEN, type Collection, type Outline } from './outline.ts';
 import { is_dimensioned } from './dimensions.ts';
+import type { IndexedPage } from './search-sections.ts';
+import type { PageSection } from '../markdown/sections.ts';
 import { OgygiaError } from '../messages/runtime.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { escapeText as esc_html } from '@ogygia/core/plugin/utils';
@@ -80,6 +82,22 @@ function data_text(src: string): string {
 		.replace(MD_MARKS_G, ' ')
 		.replace(WS_G, ' ')
 		.trim();
+}
+
+/**
+ * Split a page into `{ heading, text }` chunks: the lead, then one per collected heading
+ * (`meta.headings`), each with the plain text mdsvex reads under it up to the next one. A page
+ * `markdown()` compiled brings the chunks its compile read, so it is not parsed again; another
+ * source's text is parsed once here. A collected heading the page does not show keeps its chunk,
+ * with no text.
+ */
+export async function split_sections(page: IndexedPage): Promise<PageSection[]> {
+	return (await import('./search-sections.ts')).split_sections(page);
+}
+
+/** A page's plain text, its headings with it, as the search index reads it. */
+export async function strip_prose(page: IndexedPage): Promise<string> {
+	return (await import('./search-sections.ts')).strip_prose(page);
 }
 
 /**

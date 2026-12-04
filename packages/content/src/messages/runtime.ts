@@ -204,8 +204,8 @@ export const CONTENT_ERRORS = {
 		`
 	},
 	content_search_page_refused: {
-		text: (a: { page: string | null; line: number | null; message: string }): string =>
-			`the search index cannot read ${a.page === null ? 'a page' : `the page ${a.page}`}${a.line === null ? '' : `, line ${a.line}`}, mdsvex refuses it: ${a.message}`,
+		text: (a: { page: string | null; line: number; message: string }): string =>
+			`the search index cannot read ${a.page === null ? 'a page' : `the page ${a.page}`}, line ${a.line}, mdsvex refuses it: ${a.message}`,
 		details: (): string => prose`
 			The search index reads a page that markdown() did not compile (a source's own text) with
 			mdsvex, the parser markdown() compiles with. A page mdsvex refuses (a footnote with no
