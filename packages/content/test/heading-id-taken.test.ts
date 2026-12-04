@@ -8,18 +8,14 @@ const compile = async (content: string) =>
 
 describe('a heading that asks for an id another heading has', () => {
 	it('fails the build with a code naming the page, both headings and the fix', async () => {
-		const err = await compile(dedent`
+		const taken = compile(dedent`
 			## A
 
 			## X {#a}
-		`).catch((e: unknown) => e);
-		expect(err).toMatchObject({ code: 'content_heading_id_taken' });
-		const message = (err as Error).message;
-		expect(message).toContain('/x/taken-');
-		expect(message).toContain('“A” (line 1)');
-		expect(message).toContain('“X” (line 3)');
-		expect(message).toContain('`a`');
-		expect(message).toContain('{#');
+		`);
+		await expect(taken).rejects.toMatchObject({ code: 'content_heading_id_taken' });
+		for (const part of ['/x/taken-', '“A” (line 1)', '“X” (line 3)', '`a`', '{#'])
+			await expect(taken).rejects.toThrow(part);
 	});
 
 	it('two headings that ask for one id fail the same way', async () => {

@@ -499,8 +499,10 @@ describe('generated fence meta', () => {
 					expect(malformed(html), html).toBeNull();
 				} catch (e) {
 					expect(e).toBeInstanceOf(OgygiaError);
-					expect((e as { code: string }).code).toBe('content_markdown_compile_failed');
-					expect((e as Error).message).toMatch(BEYOND);
+					expect(e).toMatchObject({
+						code: 'content_markdown_compile_failed',
+						message: expect.stringMatching(BEYOND)
+					});
 				}
 			}),
 			props

@@ -8,6 +8,7 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
 import { cache_identity, install_identity } from '../src/markdown/cache-identity.ts';
 import { bridge } from '../src/bridge.ts';
+import type { MetaParser } from '../src/markdown/code.ts';
 import { compiled } from './_compile.ts';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'og-md-cache-identity-'));
@@ -128,9 +129,8 @@ describe('the markdown cache follows the fence pipeline', () => {
 			const a = 1;
 			\`\`\`
 		`}\n`;
-		type Parser = (f: { source: string }) => { source: string };
-		const page = async (parser: Parser) =>
-			compiled(ogygiaPreprocess({ code: { meta: [parser] } } as unknown as MarkdownOptions), {
+		const page = async (parser: MetaParser) =>
+			compiled(ogygiaPreprocess({ code: { meta: [parser] } }), {
 				content: fence,
 				filename: '/app/src/content/m.md'
 			});
