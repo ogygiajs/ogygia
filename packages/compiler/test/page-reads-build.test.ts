@@ -147,3 +147,57 @@ describe("a server build's answer", () => {
 		);
 	});
 });
+
+describe("a server build's answer through a barrel", () => {
+	const barrel = {
+		'src/lib/fmt/index.ts': dedent`
+			export { format } from './format.ts';
+			export { localeOf } from './reader.ts';
+		`,
+		'src/lib/fmt/format.ts': 'export const format = (n) => `#${n}`;',
+		'src/lib/fmt/reader.ts': dedent`
+			import { page } from '$app/state';
+			export const localeOf = () => page.data.locale;
+		`
+	};
+	const reader_keys = { 'src/lib/fmt/reader.ts': new Set(['locale']) };
+
+	it('a region importing a name from a barrel that also re-exports a page reader the server output drops reads nothing', async () => {
+		app('Fmt.svelte', {
+			...barrel,
+			'src/lib/Fmt.svelte': dedent`
+				<script>
+					import { format } from '$lib/fmt';
+				</script>
+				<p>{format(1)}</p>
+			`
+		});
+		expect(await answer(reads_plugin(reader_keys))).toBe(false);
+	});
+
+	it("a region importing the barrel's page reader reads its page: the reader's code is hoisted into the region's chunk", async () => {
+		app('Loc.svelte', {
+			...barrel,
+			'src/lib/Loc.svelte': dedent`
+				<script>
+					import { localeOf } from '$lib/fmt';
+				</script>
+				<p>{localeOf()}</p>
+			`
+		});
+		expect(await answer(reads_plugin(reader_keys))).toBe(true);
+	});
+
+	it('a region reading the page a barrel re-exports reads its page, though the barrel has no code of its own', async () => {
+		app('Reads.svelte', {
+			'src/lib/stores.ts': "export { page } from '$app/state';",
+			'src/lib/Reads.svelte': dedent`
+				<script>
+					import { page } from '$lib/stores';
+				</script>
+				<p>{page.data.user}</p>
+			`
+		});
+		expect(await answer(reads_plugin({ 'src/lib/stores.ts': 'unknown' }))).toBe(true);
+	});
+});
