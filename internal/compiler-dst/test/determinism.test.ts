@@ -109,7 +109,11 @@ async function compiled(
 ): Promise<Session> {
 	const disk = memory_fs(files);
 	const s = session(disk, {
-		page_reads: { module() {}, keys: (id) => (readers.has(id) ? new Set(['a']) : null) }
+		page_reads: {
+			module() {},
+			keys: (id) => (readers.has(id) ? new Set(['a']) : null),
+			route: () => false
+		}
 	});
 	s.compiler.prescan();
 	for (const f of modules(disk)) for (const leg of LEGS) await transform(s, f, leg);

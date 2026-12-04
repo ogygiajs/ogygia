@@ -14,6 +14,7 @@ import type { MarkdownFormat } from './parse/scan.ts';
 export interface PageReadsSink {
 	module(id: string, code: string): void;
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
+	route(id: string): boolean;
 }
 
 /** A plugin's reader of the prescan (`b.prescan`): the modules it asked for, as the prescan reads

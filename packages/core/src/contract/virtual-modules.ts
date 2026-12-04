@@ -98,7 +98,8 @@ export interface ServerManifestModule {
 	region_render: Record<string, string>;
 	/** Render identity → a server-island id of this build that renders it. */
 	render_region: Record<string, string>;
-	/** Server-island id → its server tree reads `page.data`; `null` in dev (unknown). */
+	/** Server-island id → its server tree reads what a render for a page looks up (`page.data`,
+	 *  `page.params`, `page.route`); `null` in dev (unknown). */
 	region_reads_page_data: Record<string, boolean> | null;
 }
 

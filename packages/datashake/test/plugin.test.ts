@@ -54,6 +54,53 @@ describe('page_reads', () => {
 		expect(r.keys('/app/src/lib/never-seen.ts')).toBeNull();
 	});
 
+	it('a module that reads page.params or page.route says so; one that reads only page.url does not', async () => {
+		const routed: Record<string, string> = {
+			'/app/src/lib/Params.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+				</script>
+				<p>{page.params.slug}</p>
+			`,
+			'/app/src/lib/Route.svelte': dedent`
+				<script>
+					import { page } from '$app/stores';
+				</script>
+				<p>{$page.route.id}</p>
+			`,
+			'/app/src/lib/Helper.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+					import { slug } from '$lib/slug';
+				</script>
+				<p>{slug(page)}</p>
+			`,
+			'/app/src/lib/slug.ts': `export function slug(p) { return p.params.slug; }`,
+			'/app/src/lib/Url.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+					import { lang } from '$lib/lang';
+				</script>
+				<p>{page.url.pathname} {page.status} {lang(page)}</p>
+			`
+		};
+		const all = { ...files, ...routed };
+		const r = page_reads((f) => all[f] ?? null);
+		for (const [f, code] of Object.entries(routed)) r.module(f, code);
+		await r.settle(async (spec) =>
+			spec === '$lib/slug'
+				? { id: '/app/src/lib/slug.ts' }
+				: spec === '$lib/lang'
+					? { id: '/app/src/lib/lang.ts' }
+					: null
+		);
+		expect(r.route('/app/src/lib/Params.svelte')).toBe(true);
+		expect(r.route('/app/src/lib/Route.svelte')).toBe(true);
+		expect(r.route('/app/src/lib/Helper.svelte')).toBe(true);
+		expect(r.route('/app/src/lib/Url.svelte')).toBe(false);
+		expect(r.route('/app/src/lib/never-seen.ts')).toBe(false);
+	});
+
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {
 		const r = page_reads(read);
 		expect(await r.dev(['/app/src/lib/A.svelte', '/app/src/lib/C.ts'], resolve)).toEqual({
