@@ -159,3 +159,23 @@ test('the frontmatter stays first, as written', () => {
 	`;
 	assert.ok(page_of(md)!.startsWith(`${head}\n`));
 });
+
+test('a page whose frontmatter only a lenient parser reads (title: @ogygia/content) still pairs', () => {
+	for (const title of ['@ogygia/content', 'a: b']) {
+		const md = dedent`
+			---
+			title: ${title}
+			---
+
+			a
+
+			\`\`\`ts
+			b
+			\`\`\`
+		`;
+		const out = page_of(md);
+		assert.ok(out !== null);
+		assert.ok(out.startsWith(`---\ntitle: ${title}\n---\n`));
+		assert.match(out, /class="og-pair"/);
+	}
+});
