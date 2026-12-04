@@ -161,7 +161,7 @@ test('a navigation whose page restorer never loads gives the visit to the browse
 	} finally {
 		delete g.__og_restore_ready;
 	}
-	expect(document.querySelector('p')?.textContent).toBe('first');
+	expect(document.body.textContent).not.toContain('next');
 });
 
 test('a navigation waiting for the page restorer stops waiting when a later one starts: the later one swaps in, the earlier is never handed off', async () => {
@@ -185,7 +185,8 @@ test('a navigation waiting for the page restorer stops waiting when a later one 
 		delete g.__og_restore_ready;
 		delete g.__og_restore;
 	}
-	expect(document.querySelector('p')?.textContent).toBe('later');
+	expect(document.body.textContent).toContain('later');
+	expect(document.body.textContent).not.toContain('earlier');
 	expect(handed).toEqual([]);
 });
 

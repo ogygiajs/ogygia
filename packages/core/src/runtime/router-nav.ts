@@ -203,6 +203,7 @@ const PREFETCH_TTL_MS = 8_000;
 const PAGE_CACHE_MAX_ENTRIES = 32;
 const PAGE_CACHE_MAX_BYTES = 4_000_000;
 const STYLESHEET_WAIT_MS = 2_000;
+const RESTORER_WAIT_MS = 3_000;
 const ATTACHMENT = /^\s*attachment\b/i;
 const REMOTE_MUTATION_PATH = /\/remote(?:\/|$|\?)/;
 
@@ -686,8 +687,7 @@ export async function navigate(
 		const this_build = next_build === null ? null : build_of(document);
 		if (this_build !== null && next_build !== this_build) return null;
 		if (doc.querySelector('meta[name="ogygia-first-load"]')) return null;
-		const ready = restore_ready();
-		if (!page_hook('__og_restore') && ready) await ready;
+		if (!(await restorer_in(attempt)) || signal.aborted) return null;
 		page_hook('__og_restore')?.(doc);
 
 		const prefer_reduced_motion =
@@ -1072,6 +1072,26 @@ function head_slot(node: Element, live: ReadonlyMap<string, Element>): Node | nu
 		if (at !== undefined && at.parentNode === document.head) return at.nextSibling;
 	}
 	return document.head.firstChild;
+}
+
+/**
+ * Whether the page's restorer is in for an incoming page: at once when the page has it or loads
+ * none, else once its chunk is in. `false` when it is not in within {@link RESTORER_WAIT_MS}, when
+ * its chunk failed, or when the visit ended first: the navigation gives the visit to the browser,
+ * whose load of the page carries the restorer inline.
+ */
+function restorer_in(attempt: Life): boolean | Promise<boolean> {
+	const ready = restore_ready();
+	if (page_hook('__og_restore') || !ready) return true;
+	return new Promise<boolean>((resolve) => {
+		const wait = attempt.child();
+		wait.defer(() => resolve(page_hook('__og_restore') !== undefined));
+		wait.later(() => wait.close(), RESTORER_WAIT_MS);
+		ready.then(
+			() => wait.close(),
+			() => wait.close()
+		);
+	});
 }
 
 function preload_stylesheets(
