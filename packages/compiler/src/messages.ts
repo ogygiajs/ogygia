@@ -133,14 +133,29 @@ export const BUILD_ERRORS = {
 			bundler meets first. It reads the imports a module spells out: static imports and
 			\`import()\` of a literal string, in \`.svelte\`, \`.js\`, \`.ts\`, \`.jsx\`, \`.tsx\`
 			and their \`.mjs\`/\`.cjs\`/\`.mts\`/\`.cts\` forms. An \`import()\` of a computed
-			string, an \`import.meta.glob\`, an \`export {} from\` with no names, an import a plugin
-			writes, and any import made by a file
+			string, an \`import.meta.glob\`, an import a plugin writes, and any import made by a file
 			of another kind (a markdown page or other source a plugin compiles) is only seen when the
-			bundler loads it, and here that came after the module was already built as page code.
+			bundler loads it, and here that came after the module was already built as page code. A
+			module such a late one imports was then resolved as page code too: when island code reaches
+			one that bound Kit's own \`$app/*\`, at any depth, it is named here as well.
 
 			Import the module with a static import (or a literal \`import()\`) from an island-side
 			file of a kind listed above, so the build sees it up front. This check runs in builds made
 			with \`OGYGIA_RULES=1\`.
+		`
+	},
+	island_graph_unmatched: {
+		text: (a: { count: number }): string => prose`
+			The bundler's module graph holds none of the ${a.count} modules ogygia marked as island
+			code, so the island_graph_late check had nothing to start from.
+		`,
+		details: (): string => prose`
+			At the end of a client build made with \`OGYGIA_RULES=1\`, ogygia walks the bundler's
+			finished module graph from every module it marked as island code, to find a module that
+			bound Kit's own \`$app/*\` where an island reads its shim. Here the graph knew none of those
+			modules by the ids ogygia has for them, so the walk would check nothing and pass.
+
+			${BUG}
 		`
 	},
 	island_import_unresolved: {
@@ -859,6 +874,21 @@ export const BUILD_ERRORS = {
 };
 
 const WARNED = {
+	imports_read_from_text: {
+		text: (a: { file: string }): string => prose`
+			${a.file} could not be parsed, so ogygia read its imports from its text: an import named
+			in a string or a comment may be followed, and one may be missed.
+		`,
+		details: (): string => prose`
+			ogygia reads each module's imports to know which modules island code reaches and which
+			components a router page imports. It reads them from the module's parse; a module that
+			does not parse is read from its text instead, which can take a word that only looks like
+			an import, or miss one. Said once per file in a session, in dev and in builds made with
+			\`OGYGIA_RULES=1\`.
+
+			Fix the syntax error in the file. The bundler would fail on it too if it loads it.
+		`
+	},
 	macro_store_returns_non_store: {
 		text: (a: { file: string; line: number }): string => prose`
 			${a.file}:${a.line} — this import.meta.og.store factory has a return that is provably not
@@ -1229,6 +1259,54 @@ export const BUILD_REPORTS = {
 
 			The lines below the report name the modules that made an island ship everything, with
 			the reason. Read the keys you need by name there, and the copy shrinks.
+		`
+	},
+	page_read_report: {
+		text: (a: { readers: number; regions: number }): string =>
+			a.readers === 0
+				? `page lookups: none of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so none looks it up`
+				: `page lookups: ${a.readers} of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so each request for one looks its page up`,
+		details: (): string => prose`
+			A region rendered in its own request (a deferred region, a held region a remote call
+			renders) does not have its page's data. When its code reads \`page.data\`,
+			\`page.params\` or \`page.route\`, the server asks the page for them first: one more run
+			of the page's server \`load\` functions per request.
+
+			The lines below the report group those regions by the module that made them read, with
+			what it reads, then name each region with the first import chain from its component to
+			that module: the modules that make the most regions read, a few chains each. Build with
+			\`OGYGIA_PROFILE=1\` to list every chain. A region you expected to read nothing usually
+			imports a shared module that reads the page. Read only the keys you need there, or move
+			the read out of the module the region imports, and the region stops looking its page up.
+
+			A region counted as reading nothing that reads its page anyway renders without its page's
+			data. A rules build catches that: build with \`OGYGIA_RULES=1\`, render the region, and
+			the server says \`rule_hole_page_read_unpredicted\` with the region it was.
+		`
+	},
+	page_reads_unshaken: {
+		text: (a: { regions: number }): string =>
+			`page lookups: no seed-shaping plugin is listed, so each request for one of ${a.regions} server region${a.regions === 1 ? '' : 's'} looks its page up`,
+		details: (): string => prose`
+			A region rendered in its own request looks its page up first when its code may read
+			\`page.data\`, \`page.params\` or \`page.route\`: one more run of the page's server
+			\`load\` functions per request. Without a seed-shaping plugin the build does not read what
+			each module takes from the page, so it cannot tell which regions read nothing, and every
+			one looks its page up. List \`datashake()\` beside \`ogygia()\` and the build reads each
+			module for what it takes, then reports which regions still read their page and why.
+			Said once per build.
+		`
+	},
+	page_reads_kit_unresolved: {
+		text: (): string =>
+			'page lookups: $app/state and $app/stores did not resolve in the server build, so each request for a server region looks its page up',
+		details: (): string => prose`
+			The build finds Kit's page modules by resolving \`$app/state\` and \`$app/stores\` as the
+			server build does, then marks a region as reading its page when its code imports them.
+			Neither resolved here, so no region can be told apart, and each one looks its page up
+			first: one more run of the page's server \`load\` functions per request. A SvelteKit
+			build sets the \`$app\` alias; a build without it (a test harness, a custom Vite config)
+			gets this answer.
 		`
 	}
 };

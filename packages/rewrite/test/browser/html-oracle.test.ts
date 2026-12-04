@@ -3,6 +3,7 @@ import { server } from 'vitest/browser';
 import { MarkupCursor } from '@ogygia/core/internal/instruments';
 import {
 	ORACLE_CORPUS,
+	ORACLE_POINT_PIECES,
 	engine_read,
 	letters_of,
 	oracle_cases
@@ -72,10 +73,10 @@ test.each(ORACLE_CORPUS)(
 	}
 );
 
-test('seeded inputs around select, forms, adoption and foreign content: where the model is sure, it reads what this engine reads', () => {
+function seeded(cases: string[]): void {
 	const found: string[] = [];
 	let n = 0;
-	for (const html of oracle_cases()) {
+	for (const html of cases) {
 		n++;
 		found.push(...disagreements(html));
 	}
@@ -85,4 +86,12 @@ test('seeded inputs around select, forms, adoption and foreign content: where th
 		wrong: 0,
 		first: []
 	});
+}
+
+test('seeded inputs around select, forms, adoption and foreign content: where the model is sure, it reads what this engine reads', () => {
+	seeded(oracle_cases());
+}, 120_000);
+
+test('seeded inputs around svg and math integration points and formatting reopened after </p>: where the model is sure, it reads what this engine reads', () => {
+	seeded(oracle_cases(undefined, undefined, ORACLE_POINT_PIECES));
 }, 120_000);

@@ -107,6 +107,33 @@ it('text_of reads a raw-text element’s text as the browser does', () => {
 
 const KIND = { 1: 'start', 2: 'end', 3: 'comment' } as const;
 
+const POINTS: ReadonlySet<string> = new Set([
+	'foreignobject',
+	'desc',
+	'title',
+	'mi',
+	'mo',
+	'mn',
+	'ms',
+	'mtext',
+	'annotation-xml'
+]);
+
+// @why parse5 matches an end tag to an svg or math integration point of its name across HTML elements open inside it, where browsers ignore that end tag (test: ../rewrite/test/browser/html-oracle.test.ts › seeded inputs around svg and math integration points and formatting reopened after </p>: where the model is sure, it reads what this engine reads)
+function parse5_misreads(html: string): boolean {
+	let points: string[] = [];
+	for (const at = new MarkupCursor(html); at.next();) {
+		if (at.kind === 2 && at.space === false && points.includes(at.name)) return true;
+		if (at.kind !== 1 && at.kind !== 2) continue;
+		points = [];
+		for (let i = 0; i < at.open.height; i++) {
+			const name = at.open.name_at(i).toLowerCase();
+			if (POINTS.has(name)) points.push(name);
+		}
+	}
+	return false;
+}
+
 function cuts_like_the_browser(html: string): void {
 	const mine: { kind: string; start: number; end: number }[] = [];
 	let at = 0;
@@ -192,7 +219,6 @@ it('inside svg or math, CDATA is text and style, title and script hold markup; H
 		'<svg><foreignObject><div></svg><style><b></style></div></foreignObject><style><i></style>',
 		'<svg><p><style><b></style>',
 		'<svg><foreignObject><b></foreignObject><script><g></g></script></svg>',
-		'<svg><title><b></title><script><g></g></script></svg>',
 		'<svg><g></p><style><b></style>',
 		'<svg><foreignObject><div><svg><g></div><style><b></style>',
 		'<svg><foreignObject><div><svg><title><svg><g></div><style><b></style>',
@@ -394,7 +420,11 @@ const FOREIGN = fc.letrec<{ html: string; foreign: string }>((tie) => {
 }).html;
 
 it('markup_tokens cuts svg and math, their integration points and CDATA where the browser does', () => {
-	fuzz(FOREIGN, cuts_like_the_browser, { runs: 500 });
+	fuzz(
+		FOREIGN.filter((html) => !parse5_misreads(html)),
+		cuts_like_the_browser,
+		{ runs: 500 }
+	);
 });
 
 /** Tags around svg and math in any order, with end tags missing and end tags that close nothing:
@@ -529,7 +559,7 @@ const FOREIGN_STRAY = fc
 it('markup_tokens follows the browser through stray and missing end tags around svg and math, or says it is contested', () => {
 	let contested = 0;
 	fuzz(
-		FOREIGN_STRAY,
+		FOREIGN_STRAY.filter((html) => !parse5_misreads(html)),
 		(html) => {
 			if (same_or_contested(html) === 'contested') contested++;
 		},

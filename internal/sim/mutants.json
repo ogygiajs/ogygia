@@ -720,16 +720,16 @@
 		"id": "rewrite-restore-call-dropped",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "restore_script",
-		"code": "return full ? RESTORE_CALL_FULL : RESTORE_CALL;",
+		"code": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
 		"operator": "statement",
-		"from": "return full ? RESTORE_CALL_FULL : RESTORE_CALL;",
+		"from": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
 		"to": "return '';"
 	},
 	{
 		"id": "rewrite-restore-call-lite",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "restore_script",
-		"code": "return full ? RESTORE_CALL_FULL : RESTORE_CALL;",
+		"code": "return full ? RESTORE_CALL_FULL : restore_call(hosts);",
 		"operator": "statement",
 		"from": "full ?",
 		"to": "false ?"

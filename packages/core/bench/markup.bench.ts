@@ -205,6 +205,22 @@ bench(
 	}
 );
 
+const REOPENED = 500;
+const reopened = (n: number): string => `<x-card>${'<p><b>x</p>'.repeat(n)}</x-card>`;
+
+bench(
+	'MarkupCursor, adversarial: <p><b>x</p> again and again, each <b> cut by its </p> (linear)',
+	({ html }) => {
+		let n = 0;
+		for (const at = new MarkupCursor(html); at.next();) if (at.kind === 2) n++;
+		return n;
+	},
+	{
+		setup: () => ({ html: reopened(REOPENED) }),
+		scale: (_ctx, k) => ({ html: reopened(REOPENED * k) })
+	}
+);
+
 /** One card of the element model's rules: implied closes (`li`, `dd`, `p` before a block), a table
  *  with implied row and body, a form inside a form, an svg and a math with CDATA at an integration
  *  point, and a `<b>` the browser opens again after `</p>` before an svg (unsure, then contested).
