@@ -191,6 +191,7 @@ describe('transform_module: seed shaping', () => {
 			module: (id: string, code: string) => void seen.push([id, code]),
 			keys: () => null,
 			server: () => null,
+			server_keys: () => null,
 			why: () => null
 		};
 		const { run } = make({}, { page_reads });

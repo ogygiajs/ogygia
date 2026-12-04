@@ -73,6 +73,12 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 			if (k === 'all') return 'unknown';
 			return k.size > 0 || server.page_route.has(id);
 		},
+		server_keys(id) {
+			if (server.page_pending.has(id) || page_imports.has(id)) return 'unknown';
+			const k = server.page_keys.get(id);
+			if (k === undefined) return null;
+			return k === 'all' ? 'unknown' : k;
+		},
 		why: (id) => client.page_key_reasons.get(id) ?? server.page_key_reasons.get(id) ?? null,
 		async dev(files, resolve) {
 			const read_keys = new Set<string>();

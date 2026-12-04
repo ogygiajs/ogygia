@@ -110,8 +110,8 @@ async function answer(
 	const values: boolean[] = [];
 	for (const item of out.output)
 		if (item.type === 'chunk')
-			for (const m of item.code.matchAll(/\\"[0-9a-z]+\\":(true|false)/g))
-				values.push(m[1] === 'true');
+			for (const m of item.code.matchAll(/\\"[0-9a-z]+\\":(true|false|\[[^\]]*\])/g))
+				values.push(m[1] !== 'false');
 	return values;
 }
 

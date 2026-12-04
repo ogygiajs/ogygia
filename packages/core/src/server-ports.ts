@@ -41,6 +41,7 @@ export interface ServerPorts {
 	devtools_recorder: Port<typeof set_server_devtools_recorder>;
 	request_stats_sink: Port<typeof set_request_stats_sink>;
 	render_page_warn: Port<typeof configure_render_page>['warn'];
+	render_page_nodes: Port<typeof configure_render_page>['nodes'];
 }
 
 let held: ServerPorts | undefined;
@@ -63,7 +64,8 @@ export function server_ports(): ServerPorts | null {
 			ctx_script_reader: null,
 			devtools_recorder: null,
 			request_stats_sink: null,
-			render_page_warn: null
+			render_page_warn: null,
+			render_page_nodes: null
 		})
 	}));
 }
