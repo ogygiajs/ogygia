@@ -547,6 +547,7 @@ class OgygiaRegion extends HTMLElement {
 	}
 	#fire_server = () => this.#box.post((turn) => this.#server(turn));
 	#fire_prefetch = () => this.#box.post(() => this.#prefetch_html());
+	#sends_nothing = () => runtime_session.visit.retries?.left(this);
 
 	absorbKeptProps(next: Element): void {
 		if (!this.#app?.set_props || !loaded_core) return;
@@ -811,13 +812,15 @@ class OgygiaRegion extends HTMLElement {
 			visible:
 				HAS & F_VISIBLE
 					? (fire: () => void, margin?: string) => {
-							if (this.#hole_armed()) on_visible(this, fire, margin, this.#hole);
+							if (this.#hole_armed())
+								on_visible(this, fire, margin, this.#hole, this.#sends_nothing);
 						}
 					: null,
 			media:
 				HAS & F_MEDIA
 					? (when: string, fire: () => void) =>
-							is_media_query(when) && (!this.#hole_armed() || on_media(when, fire, this.#hole))
+							is_media_query(when) &&
+							(!this.#hole_armed() || on_media(when, fire, this.#hole, this.#sends_nothing))
 					: null,
 			fetch_revalidate: () => this.#box.post((turn) => this.#fetch_html(turn, true)),
 			wake_children: () => this.#wake_waiting_regions()
@@ -827,6 +830,7 @@ class OgygiaRegion extends HTMLElement {
 	#arm(when: string, fire: () => unknown, visible_margin?: string) {
 		const owner: Leaves = fire === this.#fire_hydrate ? this.#wake : this.#hole;
 		if (fire === this.#fire_hydrate && when !== 'interaction') this.#catch_early_input(fire);
+		const unseen = fire === this.#fire_server ? this.#sends_nothing : undefined;
 		if (DEVTOOLS || regionWoke) {
 			const raw = fire;
 			fire = () => {
@@ -856,9 +860,10 @@ class OgygiaRegion extends HTMLElement {
 			WAKE,
 			{
 				idle: HAS & F_IDLE ? (f) => on_idle(f, owner) : null,
-				visible: HAS & F_VISIBLE ? () => on_visible(this, start, visible_margin, owner) : null,
+				visible:
+					HAS & F_VISIBLE ? () => on_visible(this, start, visible_margin, owner, unseen) : null,
 				load: start,
-				media: HAS & F_MEDIA ? (value) => on_media(value, start, owner) : null,
+				media: HAS & F_MEDIA ? (value) => on_media(value, start, owner, unseen) : null,
 				interaction: (f) => {
 					if (HAS & F_FRAMES && owner === this.#hole) {
 						arm_on_demand(
@@ -869,6 +874,7 @@ class OgygiaRegion extends HTMLElement {
 							},
 							owner.visit()
 						);
+						unseen?.();
 					} else this.#on_interaction(f);
 				}
 			},
@@ -1554,6 +1560,7 @@ class OgygiaRegion extends HTMLElement {
 		if (live !== null && live.kind !== 'idle') live.go('idle');
 		const hole = this.#hole_run;
 		if (hole !== null && hole.kind !== 'idle') hole.go('idle');
+		this.#sends_nothing();
 		if (this.#wake.kind !== 'cold') this.#wake.go('cold');
 		const paint = this.#paint_run;
 		if (paint !== null && paint.kind !== 'idle') paint.go('idle');

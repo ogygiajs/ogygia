@@ -103,44 +103,59 @@ function make_policy(p: Partial<Policy> = {}): Policy {
 export interface RetryBudget {
 	/** A first try went out: it adds its share to what may be retried. */
 	tried(): void;
-	/** May one more try after a failed one go out? Spends it when it may. Always yes for a policy
-	 *  with no budget. */
-	retry(): boolean;
-	/** The retry it spent last got its answer: it is not spent, since the budget caps the retries a
-	 *  failing peer is sent. */
-	answered(): void;
+	/** May one more try after a failed one go out? Spends it and returns it when it may, else
+	 *  false. Always spends for a policy with no budget. */
+	retry(): Spent | false;
+	/** The retry `spent` (what {@link RetryBudget.retry} returned) got its answer, or was never
+	 *  sent: it is not spent, since the budget caps the retries a failing peer is sent. Told again,
+	 *  or once the window forgot it, it changes nothing. */
+	answered(spent: Spent): void;
 }
 
-function forget_before(times: number[], since: number): void {
+/** A retry a {@link RetryBudget} spent: only {@link RetryBudget.answered} reads it. */
+export interface Spent {
+	readonly at: number;
+}
+
+function forget_before(times: readonly { at: number }[], since: number): number {
 	let old = 0;
-	while (old < times.length && times[old] < since) old++;
-	if (old > 0) times.splice(0, old);
+	while (old < times.length && times[old].at < since) old++;
+	return old;
 }
 
 class Retries implements RetryBudget {
-	readonly #first: number[] = [];
-	readonly #spent: number[] = [];
+	#first: { at: number }[] = [];
+	#spent: Spent[] = [];
 	readonly #budget: Budget | undefined;
 	constructor(budget: Budget | undefined) {
 		this.#budget = budget;
 	}
 	tried(): void {
-		if (this.#budget !== undefined) this.#first.push(clock.mono());
-	}
-	retry(): boolean {
 		const b = this.#budget;
-		if (b === undefined) return true;
-		const now = clock.mono();
-		const since = now - (b.window ?? Infinity);
-		forget_before(this.#first, since);
-		forget_before(this.#spent, since);
+		if (b === undefined) return;
+		const at = clock.mono();
+		this.#forget(at - (b.window ?? Infinity));
+		this.#first.push({ at });
+	}
+	retry(): Spent | false {
+		const b = this.#budget;
+		const spent: Spent = { at: clock.mono() };
+		if (b === undefined) return spent;
+		this.#forget(spent.at - (b.window ?? Infinity));
 		if (this.#spent.length >= Math.max(b.floor, Math.floor(b.share * this.#first.length)))
 			return false;
-		this.#spent.push(now);
-		return true;
+		this.#spent.push(spent);
+		return spent;
 	}
-	answered(): void {
-		this.#spent.pop();
+	answered(spent: Spent): void {
+		const at = this.#spent.indexOf(spent);
+		if (at !== -1) this.#spent.splice(at, 1);
+	}
+	#forget(since: number): void {
+		const first = forget_before(this.#first, since);
+		if (first > 0) this.#first = this.#first.slice(first);
+		const spent = forget_before(this.#spent, since);
+		if (spent > 0) this.#spent = this.#spent.slice(spent);
 	}
 }
 

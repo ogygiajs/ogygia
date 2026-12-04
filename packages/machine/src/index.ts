@@ -66,7 +66,8 @@ export {
 	retryBudget,
 	type Budget,
 	type Policy,
-	type RetryBudget
+	type RetryBudget,
+	type Spent
 } from './policy.ts';
 export { stage, type Stage, type StageOptions, type Staging } from './stage.ts';
 export { world, type World } from './world.ts';

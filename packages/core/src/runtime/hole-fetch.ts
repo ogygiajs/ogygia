@@ -33,8 +33,9 @@ const RENEWED_EARLY = 'renew-window';
 
 /** A hole's fetch: its request started ({@link start_hole}), its answer read ({@link read_hole}).
  *  A capability this clock knows is gone asks for its renewal at once: asked as it is, the server
- *  could only refuse it. When the server says it is not gone yet (this clock runs ahead by more
- *  than the capability's life), the hole asks as it is, once. */
+ *  could only refuse it. When the server refuses the renewal (`renew-window`: this clock runs ahead
+ *  by more than the capability's life, or it expired too long ago to renew), the hole asks as it
+ *  is, once. */
 export async function fetch_hole(endpoint: string, opts: HoleFetch = {}): Promise<VerifiedHtml> {
 	if (!is_allowed_region_endpoint(endpoint)) {
 		if (import.meta.env.DEV) warn('region_endpoint_foreign', { endpoint });
