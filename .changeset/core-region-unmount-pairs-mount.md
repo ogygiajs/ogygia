@@ -2,4 +2,4 @@
 '@ogygia/core': minor
 ---
 
-Every `regionMount` now gets exactly one `regionUnmount` with the same entry, also for a region whose wake fails, whose later render throws, or that leaves the page while it wakes.
+Every `regionMount` now gets exactly one `regionUnmount` with the same entry, also when a region's wake fails, its later render throws, or it leaves while waking, so devtools reports what a failed region left behind.
