@@ -343,10 +343,68 @@ export function formal_modules(): Record<string, string> {
 	return read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
 }
 
+/** The top-level definitions of a module's text, by name: each one's body (its parameters too, as
+ *  written), up to the next definition, a comment line, or the module's end. */
+function definitions(text: string): Map<string, string> {
+	const defs = new Map<string, string>();
+	let name: string | null = null;
+	let body: string[] = [];
+	const done = () => {
+		if (name !== null) defs.set(name, body.join('\n'));
+	};
+	for (const line of text.split('\n')) {
+		const head = /^([A-Za-z_]\w*)\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==(.*)$/.exec(line);
+		if (head !== null) {
+			done();
+			name = head[1]!;
+			body = [head[2]!];
+		} else if (/^(?:\\\*|====|-{4})/.test(line) || /^[A-Z]+\b/.test(line)) {
+			done();
+			name = null;
+		} else if (name !== null) body.push(line);
+	}
+	done();
+	return defs;
+}
+
+/** The variables `expr` reads in `m`'s design, through every definition of the design and the
+ *  modules it extends it names, on down: by meaning, so a name that stands for app state reads it
+ *  however it is spelled. */
+function reads_of(m: Model, modules: Record<string, string>, expr: string): Set<string> {
+	const defs = new Map<string, string>();
+	const variables = new Set<string>();
+	for (const name of read_by(m, modules, true)) {
+		const text = modules[name]!;
+		for (const [k, v] of definitions(text)) if (!defs.has(k)) defs.set(k, v);
+		for (const decl of text.matchAll(/^VARIABLES?\s+([\s\S]*?)(?=\n\s*\n|\n[A-Za-z\\])/gm))
+			for (const v of decl[1]!.split(',')) if (v.trim() !== '') variables.add(v.trim());
+	}
+	const read = new Set<string>();
+	const seen = new Set<string>();
+	const walk = (text: string) => {
+		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
+		for (const at of plain.matchAll(/(?<![.!\w])[A-Za-z_]\w*/g)) {
+			const id = at[0];
+			if (variables.has(id)) read.add(id);
+			else if (defs.has(id) && !seen.has(id)) {
+				seen.add(id);
+				walk(defs.get(id)!);
+			}
+		}
+	};
+	walk(expr);
+	return read;
+}
+
 /** Why `m`'s app code is refused before its design runs, or null: it calls app code `app_code`
  *  lists nothing for, or `app_code` lists app code it does not say it calls, or it leaves out a
- *  move `app_code` lists, or a name of its own is not one a TLA+ operator can carry. */
-function app_code_refused(m: Model, app_code: Readonly<Record<string, AppCode>>): string | null {
+ *  move `app_code` lists, or a limit reads the app code running (by meaning, through the design's
+ *  definitions), or a name of its own is not one a TLA+ operator can carry. */
+function app_code_refused(
+	m: Model,
+	modules: Record<string, string>,
+	app_code: Readonly<Record<string, AppCode>>
+): string | null {
 	const wanted = app_code[m.name];
 	if (m.app_calls === undefined)
 		return wanted === undefined
@@ -359,15 +417,17 @@ function app_code_refused(m: Model, app_code: Readonly<Record<string, AppCode>>)
 	for (const move of wanted.moves)
 		if (APP_MOVES[move] === undefined)
 			return `${m.name}: APP_CODE lists the move ${move}, and the run gives it no effect (APP_MOVES): a move is checked by what it does, which the run says, never the model`;
-	const app_state = new Set(
-		[m.app_calls.running, m.app_calls.kind, m.app_calls.inside].flatMap(
-			(e) => e.match(/[A-Za-z_]\w*/g) ?? []
-		)
+	const app_state = reads_of(
+		m,
+		modules,
+		[m.app_calls.running, m.app_calls.kind, m.app_calls.inside].join(' ')
 	);
 	for (const [move, limit] of Object.entries(m.app_calls.limits ?? {})) {
 		if (!wanted.moves.includes(move))
 			return `${m.name}: app_calls limits ${move}, which is no move APP_CODE lists for it`;
-		const reads = (limit.match(/[A-Za-z_]\w*/g) ?? []).find((name) => app_state.has(name));
+		const reads = (limit.match(/(?<![.!\w])[A-Za-z_]\w*/g) ?? []).find((name) =>
+			[...reads_of(m, modules, name)].some((v) => app_state.has(v))
+		);
 		if (reads !== undefined)
 			return `${m.name}: app_calls limits ${move} by ${reads}, which is the app code running: a limit is a bound of the model's sizes, and one that reads the app code could keep the move from some app code the docs let take it`;
 	}
@@ -406,7 +466,7 @@ export function check_models(
 			failures.push(why);
 			continue;
 		}
-		const refused_app = app_code_refused(m, app_code);
+		const refused_app = app_code_refused(m, modules, app_code);
 		if (refused_app !== null) {
 			failures.push(refused_app);
 			continue;
