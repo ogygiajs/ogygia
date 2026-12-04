@@ -965,6 +965,41 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	it('fails a design that defines a size LEAST holds as its own operator, with the model running without it, by the size', () => {
+		const flights = model('Flights');
+		const { MaxFlights: _max, ...rest } = flights.constants;
+		const modules = edited('Flights', (text) =>
+			text.replace(/^CONSTANTS Callers, MaxFlights$/m, 'CONSTANTS Callers\n\nMaxFlights == 2')
+		);
+		const out = check_at([{ ...flights, constants: rest }], modules);
+		assert.ok(
+			out.failures.some((f) =>
+				f.startsWith('Flights: its model runs no MaxFlights, and LEAST holds it to at least 3')
+			),
+			out.failures.join('\n') || 'no failure at all'
+		);
+		const kept = check_at([flights], modules);
+		assert.ok(
+			kept.failures.some((f) =>
+				f.startsWith('Flights: Flights.tla defines MaxFlights, a constant LEAST gives a least size')
+			),
+			kept.failures.join('\n') || 'no failure at all'
+		);
+	});
+
+	it('fails a design that declares a size and never reads it, so the model runs at its least size in name only, by the size', () => {
+		const out = check_at(
+			[model('Flights')],
+			edited('Flights', (text) => text.replace(/^Flights == 1\.\.MaxFlights$/m, 'Flights == 1..2'))
+		);
+		assert.ok(
+			out.failures.some((f) =>
+				f.startsWith('Flights: neither Init nor any step of Flights.tla reads MaxFlights')
+			),
+			out.failures.join('\n') || 'no failure at all'
+		);
+	});
+
 	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
 		const wake = small_wake();
 		assert.deepEqual(check_models([wake], MODULES, {}).failures, [
