@@ -57,6 +57,23 @@ test('a function whose parameters span lines (one with a default) still owns wha
 	);
 });
 
+test('a brace in a regex, a string or a template is not a block: the next function still owns what it does', () => {
+	const src = dedent`
+		function a(code: string) {
+			const next = /\\{|<(script|style)\\b/gi;
+			const s = '{' + "}}" + \`{\${'{'}\`;
+			if (m[0] === '{') return code.split(/[{}]/);
+		}
+		function b(text: string) {
+			return JSON.parse(text);
+		}
+	`;
+	assert.deepEqual(
+		scan_file('f.ts', src).map((e) => `${e.kind} ${e.where} ${e.what}`),
+		['decode b JSON.parse']
+	);
+});
+
 test('comments, secrets and routes', () => {
 	const src = dedent`
 		// el.innerHTML = x (a comment is not a sink)
