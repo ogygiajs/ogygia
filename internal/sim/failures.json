@@ -254,34 +254,10 @@
 	],
 	"covered": [
 		{
-			"site": "packages/core/src/server/kept-facts.ts > plain_text > throw:0",
-			"reason": "a value JSON would write by its toJSON (a Date, a URL), or an own __proto__ key devalue refuses, is not plain: devalue writes it, or nothing is kept; proved by hand: the throw made to return the value turns the test red",
+			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
+			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/render-page-kept.test.ts",
-			"name": "a value JSON writes by its toJSON (a Date, a URL), or an own __proto__ key devalue refuses, is not plain"
-		},
-		{
-			"site": "packages/core/src/server/kept-facts.ts > plain_text > throw:1",
-			"reason": "-0, NaN and Infinity, which JSON writes as 0 or null, are not plain; proved by hand: the throw made to return the value turns the test red",
-			"test": "packages/core/test/render-page-kept.test.ts",
-			"name": "-0, NaN and Infinity, which JSON writes as 0 or null, are not plain"
-		},
-		{
-			"site": "packages/core/src/server/kept-facts.ts > plain_text > throw:2",
-			"reason": "undefined (a hole in an array too), a function, a symbol, a bigint, and an object reached twice are not plain: JSON drops or copies them; proved by hand: the throw made to return the value turns the test red",
-			"test": "packages/core/test/render-page-kept.test.ts",
-			"name": "undefined, a hole in an array, a function, a symbol, a bigint, a cycle and a shared object are not plain"
-		},
-		{
-			"site": "packages/core/src/server/kept-facts.ts > plain_text > throw:3",
-			"reason": "an object whose prototype is not Object.prototype (a Map, a Set, a class, a null prototype) is not plain: JSON writes it as a plain object; proved by hand: the throw made to return the value turns the test red",
-			"test": "packages/core/test/render-page-kept.test.ts",
-			"name": "an object whose prototype is not Object.prototype (a Map, a Set, a class, a null prototype, a typed array) is not plain"
-		},
-		{
-			"site": "packages/core/src/server/kept-facts.ts > plain_text > catch:0",
-			"reason": "data that is not plain is answered null, and devalue writes it; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/core/test/render-page-kept.test.ts",
-			"name": "a value JSON writes by its toJSON (a Date, a URL), or an own __proto__ key devalue refuses, is not plain"
+			"name": "data that throws as it is read, or is too deep to walk, is not plain"
 		},
 		{
 			"site": "packages/core/src/plugin/reads.ts > unwatched_address > catch:0",
@@ -6761,9 +6737,15 @@
 	"impossible": [
 		{
 			"site": "packages/core/src/server/render-page.ts > kept_for > parse:0",
-			"why": "it parses a kept text of kind plain, which plain_text wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
+			"why": "it parses a kept text of kind plain, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
 			"by": "packages/core/src/server/kept-facts.ts",
-			"name": "plain_text"
+			"name": "plain_facts"
+		},
+		{
+			"site": "packages/core/src/server/kept-facts.ts > revive_dates > parse:0",
+			"why": "it parses a kept page view's Date places, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
+			"by": "packages/core/src/server/kept-facts.ts",
+			"name": "plain_facts"
 		},
 		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > said_failed > catch:0",

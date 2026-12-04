@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rows } from '@ogygia/machine/testing';
+import { fc, fuzz } from '@ogygia/config/html-fuzz';
 import * as devalue from 'devalue';
 import { with_request_store } from '@sveltejs/kit/internal/server';
 import type { Handle } from '@sveltejs/kit';
@@ -146,10 +147,12 @@ vi.mock('ogygia:server/server-manifest', () => ({
 		[TAGS]: true,
 		[DUMP]: ['who']
 	},
-	// `/landing`: a layout whose server load returns `who`, a page whose server load returns `heavy`;
-	// `/universal`: one whose universal load can change its page.data
+	// `/landing`: a layout whose server load returns `who`, a page whose server load returns `heavy`
+	// and the other keys these tests give it; `/lean`: the same, whose page load returns only
+	// `heavy`; `/universal`: one whose universal load can change its page.data
 	route_page_nodes: {
-		'/landing': { nodes: [['who'], ['heavy']], universal: false },
+		'/landing': { nodes: [['who'], ['heavy', 'profile', 'tags', 'when', 'at']], universal: false },
+		'/lean': { nodes: [['who'], ['heavy']], universal: false },
 		'/universal': { nodes: [['who']], universal: true }
 	}
 }));
@@ -169,7 +172,8 @@ const {
 	FACTS_KEPT_MS,
 	KEPT_FACTS_READ,
 	KeptFacts,
-	plain_text,
+	plain_facts,
+	revive_dates,
 	visitor_of
 } = await import('../src/server/kept-facts.ts');
 const { devalue_text } = await import('../src/server/devalue-text.ts');
@@ -586,6 +590,7 @@ describe('kept facts that cannot be used look the page up', () => {
 				{ Thing: (v: unknown) => v instanceof Thing && [1] }
 			),
 			kind: 'devalue',
+			dates: '',
 			route: { id: '/landing' },
 			params: {},
 			browser: browser_of(request.headers, '198.51.100.4'),
@@ -786,12 +791,13 @@ describe('B1 (r2): a hole renders the same page.data on a hit as on a miss', () 
 	it("a key the page's render saw that no load's build answer names, on a hole that reads every key: the hole looks its page up, as a miss does", async () => {
 		kit.nodes = [{ who: 'alice' }, { heavy: 'h' }];
 		// a universal load the build did not see added `tags`
-		const [tags] = await page_view(ALICE, [[TAGS, 0]], [], PAGE, {
+		const lean = `${ORIGIN}/lean`;
+		const [tags] = await page_view(ALICE, [[TAGS, 0]], [], lean, {
 			who: 'alice',
 			heavy: 'h',
 			tags: ['from-universal-load']
 		});
-		const out = await hole(tags, ALICE);
+		const out = await hole(tags, ALICE, lean);
 		expect(lookups).toHaveLength(1);
 		expect(given(out)).toBe('alice:');
 	});
@@ -891,6 +897,19 @@ describe('S1 (r2): what kept facts promise today, and where it is decided', () =
 		expect(FACTS_KEPT_MS).toBe(5_000);
 	});
 
+	it('a server load that reads a header its lookup does not carry: a hit gives what the page render saw', async () => {
+		vi.useFakeTimers({
+			toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval']
+		});
+		const firefox: Visitor = { headers: { cookie: 'who=alice', 'user-agent': 'Firefox' } };
+		// the page's load read the user-agent, which Kit's lookup does not send
+		const [first] = await page_view(firefox, [[FIRST, 0]], [], PAGE, { who: 'alice in Firefox' });
+		const hit = await hole(first, firefox);
+		vi.advanceTimersByTime(FACTS_KEPT_MS + 1);
+		const miss = await hole(first, firefox);
+		expect([given(hit), given(miss)]).toEqual(['alice in Firefox', 'alice']);
+	});
+
 	it('a write an earlier handle answers before ogygia’s sees it: a hole in the keep window still renders the page view’s facts', async () => {
 		const [first] = await page_view(ALICE);
 		const answers_writes: Handle = async ({ event, resolve }) =>
@@ -967,17 +986,89 @@ describe('P1 (r2): the plain text is JSON only of data JSON gives back whole', (
 	const shared = { n: 1 };
 	const cycle: Record<string, unknown> = {};
 	cycle.self = cycle;
-	const none = (...values: unknown[]) => values.map((v) => plain_text({ v }));
+	const none = (...values: unknown[]) => values.map((v) => plain_facts({ v }));
 
-	it('a value JSON writes by its toJSON (a Date, a URL), or an own __proto__ key devalue refuses, is not plain', () => {
+	it('a value JSON writes by its own toJSON (a URL, a Date given one), an invalid Date, or an own __proto__ key devalue refuses, is not plain', () => {
 		expect(
 			none(
-				new Date(0),
 				new URL('https://x.test/'),
 				{ toJSON: () => 'x' },
+				Object.assign(new Date(0), { toJSON: () => 'x' }),
+				new Date(Number.NaN),
 				JSON.parse('{"__proto__":{"p":1}}')
 			)
-		).toEqual([null, null, null, null]);
+		).toEqual([null, null, null, null, null]);
+	});
+
+	it('data holding Dates is plain: its text is JSON, its Dates are noted by place, and they come back as Dates', () => {
+		const value = {
+			at: new Date(0),
+			list: [{ when: new Date(Date.UTC(275_760, 0, 1)) }, '1970-01-01T00:00:00.000Z'],
+			'a.b': { c: new Date(-1) }
+		};
+		const plain = plain_facts(value)!;
+		expect(plain.text).toBe(JSON.stringify(value));
+		expect(JSON.parse(plain.dates)).toEqual([['at'], ['list', 0, 'when'], ['a.b', 'c']]);
+		expect(devalue.stringify(revive_dates(JSON.parse(plain.text), plain.dates))).toBe(
+			devalue.stringify(value)
+		);
+	});
+
+	it('the same JSON with a Date in another place carries another pv', async () => {
+		const [as_date] = await page_view(ALICE, [[FIRST, 0]], [], PAGE, { at: new Date(0) });
+		const [as_text] = await page_view(ALICE, [[FIRST, 0]], [], PAGE, {
+			at: '1970-01-01T00:00:00.000Z'
+		});
+		expect(pv_of(as_date)).not.toBe(pv_of(as_text));
+	});
+
+	it('any value plain_facts writes comes back, its Dates put back, as devalue writes it', () => {
+		const shared = { n: 1 };
+		const leaf = fc.oneof(
+			fc.string(),
+			fc.double(),
+			fc.integer(),
+			fc.boolean(),
+			fc.date({ noInvalidDate: false }),
+			fc.constantFrom(null, undefined, -0, Number.NaN, Infinity, shared, new Map([[1, 2]]))
+		);
+		const value = fc.letrec((tie) => ({
+			node: fc.oneof(
+				{ depthSize: 'small' },
+				leaf,
+				fc.array(tie('node'), { maxLength: 4 }),
+				fc.dictionary(fc.string(), tie('node'), { maxKeys: 4 }),
+				fc.array(tie('node'), { maxLength: 3 }).map((a) => {
+					const sparse = [...a];
+					sparse.length += 1;
+					return sparse;
+				}),
+				tie('node').map((v) => ({ v, [Symbol('s')]: 1 })),
+				tie('node').map((v) => ({ shared: v, again: v }))
+			)
+		})).node;
+		fuzz(
+			value,
+			(v) => {
+				const plain = plain_facts(v);
+				if (plain === null) return;
+				expect(devalue.stringify(revive_dates(JSON.parse(plain.text), plain.dates))).toBe(
+					devalue.stringify(v)
+				);
+			},
+			{ runs: 3000 }
+		);
+	});
+
+	it('data that throws as it is read, or is too deep to walk, is not plain', () => {
+		let deep: unknown = 1;
+		for (let i = 0; i < 100_000; i++) deep = [deep];
+		const throws = {
+			get v() {
+				throw new Error('read');
+			}
+		};
+		expect([plain_facts(throws), plain_facts(deep)]).toEqual([null, null]);
 	});
 
 	it('an object with a symbol key, which devalue refuses, is not plain', () => {
@@ -1017,8 +1108,8 @@ describe('P1 (r2): the plain text is JSON only of data JSON gives back whole', (
 		const value = JSON.parse(
 			'{"b":1,"a":[1,2.5,"</script>\\u2028",null,true,{"x":{"y":1}}],"1":"one","e":1e21}'
 		);
-		const text = plain_text(value)!;
-		expect(text).not.toBeNull();
-		expect(devalue.stringify(JSON.parse(text))).toBe(devalue.stringify(value));
+		const plain = plain_facts(value)!;
+		expect(plain).toEqual({ text: JSON.stringify(value), dates: '' });
+		expect(devalue.stringify(JSON.parse(plain.text))).toBe(devalue.stringify(value));
 	});
 });

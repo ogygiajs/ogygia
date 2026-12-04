@@ -155,6 +155,13 @@ const PINNED: readonly { seed: number; path: string }[] = [
 	{ seed: 2371, path: '38:1:1:1' }
 ];
 
+/** A minted hole's address but its volatile tail (`&exp=` on: its expiry window, from the wall
+ *  clock, and its signature), with its page version. */
+function stable(endpoint: string): string {
+	const url = new URL(endpoint, ORIGIN);
+	return `${endpoint.slice(0, endpoint.indexOf('&exp='))}&pv=${url.searchParams.get('pv')}`;
+}
+
 async function race(options: { runs: number; seed: number; path?: string }): Promise<void> {
 	const endpoints = await page_view();
 	reset_page_lookups();
@@ -176,7 +183,7 @@ async function race(options: { runs: number; seed: number; path?: string }): Pro
 						page_at = seq++;
 						return page_view(() => sim.later('the page render ends')).then((minted) => {
 							page_done_at = sim.elapsed();
-							if (minted.join() !== endpoints.join())
+							if (minted.map(stable).join() !== endpoints.map(stable).join())
 								sim.broke('a page view mints the same holes', minted.join());
 						});
 					}

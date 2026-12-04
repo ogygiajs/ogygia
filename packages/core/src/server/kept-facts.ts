@@ -17,7 +17,7 @@ import { unwatched_personal_headers } from '../plugin/reads.ts';
 /** How long a page view's facts are kept for its holes, ms: the longest a hole can render its page
  *  view's facts after a write this process does not hear of (one sent to another instance, from
  *  another address, or past ogygia's handle). */
-export const FACTS_KEPT_MS = 30_000;
+export const FACTS_KEPT_MS = 5_000;
 
 /** A request that may read kept facts, as {@link KEPT_FACTS_READ} reads it. `venue`: a GET hole,
  *  the page's holes in one batch POST, or a remote call (query or command) rendering for its page.
@@ -45,16 +45,16 @@ export const FACTS_KEPT_ENTRY_BYTES = 512;
 /** The heap a kept page view takes, in bytes: its strings at two bytes a character (the most a
  *  string takes), and {@link FACTS_KEPT_ENTRY_BYTES}. */
 export function kept_weight(address: string, kept: KeptPage): number {
-	let chars = address.length + kept.text.length + (kept.route.id?.length ?? 0);
+	let chars = address.length + kept.text.length + kept.dates.length + (kept.route.id?.length ?? 0);
 	for (const name in kept.params) chars += name.length + (kept.params[name]?.length ?? 0);
 	return 2 * chars + FACTS_KEPT_ENTRY_BYTES;
 }
 
 /**
- * How a page's data is written for its version and its holes. `plain`: JSON of data that JSON writes
- * whole ({@link plain_text}). `devalue`: devalue's text with the app's transport, for the rest of
- * the data devalue writes whole. `json`: its JSON, which can write two different values alike (a
- * Map, a Set), so it names a version and nothing is kept by it.
+ * How a page's data is written for its version and its holes. `plain`: JSON of data that JSON
+ * writes whole, Dates noted by place ({@link plain_facts}). `devalue`: devalue's text with the
+ * app's transport, for the rest of the data devalue writes whole. `json`: its JSON, which can write
+ * two different values alike (a Map, a Set), so it names a version and nothing is kept by it.
  */
 export type FactsKind = 'plain' | 'devalue' | 'json';
 
@@ -65,42 +65,122 @@ const VERSION_LABEL: Readonly<Record<FactsKind, string>> = {
 };
 
 /** The keyed version of a page's data: 64 bits of an HMAC under the region key, as 16 hex
- *  characters, of its text as `kind` wrote it. Two kinds never give one version. The same data
- *  gives the same version, so a refresh that changed nothing keeps every hole's address. */
-export function facts_version(text: string, kind: FactsKind): string {
-	return sign(signing_key().secret, `${VERSION_LABEL[kind]}\n${text}`).slice(0, 16);
+ *  characters, of its text as `kind` wrote it (for `plain`, its text and its Dates' places). Two
+ *  kinds never give one version. The same data gives the same version, so a refresh that changed
+ *  nothing keeps every hole's address. */
+export function facts_version(text: string, kind: FactsKind, dates = ''): string {
+	const written = dates ? `${text}\n${dates}` : text;
+	return sign(signing_key().secret, `${VERSION_LABEL[kind]}\n${written}`).slice(0, 16);
 }
 
-const NOT_PLAIN: unique symbol = Symbol('not plain');
+/** Page data as JSON (`text`), and the places of its Dates (`dates`: JSON of their key paths, `''`
+ *  when there is none): `JSON.parse` of the text with each Date put back at its place
+ *  ({@link revive_dates}) gives back what devalue would. */
+export type PlainFacts = { text: string; dates: string };
+
+const DATE_TO_JSON: unknown = Reflect.get(Date.prototype, 'toJSON');
+
+/** Checks data against the values {@link plain_facts} writes, each object once, and counts its
+ *  Dates. */
+class PlainCheck {
+	readonly #seen = new Set<object>();
+	dates = 0;
+
+	ok(v: unknown): boolean {
+		switch (typeof v) {
+			case 'string':
+			case 'boolean':
+				return true;
+			case 'number':
+				return Number.isFinite(v) && !Object.is(v, -0);
+			case 'object':
+				break;
+			default:
+				return false;
+		}
+		if (v === null) return true;
+		if (this.#seen.has(v)) return false;
+		this.#seen.add(v);
+		const proto = Object.getPrototypeOf(v);
+		if (proto === Array.prototype) {
+			const list = v as unknown[];
+			for (let i = 0; i < list.length; i++) if (!(i in list) || !this.ok(list[i])) return false;
+			return true;
+		}
+		if (proto === Date.prototype) {
+			const date = v as Date;
+			if (date.toJSON !== DATE_TO_JSON || !Number.isFinite(date.getTime())) return false;
+			this.dates++;
+			return true;
+		}
+		if (proto !== Object.prototype || 'toJSON' in v) return false;
+		if (Object.getOwnPropertySymbols(v).length !== 0) return false;
+		const record = v as Record<string, unknown>;
+		for (const key in record) if (key === '__proto__' || !this.ok(record[key])) return false;
+		return true;
+	}
+}
+
+type DatePath = (string | number)[];
+
+function date_paths(v: unknown, at: DatePath, out: DatePath[]): void {
+	if (v === null || typeof v !== 'object') return;
+	if (Object.getPrototypeOf(v) === Date.prototype) {
+		out.push(at.slice());
+		return;
+	}
+	if (Array.isArray(v)) {
+		for (let i = 0; i < v.length; i++) {
+			at.push(i);
+			date_paths(v[i], at, out);
+			at.pop();
+		}
+		return;
+	}
+	const record = v as Record<string, unknown>;
+	for (const key in record) {
+		at.push(key);
+		date_paths(record[key], at, out);
+		at.pop();
+	}
+}
 
 /**
- * `data` as JSON, when `JSON.parse` of it gives back the same value: only strings, booleans, null,
- * finite numbers but -0, arrays with no holes, and objects whose prototype is `Object.prototype`
- * and that have no own `__proto__` key, each reached once, none written by its `toJSON`. Null for
- * anything else (a Date, a Map, a class, undefined, a shared object): devalue writes it, or
- * refuses it as a lookup would.
+ * `data` as {@link PlainFacts}, when that gives back what devalue would: only strings, booleans,
+ * null, finite numbers but -0, arrays with no holes, Dates with a time, and objects whose
+ * prototype is `Object.prototype` with no own `__proto__` or symbol key, each reached once, none
+ * written by its own `toJSON`. Null for anything else (a Map, a class, undefined, a shared
+ * object): devalue writes it, or refuses it as a lookup would.
  */
-export function plain_text(data: unknown): string | null {
-	const seen = new Set<object>();
+export function plain_facts(data: unknown): PlainFacts | null {
+	const check = new PlainCheck();
 	try {
-		return JSON.stringify(data, function (this: Record<string, unknown>, key: string, v: unknown) {
-			if (key === '__proto__' || this[key] !== v) throw NOT_PLAIN;
-			if (typeof v === 'string' || typeof v === 'boolean' || v === null) return v;
-			if (typeof v === 'number') {
-				if (Number.isFinite(v) && !Object.is(v, -0)) return v;
-				throw NOT_PLAIN;
-			}
-			if (typeof v !== 'object' || seen.has(v)) throw NOT_PLAIN;
-			seen.add(v);
-			const proto = Object.getPrototypeOf(v);
-			if (proto === Array.prototype) return v;
-			if (proto !== Object.prototype || 'toJSON' in v) throw NOT_PLAIN;
-			return v;
-		});
-		// oxlint-disable-next-line ogygia/no-silent-failures -- data JSON cannot write whole (or that throws as it is read): devalue writes it, or names it
+		if (!check.ok(data)) return null;
+		const text = JSON.stringify(data);
+		if (check.dates === 0) return { text, dates: '' };
+		const paths: DatePath[] = [];
+		date_paths(data, [], paths);
+		return { text, dates: JSON.stringify(paths) };
+		// oxlint-disable-next-line ogygia/no-silent-failures -- data too deep to walk, or that throws as it is read: devalue writes it, or names it
 	} catch {
 		return null;
 	}
+}
+
+/** `value`, parsed from a {@link PlainFacts} text, with each Date `dates` places put back. */
+export function revive_dates(value: unknown, dates: string): unknown {
+	if (!dates) return value;
+	for (const path of JSON.parse(dates) as DatePath[]) {
+		if (path.length === 0) {
+			value = new Date(value as string);
+			continue;
+		}
+		let at = value as Record<string | number, unknown>;
+		for (let i = 0; i < path.length - 1; i++) at = at[path[i]] as Record<string | number, unknown>;
+		const last = path[path.length - 1];
+		at[last] = new Date(at[last] as string);
+	}
+	return value;
 }
 
 type Jar = [name: string, value: string][];
@@ -172,12 +252,13 @@ export function facts_address(visitor: string, page: URL, version: string): stri
 	return `${signing_key().fp}\n${visitor}\n${page.origin}${page.pathname}${page.search}\n${version}`;
 }
 
-/** A page view's facts as kept: its data as `kind` wrote it ({@link FactsKind}), the route
- *  and params Kit matched (strings only: a hit copies them), the browser that viewed it and the
- *  write world's stamp when its render began. */
+/** A page view's facts as kept: its data as `kind` wrote it ({@link FactsKind}; for `plain`, its
+ *  Dates' places too), the route and params Kit matched (strings only: a hit copies them), the
+ *  browser that viewed it and the write world's stamp when its render began. */
 export type KeptPage = {
 	text: string;
 	kind: 'plain' | 'devalue';
+	dates: string;
 	route: { readonly id: string | null };
 	params: Readonly<Record<string, string | undefined>>;
 	browser: string;

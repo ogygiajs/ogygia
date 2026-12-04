@@ -87,19 +87,25 @@ that the page's data is older and the app should `invalidateAll()` before refres
 
 - **A page view keeps its facts for its holes** (#2371, `server/kept-facts.ts`): only on a route the
   build knows whose `page.data` no universal load can change (so it is what the server loads
-  returned), a page render that mints a page-reading hole keeps its facts as text for 30 s
-  (`FACTS_KEPT_MS`), in this process, at an address made of the visitor (the cookies the next
-  request carries, with the response's `Set-Cookie` applied; every personal header
-  `plugin/reads.ts` names but `cookie` and `referer`; the client address, or none), the page href,
-  the hole's `pv` and the key's fingerprint. The requests that may read them are one table
-  (`KEPT_FACTS_READ`): a GET hole or a batch whose page-reading holes all carry one `pv`. Such a
-  request gets exactly what its lookup would answer, from its own parse of the text (the page
-  load's keys taken out when the lookup would skip that load). A write from the same browser key
-  (address and `user-agent`) that passes ogygia's handle in this process puts its kept page views
-  out of date when it begins and when it ends. A write this process does not hear of (another
-  instance, another address, another origin, a GET that writes) does not: for up to 30 s a hole
-  can show the data its page showed. Per process: with N instances and no sticky routing, about 1
-  in N holes lands where its page rendered (INVARIANTS KEPT-FACTS).
+  returned; an export form the build cannot read counts as a load), a page render that answers 2xx
+  and mints a page-reading hole keeps its facts as text for 5 s (`FACTS_KEPT_MS`: a late hole
+  reuses its page's facts for at most 5 s), in this process, at an address made of the visitor
+  (the cookies the next request carries, with the response's `Set-Cookie` applied; every personal
+  header `plugin/reads.ts` names but `cookie` and `referer`; the client address, or none), the page
+  href, the hole's `pv` and the key's fingerprint. The requests that may read them are one table
+  (`KEPT_FACTS_READ`: venue hole / batch / remote x one `pv` or not): a GET hole or a batch whose
+  page-reading holes all carry one `pv`. The table cannot tell a page's first holes from late ones
+  (late holes come as GETs and batches too): "first holes only" would need a new input, such as the
+  time since the page responded. Such a request gets the page render's server data shaped as its
+  lookup shapes it, from its own parse of the text (the page load's keys taken out when the lookup
+  would skip that load; a key no node's answer names, when all are known, makes it look up). It is
+  not a fresh lookup: a load that reads a header the lookup does not carry (`user-agent`, a proxy's
+  identity header) or `isDataRequest` answered the page render otherwise. A write from the same
+  browser key (address and `user-agent`) that passes ogygia's handle in this process puts its kept
+  page views out of date when it begins and when it ends. A write this process does not hear of
+  (another instance, another address, another origin, a GET that writes) does not: for up to 5 s a
+  hole can show the data its page showed. Per process: with N instances and no sticky routing,
+  about 1 in N holes lands where its page rendered (INVARIANTS KEPT-FACTS).
 
 Labs: `/page-context/[slug]` (e2e/page-context.spec.ts: hole, query refresh, command, one page) and
 `/header-refresh` (e2e/header-refresh.spec.ts: the header region refreshed by a command morphs in place,

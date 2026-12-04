@@ -313,26 +313,50 @@ function csr_unread_of_text(src: string | null, file: string): boolean {
 function load_of_text(src: string | null, file: string): boolean {
 	// oxlint-disable-next-line ogygia/no-silent-failures -- no such module on this level
 	if (src === null) return false;
-	if (!src.includes('export *') && !src.includes('load')) return false;
 	const { program } = parse_module(src, file);
 	return !program || may_export(program, 'load');
 }
 
 function may_export(program: AstNode, name: string): boolean {
+	const named = (n: AstNode | null | undefined) => n?.name === name || n?.value === name;
 	for (const statement of program.body ?? []) {
-		if (statement.type === 'ExportAllDeclaration') {
-			const as = statement.exported;
-			if (!as || as.name === name || as.value === name) return true;
+		const type: string = statement.type;
+		if (type === 'ExportAllDeclaration') {
+			if (!statement.exported || named(statement.exported)) return true;
 			continue;
 		}
-		if (statement.type !== 'ExportNamedDeclaration') continue;
-		const declaration = statement.declaration;
-		if (declaration?.id?.name === name) return true;
-		for (const d of declaration?.declarations ?? []) if (d.id?.name === name) return true;
+		if (type === 'ExportDefaultDeclaration') continue;
+		if (type !== 'ExportNamedDeclaration') {
+			if (type.includes('Export')) return true;
+			continue;
+		}
+		if (statement.exportKind === 'type') continue;
+		if (statement.declaration && declares(statement.declaration, name)) return true;
 		for (const s of statement.specifiers ?? [])
-			if (s.exported?.name === name || s.exported?.value === name) return true;
+			if (s.exportKind !== 'type' && named(s.exported)) return true;
 	}
 	return false;
+}
+
+function declares(declaration: AstNode, name: string): boolean {
+	switch (declaration.type) {
+		case 'VariableDeclaration':
+			for (const d of declaration.declarations ?? [])
+				if (d.id?.type !== 'Identifier' || d.id.name === name) return true;
+			return false;
+		case 'TSTypeAliasDeclaration':
+		case 'TSInterfaceDeclaration':
+			return false;
+		case 'FunctionDeclaration':
+		case 'TSDeclareFunction':
+		case 'ClassDeclaration':
+		case 'TSEnumDeclaration':
+		case 'TSModuleDeclaration':
+		case 'TSImportEqualsDeclaration':
+			return declaration.id?.name === name || declaration.id?.value === name;
+		default:
+			return true;
+	}
 }
 
 function unwrap_expression(node: AstNode | null | undefined): AstNode | null {

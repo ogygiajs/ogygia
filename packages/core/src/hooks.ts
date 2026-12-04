@@ -729,7 +729,7 @@ class OgygiaHandle {
 						bag
 					)
 			});
-			if (HAS & F_FRAMES && !building) page_responded(event, response.headers);
+			if (HAS & F_FRAMES && !building) page_responded(event, response.headers, response.status);
 			if (devtools_personal) mark_personal(response);
 			if (bag.csp_sources?.length)
 				try {

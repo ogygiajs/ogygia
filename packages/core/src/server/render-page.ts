@@ -66,7 +66,8 @@ import {
 	jar_after,
 	KEPT_FACTS_READ,
 	KeptFacts,
-	plain_text,
+	plain_facts,
+	revive_dates,
 	type FactsKind,
 	visitor_of,
 	type KeptPage
@@ -714,8 +715,11 @@ export function render_page_version(
 		: (snapshot?.route?.id ?? event.route?.id ?? null);
 	let text: string | null | undefined;
 	let kind: FactsKind = 'json';
+	let dates = '';
 	if (keeps_facts(route_id)) {
-		text = plain_text(data);
+		const plain = plain_facts(data);
+		text = plain?.text ?? null;
+		dates = plain?.dates ?? '';
 		kind = 'plain';
 		if (text === null) {
 			const encoders: Record<string, (v: unknown) => unknown> = {};
@@ -736,8 +740,11 @@ export function render_page_version(
 	// (no data yet — a hole minted before the page recorded its snapshot — is not remembered)
 	if (text === null || text === undefined) return '';
 	const m: Minted = {
-		version: facts_version(text, kind),
-		kept: for_a_page || kind === 'json' ? null : page_kept(event, snapshot!, route_id, text, kind)
+		version: facts_version(text, kind, dates),
+		kept:
+			for_a_page || kind === 'json'
+				? null
+				: page_kept(event, snapshot!, route_id, text, kind, dates)
 	};
 	minted.set(request, m);
 	if (responded.has(request)) keep_minted(request);
@@ -753,9 +760,10 @@ function page_kept(
 	snap: PageSnapshot,
 	id: string | null,
 	text: string,
-	kind: KeptPage['kind']
+	kind: KeptPage['kind'],
+	dates: string
 ): Omit<KeptPage, 'browser' | 'stamp'> {
-	return { text, kind, route: { id }, params: { ...(snap.params ?? event.params) } };
+	return { text, kind, dates, route: { id }, params: { ...(snap.params ?? event.params) } };
 }
 
 /**
@@ -783,11 +791,13 @@ export function page_facts_began(event: RequestEvent): (() => void) | null {
 }
 
 /**
- * A page request's response is made (`headers`: its headers, with the cookies it sets): the page
- * version its render minted, if any, keeps its facts for the holes the same browser asks for next.
- * A version minted later in the response (a late region) keeps them when it is minted.
+ * A page request's response is made (`headers`: its headers, with the cookies it sets; `status`:
+ * its status): the page version its render minted, if any, keeps its facts for the holes the same
+ * browser asks for next. A version minted later in the response (a late region) keeps them when it
+ * is minted. Only a 2xx page keeps them: an error page's data is not what its holes' lookup gives.
  */
-export function page_responded(event: RequestEvent, headers: Headers): void {
+export function page_responded(event: RequestEvent, headers: Headers, status: number): void {
+	if (status < 200 || status > 299) return;
 	responded.set(event.request, { event, headers });
 	keep_minted(event.request);
 }
@@ -830,10 +840,9 @@ function left_out(plan: NodeMask): readonly string[] | null {
 	return leaf;
 }
 
-function every_key_listed(plan: NodeMask, data: Record<string, unknown>): boolean {
+function every_key_listed(nodes: NodeMask['nodes'], data: Record<string, unknown>): boolean {
 	const listed = new Set<string>();
-	for (const node of plan.nodes)
-		if (node !== null && node !== true) for (const k of node) listed.add(k);
+	for (const node of nodes) if (node !== null && node !== true) for (const k of node) listed.add(k);
 	for (const key in data) if (!listed.has(key)) return false;
 	return true;
 }
@@ -854,15 +863,19 @@ function kept_for(
 	let drop: readonly string[] | null = [];
 	if (plan !== null) drop = plan.route === kept.route.id ? left_out(plan) : null;
 	if (drop === null) return;
+	const nodes = server_ports()?.render_page_nodes?.[kept.route.id ?? '']?.nodes;
+	const listed = nodes !== undefined && nodes.every((node) => node !== true);
 	try {
 		const data = (
-			kept.kind === 'plain' ? JSON.parse(kept.text) : devalue_parse(kept.text, decoders)
+			kept.kind === 'plain'
+				? revive_dates(JSON.parse(kept.text), kept.dates)
+				: devalue_parse(kept.text, decoders)
 		) as Record<string, unknown>;
-		if (plan !== null && !every_key_listed(plan, data)) return;
+		if (listed && !every_key_listed(nodes, data)) return;
 		for (const key of drop) delete data[key];
 		const route = { id: kept.route.id };
 		const params = { ...kept.params };
-		const named = JSON.stringify([kept.kind, route, params, plan?.mask ?? '']);
+		const named = JSON.stringify([kept.kind, kept.dates, route, params, plan?.mask ?? '']);
 		const source = ['ogygia:kept', named, kept.text];
 		return { url: new URL(page.href), params, route, data, source: source.join('\n') };
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a transport decoder that throws on the kept text: the hole looks its page up
