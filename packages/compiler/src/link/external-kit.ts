@@ -1,16 +1,21 @@
 import fs from 'node:fs';
 import { isBuiltin } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const KIT = '@sveltejs/kit';
 const KIT_PAGE_PATH_RE = /^src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
 const NODE_MODULES = '/node_modules/';
+const SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
+const DRIVE_RE = /^[a-z]:\//i;
+const APP_PAGE_RE = /^\$app\/(?:state|stores)$/;
 
 type Manifest = {
 	name?: unknown;
 	dependencies?: unknown;
 	peerDependencies?: unknown;
 	optionalDependencies?: unknown;
+	devDependencies?: unknown;
 };
 
 /**
@@ -18,10 +23,12 @@ type Manifest = {
  * package in its dependency closure, declares `@sveltejs/kit`. The bundle holds no code of an
  * external, so this is the only way the build sees a page read inside one. A package is the one Node
  * loads at run time: a bare name from the app root, an absolute path by its `node_modules/<name>`
- * part. Kit's own modules reach it only by its page-state path; Kit's other `$app/*` modules and a
- * built-in never do. An external it cannot place (a file outside any package, a package it cannot
- * find or read) counts as reaching Kit: the build cannot see into it. One per build: package reads
- * are kept.
+ * part, read from its real folder. The external's own package also counts Kit as a dev dependency.
+ * Kit's own modules reach it only by its page-state path (`$app/state`, `$app/stores`); Kit's other
+ * `$app/*` modules, a built-in and a module the runtime gives by a scheme (`cloudflare:`, `bun:`)
+ * never do. An external it cannot place (a file outside any package, a package it cannot find or
+ * read) counts as reaching Kit: the build cannot see into it. A package that imports Kit without
+ * listing it is not seen. One per build: package reads are kept.
  */
 export class ExternalKitReach {
 	readonly #root: string;
@@ -35,7 +42,10 @@ export class ExternalKitReach {
 	/** The external `spec` can reach Kit's page state. */
 	reaches(spec: string): boolean {
 		const id = spec.split('?')[0]!.split('\\').join('/');
+		if (id.startsWith('file:')) return this.reaches(fileURLToPath(id));
+		if (APP_PAGE_RE.test(id)) return true;
 		if (id.startsWith('\0') || id.startsWith('$app/') || isBuiltin(id)) return false;
+		if (SCHEME_RE.test(id) && !DRIVE_RE.test(id)) return false;
 		let name: string | null;
 		let dir: string | null;
 		if (path.isAbsolute(id)) {
@@ -48,6 +58,7 @@ export class ExternalKitReach {
 		}
 		if (name === KIT) return KIT_PAGE_PATH_RE.test(id.slice(id.lastIndexOf(KIT) + KIT.length + 1));
 		if (dir === null) return true;
+		if (fs.existsSync(dir)) dir = fs.realpathSync(dir);
 		const known = this.#answers.get(dir);
 		if (known !== undefined) return known;
 		const answer = this.#closure(dir);
@@ -63,6 +74,7 @@ export class ExternalKitReach {
 			const pkg = this.#manifest(dir);
 			if (pkg === null) return true;
 			if (pkg.name === KIT) continue;
+			if (dir === start && dev_kit(pkg)) return true;
 			for (const name of declared(pkg)) {
 				if (name === KIT) return true;
 				const next = installed(name, dir);
@@ -108,4 +120,9 @@ function installed(name: string, from: string): string | null {
 		if (fs.existsSync(path.join(at, 'package.json'))) return fs.realpathSync(at);
 		if (path.dirname(dir) === dir) return null;
 	}
+}
+
+function dev_kit(pkg: Manifest): boolean {
+	const dev = pkg.devDependencies;
+	return dev !== null && typeof dev === 'object' && KIT in dev;
 }

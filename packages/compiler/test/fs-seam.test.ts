@@ -148,7 +148,7 @@ const DIRECT_FS: Record<string, { calls: number; why: string }> = {
 	'link/build-output.ts': { calls: 7, why: 'the build output it writes and patches' },
 	'link/emit-gate.ts': { calls: 1, why: "the server leg's handoff file in the build output" },
 	'link/external-kit.ts': {
-		calls: 3,
+		calls: 5,
 		why: 'the package.json files of a dependency the server bundle leaves out, not app source'
 	},
 	'link/island-deps.ts': {
