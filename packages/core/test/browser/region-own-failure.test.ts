@@ -402,3 +402,26 @@ test('a region whose hydrate failed keeps the focus in a field of an open shadow
 	expect(root.activeElement, 'the focus stays in the field').toBe(field);
 	expect([field.selectionStart, field.selectionEnd]).toEqual([1, 4]);
 });
+
+test('a region whose hydrate changed a text and an attribute of its server nodes, then threw, puts back the server’s text and attribute', async () => {
+	const entry = '/test/browser/fixtures/changes-then-throws-entry.ts';
+	document.body.innerHTML = `<ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('changes_then_throws_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	const server = el.innerHTML;
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	try {
+		el.querySelector('#changed')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(said('island_hydrate_failed', entry), 'said once').toBe(1);
+	const changed = el.querySelector('#changed')!;
+	expect([changed.getAttribute('data-side'), changed.textContent]).toEqual(['server', 'server']);
+	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
+});
