@@ -338,11 +338,24 @@ describe('a rules build stops when island code imports a module that bound Kitâ€
 		const g = graph({ [READER]: { static: [BELOW] }, [BELOW]: { static: [KIT_STATE] } });
 		expect(() => compiler.check_island_order(g)).not.toThrow();
 	});
+
+	test('a bundler graph that holds none of the island modules fails the rule instead of checking nothing', async () => {
+		const compiler = await built();
+		expect(compiler.program.island_graph.size).toBeGreaterThan(0);
+		expect(() => compiler.check_island_order({ getModuleInfo: () => null })).toThrow(
+			/island_graph_unmatched/
+		);
+		expect(() => compiler.check_island_order(graph({ [READER]: {} }))).not.toThrow();
+	});
 });
 
 describe('a rules build stops when a module that reads `$app/*` joins the island graph after its client transform', () => {
 	const READER = `${ROOT}/src/lib/Reader.svelte`;
-	const NO_GRAPH = { getModuleInfo: () => null };
+	/** A bundler graph that knows the island and nothing it imports. */
+	const NO_GRAPH = {
+		getModuleInfo: (id: string) =>
+			id === READER ? { importedIds: [], dynamicallyImportedIds: [] } : null
+	};
 
 	async function late_join(o: { rules: boolean; transform_first: boolean; file?: string }) {
 		const file = o.file ?? 'late.ts';

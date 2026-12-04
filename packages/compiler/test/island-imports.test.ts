@@ -168,11 +168,15 @@ describe('the imports a module makes at run time', () => {
 			export {} from './side.ts';
 			export {
 			} from "./spread.ts";
+			export { /* none */ } from './noted.ts';
 			export type {} from './types.ts';
 			// export {} from './commented.ts';
 			export const v = 1;
 		`;
-		expect(island_imports(src, '/x/mod.ts')).toEqual(['./side.ts', './spread.ts']);
+		expect(island_imports(src, '/x/mod.ts')).toEqual(['./side.ts', './spread.ts', './noted.ts']);
+		expect(island_imports(`export { /* none */ } from './noted.ts';\n`, '/x/noted.ts')).toEqual([
+			'./noted.ts'
+		]);
 		const component = dedent`
 			<script module lang="ts">
 			export {} from './side.ts';
