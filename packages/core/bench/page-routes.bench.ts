@@ -11,7 +11,10 @@ import {
 } from '../src/server/render-page.ts';
 
 const ROUTE = '/shop/[slug]';
-const NODES = { '/': [['locale'], null], [ROUTE]: [['locale'], ['user'], ['heavy']] } as const;
+const NODES = {
+	'/': { nodes: [['locale'], null], universal: false },
+	[ROUTE]: { nodes: [['locale'], ['user'], ['heavy']], universal: false }
+} as const;
 
 /** A process that has seen a full table of paths, its newest path last. */
 function warm(): string[] {

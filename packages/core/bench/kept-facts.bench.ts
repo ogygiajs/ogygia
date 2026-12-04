@@ -18,6 +18,7 @@ import {
 	visitor_of,
 	type KeptPage
 } from '../src/server/kept-facts.ts';
+import { __heisenbench as render_page_private } from '../src/server/render-page.ts';
 
 const PAGE = new URL('https://app.test/shop/item-7?ref=home');
 const COOKIE = 'session=4f1c2b9e8d7a6b5c; theme=dark; consent=1; ab=variant-b; locale=en';
@@ -118,4 +119,21 @@ bench(
 		for (let i = 0; i < 50; i++) parse(text, {});
 	},
 	{ setup: () => ({ text: devalue_text(DATED, {}) }) }
+);
+
+const MASK = {
+	route: '/shop/[slug]',
+	mask: '110',
+	nodes: [null, ['locale', 'user'], ['nav', 'related', 'reviews']] as const
+};
+
+bench(
+	'kept facts: 50 masked hits check the build answer names every key and find the keys to take out',
+	({ data }) => {
+		for (let i = 0; i < 50; i++) {
+			render_page_private.left_out(MASK);
+			render_page_private.every_key_listed(MASK, data);
+		}
+	},
+	{ setup: () => ({ data: JSON.parse(TEXT) as Record<string, unknown> }) }
 );
