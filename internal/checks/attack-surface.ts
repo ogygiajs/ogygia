@@ -99,6 +99,68 @@ export interface Entry {
 	count: number;
 }
 
+const SCRIPT_OPEN_RE = /<script\b/;
+const SCRIPT_CLOSE_RE = /<\/script>/;
+const REGEX_AFTER =/[(,=:[!&|?{};+\-*%~^]$|\b(?:return|typeof|case|of|in)$|^$/;
+const TEMPLATE_TEXT = -1;
+
+/** Reads a file's code line by line, leaving out the text of its strings, template literals (a
+ *  template may span lines) and regex literals, and a trailing comment, so a brace written in one is
+ *  not a block. */
+export class CodeReader {
+	#stack: number[] = [];
+
+	/** The line's code outside every literal. */
+	outside(line: string): string {
+		let out = '';
+		let before = '';
+		for (let i = 0; i < line.length; i++) {
+			const c = line[i]!;
+			const top = this.#stack.at(-1);
+			if (top === TEMPLATE_TEXT) {
+				if (c === '\\') i++;
+				else if (c === '`') this.#stack.pop();
+				else if (c === '$' && line[i + 1] === '{') {
+					this.#stack.push(0);
+					i++;
+				}
+				continue;
+			}
+			if (c === '/' && line[i + 1] === '/') break;
+			if (c === '/' && line[i + 1] === '*') {
+				const end = line.indexOf('*/', i + 2);
+				if (end === -1) break;
+				i = end + 1;
+				continue;
+			}
+			if (c === '`') {
+				this.#stack.push(TEMPLATE_TEXT);
+				continue;
+			}
+			if (c === '"' || c === "'" || (c === '/' && REGEX_AFTER.test(before.trimEnd()))) {
+				let in_class = false;
+				for (i++; i < line.length; i++) {
+					const d = line[i]!;
+					if (d === '\\') i++;
+					else if (c === '/' && d === '[') in_class = true;
+					else if (c === '/' && d === ']') in_class = false;
+					else if (d === c && !in_class) break;
+				}
+				before += ' x';
+				continue;
+			}
+			before += c;
+			if (top === undefined) out += c;
+			else if (c === '{') this.#stack[this.#stack.length - 1] = top + 1;
+			else if (c === '}') {
+				if (top === 0) this.#stack.pop();
+				else this.#stack[this.#stack.length - 1] = top - 1;
+			}
+		}
+		return out;
+	}
+}
+
 /** Every entry in one file's text. */
 export function scan_file(file: string, text: string): Entry[] {
 	const found = new Map<string, Entry>();
@@ -110,7 +172,9 @@ export function scan_file(file: string, text: string): Entry[] {
 	// (a Svelte component's markup comment, `<!-- @component … -->`, holds usage samples, not code)
 	const svelte = file.endsWith('.svelte');
 	let in_markup_comment = false;
+	let in_script = false;
 	const devalue_calls = devalue_parse_calls(text);
+	const reader = new CodeReader();
 	const add = (kind: Kind, what: string) => {
 		const key = `${kind}\0${owner}\0${what}`;
 		const e = found.get(key);
@@ -150,10 +214,12 @@ export function scan_file(file: string, text: string): Entry[] {
 				}
 			}
 		}
-		for (const ch of code) {
+		if (svelte && SCRIPT_CLOSE_RE.test(code)) in_script = false;
+		for (const ch of !svelte || in_script ? reader.outside(code) : code) {
 			depth += ch === '{' ? 1 : ch === '}' ? -1 : 0;
 			parens += ch === '(' ? 1 : ch === ')' ? -1 : 0;
 		}
+		if (svelte && SCRIPT_OPEN_RE.test(code) && !SCRIPT_CLOSE_RE.test(code)) in_script = true;
 		if (depth <= 0 && parens <= 0) owner = '(module)';
 	}
 	return [...found.values()];

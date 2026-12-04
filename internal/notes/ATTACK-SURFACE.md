@@ -149,7 +149,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-127 entries.
+128 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -158,7 +158,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/kit-patches.ts` | `package_name` | `JSON.parse` | 1 |
 | `packages/compiler/src/kit.ts` | `kit_major` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/emit-gate.ts` | `parse_server_handoff` | `JSON.parse` | 1 |
-| `packages/compiler/src/link/island-deps.ts` | `HANDLER_RE` | `JSON.parse` | 2 |
+| `packages/compiler/src/link/island-deps.ts` | `handoff_problem` | `JSON.parse` | 1 |
+| `packages/compiler/src/link/island-deps.ts` | `load` | `JSON.parse` | 1 |
 | `packages/compiler/src/link/server-manifest.ts` | `PAGE_DATA_READS_PLACEHOLDER` | `JSON.parse` | 2 |
 | `packages/compiler/src/link/server-manifest.ts` | `server_manifest_module` | `JSON.parse` | 1 |
 | `packages/compiler/src/virtual/core.ts` | `dev_runtime_of` | `JSON.parse` | 1 |
@@ -218,8 +219,8 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/devtools/src/profiler/module-map.ts` | `module_lookup` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/net.ts` | `decode_trace` | `Buffer.from base64` | 1 |
 | `packages/devtools/src/profiler/net.ts` | `decode_trace` | `JSON.parse` | 1 |
-| `packages/devtools/src/profiler/patterns.ts` | `find_same_answers` | `JSON.parse` | 1 |
-| `packages/devtools/src/profiler/river.ts` | `RETURN_RE` | `JSON.parse` | 1 |
+| `packages/devtools/src/profiler/patterns.ts` | `(module)` | `JSON.parse` | 1 |
+| `packages/devtools/src/profiler/river.ts` | `seed_key_bytes` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/session-cookie.ts` | `raw_cookie_values` | `decodeURIComponent` | 1 |
 | `packages/devtools/src/profiler/sink.ts` | `parse_sink` | `JSON.parse` | 1 |
 | `packages/devtools/src/profiler/storage/redis.ts` | `getReport` | `JSON.parse` | 1 |
@@ -250,7 +251,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/image/src/recipe.ts` | `b64url_decode` | `atob` | 1 |
 | `packages/image/src/recipe.ts` | `parse_recipe` | `JSON.parse` | 1 |
 | `packages/image/src/vite/build-files.ts` | `shown_urls` | `JSON.parse` | 1 |
-| `packages/image/src/vite/card.ts` | `build_card_images` | `JSON.parse` | 1 |
+| `packages/image/src/vite/card.ts` | `draw` | `JSON.parse` | 1 |
 | `packages/image/src/vite/card.ts` | `installed_version` | `JSON.parse` | 1 |
 | `packages/image/src/vite/index.ts` | `image` | `JSON.parse` | 1 |
 | `packages/image/src/vite/index.ts` | `kit_paths` | `JSON.parse` | 1 |
@@ -305,7 +306,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/runtime/html-sink.ts` | `parse_region_html` | `innerHTML =` | 1 |
 | `packages/core/src/runtime/html-sink.ts` | `set_inner_html` | `innerHTML =` | 1 |
 | `packages/core/src/runtime/html-sink.ts` | `write_unsafe` | `innerHTML =` | 1 |
-| `packages/devtools/src/profiler/ui/ReportBody.svelte` | `contention_self` | `{@html}` | 1 |
+| `packages/devtools/src/profiler/ui/ReportBody.svelte` | `(module)` | `{@html}` | 1 |
 | `packages/insights/src/session-insights.ts` | `analyze_session` | `{@html}` | 1 |
 | `packages/rewrite/src/check.ts` | `check` | `DOMParser` | 1 |
 | `packages/rewrite/src/check.ts` | `check` | `innerHTML =` | 1 |
