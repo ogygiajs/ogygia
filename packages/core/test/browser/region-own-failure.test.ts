@@ -280,6 +280,24 @@ test('a click held while a region woke is replayed once onto the server markup i
 	}
 });
 
+test('what the visitor wrote in a text area, and a box left half ticked, in a region whose hydrate failed are kept', async () => {
+	const { el, failed, done } = dead_click('written');
+	try {
+		const written = el.querySelector<HTMLTextAreaElement>('#written')!;
+		written.value = 'written while it slept';
+		el.querySelector<HTMLInputElement>('#mixed')!.indeterminate = true;
+		el.querySelector('#dead')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await failed();
+		expect(el.querySelector('#written'), 'a copy of the server node').not.toBe(written);
+		expect(el.querySelector<HTMLTextAreaElement>('#written')!.value).toBe(
+			'written while it slept'
+		);
+		expect(el.querySelector<HTMLInputElement>('#mixed')!.indeterminate).toBe(true);
+	} finally {
+		done();
+	}
+});
+
 test('what the visitor typed, ticked and chose in a region whose hydrate failed is kept, and so is their focus', async () => {
 	const { el, failed, done } = dead_click('typed');
 	try {
