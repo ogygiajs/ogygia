@@ -263,7 +263,8 @@ function parse_tabs(body: string[], start: number): ParsedTab[] {
 function emit(out: Lines, group: string, tabs: ParsedTab[], open: number, close: number): void {
 	// No `labels` prop: the island reads each label from the frozen panel's own `data-label` (set by
 	// `<Tab label>`), so nothing needs to cross as a separate serializable list.
-	for (const line of ['', String(html.svelte`<TabGroup group="${group}">`), '']) out.push(line, open);
+	for (const line of ['', String(html.svelte`<TabGroup group="${group}">`), ''])
+		out.push(line, open);
 	let at = open;
 	for (const t of tabs) {
 		const { lines, from } = t.body;

@@ -33,7 +33,8 @@ const PAGE = dedent`
 `;
 
 const HEADING_ID_RE = (text: string) => new RegExp(`<h3 id="([^"]+)"[^>]*>${text}<`);
-const CODE_ID_RE = (code: string) => new RegExp(`<pre[^>]*\\bid="([^"]+)"[^>]*>(?:(?!</pre>)[\\s\\S])*${code}`);
+const CODE_ID_RE = (code: string) =>
+	new RegExp(`<pre[^>]*\\bid="([^"]+)"[^>]*>(?:(?!</pre>)[\\s\\S])*${code}`);
 const LINK_LINE_RE = (href: string) => new RegExp(`"href":"${href}","text":"[^"]*","line":(\\d+)`);
 
 async function compiled_page(): Promise<string> {

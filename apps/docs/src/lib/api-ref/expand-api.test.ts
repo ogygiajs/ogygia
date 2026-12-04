@@ -93,7 +93,8 @@ async function compiled_reference(mod: ApiModule): Promise<string> {
 	const [, ...vite] = content(docs_content);
 	let code = renderModule(mod);
 	for (const plugin of vite)
-		if (plugin.transform) code = code_of(await hook(plugin, 'transform')(code, EXPORT_FILE)) ?? code;
+		if (plugin.transform)
+			code = code_of(await hook(plugin, 'transform')(code, EXPORT_FILE)) ?? code;
 	const [group] = preprocess();
 	const out = await group?.markup?.({ content: code, filename: EXPORT_FILE });
 	assert.ok(out);
@@ -127,7 +128,10 @@ test('a rendered export reads its JSDoc as CommonMark: one strong, real emphasis
 	assert.match(html, /Reads <strong>one<\/strong> entry, <em>quickly<\/em>\./);
 	assert.doesNotMatch(html, /<strong><strong>|<strong>\s*<strong>/);
 	assert.match(html, /It(?:'|&#39;)s a (?:"|&quot;)hit(?:"|&quot;) or not -- and so on\.\.\./);
-	assert.match(html, /the entry(?:'|&#39;)s key, (?:'|&#39;)a(?:'|&#39;) or (?:'|&#39;)b(?:'|&#39;)/);
+	assert.match(
+		html,
+		/the entry(?:'|&#39;)s key, (?:'|&#39;)a(?:'|&#39;) or (?:'|&#39;)b(?:'|&#39;)/
+	);
 	assert.match(html, /\((?:'|&#39;)hit(?:'|&#39;) \| (?:'|&#39;)miss(?:'|&#39;)\)/);
 	assert.match(html, /<pre[^>]*>[\s\S]*cached[\s\S]*<\/pre>/);
 	assert.doesNotMatch(html, /<p>const hit/);

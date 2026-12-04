@@ -80,7 +80,11 @@ export function table_starts(found: number[]): ParsePlugin {
 
 /** Writes `md` into `into` with each table's waiver before it; returns where an offset into `md`
  *  moved to. */
-export function waive(into: Rewrite, md: string, found: readonly number[]): (offset: number) => number {
+export function waive(
+	into: Rewrite,
+	md: string,
+	found: readonly number[]
+): (offset: number) => number {
 	const starts = [...found].sort((a, b) => a - b);
 	const added: number[] = [];
 	let at = 0;
