@@ -757,7 +757,7 @@ export function hydrate_island(
 				out = quietly(() => attempt(false), kept);
 				healed = repaired;
 			} catch (err) {
-				if (reads.count !== read_before) {
+				if (reads.count !== read_before && kept.includes(reads.last)) {
 					for (const own of kept)
 						if (own !== reads.last)
 							console.error(new OgygiaError('island_hydrate_failed', { entry }), own);
