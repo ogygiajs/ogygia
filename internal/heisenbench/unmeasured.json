@@ -12299,6 +12299,10 @@
 		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_load_failed > details",
 			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > plain",
+			"reason": "reads the started highlighter's language table, a private field of a live highlighter (not cloneable); one alias walk per fence, constant work; proven in packages/content/test/markdown.test.ts"
 		}
 	]
 }
