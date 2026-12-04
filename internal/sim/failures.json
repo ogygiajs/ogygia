@@ -315,12 +315,18 @@
 		},
 		{
 			"site": "packages/content/src/markdown/highlight.ts > render_code > catch:0",
-			"reason": "a fence meta the highlighter cannot read (a line past the end) is caught at highlight(), rather than escaping as a bare error",
+			"reason": "a highlighter mdsvex cannot start, or a fence meta it cannot read (a line past the end), is caught at highlight(), rather than escaping as a bare error",
 			"test": "packages/content/test/highlighters.test.ts",
 			"name": "highlight() with a line highlight past the end of its code fails coded, naming the line"
 		},
 		{
 			"site": "packages/content/src/markdown/highlight.ts > render_code > throw:0",
+			"reason": "a coded failure at the highlighter's start (a twoslash object that is not a map, a missing checker) passes through with its own code, never wrapped",
+			"test": "packages/content/test/highlighters.test.ts",
+			"name": "highlight() with a twoslash object that is not a map fails with its own code, never wrapped"
+		},
+		{
+			"site": "packages/content/src/markdown/highlight.ts > render_code > throw:1",
 			"reason": "the caught failure becomes content_markdown_compile_failed at highlight():1:0 with the highlighter's own message",
 			"test": "packages/content/test/highlighters.test.ts",
 			"name": "highlight() with a line highlight past the end of its code fails coded, naming the line"

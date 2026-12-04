@@ -515,11 +515,12 @@ export async function render_code(
 	meta = ''
 ): Promise<string> {
 	await Promise.all(pipe.variants.map((g) => g.ready?.() ?? Promise.resolve()));
-	const h = fence_highlighter(await get_highlighter(cfg), cfg, pipe, config_key, () => null);
 	let b: HighlightedBlock | null;
 	try {
+		const h = fence_highlighter(await get_highlighter(cfg), cfg, pipe, config_key, () => null);
 		b = h.block(code, lang, meta, snippet_context());
 	} catch (e) {
+		if (e instanceof OgygiaError) throw e;
 		throw new OgygiaError('content_markdown_compile_failed', {
 			file: 'highlight()',
 			line: 1,

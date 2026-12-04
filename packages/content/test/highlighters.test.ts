@@ -56,6 +56,12 @@ it('an og.code snippet whose twoslash map names a language mdsvex lacks fails co
 	});
 });
 
+it('highlight() with a twoslash object that is not a map fails with its own code, never wrapped', async () => {
+	await expect(
+		highlight('let a = 1;', 'js', { highlight: { twoslash: { a: 1 } as object } })
+	).rejects.toMatchObject({ code: 'content_twoslash_invalid' });
+});
+
 it('markdown.langs, which an earlier ogygia took, fails the build and says what loads instead', () => {
 	expect(() => normalize_highlight({ langs: ['js'] } as object)).toThrow(
 		expect.objectContaining({
