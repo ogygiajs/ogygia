@@ -6729,11 +6729,15 @@
 			"reason": "error path only: one module-graph read per step of the chain a virtual_wrong_realm error names; test/virtual-table.test.ts runs every branch"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~ac87fd > via",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > via",
 			"reason": "error path only: called only when a browser load is refused with virtual_wrong_realm; test/virtual-table.test.ts runs it through table.load"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~ac87fd > compiled",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > dev_bridge",
+			"reason": "dev only: called once per load of the server module that reads the bridge (region-deps); test/vite-hooks.test.ts loads it per dev server"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > compiled",
 			"reason": "build only, server leg: called once per load of a module that settles (three per build), handing the bundler's graph to the wait; test/graph-compiled.test.ts runs the wait in a real build"
 		},
 		{
