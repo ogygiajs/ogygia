@@ -157,7 +157,7 @@
 			"reason": "build time, once per build: the lookup is kept on the build state; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~0b5788",
+			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~a1b68c",
 			"reason": "build time, once per build: one resolve and one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
