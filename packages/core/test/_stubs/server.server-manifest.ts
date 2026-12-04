@@ -17,4 +17,9 @@ export function set_server_regions(table: Record<string, Loader>): Promise<void>
 export const region_name: Record<string, string> = {};
 export const region_render: Record<string, string> = {};
 export const render_region: Record<string, string> = {};
-export const region_reads_page_data: Record<string, boolean> | null = null;
+export let region_reads_page_data: Record<string, boolean> | null = null;
+/** Set the build's answer per region id (does its server tree read `page.data`); `null`: unknown,
+ *  as in dev. */
+export function set_region_reads_page_data(answers: Record<string, boolean> | null): void {
+	region_reads_page_data = answers;
+}

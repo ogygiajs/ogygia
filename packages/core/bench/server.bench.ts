@@ -25,7 +25,15 @@ import { mint_server_region } from '../src/server/region-endpoint.ts';
 import { region_sign as real_region_sign } from '../src/server/hmac.ts';
 import { signing_key } from '../src/server/signing-key.ts';
 import { islands_endpoint } from '../src/server/endpoint.ts';
-import { set_server_regions } from '../test/_stubs/server.server-manifest.ts';
+import {
+	set_region_reads_page_data,
+	set_server_regions
+} from '../test/_stubs/server.server-manifest.ts';
+import { set_request_event_stub } from '../test/_stubs/server.request-event.ts';
+import type { Component } from 'svelte';
+import { kit_render_context } from '../src/server/kit-context.ts';
+import { render_region_html } from '../src/server/render-region-html.ts';
+import { reset_page_lookups } from '../src/server/render-page.ts';
 
 /** A wired instance a hole's props can hold (a ref: named by its place, #816). */
 class BenchBadge {
@@ -356,4 +364,162 @@ bench(
 		},
 		scale: (_ctx, k) => hole_requests(20 * k)
 	}
+);
+
+const REMOTE_PLAIN = 'abcdef0123e1';
+const REMOTE_READS = 'abcdef0123e2';
+const RemoteMenu = (($$renderer: { push(s: string): void }) => {
+	$$renderer.push('<nav><a href="/">Home</a><a href="/about">About</a></nav>');
+}) as unknown as Component<Record<string, unknown>>;
+const RemoteWho = (($$renderer: { push(s: string): void }) => {
+	const request = kit_render_context().get('__request__') as { page: { data: { who?: string } } };
+	$$renderer.push(`<p>${request.page.data.who ?? 'nobody'}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+const REMOTE_PAGE_DATA = `${JSON.stringify({
+	type: 'data',
+	nodes: [{ type: 'data', data: [{ who: 1 }, 'alice'], uses: {} }]
+})}\n`;
+function remote_calls(n: number, remote = true) {
+	const lookups = { n: 0 };
+	const events = Array.from({ length: n }, (_, i) => {
+		const request = new Request(
+			remote ? `https://app.test/_app/remote/abc/header${i}` : `https://app.test/p/${i}`,
+			{ headers: { referer: `https://app.test/p/${i}`, 'sec-fetch-site': 'same-origin' } }
+		);
+		return {
+			url: new URL(request.url),
+			request,
+			getClientAddress: () => '203.0.113.7',
+			cookies: { get: () => undefined, getAll: () => [] },
+			route: { id: null },
+			params: {},
+			isDataRequest: false,
+			isRemoteRequest: remote,
+			setHeaders() {},
+			platform: undefined,
+			locals: {},
+			fetch: async () => {
+				lookups.n++;
+				return new Response(REMOTE_PAGE_DATA);
+			}
+		};
+	});
+	return { events, lookups };
+}
+
+/** Each remote call renders one region; the lookups the calls made must be `per_call` each. */
+async function remote_renders(
+	{ events, lookups }: ReturnType<typeof remote_calls>,
+	render: () => Promise<string>,
+	per_call: number
+): Promise<number> {
+	let bytes = 0;
+	lookups.n = 0;
+	set_region_reads_page_data({ [REMOTE_PLAIN]: false, [REMOTE_READS]: true });
+	try {
+		for (const event of events) {
+			set_request_event_stub(() => event);
+			bytes += (await render()).length;
+		}
+	} finally {
+		set_request_event_stub(null);
+		set_region_reads_page_data(null);
+		reset_page_lookups();
+	}
+	if (lookups.n !== events.length * per_call)
+		throw new Error(`${lookups.n} lookups for ${events.length} remote calls`);
+	return bytes;
+}
+
+const REMOTE_MENU_PROPS = {
+	links: [
+		{ href: '/', label: 'Home' },
+		{ href: '/about', label: 'About' }
+	]
+};
+
+bench(
+	'remote call: a region the build proves reads nothing its page lookup gives renders without one',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteMenu, '/menu.js', REMOTE_MENU_PROPS, false, REMOTE_PLAIN),
+			0
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'remote call: a region whose tree reads page.data looks its page up once',
+	(ctx) =>
+		remote_renders(ctx, () => render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS), 1),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+const RemoteCrumb = (($$renderer: { push(s: string): void }) => {
+	const request = kit_render_context().get('__request__') as {
+		page: { params: { slug?: string }; route: { id: string | null } };
+	};
+	$$renderer.push(`<p>${request.page.params.slug ?? 'none'}|${request.page.route.id}</p>`);
+}) as unknown as Component<Record<string, unknown>>;
+
+bench(
+	'remote call: a region whose tree reads page.params and page.route looks its page up once',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteCrumb, '/crumb.js', {}, false, REMOTE_READS),
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+const REMOTE_LONG_PROPS = {
+	rows: Array.from({ length: 500 }, (_, i) => ({ id: i, label: `Row ${i}`, tags: ['a', 'b'] }))
+};
+
+bench(
+	'remote call: a region the build proves reads nothing its page lookup gives walks a long plain list once, with no lookup',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteMenu, '/menu.js', REMOTE_LONG_PROPS, false, REMOTE_PLAIN),
+			0
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'remote call: a region whose tree reads page.data never walks its long plain list, and looks up once',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteWho, '/who.js', REMOTE_LONG_PROPS, false, REMOTE_READS),
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
+);
+
+bench(
+	'in-page render: a region the build proves reads nothing never walks its long plain list',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			() => render_region_html(RemoteMenu, '/menu.js', REMOTE_LONG_PROPS, false, REMOTE_PLAIN),
+			0
+		),
+	{ setup: () => remote_calls(20, false), scale: (_ctx, k) => remote_calls(20 * k, false) }
+);
+
+bench(
+	'remote call: a region proven to read nothing, after one that looked its page up, never walks its long plain list',
+	(ctx) =>
+		remote_renders(
+			ctx,
+			async () =>
+				(await render_region_html(RemoteWho, '/who.js', {}, false, REMOTE_READS)) +
+				(await render_region_html(RemoteMenu, '/menu.js', REMOTE_LONG_PROPS, false, REMOTE_PLAIN)),
+			1
+		),
+	{ setup: () => remote_calls(20), scale: (_ctx, k) => remote_calls(20 * k) }
 );

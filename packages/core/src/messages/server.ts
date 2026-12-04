@@ -521,12 +521,13 @@ export const SERVER_WARNINGS = {
 	},
 	rule_hole_page_read_unpredicted: {
 		text: (a: { detail: string }): string =>
-			`rule broken, a server island the build said reads no page.data read it: ${a.detail}`,
+			`rule broken, a server island the build said needs no page look-up read the page: ${a.detail}`,
 		details: (): string => prose`
 			Dev and e2e builds only (a rule ogygia checks on itself). With \`datashake()\` listed, the
-			build reads each server island's code for the \`page.data\` keys it reaches, and an island
-			that reads none skips the page look-up. This one read a key anyway, so it rendered with
-			\`undefined\` there. A read the analysis missed: please report it with the island's code.
+			build reads each server island's code for the \`page.data\` keys it reaches and for reads of
+			\`page.params\` or \`page.route\`, and an island that reads none of them skips the page
+			look-up. This one read one anyway, so it rendered with an empty value there. A read the
+			analysis missed: please report it with the island's code.
 			Removing \`datashake()\` makes every server island look the page up.
 		`
 	},
