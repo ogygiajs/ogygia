@@ -258,6 +258,9 @@ state graph, and after each step compares what the code shows with the design's 
   code queued: the state the design is in before its checkpoint); and where the design is quiet
   again, once the code settles (up to a second). Each walk ends with a quiet wait (a few tasks and
   a timer), then a last check, so a move the code makes after the last step is seen.
+- So the rig compares at the points it can observe: where the design is quiet, and inside app
+  code. The owed microtask steps between them (a checkpoint, a module's answer taken, a wake
+  settling) are not compared one by one; only their end is, in the check once the code settles.
 - What it compares comes from the runtime's rules tier, which folds out of production:
   `note_region` / `region_now` (a region's life and wake, and whether it holds its island) in
   `packages/core/src/runtime/rules.ts`, and in `schedule.ts`: `hold_turns` / `give_turn` (the drain
