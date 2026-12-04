@@ -355,8 +355,16 @@ describe('restored_ids', () => {
 describe('planned_hosts on a long text that spells og-shadow', () => {
 	const walked = (html: string): number => {
 		let n = 0;
-		const last = String.prototype.lastIndexOf;
-		const first = String.prototype.indexOf;
+		const last = (
+			Object.getOwnPropertyDescriptor(String.prototype, 'lastIndexOf') as {
+				value: (this: string, s: string, from?: number) => number;
+			}
+		).value;
+		const first = (
+			Object.getOwnPropertyDescriptor(String.prototype, 'indexOf') as {
+				value: (this: string, s: string, from?: number) => number;
+			}
+		).value;
 		const back = vi.spyOn(String.prototype, 'lastIndexOf').mockImplementation(function (
 			this: string,
 			s: string,
@@ -383,6 +391,10 @@ describe('planned_hosts on a long text that spells og-shadow', () => {
 		}
 		return n;
 	};
+
+	it('text that spells og-shadow before any tag does not end the plan: the host after it is planned', () => {
+		expect(planned_hosts('og-shadow <x-card og-h="0" og-shadow="k">')).toEqual(new Set([0]));
+	});
 
 	it('reads each character a bounded number of times, in any case and after a stray <: never once per word', () => {
 		const words = 'og-shadow '.repeat(4000);

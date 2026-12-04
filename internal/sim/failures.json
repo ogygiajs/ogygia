@@ -320,6 +320,12 @@
 			"name": "production says rewrite_held_lost once per response and element name"
 		},
 		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:1",
+			"reason": "an element a chunk boundary cuts whose match test threw is said with that reason as rewrite_element_failed, in every build, and goes out unrendered",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "a match test that throws on an element a chunk boundary cuts says rewrite_element_failed with its reason, not only the dev-time split"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
 			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
 			"test": "packages/rewrite/test/hold.test.ts",
