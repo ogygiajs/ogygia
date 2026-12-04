@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from 'mdsvex/compile';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { pairs_of } from './pairs.ts';
+import { page_of } from './pairs.ts';
 
 const PAIR_RE =
 	/<section class="og-pair"><div class="og-words">([\s\S]*?)<\/div><div class="og-codes">([\s\S]*?)<\/div><\/section>/g;
@@ -11,7 +11,7 @@ const TAG_G = /<(h2|p|pre|ul|div|Tab|DockMock|DockSketch)\b/g;
 /** Each pair of the compiled page as [its words' tags, its codes' tags]; anything outside a pair
  *  as its own tags. */
 function shape(md: string): unknown[] {
-	const out = pairs_of(md);
+	const out = page_of(md);
 	assert.ok(out !== null);
 	const html = compile(out, { highlight: false }).code;
 	const tags = (s: string) => [...s.matchAll(TAG_G)].map((m) => m[1]);
@@ -67,7 +67,7 @@ test('a page with no top-level example is left as one column', () => {
 
 		c
 	`;
-	assert.equal(pairs_of(md), null);
+	assert.equal(page_of(md), null);
 });
 
 test('a fence inside a list stays with its words', () => {
@@ -80,7 +80,7 @@ test('a fence inside a list stays with its words', () => {
 		  x
 		  \`\`\`
 	`;
-	assert.equal(pairs_of(md), null);
+	assert.equal(page_of(md), null);
 });
 
 test('a code group sits beside the words, and a callout with words and a fence stays with them', () => {
@@ -105,14 +105,14 @@ test('a code group sits beside the words, and a callout with words and a fence s
 
 		:::
 	`;
-	const out = pairs_of(md)!;
+	const out = page_of(md)!;
 	const [words, codes] = out.split('<div class="og-codes">');
 	assert.match(words!, /::: tip[\s\S]*in a callout[\s\S]*:::/);
 	assert.match(codes!, /::: code-group[\s\S]*npm i ogygia[\s\S]*:::/);
 });
 
 test('component scripts stay at the top level, outside every pair', () => {
-	const out = pairs_of(dedent`
+	const out = page_of(dedent`
 		<script>
 		  let x = 1;
 		</script>
@@ -159,5 +159,5 @@ test('the frontmatter stays first, as written', () => {
 		title: T
 		---
 	`;
-	assert.ok(pairs_of(md)!.startsWith(`${head}\n`));
+	assert.ok(page_of(md)!.startsWith(`${head}\n`));
 });

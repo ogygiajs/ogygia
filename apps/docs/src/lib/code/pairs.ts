@@ -7,53 +7,55 @@
  * a `div.og-codes`, before the markdown compiles. mdsvex reads markdown inside an HTML block, so
  * what moves still compiles as markdown (heading ids, anchors, highlighted code). A fence nested in a
  * list, a callout or a component stays where it is, with its words. Component scripts and styles
- * stay at the top level, where Svelte needs them.
+ * stay at the top level, where Svelte needs them. The same parse finds each table, and the page is
+ * written with the waiver for Svelte's focusable-table check before each one (./tables.ts).
  */
-import { compile, type NodeView, type ParsePlugin } from 'mdsvex/compile';
+import { CompilerSession, compile_inputs, type NodeView, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { table_starts, waive } from './tables.ts';
 
 const MARKDOWN_RE = /\.(svx|md)$/;
 const CRLF_G = /\r\n/g;
 const OPEN_RE = /^:::\s*[A-Za-z]/;
 const CLOSE_RE = /^:::\s*$/;
 const TOP_TAGS: ReadonlySet<string> = new Set(['script', 'style']);
-
-/** A live example that belongs beside the words: one self-closing component marked `pair`. */
 const PAIRED_COMPONENT_RE = /^\s*<[A-Z][\w.]*\b[^>]*\spair\b[^>]*\/>\s*$/;
 
 type Kind = 'top' | 'section' | 'example' | 'words';
 
-/** One top-level block of the page, its text with the blank lines before it. */
 type Block = { kind: Kind; text: string };
 
 type Node = { type: string; tag: unknown; start: number; end: number; text: string };
 
-/** The page's top-level nodes, in order, each with its source span. */
-function nodes(md: string): Node[] {
-	const found: Node[] = [];
+function read_page(source: string): { md: string; nodes: Node[]; waived: boolean } {
+	const raw = source.replace(CRLF_G, '\n');
+	const spans: Omit<Node, 'text'>[] = [];
+	const tables: number[] = [];
 	const plugin: ParsePlugin = {
 		name: 'docs-pairs',
 		document(root: NodeView) {
 			for (let n = root.first_child; n; n = n.next) {
 				const at = n.position;
 				if (!at?.end || n.type === 'line_break') continue;
-				found.push({
-					type: n.type,
-					tag: n.attrs.tag,
-					start: at.start.offset,
-					end: at.end.offset,
-					text: md.slice(at.start.offset, at.end.offset)
-				});
+				spans.push({ type: n.type, tag: n.attrs.tag, start: at.start.offset, end: at.end.offset });
 			}
 		}
 	};
-	compile(md, { highlight: false, parse_plugins: [plugin] });
-	return found;
+	new CompilerSession().parse(
+		raw,
+		compile_inputs({ highlight: false, parse_plugins: [plugin, table_starts(tables)] })
+	);
+	const { md, moved } = waive(raw, tables);
+	const nodes = spans.map((s) => {
+		const start = moved(s.start);
+		const end = moved(s.end);
+		return { ...s, start, end, text: md.slice(start, end) };
+	});
+	return { md, nodes, waived: tables.length > 0 };
 }
 
-/** How many `:::` containers a paragraph opens, less how many it closes. */
 function container_change(node: Node): number {
 	if (node.type !== 'paragraph') return 0;
 	let d = 0;
@@ -67,8 +69,6 @@ function container_change(node: Node): number {
 const is_example_node = (n: Node): boolean =>
 	n.type === 'code_fence' || (n.type === 'html' && PAIRED_COMPONENT_RE.test(n.text));
 
-/** The page as blocks: a `:::` container is one block, an example when it holds nothing but
- *  examples (a code group). */
 function blocks(md: string, all: readonly Node[]): { head: string; blocks: Block[] } {
 	const out: Block[] = [];
 	const first = all.find((n) => n.type !== 'frontmatter');
@@ -123,11 +123,12 @@ const pair = (words: string[], codes: string[]): string =>
 		</section>
 	`}\n\n`;
 
-/** The page as pairs, or null for a page with no top-level example. */
-export function pairs_of(source: string): string | null {
-	const md = source.replace(CRLF_G, '\n');
-	const { head, blocks: all } = blocks(md, nodes(md));
-	if (!all.some((b) => b.kind === 'example')) return null;
+/** The page as pairs, with each table's waiver, or null for a page with no top-level example and
+ *  no table. */
+export function page_of(source: string): string | null {
+	const { md, nodes, waived } = read_page(source);
+	const { head, blocks: all } = blocks(md, nodes);
+	if (!all.some((b) => b.kind === 'example')) return waived ? md : null;
 	let out = head;
 	let words: string[] = [];
 	let codes: string[] = [];
@@ -154,7 +155,7 @@ export function pairs(): Plugin {
 		enforce: 'pre',
 		transform(code, id) {
 			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
-			const out = pairs_of(code);
+			const out = page_of(code);
 			return out === null ? null : { code: out, map: null };
 		}
 	};

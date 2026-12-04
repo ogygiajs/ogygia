@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { compile } from 'mdsvex/compile';
 import { compile as compile_svelte } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { tables, with_waivers } from './tables.ts';
+import { tables } from './tables.ts';
+import { page_of } from './pairs.ts';
 
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
 const render = (md: string): string =>
-	compile(with_waivers(md) ?? md, { highlight: false, parse_plugins: [tables] }).code;
+	compile(page_of(md) ?? md, { highlight: false, parse_plugins: [tables] }).code;
 
 const TWO_WAY = dedent`
 	|  | A | B |
@@ -70,16 +71,38 @@ test('each table follows the waiver for Svelte’s focusable-table check, once',
 
 		  ${TWO_WAY.replaceAll('\n', '\n  ')}
 	`;
-	assert.equal(with_waivers(md)!.split(WAIVER).length - 1, 2);
-	assert.match(
-		with_waivers(md)!,
-		/> <!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n> \| b \|/
-	);
+	assert.equal(page_of(md)!.split(WAIVER).length - 1, 2);
+	assert.match(page_of(md)!, /> <!-- svelte-ignore a11y_no_noninteractive_tabindex -->\n> \| b \|/);
 	for (const page of [md, TWO_WAY, nested])
 		assert.deepEqual(
 			compile_svelte(render(page), { generate: 'server' }).warnings.map((w) => w.code),
 			[]
 		);
+});
+
+test('a table in a paired section moves with its words and keeps its waiver, once', () => {
+	const md = dedent`
+		## Setup
+
+		| a |
+		| --- |
+		| 1 |
+
+		\`\`\`js
+		run();
+		\`\`\`
+	`;
+	const out = page_of(md)!;
+	assert.equal(out.split(WAIVER).length - 1, 1);
+	assert.match(
+		out,
+		/<div class="og-words">[\s\S]*<!-- svelte-ignore [^>]*-->\n\| a \|[\s\S]*<div class="og-codes">/
+	);
+	assert.equal(page_of(md.replaceAll('\n', '\r\n')), out);
+});
+
+test('a page with neither a table nor an example is left as it is, line ends too', () => {
+	assert.equal(page_of('para\r\n\r\nmore\r\n'), null);
 });
 
 test('nothing but tables is touched', () => {
@@ -91,6 +114,7 @@ test('nothing but tables is touched', () => {
 		| --- |
 		\`\`\`
 	`;
-	assert.equal(with_waivers(md), null);
-	assert.equal(render(md), compile(md, { highlight: false }).code);
+	const paired = page_of(md)!;
+	assert.ok(!paired.includes(WAIVER));
+	assert.equal(render(md), compile(paired, { highlight: false }).code);
 });

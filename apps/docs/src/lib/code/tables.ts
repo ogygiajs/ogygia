@@ -3,18 +3,14 @@
  *
  * - Every table takes focus: a narrow screen scrolls a wide table sideways inside its own box
  *   (doc-skin.css), and a box that scrolls must take focus for the arrow keys to move it. Svelte
- *   checks a `<table>` that takes focus as a mistake, so `tableWaivers()` writes the waiver for that
- *   check before each table, and the `tables` parse plugin gives the table its `tabindex`.
+ *   checks a `<table>` that takes focus as a mistake, so `pairs()` writes the waiver for that check
+ *   before each table, and the `tables` parse plugin gives the table its `tabindex`.
  * - A table whose top-left heading is blank is a two-way table: its first column names each row.
  *   Those cells become row headings, and the blank corner an ordinary cell, so every value has a
  *   heading on both sides.
  */
-import { compile, type NodeView, type ParsePlugin } from 'mdsvex/compile';
-import type { Plugin } from 'vite';
-import { is_script_request } from '@ogygia/compiler';
+import type { NodeView, ParsePlugin } from 'mdsvex/compile';
 
-const MARKDOWN_RE = /\.(svx|md)$/;
-const CRLF_G = /\r\n/g;
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
 type Attributes = Record<string, string>;
@@ -80,10 +76,8 @@ export const tables: ParsePlugin = {
 	}
 };
 
-/** Where each table of `md` starts. */
-function table_starts(md: string): number[] {
-	const found: number[] = [];
-	const plugin: ParsePlugin = {
+export function table_starts(found: number[]): ParsePlugin {
+	return {
 		name: 'docs-table-starts',
 		table: {
 			parse: (node) => () => {
@@ -92,36 +86,29 @@ function table_starts(md: string): number[] {
 			}
 		}
 	};
-	compile(md, { highlight: false, parse_plugins: [plugin] });
-	return found.sort((a, b) => a - b);
 }
 
-/** `md` with the waiver for Svelte's focusable-table check on the line before each table, or null
- *  for a page with no table. */
-export function with_waivers(source: string): string | null {
-	const md = source.replace(CRLF_G, '\n');
-	const starts = table_starts(md);
-	if (!starts.length) return null;
+type Waived = { md: string; moved: (offset: number) => number };
+
+export function waive(md: string, found: readonly number[]): Waived {
+	const starts = [...found].sort((a, b) => a - b);
 	const out: string[] = [];
+	const added: number[] = [];
 	let at = 0;
+	let total = 0;
 	for (const start of starts) {
 		const line = md.lastIndexOf('\n', start - 1) + 1;
-		out.push(md.slice(at, start), WAIVER, '\n', md.slice(line, start));
+		const waiver = `${WAIVER}\n${md.slice(line, start)}`;
+		out.push(md.slice(at, start), waiver);
+		total += waiver.length;
+		added.push(total);
 		at = start;
 	}
 	out.push(md.slice(at));
-	return out.join('');
-}
-
-/** The Vite plugin: list it after `pairs()`, before `content()`. */
-export function tableWaivers(): Plugin {
-	return {
-		name: 'docs-table-waivers',
-		enforce: 'pre',
-		transform(code, id) {
-			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
-			const out = with_waivers(code);
-			return out === null ? null : { code: out, map: null };
-		}
+	const moved = (offset: number): number => {
+		let i = 0;
+		while (i < starts.length && starts[i]! < offset) i++;
+		return offset + (i === 0 ? 0 : added[i - 1]!);
 	};
+	return { md: out.join(''), moved };
 }
