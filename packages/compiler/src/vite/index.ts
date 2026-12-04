@@ -157,7 +157,7 @@ import { CompileCtx, type PackageScan } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
 import { patch_kit_module } from '../kit-patches.ts';
-import { dev_servers, serve_dev, type DevServed } from '../dev-bridge.ts';
+import { open_dev_bridge, type DevServed } from '../dev-bridge.ts';
 import { app_compile_options, svelte_compile, type SvelteCompile } from './svelte-options.ts';
 
 import {
@@ -172,7 +172,7 @@ import type { OgygiaOptions } from './options.ts';
 import { SVELTE_DEV_ISLAND_ENTRIES } from './svelte-entries.ts';
 import { OgygiaError, warn, line } from '../messages.ts';
 import { RouteWatch } from './route-watch.ts';
-import { scope } from '@ogygia/machine';
+import { registry, scope } from '@ogygia/machine';
 
 const DEV_CSS_FILE_RE = /\.(css|scss|sass|less|styl)$/;
 const BACKSLASH_G = /\\/g;
@@ -439,20 +439,19 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	};
 
 	const dev_owner = scope();
+	const dev_open = registry<DevServed>();
 	const env_of_hook = (ctx: unknown): object | undefined =>
 		(ctx as { environment?: object } | null)?.environment;
 	const open_server_holding = (env: object): DevServed | undefined => {
-		for (const at of dev_servers(root)?.open.snapshot() ?? [])
-			if (at.plugin === dev_owner && at.environments.has(env)) return at;
+		for (const at of dev_open.snapshot()) if (at.environments.has(env)) return at;
 		return undefined;
 	};
 	const serving = (ctx: unknown): DevServed | null => {
 		const env = env_of_hook(ctx);
-		return (env && open_server_holding(env)) || dev_servers(root)?.newest(dev_owner) || null;
+		return (env && open_server_holding(env)) || dev_open.snapshot().at(-1) || null;
 	};
 	const on_every_open_server = (each: (server: ViteDevServer) => void) => {
-		for (const at of dev_servers(root)?.open.snapshot() ?? [])
-			if (at.plugin === dev_owner) each(at.server);
+		for (const at of dev_open.snapshot()) each(at.server);
 	};
 	const drop_on_every_open_server = (id: string, also?: ViteDevServer) => {
 		on_every_open_server((server) => {
@@ -784,14 +783,20 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			configureServer(server) {
 				const compiler = compiler_of(session, 'configureServer');
 				const served = dev_owner.child();
-				const at: DevServed = {
-					scope: served,
-					server,
-					environments: new Set(Object.values(server.environments ?? {})),
-					plugin: dev_owner,
-					bridge: { fn_manifest: () => compiler_of(session, 'fn_manifest').fn_manifest() }
-				};
-				serve_dev(root, at);
+				const bridge_key = open_dev_bridge(
+					root,
+					{ fn_manifest: () => compiler_of(session, 'fn_manifest').fn_manifest() },
+					served
+				);
+				dev_open.add(
+					{
+						scope: served,
+						server,
+						environments: new Set(Object.values(server.environments ?? {})),
+						bridge_key
+					},
+					served
+				);
 				if (server.httpServer) served.on(server.httpServer, 'close', () => served.close());
 				if (measure) {
 					install_dev_maps(server);
@@ -996,6 +1001,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					exports: css_walk_index(this.environment.name),
 					kitCodec: kit_transport_init,
 					via: () => import_chain(id, importers_in(this), root),
+					dev_bridge: is_dev ? (serving(this)?.bridge_key ?? null) : null,
 					...(is_build && ssr
 						? {
 								compiled: (skip) => graph_compiled(this, skip, WAIT_LIMITS, leg_of(this).waits)
