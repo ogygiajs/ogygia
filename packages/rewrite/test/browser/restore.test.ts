@@ -1012,3 +1012,80 @@ test('a custom host’s reset class splits Svelte’s on a tab: a token of Svelt
 	expect(restore(document)).toBe(1);
 	expect(document.querySelector('demo-card')!.getAttribute('class')).toBe('a\tb mine');
 });
+
+/** Each planned `<demo-card>` of `inner`, restored, holds what this browser builds from `inner`
+ *  itself; a host the browser would build apart from ogygia's reading is not planned. */
+async function round_trip(inner: string): Promise<string[]> {
+	const original = document.createElement('template');
+	original.innerHTML = island(inner);
+	const want = Array.from(original.content.querySelectorAll('demo-card'), (h) => h.innerHTML);
+	await served(inner);
+	const planned = Array.from(document.querySelectorAll('demo-card'), (h) => h.hasAttribute('og-h'));
+	restore(document);
+	const got = Array.from(document.querySelectorAll('demo-card'), (h) => h.innerHTML);
+	const wrong: string[] = [];
+	if (got.length !== want.length) wrong.push(`${inner}: ${got.length} hosts, built ${want.length}`);
+	else
+		for (let i = 0; i < got.length; i++)
+			if (planned[i] && got[i] !== want[i])
+				wrong.push(
+					`${inner}: host ${i} restored ${JSON.stringify(got[i])}, built ${JSON.stringify(want[i])}`
+				);
+	document.body.innerHTML = '';
+	return wrong;
+}
+
+test('a host whose children the browser copies or moves out of place is restored as the browser builds it, or not planned (review 11 H2)', async () => {
+	const wrong: string[] = [];
+	for (const inner of [
+		'<demo-card><b>A<div>B</b>C</div></demo-card>',
+		'<demo-card><i>A<p>B</i>C</p></demo-card>',
+		'<demo-card><a>A<div><a>B</a></div></demo-card>',
+		'<demo-card><table> A </table></demo-card>',
+		'<demo-card><table><span>A</span></table></demo-card>',
+		'<demo-card><table><tr><td>X</td></tr><span>A</span></table></demo-card>',
+		'<demo-card><b>A</demo-card>B'
+	])
+		wrong.push(...(await round_trip(inner)));
+	expect(wrong).toEqual([]);
+});
+
+const ROUND_TRIP_PIECES = [
+	'<b>',
+	'</b>',
+	'<i>',
+	'</i>',
+	'<a>',
+	'</a>',
+	'<div>',
+	'</div>',
+	'<p>',
+	'</p>',
+	'<span>',
+	'</span>',
+	'<table>',
+	'</table>',
+	'<tr>',
+	'<td>',
+	'</td>',
+	'<ul>',
+	'<li>',
+	' ',
+	'x'
+];
+
+test('seeded pages: every planned host is restored as this browser builds it (the engine as the oracle)', async () => {
+	let s = 11;
+	const rnd = (n: number): number => {
+		s = (s * 1103515245 + 12345) & 0x7fffffff;
+		return s % n;
+	};
+	const wrong: string[] = [];
+	for (let r = 0; r < 300; r++) {
+		let inner = '<demo-card>';
+		for (let k = 2 + rnd(10); k > 0; k--) inner += ROUND_TRIP_PIECES[rnd(ROUND_TRIP_PIECES.length)];
+		inner += '</demo-card>';
+		wrong.push(...(await round_trip(inner)));
+	}
+	expect(wrong.slice(0, 10)).toEqual([]);
+}, 60_000);

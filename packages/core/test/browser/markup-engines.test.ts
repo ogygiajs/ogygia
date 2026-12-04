@@ -293,3 +293,44 @@ test('an end tag that closes a formatting element with an og-h mark past a block
 	expect(walked(html).contested).toBe(true);
 	expect(walked('<i>A<div>B</i>C</div>').contested).toBe(false);
 });
+
+test('a table part in a template whose first start tag was not one is dropped by every engine, and the walk drops it too (review 11 H1)', () => {
+	const dropped = (html: string): boolean => {
+		for (const at = new MarkupCursor(html); at.next();)
+			if (at.kind === 1 && html.slice(at.start, at.end).includes('og-h')) return at.open.ignored;
+		return false;
+	};
+	for (const html of [
+		'<template><x-y></x-y><tr og-h="2">A</tr></template>',
+		'<template>A<div></div><td og-h="2">B</td></template>',
+		'<template><span></span><caption og-h="2">C</caption></template>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		const content = (t.firstElementChild as HTMLTemplateElement).content;
+		expect(content.querySelector('[og-h]'), html).toBe(null);
+		expect(dropped(html), html).toBe(true);
+	}
+	expect(dropped('<template><tr><td og-h="2">A</td></tr></template>')).toBe(false);
+	expect(walked('<template><style></style><tr><td>A</td></tr></template>').contested).toBe(false);
+});
+
+test('text or an element the browser moves out of a table (foster parenting) leaves the walk unsure (review 11 H2)', () => {
+	const unsure = (html: string): string => {
+		const at = new MarkupCursor(html);
+		while (at.next());
+		return at.open.unsure;
+	};
+	for (const html of [
+		'<table> A </table>',
+		'<table><span>A</span></table>',
+		'<table><tr><td>X</td></tr><span>A</span></table>',
+		'<table><tbody>A</tbody></table>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		expect(t.firstChild?.nodeName, html).not.toBe('TABLE');
+		expect(unsure(html), html).not.toBe('');
+	}
+	expect(unsure('<table>\n <tr><td>A</td></tr>\n</table>')).toBe('');
+});
