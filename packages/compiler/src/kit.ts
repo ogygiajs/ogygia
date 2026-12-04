@@ -206,14 +206,13 @@ export function kit_shared_server(
 	alias: readonly AppAlias[] = []
 ): { kit: string; file: string | null } | null {
 	const app = alias.find((a) => a.find === '$app')?.replacement;
-	if (app !== undefined) {
-		const runtime = path.dirname(app);
-		const file = path.join(runtime, 'shared-server.js');
-		return { kit: path.dirname(path.dirname(runtime)), file: fs.existsSync(file) ? file : null };
-	}
 	try {
-		const require = createRequire(path.join(root, 'noop.js'));
-		const kit = path.dirname(require.resolve('@sveltejs/kit/package.json'));
+		const kit =
+			app === undefined
+				? path.dirname(
+						createRequire(path.join(root, 'noop.js')).resolve('@sveltejs/kit/package.json')
+					)
+				: path.dirname(path.dirname(path.dirname(app)));
 		const file = path.join(kit, 'src', 'runtime', 'shared-server.js');
 		return { kit, file: fs.existsSync(file) ? file : null };
 		// oxlint-disable-next-line ogygia/no-silent-failures -- no Kit resolves from the app root: the documented null (a standalone compile)
