@@ -11769,14 +11769,6 @@
 			"reason": "a dynamic import of an optional twoslash package, once per highlighter config; Heisenbench refuses the import's fs.realpathSync inside its measuring window"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > first_cause",
-			"reason": "walks a load error's cause chain (live Error objects, not replayable), at most 16 steps, only when an optional twoslash package fails to load; the twoslash load tests run it"
-		},
-		{
-			"id": "packages/content/src/markdown/highlight.ts > not_installed",
-			"reason": "reads one live Error's code and message (not replayable), only when an optional twoslash package fails to load; the twoslash missing and load tests run it"
-		},
-		{
 			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > fence_key",
 			"reason": "the preprocessor's fence key, built once and kept in its closure (hidden state); its work is fence_config_key"
 		},
@@ -11983,22 +11975,6 @@
 		{
 			"id": "packages/content/src/markdown/index.ts > stamps_of > map:0~0a2a7c",
 			"reason": "one file's modified time from fs.statSync, -1 when it is gone (the file system, not replayable)"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > unchanged > every:0~2b7d0a",
-			"reason": "compares one file's time now with the time a kept compile stored, read from the file system just before (not replayable)"
-		},
-		{
-			"id": "packages/content/src/markdown/markers.ts > diff_markers",
-			"reason": "returns a closure, once per config: the diff meta parser, whose work the \"a fence with both marker dialects\" growth cases in bench/highlight.bench.ts count"
-		},
-		{
-			"id": "packages/content/src/markdown/markers.ts > inline_markers",
-			"reason": "reads three class options and returns a closure, once per config: the inline marker parser, whose work the \"a fence with both marker dialects\" growth cases in bench/highlight.bench.ts count"
-		},
-		{
-			"id": "packages/content/src/markdown/text-ranges.ts > source_offset > <anonymous>~0e8b20",
-			"reason": "the offset map of a page with no CRLF: it returns its argument; the bench pages are all CRLF, and the macro check tests run it"
 		},
 		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_heading_id_taken > details",

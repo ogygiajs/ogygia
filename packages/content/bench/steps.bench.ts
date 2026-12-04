@@ -7,8 +7,10 @@ import {
 	is_map,
 	language_of,
 	on_first_use,
-	tab_stops
+	tab_stops,
+	__heisenbench as highlight_private
 } from '../src/markdown/highlight.ts';
+import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
 import { TAB_STOP_OK } from '../src/markdown/document.ts';
 import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
 import { text_ranges } from '../src/markdown/text-ranges.ts';
@@ -180,12 +182,20 @@ const crlf_page = (n: number): string =>
 		(_, i) => `Line ${i} with \`code\`.\r\n\r\n${F}ts\r\nlet a${i} = 1;\r\n${F}\r\n`
 	).join('\r\n');
 
+const lf_page = (n: number): string => crlf_page(n).replaceAll('\r\n', '\n');
+
 bench(
-	'text ranges: a long CRLF page, its code spans and fences (linear)',
-	({ src, fresh }) => text_ranges(fresh.of(src), '/app/src/content/a.md').length,
+	'text ranges: a long CRLF page and a long LF page, their code spans and fences (linear)',
+	({ crlf, lf, fresh }) =>
+		text_ranges(fresh.of(crlf), '/app/src/content/a.md').length +
+		text_ranges(fresh.of(lf), '/app/src/content/b.md').length,
 	{
-		setup: () => ({ src: crlf_page(SIZE / 4), fresh: new Fresh() }),
-		scale: (ctx, k) => ({ src: crlf_page((SIZE / 4) * k), fresh: ctx.fresh })
+		setup: () => ({ crlf: crlf_page(SIZE / 4), lf: lf_page(SIZE / 4), fresh: new Fresh() }),
+		scale: (ctx, k) => ({
+			crlf: crlf_page((SIZE / 4) * k),
+			lf: lf_page((SIZE / 4) * k),
+			fresh: ctx.fresh
+		})
 	}
 );
 
@@ -242,4 +252,33 @@ bench(
 	'highlight(): a fence in a language with no grammar renders plain and warns',
 	async ({ fresh }) => (await highlight(fresh.of('let a = 1;'), 'no-such-language', {})).length,
 	{ setup: () => warmed({}, { fresh: new Fresh() }) }
+);
+
+const TWOSLASH_PACKAGE = '@twinkleplop/twoslash';
+
+bench('twoslash load: a load error is walked to its cause and read as a missing package', () => {
+	const missing = Object.assign(
+		new Error(`Cannot find package '${TWOSLASH_PACKAGE}' imported from /app/x.js`),
+		{ code: 'ERR_MODULE_NOT_FOUND' }
+	);
+	const thrown = new Error('load failed', { cause: new Error('import failed', { cause: missing }) });
+	const cause = highlight_private.first_cause(thrown);
+	return (
+		Number(highlight_private.not_installed(cause, TWOSLASH_PACKAGE)) +
+		Number(highlight_private.not_installed(new Error('a syntax error'), TWOSLASH_PACKAGE))
+	);
+});
+
+bench('code.meta: the diff and inline marker parsers, built and run on one fence', () => {
+	const fence = { lang: 'ts', raw_meta: '', meta: {}, source: 'a+++b+++c\n+++ d\n' };
+	const inline = inline_markers({ classes: { add: 'add', remove: 'remove' } });
+	return Object.keys(inline(diff_markers()(fence)).meta).length;
+});
+
+const KEPT_READS = [import.meta.filename, import.meta.filename.replace('steps', 'markdown')];
+
+bench(
+	'kept compile: the files a kept compile read are unchanged since',
+	({ stamps }) => Number(markdown_index.unchanged(KEPT_READS, stamps)),
+	{ setup: () => ({ stamps: markdown_index.stamps_of(KEPT_READS) }) }
 );
