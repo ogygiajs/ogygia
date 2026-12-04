@@ -657,6 +657,34 @@ describe('pnpm formal', () => {
 		);
 	});
 
+	for (const [move, limit] of [
+		['leave', 'left < MaxLeaves /\\ visit[r] < MaxVisits'],
+		['put_back', 'visit[r] < MaxVisits']
+	] as const)
+		it(`fails a limit of sizes alone that refuses where the design's own app step can still ${move.replace('_', ' ')}, by the move`, () => {
+			const wake = model('RegionWake');
+			const out = check_models(
+				[
+					{
+						...wake,
+						app_calls: {
+							...wake.app_calls!,
+							limits: { ...wake.app_calls!.limits, [move]: limit }
+						}
+					}
+				],
+				MODULES
+			);
+			assert.ok(
+				out.failures.some((f) =>
+					f.startsWith(
+						`RegionWake: app_calls limits ${move.replace('_', ' ')} where the design's own app step can still ${move.replace('_', ' ')} (LimitOnlyWhereSpent_${move})`
+					)
+				),
+				out.failures.join('\n')
+			);
+		});
+
 	for (const [action, move] of [
 		['Fires(r)', 'touch'],
 		['Leaves(r)', 'leave'],
