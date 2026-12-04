@@ -89,15 +89,86 @@ describe('element rewrites: what goes to render', () => {
 		]);
 	});
 
-	it('an element the browser closes at the end tag of a formatting element it opened again is not rendered: it fails, and the elements after it still render (review 5 H4)', async () => {
+	/** What each demo-card in `body` sends to render, its marks taken off, then each that failed. */
+	async function ends(body: string): Promise<string[]> {
+		const seen: RewriteElement[][] = [];
+		const { chunk, failed } = chunked([scoped(seen)]);
+		await chunk(doc(island(body)));
+		return [
+			...seen.flat().map((el) => el.html.replace(/ og-[a-z]+="[^"]*"/g, '')),
+			...failed.map((f) => `${f.code} ${f.name}`)
+		];
+	}
+
+	it('an element whose select an <input>, a <select>, an <option> or a </select> closes ends where the browser ends it (review 6 H1)', async () => {
+		for (const [body, end] of [
+			[
+				'<demo-card><select><input></demo-card>1</select>2</demo-card>',
+				'<demo-card><select><input></demo-card>'
+			],
+			[
+				'<demo-card><select><div></select>1</demo-card>2</div></select>3</demo-card>',
+				'<demo-card><select><div></select>1</demo-card>'
+			],
+			[
+				'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>',
+				'<demo-card><div><select></div>1</demo-card>2</select>3</div>4</demo-card>'
+			],
+			[
+				'<demo-card><select><select></demo-card>1</select></select>2</demo-card>',
+				'<demo-card><select><select></demo-card>'
+			],
+			[
+				'<select><demo-card>1<option><p>2<option>3</demo-card>4</p>5</option>6</demo-card></select>',
+				'<demo-card>1<option><p>2<option>3</demo-card>'
+			],
+			[
+				'<select><demo-card>1<optgroup><p>2<hr>3</demo-card>4</p>5</demo-card></select>',
+				'<demo-card>1<optgroup><p>2<hr>3</demo-card>'
+			]
+		])
+			expect(await ends(body), body).toEqual([end]);
+	});
+
+	it('an element a formatting end tag carries out past a block is not rendered: it fails (adoption agency, review 6 H2)', async () => {
+		for (const body of [
+			'<b><demo-card>1<div>2</b>3</div>4</demo-card>',
+			'<a><demo-card>1<div><a>2</demo-card>3</div>4</demo-card>'
+		])
+			expect(await ends(body), body).toEqual(['rewrite_element_failed demo-card']);
+	});
+
+	it('a <form> the browser ignores because an earlier form was closed early does not keep a later element open (review 6 H2)', async () => {
+		const body = '<div><form></div><demo-card>1<form>2</demo-card>3</form>4</demo-card>';
+		expect(await ends(body)).toEqual(['<demo-card>1<form>2</demo-card>']);
+	});
+
+	it('a <form> in a table closes at once, so it does not keep the element around it open (review 6 H2)', async () => {
+		const body = '<table><demo-card>1<form>2</demo-card>3</form>4</demo-card></table>';
+		expect(await ends(body)).toEqual(['<demo-card>1<form>2</demo-card>']);
+	});
+
+	it('a </form> with elements open inside the form takes the form out, so the element around it ends at its own end tag (review 6 H2)', async () => {
+		const body = '<demo-card><form><span>1</form>2</demo-card>3</span>4</demo-card>';
+		expect(await ends(body)).toEqual(['<demo-card><form><span>1</form>2</demo-card>']);
+		expect(await ends('<demo-card><form><p>1</form>2</demo-card>')).toEqual([
+			'<demo-card><form><p>1</form>2</demo-card>'
+		]);
+	});
+
+	it('an element the browser closes at the end tag of a formatting element it opened again is not rendered, and nor is any element after it: the model no longer holds the elements the browser holds (review 5 H4, review 6 H2)', async () => {
 		const seen: RewriteElement[][] = [];
 		const { chunk, failed } = chunked([scoped(seen)]);
 		const broken = '<demo-card>2</b>3</demo-card>';
 		const after = '<demo-card>ok</demo-card>';
 		const out = await chunk(doc(island(`<p><b>1</p>${broken}${after}`)));
-		expect(seen.flat().map((el) => el.html.includes('>ok<'))).toEqual([true]);
+		expect(seen.flat()).toEqual([]);
 		expect(out.html).toContain(broken);
-		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'demo-card']]);
+		expect(out.html).toContain(after);
+		expect(failed.map((f) => [f.code, f.name])).toEqual([
+			['rewrite_element_failed', 'demo-card'],
+			['rewrite_element_failed', 'demo-card']
+		]);
 		expect(failed[0].error).toContain('</b>');
 	});
 
