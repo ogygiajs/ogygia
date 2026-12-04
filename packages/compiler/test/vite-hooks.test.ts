@@ -3506,8 +3506,22 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		const [first_slot] = slots();
 		p.configureServer(second);
 		const second_slot = slots().find((s) => s !== first_slot);
-		first.httpServer.emit('close');
-		expect(slots()).toEqual([second_slot]);
+		const spied = vi.spyOn(Compiler.prototype, 'fn_manifest').mockImplementation(function (
+			this: Compiler
+		) {
+			return { compiler: this } as never;
+		});
+		const read = (slot: symbol | undefined) =>
+			(g[slot!] as { fn_manifest(): { compiler: Compiler } }).fn_manifest().compiler;
+		try {
+			const session = read(first_slot);
+			expect(read(second_slot)).toBe(session);
+			first.httpServer.emit('close');
+			expect(slots()).toEqual([second_slot]);
+			expect(read(second_slot)).toBe(session);
+		} finally {
+			spied.mockRestore();
+		}
 		const host = path.join(root, 'src/routes/+page.svelte');
 		const r = (await p.resolveId.call(hook_this('ssr'), 'ogygia:server/region-deps', host, {
 			ssr: true
