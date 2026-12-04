@@ -2681,7 +2681,7 @@ describe('the dev server', () => {
 		expect(events).toEqual(['add']);
 	});
 
-	it('a file heard changed and then created before its second read is replayed as a create, the stronger event', async () => {
+	it('a file heard changed and then created before its second read is replayed as a change and, for the create, an add', async () => {
 		app();
 		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
 		const { p } = await setup('serve');
@@ -2698,7 +2698,39 @@ describe('the dev server', () => {
 			vi.advanceTimersByTime(40);
 			write('src/routes/+page.ts', 'export const csr = true;\n');
 			vi.advanceTimersByTime(1_000);
-			expect(events).toEqual(['add']);
+			expect(events).toEqual(['change', 'add']);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("an existing route's +page.ts deleted and added again, read while empty, then filled csr false to true, is replayed as a change: the page reloads", async () => {
+		app();
+		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = {
+			...s,
+			watcher: {
+				emit: (event: string, file: string) => {
+					events.push(event);
+					// (Vite runs a plugin's handleHotUpdate on a change, never on an add)
+					if (event === 'change') p.handleHotUpdate({ file, server: heard });
+				}
+			}
+		};
+		p.configureServer(heard);
+		await load(p, 'ogygia:server/route-csr', 'ssr');
+		vi.useFakeTimers();
+		try {
+			write('src/routes/+page.ts', '');
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			s.sent.length = 0;
+			write('src/routes/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+			expect(events).toContain('change');
+			expect(s.sent).toContainEqual({ type: 'full-reload', path: '*' });
 		} finally {
 			vi.useRealTimers();
 		}
