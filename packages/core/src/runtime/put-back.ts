@@ -46,6 +46,42 @@ function carry(from: Node, to: Node, c: Carry): void {
 		carry(a, b, c);
 }
 
+const WATCHED: MutationObserverInit = {
+	subtree: true,
+	childList: true,
+	attributes: true,
+	attributeOldValue: true,
+	characterData: true,
+	characterDataOldValue: true
+};
+
+function taken(): void {}
+
+/** Watch what a hydrate's attempts change in `region`, so a failed hydrate can undo it before it
+ *  puts the server nodes back ({@link put_back}). The hydrate disconnects it as its attempts end. */
+export function watch_attempts(region: Element): MutationObserver {
+	// oxlint-disable-next-line ogygia/owned-effects -- lives only across one hydrate's attempts: the hydrate disconnects it in a finally as they end, and it never calls back (its records are taken)
+	const seen = new MutationObserver(taken);
+	seen.observe(region, WATCHED);
+	return seen;
+}
+
+function undo(changed: readonly MutationRecord[]): void {
+	for (let i = changed.length - 1; i >= 0; i--) {
+		const r = changed[i]!;
+		if (r.type === 'attributes') {
+			const el = r.target as Element;
+			if (r.oldValue === null) el.removeAttributeNS(r.attributeNamespace, r.attributeName!);
+			else el.setAttributeNS(r.attributeNamespace, r.attributeName!, r.oldValue);
+		} else if (r.type === 'characterData') r.target.nodeValue = r.oldValue;
+		else {
+			for (const n of r.addedNodes) if (n.parentNode === r.target) r.target.removeChild(n);
+			const at = r.nextSibling?.parentNode === r.target ? r.nextSibling : null;
+			for (const n of r.removedNodes) r.target.insertBefore(n, at);
+		}
+	}
+}
+
 /** The element that has the focus, inside open shadow roots too. */
 export function focused(): Element | null {
 	let at = document.activeElement;
@@ -63,7 +99,9 @@ function within(region: Element, node: Node): boolean {
 }
 
 /**
- * Put a failed hydrate's region back to its server nodes, as copies: the nodes themselves were
+ * Put a failed hydrate's region back to its server nodes, as copies, once what its attempts
+ * `changed` in them (a text, an attribute, a node, as {@link watch_attempts} saw) is undone: the
+ * nodes themselves were
  * walked by the hydrate, and keep the handlers it attached to them, so a click on them (or a held
  * click replayed onto them) would run the failed component's code. What the visitor did to them
  * comes over to each copy at the same place: typed values and ticks (half ticks too) with the copy
@@ -77,8 +115,10 @@ export function put_back(
 	region: Element,
 	server: readonly Node[],
 	held: readonly HeldLake[] | null,
-	active: Element | null
+	active: Element | null,
+	changed: readonly MutationRecord[]
 ): void {
+	undo(changed);
 	const kept = new Set<Node>();
 	for (const h of held ?? []) kept.add(h.lake);
 	const c: Carry = { kept, active, focus: null, swaps: [] };

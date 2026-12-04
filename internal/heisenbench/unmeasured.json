@@ -7653,6 +7653,18 @@
 			"reason": "failure path only, browser only: runs once when a region's hydrate threw on every attempt, a copy of its server nodes (cloneNode, focus, form controls the unit tests' DOM shim does not keep); a hydrate that lands or recovers pays nothing; packages/core/test/browser/region-own-failure.test.ts runs it"
 		},
 		{
+			"id": "packages/core/src/runtime/put-back.ts > watch_attempts",
+			"reason": "browser only: one MutationObserver over the region across a hydrate's attempts, observed and disconnected once per hydrate (the unit tests' DOM shim has no MutationObserver); packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/put-back.ts > taken",
+			"reason": "never runs: the observer's callback, which the hydrate's disconnect drops before any record is delivered (a failed hydrate takes its records itself)"
+		},
+		{
+			"id": "packages/core/src/runtime/put-back.ts > undo",
+			"reason": "failure path only, browser only: what a failed hydrate's attempts changed in its server nodes, undone in reverse, once per failed hydrate, linear in its changes; packages/core/test/browser/region-own-failure.test.ts › a region whose hydrate changed a text and an attribute of its server nodes runs it"
+		},
+		{
 			"id": "packages/core/src/runtime/put-back.ts > carry",
 			"reason": "failure path only, browser only: put_back's walk of the server nodes beside their copies, once per failed hydrate, linear in its markup; packages/core/test/browser/region-own-failure.test.ts runs it"
 		},
