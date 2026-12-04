@@ -1,0 +1,134 @@
+// The build's answer to "does this server region read its page" (core's `region_reads_page_data`),
+// made by the compiler from datashake's real reads of each module's source: a region that reads
+// none of `page.data`, `page.params` and `page.route` skips its page lookup.
+import { describe, expect, it } from 'vitest';
+import { dedent } from '@ogygia/core/contract';
+import {
+	CompileCtx,
+	Compiler,
+	Program,
+	normalize_import_keys,
+	type CompileCtxInit
+} from '@ogygia/compiler';
+import { page_reads } from '../src/index.ts';
+
+const KIT_STATE = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
+const PLACEHOLDER =
+	'(() => { try { return JSON.parse("__OGYGIA_PAGE_DATA_READS__"); } catch { return null; } })()';
+
+type Module = { code: string; imports?: string[] };
+
+/** The answer for each region (`iid → component`), with each module's source read by datashake and
+ *  the graph made of each module's `imports`. */
+async function answer(
+	regions: Record<string, string>,
+	modules: Record<string, Module>
+): Promise<Record<string, boolean> | null> {
+	const reads = page_reads((f) => modules[f]?.code ?? null);
+	for (const [id, m] of Object.entries(modules)) reads.module(id, m.code);
+	await reads.settle(async () => null);
+	const program = new Program({ forms: true, router: true });
+	for (const [iid, component] of Object.entries(regions)) {
+		const vp = `\0ogygia:region/entry/${iid}`;
+		program.by_id.set(iid, vp);
+		program.registry.set(vp, { server: true, componentPath: component } as never);
+	}
+	const ctx = new CompileCtx({
+		root: '/app',
+		presets: {},
+		import_keys: normalize_import_keys(undefined),
+		resolve_alias: [],
+		page_reads: reads
+	} as Partial<CompileCtxInit> as CompileCtxInit);
+	const profiler = {
+		prof: {
+			transformMs: 0,
+			transformN: 0,
+			transformHit: 0,
+			prescanMs: 0,
+			macroMs: 0,
+			macroN: 0,
+			resolveMs: 0,
+			loadMs: 0
+		},
+		P: false,
+		outHash: new Map<string, number>()
+	};
+	const graph = { ...modules, [KIT_STATE]: { code: '' } };
+	const out = new Compiler(program, profiler, ctx).relocate(
+		PLACEHOLDER,
+		{
+			server: true,
+			relocated: new Map(),
+			late_server_regions: new Map(),
+			page_reads: null
+		},
+		{
+			graph: (id) =>
+				id in graph
+					? { importedIds: graph[id].imports ?? [], dynamicallyImportedIds: [] }
+					: null,
+			module_ids: () => Object.keys(graph),
+			chunk_file: 'manifest.js',
+			file_name: String,
+			facade_file: () => undefined
+		}
+	);
+	return new Function(`return ${out!.code};`)() as Record<string, boolean> | null;
+}
+
+describe("the build's answer, from datashake's reads", () => {
+	it('a region whose tree imports only `navigating` from $app/state reads nothing of its page', async () => {
+		expect(
+			await answer(
+				{ aaaaaaaaaaaa: '/app/src/lib/Spinner.svelte' },
+				{
+					'/app/src/lib/Spinner.svelte': {
+						code: dedent`
+							<script>
+								import { busy } from '$lib/busy';
+							</script>
+							<p>{busy() ? 'busy' : 'idle'}</p>
+						`,
+						imports: ['/app/src/lib/busy.ts']
+					},
+					'/app/src/lib/busy.ts': {
+						code: dedent`
+							import { navigating } from '$app/state';
+							export const busy = () => navigating.to !== null;
+						`,
+						imports: [KIT_STATE]
+					}
+				}
+			)
+		).toEqual({ aaaaaaaaaaaa: false });
+	});
+
+	it('a region whose tree reads a page.data key, or takes the page store as a namespace, reads its page', async () => {
+		expect(
+			await answer(
+				{ aaaaaaaaaaaa: '/app/src/lib/Locale.svelte', bbbbbbbbbbbb: '/app/src/lib/All.svelte' },
+				{
+					'/app/src/lib/Locale.svelte': {
+						code: dedent`
+							<script>
+								import { page, navigating } from '$app/state';
+							</script>
+							<p>{page.data.locale} {navigating.to}</p>
+						`,
+						imports: [KIT_STATE]
+					},
+					'/app/src/lib/All.svelte': {
+						code: dedent`
+							<script>
+								import * as app from '$app/state';
+							</script>
+							<p>{app.navigating.to}</p>
+						`,
+						imports: [KIT_STATE]
+					}
+				}
+			)
+		).toEqual({ aaaaaaaaaaaa: true, bbbbbbbbbbbb: true });
+	});
+});
