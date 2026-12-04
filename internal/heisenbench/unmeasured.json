@@ -1034,11 +1034,15 @@
 		},
 		{
 			"id": "packages/machine/src/policy.ts > Retries > tried",
-			"reason": "one counter increment per first try, constant work; proven in packages/machine/test/retry-budget.test.ts"
+			"reason": "one clock read and one push per first try (a hole's first ask), constant work; proven in packages/machine/test/retry-budget.test.ts"
 		},
 		{
 			"id": "packages/machine/src/policy.ts > Retries > retry",
-			"reason": "failure path only: one compare and one increment per retry asked, constant work; proven in packages/machine/test/retry-budget.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+			"reason": "failure path only, once per page try after a failure: forgets the tries older than the window and compares, linear in the tries of one window; proven in packages/machine/test/retry-budget.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > forget_before",
+			"reason": "failure path only: drops the times older than a budget's window from the front of a sorted list, linear in what it drops; proven in packages/machine/test/retry-budget.test.ts (reads the clock port, so it does not replay)"
 		},
 		{
 			"id": "packages/machine/src/policy.ts > under_policy > alive:1~10b94e",
@@ -1567,6 +1571,74 @@
 		{
 			"id": "packages/core/src/runtime/region-endpoint-url.ts > exp_of",
 			"reason": "one URL parse and a number read, constant work, shared by capability_expired and capability_gone; proven in packages/core/test/shared-cache.test.ts and packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up",
+			"reason": "browser only, failure path: a hole that ran out of tries moves to failed and tells its lakes, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up > after_fetch_exhausted:2~8260b4",
+			"reason": "browser only, failure path: the lakes' callback to wake the regions a failed hole holds; proven in packages/core/test/browser/lake-connect.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #said_failed",
+			"reason": "browser only, failure path: says a failed try (a dev warning, the holeFailed hook, a devtools event), constant work per failure; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > constructor",
+			"reason": "once per page visit: three field writes and a cleanup on the visit, constant work; proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > constructor > defer:0~d30311",
+			"reason": "once per page visit's end: lets the holes still waiting ask, linear in them (none on a healthy page); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > tried",
+			"reason": "once per hole's first ask: hands it to the budget (machine policy.ts Retries > tried), constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered",
+			"reason": "once per hole answer: a field read on a healthy page, else lets the waiting holes ask (linear in them); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait",
+			"reason": "failure path only: a failed hole joins the page's wait (one push, one abort listener, a timer at most), constant work; proven in packages/core/test/hole-retries.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > Promise:0~e93b2a",
+			"reason": "failure path only: the body of wait's promise (see HoleRetries > wait); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > Promise:0~e93b2a > addEventListener:1~4db137",
+			"reason": "failure path only: a waiting hole that stops waiting leaves the wait (see HoleRetries > #leave); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #leave",
+			"reason": "failure path only: removes one waiting hole, linear in the holes waiting; proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #arm",
+			"reason": "failure path only: one timer per page try (a random draw and a backoff read), constant work; proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #arm > later:0~81900b",
+			"reason": "failure path only: the timer's callback (see HoleRetries > #fire); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #fire",
+			"reason": "failure path only, once per page try: asks the budget and lets the holes that go ask, linear in the holes waiting; proven in packages/core/test/hole-retries.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #fire > filter:0~35505e",
+			"reason": "failure path only: picks the waiting holes that ride a batch (see HoleRetries > #fire); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #fire > filter:0~5b6ff6",
+			"reason": "failure path only: keeps the waiting holes that do not go on this try (see HoleRetries > #fire); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #release",
+			"reason": "failure path only: answers every waiting hole at once, linear in them; proven in packages/core/test/hole-retries.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/frame-store.ts > fail",
