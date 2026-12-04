@@ -620,6 +620,25 @@ describe('hold_out after a heading where the browser opened a <b> again', () => 
 	});
 });
 
+describe('hold_out where svg or math opens inside a <b> the browser opened again', () => {
+	it('an end tag for the outer foreignObject stops at the <b> and closes nothing, so the held element does not end at its first end tag (review 8 H1)', () => {
+		const got = hold_out(
+			'<x-card><x-held><svg><foreignObject><p><b>1</p><math><mi></foreignObject></svg>2</x-held>3</x-held>4</x-card>',
+			holds('x-held'),
+			null
+		);
+		expect(got).not.toEqual({
+			html: '<x-card><og-held og-i="0"></og-held>3</x-held>4</x-card>',
+			parts: [
+				{
+					content: false,
+					html: '<x-held><svg><foreignObject><p><b>1</p><math><mi></foreignObject></svg>2</x-held>'
+				}
+			]
+		});
+	});
+});
+
 describe('hold_out where the browser closes svg for an HTML tag', () => {
 	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
 		const panel =
