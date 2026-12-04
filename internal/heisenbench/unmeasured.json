@@ -145,6 +145,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > constructor",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > dev_kit",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
 			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #closure",
 			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
 		},
