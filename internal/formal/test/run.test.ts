@@ -154,7 +154,10 @@ describe('pnpm formal', () => {
 						...mailbox,
 						liveness: [],
 						bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn'),
-						unread: { 'MailboxPromise!GetsATurn': 'a test: its liveness property left out' }
+						unread: {
+							'MailboxPromise!AsksATurn': 'a test: its liveness property left out',
+							'MailboxPromise!GetsATurn': 'a test: its liveness property left out'
+						}
 					}
 				],
 				modules
@@ -364,7 +367,14 @@ describe('pnpm formal', () => {
 				    \\/ work = "busy" /\\ ~ready /\\ ~Bug("never_ready")
 				    \\/ work = "busy" /\\ ready
 				OwedBy(o) == Readies \\/ Ends
-				JobEnds == (work = "busy") ~> (work = "done")
+				P == INSTANCE JobPromise
+				JobEnds == P!Works(work) ~> P!Done(work)
+				====
+			`,
+			JobPromise: dedent`
+				---- MODULE JobPromise ----
+				Works(work) == work = "busy"
+				Done(work) == work = "done"
 				====
 			`
 		};
@@ -1031,21 +1041,25 @@ describe('pnpm formal', () => {
 		);
 	});
 
-	it('fails a liveness property that leads only from the states where its planted bug shows, by the property', () => {
-		const out = check_at(
-			[model('Flights')],
-			edited('Flights', (text) =>
-				text.replace(
-					'(caller[c] = "waiting") ~>',
-					'(caller[c] = "waiting" /\\ Cardinality(Waiting(joined[c])) > 1) ~>'
+	for (const [how, from] of [
+		['an antecedent of its own', '(caller[c] = "waiting" /\\ Cardinality(Waiting(joined[c])) > 1)'],
+		[
+			'its promise over other words',
+			'~P!Heard(caller[c] = "waiting" /\\ Cardinality(Waiting(joined[c])) > 1)'
+		]
+	] as const)
+		it(`fails a liveness property that leads, by ${how}, only from the states where its planted bug shows, by the property`, () => {
+			const out = check_at(
+				[model('Flights')],
+				edited('Flights', (text) =>
+					text.replace('~P!Heard(caller[c] = "waiting") ~>', `${from} ~>`)
 				)
-			)
-		);
-		assert.ok(
-			out.failures.some((f) => f.startsWith('Flights: CallerHears leads from')),
-			out.failures.join('\n') || 'no failure at all'
-		);
-	});
+			);
+			assert.ok(
+				out.failures.some((f) => f.startsWith('Flights: CallerHears leads from')),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
 
 	for (const [design, property, element, guard, before, said] of [
 		['Flights', 'LastOutStops', 'f', 'f = 1 => ', '', 'f = 1'],
