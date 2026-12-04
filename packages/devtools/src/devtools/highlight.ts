@@ -5,7 +5,7 @@
  * huge match stays cheap. No Svelte: plain DOM, one layer, replaced on each call.
  */
 import { scope, type Scope } from '@ogygia/machine';
-import { OG_HIGHLIGHT } from '@ogygia/core/internal/instruments';
+import { OG_HIGHLIGHT, region_box } from '@ogygia/core/internal/instruments';
 
 const MAX_BOXES = 400;
 
@@ -26,10 +26,17 @@ function schedule(shown: Shown, draw: () => void): void {
 }
 
 function highlight(first: Element): void {
+	let at: Element | null = first;
+	while (at && !has_box(at)) at = at.firstElementChild;
 	try {
-		first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+		(at ?? first).scrollIntoView({ behavior: 'smooth', block: 'center' });
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a detached element cannot scroll into view
 	} catch {}
+}
+
+function has_box(el: Element): boolean {
+	const r = el.getBoundingClientRect();
+	return r.width > 0 || r.height > 0;
 }
 
 /** The boxes over page elements, in the dock's shadow root. */
@@ -88,11 +95,11 @@ export class Highlighter {
 		let n = 0;
 		for (const el of els) {
 			if (n >= MAX_BOXES) break;
-			const r = el.getBoundingClientRect();
-			if (!r.width && !r.height) continue;
+			const r = region_box(el);
+			if (!r) continue;
 			if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
 			const b = document.createElement('div');
-			b.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;border:1.5px solid #f472b6;background:rgba(244,114,182,.12);border-radius:3px;box-sizing:border-box`;
+			b.style.cssText = `position:fixed;left:${r.left}px;top:${r.top}px;width:${r.right - r.left}px;height:${r.bottom - r.top}px;border:1.5px solid #f472b6;background:rgba(244,114,182,.12);border-radius:3px;box-sizing:border-box`;
 			layer.appendChild(b);
 			n++;
 		}

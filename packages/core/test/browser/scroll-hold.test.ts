@@ -149,3 +149,21 @@ it('a region with no box of its own far below the saved position is not held for
 	expect(document.documentElement.style.overflowAnchor).toBe('');
 	visit.close();
 });
+
+it('a region that draws nothing yet is held for when it wakes on load, and not when it waits to be seen, since it cannot be seen (#2208)', async () => {
+	for (const [wake, held] of [
+		['load', 'none'],
+		['visible', '']
+	] as const) {
+		root = document.createElement('div');
+		root.innerHTML = `<ogygia-region entry="/never-loaded.js" wake="${wake}" style="display:contents"></ogygia-region><div style="height: 6000px"></div>`;
+		document.body.prepend(root);
+		const visit = scope();
+		hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+		await frame();
+		await frame();
+		expect(document.documentElement.style.overflowAnchor, wake).toBe(held);
+		visit.close();
+		root.remove();
+	}
+});

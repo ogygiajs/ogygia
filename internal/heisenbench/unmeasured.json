@@ -4877,6 +4877,18 @@
 			"reason": "browser only: the children of a box-less region, at most 16 (WIDTH); viewport-shared.test.ts runs it in three engines"
 		},
 		{
+			"id": "packages/core/src/runtime/region-box.ts > box_of",
+			"reason": "browser only: getBoundingClientRect reads over a region and at most 16 children three levels deep (node has no layout); region-box.test.ts and scroll-hold.test.ts run it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/region-box.ts > region_box",
+			"reason": "browser only: one box_of walk from a region (node has no layout); region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/devtools/src/devtools/highlight.ts > has_box",
+			"reason": "browser only, devtools: one getBoundingClientRect read (node has no layout); run by the devtools e2e"
+		},
+		{
 			"id": "packages/core/src/runtime/viewport.ts > measure",
 			"reason": "browser only: one getBoundingClientRect read against the viewport, constant work (node has no layout)"
 		},
