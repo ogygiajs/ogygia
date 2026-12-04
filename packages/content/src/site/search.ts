@@ -66,7 +66,6 @@ export type SearchOptions = {
 	base?: string;
 };
 
-/** A data-only entry's display fields as index text: fences, tags and inline markers out. */
 function data_text(src: string): string {
 	const literal = src
 		.replace(FRONTMATTER_BLOCK_RE, '')

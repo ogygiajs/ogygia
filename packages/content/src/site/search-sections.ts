@@ -3,7 +3,6 @@ import { OgygiaError } from '../messages/runtime.ts';
 import { page_parse } from '../markdown/page-parse.ts';
 import { compiled_sections, fold_sections, type PageSection } from '../markdown/sections.ts';
 
-/** A page as the search index reads it: an entry's lazy `source` and its `meta` (`headings`). */
 type IndexedPage = { source?: () => Promise<string>; meta?: unknown };
 
 function headings_of(meta: unknown): Heading[] {

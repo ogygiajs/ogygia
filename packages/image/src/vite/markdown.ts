@@ -171,6 +171,34 @@ function shipped_code(): string {
 	return (code_hash = h.digest('base64url').slice(0, 16));
 }
 
+/** One markdown image node, rewritten to the image component when it is local or listed; `mark`
+ *  names the attribute that carries its import to `finish`.
+ *  @heisenbench linear in node */
+export function rewrite_image(
+	node: ImageNode,
+	ctx: { text(node: ImageNode): string; readonly filename: string | undefined },
+	hosts: RemoteHosts | null,
+	mark: string
+): void {
+	const src = node.attrs.src;
+	const filename = ctx.filename;
+	if (node.pending || !filename || typeof src !== 'string') return;
+	if (!is_local_image(src) && !is_listed(src, hosts)) return;
+	const spec = is_local_image(src)
+		? image_specifier(local_specifier(filename, path_of_url(filename, src), src))
+		: image_specifier(remote_src(new URL(src).href));
+	const attributes: Record<string, string> = {
+		alt: static_text(ctx.text(node)),
+		[mark]: Buffer.from(spec).toString('base64url')
+	};
+	if (typeof node.attrs.title === 'string') attributes.title = static_text(node.attrs.title);
+	while (node.first_child) node.first_child.remove();
+	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
+	node.type = 'html';
+	node.attrs.tag = COMPONENT;
+	node.attrs.attributes = attributes;
+}
+
 /** The markdown extension `image(opts)` offers content, or `null` with `markdown: false`. */
 export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExtension | null {
 	if (opts.markdown === false) return null;
@@ -192,34 +220,10 @@ export function markdown_extension(opts: ImagePluginOptions): ImageMarkdownExten
 	const key = `${shipped_code()}:${JSON.stringify(opts)}`;
 	const mark = `og-image-${random.uuid()}`;
 	const marked_g = new RegExp(` ${mark}="([A-Za-z0-9_-]+)"`, 'g');
-	/** One markdown image node, rewritten to the image component when it is local or listed.
-	 *  @heisenbench linear in node */
-	const rewrite = (
-		node: ImageNode,
-		ctx: { text(node: ImageNode): string; readonly filename: string | undefined }
-	): void => {
-		const src = node.attrs.src;
-		const filename = ctx.filename;
-		if (node.pending || !filename || typeof src !== 'string') return;
-		if (!is_local_image(src) && !is_listed(src, hosts)) return;
-		const spec = is_local_image(src)
-			? image_specifier(local_specifier(filename, path_of_url(filename, src), src))
-			: image_specifier(remote_src(new URL(src).href));
-		const attributes: Record<string, string> = {
-			alt: static_text(ctx.text(node)),
-			[mark]: Buffer.from(spec).toString('base64url')
-		};
-		if (typeof node.attrs.title === 'string') attributes.title = static_text(node.attrs.title);
-		while (node.first_child) node.first_child.remove();
-		for (const k of Object.keys(node.attrs)) delete node.attrs[k];
-		node.type = 'html';
-		node.attrs.tag = COMPONENT;
-		node.attrs.attributes = attributes;
-	};
 	const parse: ImageParse = {
 		name: '@ogygia/image',
 		image: {
-			parse: (node, ctx) => () => rewrite(node, ctx)
+			parse: (node, ctx) => () => rewrite_image(node, ctx, hosts, mark)
 		}
 	};
 	return {
