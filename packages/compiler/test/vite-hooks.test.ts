@@ -3239,6 +3239,58 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		}
 	});
 
+	it("two dev servers of one root open at once each read their own compiler's og.$ factories and env identity, not the newest one's", async () => {
+		kit3();
+		const spied = fn_manifest_by_base();
+		try {
+			const with_envs = () => ({
+				...dev_server(),
+				environments: {
+					client: { name: 'client', config: { consumer: 'client' } },
+					ssr: { name: 'ssr', config: { consumer: 'server' } }
+				}
+			});
+			const a = await setup('serve');
+			const b = await setup('serve', { resolved: kit_base('/b') });
+			const sa = with_envs();
+			const sb = with_envs();
+			a.p.configureServer(sa);
+			b.p.configureServer(sb);
+			const on = async (p: Hooks, s: typeof sa, spec: string, leg: Leg) => {
+				const host = path.join(root, 'src/routes/+page.svelte');
+				const r = (await p.resolveId.call(hook_this(leg), spec, host, { ssr: leg === 'ssr' })) as
+					| string
+					| { id: string };
+				const id = typeof r === 'string' ? r : r.id;
+				const out = await p.load.call({ ...hook_this(leg), environment: s.environments[leg] }, id, {
+					ssr: leg === 'ssr'
+				});
+				return typeof out === 'string' ? out : (out as { code: string }).code;
+			};
+			const fn_manifest = async (p: Hooks, s: typeof sa) => {
+				const code = await on(p, s, 'ogygia:server/region-deps', 'ssr');
+				const fn = /export function fn_manifest\(\) \{[^]*?\n?\s*\}\n/.exec(code)![0];
+				// oxlint-disable-next-line typescript/no-implied-eval -- the generated module's function text under test
+				return new Function(`${fn.replace('export ', '')}return fn_manifest();`)() as unknown;
+			};
+			const identity = async (p: Hooks, s: typeof sa, spec: string, leg: Leg) =>
+				/(?:kit_env_build\(\) \{ return |read\()("[^"]*")/.exec(await on(p, s, spec, leg))?.[1];
+			expect({ a: await fn_manifest(a.p, sa), b: await fn_manifest(b.p, sb) }).toEqual({
+				a: { base: '' },
+				b: { base: '/b' }
+			});
+			const server_a = await identity(a.p, sa, 'ogygia:server/kit-env', 'ssr');
+			const server_b = await identity(b.p, sb, 'ogygia:server/kit-env', 'ssr');
+			expect(server_a).not.toBe(server_b);
+			expect({
+				a: await identity(a.p, sa, 'ogygia:boot/kit-env', 'client'),
+				b: await identity(b.p, sb, 'ogygia:boot/kit-env', 'client')
+			}).toEqual({ a: server_a, b: server_b });
+		} finally {
+			spied.mockRestore();
+		}
+	});
+
 	it('one plugin serving a restarted dev server: the old server closing its plugins leaves the new one open', async () => {
 		kit3();
 		const { p } = await setup('serve');
