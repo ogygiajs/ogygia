@@ -86,7 +86,9 @@ catalog:
   esm-env: ^1.2.2
   valibot: ^1.4.2
   # content
-  mdsvex: ^1.2.0
+  # content reads mdsvex's highlight internals (HighlightConfig.block/inline, HighlightContext,
+  # marked @internal), so a minor release may change them: patch releases only
+  mdsvex: ~1.2.0
   # twoslash hovers through mdsvex's highlighter, optional peers of content
   '@twinkleplop/twoslash': ^0.3.1
   '@twinkleplop/twoslash-svelte': ^0.3.1
