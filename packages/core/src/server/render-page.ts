@@ -676,11 +676,9 @@ function watched_data(facts: PageFacts, say: (message: string) => void): Record<
 	});
 }
 
-/** A version minted in a request, and (a page render whose data devalue writes) what it keeps. */
 type Minted = { version: string; kept: Omit<KeptPage, 'browser' | 'stamp'> | null };
 const minted = new WeakMap<Request, Minted>();
 const responded = new WeakMap<Request, { event: RequestEvent; headers: Headers }>();
-/** When each page render began, in the write world: what it keeps is of that moment. */
 const began = new WeakMap<Request, number>();
 
 /**
@@ -797,8 +795,6 @@ function keep_minted(request: Request): void {
 	});
 }
 
-/** The facts a page view kept for this hole request, as an object of its own (its text parsed
- *  again: no other request sees what a render does to it), or undefined: a lookup. */
 function kept_for(
 	event: RequestEvent,
 	page: URL,
