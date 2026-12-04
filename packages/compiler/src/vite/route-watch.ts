@@ -12,8 +12,6 @@ export interface RouteServer<S> {
 
 interface SecondRead<S> {
 	readonly file: string;
-	/** the strongest event the server heard of the file since its last second read: a create over
-	 *  an update */
 	readonly event: FileEvent;
 	readonly at: RouteServer<S>;
 	readonly life: Scope;
