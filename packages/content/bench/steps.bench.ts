@@ -1,5 +1,5 @@
 import { bench } from '@bench/heisenbench/bench';
-import { mdsvex_names, refuse_options } from '../src/markdown/options.ts';
+import { refuse_options } from '../src/markdown/options.ts';
 import {
 	check_twoslash,
 	configure_highlight,
@@ -55,12 +55,6 @@ bench(
 			return message_length(e);
 		}
 	},
-	{ setup: () => offered(SIZE), scale: (_ctx, k) => offered(SIZE * k) }
-);
-
-bench(
-	'markdown.highlight: many camelCase settings under mdsvex names (linear)',
-	({ options }) => Object.keys(mdsvex_names(options)).length,
 	{ setup: () => offered(SIZE), scale: (_ctx, k) => offered(SIZE * k) }
 );
 

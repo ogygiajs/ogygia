@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { highlight } from '../src/markdown/highlight.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
+import { HIGHLIGHT_SETTING_KEYS, mdsvex_names } from '../src/markdown/options.ts';
 
 const refused = (options: object, code: string, says: string) =>
 	expect(() => ogygiaPreprocess(options as never)).toThrow(
@@ -145,5 +146,33 @@ describe('a markdown option the config does not offer fails the build', () => {
 				}
 			})
 		).not.toThrow();
+	});
+});
+
+describe('the highlight settings reach mdsvex under its names', () => {
+	it('every offered setting has its snake_case name, and an unset one is left out', () => {
+		const parseMeta = () => ({});
+		const named = mdsvex_names({
+			languages: {},
+			defaultLanguage: 'ts',
+			onUnknownLanguage: 'plain',
+			lineNumbers: true,
+			annotations: false,
+			render: {},
+			parseMeta,
+			twoslash: false
+		});
+		expect(Object.keys(named)).toHaveLength(HIGHLIGHT_SETTING_KEYS.size);
+		expect(named).toEqual({
+			languages: {},
+			default_language: 'ts',
+			on_unknown_language: 'plain',
+			line_numbers: true,
+			annotations: false,
+			render: {},
+			parse_meta: parseMeta,
+			twoslash: false
+		});
+		expect(mdsvex_names({ lineNumbers: undefined })).toEqual({});
 	});
 });

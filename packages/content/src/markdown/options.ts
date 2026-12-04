@@ -66,7 +66,6 @@ export const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set(Object.keys(HIGHLIGHT
 export const HIGHLIGHT_SETTING_KEYS: ReadonlySet<string> = new Set(Object.keys(HIGHLIGHT_SETTINGS));
 
 const SNAKE_G = /_([a-z])/g;
-const CAMEL_G = /[A-Z]/g;
 
 /** Refuse a key `offered` does not hold: one mdsvex 0.x, remark, rehype, Shiki or an earlier ogygia
  *  took, a snake_case spelling, or any other, so a config that sets one fails loudly, not silently.
@@ -93,12 +92,17 @@ export function refuse_options(
 	}
 }
 
-/** The camelCase `markdown.highlight` settings under mdsvex's own snake_case names.
- *  @heisenbench linear in settings */
-export function mdsvex_names(settings: HighlightSettings): MdsvexHighlight;
-export function mdsvex_names(settings: object): Record<string, unknown> {
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(settings))
-		out[k.replace(CAMEL_G, (c) => `_${c.toLowerCase()}`)] = v;
+/** The camelCase `markdown.highlight` settings under mdsvex's own snake_case names. */
+export function mdsvex_names(settings: HighlightSettings): MdsvexHighlight {
+	const out: MdsvexHighlight = {};
+	if (settings.languages !== undefined) out.languages = settings.languages;
+	if (settings.defaultLanguage !== undefined) out.default_language = settings.defaultLanguage;
+	if (settings.onUnknownLanguage !== undefined)
+		out.on_unknown_language = settings.onUnknownLanguage;
+	if (settings.lineNumbers !== undefined) out.line_numbers = settings.lineNumbers;
+	if (settings.annotations !== undefined) out.annotations = settings.annotations;
+	if (settings.render !== undefined) out.render = settings.render;
+	if (settings.parseMeta !== undefined) out.parse_meta = settings.parseMeta;
+	if (settings.twoslash !== undefined) out.twoslash = settings.twoslash;
 	return out;
 }
