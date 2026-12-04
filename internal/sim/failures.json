@@ -3212,6 +3212,18 @@
 			"name": "a module that throws after its region left the page says its failure"
 		},
 		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > catch:1",
+			"reason": "a component that threw on every attempt gets the region's server markup back here; with the catch's put-back deleted the test's markup is '' (run by hand, and by the formal rig's walks)",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "an island whose own code throws as it hydrates fails its wake and leaves the server markup as it was"
+		},
+		{
+			"site": "packages/core/src/runtime/hydrate-core.ts > hydrate_island > throw:0",
+			"reason": "the last attempt's throw goes on to the wake, which fails and says it; emptied, the hydrate returns nothing and the test's wake never goes failed",
+			"test": "packages/core/test/browser/region-own-failure.test.ts",
+			"name": "an island whose own code throws as it hydrates fails its wake and leaves the server markup as it was"
+		},
+		{
 			"site": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure > throw:0",
 			"reason": "a first effect that threw while its wake went STALE is thrown here so the wake its region left says it; emptying the throw turns that test red (run by hand)",
 			"test": "packages/core/test/browser/region-own-failure.test.ts",
