@@ -796,27 +796,44 @@ describe('pnpm formal', () => {
 	it('fails a design that never reaches the app code it says it calls', () => {
 		const out = check_models(
 			[small_wake()],
-			edited('RegionWake', (text) => text.replace(/^InAppCall == .*$/m, 'InAppCall == FALSE'))
+			edited('RegionWake', (text) =>
+				text.replace(/^Called\(kind, r, v, n\) == .*$/m, 'Called(kind, r, v, n) == NoCall')
+			)
 		);
 		assert.ok(
 			out.failures.some((f) =>
 				f.startsWith(
-					'RegionWake: app_calls says the design calls app code (InAppCall), and no state it reaches is inside its module code'
+					'RegionWake: app_calls says the design calls app code (call), and no state it reaches is inside its module code'
 				)
 			),
 			out.failures.join('\n')
 		);
 	});
 
-	for (const [what, field, narrowed, guard] of [
-		['one region', 'inside', 'InAppCall /\\ call.r = "r1"', '~(InAppCall /\\ call.r = "r2")'],
-		['first attempts', 'inside', 'InAppCall /\\ call.n <= 1', '~(InAppCall /\\ call.n > 1)'],
-		['one armed region', 'armed', 'wake[r] = "armed" /\\ r = "r1"', '~(InAppCall /\\ r = "r2")']
+	for (const [what, field, narrowing, guard] of [
+		[
+			'one region',
+			'call',
+			'Narrowed == IF call.r = "r1" THEN call ELSE NoCall',
+			'~(InAppCall /\\ call.r = "r2")'
+		],
+		[
+			'first attempts',
+			'call',
+			'Narrowed == IF call.n <= 1 THEN call ELSE NoCall',
+			'~(InAppCall /\\ call.n > 1)'
+		],
+		[
+			'one armed region',
+			'wake',
+			'Narrowed == [q \\in Regions |-> IF q = "r1" THEN wake[q] ELSE "cold"]',
+			'~(InAppCall /\\ r = "r2")'
+		]
 	] as const)
-		it(`fails a design that never touches inside app code outside ${what}, though the model says where app code runs narrowed to ${what}, by the move`, () => {
+		it(`fails a design that never touches inside app code outside ${what}, by the move, and a model that names an expression narrowed to ${what} as where the design keeps it, by the name`, () => {
 			const wake = small_wake();
 			const out = check_models(
-				[{ ...wake, app_calls: { ...wake.app_calls!, [field]: narrowed } }],
+				[wake],
 				edited('RegionWake', (text) =>
 					text.replace(/^Fires\(r\) ==$/m, `Fires(r) ==\n    /\\ ${guard}`)
 				)
@@ -824,6 +841,13 @@ describe('pnpm formal', () => {
 			assert.ok(
 				out.failures.some((f) => f.includes('AppMay_touch')),
 				out.failures.join('\n') || 'no failure at all'
+			);
+			assert.match(
+				check_models(
+					[{ ...wake, app_calls: { ...wake.app_calls!, [field]: 'Narrowed' } }],
+					edited('RegionWake', (text) => before_app(text, narrowing))
+				).failures.join('\n'),
+				/^RegionWake: app_calls names Narrowed as .*, which is no variable of the design/
 			);
 		});
 
@@ -837,7 +861,7 @@ describe('pnpm formal', () => {
 		assert.ok(
 			out.failures.some((f) =>
 				f.startsWith(
-					'RegionWake: app_calls says the design calls app code (InAppCall), and no state it reaches is inside its render code'
+					'RegionWake: app_calls says the design calls app code (call), and no state it reaches is inside its render code'
 				)
 			),
 			out.failures.join('\n')

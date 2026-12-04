@@ -72,8 +72,8 @@ AfterCheckpoint == call.kind = "none" /\ \A q \in Regions : checks[q] = 0
 \* The app acts: at the top of a task, or inside app code the runtime called.
 AppActs == call.kind # "none" \/ ~Pending
 
-\* Inside app code the runtime called, and which (the runner checks each move the docs allow there
-\* can be taken, in each kind: src/models.ts `app_calls`).
+\* Inside app code the runtime called, and which. The runner writes its own from `call` (src/run.ts
+\* `app_may`), never from these, and checks each move the docs allow there can be taken, in each kind.
 InAppCall == call.kind # "none"
 AppCode == call.kind
 

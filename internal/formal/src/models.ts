@@ -117,16 +117,17 @@ interface ModelOf {
 }
 
 /**
- * What the app may do inside app code a design calls (`Model.app_calls`): where the design's own
- * state shows what a move does. The run owns each move's effect (`APP_MOVES` in `run.ts`), written
- * over these, and never takes a step from the model.
+ * What the app may do inside app code a design calls (`Model.app_calls`): which of the design's
+ * variables hold what a move reads. Each is a variable by name, never an expression: the run writes
+ * every predicate over them itself, the same for every region and every attempt (`app_may` in
+ * `run.ts`, with the values `APP_CODE` lists apart from the model), so a model cannot narrow where
+ * app code runs, or where a move can start, to some regions or some attempts.
  *
- * - `inside`: an operator of the design true in every state where app code it called is running;
- *   `kind`: an expression of the design naming which kind of app code runs there.
- * - `running`: which app code runs, its attempt and all: the same for as long as it runs.
- * - `site`: which piece of app code runs, past its attempt: the same when a throw runs it again.
+ * - `call`: the app code running, a record: its kind (the idle kind when none runs), its attempt,
+ *   and the fields that name its site, the same when a throw runs it again.
  * - `failed`: what the design keeps of the app's failures: it changes when app code fails for good.
- * - `regions`: the design's regions; `on_page`, `armed` and `waking`: state predicates of one, `r`.
+ * - `page`: each region's place, by region (its domain is the design's regions).
+ * - `wake`: each region's wake, by region.
  * - `limits`: by move, the bound the model's sizes put on it, a state predicate of `r` (a move
  *   with none applies wherever its effect can start). It refuses the move only where the design's
  *   own app step cannot take it either: where a size is spent.
@@ -134,15 +135,10 @@ interface ModelOf {
  *   for). A limit reads only these and constants, after following the design's definitions.
  */
 export interface AppCalls {
-	readonly inside: string;
-	readonly kind: string;
-	readonly running: string;
-	readonly site: string;
+	readonly call: string;
 	readonly failed: string;
-	readonly regions: string;
-	readonly on_page: string;
-	readonly armed: string;
-	readonly waking: string;
+	readonly page: string;
+	readonly wake: string;
 	readonly limits?: Readonly<Record<string, string>>;
 	readonly sizes: readonly string[];
 }
@@ -636,15 +632,10 @@ export const MODELS: readonly Model[] = [
 		properties: ['MountsOnPage'],
 		liveness: ['WakeSettles'],
 		app_calls: {
-			inside: 'InAppCall',
-			kind: 'AppCode',
-			running: 'call',
-			site: '<<call.kind, call.r, call.v>>',
+			call: 'call',
 			failed: 'broke',
-			regions: 'Regions',
-			on_page: 'dom[r] = "in"',
-			armed: 'wake[r] = "armed"',
-			waking: 'wake[r] = "waking"',
+			page: 'dom',
+			wake: 'wake',
 			limits: {
 				leave: 'left < MaxLeaves',
 				navigate_away: 'left < MaxLeaves',

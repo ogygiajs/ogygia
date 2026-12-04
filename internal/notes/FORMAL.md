@@ -110,11 +110,16 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    does (`APP_MOVES`): a leave takes one region off the page and leaves the rest, a put back puts
    one on, a touch takes an armed wake to waking, a navigation takes every region off; a throw
    ends the app code and either fails it for good or runs it again, and a return ends it and fails
-   nothing. The model never names a step: its `app_calls` only says where the design's state shows
-   these: an operator true in every state inside app code (`inside`), an expression naming which
-   kind runs there (`kind`), the app code running, attempt and all (`running`), which piece of app
-   code that is (`site`), what the design keeps of failures (`failed`), and, of a region `r`, on
-   the page, armed and waking. `limits`, by move, is the bound the model's sizes put on it (one
+   nothing. The model never names a step, and never an expression: its `app_calls` names the
+   design's variables that hold the app code running (`call`, a record of its kind, its attempt and
+   its site), what the design keeps of failures (`failed`), each region's place (`page`) and each
+   region's wake (`wake`), each refused by name unless it is a variable. The run writes every
+   predicate over them itself, from the values `APP_CODE` lists (the idle kind, the attempt's
+   field, a region's place on the page, a wake armed and waking): inside app code is the kind not
+   idle, the site is the record past its attempt, the regions are the domain of `page`. So the same
+   predicate holds for every region and every attempt, and no model can narrow where app code runs
+   or where a move can start to some of them (a model that said "inside" only for one region, or
+   only for first attempts, once let a design take a touch away from the rest). `limits`, by move, is the bound the model's sizes put on it (one
    leave in all), and `sizes` names the variables those sizes bound (`left`, `visit`, `life`,
    `renders` in `RegionWake`). The run checks:
    - in every state inside, wherever a move can start, a step of the design has its effect while
@@ -125,7 +130,7 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
      fails by the move's name, and a throw or a return, always possible, never stands in for a
      move;
    - each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
-     `~(inside /\ kind = k)`, must fail), and each move can start somewhere inside each kind
+     `~(AppInside /\ AppKind = k)`, must fail), and each move can start somewhere inside each kind
      (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
      that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
      nothing;
