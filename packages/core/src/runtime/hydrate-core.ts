@@ -680,6 +680,7 @@ export function hydrate_island(
 	try {
 		head_mark = KIT_PAGES && kit_hydrates_page() ? null : mark_head();
 		if (!region.isConnected) return null;
+		const server = Array.from(region.childNodes);
 		unmark_html_ranges(region);
 		const ssr_children = Array.from(region.children);
 
@@ -729,7 +730,12 @@ export function hydrate_island(
 			healed = repaired;
 		} catch (err) {
 			strict_error = err;
-			out = attempt(true);
+			try {
+				out = attempt(true);
+			} catch (failed) {
+				region.replaceChildren(...server);
+				throw failed;
+			}
 		}
 		catcher.mounted();
 		out.mount_failure = () => catcher.mount_failure();
