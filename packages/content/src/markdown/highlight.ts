@@ -169,9 +169,6 @@ export function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 
 type TwoslashSetting = NonNullable<MdsvexHighlight['twoslash']>;
 
-/** Refuses a `twoslash` object that is neither mdsvex's map of language to highlighter nor
- *  `{ svelte }`.
- *  @heisenbench linear in twoslash */
 function check_twoslash(twoslash: TwoslashSetting, where = 'markdown.'): void {
 	if (typeof twoslash !== 'object') return;
 	const values = Object.entries(twoslash);
@@ -184,8 +181,6 @@ function check_twoslash(twoslash: TwoslashSetting, where = 'markdown.'): void {
 	});
 }
 
-/** Whether a `twoslash` setting `check_twoslash` let through is mdsvex's map of language to
- *  highlighter. */
 function is_map(twoslash: TwoslashSetting): twoslash is Record<string, HtmlHighlighter> {
 	return typeof twoslash === 'object' && typeof twoslash.svelte !== 'boolean';
 }
@@ -228,8 +223,6 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 	);
 }
 
-/** The language a fence name ends at, through its aliases.
- *  @heisenbench linear in all */
 function language_of(all: Readonly<Record<string, unknown>>, name: string): string {
 	let at = Object.hasOwn(all, name) ? name : name.toLowerCase();
 	for (let v = all[at]; typeof v === 'string'; v = all[at]) at = v;
@@ -310,7 +303,6 @@ export function fence_config_key(
 	];
 }
 
-/** A block as one HTML string. */
 function block_html(b: HighlightedBlock): string {
 	const pre = b.attributes === null ? b.body : `<pre${b.attributes}>${b.body}</pre>`;
 	return `${b.before}${pre}${b.after}`;
@@ -319,9 +311,6 @@ function block_html(b: HighlightedBlock): string {
 const TABINDEX = ' tabindex="0"';
 const SLASH = 47;
 
-/** Each `<pre>` of a block with a tab stop (`tabindex="0"` unless it has one) and `note` before
- *  it, in one pass.
- *  @heisenbench linear in b */
 function tab_stops(b: HighlightedBlock, note: string): HighlightedBlock {
 	if (b.attributes !== null) {
 		const has = next_tag(`<pre ${b.attributes}>`, 'pre', 0)?.attr('tabindex') !== undefined;
