@@ -2,4 +2,4 @@
 '@ogygia/rewrite': patch
 ---
 
-When the restorer chunk does not load, its error is printed before the page's wait for the restorer settles, so the region answers held for it go on only after the failure is said.
+When the restorer chunk does not load, the region answers waiting for it go on at once, and the error is still printed, even when the wording chunk loads late, never loads, or the console throws.
