@@ -89,6 +89,18 @@ describe('element rewrites: what goes to render', () => {
 		]);
 	});
 
+	it('an element the browser closes at the end tag of a formatting element it opened again is not rendered: it fails, and the elements after it still render (review 5 H4)', async () => {
+		const seen: RewriteElement[][] = [];
+		const { chunk, failed } = chunked([scoped(seen)]);
+		const broken = '<demo-card>2</b>3</demo-card>';
+		const after = '<demo-card>ok</demo-card>';
+		const out = await chunk(doc(island(`<p><b>1</p>${broken}${after}`)));
+		expect(seen.flat().map((el) => el.html)).toEqual([after]);
+		expect(out.html).toContain(broken);
+		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'demo-card']]);
+		expect(failed[0].error).toContain('</b>');
+	});
+
 	it('the ids of a response keep counting past each element, so marks never collide', async () => {
 		const { chunk } = chunked([scoped()]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card><demo-card>b</demo-card>')));
