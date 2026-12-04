@@ -169,6 +169,22 @@ test('a later chunk’s host is restored when a script appended a node to the en
 	}
 });
 
+test('a later chunk’s host a script moved before the last restore is still restored', async () => {
+	const { cards, frame } = await streamed([
+		'<html><head></head><body><div id="top"></div><div id="app">',
+		island('<demo-card> one </demo-card>'),
+		island('<demo-card> two </demo-card>') +
+			'<script>document.getElementById("top").append(document.currentScript.previousElementSibling)</script>',
+		'</div></body></html>'
+	]);
+	try {
+		expect(cards.map((c) => c.innerHTML).sort()).toEqual([' one ', ' two ']);
+		expect(frame.contentDocument!.querySelector('[og-h]')).toBeNull();
+	} finally {
+		frame.remove();
+	}
+});
+
 test('a later chunk’s host the parser fosters out of a table, through an element between them, is restored', async () => {
 	for (const between of ['div', 'b']) {
 		const { cards, frame } = await streamed([

@@ -1325,3 +1325,41 @@ test('ogygia:handoff: a host that handed off before the morph copies it never ha
 	});
 	expect(heard).toEqual([]);
 });
+
+test('a handoff listener that writes into another replace root during the re-observe step still hands it off', async () => {
+	const tags = ['demo-reob-1', 'demo-reob-2', 'demo-reob-3', 'demo-reob-4'];
+	let render = (h: string) => h;
+	for (const t of tags) {
+		const prev = render;
+		render = (h: string) => plan(t, ' og-handoff="replace"')(prev(h));
+	}
+	const s = await transformMarkup(doc(tags.map((t) => `<${t}> x </${t}>`).join('')), render, {
+		kind: 'document'
+	});
+	document.head.insertAdjacentHTML('beforeend', SHEET);
+	document.body.innerHTML = s.html.slice(
+		s.html.indexOf('<body>') + 6,
+		s.html.lastIndexOf('</body>')
+	);
+	restore(document);
+	for (const t of tags) define_painting(t);
+	const els = tags.map((t) => document.querySelector(t) as Painting);
+	const paint_next = (e: Event) => {
+		const i = els.indexOf(e.target as Painting);
+		if (i >= 0 && i + 1 < els.length) els[i + 1].paint();
+	};
+	document.addEventListener('ogygia:handoff', paint_next);
+	try {
+		els[0].paint();
+		for (let i = 0; i < 10; i++) await microtask();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(els.map((e) => e.shadowRoot!.querySelector('b') === null)).toEqual([
+			true,
+			true,
+			true,
+			true
+		]);
+	} finally {
+		document.removeEventListener('ogygia:handoff', paint_next);
+	}
+});
