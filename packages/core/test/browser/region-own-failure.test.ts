@@ -83,6 +83,23 @@ test('an island whose first onMount throws fails its own wake: said once as a fa
 	expect(el.querySelector('[data-rig]'), 'its markup gone').toBeNull();
 });
 
+test('an island whose own code throws as it hydrates fails its wake and leaves the server markup as it was', async () => {
+	const server = from_b64(inject('rig_render_b64'));
+	const { el, entry, wake, stop } = woken('component-throws', (code) => {
+		if (code === 'mount') throw new Error('the component throws');
+		return undefined;
+	});
+	try {
+		await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+		await settled();
+	} finally {
+		stop();
+	}
+	expect(said('island_hydrate_failed', entry), 'said once').toBe(1);
+	expect(region_now(el)?.live).toBe(false);
+	expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
+});
+
 test('a woken region whose later render throws is taken down: said once as a failed re-render, failed, the regionFailed hook told once, it holds no island and its markup is gone', async () => {
 	let rerender: (() => void) | undefined;
 	const { el, entry, wake, stop } = woken('render-throws', (code, again) => {
