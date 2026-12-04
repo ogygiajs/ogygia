@@ -342,6 +342,7 @@ describe('a rules build stops when island code imports a module that bound Kitâ€
 
 describe('a rules build stops when a module that reads `$app/*` joins the island graph after its client transform', () => {
 	const READER = `${ROOT}/src/lib/Reader.svelte`;
+	const NO_GRAPH = { getModuleInfo: () => null };
 
 	async function late_join(o: { rules: boolean; transform_first: boolean; file?: string }) {
 		const file = o.file ?? 'late.ts';
@@ -369,12 +370,12 @@ describe('a rules build stops when a module that reads `$app/*` joins the island
 		const { compiler, resolved, abs } = await late_join({ rules: true, transform_first: false });
 		expect(resolved).toEqual({ id: abs });
 		expect(compiler.program.island_graph.has(abs)).toBe(true);
-		expect(() => compiler.check_island_order()).not.toThrow();
+		expect(() => compiler.check_island_order(NO_GRAPH)).not.toThrow();
 	});
 
 	test('one that joins after its client transform ran fails the rule', async () => {
 		const { compiler } = await late_join({ rules: true, transform_first: true });
-		expect(() => compiler.check_island_order()).toThrow(/src\/lib\/late\.ts/);
+		expect(() => compiler.check_island_order(NO_GRAPH)).toThrow(/src\/lib\/late\.ts/);
 	});
 
 	test('one that imports no `$app/*` builds the same either way, so its late join passes', async () => {
@@ -384,7 +385,7 @@ describe('a rules build stops when a module that reads `$app/*` joins the island
 			file: 'late-plain.ts'
 		});
 		expect(compiler.program.island_graph.has(abs)).toBe(true);
-		expect(() => compiler.check_island_order()).not.toThrow();
+		expect(() => compiler.check_island_order(NO_GRAPH)).not.toThrow();
 	});
 
 	test('one that names `$app/*` only in a comment imports none, so its late join passes', async () => {
@@ -394,11 +395,11 @@ describe('a rules build stops when a module that reads `$app/*` joins the island
 			file: 'late-comment.ts'
 		});
 		expect(compiler.program.island_graph.has(abs)).toBe(true);
-		expect(() => compiler.check_island_order()).not.toThrow();
+		expect(() => compiler.check_island_order(NO_GRAPH)).not.toThrow();
 	});
 
 	test('a build without the rules does not check', async () => {
 		const { compiler } = await late_join({ rules: false, transform_first: true });
-		expect(() => compiler.check_island_order()).not.toThrow();
+		expect(() => compiler.check_island_order(NO_GRAPH)).not.toThrow();
 	});
 });

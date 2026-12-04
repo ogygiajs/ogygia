@@ -183,9 +183,11 @@ describe('the imports a module makes at run time', () => {
 	});
 
 	test('`import type {} from` names no module and loads none', () => {
-		expect(
-			island_imports(`import type {} from './t.ts';\nimport {} from './kept.ts';\n`, '/x/m.ts')
-		).toEqual(['./kept.ts']);
+		const src = dedent`
+			import type {} from './t.ts';
+			import {} from './kept.ts';
+		`;
+		expect(island_imports(src, '/x/m.ts')).toEqual(['./kept.ts']);
 	});
 
 	test('a module that does not parse gives the specifiers it spells', () => {

@@ -8,6 +8,7 @@ import { Program } from '../src/program.ts';
 import { CompileCtx, type CompileCtxInit } from '../src/ctx.ts';
 import { normalize_import_keys } from '../src/region/transform.ts';
 import { memory_fs } from '../src/fs.ts';
+import { dedent } from '@ogygia/core/contract';
 
 const ROOT = '/bench-app';
 const PKG = `${ROOT}/node_modules/pkg`;
@@ -22,47 +23,47 @@ function app(): Record<string, string> {
 	const page: string[] = [];
 	for (let i = 0; i < ISLANDS; i++) {
 		page.push(`import I${i} from '$lib/I${i}.svelte' with { wake: 'load' };`);
-		files[`${ROOT}/src/lib/I${i}.svelte`] = [
-			'<script lang="ts">',
-			`import { m } from './m${i}.ts';`,
-			`import { p${i % PKG_MODULES} } from 'pkg';`,
-			"import type { T } from './types.ts';",
-			'let { t }: { t: T } = $props();',
-			'</script>',
-			`<p>{m} {p${i % PKG_MODULES}} {t}</p>`,
-			''
-		].join('\n');
-		files[`${ROOT}/src/lib/m${i}.ts`] = [
-			`import { n } from './n${i}.ts';`,
-			"export {} from './side.ts';",
-			`export const m = () => import('./lazy${i}.ts').then((x) => x.v + n);`,
-			''
-		].join('\n');
+		const p = `p${i % PKG_MODULES}`;
+		files[`${ROOT}/src/lib/I${i}.svelte`] = `${dedent`
+			<script lang="ts">
+			import { m } from './m${i}.ts';
+			import { ${p} } from 'pkg';
+			import type { T } from './types.ts';
+			let { t }: { t: T } = $props();
+			</script>
+			<p>{m} {${p}} {t}</p>
+		`}\n`;
+		files[`${ROOT}/src/lib/m${i}.ts`] = `${dedent`
+			import { n } from './n${i}.ts';
+			export {} from './side.ts';
+			export const m = () => import('./lazy${i}.ts').then((x) => x.v + n);
+		`}\n`;
 		files[`${ROOT}/src/lib/n${i}.ts`] = `export const n = ${i};\n`;
 		files[`${ROOT}/src/lib/lazy${i}.ts`] = `export const v = ${i};\n`;
 	}
 	files[`${ROOT}/src/lib/side.ts`] = 'console.log(1);\n';
 	files[`${ROOT}/src/lib/types.ts`] = 'export type T = number;\n';
-	files[`${ROOT}/src/routes/+page.svelte`] = [
-		'<script>',
-		...page,
-		'</script>',
-		...Array.from({ length: ISLANDS }, (_, i) => `<I${i} t={${i}} />`),
-		''
-	].join('\n');
+	const tags = Array.from({ length: ISLANDS }, (_, i) => `<I${i} t={${i}} />`);
+	files[`${ROOT}/src/routes/+page.svelte`] = `${dedent`
+		<script>
+		${page.join('\n')}
+		</script>
+		${tags.join('\n')}
+	`}\n`;
 	for (let i = 0; i < PAGE_MODULES; i++)
-		files[`${ROOT}/src/lib/page/x${i}.ts`] = [
-			`import { y } from './x${(i + 1) % PAGE_MODULES}.ts';`,
-			"import type { T } from '../types.ts';",
-			`/* import { gone } from './gone${i}.ts'; */`,
-			`export const x${i}: T = y + ${i};`,
-			''
-		].join('\n');
+		files[`${ROOT}/src/lib/page/x${i}.ts`] = `${dedent`
+			import { y } from './x${(i + 1) % PAGE_MODULES}.ts';
+			import type { T } from '../types.ts';
+			/* import { gone } from './gone${i}.ts'; */
+			export const x${i}: T = y + ${i};
+		`}\n`;
 	const index: string[] = [];
 	for (let i = 0; i < PKG_MODULES; i++) {
 		index.push(`export { p${i} } from './p${i}.js';`);
-		files[`${PKG}/p${i}.js`] =
-			`import { q } from './q${i % 5}.js';\nexport const p${i} = () => q + ${i};\n`;
+		files[`${PKG}/p${i}.js`] = `${dedent`
+			import { q } from './q${i % 5}.js';
+			export const p${i} = () => q + ${i};
+		`}\n`;
 	}
 	for (let i = 0; i < 5; i++) files[`${PKG}/q${i}.js`] = `export const q = ${i};\n`;
 	files[`${PKG}/index.js`] = `${index.join('\n')}\n`;

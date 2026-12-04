@@ -133,10 +133,11 @@ export const BUILD_ERRORS = {
 			bundler meets first. It reads the imports a module spells out: static imports and
 			\`import()\` of a literal string, in \`.svelte\`, \`.js\`, \`.ts\`, \`.jsx\`, \`.tsx\`
 			and their \`.mjs\`/\`.cjs\`/\`.mts\`/\`.cts\` forms. An \`import()\` of a computed
-			string, an \`import.meta.glob\`, an \`export {} from\` with no names, an import a plugin
-			writes, and any import made by a file
+			string, an \`import.meta.glob\`, an import a plugin writes, and any import made by a file
 			of another kind (a markdown page or other source a plugin compiles) is only seen when the
-			bundler loads it, and here that came after the module was already built as page code.
+			bundler loads it, and here that came after the module was already built as page code. A
+			module such a late one imports was then resolved as page code too: when island code reaches
+			one that bound Kit's own \`$app/*\`, at any depth, it is named here as well.
 
 			Import the module with a static import (or a literal \`import()\`) from an island-side
 			file of a kind listed above, so the build sees it up front. This check runs in builds made

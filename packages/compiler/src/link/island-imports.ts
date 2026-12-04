@@ -1,15 +1,16 @@
 /**
- * What a module imports at run time, for the island closure walk (`Compiler.mark_island_closure`):
- * its static imports and re-exports, its bare `import '…'`s, and each `import()` of a literal
- * specifier. An import inside a comment is no import, and neither is a whole `import type` or
- * `export type` statement: the bundler never loads either. An import whose names are each `type`
- * is followed, since `verbatimModuleSyntax` keeps it as a bare import (following one the bundler
- * drops only marks more island code). A script is read from oxc's import record, a component from its
- * parse (its scripts and its template, where `{#await import('…')}` may sit).
+ * What a module imports at run time: the one import reader, for the island closure walk
+ * (`Compiler.mark_island_closure`) and the prescan's facts (a plugin's prescan hook, the router's
+ * modules and their CSS roots). Its static imports and re-exports (`export {} from '…'` too), its
+ * bare `import '…'`s, and each `import()` of a literal specifier. An import inside a comment or a
+ * component's markup text is no import, and neither is a whole `import type` or `export type`
+ * statement: the bundler never loads either. An import whose names are each `type` is followed,
+ * since `verbatimModuleSyntax` keeps it as a bare import (following one the bundler drops only
+ * marks more island code). A script is read from oxc's import record, a component from its parse
+ * (its scripts and its template, where `{#await import('…')}` may sit).
  *
- * What it cannot see the bundler still loads: an `import()` of a computed specifier, a glob, an
- * import a transform or a macro writes, and an `export {} from '…'` (oxc's export record leaves a
- * re-export with no names out). Those join the island graph when they resolve, and the
+ * What it cannot see the bundler still loads: an `import()` of a computed specifier, a glob, and an
+ * import a transform or a macro writes. Those join the island graph when they resolve, and the
  * `island_graph_late` rule fails a rules build where one joins after its client transform.
  *
  * @packageDocumentation
@@ -23,6 +24,7 @@ const IMPORT_SPEC_G =
 	/\bfrom\s*['"]([^'"\n]+)['"]|\bimport\s*['"]([^'"\n]+)['"]|\bimport\s*\(\s*['"]([^'"\n]+)['"]/g;
 const LITERAL_SPEC_RE = /^(?:'([^'\\]*)'|"([^"\\]*)"|`([^`\\$]*)`)$/;
 const DYNAMIC_IMPORT_RE = /\bimport\s*\(/;
+const EMPTY_REEXPORT_RE = /\bexport\s*\{\s*\}\s*from\b/;
 const TYPE_IMPORT_RE = /^import\s+type\b/;
 const TYPE_EXPORT_RE = /^export\s+type\b/;
 
@@ -33,8 +35,9 @@ export function island_imports(src: string, file: string): string[] {
 }
 
 function script_imports(src: string, file: string): Set<string> | null {
-	const record = module_record(src, file);
-	if (!record) return null;
+	const parsed = module_record(src, file);
+	if (!parsed) return null;
+	const record = parsed.module;
 	const out = new Set<string>();
 	for (const imp of record.staticImports)
 		if (!type_only(src, imp, TYPE_IMPORT_RE)) out.add(imp.moduleRequest.value);
@@ -42,6 +45,11 @@ function script_imports(src: string, file: string): Set<string> | null {
 		if (type_only(src, exp, TYPE_EXPORT_RE)) continue;
 		for (const e of exp.entries) if (e.moduleRequest) out.add(e.moduleRequest.value);
 	}
+	if (EMPTY_REEXPORT_RE.test(src))
+		for (const node of parsed.program.body as AstNode[]) {
+			const spec = empty_reexport(node);
+			if (spec !== null) out.add(spec);
+		}
 	for (const dyn of record.dynamicImports) {
 		const m = LITERAL_SPEC_RE.exec(src.slice(dyn.moduleRequest.start, dyn.moduleRequest.end));
 		if (m) out.add(m[1] ?? m[2] ?? m[3]);
@@ -49,12 +57,17 @@ function script_imports(src: string, file: string): Set<string> | null {
 	return out;
 }
 
+function empty_reexport(node: AstNode): string | null {
+	if (node.type !== 'ExportNamedDeclaration' || node.exportKind === 'type') return null;
+	if (node.specifiers?.length !== 0 || node.declaration) return null;
+	return literal(node.source);
+}
+
 function type_only(
 	src: string,
 	stmt: { start: number; end: number; entries: readonly { isType: boolean }[] },
 	head: RegExp
 ): boolean {
-	if (stmt.entries.length === 0) return false;
 	for (const e of stmt.entries) if (!e.isType) return false;
 	return head.test(src.slice(stmt.start, stmt.end));
 }

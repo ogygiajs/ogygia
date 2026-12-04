@@ -10166,7 +10166,15 @@
 		},
 		{
 			"id": "packages/compiler/src/driver.ts > Compiler > check_island_order",
-			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one set lookup per module that read $app/* outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
+			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one set lookup per module that read $app/* outside the island graph, then #kit_app_readers; proven in packages/compiler/test/island-closure-packages.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > Compiler > #kit_app_readers",
+			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one visit per module island code reaches in the bundler's graph (a plugin context: not cloneable); proven in packages/compiler/test/island-closure-packages.test.ts › a rules build stops when island code imports a module that bound Kit’s own `$app/*`"
+		},
+		{
+			"id": "packages/compiler/src/driver.ts > Compiler > closure_cache",
+			"reason": "a test seam: two map sizes, constant work; proven in packages/compiler/test/island-closure-packages.test.ts › a package that moves on every rebuild leaves no entries behind"
 		},
 		{
 			"id": "packages/compiler/src/dev-bridge.ts > DevServers > constructor",

@@ -172,9 +172,21 @@ describe('the prescan', () => {
 			counting({
 				[`${ROOT}/src/lib/static.ts`]: `import 'probe';\n`,
 				[`${ROOT}/src/lib/lazy.ts`]: `export const load = () => import('probe');\n`,
-				[`${ROOT}/src/lib/commented.ts`]: `/*\nimport 'probe';\n*/\nexport const a = 1;\n`,
-				[`${ROOT}/src/lib/typed.ts`]: `import type { P } from 'probe';\nexport let p: P;\n`,
-				[`${ROOT}/src/lib/Shown.svelte`]: `<pre>\nimport { x } from 'probe';\n</pre>\n`
+				[`${ROOT}/src/lib/commented.ts`]: dedent`
+					/*
+					import 'probe';
+					*/
+					export const a = 1;
+				`,
+				[`${ROOT}/src/lib/typed.ts`]: dedent`
+					import type { P } from 'probe';
+					export let p: P;
+				`,
+				[`${ROOT}/src/lib/Shown.svelte`]: dedent`
+					<pre>
+					import { x } from 'probe';
+					</pre>
+				`
 			}).fs,
 			{ prescans: [{ imports: ['probe'], module: (m) => seen.push(m.rel) }] }
 		);
