@@ -1,6 +1,9 @@
 import { expect, it, vi } from 'vitest';
 import { highlight } from '../src/markdown/highlight.ts';
 
+const LOAD_FAILED_FROM_HIGHLIGHT_RE =
+	/highlight\(\)'s highlight\.twoslash loads @twinkleplop\/twoslash, .*Unexpected token in its bundle/;
+
 const broken = vi.hoisted(() => new Set<string>());
 
 vi.mock('@twinkleplop/twoslash', async (importOriginal) => {
@@ -25,7 +28,7 @@ it('an installed twoslash package that fails to load is not reported as missing:
 		highlight('let a = 2;', 'ts', { highlight: { twoslash: true } }, 'twoslash')
 	).rejects.toMatchObject({
 		code: 'content_twoslash_load_failed',
-		message: expect.stringContaining('Unexpected token in its bundle')
+		message: expect.stringMatching(LOAD_FAILED_FROM_HIGHLIGHT_RE)
 	});
 });
 

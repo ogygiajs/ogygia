@@ -31,7 +31,7 @@ it('twoslash on without @twinkleplop/twoslash installed fails the build, naming 
 		highlight('let a = 1;', 'ts', { highlight: { twoslash: true } }, 'twoslash')
 	).rejects.toMatchObject({
 		code: 'content_twoslash_missing',
-		message: expect.stringContaining('needs @twinkleplop/twoslash,')
+		message: expect.stringContaining("highlight()'s highlight.twoslash needs @twinkleplop/twoslash,")
 	});
 });
 
@@ -43,6 +43,8 @@ it('svelte twoslash without @twinkleplop/twoslash-svelte installed fails the bui
 		})
 	).rejects.toMatchObject({
 		code: 'content_twoslash_missing',
-		message: expect.stringContaining('needs @twinkleplop/twoslash-svelte,')
+		message: expect.stringContaining(
+			"highlight()'s highlight.twoslash needs @twinkleplop/twoslash-svelte,"
+		)
 	});
 });

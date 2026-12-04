@@ -21,7 +21,9 @@ it('an empty twoslash map is a map of no checkers, as mdsvex takes it: a twoslas
 	try {
 		const out = await highlight('const a = 1;', 'ts', { highlight: { twoslash: {} } }, 'twoslash');
 		expect(out).toContain('twinkleplop');
-		expect(String(warn.mock.calls[0]?.[0])).toContain('markdown.highlight.twoslash has no checker');
+		expect(String(warn.mock.calls[0]?.[0])).toContain(
+			"highlight()'s highlight.twoslash has no checker"
+		);
 	} finally {
 		warn.mockRestore();
 	}
