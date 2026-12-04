@@ -890,6 +890,19 @@ test('two pages that differ only by their query are two pages: what was typed on
 	});
 });
 
+test('a back step onto a page with a query gives back what was typed there', async () => {
+	pages['/rn-back-search'] = { body: FORM_REGION };
+	await with_real_forms(async () => {
+		await go('/rn-back-search?q=a');
+		const typed_on = r.history.current;
+		type_into_kept('typed on q=a');
+		await go('/rn-back-search?q=b');
+		expect(kept_value()).toBe('');
+		await go('/rn-back-search?q=a', { push: false, type: 'popstate', pop: typed_on });
+		expect(kept_value()).toBe('typed on q=a');
+	});
+});
+
 test('a page reached again through a redirect gets back what was typed on it', async () => {
 	pages['/rn-landing'] = { body: FORM_REGION };
 	pages['/rn-away'] = { body: '<p>away</p>' };
