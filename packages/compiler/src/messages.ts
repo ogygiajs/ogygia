@@ -1193,6 +1193,10 @@ export const BUILD_REPORTS = {
 			The client build found islands whose host components no route of this build renders, so
 			it left their chunks out. Nothing is wrong unless an island is missing from a page that
 			should have it: then check the route that renders its host is part of the build.
+
+			The lines below the report name each island's component file and the host the server
+			bundle does not contain, root-relative. A long list names the first ten and counts the
+			rest.
 		`
 	},
 	page_seed_report: {

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { line } from '../messages.ts';
 import { host_key } from '../program.ts';
 import type { RuntimeMarks } from './runtime-entry.ts';
 
@@ -119,4 +120,24 @@ export function island_host_loaded(
 	if (!loaded) return true;
 	if (!host_path) return true;
 	return loaded.has(host_key(host_path));
+}
+
+/** An island the emit gate left out, root-relative: its component and its host, which the server
+ *  bundle does not contain. */
+export interface SkippedIsland {
+	island: string;
+	host: string;
+}
+
+/** How many skipped islands the report names before it counts the rest. */
+export const SKIPPED_LISTED = 10;
+
+/** The `island_chunks_not_emitted` report: the count, then each island (up to the cap) with its
+ *  host, then how many more were left out. */
+export function skipped_islands_report(skipped: readonly SkippedIsland[]): string {
+	const lines = [line('island_chunks_not_emitted', { count: skipped.length })];
+	for (const s of skipped.slice(0, SKIPPED_LISTED))
+		lines.push(`  ${s.island}  (host not in the server bundle: ${s.host})`);
+	if (skipped.length > SKIPPED_LISTED) lines.push(`  +${skipped.length - SKIPPED_LISTED} more`);
+	return lines.join('\n');
 }
