@@ -3353,16 +3353,28 @@
 			"reason": "browser only: one dynamic import of the realm's restorer at boot, where the document carried none; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806",
 			"reason": "browser only: the restorer's failed load, said once (packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f > then:0~b8a5d8",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806 > then:0~b8a5d8",
 			"reason": "browser only: prints the coded error, once"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f > then:1~01da59",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806 > then:1~01da59",
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add",
+			"reason": "constant work: chains one print promise (not cloneable) onto the realm's record of what it is still saying; proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add > then:0~a1b2d0",
+			"reason": "constant work: the empty step that ends the chain once every print settled (a promise callback, not replayable); proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > settled",
+			"reason": "constant work: hands back the one tracked promise (not cloneable); proven in packages/rewrite/test/said.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > boot > report",
