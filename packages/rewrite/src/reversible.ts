@@ -1053,7 +1053,8 @@ export function planned_hosts(html: string): Set<number> {
 			at = find(html, OG_SHADOW, t.end);
 			continue;
 		}
-		const next = t === null ? -1 : t.start > at ? t.start : html.indexOf('<', at);
+		if (t === null && lt !== -1) break;
+		const next = t !== null && t.start > at ? t.start : html.indexOf('<', at);
 		at = next === -1 ? -1 : find(html, OG_SHADOW, next);
 	}
 	return plan;
