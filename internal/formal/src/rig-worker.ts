@@ -5,8 +5,16 @@
  * plan after it. Each message is `{ id, name, bug?, clean? }`: the rig's own plan, a planted bug's,
  * or (`clean`, the bugs of this part) the design walked from where those bugs fork. It answers
  * `{ id, plan }`, or `{ id, error }` when drawing threw.
+ *
+ * A plan depends only on the formal area (its designs, promises, machines and source), so each one
+ * drawn is kept on disk (`PLANS`), named by a hash of the whole area and of what was asked: a run
+ * that finds it there reads it, and draws no graph (CI keeps the folder between runs).
  */
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parentPort } from 'node:worker_threads';
+import { ROOT } from './machines.ts';
 import { rig_bug_plan, rig_clean_plans, rig_plan } from './rigs.ts';
 
 export interface RigAsk {
@@ -15,17 +23,62 @@ export interface RigAsk {
 	readonly clean?: readonly string[];
 }
 
-parentPort!.on('message', ({ id, name, bug, clean }: RigAsk & { id: number }) => {
+/** Where drawn plans are kept: `OGYGIA_FORMAL_PLANS`, or a folder in node_modules' cache. */
+export const PLANS =
+	process.env.OGYGIA_FORMAL_PLANS ?? join(ROOT, 'node_modules', '.cache', 'ogygia-formal-plans');
+
+const AREA = join(ROOT, 'internal', 'formal');
+
+/** Every file a plan is drawn from, by path, in order: the formal area's designs, promises,
+ *  machines and source. */
+function area_files(dir = AREA, rel = ''): string[] {
+	return readdirSync(join(dir, rel), { withFileTypes: true })
+		.filter((e) => e.name !== 'node_modules' && e.name !== 'traces' && e.name !== 'test')
+		.flatMap((e) => {
+			const path = rel === '' ? e.name : `${rel}/${e.name}`;
+			return e.isDirectory() ? area_files(dir, path) : [path];
+		})
+		.sort();
+}
+
+/** A hash of the whole formal area, once per worker. */
+const area = (() => {
+	const hash = createHash('sha256');
+	for (const f of area_files())
+		hash
+			.update(f)
+			.update('\0')
+			.update(readFileSync(join(AREA, f)));
+	return hash.digest('hex');
+})();
+
+/** What `ask` draws, read from `PLANS` when it was drawn from this same area before. */
+export function plan_for(ask: RigAsk): unknown {
+	const key = createHash('sha256')
+		.update(area)
+		.update(JSON.stringify([ask.name, ask.bug ?? null, ask.clean ?? null]))
+		.digest('hex');
+	const file = join(PLANS, `${key}.json`);
 	try {
-		parentPort!.postMessage({
-			id,
-			plan:
-				clean !== undefined
-					? rig_clean_plans(name, clean)
-					: bug === undefined
-						? rig_plan(name)
-						: rig_bug_plan(name, bug)
-		});
+		return JSON.parse(readFileSync(file, 'utf8'));
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a plan not kept yet is drawn below
+	} catch {}
+	const plan =
+		ask.clean !== undefined
+			? rig_clean_plans(ask.name, ask.clean)
+			: ask.bug === undefined
+				? rig_plan(ask.name)
+				: rig_bug_plan(ask.name, ask.bug);
+	mkdirSync(PLANS, { recursive: true });
+	const part = `${file}.${process.pid}.part`;
+	writeFileSync(part, JSON.stringify(plan));
+	renameSync(part, file);
+	return plan;
+}
+
+parentPort?.on('message', ({ id, ...ask }: RigAsk & { id: number }) => {
+	try {
+		parentPort!.postMessage({ id, plan: plan_for(ask) });
 	} catch (error) {
 		parentPort!.postMessage({
 			id,

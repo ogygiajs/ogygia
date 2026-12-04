@@ -9,14 +9,15 @@ Java, nothing to install past `pnpm install`.
 ## Run them
 
 ```bash
-pnpm formal          # every model at its small sizes, and every planted bug (about a minute; a
-                     # turbo task, replayed when internal/formal is unchanged)
+pnpm formal          # every model at its small sizes, and every planted bug (about 80 s on an
+                     # M-series Mac, 100 to 120 s on a CI runner; a turbo task, replayed when
+                     # internal/formal is unchanged)
 pnpm formal:write    # make the generated machine modules again, after a machine() changes
 pnpm lint            # includes the check that the generated modules match the code
 ```
 
-CI runs `pnpm formal` in the check job, then fails when the traces it wrote differ from the ones
-committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
+CI runs `pnpm formal` in its own job (`formal models`, beside `check`, no build), then fails when
+the traces it wrote differ from the ones committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` runs the match check.
 
 ## What is where
 
@@ -199,7 +200,10 @@ state graph, and after each step compares what the code shows with the design's 
 - The browser test reads the plan through a browser command (`formal_rig` in
   `packages/core/vitest.config.ts`, drawn in one worker thread for the run, `src/rig-worker.ts`: a
   graph takes seconds, the test runner's own thread serves every test's modules, and a graph drawn
-  once is kept for every plan after it), and turns each step of
+  once is kept for every plan after it; a plan drawn is kept on disk too, in
+  `node_modules/.cache/ogygia-formal-plans` or `OGYGIA_FORMAL_PLANS`, named by a hash of the whole
+  formal area and of what was asked, and CI keeps that folder between runs, so a run over the same
+  area draws no graph), and turns each step of
   the design into what the app or the
   code does: put a region on the page, take it off, touch it, change a value its live island reads,
   let its module land (each entry waits on a gate the rig opens), give it its turn. Every piece of
@@ -233,10 +237,16 @@ state graph, and after each step compares what the code shows with the design's 
   (another code, such as `interaction_hydrate_failed`, never stands in), and a failed re-render
   when it has `region_rerender_failed` naming it, each counted per lifetime and by code, so one said
   twice, or said with the other code, is seen. The rig's realm hears the `regionFailed` hook, once
-  per lifetime each time its wake goes to `failed`. A throw of the island's effects or of a later
-  render lets its island go at once (its boundary takes the markup away: the probe's teardown
-  counts it then, and nothing more when the island is taken down), and from there until the
-  region's next lifetime the region shows no probe markup. Any other warning than those of a component the design throws in (Svelte's
+  per lifetime each time its wake goes to `failed`; `regionHydrated`, once per lifetime as its wake
+  goes from `waking` to `awake`, and so is the `ogygia:hydrated` event the region sends then, and
+  the region carries `data-hydrated` from the first such step on; `regionUnmount`, once per
+  lifetime as a teardown ends it with its island live. A throw of the island's effects or of a
+  later render lets its island go at once (its boundary takes the markup away: the probe's teardown
+  counts it then, and nothing more when the island is taken down). Whether the region holds the
+  probe's markup is compared at every check with the design's `markup`: the server's from the
+  start of each lifetime, the island's once it mounts, gone once a boundary takes it or a teardown
+  or a component that returned off the page lets the island go, gone while Svelte's client render
+  (the third attempt) runs, and the server's again once that throws too. Any other warning than those of a component the design throws in (Svelte's
   failed hydration, the runtime's `hydration_discarded` naming the strict attempt's throw) is a
   difference, so Svelte's warning for an island unmounted twice is seen. Once every walk ran, the
   drain is let go and must have no turn left to give.
@@ -249,7 +259,7 @@ state graph, and after each step compares what the code shows with the design's 
 
 | Design     | Rig test                                                | Sizes                                                  | States | Steps | Walks |
 | ---------- | ------------------------------------------------------- | ------------------------------------------------------ | ------ | ----- | ----- |
-| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23307  | 37507 | 5749  |
+| RegionWake | `packages/core/test/browser/formal-region-wake.test.ts` | 2 regions, 2 visits, 1 leave and 1 render again in all | 23709  | 38233 | 5916  |
 
 A planted bug that needs more than the rig's sizes give is walked at sizes of its own (`bug_sizes`
 in the model's `rig`): `no_detached_check` at 2 leaves, so a region taken off twice before one
@@ -269,9 +279,10 @@ from each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, wh
 itself, about 10400 walks) are too many for every pull request, so they run in Chromium only, in
 their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in four parts side by side
 (`OGYGIA_FORMAL_RIG_SHARD`: each part takes every fourth planted bug, walks from where those fork
-and tells those apart, so it draws each of their graphs once), beside `check` rather than after it: nightly, and when
-the runtime, the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts`
-`formal_rig_job`). Every other run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in). Each
+and tells those apart, so it draws each of their graphs once), beside `check` rather than after
+it: nightly, and when the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts`
+`formal_rig_job`). A change to the runtime alone is walked by `formal-region-wake.test.ts`, in
+`check` and `browsers`, and by the long walks the next night. Every other run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in). Each
 file says on the run's output how long its walks took, the first hundred and the last apart.
 
 ### `today`
@@ -344,6 +355,15 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   neither tells `regionFailed` (the region is no longer the page's). AGENTS.md: every failure is
   reported with a code.
 
+- **A component that throws on every attempt leaves the server markup as it was.** The rig did not
+  compare what a failed hydrate leaves; now the design says it (`FailedKeepsMarkup`, planted
+  `failed_hydrate_wipes`) and the rig compares the region's markup at every check. The code left
+  the region empty: Svelte's recovering hydrate clears it before its client render, which threw
+  too. `region-wake.md`: on `failed`, "the server markup stays as it is", and 4.4 replays a held
+  click onto it. The code now puts back the nodes the region held before the first attempt. A
+  first effect or a later render that throws is not this: its island was live, and it is taken
+  down, its markup gone (#2376).
+
 ## What the models do not say
 
 - **No liveness for waits.** A machine's wait settles once its state comes or can no longer come
@@ -382,7 +402,13 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   effects that throw fail the wake (said as a failed hydrate, the island taken down); awake, the app
   changes a value the island reads (at the top of a task) and its render runs again, as app code: a
   throw there is taken by the region's boundary, said as `region_rerender_failed`, and the island is
-  taken down, its wake failed (#2376). It does not say yet: `offline` and `retrying` (a download
+  taken down, its wake failed (#2376). A lifetime that failed before its island went live shows
+  the server's markup (`FailedKeepsMarkup`). The hooks and events a woken or departed region tells
+  (`regionHydrated`, `ogygia:hydrated`, `data-hydrated`, `regionUnmount`) are steps of the design
+  the rig counts per lifetime (above), not variables of it: counters per lifetime nearly doubled
+  its states (201159 to 363538) and its run (29 s to 68 s), so they have no property or planted
+  bug of their own; the rig is held to them by code plants (the PR lists them). It does not say
+  yet: `offline` and `retrying` (a download
   that fails and is tried again), `wake="visible"` and the other schedules (one "fires" stands for
   each; every schedule arms the same capture, so none walks without it), held clicks and their
   replay, a value changed inside other app code (Svelte runs that render inside the flush the other

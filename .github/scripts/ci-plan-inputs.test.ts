@@ -75,9 +75,8 @@ test('a PR that changes only the CI graph (its workflows or scripts) plans every
 	assert.deepEqual(turbo_scope('affected'), ['--affected']);
 });
 
-test('the formal rig job runs nightly and when the runtime, the formal area or a rig changes', () => {
+test('the formal rig job runs nightly and when the formal area or a rig changes, not for the runtime alone', () => {
 	for (const f of [
-		'packages/core/src/runtime/core.ts',
 		'internal/formal/designs/RegionWake.tla',
 		'internal/formal/src/rigs.ts',
 		'packages/core/test/browser/formal-rig.ts',
@@ -88,8 +87,20 @@ test('the formal rig job runs nightly and when the runtime, the formal area or a
 		'packages/core/vitest.config.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), true, f);
-	for (const f of ['packages/core/src/server/render.ts', 'packages/core/test/browser/x.test.ts'])
+	for (const f of [
+		'packages/core/src/runtime/core.ts',
+		'packages/core/src/runtime/hydrate-core.ts',
+		'packages/core/src/server/render.ts',
+		'packages/core/test/browser/x.test.ts'
+	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), false, f);
+	assert.equal(
+		formal_rig_job('pull_request', 'affected', [
+			'packages/core/src/runtime/core.ts',
+			'internal/formal/src/run.ts'
+		]),
+		true
+	);
 	assert.equal(formal_rig_job('schedule', 'affected', []), true);
 	assert.equal(formal_rig_job('push', 'everything', []), true);
 	assert.equal(formal_rig_job('push', 'affected', []), false);

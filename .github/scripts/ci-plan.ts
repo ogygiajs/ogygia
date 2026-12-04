@@ -13,7 +13,7 @@
 //      tasks all replay is left out: its result is already known);
 //    - `size`: core's build affected (pull requests only).
 // 3. `formal-rig` (the formal rigs' walks from where each planted bug forks, and told apart from
-//    each planted bug, Chromium): nightly, and when the runtime, the formal area or a rig changes
+//    each planted bug, Chromium): nightly, and when the formal area or a rig changes
 //    (ci-plan-inputs.ts `formal_rig_job`).
 // Writes the outputs to $GITHUB_OUTPUT and a summary to $GITHUB_STEP_SUMMARY. Run by plain node.
 import { execFileSync } from 'node:child_process';
