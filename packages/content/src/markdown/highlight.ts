@@ -107,7 +107,7 @@ function is_map(
 async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
 	const hl = await import('mdsvex/highlight');
 	const languages = await hl.load_default_languages();
-	const { twoslash, render, parse_meta, ...rest } = cfg.highlight;
+	const { twoslash, parse_meta, ...rest } = cfg.highlight;
 	let twoslash_map: HighlightOptions['twoslash'] = false;
 	if (twoslash && is_map(twoslash)) twoslash_map = twoslash;
 	else if (twoslash) {
@@ -135,7 +135,6 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 		...rest,
 		languages: { ...languages, ...rest.languages },
 		twoslash: twoslash_map,
-		render: { ...render, attributes: { tabindex: 0, ...render?.attributes } },
 		parse_meta: (raw, parsed) => {
 			const own = parse_meta?.(raw, parsed) ?? parsed;
 			return marks.length === 0 ? own : { ...own, overlays: [...(own.overlays ?? []), ...marks] };
@@ -240,12 +239,6 @@ export function fence_config_key(
 	];
 }
 
-/** `html` inside a `<div class="wrapperClass">`, or as it is for `false`. */
-export function wrap_html(html: string, wrapperClass: string | false): string {
-	if (!wrapperClass) return html;
-	return `<div class="${wrapperClass}">${html}</div>`;
-}
-
 function escape_braces(markup: string): string {
 	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
 }
@@ -259,16 +252,44 @@ export function block_html(b: HighlightedBlock): string {
 // @why a scrollable <pre> needs a tab stop to scroll by keyboard, and Svelte warns on one (test: test/markdown.test.ts › a code block keeps its tab stop and the page compiles with no warning about it)
 export const TAB_STOP_OK = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
-const PRE_G = /<pre[\s>]/g;
+const TABINDEX = ' tabindex="0"';
+const SLASH = 47;
 
+/** Each `<pre>` of a block with a tab stop (`tabindex="0"` unless it has one) and `note` before
+ *  it, in one pass.
+ *  @heisenbench linear in b */
+export function tab_stops(b: HighlightedBlock, note: string): HighlightedBlock {
+	if (b.attributes !== null) {
+		const has = next_tag(`<pre ${b.attributes}>`, 'pre', 0)?.attr('tabindex') !== undefined;
+		return {
+			...b,
+			before: `${b.before}${note}`,
+			attributes: has ? b.attributes : `${b.attributes}${TABINDEX}`
+		};
+	}
+	const { body } = b;
+	const parts: string[] = [];
+	let at = 0;
+	for (let t = next_tag(body, 'pre', 0); t !== null; t = next_tag(body, 'pre', t.next)) {
+		parts.push(body.slice(at, t.start), note);
+		at = t.start;
+		if (t.attr('tabindex') !== undefined) continue;
+		const close = body.charCodeAt(t.end - 2) === SLASH ? t.end - 2 : t.end - 1;
+		parts.push(body.slice(at, close), TABINDEX);
+		at = close;
+	}
+	if (!parts.length) return b;
+	parts.push(body.slice(at));
+	return { ...b, body: parts.join('') };
+}
+
+/** Each block a Svelte page shows, with its tab stops. */
 export function svelte_blocks(h: HighlightConfig): HighlightConfig {
 	return {
 		...h,
 		block(code, lang, meta, ctx) {
 			const b = h.block(code, lang, meta, ctx);
-			if (b === null) return null;
-			if (b.attributes !== null) return { ...b, before: `${b.before}${TAB_STOP_OK}` };
-			return { ...b, body: b.body.replace(PRE_G, (pre) => `${TAB_STOP_OK}${pre}`) };
+			return b === null ? null : tab_stops(b, TAB_STOP_OK);
 		}
 	};
 }
@@ -327,29 +348,8 @@ function block_of(
 	meta: string,
 	ctx: Context
 ): HighlightedBlock | null {
-	const b = inner.marked(marked.source, lang, meta, ctx, marked.overlays);
-	if (b === null) return null;
-	if (b.attributes === null) return { ...b, body: with_tab_stops(b.body) };
-	return next_tag(`<pre ${b.attributes}>`, 'pre', 0)?.attr('tabindex') === undefined
-		? { ...b, attributes: `${b.attributes} tabindex="0"` }
-		: b;
+	return inner.marked(marked.source, lang, meta, ctx, marked.overlays);
 }
-
-function with_tab_stops(body: string): string {
-	const parts: string[] = [];
-	let at = 0;
-	for (let t = next_tag(body, 'pre', 0); t !== null; t = next_tag(body, 'pre', t.next)) {
-		if (t.attr('tabindex') !== undefined) continue;
-		const close = body.charCodeAt(t.end - 2) === SLASH ? t.end - 2 : t.end - 1;
-		parts.push(body.slice(at, close), ' tabindex="0"');
-		at = close;
-	}
-	if (!parts.length) return body;
-	parts.push(body.slice(at));
-	return parts.join('');
-}
-
-const SLASH = 47;
 
 function one_variant(
 	inner: MarkingHighlighter,
@@ -528,7 +528,7 @@ export async function render_code(
 			message: e instanceof Error ? e.message : String(e)
 		});
 	}
-	return b === null ? '' : block_html(b);
+	return b === null ? '' : block_html(tab_stops(b, ''));
 }
 
 /**

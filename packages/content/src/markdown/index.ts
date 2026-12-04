@@ -84,7 +84,7 @@ export type CodeOptions = {
 	cacheSalt?: string;
 };
 export type { Heading } from '../index.ts';
-export { highlight, wrap_html } from './highlight.ts';
+export { highlight } from './highlight.ts';
 export { slugify } from './slug.ts';
 export { parseFrontmatter } from './frontmatter.ts';
 export type { FrontmatterResult } from './frontmatter.ts';

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ParsePlugin } from 'mdsvex/compile';
 import { compile } from 'svelte/compiler';
-import { extensions, ogygiaPreprocess, wrap_html } from '../src/markdown/index.ts';
-import { normalize_highlight } from '../src/markdown/highlight.ts';
+import { extensions, ogygiaPreprocess } from '../src/markdown/index.ts';
+import { highlight, normalize_highlight } from '../src/markdown/highlight.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,10 +26,13 @@ describe('markdown preset', () => {
 	});
 });
 
-describe('wrap_html', () => {
-	it('wraps with class or leaves bare', () => {
-		expect(wrap_html('<pre></pre>', 'code-only')).toBe('<div class="code-only"><pre></pre></div>');
-		expect(wrap_html('<pre></pre>', false)).toBe('<pre></pre>');
+describe('wrapperClass', () => {
+	it('wraps a block in a div of that class, or leaves it bare for false', async () => {
+		const wrapped = await highlight('let a = 1;', 'js', { wrapperClass: 'w' });
+		expect(wrapped).toMatch(/^<div class="w"><pre[^]*<\/pre><\/div>$/);
+		expect(await highlight('let a = 1;', 'js', { wrapperClass: false })).toMatch(
+			/^<pre[^]*<\/pre>$/
+		);
 	});
 });
 
