@@ -512,6 +512,17 @@ describe('hold_out after an svg closes inside its foreignObject', () => {
 	});
 });
 
+describe('hold_out of an element its parent’s end tag closes', () => {
+	it('an <x-panel/> in HTML that a </b> closes for it fails with rewrite_held_unclosed, even with an </x-panel> later on', () => {
+		expect(
+			hold_out('<x-card><b><x-panel/></b>c</x-panel></x-card>', holds('x-panel'), null)
+		).toEqual({
+			code: 'rewrite_held_unclosed',
+			error: 'the <x-panel> it holds has no end tag of its own'
+		});
+	});
+});
+
 describe('hold_out where the browser closes svg for an HTML tag', () => {
 	it('a tag that breaks out of svg nested in a foreignObject closes the svg elements of the held name it left, so the next end tag of that name closes the held one (found by the hold fuzz)', () => {
 		const panel =
