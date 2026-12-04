@@ -923,21 +923,20 @@ function islands_above(y: number): Element[] {
 
 function place_of(region: Element): number {
 	const r = reach();
+	let read = 0;
 	for (
 		let at: Element | null = region;
 		at && at !== document.documentElement;
 		at = at.parentElement
-	) {
-		let read = 0;
+	)
 		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
 			if (read++ === r.width) {
 				const host = r.laid_out(at);
 				return host ? host.getBoundingClientRect().top : -Infinity;
 			}
-			const box = drawn_box(n, r, undefined, true);
+			const box = drawn_box(n, r, 1, true);
 			if (box) return box.top;
 		}
-	}
 	return Infinity;
 }
 

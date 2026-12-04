@@ -9,10 +9,6 @@ type Seen = { crosses: boolean; w: number; h: number };
 const { depth: DEPTH, width: WIDTH, pieces, laid_out } = REACH;
 const NONE: readonly Element[] = [];
 
-function stand_ins(el: Element): Element[] {
-	return pieces(el).slice(0, WIDTH);
-}
-
 // @why an element that is `display: contents` reports a 0,0 box, and an out-of-flow child's box is not its parent's (test: test/browser/viewport-agree.test.ts › a visible hole that is display: contents fetches when what it renders is on screen)
 function decide(
 	el: Element,
@@ -48,6 +44,30 @@ function holds_text(el: Element, depth: number, read: (el: Element) => Seen | un
 		}
 	}
 	return false;
+}
+
+function place(
+	el: Element,
+	read: (el: Element) => Seen | undefined,
+	placed: (host: Element) => boolean | undefined,
+	host: (box: Element | null) => void
+): boolean | undefined {
+	let on = decide(el, DEPTH, read);
+	const own = read(el);
+	let box: Element | null = null;
+	if (
+		on !== true &&
+		own &&
+		!(own.w > 0 && own.h > 0) &&
+		el.isConnected &&
+		(on === null || holds_text(el, DEPTH, read))
+	) {
+		box = laid_out(el);
+		const by = box ? placed(box) : true;
+		if (by !== false) on = by;
+	}
+	host(box);
+	return on === null ? false : on;
 }
 
 class Tracker {
@@ -136,7 +156,7 @@ class Tracker {
 		else this.#stop_swaps(target, watched);
 		let by = this.followed.get(target);
 		const had = by?.get(watched) ?? NONE;
-		const now = deeper ? stand_ins(target) : NONE;
+		const now = deeper ? pieces(target).slice(0, WIDTH) : NONE;
 		for (const c of now) this.#observe(c, watched);
 		for (const c of had) if (!now.includes(c)) this.#follow(c, watched, 0, false);
 		for (const c of now) this.#follow(c, watched, depth - 1, true);
@@ -191,22 +211,12 @@ class Tracker {
 		const set = this.heard.get(el);
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true);
-		let on = decide(el, DEPTH, this.read);
-		let host: Element | null = null;
-		const own = this.read(el);
-		if (
-			on !== true &&
-			own &&
-			!(own.w > 0 && own.h > 0) &&
-			el.isConnected &&
-			(on === null || holds_text(el, DEPTH, this.read))
-		) {
-			host = laid_out(el);
-			const placed = host ? this.seen.get(host)?.crosses : true;
-			if (placed !== false) on = placed;
-		}
-		if (on === null) on = false;
-		this.#host(el, host);
+		const on = place(
+			el,
+			this.read,
+			(box) => this.seen.get(box)?.crosses,
+			(box) => this.#host(el, box)
+		);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -253,12 +263,14 @@ export function on_screen(el: Element): boolean {
 	if (typeof innerHeight === 'undefined' || !el.isConnected) return false;
 	const known = T?.by_margin.get('0px')?.decided.get(el);
 	if (known !== undefined) return known;
-	const on = decide(el, DEPTH, measure);
-	if (on) return true;
-	const own = measure(el);
-	if ((own.w > 0 && own.h > 0) || (on === false && !holds_text(el, DEPTH, measure))) return false;
-	const host = laid_out(el);
-	return host === null || measure(host).crosses;
+	return (
+		place(
+			el,
+			measure,
+			(box) => measure(box).crosses,
+			() => {}
+		) === true
+	);
 }
 
 function measure(el: Element): Seen {

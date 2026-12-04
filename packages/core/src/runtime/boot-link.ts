@@ -152,7 +152,6 @@ export type BootLink = [
 	page_value_reviver: typeof import('./wire-classes.ts').page_value_reviver | null,
 	page_applied: typeof import('./wire-classes.ts').page_applied | null,
 	page_text_ready: typeof import('./wire-classes.ts').page_text_ready | null,
-	/** how far a walk of a region's pieces reads (./region-reach.ts), the viewport watch's own */
 	reach: typeof import('./region-reach.ts').REACH
 ];
 
