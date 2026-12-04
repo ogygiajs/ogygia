@@ -376,7 +376,6 @@ class Scan {
 		this.code = code;
 	}
 
-	/** Start a walk of `side`'s run: the bindings stay, what it reads starts empty. */
 	begin(side: Side): void {
 		this.side = side;
 		this.keys = new Set();

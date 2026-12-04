@@ -6809,6 +6809,14 @@
 			"reason": "dev and rules builds only: one set lookup per page.data key, constant work per key; proven in packages/core/test/seed-shaping-oracle.test.ts"
 		},
 		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~18eb24",
+			"reason": "makes one fixed answer object per side (two at most) for a module with no page read or one that cannot be read; the answer path it feeds is measured in the datashake bench"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~f89b06",
+			"reason": "makes one fixed answer object per side (two at most) for a module that did not parse; the answer path it feeds is measured in the datashake bench"
+		},
+		{
 			"id": "packages/datashake/src/vite.ts > datashake",
 			"reason": "config time: one plugin definition per vite.config load, constant work"
 		},
