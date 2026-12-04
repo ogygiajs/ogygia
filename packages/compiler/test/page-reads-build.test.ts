@@ -29,8 +29,9 @@ function write(rel: string, text: string): void {
 	fs.writeFileSync(abs, `${text}\n`);
 }
 
-/** An app whose page renders `region` deferred, with `files` beside it. */
-function app(region: string, files: Record<string, string>): void {
+/** An app whose page renders each of `regions` deferred, with `files` beside it. */
+function app(regions: string | readonly string[], files: Record<string, string>): void {
+	const list = typeof regions === 'string' ? [regions] : regions;
 	root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'og-page-reads-build-')));
 	write('package.json', JSON.stringify({ name: 'app', type: 'module' }));
 	write(
@@ -45,9 +46,9 @@ function app(region: string, files: Record<string, string>): void {
 		'src/routes/+page.svelte',
 		dedent`
 			<script>
-				import R from '$lib/${region}' with { render: 'deferred' };
+				${list.map((r, i) => `import R${i} from '$lib/${r}' with { render: 'deferred' };`).join('\n')}
 			</script>
-			<R />
+			${list.map((_, i) => `<R${i} />`).join('\n')}
 		`
 	);
 	for (const [rel, text] of Object.entries(files)) write(rel, text);
@@ -91,13 +92,14 @@ function reads_plugin(
 	});
 }
 
-/** The server build's answer for its one region (`plugin` null: no seed-shaping plugin listed),
- *  each line it logged pushed to `logged`. `$app/state` is Kit's own module, as a Kit build
- *  resolves it on the server. */
-async function answer(
+/** The server build's answers for its regions, reads-nothing first (`plugin` null: no seed-shaping
+ *  plugin listed), each line it logged pushed to `logged`. `$app/state` is Kit's own module, as a
+ *  Kit build resolves it on the server; `alias` maps more of Kit's modules. */
+async function answers(
 	plugin: ReturnType<typeof reads_plugin> | null,
-	logged: string[] = []
-): Promise<boolean> {
+	logged: string[] = [],
+	alias: Record<string, string> = {}
+): Promise<boolean[]> {
 	vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => {
 		logged.push(a.map(String).join(' '));
 	});
@@ -113,7 +115,7 @@ async function answer(
 		root,
 		logLevel: 'silent',
 		configFile: false,
-		resolve: { alias: { $lib: path.join(root, 'src', 'lib'), '$app/state': kit_state } },
+		resolve: { alias: { $lib: path.join(root, 'src', 'lib'), '$app/state': kit_state, ...alias } },
 		plugins: [...ogygia(), ...(plugin ? [plugin] : []), svelte({ configFile: false })],
 		build: {
 			write: false,
@@ -126,6 +128,15 @@ async function answer(
 		if (item.type === 'chunk')
 			for (const m of item.code.matchAll(/\\"[0-9a-z]+\\":(true|false)/g))
 				values.push(m[1] === 'true');
+	return values.sort((a, b) => Number(a) - Number(b));
+}
+
+/** The server build's answer for its one region. */
+async function answer(
+	plugin: ReturnType<typeof reads_plugin> | null,
+	logged: string[] = []
+): Promise<boolean> {
+	const values = await answers(plugin, logged);
 	expect(values).toHaveLength(1);
 	return values[0];
 }
@@ -244,5 +255,63 @@ describe("a server build's answer with no seed-shaping plugin", () => {
 			`
 		});
 		expect(await answer(null)).toBe(true);
+	});
+});
+
+describe("a server build's answer stops where a region's render stops", () => {
+	const reader = {
+		'src/lib/Loc.svelte': dedent`
+			<script>
+				import { page } from '$app/state';
+			</script>
+			<p>{page.data.locale}</p>
+		`
+	};
+	const reader_keys = { 'src/lib/Loc.svelte': new Set(['locale']) };
+
+	it("a region importing Kit's runtime reads nothing of what the app's hooks import, since Kit's runtime runs no region's render", async () => {
+		app('Paths.svelte', {
+			'src/lib/Paths.svelte': dedent`
+				<script>
+					import { base } from '$app/paths';
+				</script>
+				<p>{base}</p>
+			`,
+			'node_modules/@sveltejs/kit/src/runtime/app/paths/index.js': dedent`
+				import { hooks } from '../../../../../../../src/hooks.server.ts';
+				export const base = hooks.length ? '' : '/';
+			`,
+			'src/hooks.server.ts': dedent`
+				import { localeOf } from '$lib/reader.ts';
+				export const hooks = [localeOf];
+			`,
+			'src/lib/reader.ts': dedent`
+				import { page } from '$app/state';
+				export const localeOf = () => page.data.locale;
+			`
+		});
+		const paths = path.join(root, 'node_modules/@sveltejs/kit/src/runtime/app/paths/index.js');
+		expect(
+			await answers(reads_plugin({ 'src/lib/reader.ts': new Set(['locale']) }), [], {
+				'$app/paths': paths
+			})
+		).toEqual([false]);
+	});
+
+	it("a region whose tree reaches the server regions' loader reads nothing of the other regions it loads, since each renders in its own request", async () => {
+		app(['Loc.svelte', 'Plain.svelte'], {
+			...reader,
+			'src/lib/Plain.svelte': dedent`
+				<script>
+					import { count } from '$lib/dispatch.ts';
+				</script>
+				<p>{count}</p>
+			`,
+			'src/lib/dispatch.ts': dedent`
+				import { load_server_regions } from 'ogygia:server/server-manifest';
+				export const count = typeof load_server_regions;
+			`
+		});
+		expect(await answers(reads_plugin(reader_keys))).toEqual([false, true]);
 	});
 });
