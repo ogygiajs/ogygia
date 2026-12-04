@@ -85,42 +85,64 @@ export function page_data_keys(
 	return page_data_keys_answer(code, id, kind).keys;
 }
 
-/** The same answer with the reason an `'all'` was given (for the build report), about `side`'s run
- *  (the client's by default: what its seed carries). */
+/** The same answer with the reason an `'all'` was given (for the build report), about the client's
+ *  run: what its seed carries. */
 export function page_data_keys_answer(
 	code: string,
 	id: string,
-	kind: 'svelte' | 'script',
-	side: Side = 'client'
+	kind: 'svelte' | 'script'
 ): PageKeysAnswer {
-	if (!PAGE_SPECIFIER_HINT_RE.test(code))
-		return { keys: null, reason: null, pending: [], route: false };
+	return page_data_keys_answers(code, id, kind).client;
+}
+
+/** {@link page_data_keys_answer} for each side's run, from one parse: the bindings are found once
+ *  and the module walked once per side. */
+export function page_data_keys_answers(
+	code: string,
+	id: string,
+	kind: 'svelte' | 'script'
+): Readonly<Record<Side, PageKeysAnswer>> {
+	const both = (a: () => PageKeysAnswer) => ({ client: a(), server: a() });
+	const none = (): PageKeysAnswer => ({ keys: null, reason: null, pending: [], route: false });
+	if (!PAGE_SPECIFIER_HINT_RE.test(code)) return both(none);
 	const roots = parse_roots(code, id, kind);
 	if (!roots)
-		return {
+		return both(() => ({
 			keys: 'all',
 			reason: { why: 'the module did not parse here (the bundler will say why)', line: null },
 			pending: [],
 			route: true
-		};
-	const scan = new Scan(code, side);
+		}));
+	const scan = new Scan(code);
 	try {
 		for (const root of roots) scan.collect_bindings(root);
-		if (!scan.refs.size) return { keys: null, reason: null, pending: [], route: false };
+		if (!scan.refs.size) return both(none);
 		let grew = true;
 		while (grew) grew = roots.map((root) => scan.grow(root)).some(Boolean);
-		for (const root of roots) scan.walk(root, null, null);
-		return { keys: scan.keys, reason: null, pending: scan.pending, route: scan.route };
 	} catch (e) {
-		if (e instanceof All)
-			return {
-				keys: 'all',
-				reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
-				pending: [],
-				route: true
-			};
+		if (e instanceof All) return both(() => all_answer(code, e));
 		throw e;
 	}
+	const walk = (side: Side): PageKeysAnswer => {
+		scan.begin(side);
+		try {
+			for (const root of roots) scan.walk(root, null, null);
+			return { keys: scan.keys, reason: null, pending: scan.pending, route: scan.route };
+		} catch (e) {
+			if (e instanceof All) return all_answer(code, e);
+			throw e;
+		}
+	};
+	return { client: walk('client'), server: walk('server') };
+}
+
+function all_answer(code: string, e: All): PageKeysAnswer {
+	return {
+		keys: 'all',
+		reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
+		pending: [],
+		route: true
+	};
 }
 
 /**
@@ -137,9 +159,29 @@ export function summarize_export(
 	kind: 'svelte' | 'script',
 	name: string,
 	arg: number,
-	found: { route: boolean } = { route: false },
-	side: Side = 'client'
+	found: { route: boolean } = { route: false }
 ): ExportSummary {
+	const s = summarize_export_sides(code, id, kind, name, arg);
+	if (s === 'all' || is_reexport(s)) return s;
+	found.route = s.client.route;
+	return s.client.keys;
+}
+
+/** What a helper reads of each side's run: one per side, or what both sides share (`'all'`, a
+ *  re-export to follow). */
+export type ExportSummaries =
+	| 'all'
+	| { follow: string[]; imported: string }
+	| Readonly<Record<Side, HelperReads>>;
+
+/** {@link summarize_export} for each side's run, from one parse of the helper's module. */
+export function summarize_export_sides(
+	code: string,
+	id: string,
+	kind: 'svelte' | 'script',
+	name: string,
+	arg: number
+): ExportSummaries {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
 	let fn: Node | null = null;
@@ -217,21 +259,32 @@ export function summarize_export(
 	}
 	const param = (fn as Node).params?.[arg];
 	if (!param || param.type !== 'Identifier') return 'all';
-	const scan = new Scan(code, side);
+	const scan = new Scan(code);
 	for (const [local, imp] of imports) scan.import_binding(local, imp.specifier, imp.imported);
 	try {
 		scan.seed_param(param.name, fn as Node);
 		scan.grow(fn as Node);
-		scan.walk((fn as Node).params, fn, 'params');
-		scan.walk((fn as Node).body, fn, 'body');
-		if (scan.pending.length) return 'all';
-		found.route = scan.route;
-		return scan.keys;
 	} catch (e) {
 		if (e instanceof All) return 'all';
 		throw e;
 	}
+	const reads = (side: Side): HelperReads => {
+		scan.begin(side);
+		try {
+			scan.walk((fn as Node).params, fn, 'params');
+			scan.walk((fn as Node).body, fn, 'body');
+			return scan.pending.length ? ALL_READS : { keys: scan.keys, route: scan.route };
+		} catch (e) {
+			if (e instanceof All) return ALL_READS;
+			throw e;
+		}
+	};
+	const client = reads('client');
+	const server = reads('server');
+	return client === ALL_READS && server === ALL_READS ? 'all' : { client, server };
 }
+
+const ALL_READS: HelperReads = { keys: 'all', route: true };
 
 function line_of(code: string, offset: number): number {
 	let line = 1;
@@ -287,8 +340,8 @@ const SCOPE_TYPES: ReadonlySet<string> = new Set([
 class Scan {
 	readonly refs = new Set<string>();
 	readonly #scopes = new Map<string, Set<Node | null>>();
-	readonly keys = new Set<string>();
-	readonly pending: PendingCall[] = [];
+	keys = new Set<string>();
+	pending: PendingCall[] = [];
 	route = false;
 	readonly #imports = new Map<string, { specifier: string; imported: string }>();
 	readonly #store = new Map<string, 'get' | 'derived'>();
@@ -297,11 +350,18 @@ class Scan {
 	readonly #assigned = new Set<string>();
 
 	private readonly code: string;
-	private readonly side: Side;
+	private side: Side = 'client';
 
-	constructor(code: string, side: Side) {
+	constructor(code: string) {
 		this.code = code;
+	}
+
+	/** Start a walk of `side`'s run: the bindings stay, what it reads starts empty. */
+	begin(side: Side): void {
 		this.side = side;
+		this.keys = new Set();
+		this.pending = [];
+		this.route = false;
 	}
 
 	seed_param(name: string, fn: Node): void {
@@ -513,7 +573,7 @@ class Scan {
 			if (node.type === 'CallExpression') return;
 		}
 		if (node.type === 'IfStatement' || node.type === 'ConditionalExpression') {
-			const when = runs_on(node.test);
+			const when = runs_on(node.test, this.side === 'client');
 			if (when) {
 				this.walk(node.test, node, 'test');
 				if (when === this.side) this.walk(node.consequent, node, 'consequent');
@@ -522,7 +582,7 @@ class Scan {
 			}
 		}
 		if (node.type === 'LogicalExpression' && node.operator === '&&') {
-			const when = runs_on(node.left);
+			const when = runs_on(node.left, this.side === 'client');
 			if (when && when !== this.side) {
 				this.walk(node.left, node, 'left');
 				return;
@@ -683,16 +743,16 @@ class Scan {
 	}
 }
 
-function runs_on(test: Node | null | undefined): 'server' | 'client' | null {
+function runs_on(test: Node | null | undefined, by_globals: boolean): 'server' | 'client' | null {
 	const t = test ? unwrap_down(test) : null;
 	if (!t) return null;
 	if (t.type === 'UnaryExpression' && t.operator === '!') {
-		const inner = runs_on(t.argument);
+		const inner = runs_on(t.argument, by_globals);
 		return inner && FLIP_SIDE[inner];
 	}
 	if (t.type === 'LogicalExpression' && t.operator === '??') {
-		const side = runs_on(t.left);
-		return side !== null && side === runs_on(t.right) ? side : null;
+		const side = runs_on(t.left, by_globals);
+		return side !== null && side === runs_on(t.right, by_globals) ? side : null;
 	}
 	if (
 		t.type === 'MemberExpression' &&
@@ -703,7 +763,7 @@ function runs_on(test: Node | null | undefined): 'server' | 'client' | null {
 		t.object.object?.type === 'MetaProperty'
 	)
 		return 'server';
-	if (t.type !== 'BinaryExpression') return null;
+	if (!by_globals || t.type !== 'BinaryExpression') return null;
 	const eq = t.operator === '===' || t.operator === '==';
 	if (!eq && t.operator !== '!==' && t.operator !== '!=') return null;
 	const typeof_global = (n: Node) =>
@@ -927,46 +987,66 @@ export type PendingResolver = (
  * bundler's resolver), threaded in so this stays testable.
  */
 export async function follow_pending_page_calls(
-	program: {
-		page_keys: Map<string, PageKeys>;
-		page_key_reasons: Map<string, AllReason>;
-		page_pending: Map<string, PendingCall[]>;
-		page_route: Set<string>;
-	},
+	program: PendingReads,
 	resolve: PendingResolver,
-	read: (file: string) => string | null = read_file_sync,
-	side: Side = 'client'
+	read: (file: string) => string | null = read_file_sync
 ): Promise<void> {
-	const summaries = new Map<string, HelperReads>();
-	for (const [module, calls] of program.page_pending) {
-		let keys: PageKeys | null = program.page_keys.get(module) ?? new Set();
-		for (const call of calls) {
-			if (keys === 'all') break;
-			const answer = await summarize_call(call, module, resolve, read, summaries, side);
-			if (answer.route) program.page_route.add(module);
-			if (answer.keys === 'all') {
-				keys = 'all';
-				program.page_key_reasons.set(module, {
-					why: `the whole page is passed to \`${call.imported}(…)\` — ${answer.why}`,
-					line: call.line
-				});
-				break;
-			}
-			keys = merge_page_keys(keys, answer.keys) ?? keys;
-		}
-		program.page_keys.set(module, keys ?? new Set());
-	}
-	program.page_pending.clear();
+	await follow_pending_sides({ client: program }, resolve, read);
 }
+
+export type PendingReads = {
+	page_keys: Map<string, PageKeys>;
+	page_key_reasons: Map<string, AllReason>;
+	page_pending: Map<string, PendingCall[]>;
+	page_route: Set<string>;
+};
+
+export async function follow_pending_sides(
+	sides: Partial<Readonly<Record<Side, PendingReads>>>,
+	resolve: PendingResolver,
+	read: (file: string) => string | null = read_file_sync
+): Promise<void> {
+	const summaries = new Map<string, CallAnswer>();
+	for (const side of ['client', 'server'] as const) {
+		const program = sides[side];
+		if (!program) continue;
+		for (const [module, calls] of program.page_pending) {
+			let keys: PageKeys | null = program.page_keys.get(module) ?? new Set();
+			for (const call of calls) {
+				if (keys === 'all') break;
+				const answer = await summarize_call(call, module, resolve, read, summaries);
+				const mine = answer.reads[side];
+				if (mine.route) program.page_route.add(module);
+				if (mine.keys === 'all') {
+					keys = 'all';
+					program.page_key_reasons.set(module, {
+						why: `the whole page is passed to \`${call.imported}(…)\` — ${answer.why}`,
+						line: call.line
+					});
+					break;
+				}
+				keys = merge_page_keys(keys, mine.keys) ?? keys;
+			}
+			program.page_keys.set(module, keys ?? new Set());
+		}
+		program.page_pending.clear();
+	}
+}
+
+type CallAnswer = { reads: Readonly<Record<Side, HelperReads>>; why: string };
+
+const both_all = (why: string): CallAnswer => ({
+	reads: { client: ALL_READS, server: ALL_READS },
+	why
+});
 
 async function summarize_call(
 	call: PendingCall,
 	importer: string,
 	resolve: PendingResolver,
 	read: (file: string) => string | null,
-	memo: Map<string, HelperReads>,
-	side: Side
-): Promise<HelperReads & { why: string }> {
+	memo: Map<string, CallAnswer>
+): Promise<CallAnswer> {
 	let specifier = call.specifier;
 	let from = importer;
 	let name = call.imported;
@@ -978,34 +1058,22 @@ async function summarize_call(
 		} catch {
 			resolved = null;
 		}
-		if (!resolved?.id)
-			return {
-				keys: 'all',
-				route: true,
-				why: `\`${specifier}\` could not be resolved from the caller`
-			};
+		if (!resolved?.id) return both_all(`\`${specifier}\` could not be resolved from the caller`);
 		const file = resolved.id.split('?')[0];
 		const memo_key = `${file}#${name}#${call.arg}`;
 		const hit = memo.get(memo_key);
-		if (hit) return { ...hit, why: '' };
+		if (hit) return hit;
 		let kind: 'svelte' | 'script' | null = null;
 		if (SVELTE_EXT_RE.test(file)) kind = 'svelte';
 		else if (SCRIPT_EXT_RE.test(file)) kind = 'script';
 		const code = kind ? read(file) : null;
-		if (!kind || code === null)
-			return { keys: 'all', route: true, why: `the helper's module (${file}) could not be read` };
-		const found = { route: false };
-		const summary = summarize_export(code, file, kind, name, call.arg, found, side);
-		if (summary === 'all')
-			return {
-				keys: 'all',
-				route: true,
-				why: `\`${name}\` in ${file} hands the page on, or is not a plain function`
-			};
-		if (!is_reexport(summary)) {
-			const reads: HelperReads = { keys: summary, route: found.route };
-			memo.set(memo_key, reads);
-			return { ...reads, why: '' };
+		if (!kind || code === null) return both_all(`the helper's module (${file}) could not be read`);
+		const summary = summarize_export_sides(code, file, kind, name, call.arg);
+		if (summary === 'all' || !is_reexport(summary)) {
+			const why = `\`${name}\` in ${file} hands the page on, or is not a plain function`;
+			const answer = summary === 'all' ? both_all(why) : { reads: summary, why };
+			memo.set(memo_key, answer);
+			return answer;
 		}
 		if (summary.follow.length === 1) {
 			specifier = summary.follow[0];
@@ -1013,33 +1081,33 @@ async function summarize_call(
 			name = summary.imported;
 			continue;
 		}
+		const found: Partial<Record<Side, HelperReads>> = {};
 		for (const source of summary.follow) {
+			if (found.client && found.server) break;
 			const sub = await summarize_call(
 				{ ...call, specifier: source, imported: summary.imported },
 				file,
 				resolve,
 				read,
-				memo,
-				side
+				memo
 			);
-			if (sub.keys !== 'all') return sub;
+			if (!found.client && sub.reads.client.keys !== 'all') found.client = sub.reads.client;
+			if (!found.server && sub.reads.server.keys !== 'all') found.server = sub.reads.server;
 		}
+		const why = `\`${name}\` was not found behind the \`export *\` of ${file}`;
 		return {
-			keys: 'all',
-			route: true,
-			why: `\`${name}\` was not found behind the \`export *\` of ${file}`
+			reads: { client: found.client ?? ALL_READS, server: found.server ?? ALL_READS },
+			why
 		};
 	}
-	return {
-		keys: 'all',
-		route: true,
-		why: `\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`
-	};
+	return both_all(`\`${name}\` sits behind more than ${FOLLOW_MAX_HOPS} re-exports`);
 }
 
 type HelperReads = { keys: PageKeys; route: boolean };
 
-function is_reexport(s: ExportSummary): s is { follow: string[]; imported: string } {
+function is_reexport(
+	s: ExportSummary | ExportSummaries
+): s is { follow: string[]; imported: string } {
 	return typeof s === 'object' && s !== null && 'follow' in s;
 }
 

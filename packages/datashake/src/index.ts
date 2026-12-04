@@ -1,27 +1,20 @@
 import type { PageReads } from '@ogygia/compiler/vite';
 import {
-	follow_pending_page_calls,
+	follow_pending_sides,
 	mentions_page_store,
 	page_data_keys_answer,
+	page_data_keys_answers,
 	read_file_sync,
 	summarize_export,
-	type AllReason,
 	type PageKeys,
-	type PendingCall,
+	type PendingReads,
 	type Side
 } from './analysis.ts';
 
 const SCRIPT_MODULE_RE = /\.(?:[cm]?[jt]sx?)$/;
 const SIDES: readonly Side[] = ['client', 'server'];
 
-interface SideReads {
-	page_keys: Map<string, PageKeys>;
-	page_key_reasons: Map<string, AllReason>;
-	page_pending: Map<string, PendingCall[]>;
-	page_route: Set<string>;
-}
-
-const side_reads = (): SideReads => ({
+const side_reads = (): PendingReads => ({
 	page_keys: new Map(),
 	page_key_reasons: new Map(),
 	page_pending: new Map(),
@@ -31,7 +24,7 @@ const side_reads = (): SideReads => ({
 /** One build's answers (a plugin instance per configured `ogygia()`: Kit 2 builds each leg in its
  *  own). `read` is the build's file reader, threaded in so this stays testable. */
 export function page_reads(read: (file: string) => string | null = read_file_sync): PageReads {
-	const sides: Readonly<Record<Side, SideReads>> = {
+	const sides: Readonly<Record<Side, PendingReads>> = {
 		client: side_reads(),
 		server: side_reads()
 	};
@@ -42,9 +35,10 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		module(id, code) {
 			if (!mentions_page_store(code)) return;
 			if (!id.endsWith('.svelte') && !SCRIPT_MODULE_RE.test(id)) return;
+			const answers = page_data_keys_answers(code, id, kind_of(id));
 			for (const side of SIDES) {
 				const state = sides[side];
-				const { keys, reason, pending, route } = page_data_keys_answer(code, id, kind_of(id), side);
+				const { keys, reason, pending, route } = answers[side];
 				if (keys !== null) state.page_keys.set(id, keys);
 				if (reason) state.page_key_reasons.set(id, reason);
 				if (pending.length) state.page_pending.set(id, pending);
@@ -54,7 +48,7 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 			}
 		},
 		async settle(resolve) {
-			for (const side of SIDES) await follow_pending_page_calls(sides[side], resolve, read, side);
+			await follow_pending_sides(sides, resolve, read);
 		},
 		keys(id) {
 			if (client.page_pending.has(id)) return 'unknown';
