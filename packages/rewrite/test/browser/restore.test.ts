@@ -1015,24 +1015,41 @@ test('a custom host’s reset class splits Svelte’s on a tab: a token of Svelt
 
 /** Each planned `<demo-card>` of `inner`, restored, holds what this browser builds from `inner`
  *  itself; a host the browser would build apart from ogygia's reading is not planned. */
-async function round_trip(inner: string): Promise<string[]> {
-	const original = document.createElement('template');
-	original.innerHTML = island(inner);
-	const want = Array.from(original.content.querySelectorAll('demo-card'), (h) => h.innerHTML);
+/** An island's light DOM with each host's own attributes left out (the render keeps some of its own
+ *  on purpose, `og-keep`). */
+function bare_hosts(region: Element | null): string | undefined {
+	if (region === null) return undefined;
+	const copy = region.cloneNode(true) as Element;
+	for (const host of Array.from(copy.querySelectorAll('demo-card')))
+		for (const a of Array.from(host.attributes)) host.removeAttribute(a.name);
+	return copy.innerHTML;
+}
+
+/** Shadow roots are not compared: the restorer's job checked here is the light DOM. */
+async function round_trip(inner: string): Promise<{ wrong: string[]; planned: boolean }> {
+	const original = new DOMParser().parseFromString(doc(island(inner)), 'text/html');
+	const want = Array.from(original.querySelectorAll('demo-card'), (h) => h.innerHTML);
+	const want_island = bare_hosts(original.querySelector('ogygia-region'));
 	await served(inner);
 	const planned = Array.from(document.querySelectorAll('demo-card'), (h) => h.hasAttribute('og-h'));
 	restore(document);
 	const got = Array.from(document.querySelectorAll('demo-card'), (h) => h.innerHTML);
+	const got_island = bare_hosts(document.querySelector('ogygia-region'));
 	const wrong: string[] = [];
 	if (got.length !== want.length) wrong.push(`${inner}: ${got.length} hosts, built ${want.length}`);
-	else
+	else {
 		for (let i = 0; i < got.length; i++)
 			if (planned[i] && got[i] !== want[i])
 				wrong.push(
 					`${inner}: host ${i} restored ${JSON.stringify(got[i])}, built ${JSON.stringify(want[i])}`
 				);
+		if (planned.length !== 0 && planned.every(Boolean) && got_island !== want_island)
+			wrong.push(
+				`${inner}: the island restored ${JSON.stringify(got_island)}, built ${JSON.stringify(want_island)}`
+			);
+	}
 	document.body.innerHTML = '';
-	return wrong;
+	return { wrong, planned: planned.some(Boolean) };
 }
 
 test('a host whose children the browser copies or moves out of place is restored as the browser builds it, or not planned (review 11 H2)', async () => {
@@ -1044,9 +1061,14 @@ test('a host whose children the browser copies or moves out of place is restored
 		'<demo-card><table> A </table></demo-card>',
 		'<demo-card><table><span>A</span></table></demo-card>',
 		'<demo-card><table><tr><td>X</td></tr><span>A</span></table></demo-card>',
-		'<demo-card><b>A</demo-card>B'
+		'<demo-card><b>A</demo-card>B',
+		'<demo-card><table><colgroup>Hello<col></table></demo-card>',
+		'<demo-card><table><colgroup><span>A</span></table></demo-card>',
+		'<demo-card><table><colgroup><b>A</b><tr><td>B</td></tr></table></demo-card>',
+		'<demo-card><table><colgroup><col>Z</table></demo-card>',
+		'<demo-card><table><colgroup> <template>Z</template>Y</table></demo-card>'
 	])
-		wrong.push(...(await round_trip(inner)));
+		wrong.push(...(await round_trip(inner)).wrong);
 	expect(wrong).toEqual([]);
 });
 
@@ -1070,23 +1092,59 @@ const ROUND_TRIP_PIECES = [
 	'</td>',
 	'<ul>',
 	'<li>',
+	'<colgroup>',
+	'</colgroup>',
+	'<col>',
 	' ',
 	'x'
 ];
 
-test('seeded pages: every planned host is restored as this browser builds it (the engine as the oracle)', async () => {
+/** Balanced wrappers, so most pages give the host a plan (an inline one holds only inline ones,
+ *  as a browser keeps them); a piece from ROUND_TRIP_PIECES now and then unbalances one. */
+const ROUND_TRIP_INLINE: readonly (readonly [string, string])[] = [
+	['<b>', '</b>'],
+	['<i>', '</i>'],
+	['<span>', '</span>']
+];
+const ROUND_TRIP_WRAPS: readonly (readonly [string, string, boolean])[] = [
+	...ROUND_TRIP_INLINE.map(([a, b]) => [a, b, true] as const),
+	['<a>', '</a>', true],
+	['<p>', '</p>', true],
+	['<div>', '</div>', false],
+	['<ul><li>', '</li></ul>', false],
+	['<table><tr><td>', '</td></tr></table>', false],
+	['<table><colgroup><col></colgroup><tbody><tr><td>', '</td></tr></tbody></table>', false],
+	['<demo-card>', '</demo-card>', false]
+];
+const RUNS = 300;
+
+test('seeded pages: every planned host, and an island whose hosts are all planned, is restored as this browser builds it (the engine as the oracle)', async () => {
 	let s = 11;
 	const rnd = (n: number): number => {
 		s = (s * 1103515245 + 12345) & 0x7fffffff;
 		return s % n;
 	};
 	const wrong: string[] = [];
-	for (let r = 0; r < 300; r++) {
-		const pieces = Array.from(
-			{ length: 2 + rnd(10) },
-			() => ROUND_TRIP_PIECES[rnd(ROUND_TRIP_PIECES.length)]
-		);
-		wrong.push(...(await round_trip(`<demo-card>${pieces.join('')}</demo-card>`)));
+	let planned = 0;
+	for (let r = 0; r < RUNS; r++) {
+		const tree = (depth: number, inline: boolean): string => {
+			const parts = Array.from({ length: 1 + rnd(3) }, () => {
+				if (rnd(30) === 0) return ROUND_TRIP_PIECES[rnd(ROUND_TRIP_PIECES.length)];
+				const pick = rnd(10);
+				if (depth === 0 || pick < 4) return pick % 2 ? 'x' : ' ';
+				if (inline) {
+					const [open, close] = ROUND_TRIP_INLINE[rnd(ROUND_TRIP_INLINE.length)];
+					return `${open}${tree(depth - 1, true)}${close}`;
+				}
+				const [open, close, holds_inline] = ROUND_TRIP_WRAPS[rnd(ROUND_TRIP_WRAPS.length)];
+				return `${open}${tree(depth - 1, holds_inline)}${close}`;
+			});
+			return parts.join('');
+		};
+		const trip = await round_trip(`<demo-card>${tree(3, false)}</demo-card>`);
+		wrong.push(...trip.wrong);
+		if (trip.planned) planned++;
 	}
 	expect(wrong.slice(0, 10)).toEqual([]);
+	expect(planned / RUNS, `${planned} of ${RUNS} planned`).toBeGreaterThan(0.3);
 }, 60_000);

@@ -6744,6 +6744,12 @@
 			"reason": "a package.json that does not parse counts as reaching Kit; proved by hand: the catch around the parse made to rethrow turns the test red",
 			"test": "packages/compiler/test/external-kit.test.ts",
 			"name": "when its package cannot be found or read: the build cannot see into it"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > unplanned > result:0",
+			"reason": "a rendered host the browser may build apart from its markup gets no plan, said as rewrite_host_unplanned, and goes out as the render wrote it",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)"
 		}
 	],
 	"impossible": [

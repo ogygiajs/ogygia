@@ -252,6 +252,75 @@ test('a formatting end tag with an open <dialog> inside it, which Firefox copies
 	expect(walked('<i og-h="2">A<dialog>B</dialog></i>C').contested).toBe(false);
 });
 
+test('text or an element in a <colgroup> closes it, and the browser moves it before the table: the walk is unsure (review 12 HIGH)', () => {
+	const unsure = (html: string): string => {
+		const at = new MarkupCursor(html);
+		while (at.next());
+		return at.open.unsure;
+	};
+	for (const html of [
+		'<table><colgroup>Hello<col></table>',
+		'<table><colgroup><span>A</span></table>',
+		'<table><colgroup><b>A</b><tr><td>B</td></tr></table>',
+		'<table><colgroup><col>Z</table>',
+		'<table><colgroup> <template>Z</template>Y</table>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		expect(t.firstChild?.nodeName, html).not.toBe('TABLE');
+		expect(unsure(html), html).not.toBe('');
+	}
+	expect(
+		unsure('<table><colgroup> <col> <template>Z</template></colgroup><tr><td>A</td></tr></table>')
+	).toBe('');
+});
+
+test('an <input type="hidden"> in a table stays in the table in every engine, and the walk stays sure (review 12 MEDIUM)', () => {
+	const unsure = (html: string): string => {
+		const at = new MarkupCursor(html);
+		while (at.next());
+		return at.open.unsure;
+	};
+	for (const html of [
+		'<table><input type="hidden"></table>',
+		'<table><input type=HIDDEN name=a><tr><td>A</td></tr></table>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		expect(t.firstChild?.nodeName, html).toBe('TABLE');
+		expect(unsure(html), html).toBe('');
+	}
+	const t = document.createElement('div');
+	t.innerHTML = '<table><input type="text"></table>';
+	expect(t.firstChild?.nodeName).toBe('INPUT');
+	expect(unsure('<table><input type="text"></table>')).not.toBe('');
+});
+
+test('a <template> whose first tag is a <col> drops every later tag but <col> and <template> in every engine, and the walk drops them too (sweep seed 19)', () => {
+	const marks = (html: string): string[] => {
+		const at = new MarkupCursor(html);
+		const names: string[] = [];
+		while (at.next())
+			if (at.kind === 1 && at.open.pushed && at.name.startsWith('x-')) names.push(at.name);
+		return at.open.unsure === '' ? names : ['unsure'];
+	};
+	for (const html of [
+		'<template><col><x-card og-h="1">F</x-card></template>',
+		'<template>A</title>B</x-card>C<col>D</br>E<x-card og-h="1">F</x-card></template>',
+		'<template><col><svg><x-card og-h="1"></x-card></svg></template>'
+	]) {
+		const t = document.createElement('div');
+		t.innerHTML = html;
+		const content = (t.firstChild as HTMLTemplateElement).content;
+		expect(content.querySelector('x-card'), html).toBe(null);
+		expect(marks(html), html).toEqual([]);
+	}
+	const t = document.createElement('div');
+	t.innerHTML = '<template><col><style></template><x-card og-h="1"></x-card>';
+	expect(t.lastChild?.nodeName).toBe('X-CARD');
+	expect(marks('<template><col><style></template><x-card og-h="1"></x-card>')).toEqual(['unsure']);
+});
+
 test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
 	for (const html of [
 		'<template><table><form og-h="2">A</form></table></template>',

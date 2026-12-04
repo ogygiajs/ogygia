@@ -225,6 +225,7 @@ A failed render never breaks the page:
 - An element that still fails goes out as ogygia rendered it and renders in the browser. Only that element is affected. ogygia warns [`rewrite_element_failed`](/e/rewrite_element_failed) once per response and element name, in every build.
 - A result whose HTML doesn't close what it opens fails too, since it would swallow the rest of the page.
 - A result that drops or spoils a mark of an element ogygia restores (its `og-h`, or the `og-c` or mark comment of one of its children) goes out the same way, with [`rewrite_marks_lost`](/e/rewrite_marks_lost). A serializer that keeps only the attributes it knows, or a sanitizer, does this. One that loses a [held](#hold) element's mark goes out with [`rewrite_held_lost`](/e/rewrite_held_lost), and a held element with no end tag of its own with [`rewrite_held_unclosed`](/e/rewrite_held_unclosed).
+- An element whose children the browser may build apart from the markup (content it moves out of a table, a formatting element it opens again, an end tag that closes nothing) is rendered but not restored, said with [`rewrite_host_unplanned`](/e/rewrite_host_unplanned). Close each element with its own end tag, and keep content in a table's cells and caption.
 - When the request was cancelled, nothing is retried and nothing is said.
 
 [Testing](/docs/rewrite/testing) shows how to catch each of these in a unit test with `.check()`.

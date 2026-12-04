@@ -76,7 +76,8 @@ export interface Failure {
 		| 'rewrite_marks_lost'
 		| 'rewrite_element_split'
 		| 'rewrite_held_lost'
-		| 'rewrite_held_unclosed';
+		| 'rewrite_held_unclosed'
+		| 'rewrite_host_unplanned';
 	name: string;
 	error: string;
 }
@@ -307,6 +308,8 @@ class Response {
 			warn('rewrite_held_lost', { name: f.name, error: f.error });
 		else if (f.code === 'rewrite_held_unclosed')
 			warn('rewrite_held_unclosed', { name: f.name, error: f.error });
+		else if (f.code === 'rewrite_host_unplanned')
+			warn('rewrite_host_unplanned', { name: f.name, error: f.error });
 		else if (this.dev) warn('rewrite_element_split', { name: f.name });
 	}
 
@@ -715,6 +718,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 			check: null,
 			first_load: false
 		};
+	unplanned(res, record);
 	const s = settle(named_sheets(unit.cur, res), record, {
 		dev: res.dev,
 		context: span.context,
@@ -782,7 +786,14 @@ async function rewrite_chunk(
 	const all = page.answer;
 	const units: Unit[] = scanned.spans.map((span) => {
 		const el = html.slice(span.start, span.end);
-		const marked = mark_with(el, { doc: false, csr: false, all, owned: span.owned });
+		const marked = mark_with(el, {
+			doc: false,
+			csr: false,
+			all,
+			owned: span.owned,
+			context: span.context,
+			form: span.form
+		});
 		return {
 			el,
 			cur: marked ? marked.html : el,
@@ -940,6 +951,11 @@ function restore_script(res: Response, full: boolean, hosts: number): string {
 	return full ? RESTORE_CALL_FULL : restore_call(hosts);
 }
 
+function unplanned(res: Response, record: MarkRecord): void {
+	for (const l of record.lost)
+		res.failed({ ok: false, code: 'rewrite_host_unplanned', name: l.name, error: l.why });
+}
+
 async function rewrite_whole(
 	html: string,
 	res: Response,
@@ -958,6 +974,7 @@ async function rewrite_whole(
 	};
 	const order = await run_steps([unit], res, res.ctx(kind, csr, answer), { kind, csr });
 	if (!unit.changed) return { html, head: '', body: '' };
+	if (marked) unplanned(res, marked.record);
 	const chosen = choose_sheets(order, res);
 	const region = kind === 'region';
 	const head: string[] = [];
