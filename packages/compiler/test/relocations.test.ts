@@ -30,6 +30,7 @@ function cx(): RelocateCx {
 		runtime_url: () => '/_app/ogygia/og-runtime.0123456789ab-feedbeef.js',
 		public_url: (iid) => `/_app/${iid}.js`,
 		late_server_regions: new Map([['aaaaaaaaaaaa', 'ref1']]),
+		route_nodes: () => [],
 		chunk_file: 'chunks/manifest.js',
 		file_name: (ref) => `chunks/regions/${ref}.js`,
 		facade_file: (id) => (id === '/app/src/lazy.ts' ? 'chunks/lazy-x1.js' : undefined),
@@ -63,7 +64,7 @@ describe('relocate', () => {
 		expect(counts.size).toBe(0);
 		const shaped = {
 			...cx(),
-			page_reads: { keys: () => null, server: () => null, why: () => null }
+			page_reads: { keys: () => null, server: () => null, server_keys: () => null, why: () => null }
 		};
 		expect(relocate(`"${PAGE_DATA_READS_TOKEN}"`, true, counts, shaped)).toBe('"{}"');
 		expect(counts.get('page data reads')).toBe(1);

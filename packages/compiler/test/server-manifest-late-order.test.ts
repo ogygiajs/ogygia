@@ -50,6 +50,7 @@ function cx(program: Program, order: readonly string[]): RelocateCx {
 		runtime_url: () => '/_app/ogygia/og-runtime.0123456789ab-feedbeef.js',
 		public_url: (iid) => `/_app/${iid}.js`,
 		late_server_regions: new Map(order.map((host) => [ID[host], `ref-${ID[host]}`])),
+		route_nodes: () => [],
 		chunk_file: 'chunks/manifest.js',
 		file_name: (ref) => `chunks/regions/${ref}.js`,
 		facade_file: () => undefined,

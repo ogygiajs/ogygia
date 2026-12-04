@@ -5,6 +5,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fc } from '@ogygia/config/sim';
 import {
@@ -15,6 +16,7 @@ import {
 	is_route_component,
 	page_route_config,
 	route_reader,
+	route_server_nodes,
 	routeCsrIsFalse,
 	routeCsrIsTrue
 } from '../src/kit.ts';
@@ -153,6 +155,16 @@ const kit_manifest = await import(
 	).href
 ).catch(() => null);
 
+// Kit 3's, from its own workspace importer (internal/kit-sources: its svelte peer stays out of
+// ogygia's install)
+const kit3_manifest = await (async () => {
+	const kit_sources = createRequire(
+		path.join(import.meta.dirname, '../../../internal/kit-sources/package.json')
+	);
+	const dir = path.dirname(kit_sources.resolve('@sveltejs/kit3/package.json'));
+	return import(/* @vite-ignore */ path.join(dir, 'src/core/sync/create_manifest_data/index.js'));
+})().catch(() => null);
+
 // Kit's run-time merge of the page options and `config` of a page's nodes
 const kit_page_nodes = await import(
 	/* @vite-ignore */ new URL('../utils/page_nodes.js', import.meta.resolve('@sveltejs/kit')).href
@@ -171,7 +183,10 @@ type KitRoute = {
 	page: { layouts: Array<number | undefined> } | null;
 };
 
-function kit_tree(routes: string): { nodes: KitNode[]; routes: KitRoute[] } {
+function kit_tree(
+	routes: string,
+	manifest: { default: (...a: unknown[]) => unknown } = kit_manifest!
+): { nodes: KitNode[]; routes: KitRoute[] } {
 	const root = path.dirname(path.dirname(routes));
 	const config = {
 		extensions: ['.svelte'],
@@ -190,7 +205,11 @@ function kit_tree(routes: string): { nodes: KitNode[]; routes: KitRoute[] } {
 			}
 		}
 	};
-	return kit_manifest!.default({ config, cwd: root });
+	const made =
+		manifest === kit3_manifest
+			? manifest.default({ extensions: config.extensions, ...config.kit }, root)
+			: manifest.default({ config, cwd: root });
+	return made as { nodes: KitNode[]; routes: KitRoute[] };
 }
 
 // every page path distinct (Kit refuses two pages on one path); a group dir holds layouts only
@@ -350,6 +369,52 @@ describe.skipIf(!kit_manifest)('the route tree against Kit’s, over generated r
 					numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 200)
 				}
 			);
+		}
+	);
+
+	it.each([
+		['Kit 2', kit_manifest],
+		['Kit 3', kit3_manifest]
+	])(
+		'every page’s server nodes, in the order %s’s data request runs them, agree with it',
+		(_, manifest) => {
+			expect(manifest, 'the Kit sources are installed').not.toBeNull();
+			let ran = 0;
+			fc.assert(
+				fc.property(levels_arb, (levels) => {
+					const files = files_of(levels);
+					fc.pre(Object.keys(files).length > 0);
+					const routes = tree(files);
+					let kit: ReturnType<typeof kit_tree>;
+					try {
+						kit = kit_tree(routes, manifest!);
+					} catch (e) {
+						if (!/missing segment|conflict with each other/.test(String(e))) throw e;
+						return;
+					}
+					compared++;
+					ran++;
+					const root = path.dirname(path.dirname(routes));
+					const server = (n: KitNode | undefined) => (n?.server ? path.join(root, n.server) : null);
+					const want: Record<string, (string | null)[]> = {};
+					for (const route of kit.routes) {
+						if (!route.page || !route.leaf?.component) continue;
+						want[route.id] = [
+							...route.page.layouts.map((i) => (i === undefined ? null : server(kit.nodes[i]))),
+							server(route.leaf)
+						];
+					}
+					const ours = Object.fromEntries(
+						route_server_nodes(R, routes).map((r) => [r.id, [...r.nodes]])
+					);
+					expect(ours, JSON.stringify(files)).toEqual(want);
+				}),
+				{
+					seed: Number(process.env.OGYGIA_FUZZ_SEED ?? 2),
+					numRuns: Number(process.env.OGYGIA_FUZZ_RUNS ?? 200)
+				}
+			);
+			expect(ran).toBeGreaterThan(50);
 		}
 	);
 });

@@ -70,7 +70,7 @@ function dependency(name: string, pkg: Record<string, unknown>, index: string): 
 /** The server leg, built with datashake: each server region's answer, by its component's name. */
 async function reads(
 	options: { preprocess?: PreprocessorGroup[]; external?: string[] } = {}
-): Promise<Record<string, boolean>> {
+): Promise<Record<string, boolean | readonly string[]>> {
 	const out_dir = path.join(root, 'out');
 	await build({
 		root,
@@ -95,10 +95,10 @@ async function reads(
 	const { manifest } = (await import(pathToFileURL(path.join(out_dir, 'entry.js')).href)) as {
 		manifest: {
 			region_name: Record<string, string>;
-			region_reads_page_data: Record<string, boolean> | null;
+			region_reads_page_data: Record<string, boolean | readonly string[]> | null;
 		};
 	};
-	const out: Record<string, boolean> = {};
+	const out: Record<string, boolean | readonly string[]> = {};
 	for (const [iid, name] of Object.entries(manifest.region_name))
 		out[name] = manifest.region_reads_page_data?.[iid] ?? true;
 	return out;
@@ -123,7 +123,7 @@ const adds_user: PreprocessorGroup = {
 describe("a page read the region's source does not show (#2408)", () => {
 	it('a preprocessor that adds a page.data read to a component that reads only page.url: reads', async () => {
 		app(READS_URL);
-		expect(await reads({ preprocess: [adds_user] })).toEqual({ Hole: true });
+		expect(await reads({ preprocess: [adds_user] })).toEqual({ Hole: ['user'] });
 	}, 60_000);
 
 	it('a preprocessor that adds the page import and a page.data read to a component that never mentioned the page: reads', async () => {
