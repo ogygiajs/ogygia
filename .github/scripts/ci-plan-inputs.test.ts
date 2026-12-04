@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -84,6 +84,7 @@ test('the formal rig job runs nightly and when the formal area or a rig changes,
 		'packages/core/test/browser/formal-region-wake-forks.test.ts',
 		'packages/core/test/browser/fixtures/rig-hooks.ts',
 		'packages/core/test/browser/fixtures/RigProbe.svelte',
+		'packages/core/test/browser/setup.ts',
 		'packages/core/vitest.config.ts'
 	])
 		assert.equal(formal_rig_job('pull_request', 'affected', [f]), true, f);
@@ -104,4 +105,19 @@ test('the formal rig job runs nightly and when the formal area or a rig changes,
 	assert.equal(formal_rig_job('schedule', 'affected', []), true);
 	assert.equal(formal_rig_job('push', 'everything', []), true);
 	assert.equal(formal_rig_job('push', 'affected', []), false);
+});
+
+/** The jobs `job` in e2e.yml waits for (its `needs:` line). */
+function needs_of(job: string): string[] {
+	const yml = readFileSync(new URL('../workflows/e2e.yml', import.meta.url), 'utf8');
+	const at = yml.indexOf(`\n  ${job}:\n`);
+	assert.ok(at >= 0, `e2e.yml has a ${job} job`);
+	const line = /\n {4}needs: \[([^\]]*)\]/.exec(yml.slice(at));
+	assert.ok(line, `${job} says what it waits for`);
+	return line[1].split(',').map((s) => s.trim());
+}
+
+test('the formal rig waits for check, so check takes the runners first, and ci ok waits for the formal rig', () => {
+	assert.ok(needs_of('formal-rig').includes('check'));
+	assert.ok(needs_of('ci-ok').includes('formal-rig'));
 });

@@ -7,8 +7,9 @@
  * `{ id, plan }`, or `{ id, error }` when drawing threw.
  *
  * A plan depends only on the formal area (its designs, promises, machines and source), so each one
- * drawn is kept on disk (`PLANS`), named by a hash of the whole area and of what was asked: a run
- * that finds it there reads it, and draws no graph (CI keeps the folder between runs).
+ * drawn is kept on disk (`PLANS`), named by a hash of the whole area, of the checker's version and
+ * of what was asked: a run that finds it there reads it, and draws no graph (CI keeps the folder
+ * between runs). A new checker draws afresh.
  */
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -52,13 +53,23 @@ const area = (() => {
 	return hash.digest('hex');
 })();
 
-/** What `ask` draws, read from `PLANS` when it was drawn from this same area before. */
-export function plan_for(ask: RigAsk): unknown {
-	const key = createHash('sha256')
+/** The version of everystate, the checker that draws the plans, as installed beside the area. */
+export const CHECKER: string = JSON.parse(
+	readFileSync(join(AREA, 'node_modules', 'everystate', 'package.json'), 'utf8')
+).version;
+
+/** The name `ask`'s plan is kept under: the area's hash, `checker`'s version and the ask. */
+export function plan_key(ask: RigAsk, checker = CHECKER): string {
+	return createHash('sha256')
 		.update(area)
-		.update(JSON.stringify([ask.name, ask.bug ?? null, ask.clean ?? null]))
+		.update(JSON.stringify([checker, ask.name, ask.bug ?? null, ask.clean ?? null]))
 		.digest('hex');
-	const file = join(PLANS, `${key}.json`);
+}
+
+/** What `ask` draws, read from `PLANS` when it was drawn from this same area, by this same checker,
+ *  before. */
+export function plan_for(ask: RigAsk): unknown {
+	const file = join(PLANS, `${plan_key(ask)}.json`);
 	try {
 		return JSON.parse(readFileSync(file, 'utf8'));
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a plan not kept yet is drawn below

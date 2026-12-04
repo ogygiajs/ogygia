@@ -18,3 +18,16 @@ it('a rig plan drawn once is kept on disk, and read from there by the next run t
 	assert.deepEqual(plan_for({ name: 'RegionWake' }), { walks: ['read from disk'] });
 	assert.notDeepEqual(plan_for({ name: 'RegionWake', clean: [] }), { walks: ['read from disk'] });
 });
+
+it('a rig plan is kept under the checker’s version too, so a new checker draws it afresh', async () => {
+	const { plan_key, CHECKER } = await import('../src/rig-worker.ts');
+	const installed = JSON.parse(
+		readFileSync(new URL('../node_modules/everystate/package.json', import.meta.url), 'utf8')
+	).version;
+	assert.equal(CHECKER, installed);
+	assert.equal(plan_key({ name: 'RegionWake' }), plan_key({ name: 'RegionWake' }, installed));
+	assert.notEqual(
+		plan_key({ name: 'RegionWake' }),
+		plan_key({ name: 'RegionWake' }, '0.0.0-other')
+	);
+});
