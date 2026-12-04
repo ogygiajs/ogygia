@@ -289,7 +289,11 @@ export class Compiler implements CoreApp {
 		if (this.#build.legs.has(name) && this.#ctx.is_build)
 			this.#build = new_build(this.#build.program.fresh());
 		const build = this.#build;
-		if (!build.legs.has(name)) build.legs.set(name, new_leg(name, server));
+		if (!build.legs.has(name))
+			build.legs.set(
+				name,
+				new_leg(name, server, (abs) => prescan_rel(this.#ctx, abs))
+			);
 		if (build.begun) return false;
 		build.begun = true;
 		build.handoff = handoff;

@@ -1,4 +1,5 @@
 import { machine, type Machine } from '@ogygia/machine';
+import { BuildWaits } from './build-waits.ts';
 import type { PageReadAnswers } from './link/page-read-answers.ts';
 
 type LegStates = { open: {}; closed: {} };
@@ -30,9 +31,15 @@ export interface BuildLeg {
 	/** A server leg's answers to "which regions read their page", once its chunks are finished
 	 *  (link/page-read-answers.ts); null until then. */
 	page_reads: PageReadAnswers | null;
+	/** The server leg's waits for every module (vite/graph-compiled.ts): what they named, once. */
+	readonly waits: BuildWaits;
 }
 
-export function new_leg(name: string, server: boolean): BuildLeg {
+export function new_leg(
+	name: string,
+	server: boolean,
+	rel: (abs: string) => string = (abs) => abs
+): BuildLeg {
 	return {
 		name,
 		server,
@@ -46,6 +53,7 @@ export function new_leg(name: string, server: boolean): BuildLeg {
 		content_css_refs: new Map(),
 		late_server_regions: new Map(),
 		relocated: new Map(),
-		page_reads: null
+		page_reads: null,
+		waits: new BuildWaits(rel)
 	};
 }
