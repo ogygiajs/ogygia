@@ -19,8 +19,11 @@ const model = (name: string): Model => MODELS.find((m) => m.name === name)!;
 /** The least sizes, with RegionWake's leaves down to one (`small_wake`), for the tests that run it
  *  small: the tests of the least sizes themselves call `check_at`, with the run's own. */
 const SMALL_LEAST = { ...LEAST, RegionWake: { ...LEAST.RegionWake!, MaxLeaves: 1 } };
-const check_models: typeof check_at = (models, modules, app_code = APP_CODE) =>
-	check_at(models, modules, app_code, SMALL_LEAST);
+const check_models = (
+	models: readonly Model[],
+	modules: Record<string, string>,
+	app_code?: Parameters<typeof check_at>[2]
+) => check_at(models, modules, app_code, SMALL_LEAST);
 
 /** RegionWake with one leave in all (its rig's size): the app-code checks need no more, and its
  *  run takes a fraction of the model's. */
