@@ -3301,6 +3301,10 @@
 			"reason": "the failure path of a hold or holdContent test that throws: one object per failed element, never on a page that renders; test/hold.test.ts › a test that throws proves it"
 		},
 		{
+			"id": "packages/core/src/markup-walk.ts > MarkupCursor > get unclosed",
+			"reason": "a field read: whether the comment just handed out runs to the end of the input; the walk's benches run the cursor, and test/wire-markup-differential.test.ts reads it"
+		},
+		{
 			"id": "packages/rewrite/src/hold.ts > unclosed",
 			"reason": "the failure path of a held element with no end tag of its own: one object per failed element, never on a page that renders; test/hold.test.ts and the hold fuzz prove it"
 		},
