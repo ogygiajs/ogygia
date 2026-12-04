@@ -212,57 +212,73 @@ export function rerank(hits: SearchHit[], query: string): SearchHit[] {
  * under its row, so two that share an id are both indexed.
  */
 export function orama_engine(): SearchEngine {
-	let mod: OramaModule | null = null;
-	return {
-		async init() {
-			mod ??= await load_orama();
-		},
-		async build(docs) {
-			mod ??= await load_orama();
-			const db = mod.create({
-				schema: { title: 'string', heading: 'string', text: 'string', section: 'string' }
+	return new OramaEngine();
+}
+
+class OramaEngine implements SearchEngine {
+	#mod: OramaModule | null = null;
+
+	async init(): Promise<void> {
+		this.#mod ??= await load_orama();
+	}
+
+	async build(docs: SearchDoc[]): Promise<SearchIndex> {
+		this.#mod ??= await load_orama();
+		return new OramaIndex(this.#mod, docs);
+	}
+}
+
+const orama_db = (mod: OramaModule) =>
+	mod.create({
+		schema: { title: 'string', heading: 'string', text: 'string', section: 'string' }
+	});
+
+class OramaIndex implements SearchIndex {
+	readonly #mod: OramaModule;
+	readonly #db: ReturnType<typeof orama_db>;
+	readonly #by_id = new Map<string, SearchDoc>();
+
+	constructor(mod: OramaModule, docs: SearchDoc[]) {
+		this.#mod = mod;
+		this.#db = orama_db(mod);
+		docs.forEach((d, i) => {
+			const rid = String(i);
+			this.#by_id.set(rid, d);
+			// oxlint-disable-next-line typescript/no-floating-promises -- with no async components orama inserts at once (test: site.test.ts › orama's insert answers at once for the engine's schema)
+			mod.insert(this.#db, {
+				id: rid,
+				title: d.title,
+				heading: d.heading,
+				text: d.text,
+				section: d.section
 			});
-			const by_id = new Map<string, SearchDoc>();
-			docs.forEach((d, i) => {
-				const rid = String(i);
-				by_id.set(rid, d);
-				// oxlint-disable-next-line typescript/no-floating-promises -- with no async components orama inserts at once (test: site.test.ts › orama's insert answers at once for the engine's schema)
-				mod!.insert(db, {
-					id: rid,
-					title: d.title,
-					heading: d.heading,
-					text: d.text,
-					section: d.section
-				});
+		});
+	}
+
+	async query(q: string, { limit, base }: { limit: number; base: string }): Promise<SearchHit[]> {
+		const res = await this.#mod.search(this.#db, {
+			term: q,
+			limit: limit * 3,
+			boost: { title: 3, heading: 2, text: 1 },
+			tolerance: 1
+		});
+		const terms = q.toLowerCase().split(WS_RE).filter(Boolean);
+		const hits: SearchHit[] = [];
+		for (const h of res.hits) {
+			const doc = this.#by_id.get(String(h.id));
+			if (!doc) continue;
+			hits.push({
+				href: href_of(base, doc.slug) + (doc.anchor ? `#${doc.anchor}` : ''),
+				slug: doc.slug,
+				title: doc.title,
+				section: doc.section,
+				heading: doc.heading,
+				excerpt: excerpt_of(doc.text, terms),
+				score: h.score
 			});
-			return {
-				async query(q, { limit, base }) {
-					const res = await mod!.search(db, {
-						term: q,
-						limit: limit * 3,
-						boost: { title: 3, heading: 2, text: 1 },
-						tolerance: 1
-					});
-					const terms = q.toLowerCase().split(WS_RE).filter(Boolean);
-					const hits: SearchHit[] = [];
-					for (const h of res.hits) {
-						const doc = by_id.get(String(h.id));
-						if (!doc) continue;
-						hits.push({
-							href: href_of(base, doc.slug) + (doc.anchor ? `#${doc.anchor}` : ''),
-							slug: doc.slug,
-							title: doc.title,
-							section: doc.section,
-							heading: doc.heading,
-							excerpt: excerpt_of(doc.text, terms),
-							score: h.score
-						});
-					}
-					return rerank(hits, q).slice(0, limit);
-				}
-			};
 		}
-	};
+		return rerank(hits, q).slice(0, limit);
+	}
 }
 
 export type SearchBrain = (q: string, opts?: SearchOptions) => Promise<SearchHit[]>;

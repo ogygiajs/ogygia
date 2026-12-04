@@ -62,18 +62,69 @@ type Context = Parameters<HighlightConfig['block']>[3];
 type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
 type HighlightedFence = ReturnType<HighlightConfig['block']>;
 
-/** mdsvex's highlighter, and a fence rendered with a set of overlays its meta does not carry. */
-export type MarkingHighlighter = HighlightConfig & {
+type ParseMeta = NonNullable<HighlightOptions['parse_meta']>;
+
+class MarkingHighlighter implements HighlightConfig {
+	#marks: Overlays = [];
+	readonly #config: HighlightConfig;
+	readonly #all: Readonly<Record<string, unknown>>;
+	readonly #checked: ReadonlySet<string>;
+	readonly #fallback: string;
+
+	constructor(
+		create: (options: HighlightOptions) => HighlightConfig,
+		options: HighlightOptions,
+		all: Readonly<Record<string, unknown>>
+	) {
+		const own = options.parse_meta;
+		this.#config = create({
+			...options,
+			parse_meta: (raw, parsed) => this.#with_marks(own, raw, parsed)
+		});
+		this.#all = all;
+		this.#checked = new Set(Object.keys(options.twoslash || {}).map((n) => language_of(all, n)));
+		this.#fallback = options.default_language ?? '';
+	}
+
+	#with_marks(
+		own: ParseMeta | undefined,
+		raw: Parameters<ParseMeta>[0],
+		parsed: Parameters<ParseMeta>[1]
+	): ReturnType<ParseMeta> {
+		const read = own?.(raw, parsed) ?? parsed;
+		return this.#marks.length === 0
+			? read
+			: { ...read, overlays: [...(read.overlays ?? []), ...this.#marks] };
+	}
+
+	block(code: string, lang: string, meta: string, ctx: Context): HighlightedFence {
+		return this.#config.block(code, lang, meta, ctx);
+	}
+
+	inline(...args: Parameters<HighlightConfig['inline']>): ReturnType<HighlightConfig['inline']> {
+		return this.#config.inline(...args);
+	}
+
+	// @why mdsvex's block() takes no render options and its parse_meta sees only the raw meta, so a fence's overlays reach parse_meta through `#marks`, set and cleared around one synchronous block() (test: test/highlighters.test.ts › a fence's +++ / --- marks reach only its own block, and block() answers synchronously)
 	marked(
 		code: string,
 		lang: string,
 		meta: string,
 		ctx: Context,
 		overlays: Overlays
-	): HighlightedFence;
-	/** Whether a `twoslash` fence in this language has a checker. */
-	checks(lang: string): boolean;
-};
+	): HighlightedFence {
+		this.#marks = overlays;
+		try {
+			return this.#config.block(code, lang, meta, ctx);
+		} finally {
+			this.#marks = [];
+		}
+	}
+
+	checks(lang: string): boolean {
+		return this.#checked.has(language_of(this.#all, lang || this.#fallback));
+	}
+}
 
 const DEFAULT_WRAPPER = 'code-only';
 const MAX_HIGHLIGHTERS = 4;
@@ -94,25 +145,33 @@ export function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 	return (code, render) => (built ??= build())(code, render);
 }
 
-/** Whether `twoslash` is mdsvex's map of language to highlighter; refuses any other object.
+type TwoslashSetting = NonNullable<MdsvexHighlight['twoslash']>;
+
+/** Refuses a `twoslash` object that is neither mdsvex's map of language to highlighter nor
+ *  `{ svelte }`.
  *  @heisenbench linear in twoslash */
-export function is_map(
-	twoslash: NonNullable<ResolvedHighlight['highlight']['twoslash']>
-): twoslash is Record<string, HtmlHighlighter> {
-	if (typeof twoslash !== 'object') return false;
+export function check_twoslash(twoslash: TwoslashSetting): void {
+	if (typeof twoslash !== 'object') return;
 	const values = Object.entries(twoslash);
-	if (values.every(([, v]) => typeof v === 'function')) return true;
+	if (values.every(([, v]) => typeof v === 'function')) return;
 	if (values.length === 1 && values[0]![0] === 'svelte' && typeof values[0]![1] === 'boolean')
-		return false;
+		return;
 	throw new OgygiaError('content_twoslash_invalid', {
 		keys: values.map(([k, v]) => `${k}: ${typeof v}`).join(', ')
 	});
 }
 
+/** Whether a `twoslash` setting `check_twoslash` let through is mdsvex's map of language to
+ *  highlighter. */
+export function is_map(twoslash: TwoslashSetting): twoslash is Record<string, HtmlHighlighter> {
+	return typeof twoslash === 'object' && typeof twoslash.svelte !== 'boolean';
+}
+
 async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
 	const hl = await import('mdsvex/highlight');
 	const languages = await hl.load_default_languages();
-	const { twoslash, parse_meta, ...rest } = cfg.highlight;
+	const { twoslash, ...rest } = cfg.highlight;
+	if (twoslash) check_twoslash(twoslash);
 	let twoslash_map: HighlightOptions['twoslash'] = false;
 	if (twoslash && is_map(twoslash)) twoslash_map = twoslash;
 	else if (twoslash) {
@@ -135,31 +194,11 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 		...languages,
 		...rest.languages
 	};
-	let marks: Overlays = [];
-	const config = hl.create_highlight({
-		...rest,
-		languages: { ...languages, ...rest.languages },
-		twoslash: twoslash_map,
-		parse_meta: (raw, parsed) => {
-			const own = parse_meta?.(raw, parsed) ?? parsed;
-			return marks.length === 0 ? own : { ...own, overlays: [...(own.overlays ?? []), ...marks] };
-		}
-	});
-	const checked = new Set(Object.keys(twoslash_map || {}).map((name) => language_of(all, name)));
-	const fallback = rest.default_language ?? '';
-	return {
-		...config,
-		// @why mdsvex's block() takes no render options and its parse_meta sees only the raw meta, so a fence's overlays reach parse_meta through `marks`, set and cleared around one synchronous block() (test: test/highlighters.test.ts › a fence's +++ / --- marks reach only its own block, and block() answers synchronously)
-		marked(code, lang, meta, ctx, overlays) {
-			marks = overlays;
-			try {
-				return config.block(code, lang, meta, ctx);
-			} finally {
-				marks = [];
-			}
-		},
-		checks: (lang) => checked.has(language_of(all, lang || fallback))
-	};
+	return new MarkingHighlighter(
+		hl.create_highlight,
+		{ ...rest, languages: { ...languages, ...rest.languages }, twoslash: twoslash_map },
+		all
+	);
 }
 
 /** The language a fence name ends at, through its aliases.
@@ -190,9 +229,10 @@ export function normalize_highlight(
 ): ResolvedHighlight {
 	refuse_options(options, where, HIGHLIGHT_KEYS);
 	refuse_options(options.highlight, `${where}highlight.`, HIGHLIGHT_SETTING_KEYS);
+	const settings: HighlightSettings = options.highlight ?? {};
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
-		highlight: mdsvex_names(options.highlight ?? {}) as MdsvexHighlight
+		highlight: mdsvex_names(settings)
 	};
 }
 
@@ -239,7 +279,8 @@ export function fence_config_key(
 	];
 }
 
-function escape_braces(markup: string): string {
+/** Markup with each `{` and `}` as its character reference, so Svelte reads them as text. */
+export function escape_braces(markup: string): string {
 	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
 }
 

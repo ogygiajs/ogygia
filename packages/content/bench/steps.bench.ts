@@ -5,6 +5,7 @@
 import { bench } from '@bench/heisenbench/bench';
 import { mdsvex_names, refuse_options } from '../src/markdown/options.ts';
 import {
+	check_twoslash,
 	configure_highlight,
 	highlight,
 	is_map,
@@ -125,8 +126,8 @@ const map_of = (n: number): Record<string, typeof fake> =>
 	Object.fromEntries(Array.from({ length: n }, (_, i) => [`lang${i}`, fake]));
 
 bench(
-	'twoslash map: a map of many languages is read as one (linear)',
-	({ twoslash }) => (is_map(twoslash) ? 1 : 0),
+	'twoslash map: a map of many languages is checked and read as one (linear)',
+	({ twoslash }) => (check_twoslash(twoslash), is_map(twoslash) ? 1 : 0),
 	{
 		setup: () => ({ twoslash: map_of(SIZE) }),
 		scale: (_ctx, k) => ({ twoslash: map_of(SIZE * k) })
@@ -134,9 +135,10 @@ bench(
 );
 
 bench('twoslash map: { svelte: true } is not a map, and a mixed object is refused', () => {
+	check_twoslash({ svelte: true });
 	let n = is_map({ svelte: true }) ? 1 : 0;
 	try {
-		is_map({ svelte: true, typescript: fake } as never);
+		check_twoslash({ svelte: true, typescript: fake } as never);
 	} catch (e) {
 		n += (e as Error).message.length;
 	}

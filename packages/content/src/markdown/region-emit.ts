@@ -1,11 +1,9 @@
 // (not ./internal/server: that entry reaches Kit's `$app/*`, and this runs in a plain Node config)
 import { next_tag } from '@ogygia/core/internal/instruments';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { TAB_STOP_OK } from './highlight.ts';
+import { escape_braces, TAB_STOP_OK } from './highlight.ts';
 
 const SVELTE_TAG_G = /<(\/?)(svelte:[a-z]+)/g;
-const BRACE_OPEN_G = /\{/g;
-const BRACE_CLOSE_G = /\}/g;
 const LT_G = /</g;
 
 /** Where a Svelte source's module script is (`<script module>`, or the legacy `context="module"`),
@@ -71,12 +69,9 @@ export function try_region_emit(code: string, module_lines: string[]): RegionEmi
 
 	if (next_tag(template, 'script', 0) !== null) return null;
 
-	const html = template
-		.replaceAll(TAB_STOP_OK, '')
-		.replace(SVELTE_TAG_G, '&lt;$1$2')
-		.replace(BRACE_OPEN_G, '&#123;')
-		.replace(BRACE_CLOSE_G, '&#125;')
-		.trim();
+	const html = escape_braces(
+		template.replaceAll(TAB_STOP_OK, '').replace(SVELTE_TAG_G, '&lt;$1$2')
+	).trim();
 	// @why a `</script>` or `<!--` in the content would end the module script: every `<` in the JSON literal is `<` (test: test/region-emit.test.ts › JSON-escapes </script> in content so the module script cannot terminate early)
 	const html_json = JSON.stringify(html).replace(LT_G, '\\u003C');
 

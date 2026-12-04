@@ -93,8 +93,15 @@ export function refuse_options(
 	}
 }
 
+type Snake<S extends string> = S extends `${infer C}${infer R}`
+	? `${C extends Lowercase<C> ? C : `_${Lowercase<C>}`}${Snake<R>}`
+	: S;
+
+type SnakeKeys<T> = { [K in keyof T as Snake<K & string>]: T[K] };
+
 /** The camelCase `markdown.highlight` settings under mdsvex's own snake_case names.
  *  @heisenbench linear in settings */
+export function mdsvex_names<T extends object>(settings: T): SnakeKeys<T>;
 export function mdsvex_names(settings: object): Record<string, unknown> {
 	const out: Record<string, unknown> = {};
 	for (const [k, v] of Object.entries(settings))

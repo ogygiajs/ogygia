@@ -296,7 +296,7 @@
 			"name": "a snake_case spelling of an offered option names the camelCase one"
 		},
 		{
-			"site": "packages/content/src/markdown/highlight.ts > is_map > throw:0",
+			"site": "packages/content/src/markdown/highlight.ts > check_twoslash > throw:0",
 			"reason": "a twoslash object that is neither { svelte } nor a map of highlighters fails the build with content_twoslash_invalid, naming its keys, rather than being read as one or the other",
 			"test": "packages/content/test/twoslash-map.test.ts",
 			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code"

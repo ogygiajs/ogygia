@@ -28,9 +28,25 @@ const INLINE_SKIP: ReadonlySet<string> = new Set(['diff', 'markdown', 'md', 'mdx
 const DIFF_ADD = 'diff-add';
 const DIFF_REMOVE = 'diff-del';
 
+function marks_of(fence: Fence): Marks {
+	const m = fence.meta.marks;
+	if (typeof m !== 'object' || m === null) return {};
+	const diff = 'diff' in m && m.diff === true;
+	const inline = 'inline' in m ? m.inline : undefined;
+	const classes =
+		typeof inline === 'object' &&
+		inline !== null &&
+		'add' in inline &&
+		'remove' in inline &&
+		typeof inline.add === 'string' &&
+		typeof inline.remove === 'string'
+			? { add: inline.add, remove: inline.remove }
+			: undefined;
+	return { ...(diff ? { diff } : {}), ...(classes ? { inline: classes } : {}) };
+}
+
 function marked(fence: Fence, marks: Marks): Fence {
-	const have = fence.meta.marks as Marks | undefined;
-	return { ...fence, meta: { ...fence.meta, marks: { ...have, ...marks } } };
+	return { ...fence, meta: { ...fence.meta, marks: { ...marks_of(fence), ...marks } } };
 }
 
 /**
@@ -72,11 +88,11 @@ export function inline_markers(options: InlineMarkerOptions = {}): MetaParser {
  *  its source as written.
  *  @heisenbench linear in fence */
 export function take_marks(fence: Fence): Marked {
-	const marks = fence.meta.marks as Marks | undefined;
+	const marks = marks_of(fence);
 	const lang = fence.lang.toLowerCase();
 	let out: Marked = { source: fence.source, overlays: [] };
-	if (marks?.diff && !DIFF_SKIP.has(lang)) out = take_diff_lines(out.source);
-	if (marks?.inline && !INLINE_SKIP.has(lang)) {
+	if (marks.diff && !DIFF_SKIP.has(lang)) out = take_diff_lines(out.source);
+	if (marks.inline && !INLINE_SKIP.has(lang)) {
 		const inline = take_inline_marks(out.source, marks.inline);
 		out = { source: inline.source, overlays: [...out.overlays, ...inline.overlays] };
 	}
@@ -118,6 +134,8 @@ const TWOSLASH_CUTS: readonly string[] = [
 ];
 
 const BLANK_RE = /\s/;
+const PLUS = 43;
+const MINUS = 45;
 
 type Line = { end: number; first: number; last: number };
 
@@ -134,8 +152,6 @@ function line_of(src: string, i: number): Line {
 	return { end, first, last };
 }
 
-const PLUS = 43;
-const MINUS = 45;
 /** `+++added+++` and `---removed---` pairs: the delimiters taken out, what each pair held classed.
  *  @heisenbench linear in source */
 export function take_inline_marks(

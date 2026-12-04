@@ -23,13 +23,18 @@ function source_offset(src: string): (offset: number) => number {
 export function error_at(e: unknown): { line: number; column: number } {
 	const at = highlight_error_at(e);
 	if (at) return at;
-	const o = e as { line?: unknown; column?: unknown; start?: { line?: unknown; column?: unknown } };
-	const line = typeof o.line === 'number' ? o.line : o.start?.line;
-	const column = typeof o.column === 'number' ? o.column : o.start?.column;
-	return {
-		line: typeof line === 'number' ? line : 1,
-		column: typeof column === 'number' ? column : 0
-	};
+	const start = field(e, 'start');
+	const line = number_or(field(e, 'line'), number_or(field(start, 'line'), 1));
+	const column = number_or(field(e, 'column'), number_or(field(start, 'column'), 0));
+	return { line, column };
+}
+
+function field(o: unknown, key: string): unknown {
+	return typeof o === 'object' && o !== null ? Reflect.get(o, key) : undefined;
+}
+
+function number_or(value: unknown, fallback: number): number {
+	return typeof value === 'number' ? value : fallback;
 }
 
 /**

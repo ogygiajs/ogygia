@@ -14,6 +14,8 @@ const EXPLICIT_ID = /^\{#([A-Za-z0-9_:-]+)\}$/;
 const WS_G = /\s+/g;
 const MARKUP_G = /[&<]/g;
 const TEXT_G = /[&<{}"]/g;
+const PERMALINK_LABEL = `og-permalink-${random.uuid()}-`;
+const PERMALINK_LABEL_G = new RegExp(` aria-label="${PERMALINK_LABEL}(\\d+)"`, 'g');
 const ENTITY: Readonly<Record<string, string>> = {
 	'&': '&amp;',
 	'<': '&lt;',
@@ -84,13 +86,10 @@ export type DocumentOptions = {
 	overrides: readonly string[];
 };
 
-/** What one document's pass collected. */
-export type DocumentFacts = {
+type DocumentFacts = {
 	headings: Heading[];
 	links: LinkRef[];
-	/** A fence's code id, by its code, in document order. */
 	code_id: (code: string) => string | null;
-	/** mdsvex's output with each permalink's label in place, as static text. */
 	finish: (code: string) => string;
 };
 
@@ -162,7 +161,6 @@ export function document_plugin(
 	const headings: Heading[] = [];
 	const links: LinkRef[] = [];
 	const labels: string[] = [];
-	const label = `og-permalink-${random.uuid()}-`;
 	const code_ids = new Map<string, string[]>();
 	const stack: Array<{ depth: number; id: string }> = [];
 	const owners = new Map<string, string>();
@@ -197,6 +195,13 @@ export function document_plugin(
 			});
 		}
 	};
+
+	const elements: ParsePlugin = {};
+	for (const tag of slotted) {
+		const type = SLOTTED.get(tag)?.type;
+		if (type === undefined || type === 'link' || type === 'image' || type === 'heading') continue;
+		elements[type] = { parse: (node: View) => () => overridden(node) };
+	}
 
 	const plugin: ParsePlugin = {
 		name: 'ogygia',
@@ -244,7 +249,7 @@ export function document_plugin(
 							attributes: {
 								class: 'og-heading-anchor',
 								href: `#${id}`,
-								'aria-label': `${label}${labels.length - 1}`
+								'aria-label': `${PERMALINK_LABEL}${labels.length - 1}`
 							}
 						});
 					}
@@ -285,16 +290,35 @@ export function document_plugin(
 					else code_ids.set(code, [id]);
 				};
 			}
+		},
+		...elements,
+		...(slotted.has('li') || slotted.has('input') ? list_item_handler(later, overridden) : {}),
+		...(TABLE_PARTS.some((t) => slotted.has(t)) ? table_handlers(slotted, later) : {})
+	};
+
+	return {
+		plugin,
+		facts: {
+			headings,
+			links,
+			code_id: (code) => code_ids.get(code)?.shift() ?? null,
+			finish: (code) =>
+				labels.length === 0
+					? code
+					: code.replace(
+							PERMALINK_LABEL_G,
+							(_, i: string) => ` aria-label="${escaped(labels[Number(i)]!, TEXT_G)}"`
+						)
 		}
 	};
-	const handlers = plugin as Record<string, unknown>;
-	for (const tag of slotted) {
-		const type = SLOTTED.get(tag)?.type;
-		if (type === undefined || type === 'link' || type === 'image' || type === 'heading') continue;
-		handlers[type] = { parse: (node: View) => () => overridden(node) };
-	}
-	if (slotted.has('li') || slotted.has('input')) {
-		handlers.list_item = {
+}
+
+function list_item_handler(
+	later: Array<() => void>,
+	overridden: (node: View) => void
+): ParsePlugin {
+	return {
+		list_item: {
 			parse: (node: View) => () => {
 				const checked: unknown = node.attrs.checked;
 				if (typeof checked === 'boolean' && !node.pending) {
@@ -314,32 +338,36 @@ export function document_plugin(
 				}
 				overridden(node);
 			}
-		};
-	}
-	if (TABLE_PARTS.some((t) => slotted.has(t))) {
-		const element = (node: View, tag: string, attributes: Attributes = {}): void =>
-			slotted.has(tag)
-				? as_html(node, SLOT_TAG, { tag, ...attributes })
-				: as_html(node, tag, attributes);
-		const cells = (row: View, tag: string, align: readonly unknown[]): void => {
-			let i = 0;
-			for (let c = row.first_child; c; c = c.next) {
-				if (c.type !== 'table_cell') continue;
-				const a = align[i++];
-				element(c, tag, typeof a === 'string' && a !== 'none' ? { align: a } : {});
-			}
-		};
-		handlers.table_row = {
+		}
+	};
+}
+
+function table_handlers(slotted: ReadonlySet<string>, later: Array<() => void>): ParsePlugin {
+	const element = (node: View, tag: string, attributes: Attributes = {}): void =>
+		slotted.has(tag)
+			? as_html(node, SLOT_TAG, { tag, ...attributes })
+			: as_html(node, tag, attributes);
+	const cells = (row: View, tag: string, align: readonly unknown[]): void => {
+		let i = 0;
+		for (let c = row.first_child; c; c = c.next) {
+			if (c.type !== 'table_cell') continue;
+			const a = align[i++];
+			element(c, tag, typeof a === 'string' && a !== 'none' ? { align: a } : {});
+		}
+	};
+	return {
+		table_row: {
 			parse: (node: View) => () => {
 				if (node.prev?.type === 'table_header' && !node.pending)
 					node.wrap_from('html', { tag: 'tbody' });
 			}
-		};
-		handlers.table = {
+		},
+		table: {
 			parse: (table: View) => () => {
 				if (table.pending) return;
 				later.push(() => {
-					const align = (table.attrs.alignments ?? []) as readonly unknown[];
+					const alignments = table.attrs.alignments;
+					const align: readonly unknown[] = Array.isArray(alignments) ? alignments : [];
 					for (let part = table.first_child; part; part = part.next) {
 						if (part.type === 'table_header') {
 							const tr = part.wrap_inner('html');
@@ -357,22 +385,6 @@ export function document_plugin(
 					element(table, 'table');
 				});
 			}
-		};
-	}
-
-	return {
-		plugin,
-		facts: {
-			headings,
-			links,
-			code_id: (code) => code_ids.get(code)?.shift() ?? null,
-			finish: (code) =>
-				labels.length === 0
-					? code
-					: code.replace(
-							new RegExp(` aria-label="${label}(\\d+)"`, 'g'),
-							(_, i: string) => ` aria-label="${escaped(labels[Number(i)]!, TEXT_G)}"`
-						)
 		}
 	};
 }

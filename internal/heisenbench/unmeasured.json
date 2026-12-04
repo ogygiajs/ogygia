@@ -11793,7 +11793,7 @@
 			"reason": "once per config key: dynamic-imports mdsvex/highlight and its grammars, which Heisenbench refuses inside its measuring window (fs.realpathSync); the highlighter tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > start_highlighter > map:0~734b92",
+			"id": "packages/content/src/markdown/highlight.ts > MarkingHighlighter > constructor > map:0~4390f1",
 			"reason": "the languages of the twoslash map, once per highlighter start (see start_highlighter); its work is language_of, which the alias growth case in bench/steps.bench.ts counts"
 		},
 		{
@@ -11845,11 +11845,11 @@
 			"reason": "turns one mdsvex node view (a live tree node, not cloneable) into an html node: clears its attrs and sets its tag and attributes"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > cells",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > cells",
 			"reason": "one table row's cells (mdsvex node views, not cloneable) to th or td with their alignment, linear in the row; only with a table part override; the overrides tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > element",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > element",
 			"reason": "one table part (a node view, not cloneable) to its own tag or to the override slot: one as_html call"
 		},
 		{
@@ -11869,15 +11869,15 @@
 			"reason": "claims an explicit {#id} through mdsvex's plugin context (ctx.id, not cloneable) and turns a taken id into content_heading_id_taken; the heading id tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > list_item > parse",
+			"id": "packages/content/src/markdown/document.ts > list_item_handler > list_item > parse",
 			"reason": "the list_item step mdsvex calls with a node view (not cloneable), only with an li or input override; it returns the step below"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > list_item > parse > <anonymous>~0428a8",
+			"id": "packages/content/src/markdown/document.ts > list_item_handler > list_item > parse > <anonymous>~0428a8",
 			"reason": "queues a task item's checkbox (a node view, not cloneable) for the document's end and slots the item; the task list override tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > list_item > parse > <anonymous>~0428a8 > push:0~f854b3",
+			"id": "packages/content/src/markdown/document.ts > list_item_handler > list_item > parse > <anonymous>~0428a8 > push:0~f854b3",
 			"reason": "at the document's end, prepends a slotted disabled checkbox and a space to one task item node view (not cloneable)"
 		},
 		{
@@ -11901,23 +11901,23 @@
 			"reason": "hands one image node view (not cloneable) and its alt text to overridden; the image override tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > table > parse",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse",
 			"reason": "the table step mdsvex calls with a node view (not cloneable), only with a table part override; it returns the step below"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > table > parse > <anonymous>~457160",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse > <anonymous>~7c6867",
 			"reason": "queues one table's rewrite (a node view, not cloneable) for the document's end; the table override tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > table > parse > <anonymous>~457160 > push:0~8e9280",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table > parse > <anonymous>~7c6867 > push:0~26f948",
 			"reason": "at the document's end, rewrites one table node view (not cloneable) into its thead, tbody, tr, th and td parts, linear in its cells"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > table_row > parse",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table_row > parse",
 			"reason": "the table_row step mdsvex calls with a node view (not cloneable), only with a table part override; it returns the step below"
 		},
 		{
-			"id": "packages/content/src/markdown/document.ts > document_plugin > table_row > parse > <anonymous>~8edab3",
+			"id": "packages/content/src/markdown/document.ts > table_handlers > table_row > parse > <anonymous>~8edab3",
 			"reason": "wraps the rows after a table's header in one tbody node (node views, not cloneable)"
 		},
 		{
@@ -11989,7 +11989,7 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
-			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_compile_failed > details",
+			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_metadata_unread > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
