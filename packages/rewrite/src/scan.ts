@@ -86,13 +86,13 @@ export function scan_state(region: boolean): ScanState {
 
 function keep(state: ScanState, k: number): void {
 	const kinds = state.kinds;
-	for (let j = kinds.length - 1; j >= k; j--) {
-		const kind = kinds[j];
+	while (kinds.length > k) {
+		const kind = kinds.pop()!;
+		if (kind === 0) continue;
 		if ((kind & K_REGION) !== 0) state.regions--;
 		if ((kind & K_TEMPLATE) !== 0) state.templates--;
 		if ((kind & K_SHADOW) !== 0) state.shadows--;
 	}
-	if (kinds.length > k) kinds.length = k;
 }
 
 function opened(state: ScanState, kind: number): void {

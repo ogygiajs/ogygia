@@ -608,31 +608,25 @@ export class OpenElements {
 	#cut(k: number): void {
 		const names = this.#names;
 		const flags = this.#flags;
+		const aliases = this.#aliases;
 		for (let j = names.length - 1; j >= k; j--) {
-			((flags[j] & E_CAMEL) !== 0 ? this.#camel : this.#by_name).get(names[j])!.pop();
-			const alias = this.#aliases[j];
+			const f = flags.pop()!;
+			const name = names.pop()!;
+			((f & E_CAMEL) !== 0 ? this.#camel : this.#by_name).get(name)!.pop();
+			const alias = aliases.pop()!;
 			if (alias !== '') {
 				this.#aliased--;
 				this.#alias.get(alias)!.pop();
 			}
+			this.#codes.pop();
+			if ((f & E_SPECIAL) !== 0) this.#special.pop();
+			if ((f & E_SCOPE) !== 0) this.#scope.pop();
+			if ((f & E_BUTTON) !== 0) this.#button.pop();
+			if ((f & E_LIST) !== 0) this.#list.pop();
+			if ((f & E_HEADING) !== 0) this.#heading.pop();
+			if ((f & E_HTML) !== 0) this.#html.pop();
 		}
-		names.length = k;
-		flags.length = k;
-		this.#codes.length = k;
-		this.#aliases.length = k;
-		trim(this.#special, k);
-		trim(this.#scope, k);
-		trim(this.#button, k);
-		trim(this.#list, k);
-		trim(this.#heading, k);
-		trim(this.#html, k);
 	}
-}
-
-function trim(list: number[], k: number): void {
-	let n = list.length;
-	while (n !== 0 && list[n - 1] >= k) n--;
-	list.length = n;
 }
 
 function html_flags(name: string): number {

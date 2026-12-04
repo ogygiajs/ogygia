@@ -1,6 +1,6 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
-import { attr_cuts, decode, HTML_SPACE, VOID, type AttrCut } from './reversible.ts';
+import { attr_cuts, decode, drop_to, HTML_SPACE, VOID, type AttrCut } from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
@@ -246,7 +246,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	let mark_end = -1;
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 2) {
-			holds_at.length = at.open.cut;
+			drop_to(holds_at, at.open.cut);
 			if (at.name === HELD) {
 				if (at.start !== mark_end)
 					return {
@@ -259,7 +259,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 			continue;
 		}
 		if (at.kind !== 1) continue;
-		holds_at.length = at.open.cut;
+		drop_to(holds_at, at.open.cut);
 		const parent_holds = holds_at.length === 0 ? -1 : holds_at[holds_at.length - 1];
 		if (at.open.pushed) holds_at.push(-1);
 		const name = at.name;

@@ -323,6 +323,12 @@ interface Frame {
  *  a test holds them equal). */
 export const STAND_IN_TAGS: ReadonlySet<string> = IMPLIED_CLOSERS;
 
+/** `list` cut to its first `k` entries: a reader's per-element frames following `OpenElements.cut`
+ *  (one pop per element closed; a tag that closes nothing costs nothing). */
+export function drop_to(list: unknown[], k: number): void {
+	while (list.length > k) list.pop();
+}
+
 /** `OpenElements.would_close`: the parser ignores this start tag (a form in a form). */
 const DROP = -2;
 
@@ -438,7 +444,7 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 			if (name === 'body') in_body = true;
 			const open = tok.open;
 			if (open.ignored) continue;
-			stack.length = open.cut;
+			drop_to(stack, open.cut);
 			const parent = stack[stack.length - 1];
 			const foreign = tok.space;
 			let owned =
@@ -460,7 +466,7 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 				for (const f of stack) if (f.host !== -1) planned[f.host] = true;
 			if (open.pushed) stack.push({ host, owned });
 		} else if (tok.t === 'end') {
-			stack.length = tok.open.cut;
+			drop_to(stack, tok.open.cut);
 		}
 	}
 	return planned;
@@ -542,7 +548,7 @@ export function mark_with(
 			if (open.ignored) continue;
 			let escapes = false;
 			for (let j = open.cut; j < stack.length; j++) if (stack[j].host !== -1) escapes = true;
-			stack.length = open.cut;
+			drop_to(stack, open.cut);
 			const parent = top();
 			const foreign = tok.space;
 			const custom = in_body && is_custom(name, foreign);
@@ -612,7 +618,7 @@ export function mark_with(
 				const f = stack[j];
 				if (f.host !== -1) hosts.get(f.host)!.inner_end = tok.start;
 			}
-			stack.length = k;
+			drop_to(stack, k);
 			last_was_pre_start = false;
 			continue;
 		}
@@ -982,7 +988,7 @@ export function settle(
 			if (stand_in) elements.start('og-as', self, false, false, name);
 			else elements.start(name, self, false, tag_html_attrs(html, name, tok.name_end));
 			if (elements.ignored) continue;
-			stack.length = elements.cut;
+			drop_to(stack, elements.cut);
 			// the rewrite (a tag without ogygia's marks has nothing to remove: no Set made for it)
 			const remove = has_og ? new Set<string>() : NO_REMOVE;
 			if (og_s) remove.add('og-s');
@@ -1051,7 +1057,7 @@ export function settle(
 				out.push(html.slice(pos, tok.start), '</og-as>');
 				pos = tok.end;
 			}
-			stack.length = k;
+			drop_to(stack, k);
 			continue;
 		}
 	}
@@ -1111,14 +1117,14 @@ export function with_used_sheets(html: string, used: readonly UsedSheet[]): stri
 	const og_in = og_within(html);
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.t === 'end') {
-			stack.length = tok.open.cut;
+			drop_to(stack, tok.open.cut);
 			continue;
 		}
 		if (tok.t !== 'start') continue;
 		const name = tok.name;
 		const open = tok.open;
 		if (open.ignored) continue;
-		stack.length = open.cut;
+		drop_to(stack, open.cut);
 		const parent = stack[stack.length - 1];
 		const owner = parent ? parent.owner : -1;
 		const has_og = og_in(tok.start, tok.end);
