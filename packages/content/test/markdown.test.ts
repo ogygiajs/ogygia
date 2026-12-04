@@ -59,6 +59,18 @@ const text_of = (html: string): string =>
 		.replace(/&lt;/g, '<')
 		.replace(/&amp;/g, '&');
 
+const FENCE_OF_SPECIALS = `${dedent`
+	\`\`\`ts
+	const s = \`a \${b}\` + "\\\\n" + {c};
+	\`\`\`
+`}\n`;
+
+const TEXT_FENCE = `${dedent`
+	\`\`\`text
+	const a = 1;
+	\`\`\`
+`}\n`;
+
 describe('code dialect', () => {
 	it('an option mdsvex 1.x removed fails the build, naming it and what to use instead', () => {
 		const removed: ReadonlyArray<readonly [object, string]> = [
@@ -195,7 +207,7 @@ describe('code dialect', () => {
 	});
 
 	it('a code block reaches Svelte as one {@html} string, and renders its code as written', async () => {
-		const fence = '```ts\nconst s = `a ${b}` + "\\\\n" + {c};\n```\n';
+		const fence = FENCE_OF_SPECIALS;
 		const code = await compiled(ogygiaPreprocess(), { content: fence, filename: '/x/html.md' });
 		const pre = /<pre\b[^>]*>([\s\S]*?)<\/pre>/.exec(code)?.[1] ?? '';
 		expect(pre.startsWith('{@html `')).toBe(true);
@@ -212,7 +224,7 @@ describe('code dialect', () => {
 	});
 
 	it('a region page carries its code block as markup, with no {@html} left in it', async () => {
-		const fence = '```ts\nconst s = `a ${b}` + "\\\\n" + {c};\n```\n';
+		const fence = FENCE_OF_SPECIALS;
 		const code = await compiled(ogygiaPreprocess({ region: true }), {
 			content: fence,
 			filename: '/x/region-html.md'
@@ -227,7 +239,13 @@ describe('code dialect', () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
 			for (const lang of ['text', 'txt', 'plaintext', 'Text']) {
-				const code = await render(`\`\`\`${lang}\nconst a = "x" <b>\n\`\`\`\n`);
+				const code = await render(
+					`${dedent`
+					\`\`\`${lang}
+					const a = "x" <b>
+					\`\`\`
+				`}\n`
+				);
 				expect(code, lang).toContain('const a = &quot;x&quot; &lt;b&gt;');
 				if (lang === 'text') expect(code, lang).not.toContain('data-lang=');
 				else expect(code, lang).toContain(`data-lang="${lang}"`);
@@ -243,7 +261,7 @@ describe('code dialect', () => {
 		const code = await compiled(
 			ogygiaPreprocess({ highlight: { defaultLanguage: 'typescript' } }),
 			{
-				content: '```text\nconst a = 1;\n```\n',
+				content: TEXT_FENCE,
 				filename: '/x/default-text.md'
 			}
 		);
@@ -255,7 +273,7 @@ describe('code dialect', () => {
 		const code = await compiled(
 			ogygiaPreprocess({ highlight: { languages: { text: 'typescript' } } }),
 			{
-				content: '```text\nconst a = 1;\n```\n',
+				content: TEXT_FENCE,
 				filename: '/x/own-text.md'
 			}
 		);
@@ -769,18 +787,39 @@ describe('prose as mdsvex 0.x wrote it', () => {
 	});
 
 	it('a trailing backslash breaks a line and two trailing spaces do not, as the markdown docs say', async () => {
-		const c = await render('one  \ntwo\\\nthree\n');
-		expect(body(c)).toContain('<p>one  \ntwo<br />\nthree</p>');
+		const c = await render(
+			`${dedent`
+			one${'  '}
+			two\\
+			three
+		`}\n`
+		);
+		expect(body(c)).toContain(dedent`
+			<p>one${'  '}
+			two<br />
+			three</p>
+		`);
 	});
 
 	it('a footnote renders, with its list at the end of the page, as the markdown docs say', async () => {
-		const c = await render('A note[^1].\n\n[^1]: The note.\n');
+		const c = await render(
+			`${dedent`
+			A note[^1].
+
+			[^1]: The note.
+		`}\n`
+		);
 		expect(body(c)).toContain('<a href="#fn-1" id="fnref-1" role="doc-noteref">1</a>');
 		expect(body(c)).toContain('<section class="footnotes" role="doc-endnotes"');
 	});
 
 	it('a task list item is a plain li with its checkbox, as the markdown docs say', async () => {
-		const c = await render('- [ ] todo\n- [x] done\n');
+		const c = await render(
+			`${dedent`
+			- [ ] todo
+			- [x] done
+		`}\n`
+		);
 		expect(body(c)).toContain('<li><input type="checkbox" disabled /> todo</li>');
 		expect(body(c)).toContain('<li><input type="checkbox" checked disabled /> done</li>');
 		expect(body(c)).not.toContain('task-list');

@@ -1,5 +1,6 @@
 import { CompilerSession, compile_inputs, type NodeView, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
+import { dedent } from '@ogygia/core/plugin/utils';
 import { is_docs_page } from './docs-page.ts';
 import { table_starts, waive } from './tables.ts';
 import { Rewrite, type WrittenPages } from './written.ts';
@@ -117,11 +118,26 @@ function trimmed(md: string, ranges: readonly Range[]): Range[] {
 }
 
 function pair(page: Rewrite, md: string, words: readonly Range[], codes: readonly Range[]): void {
-	page.insert('\n\n<section class="og-pair">\n<div class="og-words">\n\n');
+	page.insert(
+		`\n\n${dedent`
+		<section class="og-pair">
+		<div class="og-words">
+	`}\n\n`
+	);
 	for (const [s, e] of trimmed(md, words)) page.copy(s, e);
-	page.insert('\n\n</div>\n<div class="og-codes">\n\n');
+	page.insert(
+		`\n\n${dedent`
+		</div>
+		<div class="og-codes">
+	`}\n\n`
+	);
 	for (const [s, e] of trimmed(md, codes)) page.copy(s, e);
-	page.insert('\n\n</div>\n</section>\n\n');
+	page.insert(
+		`\n\n${dedent`
+		</div>
+		</section>
+	`}\n\n`
+	);
 }
 
 /** The page as pairs, with each table's waiver, or null for a page with no top-level example and

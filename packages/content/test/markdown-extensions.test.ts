@@ -6,6 +6,7 @@ import { __set_build_cache_root } from '@ogygia/compiler';
 import type { NodeView } from 'mdsvex/compile';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { compiled } from './_compile.ts';
+import { dedent } from '@ogygia/core/plugin/utils';
 import {
 	EXTENSION_API,
 	hold_markdown_extensions,
@@ -140,20 +141,19 @@ describe('markdown extensions', () => {
 	});
 });
 
-const MOVED_PAGE = [
-	'## Top',
-	'',
-	'### A',
-	'',
-	'### B',
-	'',
-	'[x](/y)',
-	'',
-	'```ts',
-	'let a = 1;',
-	'```',
-	''
-].join('\n');
+const MOVED_PAGE = `${dedent`
+	## Top
+
+	### A
+
+	### B
+
+	[x](/y)
+
+	\`\`\`ts
+	let a = 1;
+	\`\`\`
+`}\n`;
 
 const MOVED_WRITTEN: readonly number[] = [0, 1, 2, 3, 4, 9, 10, 11, 12, 5, 6, 7, 8];
 
@@ -197,23 +197,22 @@ describe('a page an earlier transform rewrote', () => {
 
 describe('a page content rewrites itself before it parses', () => {
 	it('a link after a callout and a code group names the line it was written on', async () => {
-		const page = [
-			'::: tip Note',
-			'[a](/a)',
-			':::',
-			'',
-			'::: code-group',
-			'```bash [npm]',
-			'npm i x',
-			'```',
-			'```bash [pnpm]',
-			'pnpm add x',
-			'```',
-			':::',
-			'',
-			'[b](/b)',
-			''
-		].join('\n');
+		const page = `${dedent`
+			::: tip Note
+			[a](/a)
+			:::
+
+			::: code-group
+			\`\`\`bash [npm]
+			npm i x
+			\`\`\`
+			\`\`\`bash [pnpm]
+			pnpm add x
+			\`\`\`
+			:::
+
+			[b](/b)
+		`}\n`;
 		const code = await compile_plain('/app/src/content/ext/callout.md', page);
 		expect(/"href":"\/a","text":"a","line":(\d+)/.exec(code)?.[1]).toBe('2');
 		expect(/"href":"\/b","text":"b","line":(\d+)/.exec(code)?.[1]).toBe('14');
