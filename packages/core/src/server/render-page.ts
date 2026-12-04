@@ -744,11 +744,6 @@ export function render_page_version(
 	return m.version;
 }
 
-/**
- * Do the page views of route `id` keep their facts for their holes? Only where what a page's render
- * saw is what a lookup answers: a route the build knows (not in dev) whose `page.data` no universal
- * load can change.
- */
 function keeps_facts(id: string | null): boolean {
 	return id !== null && server_ports()?.render_page_nodes?.[id]?.universal === false;
 }
@@ -816,7 +811,6 @@ function keep_minted(request: Request): void {
 	});
 }
 
-/** The page version this request may render kept facts of ({@link KEPT_FACTS_READ}), or null. */
 function kept_version(event: RequestEvent): string | null {
 	const request = event.request;
 	const version = asked_versions.get(request) ?? null;
@@ -825,11 +819,6 @@ function kept_version(event: RequestEvent): string | null {
 	return KEPT_FACTS_READ.decide({ venue, version: version ? 'one' : 'none' }) ? version : null;
 }
 
-/**
- * The leaf keys a lookup by `plan` leaves out of what the page's render saw, or null when that
- * cannot be told from the build's answer: a layout whose keys are not known, or one that can
- * return a key the page's own load returns (the page's value would hide the layout's).
- */
 function left_out(plan: NodeMask): readonly string[] | null {
 	const leaf = plan.nodes[plan.nodes.length - 1];
 	if (leaf === null || leaf === true) return null;
@@ -841,9 +830,6 @@ function left_out(plan: NodeMask): readonly string[] | null {
 	return leaf;
 }
 
-/** Every key of `data` (a page's server data) is one the build says one of `plan`'s loads can
- *  return. When one is not, the build's answer is wrong, and what the lookup would leave out cannot
- *  be told. */
 function every_key_listed(plan: NodeMask, data: Record<string, unknown>): boolean {
 	const listed = new Set<string>();
 	for (const node of plan.nodes)
@@ -852,13 +838,6 @@ function every_key_listed(plan: NodeMask, data: Record<string, unknown>): boolea
 	return true;
 }
 
-/**
- * The facts this request's page view kept for it, as a lookup by this request would answer them:
- * the page's server data (a kept route has no universal load), without the keys of a load the
- * lookup would leave out. Undefined, and the request looks its page up, when nothing is kept for
- * it, or what the lookup would answer cannot be told from what was kept (a layout whose keys the
- * build does not know or shares with the page's load, or a key no load's answer names).
- */
 function kept_for(
 	event: RequestEvent,
 	page: URL,
