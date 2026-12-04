@@ -1,7 +1,3 @@
-// The server's answer (does a hole's tree read the page, so its render needs the page lookup) is
-// about the SERVER render: a read the server runs counts even where the client seed never runs it,
-// and a read only the client runs does not (#2388). Datashake's answers through the compiler's
-// relocation, as a build patches the server manifest.
 import { describe, expect, test } from 'vitest';
 import { dedent } from '@ogygia/core/contract';
 import {
@@ -45,6 +41,30 @@ const files: Record<string, string> = {
 			import { page } from '$app/state';
 		</script>
 		<p>{page.data.user}</p>
+	`,
+	'/app/ClientSsr.svelte': dedent`
+		<script>
+			import { page } from '$app/state';
+			const v = !import.meta.env.SSR && page.data.theme;
+		</script>
+		<p>{v}</p>
+	`,
+	'/app/ServerHelper.svelte': dedent`
+		<script>
+			import { page } from '$app/state';
+			import { secret_of } from './secret.ts';
+			const v = import.meta.env.SSR ? secret_of(page) : null;
+		</script>
+		<p>{v}</p>
+	`,
+	'/app/secret.ts': 'export function secret_of(p) { return p.data.secret; }\n',
+	'/app/ServerParams.svelte': dedent`
+		<script>
+			import { page } from '$app/state';
+			let v = null;
+			if (import.meta.env.SSR) v = page.params.slug;
+		</script>
+		<p>{v}</p>
 	`
 };
 
@@ -52,7 +72,10 @@ const HOLES: Record<string, string> = {
 	aaaaaaaaaaaa: '/app/ServerSide.svelte',
 	bbbbbbbbbbbb: '/app/ServerSsr.svelte',
 	cccccccccccc: '/app/ClientSide.svelte',
-	dddddddddddd: '/app/Both.svelte'
+	dddddddddddd: '/app/Both.svelte',
+	eeeeeeeeeeee: '/app/ClientSsr.svelte',
+	ffffffffffff: '/app/ServerHelper.svelte',
+	gggggggggggg: '/app/ServerParams.svelte'
 };
 
 function server_answer(reads: PageReads): Record<string, boolean> {
@@ -108,16 +131,41 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 	test('a read only the server runs needs the lookup; one only the client runs does not; the client seed keeps only what the client reads', async () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
-		await r.settle(async () => null);
-		expect(server_answer(r)).toEqual({
+		await r.settle(async (spec) => (spec === './secret.ts' ? { id: '/app/secret.ts' } : null));
+		expect(server_answer(r)).toMatchObject({
 			aaaaaaaaaaaa: true,
 			bbbbbbbbbbbb: true,
-			cccccccccccc: false,
-			dddddddddddd: true
+			dddddddddddd: true,
+			eeeeeeeeeeee: false
 		});
 		expect(r.keys('/app/ServerSide.svelte')).toEqual(new Set());
 		expect(r.keys('/app/ServerSsr.svelte')).toEqual(new Set());
 		expect(r.keys('/app/ClientSide.svelte')).toEqual(new Set(['theme']));
+		expect(r.keys('/app/ClientSsr.svelte')).toEqual(new Set(['theme']));
 		expect(r.keys('/app/Both.svelte')).toEqual(new Set(['user']));
+	});
+
+	test('a server with a global window of its own runs a `typeof window` branch, so the server answer trusts only import.meta.env.SSR', async () => {
+		const r = page_reads((f) => files[f] ?? null);
+		for (const [f, code] of Object.entries(files)) r.module(f, code);
+		await r.settle(async () => null);
+		expect(server_answer(r).cccccccccccc).toBe(true);
+		expect(r.server('/app/ClientSide.svelte')).toBe(true);
+	});
+
+	test('a helper handed the page only in a server-only branch needs the lookup, and the client seed carries nothing for it', async () => {
+		const r = page_reads((f) => files[f] ?? null);
+		for (const [f, code] of Object.entries(files)) r.module(f, code);
+		await r.settle(async (spec) => (spec === './secret.ts' ? { id: '/app/secret.ts' } : null));
+		expect(server_answer(r).ffffffffffff).toBe(true);
+		expect(r.keys('/app/ServerHelper.svelte')).toEqual(new Set());
+	});
+
+	test('page.params read only in a server-only branch needs the lookup', async () => {
+		const r = page_reads((f) => files[f] ?? null);
+		for (const [f, code] of Object.entries(files)) r.module(f, code);
+		await r.settle(async () => null);
+		expect(server_answer(r).gggggggggggg).toBe(true);
+		expect(r.keys('/app/ServerParams.svelte')).toEqual(new Set());
 	});
 });
