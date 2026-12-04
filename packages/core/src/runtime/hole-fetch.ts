@@ -29,15 +29,25 @@ export type HoleFetch = {
 	renewed?: (fresh: string) => void;
 };
 
+const RENEWED_EARLY = 'renew-window';
+
 /** A hole's fetch: its request started ({@link start_hole}), its answer read ({@link read_hole}).
  *  A capability this clock knows is gone asks for its renewal at once: asked as it is, the server
- *  could only refuse it. */
+ *  could only refuse it. When the server says it is not gone yet (this clock runs ahead by more
+ *  than the capability's life), the hole asks as it is, once. */
 export async function fetch_hole(endpoint: string, opts: HoleFetch = {}): Promise<VerifiedHtml> {
 	if (!is_allowed_region_endpoint(endpoint)) {
 		if (import.meta.env.DEV) warn('region_endpoint_foreign', { endpoint });
 		throw new Error('foreign region endpoint');
 	}
-	if (capability_gone(endpoint)) return answer_of(endpoint, await renew_hole(endpoint, opts));
+	if (capability_gone(endpoint)) {
+		const res = await renew_hole(endpoint, opts);
+		if (res.status !== 403 || deny_of(res, endpoint) !== RENEWED_EARLY)
+			return answer_of(endpoint, res);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an answer not read: its cancel failing has nothing to stop
+		void res.body?.cancel().catch(() => {});
+		return answer_of(endpoint, await start_hole(endpoint, opts));
+	}
 	return read_hole(endpoint, start_hole(endpoint, opts), opts);
 }
 
