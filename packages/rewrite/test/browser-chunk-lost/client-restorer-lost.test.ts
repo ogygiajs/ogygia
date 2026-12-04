@@ -10,7 +10,7 @@ import client from '../../src/client.ts';
 const SAID =
 	server.browser === 'webkit' ? /^TypeError: Importing a module script failed\.$/ : /restore\.ts/;
 
-test('a restorer that does not load is said, and the answers waiting for it go on', async () => {
+test('a restorer that does not load is said before the wait for it settles, and the answers waiting for it go on', async () => {
 	const printed = vi.spyOn(console, 'error').mockImplementation(() => {});
 	const w = window as PageGlobals;
 	client.boot!({ kitPage: false });
@@ -20,7 +20,7 @@ test('a restorer that does not load is said, and the answers waiting for it go o
 	expect(wait).toBeInstanceOf(Promise);
 	await wait;
 	await w.__og_restore_ready;
-	await vi.waitFor(() => expect(printed).toHaveBeenCalledTimes(1));
+	expect(printed).toHaveBeenCalledTimes(1);
 	expect(String(printed.mock.calls[0][0])).toMatch(SAID);
 	expect(w.__og_restore).toBeUndefined();
 	expect(tpl.content.firstElementChild!.outerHTML).toBe('<p>as it came</p>');
