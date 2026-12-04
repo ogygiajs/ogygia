@@ -1966,7 +1966,7 @@ describe('the build legs', () => {
 			module() {},
 			settle: async (resolve: unknown) => void settled.push(resolve),
 			keys,
-			route: () => false,
+			server: () => null,
 			why: (id: string) => (id.endsWith('Counter.svelte') ? { why: 'a spread', line: 2 } : null),
 			dev: async () => ({ keys: null, why: [] })
 		};
@@ -2580,7 +2580,7 @@ describe('the dev server', () => {
 				module() {},
 				settle: async () => {},
 				keys: () => null,
-				route: () => false,
+				server: () => null,
 				why: () => null,
 				dev: async () => ({ keys: null, why: [] })
 			};

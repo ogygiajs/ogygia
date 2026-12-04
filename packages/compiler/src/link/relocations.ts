@@ -72,7 +72,7 @@ export interface RelocateCx {
 	module_ids(): Iterable<string>;
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
 	 *  hole looks the page up. */
-	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route'> | null;
+	readonly page_reads: Pick<PageReadsSink, 'server'> | null;
 	/** The URL of the runtime the server leg's pages load, named from everything it compiled. */
 	runtime_url(): string;
 }
@@ -107,8 +107,8 @@ const PAGE_DATA_READS: Relocation = {
 			ids.some((d) => KIT_PAGE_MODULE_RE.test(clean(d)));
 		const reads_itself = (id: string, info: GraphInfo) => {
 			const c = clean(id);
-			const k = page_reads.keys(c);
-			if (k !== null) return k === 'unknown' || k.size > 0 || page_reads.route(c);
+			const s = page_reads.server(c);
+			if (s !== null) return s;
 			if (KIT_PAGE_MODULE_RE.test(c)) return false;
 			return (
 				!!info &&

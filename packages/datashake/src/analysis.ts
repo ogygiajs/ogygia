@@ -33,7 +33,11 @@ const WHOLE_USE: ReadonlyMap<string, string> = new Map([
 	['ReturnStatement', '`page.data` is returned whole'],
 	['ArrowFunctionExpression', '`page.data` is returned whole']
 ]);
-const FLIP_SIDE: Readonly<Record<'server' | 'client', 'server' | 'client'>> = {
+/** Which run an answer is about: the client's (what its seed must carry) or the server render's
+ *  (whether it needs the page lookup). A branch the other side alone runs reads nothing here. */
+export type Side = 'server' | 'client';
+
+const FLIP_SIDE: Readonly<Record<Side, Side>> = {
 	server: 'client',
 	client: 'server'
 };
@@ -81,11 +85,13 @@ export function page_data_keys(
 	return page_data_keys_answer(code, id, kind).keys;
 }
 
-/** The same answer with the reason an `'all'` was given (for the build report). */
+/** The same answer with the reason an `'all'` was given (for the build report), about `side`'s run
+ *  (the client's by default: what its seed carries). */
 export function page_data_keys_answer(
 	code: string,
 	id: string,
-	kind: 'svelte' | 'script'
+	kind: 'svelte' | 'script',
+	side: Side = 'client'
 ): PageKeysAnswer {
 	if (!PAGE_SPECIFIER_HINT_RE.test(code))
 		return { keys: null, reason: null, pending: [], route: false };
@@ -97,7 +103,7 @@ export function page_data_keys_answer(
 			pending: [],
 			route: true
 		};
-	const scan = new Scan(code);
+	const scan = new Scan(code, side);
 	try {
 		for (const root of roots) scan.collect_bindings(root);
 		if (!scan.refs.size) return { keys: null, reason: null, pending: [], route: false };
@@ -131,7 +137,8 @@ export function summarize_export(
 	kind: 'svelte' | 'script',
 	name: string,
 	arg: number,
-	found: { route: boolean } = { route: false }
+	found: { route: boolean } = { route: false },
+	side: Side = 'client'
 ): ExportSummary {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
@@ -210,7 +217,7 @@ export function summarize_export(
 	}
 	const param = (fn as Node).params?.[arg];
 	if (!param || param.type !== 'Identifier') return 'all';
-	const scan = new Scan(code);
+	const scan = new Scan(code, side);
 	for (const [local, imp] of imports) scan.import_binding(local, imp.specifier, imp.imported);
 	try {
 		scan.seed_param(param.name, fn as Node);
@@ -290,9 +297,12 @@ class Scan {
 	readonly #assigned = new Set<string>();
 
 	private readonly code: string;
+	/** The side whose run the walk reads: a branch only the other side runs is skipped. */
+	private readonly side: Side;
 
-	constructor(code: string) {
+	constructor(code: string, side: Side) {
 		this.code = code;
+		this.side = side;
 	}
 
 	seed_param(name: string, fn: Node): void {
@@ -504,21 +514,20 @@ class Scan {
 			if (node.type === 'CallExpression') return;
 		}
 		if (node.type === 'IfStatement' || node.type === 'ConditionalExpression') {
-			const side = runs_on(node.test);
-			if (side) {
+			const when = runs_on(node.test);
+			if (when) {
 				this.walk(node.test, node, 'test');
-				if (side !== 'server') this.walk(node.consequent, node, 'consequent');
-				if (side !== 'client' && node.alternate) this.walk(node.alternate, node, 'alternate');
+				if (when === this.side) this.walk(node.consequent, node, 'consequent');
+				else if (node.alternate) this.walk(node.alternate, node, 'alternate');
 				return;
 			}
 		}
-		if (
-			node.type === 'LogicalExpression' &&
-			node.operator === '&&' &&
-			runs_on(node.left) === 'server'
-		) {
-			this.walk(node.left, node, 'left');
-			return;
+		if (node.type === 'LogicalExpression' && node.operator === '&&') {
+			const when = runs_on(node.left);
+			if (when && when !== this.side) {
+				this.walk(node.left, node, 'left');
+				return;
+			}
 		}
 		for (const k of Object.keys(node)) {
 			if (SKIP_KEYS.has(k)) continue;
@@ -926,14 +935,15 @@ export async function follow_pending_page_calls(
 		page_route: Set<string>;
 	},
 	resolve: PendingResolver,
-	read: (file: string) => string | null = read_file_sync
+	read: (file: string) => string | null = read_file_sync,
+	side: Side = 'client'
 ): Promise<void> {
 	const summaries = new Map<string, HelperReads>();
 	for (const [module, calls] of program.page_pending) {
 		let keys: PageKeys | null = program.page_keys.get(module) ?? new Set();
 		for (const call of calls) {
 			if (keys === 'all') break;
-			const answer = await summarize_call(call, module, resolve, read, summaries);
+			const answer = await summarize_call(call, module, resolve, read, summaries, side);
 			if (answer.route) program.page_route.add(module);
 			if (answer.keys === 'all') {
 				keys = 'all';
@@ -955,7 +965,8 @@ async function summarize_call(
 	importer: string,
 	resolve: PendingResolver,
 	read: (file: string) => string | null,
-	memo: Map<string, HelperReads>
+	memo: Map<string, HelperReads>,
+	side: Side
 ): Promise<HelperReads & { why: string }> {
 	let specifier = call.specifier;
 	let from = importer;
@@ -985,7 +996,7 @@ async function summarize_call(
 		if (!kind || code === null)
 			return { keys: 'all', route: true, why: `the helper's module (${file}) could not be read` };
 		const found = { route: false };
-		const summary = summarize_export(code, file, kind, name, call.arg, found);
+		const summary = summarize_export(code, file, kind, name, call.arg, found, side);
 		if (summary === 'all')
 			return {
 				keys: 'all',
@@ -1009,7 +1020,8 @@ async function summarize_call(
 				file,
 				resolve,
 				read,
-				memo
+				memo,
+				side
 			);
 			if (sub.keys !== 'all') return sub;
 		}

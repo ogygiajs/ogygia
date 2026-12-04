@@ -13,7 +13,7 @@ import type { ComponentCss } from './fouc-css.ts';
 export interface PageReadsSink {
 	module(id: string, code: string): void;
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
-	route(id: string): boolean;
+	server(id: string): boolean | null;
 }
 
 /** A plugin's reader of the prescan (`b.prescan`): the modules it asked for, as the prescan reads

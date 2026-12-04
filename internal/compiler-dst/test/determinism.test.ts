@@ -112,7 +112,7 @@ async function compiled(
 		page_reads: {
 			module() {},
 			keys: (id) => (readers.has(id) ? new Set(['a']) : null),
-			route: () => false
+			server: (id) => (readers.has(id) ? true : null)
 		}
 	});
 	s.compiler.prescan();

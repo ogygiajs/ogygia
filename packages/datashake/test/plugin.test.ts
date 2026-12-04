@@ -54,7 +54,7 @@ describe('page_reads', () => {
 		expect(r.keys('/app/src/lib/never-seen.ts')).toBeNull();
 	});
 
-	it('a module that reads page.params or page.route says so; one that reads only page.url does not', async () => {
+	it('a server render that reads page.params, page.route or a page.data key (through a helper too) needs the page; one that reads only page.url does not', async () => {
 		const routed: Record<string, string> = {
 			'/app/src/lib/Params.svelte': dedent`
 				<script>
@@ -82,6 +82,12 @@ describe('page_reads', () => {
 					import { lang } from '$lib/lang';
 				</script>
 				<p>{page.url.pathname} {page.status} {lang(page)}</p>
+			`,
+			'/app/src/lib/UrlOnly.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+				</script>
+				<p>{page.url.pathname} {page.status}</p>
 			`
 		};
 		const all = { ...files, ...routed };
@@ -94,11 +100,12 @@ describe('page_reads', () => {
 					? { id: '/app/src/lib/lang.ts' }
 					: null
 		);
-		expect(r.route('/app/src/lib/Params.svelte')).toBe(true);
-		expect(r.route('/app/src/lib/Route.svelte')).toBe(true);
-		expect(r.route('/app/src/lib/Helper.svelte')).toBe(true);
-		expect(r.route('/app/src/lib/Url.svelte')).toBe(false);
-		expect(r.route('/app/src/lib/never-seen.ts')).toBe(false);
+		expect(r.server('/app/src/lib/Params.svelte')).toBe(true);
+		expect(r.server('/app/src/lib/Route.svelte')).toBe(true);
+		expect(r.server('/app/src/lib/Helper.svelte')).toBe(true);
+		expect(r.server('/app/src/lib/Url.svelte')).toBe(true);
+		expect(r.server('/app/src/lib/UrlOnly.svelte')).toBe(false);
+		expect(r.server('/app/src/lib/never-seen.ts')).toBeNull();
 	});
 
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {
