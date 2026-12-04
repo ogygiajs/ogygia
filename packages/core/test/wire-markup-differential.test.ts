@@ -358,6 +358,8 @@ it('a table part in a template whose first start tag was not one is dropped, and
 	).toBe('');
 	expect(contested('<template><tbody><tr og-h="2"><td>A</td></tr></tbody></template>')).toBe('');
 	expect(contested('<template><tr><td><tr og-h="2">')).not.toBe('');
+	expect(contested('<i og-h="2">A<dialog>B</i>C</dialog>')).not.toBe('');
+	expect(contested('<i og-h="2">A<dialog>B</dialog></i>C')).toBe('');
 });
 
 it('text or an element the browser moves before a table leaves the walk unsure; whitespace and table parts do not (review 11 H2)', () => {

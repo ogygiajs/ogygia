@@ -1360,7 +1360,11 @@ export class OpenElements {
 		if ((n & N_END_IN_SCOPE) !== 0) return this.#in_scope(this.#closes(name), null);
 		const k = this.#closes(name);
 		if (k === -1) return -1;
-		if ((n & N_FORMATTING) !== 0) return this.#adopt(name, k, true);
+		if ((n & N_FORMATTING) !== 0) {
+			if (last(this.#by_name.get('dialog')) > k)
+				this.contest(`</${name}> with an open <dialog> inside, which some engines copy it around`);
+			return this.#adopt(name, k, true);
+		}
 		if (k >= last(this.#special)) {
 			if (last(this.#by_name.get('dialog')) > k)
 				this.contest(`</${name}> that an open <dialog> keeps from closing in some engines`);

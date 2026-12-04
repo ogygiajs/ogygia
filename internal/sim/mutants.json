@@ -1124,5 +1124,15 @@
 		"operator": "statement",
 		"from": "bits = ATTRS_MARK",
 		"to": "void 0"
+	},
+	{
+		"id": "markup-dialog-formatting-end-sure",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > html_end",
+		"code": "if (last(this.#by_name.get('dialog')) > k)",
+		"nth": 0,
+		"operator": "boolean",
+		"from": "last(this.#by_name.get('dialog')) > k",
+		"to": "false"
 	}
 ]
