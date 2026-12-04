@@ -184,6 +184,45 @@ describe('code dialect', () => {
 			warn.mockRestore();
 		}
 	});
+
+	it('a text, txt or plaintext fence renders plain, with no language and no warning', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			for (const lang of ['text', 'txt', 'plaintext', 'Text']) {
+				const code = await render(`\`\`\`${lang}\nconst a = "x" <b>\n\`\`\`\n`);
+				expect(code, lang).toContain('const a = &quot;x&quot; &lt;b&gt;');
+				expect(code, lang).not.toContain('data-lang=');
+				expect(code, lang).not.toContain('class="tok');
+			}
+			expect(warn.mock.calls.map((c) => c.join(' '))).toEqual([]);
+		} finally {
+			warn.mockRestore();
+		}
+	});
+
+	it('a text fence stays plain when the app sets a default language', async () => {
+		const code = await compiled(
+			ogygiaPreprocess({ highlight: { defaultLanguage: 'typescript' } }),
+			{
+				content: '```text\nconst a = 1;\n```\n',
+				filename: '/x/default-text.md'
+			}
+		);
+		expect(code).toContain('const a = 1;');
+		expect(code).not.toContain('class="tok');
+	});
+
+	it('an app that names text as a language of its own keeps it', async () => {
+		const code = await compiled(
+			ogygiaPreprocess({ highlight: { languages: { text: 'typescript' } } }),
+			{
+				content: '```text\nconst a = 1;\n```\n',
+				filename: '/x/own-text.md'
+			}
+		);
+		expect(code).toContain('data-lang="text"');
+		expect(code).toContain('class="tok');
+	});
 });
 
 describe('parse plugins', () => {
