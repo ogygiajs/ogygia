@@ -1,4 +1,4 @@
-import { FROZEN_SELECTOR, OG_BAKED } from '../wire-markup.ts';
+import { OG_BAKED } from '../wire-markup.ts';
 import { BLOCK_CLOSE, BLOCK_OPEN } from './svelte-markers.ts';
 
 /** True if this region is a wake boundary (JS will / did run for its subtree). */
