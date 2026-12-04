@@ -20,7 +20,12 @@
  *   whole: a module the run reads that names one, or a property that picks one, is refused
  *   (`one_of`). A set of names the design tells apart is said so in `LEAST` (`by_name`, with why).
  * - Each model's sizes are at least their `LEAST`, kept apart from the model, and a constant that is
- *   no size is held to the value `LEAST` gives it (`too_small`).
+ *   no size is held to the value `LEAST` gives it (`too_small`). The model runs at every size
+ *   `LEAST` keeps, no module the run reads defines one, and the design's `Init` and steps read
+ *   each constant it runs at (`size_dodged`).
+ * - A property holds of every element of a set it ranges over alike: it tells them apart only by
+ *   state (`narrowed`). A liveness property leads from a call of its promise to a call of the
+ *   same promise over the same words (`live_shape`).
  * - A bug is planted in a step, never in a property: a property that reads `Bug`, through any
  *   definition it reads on down, is refused (`planted_in_property`).
  * - Every operator a promise the design instances defines is read by a property the model lists,
@@ -539,6 +544,148 @@ function promise_unread(m: Model, modules: Record<string, string>): string | nul
 	return null;
 }
 
+/** `text` from `at` on, up to where its expression ends: a connective, a keyword that ends an
+ *  operand, or a bracket it did not open. */
+function operand_from(text: string, at: number): string {
+	let depth = 0;
+	for (let i = at; i < text.length; i++) {
+		const c = text[i]!;
+		if ('([{'.includes(c) || text.startsWith('<<', i)) depth++;
+		else if (')]}'.includes(c) || text.startsWith('>>', i)) {
+			if (depth === 0) return text.slice(at, i);
+			depth--;
+		} else if (
+			depth === 0 &&
+			(/^(?:\/\\|\\\/|=>|<=>|~>|->|\[\]|,|:|\n)/.test(text.slice(i)) ||
+				(!/\w/.test(text[i - 1] ?? '') && /^(?:THEN|ELSE|IN)\b/.test(text.slice(i))))
+		)
+			return text.slice(at, i);
+		if (text.startsWith('<<', i) || text.startsWith('>>', i)) i++;
+	}
+	return text.slice(at);
+}
+
+/** `text` before `at`, back to where its expression starts (as `operand_from`, read backwards). */
+function operand_to(text: string, at: number): string {
+	let depth = 0;
+	for (let i = at - 1; i >= 0; i--) {
+		const c = text[i]!;
+		if (')]}'.includes(c) || text.startsWith('>>', i - 1)) depth++;
+		else if ('([{'.includes(c) || text.startsWith('<<', i - 1)) {
+			if (depth === 0) return text.slice(i + 1, at);
+			depth--;
+		} else if (
+			depth === 0 &&
+			/(?:\/\\|\\\/|=>|<=>|~>|->|\[\]|,|:|\n|\bTHEN|\bELSE|\bIN|\bIF|\bCASE|==)$/.test(
+				text.slice(0, i + 1)
+			)
+		)
+			return text.slice(i + 1, at);
+		if (text.startsWith('<<', i - 1) || text.startsWith('>>', i - 1)) i--;
+	}
+	return text.slice(0, at);
+}
+
+/** Where the bracket `text` opens at `at` closes, or -1. */
+function closes(text: string, at: number): number {
+	let depth = 0;
+	for (let i = at; i < text.length; i++) {
+		if ('([{'.includes(text[i]!)) depth++;
+		else if (')]}'.includes(text[i]!) && --depth === 0) return i;
+	}
+	return -1;
+}
+
+const COMPARE = String.raw`(?:=(?![=>])|#|\/=|<=(?!>)|>=|=<|<(?![<=])|>(?!>)|\\in\b|\\notin\b|\\leq\b|\\geq\b|\\subseteq\b)`;
+const BINDER = /(?:\\[AE]|\bCHOOSE)\s+(\w+(?:\s*,\s*\w+)*)\s*\\in\b|[{[]\s*(\w+)\s*\\in\b/g;
+
+/** Why `m` is refused for a property that holds of some elements of a set it ranges over and not
+ *  the rest, or null: in its body, or in any definition of the design it reads on down that the
+ *  design's own `Init` and steps do not (those are how the design runs, so a design that tells its
+ *  elements apart there, as Scope's top and child, runs by it), an element it is handed (a bound
+ *  name, a parameter) is told apart by a value that reads no state (`f = 1`, `r \in {1}`,
+ *  `q # MaxFlights`), or it ranges over a set that reads no state and names some of its elements
+ *  (`{1}`, `Flights \ {2}`). A property holds of every element alike; it tells elements apart only
+ *  by what the state says of them. This is `one_of`'s rule for every set a property ranges over,
+ *  number sets too. */
+function narrowed(m: Model, modules: Record<string, string>): string | null {
+	const names = names_of(m, modules);
+	const run_by = (def: string) => reached(names, RUN_BY, new Set([def])).has(def);
+	for (const p of [...m.invariants, ...m.properties, ...m.liveness])
+		for (const [def, by] of reads_from(modules, m.name, p)) {
+			if (def.module !== m.name || run_by(def.name)) continue;
+			const where = def.name === p ? '' : `, in ${def.name}${by === p ? '' : ` (through ${by})`}`;
+			const params = new RegExp(String.raw`^(?:LOCAL\s+)?${def.name}\s*\(([^)]*)\)\s*==`, 'm').exec(
+				plain_text(modules[def.module]!)
+			);
+			const bound = new Set(
+				(params?.[1] ?? '')
+					.split(',')
+					.map((x) => x.trim())
+					.filter((x) => x !== '')
+			);
+			for (const b of def.body.matchAll(BINDER)) {
+				for (const x of (b[1] ?? b[2]!).split(',')) bound.add(x.trim());
+				const set = operand_from(def.body, b.index + b[0].length).trim();
+				if (
+					reads_of(names, set).size === 0 &&
+					(!/[A-Za-z_]/.test(set) || /\\(?:\s|cap\b|intersect\b)|\{(?!\s*\w+\s*\\in\b)/.test(set))
+				)
+					return `${m.name}: ${p} ranges over ${set}${where}, a set that reads no state and names some of its elements: a property holds of every element of the design's own sets alike`;
+			}
+			const body = def.body.replace(BINDER, (s) => ' '.repeat(s.length));
+			const stateful = new Set([...names.variables, ...bound]);
+			for (const x of bound)
+				for (const at of body.matchAll(new RegExp(String.raw`(?<![.!\w])${x}(?![\w[.(!'])`, 'g'))) {
+					const after = new RegExp(String.raw`^\s*(${COMPARE})\s*`).exec(
+						body.slice(at.index + x.length)
+					);
+					const before = new RegExp(String.raw`(${COMPARE})\s*$`).exec(body.slice(0, at.index));
+					const [op, other] =
+						after !== null
+							? [after[1]!, operand_from(body, at.index + x.length + after[0].length)]
+							: before !== null
+								? [before[1]!, operand_to(body, before.index)]
+								: [null, ''];
+					if (op === null || reached(names, other, stateful).size > 0) continue;
+					return `${m.name}: ${p} tells ${x} apart from the rest by ${x} ${op} ${other.trim()}${where}: a property holds of every element of a set alike, and tells them apart only by what the state says of them, never by a name or a number`;
+				}
+		}
+	return null;
+}
+
+/** Why `m` is refused for a liveness property not of the run's one shape, or null. Past the
+ *  elements it ranges over, a liveness property leads from a call of a promise to a call of the
+ *  same promise, over the same words: `~P!Op(a) ~> P!Op(a)` (what the promise has not yet given
+ *  comes), or `P!From(a) ~> P!To(a)`. So where it leads from is the promise's, written from the
+ *  docs, never an antecedent of the model's own that holds only where its planted bug shows. */
+function live_shape(m: Model, modules: Record<string, string>): string | null {
+	const scope = scope_of(m.name, modules);
+	const call = (side: string): { inst: string; args: string } | null => {
+		let s = side.trim();
+		while (s.startsWith('(') && closes(s, 0) === s.length - 1) s = s.slice(1, -1).trim();
+		const at = /^~?\s*(\w+)!\w+\(/.exec(s);
+		if (at === null || closes(s, at[0].length - 1) !== s.length - 1) return null;
+		const inst = scope.get(at[1]!);
+		const promise = inst === undefined ? null : instance_of(inst);
+		if (promise === null || GENERATED.has(promise)) return null;
+		return { inst: at[1]!, args: s.slice(at[0].length, -1).replace(/\s+/g, ' ').trim() };
+	};
+	const raw = definitions(
+		(modules[m.name] ?? '').replace(/\(\*[\s\S]*?\*\)/g, '').replace(/\\\*.*$/gm, '')
+	);
+	for (const p of m.liveness) {
+		const body = raw.get(p)?.trim() ?? '';
+		const prefix = /^(?:\\A\s+\w+(?:\s*,\s*\w+)*\s*\\in\s+\w+\s*:\s*)*/.exec(body)![0];
+		const [from, to, ...more] = body.slice(prefix.length).split('~>');
+		const a = from === undefined ? null : call(from);
+		const b = to === undefined ? null : call(to);
+		if (more.length > 0 || a === null || b === null || a.inst !== b.inst || a.args !== b.args)
+			return `${m.name}: ${p} leads from ${(from ?? body).trim().replace(/\s+/g, ' ')}, which is no call of the promise it leads to, over the same words: a liveness property is ~P!Op(a) ~> P!Op(a), or P!From(a) ~> P!To(a), past the elements it ranges over, so where it leads from is the promise's, never narrowed to where a planted bug shows`;
+	}
+	return null;
+}
+
 /** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
  *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
  *  names); or its design, or a module it extends, defines what the run builds (the checker would
@@ -565,6 +712,8 @@ function refused(
 	const one =
 		one_of(m, modules, least) ??
 		temporal(m, modules) ??
+		live_shape(m, modules) ??
+		narrowed(m, modules) ??
 		planted_in_property(m, modules) ??
 		promise_unread(m, modules);
 	if (one !== null) return one;

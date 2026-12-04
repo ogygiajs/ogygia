@@ -145,5 +145,5 @@ OnePerTask == [][P!OnePerTask({r \in Regions : turn[r] = "queued" /\ turn'[r] = 
 ViewportFirst == [][\A r \in Regions :
     P!ViewportFirst(turn[r] = "queued" /\ turn'[r] = "given" /\ vis[r] # "in", InView # {})]_vars
 LeftHoldsNoTurn == \A r \in Regions : P!LeftHoldsNoTurn(~on[r], turn[r] = "queued")
-Served == \A r \in Regions : (turn[r] = "queued") ~> P!Served(turn[r] = "queued")
+Served == \A r \in Regions : ~P!Served(turn[r] = "queued") ~> P!Served(turn[r] = "queued")
 ====

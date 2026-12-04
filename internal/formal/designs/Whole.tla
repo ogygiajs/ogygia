@@ -57,5 +57,5 @@ OwedBy(o) ==
 Fresh == result = "value" => P!NoStalePart(part)
 NeverHangs == P!SettledOnceClosed(open, result)
 NoLateAnswer == [][(result # "value" /\ result' = "value") => P!NoLateAnswer(open)]_vars
-SettlesWithItsParts == (\A p \in Parts : part[p] # "pending") ~> P!Settled(result)
+SettlesWithItsParts == P!PartsSettled(part, result) ~> P!Settled(part, result)
 ====

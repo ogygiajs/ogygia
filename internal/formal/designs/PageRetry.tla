@@ -210,5 +210,5 @@ OwedBy(o) ==
 BudgetOnlyForFailed == P!BudgetOnlyForFailed(spent, fails_all, phase = "trying")
 CountsOnlyWhatWasSent == P!CountsOnlyWhatWasSent(tries, fails, phase = "trying")
 LetGoTogether == P!LetGoTogether(phase = "calm", Waiting(hole) # {})
-Settles == \A h \in Holes : (hole[h] = "waiting") ~> P!Settles(hole[h] = "waiting")
+Settles == \A h \in Holes : ~P!Settles(hole[h] = "waiting") ~> P!Settles(hole[h] = "waiting")
 ====

@@ -135,6 +135,6 @@ NoFreePlaceWhileWaiting == P!NoFreePlaceWhileWaiting(line, Started, Max)
 StaleNeverStarts == [][\A j \in Jobs : P!StaysStale(st[j], st'[j])]_vars
 PassedOverOnceDue == [][\A j \in Jobs : P!NeverStartsPastDeadline(due[j], st[j], st'[j])]_vars
 NothingWaitsOnceClosed == P!NothingWaitsOnceClosed(closed, line)
-WaiterServed == \A j \in Jobs : (st[j] = "waiting") ~> P!Served(st[j])
-TimedWaiterServed == \A j \in Jobs : (st[j] = "waiting" /\ timed[j]) ~> P!Served(st[j])
+WaiterServed == \A j \in Jobs : P!Waits(st[j]) ~> P!Served(st[j])
+TimedWaiterServed == \A j \in Jobs : P!WaitsWithDeadline(st[j], timed[j]) ~> P!ServedByDeadline(st[j], timed[j])
 ====

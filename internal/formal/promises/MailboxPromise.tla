@@ -25,5 +25,6 @@ AfterWhatIsAhead(queue, next) == IsPrefix(SelectSeq(queue, LAMBDA x : x \in Rang
 \* post(handler): "else after what is ahead of it" / "A post during a turn runs after it" /
 \* turn.wait(work): "Ends the turn while work settles, then queues for a turn again": a queued
 \* handler, and one that waits, gets its turn, unless closing dropped it or made it STALE.
-GetsATurn(runs, dropped) == runs \/ dropped
+AsksATurn(asks, runs, dropped) == asks
+GetsATurn(asks, runs, dropped) == runs \/ dropped
 ====

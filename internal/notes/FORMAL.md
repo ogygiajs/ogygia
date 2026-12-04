@@ -116,7 +116,21 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    name. Neither is the default, because each default fails one way: read whole would refuse every
    honest set of kinds, and by name would let a model whose entry forgot `whole` check one region
    for all. Sets of numbers (`Handlers`, `Jobs`) are ordered in their designs (post order, cleanup
-   order), so they are not names: no symmetry holds there.
+   order), so they are not names: no symmetry holds there in the design. A property still holds
+   of every element alike, of any set it ranges over: in its body, and in any definition it reads
+   that the design's own `Init` and steps do not, an element it is handed (a bound name, a
+   parameter) told apart by a value that reads no state (`f = 1 => ...`, `r \in {1}`,
+   `q # MaxFlights`), or a set that reads no state and names some of its elements (`{1}`,
+   `Flights \ {2}`), is refused by name. A definition the steps read is how the design runs
+   (Scope's top and child, Flights' first flight), so it may tell elements apart.
+   A liveness property has one shape, past the elements it ranges over: it leads from a call of a
+   promise to a call of the same promise over the same words, `~P!Op(a) ~> P!Op(a)` (what the
+   promise has not yet given comes) or `P!From(a) ~> P!To(a)` (the promise names where it leads
+   from: a waiting job, a put out, parts settled). So where it leads from is written from the
+   docs, never an antecedent of the model's own (`(waiting /\ Cardinality(...) > 1) ~> ...` once
+   hid a lone caller). What the model still writes is its mapping of state into the promise's
+   words (`caller[c] = "waiting"`); a mapping narrowed by state is not refused by any rule
+   (below).
 7. Add it to `MODELS` in `src/models.ts` with small sizes. Small is the point: two or three of each
    thing. Keep the whole run well under a minute. Give each size its least value in `LEAST`
    (`src/run.ts`, apart from the model): the size at which every move the app may take is taken
@@ -124,7 +138,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    held to its value there instead (`{ is: '"fast"', why }`): run at another, it is refused. A
    model run below its least size, or with a size that has none, is refused by name, so no model
    passes by being too small to show what it checks (RegionWake at one leave hides
-   `no_detached_check`; at one region, a touch inside a mount).
+   `no_detached_check`; at one region, a touch inside a mount). The floor holds of what the design
+   runs at: a model that runs without a size `LEAST` keeps, a design (or a module it reads) that
+   defines one as an operator of its own (`MaxFlights == 2`), and a constant the model runs at
+   that the design's `Init` and steps read through no definition (`Flights == 1..2` beside a
+   `MaxFlights` it no longer reads) are each refused by name.
 8. Read every property the promise states. Each operator a promise the design instances defines
    must be read by a property the model lists (through any definition, on down), or be named in
    the model's `unread` with why it is left out (a promise shared by two designs, each checking
@@ -524,6 +542,17 @@ fails on main, run and noted, in its own commit, then the fix. If the fix is lar
   view are one "the timer fires" step each, so it does not say how long a turn waits.
 - **Lakes** are not modelled: the docs promise no ordering between a lake's regions beyond what
   RegionWake and HydrateDrain already say of each region.
+
+- **A mapping narrowed by state.** A property maps the design's state into its promise's words
+  (`P!Heard(caller[c] = "waiting")`); the run holds where it leads from, the elements it ranges
+  over and the temporal shape, but not what each word reads. A mapping that adds a condition of
+  state (`caller[c] = "waiting" /\ Cardinality(...) > 1`) narrows the property unseen, unless a
+  planted bug shows outside it or a rig holds the design to the code.
+- **What calls app code, for designs other than regions.** `APP_MOVES` and `AppCode` are
+  region-shaped (a region's place, its wake), and a model says it calls app code by naming
+  `app_calls`, with `APP_CODE` keeping the kinds apart from it. The router's and the server's
+  designs (later rounds) call app code of other shapes (a load, a hook, a handler): they generalise
+  `APP_MOVES` to their own moves, and derive from the design whether it calls app code at all.
 
 ## What the models do not say yet
 

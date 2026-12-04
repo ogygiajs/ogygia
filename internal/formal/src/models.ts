@@ -253,6 +253,8 @@ export const MODELS: readonly Model[] = [
 				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
 			'StalePromise!SettledOnceClosed':
 				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!PartsSettled':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
 			'StalePromise!Settled':
 				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
 			'StalePromise!NoLateAnswer':

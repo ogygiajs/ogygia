@@ -239,6 +239,6 @@ RefusalStays == [][\A f \in Fetches :
                      P!RefusalStays(fetch'[f].addr \in refused)]_vars
 FailureTold == P!FailureTold(hole = "failed", told)
 ToldOnlyItsOwn == [][P!ToldOnlyItsOwn(~told /\ told', hole' = "failed")]_vars
-Settles == (dom = "in" /\ hole \in {"fetching", "retrying"})
+Settles == ~P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
                ~> P!Settles(dom = "in" /\ hole \in {"fetching", "retrying"})
 ====

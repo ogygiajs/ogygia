@@ -880,10 +880,7 @@ describe('pnpm formal', () => {
 		edited('Lock', (text) =>
 			text
 				.replace(/^CONSTANTS Owners, MaxTokens, MaxAsks$/m, `$&, ${name}`)
-				.replace(
-					/^Init ==$/m,
-					`${reads}\n\nInit ==\n    /\\ ${reads.split(' ')[0]!} \\in BOOLEAN`
-				)
+				.replace(/^Init ==$/m, `${reads}\n\nInit ==\n    /\\ ${reads.split(' ')[0]!} \\in BOOLEAN`)
 		);
 
 	for (const [what, name, value, least, reads] of [
@@ -1022,23 +1019,33 @@ describe('pnpm formal', () => {
 		);
 	});
 
-	for (const [design, property, element] of [
-		['Flights', 'LastOutStops', 'f'],
-		['HydrateDrain', 'LeftHoldsNoTurn', 'r']
+	for (const [design, property, element, guard, before, said] of [
+		['Flights', 'LastOutStops', 'f', 'f = 1 => ', '', 'f = 1'],
+		['HydrateDrain', 'LeftHoldsNoTurn', 'r', 'r = 1 => ', '', 'r = 1'],
+		[
+			'Flights',
+			'LastOutStops',
+			'f',
+			'First(f) => ',
+			'First(g) == g \\in {1}\n\n',
+			'g \\in {1}, in First'
+		]
 	] as const)
-		it(`fails ${property} checked only where ${element} = 1, a number set's first element, by the element`, () => {
+		it(`fails ${property} checked only where ${element} = 1, a number set's first element${before === '' ? '' : ', through a definition of its own'}, by the element`, () => {
 			const out = check_at(
 				[model(design)],
 				edited(design, (text) =>
 					text.replace(
 						new RegExp(`^(${property} == \\\\A ${element} \\\\in \\w+ : )`, 'm'),
-						`$1${element} = 1 => `
+						`${before}$1${guard}`
 					)
 				)
 			);
 			assert.ok(
 				out.failures.some((f) =>
-					f.startsWith(`${design}: ${property} tells ${element} apart from the rest by ${element} = 1`)
+					f.startsWith(
+						`${design}: ${property} tells ${said.startsWith('g') ? 'g' : element} apart from the rest by ${said}`
+					)
 				),
 				out.failures.join('\n') || 'no failure at all'
 			);

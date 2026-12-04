@@ -477,5 +477,5 @@ FailedKeepsMarkup == \A r \in Regions :
     visit[r] > 0 =>
        P!FailedKeepsMarkup(wake[r] = "failed" /\ mounts[r][visit[r]] = 0, Quiet,
                            markup[r] = "server")
-WakeSettles == \A r \in Regions : (wake[r] = "waking") ~> P!WakeSettles(wake[r] = "waking")
+WakeSettles == \A r \in Regions : ~P!WakeSettles(wake[r] = "waking") ~> P!WakeSettles(wake[r] = "waking")
 ====

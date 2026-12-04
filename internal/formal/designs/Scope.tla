@@ -206,5 +206,5 @@ NewestFirst == \A s \in Scopes : P!NewestFirst(snap[s], order)
 AtOnceWhenClosed == [][\A d \in Cleanups :
     (owner[d] = "none" /\ owner'[d] # "none" /\ closed[owner'[d]]) => P!RunsAtOnce(ran'[d])]_vars
 
-ClosesReturn == (stack # <<>>) ~> P!AllRan(stack)
+ClosesReturn == ~P!AllRan(stack) ~> P!AllRan(stack)
 ====
