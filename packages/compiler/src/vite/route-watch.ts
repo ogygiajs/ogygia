@@ -55,14 +55,14 @@ export class RouteWatch<S> {
 			for (const wait of this.#waits.snapshot()) if (wait.file === file) wait.life.close();
 			return;
 		}
+		let strongest = event;
+		if (at)
+			for (const wait of this.#waits.snapshot())
+				if (wait.file === file && wait.at === at && wait.event === 'create') strongest = 'create';
 		if (changed) this.#found(file, at);
 		if (!at) return;
-		let strongest = event;
 		for (const wait of this.#waits.snapshot())
-			if (wait.file === file && wait.at === at) {
-				if (wait.event === 'create') strongest = 'create';
-				wait.life.close();
-			}
+			if (wait.file === file && wait.at === at) wait.life.close();
 		const life = at.scope.child();
 		const wait: SecondRead<S> = { file, event: strongest, at, life };
 		this.#waits.add(wait, life);
