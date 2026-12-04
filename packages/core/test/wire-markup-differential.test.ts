@@ -117,17 +117,27 @@ function cuts_like_the_browser(html: string): void {
 		if (kind !== 0) mine.push({ kind: KIND[kind], start, end });
 	});
 	expect(at, html).toBe(html.length);
-	const truth = markup_tokens_of(html);
-	// (where the HTML ends inside a comment or doctype the browser still makes one; the walk
-	// leaves that tail as text)
-	const last = truth.at(-1);
-	if (last && last.end === html.length && last.kind === 'comment' && mine.length < truth.length)
-		truth.pop();
-	expect(mine, html).toEqual(truth);
+	expect(mine, html).toEqual(markup_tokens_of(html));
 }
 
 it('markup_tokens cuts the document at exactly the tags and comments the browser reads', () => {
 	fuzz(PAGE, cuts_like_the_browser, { runs: 500 });
+});
+
+it('a comment the document never closes runs to its end, as the browser reads it (#2407)', () => {
+	for (const html of [
+		'<script></script><!--<script></script>',
+		'<script></script><!--</script >',
+		'<p>a<!--b',
+		'<p>a<!--b--',
+		'<p>a<!--b--!',
+		'<p>a<!b<i>',
+		'<p>a<?x <i>',
+		'<p>a</ x<i>',
+		'<!DOCTYPE html',
+		'<svg><g><!--<style>'
+	])
+		cuts_like_the_browser(html);
 });
 
 it('inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out', () => {
