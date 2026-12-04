@@ -8,7 +8,7 @@
 // compiler (`dist`), so it waits for Heisenbench's coverage run of a built tree.
 import { bench } from '@bench/heisenbench/bench';
 import { transform_containers } from '../src/markdown/containers.ts';
-import { parseFrontmatter, parse_yaml } from '../src/markdown/frontmatter.ts';
+import { is_mapping, parseFrontmatter, parse_yaml } from '../src/markdown/frontmatter.ts';
 import { compile, type TextSection } from 'mdsvex/compile';
 import { document_plugin } from '../src/markdown/document.ts';
 import { page_parse } from '../src/markdown/page-parse.ts';
@@ -175,7 +175,12 @@ bench(
 		compile(source, {
 			highlight: false,
 			parse_plugins: [doc.plugin],
-			frontmatter: { parse: (fm: string) => parse_yaml(fm) as Record<string, unknown> }
+			frontmatter: {
+				parse: (fm: string) => {
+					const data = parse_yaml(fm);
+					return is_mapping(data) ? data : {};
+				}
+			}
 		});
 		return doc.facts.headings.length;
 	},

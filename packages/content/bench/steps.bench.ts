@@ -1,7 +1,3 @@
-// The small steps around the highlighter and the page parse, each as its own case: the markdown
-// option check and the camelCase to mdsvex names, the tab-stop pass, a twoslash map's alias walk
-// and map check, a twoslash fence read for what it cannot show, a titled fence, the macro check's
-// text ranges and the search text of a page.
 import { bench } from '@bench/heisenbench/bench';
 import { mdsvex_names, refuse_options } from '../src/markdown/options.ts';
 import {
@@ -23,6 +19,9 @@ import type { Heading } from '../src/index.ts';
 
 const SIZE = 200;
 const F = '```';
+
+const message_length = (e: unknown): number =>
+	(e instanceof Error ? e.message : String(e)).length;
 
 /** A run's own copy of an input: a cache keeps what it has read, and a run must count the work. */
 class Fresh {
@@ -55,7 +54,7 @@ bench(
 			refuse_options({ option_key: true }, 'markdown.', keys);
 			return 0;
 		} catch (e) {
-			return (e as Error).message.length;
+			return message_length(e);
 		}
 	},
 	{ setup: () => offered(SIZE), scale: (_ctx, k) => offered(SIZE * k) }
@@ -140,7 +139,7 @@ bench('twoslash map: { svelte: true } is not a map, and a mixed object is refuse
 	try {
 		check_twoslash({ svelte: true, typescript: fake } as never);
 	} catch (e) {
-		n += (e as Error).message.length;
+		n += message_length(e);
 	}
 	return n;
 });
@@ -204,7 +203,7 @@ bench(
 		try {
 			return text_ranges(fresh.of('a[^1] b'), '/app/src/content/a.md').length;
 		} catch (e) {
-			return (e as Error).message.length;
+			return message_length(e);
 		}
 	},
 	{ setup: () => ({ fresh: new Fresh() }) }

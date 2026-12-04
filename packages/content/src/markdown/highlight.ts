@@ -31,7 +31,7 @@ type Twoslash = PluginHighlightOptions['twoslash'] | HighlightOptions['twoslash'
 type Camel<S extends string> = S extends `${infer A}_${infer B}`
 	? `${A}${Capitalize<Camel<B>>}`
 	: S;
-type MdsvexHighlight = Omit<PluginHighlightOptions, 'twoslash'> & { twoslash?: Twoslash };
+export type MdsvexHighlight = Omit<PluginHighlightOptions, 'twoslash'> & { twoslash?: Twoslash };
 
 /** mdsvex 1.x's `highlight` options, each under its camelCase name. */
 export type HighlightSettings = {
