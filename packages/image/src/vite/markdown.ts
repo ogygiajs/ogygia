@@ -192,7 +192,7 @@ function shipped_code(): string {
 /** One markdown image node, rewritten to the image component when it is local or listed; `mark`
  *  names the attribute that carries its import to `finish`.
  *  @heisenbench linear in node */
-export function rewrite_image(
+function rewrite_image(
 	node: ImageNode,
 	ctx: { text(node: ImageNode): string; readonly filename: string | undefined },
 	hosts: RemoteHosts | null,

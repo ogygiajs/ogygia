@@ -106,13 +106,9 @@ const TEMPLATE_TEXT = -1;
 const WS_RE = /\s/;
 const TAIL = 8;
 
-/** Reads a file's code line by line, leaving out the text of its strings, template literals (a
- *  template may span lines) and regex literals, and a trailing comment, so a brace written in one
- *  is not a block. */
-export class CodeReader {
+class CodeReader {
 	#stack: number[] = [];
 
-	/** The line's code outside every literal. */
 	outside(line: string): string {
 		const out: string[] = [];
 		const before: string[] = [];
@@ -163,8 +159,6 @@ export class CodeReader {
 	}
 }
 
-/** The last few characters of `chars` before its trailing whitespace: enough to end in the longest
- *  word `REGEX_AFTER` reads, with the character before it. */
 function tail_of(chars: readonly string[]): string {
 	let end = chars.length;
 	while (end > 0 && WS_RE.test(chars[end - 1]!)) end--;

@@ -86,9 +86,7 @@ export function preamble(lang: string, source: string): string {
 	return `${lines.join('\n')}\n`;
 }
 
-/** A fence's code as shown without twoslash: what is above its last cut, and its directives,
- *  out. */
-export function without_directives(source: string): string {
+function without_directives(source: string): string {
 	let lines = source.split('\n');
 	const cut = lines.findLastIndex((l) => CUT_LINE_RE.test(l));
 	if (cut !== -1) lines = lines.slice(cut + 1);
