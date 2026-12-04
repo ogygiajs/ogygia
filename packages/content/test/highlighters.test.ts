@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { create_highlight } from 'mdsvex/highlight';
-import { highlight, normalize_highlight, fence_config_key } from '../src/markdown/highlight.ts';
+import {
+	get_highlighter,
+	highlight,
+	normalize_highlight,
+	fence_config_key
+} from '../src/markdown/highlight.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
 import { default_pipeline } from '../src/markdown/code.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
@@ -66,4 +71,15 @@ it('snippets, and highlights that alternate configs, make each highlighter once'
 		await highlight(`let b${i}_${run} = 1;`, 'js', b);
 	}
 	expect(vi.mocked(create_highlight)).toHaveBeenCalledTimes(2);
+});
+
+it("a fence's +++ / --- marks reach only its own block, and block() answers synchronously", async () => {
+	const h = await get_highlighter(normalize_highlight());
+	const ctx = { filename: undefined, unknown_language() {}, warn() {} };
+	const marked = h.marked('let a = 1;\nlet b = 2;', 'ts', '', ctx, [
+		{ lines: [2], class: 'only-here' }
+	]);
+	expect(marked).not.toBeInstanceOf(Promise);
+	expect(marked!.body).toContain('only-here');
+	expect(h.block('let a = 1;\nlet b = 2;', 'ts', '', ctx)!.body).not.toContain('only-here');
 });

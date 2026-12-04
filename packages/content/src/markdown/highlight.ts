@@ -137,6 +137,7 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 	const fallback = rest.default_language ?? '';
 	return {
 		...config,
+		// @why mdsvex's block() takes no render options and its parse_meta sees only the raw meta, so a fence's overlays reach parse_meta through `marks`, set and cleared around one synchronous block() (test: test/highlighters.test.ts › a fence's +++ / --- marks reach only its own block, and block() answers synchronously)
 		marked(code, lang, meta, ctx, overlays) {
 			marks = overlays;
 			try {
