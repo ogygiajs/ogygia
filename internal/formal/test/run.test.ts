@@ -878,9 +878,15 @@ describe('pnpm formal', () => {
 	 *  its Init. */
 	const lock_with = (name: string, reads: string) =>
 		edited('Lock', (text) =>
-			text
-				.replace(/^CONSTANTS Owners, MaxTokens, MaxAsks$/m, `$&, ${name}`)
-				.replace(/^Init ==$/m, `${reads}\n\nInit ==\n    /\\ ${reads.split(' ')[0]!} \\in BOOLEAN`)
+			text.replace(/^CONSTANTS Owners, MaxTokens, MaxAsks$/m, `$&, ${name}`).replace(
+				/^Init ==$/m,
+				dedent`
+						${reads}
+
+						Init ==
+						    /\\ ${reads.split(' ')[0]!} \\in BOOLEAN
+					`
+			)
 		);
 
 	for (const [what, name, value, least, reads] of [
@@ -987,7 +993,14 @@ describe('pnpm formal', () => {
 		const flights = model('Flights');
 		const { MaxFlights: _max, ...rest } = flights.constants;
 		const modules = edited('Flights', (text) =>
-			text.replace(/^CONSTANTS Callers, MaxFlights$/m, 'CONSTANTS Callers\n\nMaxFlights == 2')
+			text.replace(
+				/^CONSTANTS Callers, MaxFlights$/m,
+				dedent`
+					CONSTANTS Callers
+
+					MaxFlights == 2
+				`
+			)
 		);
 		const out = check_at([{ ...flights, constants: rest }], modules);
 		assert.ok(
