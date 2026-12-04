@@ -197,4 +197,45 @@ test.describe('the router’s history behaves as a plain site’s', () => {
 		await expect(page.locator('[data-to-b]')).toBeVisible({ timeout: 15_000 });
 		await expect(page.locator('[data-history-b]')).toHaveCount(0);
 	});
+
+	test('#2393 Forward onto an entry the app pushed with its own state shows the page it names', async ({
+		page
+	}) => {
+		await open(page, '/router-history');
+		const doc = await stamp_document(page);
+		await page.evaluate(() => history.pushState({ app: 'pushed' }, '', '/router-history/b'));
+		await page.goBack();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/router-history');
+		await expect(page.locator('[data-history-a]')).toBeVisible();
+		await page.goForward();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/router-history/b');
+		await expect(page.locator('[data-history-b]')).toBeVisible();
+		await expect(page.locator('[data-history-a]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
+
+	test('#2393 Back and Forward onto an entry whose state the app replaced show the page it names', async ({
+		page
+	}) => {
+		await open(page, '/router-history');
+		const doc = await stamp_document(page);
+		await page.locator('[data-to-b]').click();
+		await expect(page.locator('[data-history-b]')).toBeVisible();
+		await page.evaluate(() => history.replaceState({ app: 'mine' }, ''));
+		await page.goBack();
+		await expect(page.locator('[data-history-a]')).toBeVisible();
+		await expect(page.locator('[data-history-b]')).toHaveCount(0);
+		await page.goForward();
+		await expect(page.locator('[data-history-b]')).toBeVisible();
+		await expect(page.locator('[data-history-a]')).toHaveCount(0);
+		await page.evaluate(() => history.replaceState({ app: 'mine again' }, ''));
+		await page.goBack();
+		await page.evaluate(() => history.replaceState({ app: 'on a' }, ''));
+		await page.goForward();
+		await page.goBack();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/router-history');
+		await expect(page.locator('[data-history-a]')).toBeVisible();
+		await expect(page.locator('[data-history-b]')).toHaveCount(0);
+		check('every step was the router’s (one document)', (await document_stamp(page)) === doc);
+	});
 });
