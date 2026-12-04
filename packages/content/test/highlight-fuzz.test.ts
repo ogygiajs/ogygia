@@ -169,7 +169,7 @@ function shown(source: string): string {
 	return source.replace(LEAD_NL, '').replace(TRAIL_NL, '');
 }
 
-const TAG = /<\/?([a-z]+)((?:\s+[a-z-]+="[^"<>{}]*")*)\s*>/gy;
+const TAG = /<\/?([a-z]+)((?:\s+[a-z-]+="[^"<{}]*")*)\s*>/gy;
 const ALLOWED: ReadonlySet<string> = new Set(['pre', 'code', 'span']);
 
 function malformed(html: string): string | null {
