@@ -305,7 +305,7 @@
 			"site": "packages/content/src/markdown/highlight.ts > check_twoslash > throw:0",
 			"reason": "a twoslash object that is neither { svelte } nor a map of highlighters fails the build with content_twoslash_invalid, naming its keys, rather than being read as one or the other",
 			"test": "packages/content/test/twoslash-map.test.ts",
-			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code"
+			"name": "a twoslash object that is neither { svelte } nor a map of highlighters fails with a code, naming the key as highlight() was given it"
 		},
 		{
 			"site": "packages/content/src/markdown/document.ts > document_plugin > fixed_id > catch:0",
