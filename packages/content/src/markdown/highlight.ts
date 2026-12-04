@@ -189,9 +189,12 @@ const kept = cache<string, MarkingHighlighter>({
 	max: MAX_HIGHLIGHTERS
 });
 
-export function normalize_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
-	refuse_options(options, 'markdown.', HIGHLIGHT_KEYS);
-	refuse_options(options.highlight, 'markdown.highlight.', HIGHLIGHT_SETTING_KEYS);
+export function normalize_highlight(
+	options: MarkdownHighlightOptions = {},
+	where = 'markdown.'
+): ResolvedHighlight {
+	refuse_options(options, where, HIGHLIGHT_KEYS);
+	refuse_options(options.highlight, `${where}highlight.`, HIGHLIGHT_SETTING_KEYS);
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
 		highlight: mdsvex_names(options.highlight ?? {}) as MdsvexHighlight
@@ -543,7 +546,7 @@ export async function highlight(
 	options?: MarkdownHighlightOptions,
 	rawMeta?: string
 ): Promise<string> {
-	const cfg = options ? normalize_highlight(options) : active;
+	const cfg = options ? normalize_highlight(options, "highlight()'s ") : active;
 	if (!cfg) throw new OgygiaError('content_highlight_unconfigured');
 	const pipe = default_pipeline();
 	return render_code(cfg, pipe, fence_config_key(cfg, pipe), code, lang, rawMeta ?? '');
