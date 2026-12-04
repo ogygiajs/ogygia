@@ -9,15 +9,7 @@ type Carry = {
 
 function carry_field(from: Element, to: Element): void {
 	if (from instanceof HTMLInputElement) {
-		const input = to as HTMLInputElement;
-		if (from.type === 'file') {
-			if (from.files?.length) input.files = from.files;
-		} else if (input.value !== from.value) input.value = from.value;
-		if (input.checked !== from.checked) input.checked = from.checked;
-		input.indeterminate = from.indeterminate;
-	} else if (from instanceof HTMLTextAreaElement) {
-		const area = to as HTMLTextAreaElement;
-		if (area.value !== from.value) area.value = from.value;
+		if (from.type === 'file' && from.files?.length) (to as HTMLInputElement).files = from.files;
 	} else if (from instanceof HTMLOptionElement) {
 		const option = to as HTMLOptionElement;
 		if (option.selected !== from.selected) option.selected = from.selected;
@@ -26,7 +18,13 @@ function carry_field(from: Element, to: Element): void {
 
 function attach_shadow(from: ShadowRoot, to: Element): void {
 	try {
-		const root = to.attachShadow({ mode: 'open', delegatesFocus: from.delegatesFocus });
+		const root = to.attachShadow({
+			mode: 'open',
+			delegatesFocus: from.delegatesFocus,
+			serializable: from.serializable,
+			clonable: from.clonable,
+			slotAssignment: from.slotAssignment
+		});
 		root.append(...from.childNodes);
 		root.adoptedStyleSheets = from.adoptedStyleSheets;
 		// oxlint-disable-next-line ogygia/no-silent-failures -- a defined custom element attached its own closed shadow root to the copy as it was made: that root is the element's to fill
@@ -48,13 +46,33 @@ function carry(from: Node, to: Node, c: Carry): void {
 		carry(a, b, c);
 }
 
+/** The element that has the focus, inside open shadow roots too. */
+export function focused(): Element | null {
+	let at = document.activeElement;
+	while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+	return at;
+}
+
+/** `node` is in `region`, or in an open shadow root of an element in it. */
+function within(region: Element, node: Node): boolean {
+	for (let at: Node | null = node; at !== null; ) {
+		if (region.contains(at)) return true;
+		const root = at.getRootNode();
+		at = root instanceof ShadowRoot ? root.host : null;
+	}
+	return false;
+}
+
 /**
- * Put a failed hydrate's region back to its server nodes, as copies: the nodes themselves were
+ * Put a failed hydrate's region back to its server nodes, as copies:the nodes themselves were
  * walked by the hydrate, and keep the handlers it attached to them, so a click on them (or a held
  * click replayed onto them) would run the failed component's code. What the visitor did to them
- * comes over to each copy at the same place: typed values, ticks, chosen options and files, each
- * open shadow root's content, and the focus (`active`, read before the hydrate took the nodes out)
- * with its selection. The lakes it `held` (which the hydrate never adopts) go back as they are.
+ * comes over to each copy at the same place: typed values and ticks (half ticks too) with the copy
+ * itself, chosen options and files, each open shadow root's content and options, and the focus
+ * (`active`, inside an open shadow root too, read with {@link focused} before the hydrate's first
+ * attempt, which can take the nodes out as it fails) with its selection. The lakes it `held` (which the hydrate never adopts) go back as
+ * they are. A closed shadow root's content cannot be read, so its host comes back without it, and
+ * an iframe in the markup loads again.
  */
 export function put_back(
 	region: Element,
@@ -77,9 +95,7 @@ export function put_back(
 	}
 	region.replaceChildren(...copy);
 	const focus = (c.focus ??
-		(active && region.contains(active) && document.activeElement !== active
-			? active
-			: null)) as HTMLElement | null;
+		(active && within(region, active) && focused() !== active ? active : null)) as HTMLElement | null;
 	if (!focus) return;
 	focus.focus({ preventScroll: true });
 	if (

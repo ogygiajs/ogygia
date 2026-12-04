@@ -8,7 +8,7 @@ import { SEED_REF_KEY, seed_ref_reviver } from '../seed-ref-reviver.ts';
 import { parse_sidecar_text } from './wire-format.ts';
 import { boot_link } from './lazy-link.ts';
 import type { HeldLake } from './lakes.ts';
-import { put_back } from './put-back.ts';
+import { focused, put_back } from './put-back.ts';
 import { report_thrown } from '../report-thrown.ts';
 import { mark_head, record_island_head, type HeadMark } from './head-copies.ts';
 import {
@@ -726,12 +726,12 @@ export function hydrate_island(
 		let healed = false;
 		let strict_error: unknown = null;
 		const after_hydrate = after_region_hydrate(region);
+		const active = focused();
 		try {
 			out = quietly(() => attempt(false));
 			healed = repaired;
 		} catch (err) {
 			strict_error = err;
-			const active = document.activeElement;
 			try {
 				out = attempt(true);
 			} catch (failed) {
