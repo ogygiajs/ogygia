@@ -254,6 +254,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > observer:0",
+			"reason": "the page changes size with no scroll (something above shrinks): the text-only regions are measured again a frame later; the test is red without the observer",
+			"test": "packages/core/test/browser/region-box.test.ts",
+			"name": "a region that draws only text, below the fold, is seen once what is above it shrinks, with no scroll (#2470 review 2)"
+		},
+		{
 			"site": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > again > timer:0",
 			"reason": "a scroll re-measures the text-only regions a frame later; proved by hand: the frame never coming leaves the region unseen and the test red",
 			"test": "packages/core/test/browser/region-box.test.ts",
@@ -261,15 +267,15 @@
 		},
 		{
 			"site": "packages/core/src/runtime/viewport.ts > (module) > import:0",
-			"reason": "the measure's file fails to download: the region stays undecided and the next settle asks again",
+			"reason": "the measure's file fails to download: the region stays undecided and the next scroll or resize asks again",
 			"test": "packages/core/test/browser/viewport-text-measure-dropped.test.ts",
-			"name": "a text-only region whose measure fails to download stays undecided, and the next settle asks again (#2470 review 1)"
+			"name": "a text-only region whose measure fails to download stays undecided, and the next scroll asks again, with nothing else watching (#2470 review 2)"
 		},
 		{
 			"site": "packages/core/src/runtime/viewport.ts > Tracker > load_drawn > reject:0",
-			"reason": "the measure's file fails to download: the load is forgotten so the next settle asks again; proved by hand: an empty handler turns the test red",
+			"reason": "the measure's file fails to download: the load is forgotten and the next scroll or resize asks again; proved by hand: an empty handler turns the test red",
 			"test": "packages/core/test/browser/viewport-text-measure-dropped.test.ts",
-			"name": "a text-only region whose measure fails to download stays undecided, and the next settle asks again (#2470 review 1)"
+			"name": "a text-only region whose measure fails to download stays undecided, and the next scroll asks again, with nothing else watching (#2470 review 2)"
 		},
 		{
 			"site": "packages/core/src/runtime/viewport.ts > Tracker > load_drawn > stale:0",

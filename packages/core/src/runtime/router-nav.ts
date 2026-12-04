@@ -926,6 +926,7 @@ function place_of(region: Element): number {
 		at = at.parentElement
 	)
 		for (let n = at.nextElementSibling; n; n = n.nextElementSibling) {
+			if (/^(fixed|absolute)$/.test(getComputedStyle(n).position)) continue;
 			const box = drawn_box(n);
 			if (box) return box.top;
 		}

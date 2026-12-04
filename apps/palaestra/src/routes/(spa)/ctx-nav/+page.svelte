@@ -17,3 +17,9 @@
 	<CtxReader label="nav" />
 </Provide>
 
+<style>
+	:global(.island) {
+		display: block;
+		margin: 6px 0;
+	}
+</style>

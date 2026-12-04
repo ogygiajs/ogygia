@@ -109,8 +109,16 @@ class Tracker {
 				this.#drawn = new m.DrawnWatch(this.owner, this.margin, (el) => this.#settle(el));
 				for (const el of Array.from(this.heard.keys())) this.#settle(el);
 			},
-			// oxlint-disable-next-line ogygia/no-silent-failures -- a text-only region whose measure failed to download stays undecided; the next settle asks again
-			() => (this.#drawn = undefined)
+			() => {
+				this.#drawn = undefined;
+				const retry = this.owner.child();
+				const again = () => {
+					retry.close();
+					for (const el of this.heard.keys()) this.#settle(el);
+				};
+				retry.listen(globalThis, 'scroll', again, { capture: true, passive: true });
+				retry.listen(globalThis, 'resize', again, { passive: true });
+			}
 		);
 	}
 
@@ -242,10 +250,15 @@ export function on_screen(el: Element): boolean {
 	if (typeof innerHeight === 'undefined' || !el.isConnected) return false;
 	const known = T?.by_margin.get('0px')?.decided.get(el);
 	if (known !== undefined) return known;
-	return decide(el, DEPTH, measure) === true;
+	const on = decide(el, DEPTH, measure);
+	if (on !== null) return on === true;
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	const s = measure(range);
+	return s.crosses && (s.w > 0 || s.h > 0);
 }
 
-function measure(el: Element): Seen {
+function measure(el: Element | Range): Seen {
 	const r = el.getBoundingClientRect();
 	return {
 		crosses: r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth,

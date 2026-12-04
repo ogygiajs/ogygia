@@ -75,6 +75,10 @@
 </Provide>
 
 <style>
+	:global(.island) {
+		display: block;
+		margin: 6px 0;
+	}
 	section {
 		margin: 1.5rem 0;
 	}

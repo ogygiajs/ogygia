@@ -28,7 +28,8 @@ function crosses(box: Box | null, margin: string): boolean {
 
 /**
  * The regions an IntersectionObserver cannot see (they draw only text, under no box of their own):
- * each is measured on every scroll and resize, a frame later, and settled again.
+ * each is measured on every scroll, resize and change of the page's size, a frame later, and settled
+ * again.
  */
 export class DrawnWatch {
 	readonly #drawn = new Set<Element>();
@@ -59,6 +60,8 @@ export class DrawnWatch {
 			};
 			life.listen(globalThis, 'scroll', again, { capture: true, passive: true });
 			life.listen(globalThis, 'resize', again, { passive: true });
+			if (typeof ResizeObserver !== 'undefined')
+				life.watch(new ResizeObserver(again)).observe(document.documentElement);
 		}
 		return crosses(drawn_box(el), this.#margin);
 	}

@@ -4905,8 +4905,36 @@
 			"reason": "browser only, a watched region that draws only text loads its measure once per tracker; region-box.test.ts runs it in three engines"
 		},
 		{
-			"id": "packages/core/src/runtime/viewport.ts > Tracker > #load_drawn > then:1~40741f",
-			"reason": "browser only, a watched region that draws only text loads its measure once per tracker; region-box.test.ts runs it in three engines"
+			"id": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > constructor",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > delete",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > again",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > DrawnWatch > on > again > later:0~3d6c22",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > crosses",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > grown",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
+		},
+		{
+			"id": "packages/core/src/runtime/drawn-watch.ts > grown > map:0~7c405d",
+			"reason": "browser only, lazy: measures the regions that draw only text, constant work per scroll, resize or page resize; region-box.test.ts runs it in three engines"
 		},
 		{
 			"id": "packages/core/src/runtime/viewport.ts > import_again:0~054657",
