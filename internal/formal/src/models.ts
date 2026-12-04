@@ -73,9 +73,12 @@ function wake_pending(s: Readonly<Record<string, unknown>>): boolean {
 	const any = <T>(v: unknown, is: (x: T) => boolean) => Object.values(v as ByRegion<T>).some(is);
 	return (
 		any<number>(s.checks, (c) => c > 0) ||
-		any<string>(s.run, (r) => ['asking', 'landed', 'broke', 'returned', 'threw'].includes(r)) ||
+		any<string>(s.run, (r) =>
+			['asking', 'landed', 'broke', 'returned', 'threw', 'fxthrew'].includes(r)
+		) ||
 		any<boolean>(s.fx, (f) => f) ||
-		any<unknown[]>(s.owed_say, (o) => o.length > 0)
+		any<unknown[]>(s.owed_say, (o) => o.length > 0) ||
+		any<string>(s.rr, (r) => r !== 'none')
 	);
 }
 
@@ -106,19 +109,34 @@ interface ModelOf {
 	readonly owes_nothing?: string;
 	/** The planted bugs the code on main still has, each with the issue that fixes it. */
 	readonly today: readonly Today[];
-	/** App code the design calls (a callback, a module's code, a component's code). `inside`: an
-	 *  operator of the design true in every state where app code it called is running. `moves`:
-	 *  each move the docs let the app take there, by name: `when` it applies (a state predicate)
-	 *  and the design's `step` for it. The run checks, in every state inside, that each move that
-	 *  applies can be taken (`AppMay_<move>`), so a design that narrows what the app may do in its
-	 *  own code fails by name. */
+	/** App code the design calls (a callback, a module's code, a component's code): what the app
+	 *  may do there (`AppCalls`). The run holds it to `APP_CODE` in `run.ts`, kept apart from the
+	 *  model: the kinds of app code the design calls and the moves the docs let the app take in
+	 *  each. */
 	readonly app_calls?: AppCalls;
 }
 
-/** What the app may do inside app code a design calls (`Model.app_calls`). */
+/**
+ * What the app may do inside app code a design calls (`Model.app_calls`).
+ *
+ * - `inside`: an operator of the design true in every state where app code it called is running;
+ *   `kind`: an expression of the design naming which kind of app code runs there.
+ * - `moves`: each move the docs let the app take there, by name: `when` it applies (a state
+ *   predicate) and the design's `step` for it.
+ * - `throw` and `return`: the design's steps for each. Every piece of app code may throw and may
+ *   return, so these apply wherever app code runs: they have no `when`.
+ *
+ * The run checks, in every state inside, that each move that applies can be taken as a step of
+ * the design (`AppMay_<move>`); that each move applies somewhere in each kind of app code
+ * `APP_CODE` lists for the design (`AppMayReach_<move>_<kind>` must fail), so a `when` that never
+ * holds there is refused; and that every move `APP_CODE` lists is named here.
+ */
 export interface AppCalls {
 	readonly inside: string;
+	readonly kind: string;
 	readonly moves: Readonly<Record<string, { readonly when: string; readonly step: string }>>;
+	readonly throw: string;
+	readonly return: string;
 }
 
 /** A planted bug the code on main still has. */
@@ -583,15 +601,24 @@ export const MODELS: readonly Model[] = [
 		code: [
 			'packages/core/src/runtime/core.ts',
 			'packages/core/src/runtime/hydrate-core.ts',
+			'packages/core/src/runtime/render-catcher.ts',
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/runtime/schedule.ts'
 		],
-		constants: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '2' },
-		invariants: ['LiveInItsVisit', 'WakesOnce', 'EndsOnce', 'LeftAtRest', 'FailureSaid'],
+		constants: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '2', MaxRenders: '1' },
+		invariants: [
+			'LiveInItsVisit',
+			'WakesOnce',
+			'EndsOnce',
+			'LeftAtRest',
+			'FailureSaid',
+			'FailedHoldsNothing'
+		],
 		properties: ['MountsOnPage'],
 		liveness: ['WakeSettles'],
 		app_calls: {
 			inside: 'InAppCall',
+			kind: 'AppCode',
 			moves: {
 				leave: {
 					when: 'left < MaxLeaves /\\ \\E r \\in Regions : dom[r] = "in"',
@@ -608,16 +635,12 @@ export const MODELS: readonly Model[] = [
 				navigate_away: {
 					when: 'left < MaxLeaves /\\ \\E r \\in Regions : dom[r] = "in"',
 					step: 'NavigatesAway'
-				},
-				throw: {
-					when: 'call.kind \\in {"module", "mount"}',
-					step: 'Evaluated(call.r, FALSE) \\/ Mounts(call.r, FALSE)'
-				},
-				return: {
-					when: 'TRUE',
-					step: 'Evaluated(call.r, TRUE) \\/ Mounts(call.r, TRUE) \\/ EffectsReturn(call.r)'
 				}
-			}
+			},
+			throw:
+				'Evaluated(call.r, FALSE) \\/ Mounts(call.r, FALSE) \\/ EffectsReturn(call.r, FALSE) \\/ Rendered(call.r, FALSE)',
+			return:
+				'Evaluated(call.r, TRUE) \\/ Mounts(call.r, TRUE) \\/ EffectsReturn(call.r, TRUE) \\/ Rendered(call.r, TRUE)'
 		},
 		bugs: [
 			{
@@ -661,6 +684,41 @@ export const MODELS: readonly Model[] = [
 				what: 'a module that throws as it loads sends the wake back to cold without a word, as if nothing were wrong'
 			},
 			{
+				name: 'effect_throw_ignored',
+				breaks: 'FailureSaid',
+				what: "a first effect that throws is not asked for: the wake goes awake as if it mounted, its island's markup gone"
+			},
+			{
+				name: 'effect_throw_unsaid',
+				breaks: 'FailureSaid',
+				what: 'a first effect that throws fails its wake without saying so'
+			},
+			{
+				name: 'effect_throw_keeps_island',
+				breaks: 'FailedHoldsNothing',
+				what: 'a first effect that throws fails its wake and leaves the island mounted'
+			},
+			{
+				name: 'rerender_unsaid',
+				breaks: 'FailureSaid',
+				what: 'a later render that throws takes the island down without saying so'
+			},
+			{
+				name: 'rerender_keeps_island',
+				breaks: 'FailedHoldsNothing',
+				what: 'a later render that throws fails the wake and leaves the island mounted'
+			},
+			{
+				name: 'rerender_stays_awake',
+				breaks: 'FailureSaid',
+				what: 'a later render that throws is said and the island taken down, and the wake stays awake'
+			},
+			{
+				name: 'left_throw_unsaid',
+				breaks: 'FailureSaid',
+				what: "a first effect or a later render that throws after its own code took its region off the page is never said: the teardown lets the island go before the region's boundary hands the throw on"
+			},
+			{
 				name: 'lost_turn',
 				breaks: 'WakeSettles',
 				what: 'taking a region off hands back its turn at once, so a region moved out and back while it waits for its turn waits for ever'
@@ -673,7 +731,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '1' },
+			sizes: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '1', MaxRenders: '1' },
 			rests: (s) =>
 				(s.call as { kind: string }).kind === 'none' &&
 				!wake_pending(s) &&

@@ -16,18 +16,23 @@
  *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
  *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
- * - A design that calls app code says what the app may do there (`app_calls`): in every state
- *   inside it, each move the docs allow that applies can be taken (`AppMay_<move>`), checked with
- *   the design, so a design that lets the app do less in its own code fails by the move's name. And
- *   some state the design reaches is inside it (`NeverInAppCode` must fail), so a design that never
- *   calls app code cannot pass every `AppMay_<move>` by holding of nothing.
+ * - A design that calls app code says what the app may do there (`app_calls`), and `APP_CODE`,
+ *   kept apart from the models, lists the kinds of app code it calls and the moves the docs allow in
+ *   each: a model that leaves one out is refused by the move's name. Every piece of app code may
+ *   throw and may return. In every state inside app code, each move that applies can be taken as a
+ *   step of the design (`AppMay_<move>`, `ENABLED <<Next /\ step>>_vars`), checked with the
+ *   design, so a design that lets the app do less in its own code, or names a step that is no step
+ *   of it, fails by the move's name. And each kind of app code is reached
+ *   (`NeverInAppCode_<kind>` must fail), and each move applies somewhere inside each kind
+ *   (`AppMayReach_<move>_<kind>` must fail), so a design that never calls some app code, or a
+ *   `when` that never holds in it, cannot pass by holding of nothing.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { read_modules, run_check, type Checked } from './checker.ts';
 import { MACHINES_DIR, ROOT } from './machines.ts';
-import { DEADLOCK, MODELS, type Model } from './models.ts';
+import { DEADLOCK, MODELS, type AppCalls, type Model } from './models.ts';
 import { steps } from './trace.ts';
 
 const FORMAL = join(ROOT, 'internal', 'formal');
@@ -70,7 +75,28 @@ const BUG = /\bBug\b(?:\([^)]*\)|.?)/g;
 const BY_NAME = /^Bug\("\w+"\)$/;
 const STARTS = 'StartsAsTheDesign';
 const APP_MAY = 'AppMay_';
-const NEVER_IN_APP = 'NeverInAppCode';
+const APP_REACH = 'AppMayReach_';
+const NEVER_IN_APP = 'NeverInAppCode_';
+/** The moves every piece of app code may take, wherever it runs. */
+const ANYWHERE = ['throw', 'return'] as const;
+
+/** What a design that calls app code must let the app do there, by model: the kinds of app code it
+ *  calls (the values of its `app_calls.kind`) and the moves the docs let the app take in each, past
+ *  throwing and returning. Kept apart from the models, so a model cannot leave a move out. */
+export interface AppCode {
+	readonly kinds: readonly string[];
+	readonly moves: readonly string[];
+}
+
+/** RegionWake (flows/region-wake.md): the app's module code, its component's code, its first
+ *  effects and a later render may each take any region off the page, put one back, touch one or
+ *  navigate away. */
+export const APP_CODE: Readonly<Record<string, AppCode>> = {
+	RegionWake: {
+		kinds: ['module', 'mount', 'effects', 'render'],
+		moves: ['leave', 'put_back', 'touch', 'navigate_away']
+	}
+};
 const INIT_ONLY = 'InitOnly';
 
 /** The modules a run of `m` reads, of `modules`: its design and machine, and every module they
@@ -129,7 +155,11 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 /** The root module of a run: the design (read over its machine, if it has one), the `Owed`,
  *  `Rests`, `Next` and `Spec` built from it, and `HELD`; and, for a run of its initial states
  *  alone (`from_init`), the design with no bug planted, whose `Init` each planted run must keep. */
-export function root_of(m: Model, from_init: boolean): { name: string; text: string } {
+export function root_of(
+	m: Model,
+	from_init: boolean,
+	app_code: Readonly<Record<string, AppCode>> = APP_CODE
+): { name: string; text: string } {
 	const over =
 		m.over === undefined
 			? ''
@@ -149,13 +179,7 @@ export function root_of(m: Model, from_init: boolean): { name: string; text: str
 			`
 		)
 		.join('\n');
-	const may = [
-		...Object.entries(m.app_calls?.moves ?? {}).map(
-			([move, { when, step }]) =>
-				`${APP_MAY}${move} == (${m.app_calls!.inside} /\\ (${when})) => ENABLED <<${step}>>_vars`
-		),
-		...(m.app_calls === undefined ? [] : [`${NEVER_IN_APP} == ~(${m.app_calls.inside})`])
-	].join('\n');
+	const may = m.app_calls === undefined ? '' : app_may(m.app_calls, app_code[m.name]?.kinds ?? []);
 	const init = from_init
 		? dedent`
 				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
@@ -184,6 +208,36 @@ export function root_of(m: Model, from_init: boolean): { name: string; text: str
 		====
 	`;
 	return { name, text: `${text}\n` };
+}
+
+/** Each move `calls` names (`throw` and `return` wherever app code runs, the rest where their
+ *  `when` holds): it can be taken as a step of the design (`AppMay_<move>`); each kind of app code
+ *  is reached (`NeverInAppCode_<kind>`, must fail); and each move applies in each kind
+ *  (`AppMayReach_<move>_<kind>`, must fail). */
+function app_may(calls: AppCalls, kinds: readonly string[]): string {
+	const moves = app_moves(calls);
+	const kind_is = (k: string) => `(${calls.kind}) = "${k}"`;
+	return [
+		...moves.map(
+			({ move, when, step }) =>
+				`${APP_MAY}${move} == (${calls.inside} /\\ (${when})) => ENABLED <<Next /\\ (${step})>>_vars`
+		),
+		...kinds.map((k) => `${NEVER_IN_APP}${k} == ~(${calls.inside} /\\ ${kind_is(k)})`),
+		...kinds.flatMap((k) =>
+			moves.map(
+				({ move, when }) =>
+					`${APP_REACH}${move}_${k} == ~(${calls.inside} /\\ ${kind_is(k)} /\\ (${when}))`
+			)
+		)
+	].join('\n');
+}
+
+/** Every move `calls` names, with when it applies: `throw` and `return` wherever app code runs. */
+function app_moves(calls: AppCalls): Array<{ move: string; when: string; step: string }> {
+	return [
+		...Object.entries(calls.moves).map(([move, { when, step }]) => ({ move, when, step })),
+		...ANYWHERE.map((move) => ({ move, when: 'TRUE', step: calls[move] }))
+	];
 }
 
 /** The configuration of a run: its constants, the planted bugs, its `spec`, and what it checks.
@@ -218,9 +272,10 @@ function check_model(
 	bugs: readonly string[],
 	invariants: readonly string[],
 	properties: readonly string[],
-	spec = 'Spec'
+	spec = 'Spec',
+	app_code: Readonly<Record<string, AppCode>> = APP_CODE
 ): Checked {
-	const root = root_of(m, spec === INIT_ONLY);
+	const root = root_of(m, spec === INIT_ONLY, app_code);
 	const cfg = config(m, bugs, invariants, properties, spec);
 	return run_check(root.name, { ...modules, [root.name]: root.text }, cfg);
 }
@@ -247,8 +302,35 @@ export function formal_modules(): Record<string, string> {
 	return read_modules([join(FORMAL, 'promises'), join(FORMAL, 'designs'), MACHINES_DIR]);
 }
 
-/** Checks `models` over `modules`: each design with no bug, and each planted bug alone. */
-export function check_models(models: readonly Model[], modules: Record<string, string>): Outcome {
+/** Why `m`'s app code is refused before its design runs, or null: it calls app code `app_code`
+ *  lists nothing for, or `app_code` lists app code it does not say it calls, or it leaves out a
+ *  move `app_code` lists, or a name of its own is not one a TLA+ operator can carry. */
+function app_code_refused(m: Model, app_code: Readonly<Record<string, AppCode>>): string | null {
+	const wanted = app_code[m.name];
+	if (m.app_calls === undefined)
+		return wanted === undefined
+			? null
+			: `${m.name}: APP_CODE lists the app code it calls (${wanted.kinds.join(', ')}), and its model names none (app_calls): the run checks nothing of it`;
+	if (wanted === undefined)
+		return `${m.name}: app_calls names app code the design calls, and APP_CODE (run.ts) lists no kinds of app code or moves for it: what the docs let the app do there is listed apart from the model`;
+	if (wanted.kinds.length === 0)
+		return `${m.name}: APP_CODE lists no kind of app code it calls: the run checks nothing of it`;
+	for (const move of wanted.moves)
+		if (m.app_calls.moves[move] === undefined)
+			return `${m.name}: app_calls names no move ${move}, which APP_CODE says the docs let the app take in its code: a design cannot drop a move the docs allow`;
+	for (const name of [...Object.keys(m.app_calls.moves), ...wanted.kinds])
+		if (!/^\w+$/.test(name))
+			return `${m.name}: ${name} is no name a TLA+ operator can carry (letters, digits and _ only)`;
+	return null;
+}
+
+/** Checks `models` over `modules`: each design with no bug, and each planted bug alone, its app
+ *  code held to `app_code`. */
+export function check_models(
+	models: readonly Model[],
+	modules: Record<string, string>,
+	app_code: Readonly<Record<string, AppCode>> = APP_CODE
+): Outcome {
 	const failures: string[] = [];
 	const traces = new Map<string, string>();
 	const lines: string[] = [];
@@ -271,13 +353,13 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			failures.push(why);
 			continue;
 		}
-		const may = Object.keys(m.app_calls?.moves ?? {}).map((move) => `${APP_MAY}${move}`);
-		if (m.app_calls !== undefined && may.length === 0) {
-			failures.push(
-				`${m.name}: app_calls names app code the design calls, and no move the app may take there: the run checks nothing of it`
-			);
+		const refused_app = app_code_refused(m, app_code);
+		if (refused_app !== null) {
+			failures.push(refused_app);
 			continue;
 		}
+		const may =
+			m.app_calls === undefined ? [] : app_moves(m.app_calls).map((x) => `${APP_MAY}${x.move}`);
 		const owes = m.owes_nothing === undefined;
 		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
@@ -286,7 +368,9 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			modules,
 			[],
 			[owing, ...m.invariants, ...HELD.invariants, ...may],
-			[...m.properties, ...m.liveness, ...HELD.properties]
+			[...m.properties, ...m.liveness, ...HELD.properties],
+			'Spec',
+			app_code
 		);
 		states += Math.max(design.result.distinct, 0);
 		if (design.result.distinct === 0) {
@@ -314,11 +398,25 @@ export function check_models(models: readonly Model[], modules: Record<string, s
 			for (const line of steps(design)) failures.push(`    ${line}`);
 		}
 		if (m.app_calls !== undefined) {
-			const reached = check_model(m, modules, [], [NEVER_IN_APP], []);
-			if (reached.result.name !== NEVER_IN_APP)
-				failures.push(
-					`${m.name}: app_calls says the design calls app code (${m.app_calls.inside}), and no state it reaches is inside it (${said(reached)}): every AppMay_ move holds of nothing`
-				);
+			const calls = m.app_calls;
+			for (const k of app_code[m.name]!.kinds) {
+				const never = `${NEVER_IN_APP}${k}`;
+				const reached = check_model(m, modules, [], [never], [], 'Spec', app_code);
+				if (reached.result.name !== never) {
+					failures.push(
+						`${m.name}: app_calls says the design calls app code (${calls.inside}), and no state it reaches is inside its ${k} code (${said(reached)}): every AppMay_ move holds of nothing there`
+					);
+					continue;
+				}
+				for (const { move } of app_moves(calls).filter((x) => x.when !== 'TRUE')) {
+					const reach = `${APP_REACH}${move}_${k}`;
+					const found = check_model(m, modules, [], [reach], [], 'Spec', app_code);
+					if (found.result.name !== reach)
+						failures.push(
+							`${m.name}: inside its ${k} code, no state the design reaches lets the app ${move.replaceAll('_', ' ')} (${reach} holds: ${said(found)}): a when that never holds there lets the design pass AppMay_${move} by holding of nothing`
+						);
+				}
+			}
 		}
 		lines.push(
 			`formal: ${m.name}: ${design.result.status}, ${design.result.distinct} states, ${all.length} properties (${Math.round(design.ms)} ms); ${m.rig === undefined ? 'today read by hand, no rig' : 'today held by its rig'}`

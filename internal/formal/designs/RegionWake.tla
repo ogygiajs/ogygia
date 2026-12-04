@@ -1,33 +1,36 @@
 ---- MODULE RegionWake ----
 \* Region elements and their island's wake (packages/core/src/runtime/core.ts: connectedCallback,
-\* #connect, #hydrate, disconnectedCallback, #teardown; hydrate-core.ts wake_island and
-\* hydrate_island; schedule.ts hydrate_turn). Each region moves its own region-life and wake
-\* machines, read from their generated modules, so an arrow the code drops or adds reaches this
-\* design.
+\* #connect, #hydrate, disconnectedCallback, #teardown, the wake link's render_failed;
+\* hydrate-core.ts wake_island and hydrate_island; render-catcher.ts; schedule.ts hydrate_turn).
+\* Each region moves its own region-life and wake machines, read from their generated modules, so an
+\* arrow the code drops or adds reaches this design.
 \*
 \* The app puts a region on the page, takes it off (a teardown check is queued, a microtask), moves
-\* it (off and back on before that check runs), fires its schedule (or a visitor touches it), and
-\* navigates away (every region off at once). A wake loads its code: the network's step, and then
-\* the module's own top-level code runs (app code: it may do anything, and it returns or throws). It
-\* waits for its turn (the drain's step), then mounts: the component's own code runs (app code
-\* again), and a component that throws is run again, up to three times in all (hydration's strict
-\* attempt, its recovering attempt, and Svelte's own client render when that one throws too). Once
-\* it returned on the page, its effects run (`$effect`, `onMount`: app code again), and the wake
-\* settles.
+\* it (off and back on before that check runs), fires its schedule (or a visitor touches it),
+\* navigates away (every region off at once), and changes a value a live island reads (its render
+\* runs again). A wake loads its code: the network's step, and then the module's own top-level code
+\* runs (app code: it may do anything, and it returns or throws). It waits for its turn (the
+\* drain's step), then mounts: the component's own code runs (app code again), and a component that
+\* throws is run again, up to three times in all (hydration's strict attempt, its recovering
+\* attempt, and Svelte's own client render when that one throws too). Once it returned on the page,
+\* its effects run (`$effect`, `onMount`: app code again, which may throw: the wake fails, said as
+\* a failed hydrate, and the island is taken down), and the wake settles. Awake, a render that runs
+\* again is app code too: one that throws is caught by the region's own boundary, said once as a
+\* failed re-render, and the island is taken down, its wake failed.
 \*
 \* The event loop: the app's steps run in a task, or inside app code the runtime called (`call`).
 \* What the runtime does once that code returns runs in microtasks, in the order it was queued: a
 \* mounted component's effects first (Svelte queued their run as hydrating began, before the
 \* component's own code queued anything: `EffectsRun`), then the teardown checks (`Checkpoint`),
 \* then a wake that fired asks for its code (`Asks`), the module's answer is taken (`Takes`), the
-\* wake settles (`Settles`) and a failure is said (`Says`). No task (a load, a turn, the app at the
-\* top of a task) starts until they all ran.
+\* wake settles (`Settles`), a failure is said (`Says`) and a boundary hands on a render's throw
+\* (`Caught`). No task (a load, a turn, the app at the top of a task) starts until they all ran.
 \*
 \* A teardown makes what its lifetime had in flight STALE, never gone: a load out lands later
-\* (`late`), its module's code runs, and its answer mounts nothing.
+\* (`late`), its module's code runs, and its answer mounts nothing; a throw of its code is said.
 EXTENDS Prelude, Planted
 
-CONSTANTS Regions, MaxVisits, MaxLeaves
+CONSTANTS Regions, MaxVisits, MaxLeaves, MaxRenders
 
 Visits == 1..MaxVisits
 
@@ -35,10 +38,10 @@ Life == INSTANCE Machine_core_region_machines_region_life WITH state <- "detache
 Wake == INSTANCE Machine_core_region_machines_wake WITH state <- "cold", stopped <- FALSE
 
 VARIABLES dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx, ends,
-          mounts, broke, owed_say, said
+          mounts, broke, owed_say, said, rr, renders
 
 vars == <<dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx, ends,
-          mounts, broke, owed_say, said>>
+          mounts, broke, owed_say, said, rr, renders>>
 
 P == INSTANCE RegionPromise
 
@@ -51,12 +54,13 @@ NoCall == [kind |-> "none", r |-> "none", v |-> 0, n |-> 0]
 Called(kind, r, v, n) == [kind |-> kind, r |-> r, v |-> v, n |-> n]
 
 \* Microtasks the runtime queued: a teardown check, a module's answer to take, effects to run, a
-\* wake to settle, a failure to say.
+\* wake to settle, a failure to say, a render to run again or a boundary's throw to hand on.
 Pending == \E q \in Regions :
     \/ checks[q] > 0
-    \/ run[q] \in {"asking", "landed", "broke", "returned", "threw"}
+    \/ run[q] \in {"asking", "landed", "broke", "returned", "threw", "fxthrew"}
     \/ fx[q]
     \/ owed_say[q] # {}
+    \/ rr[q] # "none"
 
 \* A task may start: no app code on the stack, no microtask queued.
 Quiet == call.kind = "none" /\ ~Pending
@@ -67,9 +71,14 @@ AfterCheckpoint == call.kind = "none" /\ \A q \in Regions : checks[q] = 0
 \* The app acts: at the top of a task, or inside app code the runtime called.
 AppActs == call.kind # "none" \/ ~Pending
 
-\* Inside app code the runtime called (the runner checks each move the docs allow there can be
-\* taken: src/models.ts `app_calls`).
+\* Inside app code the runtime called, and which (the runner checks each move the docs allow there
+\* can be taken, in each kind: src/models.ts `app_calls`).
 InAppCall == call.kind # "none"
+AppCode == call.kind
+
+\* A failure said: with a failed wake's code (`island_hydrate_failed`, `island_load_failed`), or a
+\* failed re-render's (`region_rerender_failed`).
+Unsaid == "no"
 
 Init ==
     /\ dom = [r \in Regions |-> "out"]
@@ -89,7 +98,9 @@ Init ==
     /\ mounts = [r \in Regions |-> [v \in Visits |-> 0]]
     /\ broke = [r \in Regions |-> [v \in Visits |-> FALSE]]
     /\ owed_say = [r \in Regions |-> {}]
-    /\ said = [r \in Regions |-> [v \in Visits |-> FALSE]]
+    /\ said = [r \in Regions |-> [v \in Visits |-> Unsaid]]
+    /\ rr = [r \in Regions |-> "none"]
+    /\ renders = 0
 
 \* The app puts r on the page. Detached, a new lifetime starts: connected, then scheduled, its wake
 \* armed. Still in its lifetime (moved out and back before its teardown check), it goes on as it was.
@@ -108,7 +119,7 @@ Connects(r) ==
                        THEN [wake EXCEPT ![r] = "armed"] ELSE wake
             /\ UNCHANGED <<visit, life>>
     /\ UNCHANGED <<left, checks, run, run_of, late, call, app, app_of, fx, ends, mounts, broke,
-                   owed_say, said>>
+                   owed_say, said, rr, renders>>
 
 \* The app takes r off the page: its teardown check is queued. (The app takes regions off at most
 \* MaxLeaves times in all, so the work it starts is bounded.)
@@ -123,7 +134,7 @@ Leaves(r) ==
        THEN run' = [run EXCEPT ![r] = "none"] /\ run_of' = [run_of EXCEPT ![r] = 0]
        ELSE UNCHANGED <<run, run_of>>
     /\ UNCHANGED <<life, visit, wake, late, call, app, app_of, fx, ends, mounts, broke, owed_say,
-                   said>>
+                   said, rr, renders>>
 
 \* The app navigates away: every region on the page leaves at once.
 NavigatesAway ==
@@ -134,7 +145,7 @@ NavigatesAway ==
     /\ dom' = [r \in Regions |-> "out"]
     /\ checks' = [r \in Regions |-> IF dom[r] = "in" THEN checks[r] + 1 ELSE checks[r]]
     /\ UNCHANGED <<life, visit, wake, run, run_of, late, call, app, app_of, fx, ends, mounts, broke,
-                   owed_say, said>>
+                   owed_say, said, rr, renders>>
 
 \* r's schedule fires, or a visitor touches it: the wake starts, and asks for its code.
 Fires(r) ==
@@ -146,13 +157,26 @@ Fires(r) ==
     /\ run' = [run EXCEPT ![r] = "asking"]
     /\ run_of' = [run_of EXCEPT ![r] = visit[r]]
     /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app, app_of, fx, ends, mounts, broke,
-                   owed_say, said>>
+                   owed_say, said, rr, renders>>
+
+\* The app changes a value r's live island reads (at the top of a task; MaxRenders in all): its
+\* render runs again, in a microtask.
+Updates(r) ==
+    /\ Quiet
+    /\ app[r]
+    /\ wake[r] = "awake"
+    /\ renders < MaxRenders
+    /\ renders' = renders + 1
+    /\ rr' = [rr EXCEPT ![r] = "queued"]
+    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx,
+                   ends, mounts, broke, owed_say, said>>
 
 App ==
     \/ \E r \in Regions : Connects(r)
     \/ \E r \in Regions : Leaves(r)
     \/ NavigatesAway
     \/ \E r \in Regions : Fires(r)
+    \/ \E r \in Regions : Updates(r)
 
 \* A teardown check of r finds it off the page and its lifetime not yet ended.
 Ends(r) == checks[r] > 0 /\ dom[r] = "out" /\ (life[r] # "detached" \/ Bug("no_detached_check"))
@@ -160,6 +184,12 @@ Ends(r) == checks[r] > 0 /\ dom[r] = "out" /\ (life[r] # "detached" \/ Bug("no_d
 \* What ends with r's lifetime: its run, made STALE. A load still out lands later; a failure of its
 \* code is still said.
 Stale(r) == Ends(r) /\ ~Bug("no_stale_end")
+
+\* A throw r's lifetime made that its teardown finds not yet said: a component's or its effects'
+\* (said later, as its wake's), or a render's its boundary has not handed on yet (said as the
+\* teardown lets the island go).
+OwesSay(r) == Stale(r) /\ run[r] \in {"broke", "threw", "fxthrew"}
+RenderLeftUnsaid(r) == Ends(r) /\ rr[r] = "caught"
 
 \* The microtask checkpoint: every queued teardown check runs. A region off the page ends its
 \* lifetime: detached, its wake cold, its island let go.
@@ -179,13 +209,19 @@ Checkpoint ==
     /\ late' = [r \in Regions |->
            IF Stale(r) /\ run[r] = "loading" THEN late[r] \cup {run_of[r]} ELSE late[r]]
     /\ owed_say' = [r \in Regions |->
-           IF Stale(r) /\ run[r] \in {"broke", "threw"} THEN owed_say[r] \cup {run_of[r]}
+           IF OwesSay(r) /\ ~(Bug("left_throw_unsaid") /\ run[r] = "fxthrew")
+           THEN owed_say[r] \cup {run_of[r]}
            ELSE owed_say[r]]
+    /\ rr' = [r \in Regions |-> IF RenderLeftUnsaid(r) THEN "none" ELSE rr[r]]
+    /\ said' = [r \in Regions |->
+           IF RenderLeftUnsaid(r) /\ ~Bug("left_throw_unsaid")
+           THEN [said[r] EXCEPT ![app_of[r]] = "render"]
+           ELSE said[r]]
     /\ ends' = [r \in Regions |->
            IF Ends(r)
            THEN [ends[r] EXCEPT ![visit[r]] = @ + (IF Bug("no_detached_check") THEN checks[r] ELSE 1)]
            ELSE ends[r]]
-    /\ UNCHANGED <<dom, left, visit, call, app_of, mounts, broke, said>>
+    /\ UNCHANGED <<dom, left, visit, call, app_of, mounts, broke, renders>>
 
 \* r's code is asked for (a microtask after the checkpoint): its load is out. A wake whose region
 \* left before this asks for nothing.
@@ -194,7 +230,7 @@ Asks(r) ==
     /\ run[r] = "asking"
     /\ run' = [run EXCEPT ![r] = "loading"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, call, app, app_of, fx, ends,
-                   mounts, broke, owed_say, said>>
+                   mounts, broke, owed_say, said, rr, renders>>
 
 \* r's code lands (a task), for its lifetime: the module's own code starts to run.
 Lands(r) ==
@@ -202,7 +238,7 @@ Lands(r) ==
     /\ Quiet
     /\ call' = Called("module", r, run_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
-                   mounts, broke, owed_say, said>>
+                   mounts, broke, owed_say, said, rr, renders>>
 
 \* A load an ended lifetime left lands (a task): its module's code runs all the same.
 LandsLate(r, v) ==
@@ -211,7 +247,7 @@ LandsLate(r, v) ==
     /\ late' = [late EXCEPT ![r] = @ \ {v}]
     /\ call' = Called("module", r, v, 0)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, app, app_of, fx, ends, mounts,
-                   broke, owed_say, said>>
+                   broke, owed_say, said, rr, renders>>
 
 \* The module's code returns, or throws (a broken module). Its lifetime's own load is answered in a
 \* microtask (`Takes`); a STALE one's answer mounts nothing, and what it threw is said.
@@ -232,7 +268,8 @@ Evaluated(r, ok) ==
        ELSE /\ run' = [run EXCEPT ![r] = IF ok THEN "landed" ELSE "broke"]
             /\ broke' = IF ok THEN broke ELSE [broke EXCEPT ![r][call.v] = TRUE]
             /\ UNCHANGED <<run_of, owed_say>>
-    /\ UNCHANGED <<dom, left, checks, life, visit, wake, late, app, app_of, fx, ends, mounts, said>>
+    /\ UNCHANGED <<dom, left, checks, life, visit, wake, late, app, app_of, fx, ends, mounts, said,
+                   rr, renders>>
 
 \* The module's answer is taken (a microtask): one that loaded waits for its turn; a broken one
 \* fails the wake, said.
@@ -249,9 +286,9 @@ Takes(r) ==
                     /\ UNCHANGED said
                ELSE /\ WakeMay(r, "failed")
                     /\ wake' = [wake EXCEPT ![r] = "failed"]
-                    /\ said' = [said EXCEPT ![r][run_of[r]] = TRUE]
+                    /\ said' = [said EXCEPT ![r][run_of[r]] = "wake"]
     /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app, app_of, fx, ends, mounts, broke,
-                   owed_say>>
+                   owed_say, rr, renders>>
 
 \* The drain gives r its turn (a task): its component's code starts to run.
 GetsTurn(r) ==
@@ -260,10 +297,11 @@ GetsTurn(r) ==
     /\ run' = [run EXCEPT ![r] = "mounting"]
     /\ call' = Called("mount", r, run_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, app, app_of, fx, ends, mounts,
-                   broke, owed_say, said>>
+                   broke, owed_say, said, rr, renders>>
 
-\* r's component's code returns or throws. An attempt that throws is run again, up to the third. Returned with r on the page, the island is live and its effects are queued; returned
-\* off the page, it is let go at once and mounts nothing. A throw is the app's failure.
+\* r's component's code returns or throws. An attempt that throws is run again, up to the third.
+\* Returned with r on the page, the island is live and its effects are queued; returned off the
+\* page, it is let go at once and mounts nothing. A throw is the app's failure.
 Mounts(r, ok) ==
     /\ call.kind = "mount"
     /\ call.r = r
@@ -279,7 +317,8 @@ Mounts(r, ok) ==
                     /\ fx' = [fx EXCEPT ![r] = TRUE]
                ELSE UNCHANGED <<app, app_of, fx>>
             /\ broke' = IF ok THEN broke ELSE [broke EXCEPT ![r][run_of[r]] = TRUE]
-    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, ends, mounts, owed_say, said>>
+    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, ends, mounts, owed_say, said,
+                   rr, renders>>
 
 \* Its effects run (a microtask, before the checkpoint): app code again.
 EffectsRun(r) ==
@@ -289,42 +328,93 @@ EffectsRun(r) ==
     /\ mounts' = [mounts EXCEPT ![r][app_of[r]] = @ + 1]
     /\ call' = Called("effects", r, app_of[r], 1)
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, ends, broke,
-                   owed_say, said>>
+                   owed_say, said, rr, renders>>
 
-\* Its effects return.
-EffectsReturn(r) ==
+\* Its effects return, or throw: the region's boundary takes the throw (the island's markup goes),
+\* and the wake, once it settles, fails.
+EffectsReturn(r, ok) ==
     /\ call.kind = "effects"
     /\ call.r = r
     /\ call' = NoCall
-    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
-                   mounts, broke, owed_say, said>>
+    /\ IF ok \/ Bug("effect_throw_ignored")
+       THEN UNCHANGED run
+       ELSE run' = [run EXCEPT ![r] = "fxthrew"]
+    /\ broke' = IF ok THEN broke ELSE [broke EXCEPT ![r][call.v] = TRUE]
+    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run_of, late, app, app_of, fx, ends,
+                   mounts, owed_say, said, rr, renders>>
 
 \* The wake settles (a microtask, once its effects ran): awake with the island live, cold with
-\* nothing mounted, or failed, said.
+\* nothing mounted, or failed, said. Failed by its effects, its island is taken down.
 Settles(r) ==
     /\ AfterCheckpoint
     /\ ~fx[r]
-    /\ run[r] \in {"returned", "threw"}
+    /\ run[r] \in {"returned", "threw", "fxthrew"}
     /\ run' = [run EXCEPT ![r] = "none"]
     /\ run_of' = [run_of EXCEPT ![r] = 0]
-    /\ IF run[r] = "returned"
-       THEN /\ wake' = IF wake[r] = "waking" /\ WakeMay(r, IF app[r] THEN "awake" ELSE "cold")
-                       THEN [wake EXCEPT ![r] = IF app[r] THEN "awake" ELSE "cold"] ELSE wake
-            /\ UNCHANGED said
-       ELSE /\ wake' = IF wake[r] = "waking" /\ WakeMay(r, "failed")
-                       THEN [wake EXCEPT ![r] = "failed"] ELSE wake
-            /\ said' = IF Bug("throw_unsaid") THEN said ELSE [said EXCEPT ![r][run_of[r]] = TRUE]
-    /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app, app_of, fx, ends, mounts, broke,
-                   owed_say>>
+    /\ CASE run[r] = "returned" ->
+              /\ wake' = IF wake[r] = "waking" /\ WakeMay(r, IF app[r] THEN "awake" ELSE "cold")
+                         THEN [wake EXCEPT ![r] = IF app[r] THEN "awake" ELSE "cold"] ELSE wake
+              /\ UNCHANGED <<said, app>>
+         [] run[r] = "threw" ->
+              /\ wake' = IF wake[r] = "waking" /\ WakeMay(r, "failed")
+                         THEN [wake EXCEPT ![r] = "failed"] ELSE wake
+              /\ said' = IF Bug("throw_unsaid") THEN said
+                         ELSE [said EXCEPT ![r][run_of[r]] = "wake"]
+              /\ UNCHANGED app
+         [] run[r] = "fxthrew" ->
+              /\ wake' = IF wake[r] = "waking" /\ WakeMay(r, "failed")
+                         THEN [wake EXCEPT ![r] = "failed"] ELSE wake
+              /\ said' = IF Bug("effect_throw_unsaid") THEN said
+                         ELSE [said EXCEPT ![r][run_of[r]] = "wake"]
+              /\ app' = IF Bug("effect_throw_keeps_island") THEN app
+                        ELSE [app EXCEPT ![r] = FALSE]
+    /\ UNCHANGED <<dom, left, checks, life, visit, late, call, app_of, fx, ends, mounts, broke,
+                   owed_say, rr, renders>>
 
 \* A failure of a STALE run's code is said (a microtask).
 Says(r, v) ==
     /\ AfterCheckpoint
     /\ v \in owed_say[r]
     /\ owed_say' = [owed_say EXCEPT ![r] = @ \ {v}]
-    /\ said' = [said EXCEPT ![r][v] = TRUE]
+    /\ said' = [said EXCEPT ![r][v] = "wake"]
     /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx,
-                   ends, mounts, broke>>
+                   ends, mounts, broke, rr, renders>>
+
+\* r's live island renders again (a microtask): app code.
+Renders(r) ==
+    /\ call.kind = "none"
+    /\ rr[r] = "queued"
+    /\ rr' = [rr EXCEPT ![r] = "none"]
+    /\ call' = Called("render", r, app_of[r], 1)
+    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
+                   mounts, broke, owed_say, said, renders>>
+
+\* The render returns, or throws: the region's boundary takes the throw (the island's markup goes)
+\* and hands it on in a microtask.
+Rendered(r, ok) ==
+    /\ call.kind = "render"
+    /\ call.r = r
+    /\ call' = NoCall
+    /\ IF ok
+       THEN UNCHANGED <<rr, broke>>
+       ELSE /\ rr' = [rr EXCEPT ![r] = "caught"]
+            /\ broke' = [broke EXCEPT ![r][call.v] = TRUE]
+    /\ UNCHANGED <<dom, left, checks, life, visit, wake, run, run_of, late, app, app_of, fx, ends,
+                   mounts, owed_say, said, renders>>
+
+\* The boundary hands the render's throw on (a microtask, after the checkpoint): said once, the
+\* island taken down, its wake failed.
+Caught(r) ==
+    /\ AfterCheckpoint
+    /\ rr[r] = "caught"
+    /\ rr' = [rr EXCEPT ![r] = "none"]
+    /\ said' = IF Bug("rerender_unsaid") THEN said ELSE [said EXCEPT ![r][app_of[r]] = "render"]
+    /\ IF wake[r] = "awake" /\ app[r]
+       THEN /\ wake' = IF Bug("rerender_stays_awake") THEN wake ELSE [wake EXCEPT ![r] = "failed"]
+            /\ app' = IF Bug("rerender_keeps_island") THEN app ELSE [app EXCEPT ![r] = FALSE]
+       ELSE UNCHANGED <<wake, app>>
+    /\ UNCHANGED <<dom, left, checks, life, visit, run, run_of, late, call, app_of, fx, ends,
+                   mounts, broke, owed_say, renders>>
 
 \* What each region is owed: its teardown checks run, a load it started lands, app code the
 \* runtime called in it returns, and every microtask queued for it runs.
@@ -337,6 +427,7 @@ Busy(r) ==
     \/ late[r] # {}
     \/ fx[r]
     \/ owed_say[r] # {}
+    \/ rr[r] # "none"
 OwedBy(r) ==
     \/ checks[r] > 0 /\ Checkpoint
     \/ Asks(r)
@@ -347,9 +438,12 @@ OwedBy(r) ==
     \/ GetsTurn(r)
     \/ \E ok \in BOOLEAN : Mounts(r, ok)
     \/ EffectsRun(r)
-    \/ EffectsReturn(r)
+    \/ \E ok \in BOOLEAN : EffectsReturn(r, ok)
     \/ Settles(r)
     \/ \E v \in Visits : Says(r, v)
+    \/ Renders(r)
+    \/ \E ok \in BOOLEAN : Rendered(r, ok)
+    \/ Caught(r)
 
 LiveInItsVisit == \A r \in Regions :
     P!LiveInItsVisit(app[r], app_of[r], visit[r], dom[r] = "in" \/ checks[r] > 0)
@@ -360,8 +454,9 @@ LeftAtRest == \A r \in Regions :
     P!LeftAtRest(dom[r] = "out" /\ checks[r] = 0 /\ call.r # r,
                  life[r] = "detached", wake[r] = "cold", app[r], run[r] # "none")
 FailureSaid == \A r \in Regions :
-    /\ \A v \in Visits : P!FailureSaid(broke[r][v], Quiet, said[r][v])
+    /\ \A v \in Visits : P!FailureSaid(broke[r][v], Quiet, said[r][v] # Unsaid)
     /\ visit[r] > 0 =>
        P!FailureShows(broke[r][visit[r]] /\ life[r] # "detached", Quiet, wake[r] = "failed")
+FailedHoldsNothing == \A r \in Regions : P!FailedHoldsNothing(wake[r] = "failed" /\ Quiet, app[r])
 WakeSettles == \A r \in Regions : (wake[r] = "waking") ~> P!WakeSettles(wake[r] = "waking")
 ====

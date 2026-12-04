@@ -496,14 +496,93 @@ describe('pnpm formal', () => {
 		);
 	});
 
-	it('fails a model that names app code it calls and no move the app may take there', () => {
+	it('fails a model that leaves out a move APP_CODE lists, by the move', () => {
+		const wake = small_wake();
+		const { touch: _touch, ...moves } = wake.app_calls!.moves;
+		const out = check_models([{ ...wake, app_calls: { ...wake.app_calls!, moves } }], MODULES);
+		assert.deepEqual(out.failures, [
+			'RegionWake: app_calls names no move touch, which APP_CODE says the docs let the app take in its code: a design cannot drop a move the docs allow'
+		]);
+	});
+
+	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
+		const wake = small_wake();
+		assert.deepEqual(check_models([wake], MODULES, {}).failures, [
+			'RegionWake: app_calls names app code the design calls, and APP_CODE (run.ts) lists no kinds of app code or moves for it: what the docs let the app do there is listed apart from the model'
+		]);
+		const { app_calls: _calls, ...none } = wake;
+		assert.match(
+			check_models([none], MODULES).failures[0] ?? '',
+			/^RegionWake: APP_CODE lists the app code it calls \(module, mount, effects, render\), and its model names none/
+		);
+	});
+
+	it('fails a move whose step is no step of the design, by the move', () => {
+		const wake = small_wake();
+		const unchanged =
+			'dom, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx, ends, mounts, broke, owed_say, said, rr, renders';
+		const made_up = {
+			...wake.app_calls!.moves.leave!,
+			step: `left' = left + 1 /\\ UNCHANGED <<${unchanged}>>`
+		};
 		const out = check_models(
-			[{ ...small_wake(), app_calls: { inside: 'InAppCall', moves: {} } }],
+			[
+				{
+					...wake,
+					app_calls: { ...wake.app_calls!, moves: { ...wake.app_calls!.moves, leave: made_up } }
+				}
+			],
 			MODULES
 		);
-		assert.deepEqual(out.failures, [
-			'RegionWake: app_calls names app code the design calls, and no move the app may take there: the run checks nothing of it'
-		]);
+		assert.match(
+			out.failures[0] ?? '',
+			/^RegionWake: inside app code the design calls, the app cannot leave where the docs let it \(AppMay_leave\)/
+		);
+	});
+
+	it('fails a move whose when never holds, and one narrowed away from a kind of app code, by the move and the kind', () => {
+		const wake = small_wake();
+		const moves = wake.app_calls!.moves;
+		const never = check_models(
+			[
+				{
+					...wake,
+					app_calls: {
+						...wake.app_calls!,
+						moves: { ...moves, touch: { ...moves.touch!, when: 'FALSE' } }
+					}
+				}
+			],
+			MODULES
+		);
+		assert.ok(
+			never.failures.some((f) =>
+				f.startsWith(
+					'RegionWake: inside its module code, no state the design reaches lets the app touch (AppMayReach_touch_module holds'
+				)
+			),
+			never.failures.join('\n')
+		);
+		const narrowed = {
+			...moves.leave!,
+			when: `${moves.leave!.when} /\\ call.kind # "render"`
+		};
+		const out = check_models(
+			[{ ...wake, app_calls: { ...wake.app_calls!, moves: { ...moves, leave: narrowed } } }],
+			MODULES
+		);
+		assert.ok(
+			out.failures.some((f) =>
+				f.startsWith(
+					'RegionWake: inside its render code, no state the design reaches lets the app leave (AppMayReach_leave_render holds'
+				)
+			),
+			out.failures.join('\n')
+		);
+		assert.ok(
+			!out.failures.some((f) => f.includes('AppMayReach_leave_module')),
+			out.failures.join('\n')
+		);
 	});
 
 	it('fails a design that never reaches the app code it says it calls', () => {
@@ -514,7 +593,24 @@ describe('pnpm formal', () => {
 		assert.ok(
 			out.failures.some((f) =>
 				f.startsWith(
-					'RegionWake: app_calls says the design calls app code (InAppCall), and no state it reaches is inside it'
+					'RegionWake: app_calls says the design calls app code (InAppCall), and no state it reaches is inside its module code'
+				)
+			),
+			out.failures.join('\n')
+		);
+	});
+
+	it('fails a design that never runs one kind of app code APP_CODE lists, by the kind', () => {
+		const out = check_models(
+			[small_wake()],
+			edited('RegionWake', (text) =>
+				text.replace(/^Updates\(r\) ==$/m, 'Updates(r) ==\n    /\\ FALSE')
+			)
+		);
+		assert.ok(
+			out.failures.some((f) =>
+				f.startsWith(
+					'RegionWake: app_calls says the design calls app code (InAppCall), and no state it reaches is inside its render code'
 				)
 			),
 			out.failures.join('\n')
