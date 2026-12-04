@@ -524,6 +524,15 @@ class OgygiaRegion extends HTMLElement {
 	#binding: Life | null = null;
 	#visitor: Promise<unknown> | null = null;
 	#app: IslandHandle | null = null;
+	#mounted: Life | null = null;
+	#tell_mount(): Life | null {
+		if (!regionMount && !regionUnmount) return null;
+		return (this.#mounted = client_region_mount(this, this.#life));
+	}
+	#tell_unmount(): void {
+		if (this.#mounted !== null) this.#mounted.close();
+		this.#mounted = null;
+	}
 	#live_run: Live | null = null;
 	get #live(): Live {
 		return (this.#live_run ??= create_live());
@@ -1302,7 +1311,7 @@ class OgygiaRegion extends HTMLElement {
 		const t0 = now_ms();
 		const times: WakeTimes = { t0, loaded: t0, turn: undefined };
 		if (DEVTOOLS) dt_emit({ domain: 'runtime', name: 'region.hydrate.start', ...dt_ids(this) });
-		if (regionMount) client_region_mount(this);
+		const mounted = this.#tell_mount();
 		let woke: string | null = null;
 		try {
 			// wait for full parse so the end-of-body props sidecars (and the seed) are in the DOM. On an
@@ -1378,6 +1387,7 @@ class OgygiaRegion extends HTMLElement {
 					this.#wake.go(app ? 'awake' : 'cold');
 					app?.woke?.();
 				}
+				if (this.#wake.kind !== 'awake') mounted?.close();
 			}
 		}
 	}
@@ -1483,6 +1493,7 @@ class OgygiaRegion extends HTMLElement {
 				r.#take_down();
 				r.#wake.go('failed', { error });
 				r.#tell_failed(error, now_ms(), undefined);
+				r.#tell_unmount();
 			}
 		};
 	}
@@ -1517,7 +1528,7 @@ class OgygiaRegion extends HTMLElement {
 			kit_boot_failed,
 			say_island_failed,
 			told_failed: (el, error) => (el as OgygiaRegion).#tell_failed(error, now_ms(), undefined),
-			client_region_mount: regionMount ? client_region_mount : nothing
+			tell_mount: (el) => (el as OgygiaRegion).#tell_mount()
 		};
 	}
 
@@ -1532,8 +1543,7 @@ class OgygiaRegion extends HTMLElement {
 		// out of the document nothing watches it: a copy it keeps is compared if it wakes again (its
 		// sleep ends with its lifetime, below)
 		if (this.#watching) mark_region_changed(this);
-		if (regionUnmount && this.#app)
-			regionUnmount({ el: this, entry: this.getAttribute('entry') ?? '' });
+		this.#tell_unmount();
 		const live = this.#live_run;
 		if (live !== null && live.kind !== 'idle') live.go('idle');
 		const hole = this.#hole_run;

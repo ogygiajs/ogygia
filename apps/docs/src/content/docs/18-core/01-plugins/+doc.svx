@@ -189,7 +189,7 @@ export default defineClient({
 | Hook               | When it runs                                                                                                                      |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | `regionMount`      | A region's component started in the browser. `entry` is its component's stable module URL, `urls` the files it runs from.         |
-| `regionUnmount`    | A region's component left the page.                                                                                               |
+| `regionUnmount`    | A region's component left the page. Told exactly once for each `regionMount`, with the same `entry` (below).                      |
 | `regionHydrated`   | A region hydrated: `t0` its wake, `tLoaded` its modules in hand, `tTurn` its turn, `tDone` hydrated, `ssrHtml` the server markup. |
 | `regionFailed`     | A region failed to hydrate, with the error's `message`.                                                                           |
 | `regionWoke`       | A region's schedule fired (`when`): it starts to wake, or a hole starts to fetch.                                                 |
@@ -204,6 +204,13 @@ export default defineClient({
 | `criticalSettled`  | The wait for the page's critical resources ended: how, how many it waited on, and for how long.                                   |
 | `loadStarted`      | A download ogygia started on its own left the load scheduler's queue: its `class`, `kind`, and `waitedMs`.                        |
 | `warning`          | Dev only: a Svelte hydration warning.                                                                                             |
+
+`regionMount` is told as a region's wake starts (or as a live region mounts), and every `regionMount` gets exactly one `regionUnmount`, so a plugin that keeps a set of mounted regions can pair them:
+
+- A region with a live island hears `regionUnmount` when it is taken off the page.
+- A region whose wake fails, or whose later render throws, hears `regionFailed` and then `regionUnmount` at once. Its teardown tells nothing more.
+- A region taken off the page while it wakes hears `regionUnmount` at its teardown, though its island never started.
+- A wake tried again after a failed download hears `regionUnmount` before its next `regionMount`.
 
 The rules every hook follows:
 
