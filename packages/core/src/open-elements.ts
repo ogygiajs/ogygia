@@ -583,7 +583,7 @@ export class OpenElements {
 	readonly #by_name = new Map<string, number[]>();
 	readonly #foreign = new Map<string, number[]>();
 	#marked = false;
-	#copied = '';
+	#marked_open = 0;
 	readonly #phantoms: string[] = [];
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
@@ -814,8 +814,13 @@ export class OpenElements {
 			if ((n & N_VOID) !== 0) return false;
 			if (raw && h !== 0 && this.#names[h - 1] === name && (flags[h - 1] & E_HTML) !== 0)
 				return false;
-			const f = html_flags(name, n);
-			this.#push(name, 0, this.#marked && (f & E_FORMATTING) !== 0 ? f | E_MARKED : f, alias);
+			let f = html_flags(name, n);
+			if (this.#marked && (f & E_FORMATTING) !== 0) {
+				f |= E_MARKED;
+				this.#marked_open++;
+				if (this.unsure !== '') this.#copies(this.unsure);
+			}
+			this.#push(name, 0, f, alias);
 		} else {
 			if (self) return SPACE_NAMES[code];
 			this.#push(name, code, foreign_flags(name, code, html_attrs), alias);
@@ -882,6 +887,11 @@ export class OpenElements {
 
 	#unsure(why: string): void {
 		if (this.unsure === '') this.unsure = why;
+		if (this.#marked_open !== 0) this.#copies(why);
+	}
+
+	#copies(why: string): void {
+		this.contest(`${why}, with a formatting element open whose mark the browser may copy`);
 	}
 
 	#reopen(): void {
@@ -916,7 +926,6 @@ export class OpenElements {
 
 	#take_plan(): void {
 		if (this.#why !== '') this.#unsure(this.#why);
-		if (this.#copied !== '') this.contest(this.#copied);
 		if (this.#modeless_plan) this.#modeless = true;
 		if (this.#mark_at !== -1) {
 			const f = this.#flags;
@@ -927,7 +936,6 @@ export class OpenElements {
 
 	#drop_plan(): void {
 		this.#why = '';
-		this.#copied = '';
 		this.#modeless_plan = false;
 		this.#own = -1;
 		this.#then = 0;
@@ -1212,8 +1220,6 @@ export class OpenElements {
 		const block = last(this.#special);
 		if (block > k) {
 			this.#why = `<${end ? '/' : ''}${name}> closing <${name}> past <${this.#names[block]}>`;
-			if ((this.#flags[k] & E_MARKED) !== 0)
-				this.#copied = `a <${name}> with a mark the browser copies past <${this.#names[block]}>, mark and all`;
 			return -1;
 		}
 		this.#own = k;
@@ -1356,6 +1362,7 @@ export class OpenElements {
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
 			const name = names.pop()!;
+			if ((f & E_MARKED) !== 0) this.#marked_open--;
 			const code = this.#codes.pop()!;
 			if ((f & E_MARKER) !== 0) {
 				marker = true;
