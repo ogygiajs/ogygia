@@ -150,10 +150,10 @@ it('inside svg or math, CDATA is text and style, title and script hold markup; H
 
 it('a raw-text element read again at the start of the next chunk (its carry) leaves the svg it sits in as reading it once does', () => {
 	const foreign = new ForeignStack();
-	for (const at = new MarkupCursor('<svg><foreignObject><script>x', foreign); at.next(); );
+	for (const at = new MarkupCursor('<svg><foreignObject><script>x', foreign); at.next(););
 	const next = '<script>x</script></foreignObject><style><b></style></svg>';
 	const starts: string[] = [];
-	for (const at = new MarkupCursor(next, foreign); at.next(); )
+	for (const at = new MarkupCursor(next, foreign); at.next();)
 		if (at.kind === 1) starts.push(next.slice(at.start, at.end));
 	expect(starts).toEqual(['<script>', '<style>', '<b>']);
 	expect(foreign.open_any).toBe(false);

@@ -625,11 +625,11 @@
 	{
 		"id": "rewrite-marks-lost-kept-aimed",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "judge",
-		"code": "if (!kept.has(id))",
+		"in": "lost_mark",
+		"code": "for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h=\"${id}\" was dropped or spoiled`;",
 		"operator": "statement",
-		"from": "if (!kept.has(id))",
-		"to": "if (kept.size < 0)",
+		"from": "if (!now.hosts.has(id))",
+		"to": "if (now.hosts.size < 0)",
 		"aim": "rewrite.render-strips-marks"
 	},
 	{
@@ -666,11 +666,11 @@
 	{
 		"id": "rewrite-marks-lost-kept",
 		"file": "packages/rewrite/src/pass.ts",
-		"in": "judge",
-		"code": "if (!kept.has(id))",
+		"in": "lost_mark",
+		"code": "for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h=\"${id}\" was dropped or spoiled`;",
 		"operator": "statement",
-		"from": "if (!kept.has(id))",
-		"to": "if (kept.size < 0)"
+		"from": "if (!now.hosts.has(id))",
+		"to": "if (now.hosts.size < 0)"
 	},
 	{
 		"id": "rewrite-ids-not-moved",
@@ -928,11 +928,11 @@
 	{
 		"id": "reversible-restored-ids-none",
 		"file": "packages/rewrite/src/reversible.ts",
-		"in": "restored_ids",
-		"code": "if (r) out.add(r.id);",
+		"in": "restored_marks",
+		"code": "if (id !== -1) hosts.add(id);",
 		"operator": "statement",
-		"from": "if (r) out.add(r.id);",
-		"to": "void r;",
+		"from": "if (id !== -1) hosts.add(id);",
+		"to": "void id;",
 		"aim": "rewrite.render-strips-marks"
 	},
 	{
@@ -949,7 +949,7 @@
 		"id": "reversible-remap-off",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "remap > move",
-		"code": "if (to === undefined || to === r.id) return;",
+		"code": "if (to === undefined || to === id) return;",
 		"operator": "statement",
 		"from": "to === undefined ||",
 		"to": "true ||"

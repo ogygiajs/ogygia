@@ -1531,7 +1531,8 @@ export function restored_marks(html: string): { hosts: Set<number>; children: Se
 			});
 		} else if (at.kind !== 0 && at.kind !== 2 && is_id_comment(html, at.start)) {
 			const ref = ref_at(html, at.start + 9, comment_ref_end(html, at.start, at.end));
-			if (ref !== null) all.push({ kind: html.slice(at.start + 4, at.start + 8), k: ref.k, i: ref.i });
+			if (ref !== null)
+				all.push({ kind: html.slice(at.start + 4, at.start + 8), k: ref.k, i: ref.i });
 		}
 	const children = new Set<string>();
 	for (const m of all) if (hosts.has(m.k)) children.add(`${m.kind} ${m.k}.${m.i}`);

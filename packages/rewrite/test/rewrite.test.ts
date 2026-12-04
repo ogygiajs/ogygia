@@ -577,14 +577,15 @@ describe('buggify points: each way a render fails, drawn by the simulator', () =
 		]);
 	});
 
-	it('rewrite.render-strips-marks: a result without the og-h of a host ogygia restores goes out as ogygia rendered it', async () => {
+	it('rewrite.render-strips-marks: a result without the og-h of a host ogygia restores goes out as ogygia rendered it, said as its og-h lost', async () => {
 		on('rewrite.render-strips-marks');
 		const { chunk, failed } = chunked([scoped()]);
 		const out = await chunk(page);
 		expect(out.html).toBe(page);
-		expect(failed.map((f) => [f.code, f.name])).toEqual([
-			['rewrite_marks_lost', 'demo-card'],
-			['rewrite_marks_lost', 'demo-link']
+		const og_h = expect.stringMatching(/^og-h="\d+" was dropped or spoiled$/);
+		expect(failed.map((f) => [f.code, f.name, f.error])).toEqual([
+			['rewrite_marks_lost', 'demo-card', og_h],
+			['rewrite_marks_lost', 'demo-link', og_h]
 		]);
 	});
 
