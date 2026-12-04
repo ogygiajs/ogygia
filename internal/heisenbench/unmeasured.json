@@ -6733,11 +6733,11 @@
 			"reason": "error path only: one module-graph read per step of the chain a virtual_wrong_realm error names; test/virtual-table.test.ts runs every branch"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~1814ab > via",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~ac87fd > via",
 			"reason": "error path only: called only when a browser load is refused with virtual_wrong_realm; test/virtual-table.test.ts runs it through table.load"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~1814ab > compiled",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~ac87fd > compiled",
 			"reason": "build only, server leg: called once per load of a module that settles (three per build), handing the bundler's graph to the wait; test/graph-compiled.test.ts runs the wait in a real build"
 		},
 		{
@@ -10173,35 +10173,15 @@
 			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one set lookup per module that read $app/* outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > constructor",
-			"reason": "dev server only, once per app root: keeps the root's Symbol.for slot; proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
+			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge",
+			"reason": "dev server only, once per configureServer: sets one globalThis slot under a fresh key and one cleanup on the server's own scope (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, while a second dev server of the same root keeps its own, in either order"
 		},
 		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > add",
-			"reason": "dev server only, once per configureServer: one registry add and one cleanup on the server's own scope (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, a second dev server of the same root keeps its own, and the root's global goes with the last"
+			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge > defer:0~c46ece",
+			"reason": "dev server only, once when a dev server's scope closes: deletes that server's globalThis slot (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, while a second dev server of the same root keeps its own, in either order"
 		},
 		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > add > defer:0~0939cb",
-			"reason": "dev server only, once when a dev server's scope closes: removes the root's global when no server is left open (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, a second dev server of the same root keeps its own, and the root's global goes with the last"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > fn_manifest",
-			"reason": "dev server only: forwards to the newest open dev server's bridge reader (a live closure, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > newest",
-			"reason": "dev server only, once per bridge read, watched file event and dev transform: a backwards walk of the registry's snapshot of open dev servers (live objects, not cloneable), one or two long; proven in packages/compiler/test/vite-hooks.test.ts › the dev server › closing the newest dev server leaves the older one serving a hook with no environment, as the dev bridge then reads the older one"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > dev_servers",
-			"reason": "dev server only: one globalThis read by the root's Symbol.for key (a live registry, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > serve_dev",
-			"reason": "dev server only, once per configureServer: makes the root's global when none is open and adds the server to its registry (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › a hook that runs after the root's last dev server closed leaves no global behind"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > at > bridge > fn_manifest",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > open_dev_bridge:1~bab102 > fn_manifest",
 			"reason": "dev server only: reads the session's compiler as it is asked (a live object, not replayable); the compiler's fn_manifest does the work; proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
