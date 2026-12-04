@@ -187,6 +187,16 @@ export function running_kit(
 }
 
 /**
+ * The running Kit's folder when it is not the copy the app root resolves (a vite.config outside the
+ * app root runs another copy), else null. Bare Kit imports then go to it, not to the root's copy.
+ */
+export function other_running_kit(root: string, running: string | null): string | null {
+	if (running === null) return null;
+	const at_root = running_kit(root, []);
+	return at_root === running ? null : running;
+}
+
+/**
  * Kit's internal wire-protocol, client remote-functions and client codec modules in the running Kit
  * (`kit`, {@link running_kit}): deep paths joined onto its folder, past its exports map. Also finds
  * the app's universal and client hooks under `root`. Never throws (no Kit: the devalue-codec

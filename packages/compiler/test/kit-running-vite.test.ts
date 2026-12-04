@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from 'vitest';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer, resolveConfig, type Plugin } from 'vite';
@@ -125,6 +125,40 @@ test('an app that resolves and runs one Kit copy keeps every bare Kit import on 
 			app: path.join(kit, 'src', 'exports', 'index.js'),
 			nested: path.join(kit, 'src', 'exports', 'index.js')
 		});
+	} finally {
+		await server.close();
+	}
+});
+
+test('a running Kit copy outside any node_modules gets the bare Kit imports, and a path only the root copy exports fails to resolve, never reaching the root copy', async () => {
+	const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'og-kit-dedupe-vendored-')));
+	made.push(dir);
+	const root = path.join(dir, 'app');
+	mkdirSync(path.join(root, 'src', 'routes'), { recursive: true });
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', private: true }));
+	const page = path.join(root, 'src', 'routes', '+page.server.js');
+	writeFileSync(page, "import { error } from '@sveltejs/kit';\n");
+	const at_root = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '3.1.0');
+	writeFileSync(path.join(at_root, 'src', 'exports', 'only-root.js'), 'export {};\n');
+	const pkg = path.join(at_root, 'package.json');
+	const manifest = JSON.parse(readFileSync(pkg, 'utf8')) as { exports: Record<string, string> };
+	manifest.exports['./only-root'] = './src/exports/only-root.js';
+	writeFileSync(pkg, JSON.stringify(manifest));
+	const vendored = kit_at(path.join(dir, 'vendor', 'kit'), '2.70.0');
+	const server = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		plugins: [ogygia(), fake_kit(vendored)],
+		server: { middlewareMode: true, ws: false, watch: null }
+	});
+	try {
+		const where = async (spec: string) =>
+			(await server.environments.ssr.pluginContainer.resolveId(spec, page))?.id;
+		expect(await where('@sveltejs/kit')).toBe(path.join(vendored, 'src', 'exports', 'index.js'));
+		await expect(where('@sveltejs/kit/only-root')).rejects.toThrow(
+			/"\.\/only-root" is not exported/
+		);
 	} finally {
 		await server.close();
 	}

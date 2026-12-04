@@ -114,6 +114,7 @@ import {
 	inject_keep_client_route,
 	resolve_kit_paths,
 	running_kit,
+	other_running_kit,
 	kit_major,
 	default_kit_dirs,
 	type KitConfig
@@ -188,6 +189,7 @@ import { registry, say, scope } from '@ogygia/machine';
 const DEV_CSS_FILE_RE = /\.(css|scss|sass|less|styl)$/;
 const BACKSLASH_G = /\\/g;
 const not_kit_said = say();
+const KIT_IMPORT_RE = /^@sveltejs\/kit(?:\/|$)/;
 
 const CSS_EXT_RE = /\.css$/;
 const STYLE_BEARING_FILE_RE = /\.(svelte|css|scss|sass|less|styl)$/;
@@ -337,6 +339,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: AppAlias[] = [];
 	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
+	let other_kit: string | null = null;
 	let is_build = false;
 	let is_ssr = false;
 	const env_of = (ctx: unknown): { name: string; server: boolean } | null => {
@@ -523,13 +526,26 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			config: {
 				order: 'post',
 				handler(config) {
-					const running = running_kit(
-						path.resolve(config.root ?? '.'),
-						alias_list(config.resolve?.alias),
-						(app) => not_kit_said.once(app, () => warn('kit_app_alias_not_kit', { app }))
+					const root = path.resolve(config.root ?? '.');
+					const running = running_kit(root, alias_list(config.resolve?.alias), (app) =>
+						not_kit_said.once(app, () => warn('kit_app_alias_not_kit', { app }))
 					);
-					if (constants === null) return;
-					return { define: core_defines({ ...constants, kit_major: kit_major(running) }) };
+					other_kit = other_running_kit(root, running);
+					return {
+						resolve: { dedupe: other_kit === null ? ['@sveltejs/kit'] : [] },
+						...(constants === null
+							? {}
+							: { define: core_defines({ ...constants, kit_major: kit_major(running) }) })
+					};
+				}
+			},
+			resolveId: {
+				order: 'pre',
+				filter: { id: KIT_IMPORT_RE },
+				handler(id, _importer, options) {
+					const kit = other_kit;
+					if (kit === null || !KIT_IMPORT_RE.test(id)) return null;
+					return this.resolve(id, path.join(kit, 'package.json'), { ...options, skipSelf: true });
 				}
 			}
 		},
@@ -621,7 +637,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						dev_server: env.command === 'serve'
 					};
 					return {
-						resolve: { dedupe: ['@sveltejs/kit'] },
 						ssr: { noExternal: ['esm-env', ...OWN_PACKAGE_NAMES, ...declared_pkg_names] },
 						optimizeDeps: {
 							exclude: [...OWN_PACKAGE_NAMES, ...declared_pkg_names],
