@@ -14,8 +14,18 @@ import { F_ROUTER } from '../../src/contract/features.ts';
 
 // a build whose marks left the router out: its boot publishes the MPA handle
 const ALL = HAS;
-beforeAll(() => set_feature_word(ALL & ~F_ROUTER));
-afterAll(() => set_feature_word(ALL));
+const real_fetch = window.fetch;
+const OGYGIA_PAGE =
+	'<!doctype html><html><head><meta name="ogygia-csr" content="false"></head><body></body></html>';
+beforeAll(() => {
+	set_feature_word(ALL & ~F_ROUTER);
+	window.fetch = async () =>
+		new Response(OGYGIA_PAGE, { status: 200, headers: { 'content-type': 'text/html' } });
+});
+afterAll(() => {
+	set_feature_word(ALL);
+	window.fetch = real_fetch;
+});
 
 declare module 'vitest/browser' {
 	interface BrowserCommands {
