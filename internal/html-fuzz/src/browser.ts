@@ -108,6 +108,13 @@ export const ORACLE_PIECES: readonly string[] = [
 	'</h2>',
 	'<x-a>',
 	'</x-a>',
+	'<dialog>',
+	'</dialog>',
+	'<template>',
+	'</template>',
+	'<i og-h="#">',
+	'<body og-h="#">',
+	'<html og-h="#">',
 	'</x-card>',
 	'</br>'
 ];
@@ -248,7 +255,17 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<x-card og-h="0"><svg><foreignObject><div><b>A</div><svg><g></foreignObject></svg></svg>B</x-card>C<x-b og-h="1"></x-b>',
 	'<svg><foreignObject><math></foreignObject><svg><g><style><x-z og-h="0" og-shadow="k"></style>',
 	'<p><b>A</p><h1></br><h2>B</h2><svg></h1><style><x-z og-h="0" og-shadow="k"></style>',
-	'<x-card og-h="1"><p><b>A</p><h1></br><h2>B</x-card>C</h1>D</x-card>E'
+	'<x-card og-h="1"><p><b>A</p><h1></br><h2>B</x-card>C</h1>D</x-card>E',
+	'<x-a><dialog><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>',
+	'<x-card og-h="1"><dialog>A</x-card>B</dialog>C</x-card>',
+	'<x-card og-h="1"><p>A<dialog>B</x-card>C</p>D</x-card>',
+	'<template><b og-h="0">A</b></template>',
+	'<template><table><form og-h="2">A</form></table></template>',
+	'<template><x-card og-h="1"><tbody><form og-h="2">A</form></x-card></template>',
+	'<template><x-card og-h="1"><tr><form og-h="2">A</form></x-card></template>',
+	'<form><template><table><form og-h="2">A</form></table></template></form>',
+	'<x-card og-h="1"><body og-h="2">A</x-card>',
+	'<body><body og-h="2">A'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
