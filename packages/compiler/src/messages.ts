@@ -903,6 +903,20 @@ const WARNED = {
 			app root resolves another copy of Kit than the one its build runs.
 		`
 	},
+	kit_app_alias_not_kit: {
+		text: (a: { app: string }): string => prose`
+			Vite's \`$app\` alias points at ${a.app}, which looks like SvelteKit's runtime but is not
+			in a package named \`@sveltejs/kit\`, so ogygia reads the SvelteKit the app root resolves
+			instead of the one this build runs.
+		`,
+		details: (): string => prose`
+			ogygia finds the SvelteKit that runs the build by the \`$app\` alias Kit's own Vite plugin
+			adds, which points into Kit's package. This alias pointed into a folder whose package.json
+			is not named \`@sveltejs/kit\` (Kit installed under another name, or an alias of the app's
+			own), so ogygia fell back to the Kit the app root resolves. If that is another copy, ogygia
+			reads its major version and its files, not those of the Kit that runs.
+		`
+	},
 	kit_env_version_unread: {
 		text: (a: { name: string }): string => prose`
 			${a.name}: ogygia found no SvelteKit Vite plugin holding a \`version.name\`, so the

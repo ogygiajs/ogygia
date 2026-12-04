@@ -52,8 +52,7 @@ export type {
 	PageHookName,
 	PendingShadow,
 	RestoreLogEntry,
-	RootWait,
-	RootWatch
+	RootWait
 } from '../page-globals.ts';
 export {
 	page_hook as pageHook,
