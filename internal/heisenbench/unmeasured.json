@@ -2173,6 +2173,10 @@
 			"reason": "browser only: the soft refresh's hand-off to the router's reload, one call, constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > may_reload",
+			"reason": "browser only: one session storage read and write (the soft refresh's reload mark), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts › two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page"
+		},
+		{
 			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > reload",
 			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work; proven in apps/palaestra/e2e/routerless.spec.ts › a refresh answered with a page that is not ogygia’s reloads the page whole"
 		},
