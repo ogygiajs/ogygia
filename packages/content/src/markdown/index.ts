@@ -407,13 +407,13 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				overrides: override_tags
 			});
 			config_key ??= fence_config_key(cfg, pipeline, code?.cacheSalt, installed_now());
-			const blocks = svelte_blocks(
-				fence_highlighter(await get_highlighter(cfg), cfg, pipeline, config_key, doc.facts.code_id)
-			);
-			const highlighter = override_tags.includes('pre') ? slotted_pre(blocks) : blocks;
 			let result: CompileResult;
 			let sections: PageSection[];
 			try {
+				const blocks = svelte_blocks(
+					fence_highlighter(await get_highlighter(cfg), cfg, pipeline, config_key, doc.facts.code_id)
+				);
+				const highlighter = override_tags.includes('pre') ? slotted_pre(blocks) : blocks;
 				math_renderer ??= typeof math === 'object' ? await load_math(math) : math;
 				const session = new CompilerSession();
 				const inputs = compile_inputs({
