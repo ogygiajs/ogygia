@@ -1157,7 +1157,7 @@
 			"reason": "browser only: reads one field's (an Element, not cloneable) type and autocomplete tokens, constant work per field; proven in packages/core/test/browser/form-continuity-secrets.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/form-continuity.ts > given_back_by",
+			"id": "packages/core/src/runtime/form-continuity.ts > kind_of",
 			"reason": "browser only: reads one field's (an Element, not cloneable) tag and type, constant work per field; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
 		},
 		{
@@ -1169,20 +1169,12 @@
 			"reason": "browser only: one pass over a select's (an Element, not cloneable) options, linear in its options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/form-continuity.ts > selected_values",
-			"reason": "browser only: one pass over a select's (an Element, not cloneable) chosen options, linear in its options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
-		},
-		{
 			"id": "packages/core/src/runtime/form-continuity.ts > changed_kept",
 			"reason": "browser only: reads one field's (an Element, not cloneable) value, checked state or options against its defaults, linear in a select's options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/form-continuity.ts > give_back",
-			"reason": "browser only: writes one saved value or checked state into a field (an Element, not cloneable), constant work per field; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
-		},
-		{
-			"id": "packages/core/src/runtime/form-continuity.ts > give_back_options",
-			"reason": "browser only: writes saved choices into a select (an Element, not cloneable), linear in its options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
+			"reason": "browser only: writes one saved value, checked state or set of chosen options into a field (an Element, not cloneable), linear in a select's options; proven in packages/core/test/browser/form-continuity-field-kinds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/interaction.ts > wake > then:1 > then:1",

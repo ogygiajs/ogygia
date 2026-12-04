@@ -8,16 +8,12 @@ const MAX_PAGES = 20;
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
-type Kept =
-	| { by: 'value'; value: string }
-	| { by: 'checked'; checked: boolean }
-	| { by: 'options'; values: string[] };
+type Kept = string | boolean | string[];
 
 type FieldRec = {
 	region: string;
 	addr: number[];
-	tag: string;
-	type: string;
+	kind: string;
 	kept: Kept;
 };
 
@@ -38,30 +34,10 @@ function close_restore(): void {
 	if (restore_window.kind === 'open') restore_window.go('idle');
 }
 
-const TYPED_INPUTS: ReadonlySet<string> = new Set([
-	'text',
-	'search',
-	'email',
-	'url',
-	'tel',
-	'number',
-	'range',
-	'color',
-	'date',
-	'datetime-local',
-	'month',
-	'week',
-	'time'
-]);
+const KEPT_KINDS =
+	/^(TEXTAREA|SELECT|INPUT (text|search|email|url|tel|number|range|color|date|datetime-local|month|week|time|checkbox|radio)$)/;
 
-function given_back_by(f: Element): Kept['by'] | null {
-	if (f.tagName === 'TEXTAREA') return 'value';
-	if (f.tagName === 'SELECT') return 'options';
-	if (f.tagName !== 'INPUT') return null;
-	const type = (f as HTMLInputElement).type;
-	if (type === 'checkbox' || type === 'radio') return 'checked';
-	return TYPED_INPUTS.has(type) ? 'value' : null;
-}
+const kind_of = (f: Field): string => `${f.tagName} ${f.type}`;
 
 function selected_by_default(s: HTMLSelectElement): number {
 	const options = s.options;
@@ -80,64 +56,44 @@ function selection_changed(s: HTMLSelectElement): boolean {
 	return false;
 }
 
-function selected_values(s: HTMLSelectElement): string[] {
-	const values: string[] = [];
-	for (const o of s.selectedOptions) values.push(o.value);
-	return values;
+function changed_kept(f: Field): Kept | null {
+	if (f.tagName === 'SELECT') {
+		const s = f as HTMLSelectElement;
+		if (!selection_changed(s)) return null;
+		const values: string[] = [];
+		for (const o of s.selectedOptions) values.push(o.value);
+		return values;
+	}
+	const box = f as HTMLInputElement;
+	if (box.type === 'checkbox' || box.type === 'radio')
+		return box.checked === box.defaultChecked ? null : box.checked;
+	return box.value === box.defaultValue ? null : box.value;
 }
 
-function changed_kept(f: Field, by: Kept['by']): Kept | null {
-	if (by === 'checked') {
-		const box = f as HTMLInputElement;
-		return box.checked === box.defaultChecked ? null : { by, checked: box.checked };
-	}
-	if (by === 'value') {
-		const text = f as HTMLInputElement | HTMLTextAreaElement;
-		return text.value === text.defaultValue ? null : { by, value: text.value };
-	}
-	const s = f as HTMLSelectElement;
-	return selection_changed(s) ? { by, values: selected_values(s) } : null;
-}
-
-function give_back_options(s: HTMLSelectElement, values: string[]): boolean {
-	if (s.multiple) {
-		let changed = false;
-		for (const o of s.options) {
-			const want = values.includes(o.value);
+function give_back(f: Field, kept: Kept): boolean {
+	let changed = false;
+	if (typeof kept === 'object') {
+		for (const o of (f as HTMLSelectElement).options) {
+			const want = kept.includes(o.value);
 			if (o.selected === want) continue;
 			o.selected = want;
 			changed = true;
 		}
-		return changed;
-	}
-	let at = -1;
-	if (values.length) {
-		for (let i = 0; i < s.options.length && at < 0; i++)
-			if (s.options[i]!.value === values[0]) at = i;
-		if (at < 0) return false;
-	}
-	if (s.selectedIndex === at) return false;
-	s.selectedIndex = at;
-	return true;
-}
-
-function give_back(f: Field, kept: Kept): boolean {
-	if (kept.by === 'options') return give_back_options(f as HTMLSelectElement, kept.values);
-	if (kept.by === 'checked') {
+	} else if (typeof kept === 'boolean') {
 		const box = f as HTMLInputElement;
-		if (box.checked === kept.checked) return false;
-		box.checked = kept.checked;
-		return true;
+		changed = box.checked !== kept;
+		box.checked = kept;
+	} else if (f.value !== kept) {
+		f.value = kept;
+		changed = true;
 	}
-	if (f.value === kept.value) return false;
-	f.value = kept.value;
-	return true;
+	return changed;
 }
 
 const SECRET_AUTOFILL = /(^|\s)((off|current-password|new-password|one-time-code)(\s|$)|cc-)/;
 
-function keepable(f: Field): boolean {
-	if (f.closest(`[${OGYGIA_NO_KEEP}]`)) return false;
+function keepable(f: Field, kind: string): boolean {
+	if (!KEPT_KINDS.test(kind) || f.closest(`[${OGYGIA_NO_KEEP}]`)) return false;
 	const own = (f.getAttribute('autocomplete') ?? '').trim().toLowerCase();
 	if (SECRET_AUTOFILL.test(own)) return false;
 	const form = f.form;
@@ -181,14 +137,14 @@ export function snapshot_forms(root: ParentNode, page: string): void {
 	const recs: FieldRec[] = [];
 	for (const [region, name] of region_names(root.querySelectorAll('ogygia-region'))) {
 		for (const el of region.querySelectorAll(VALUE_SELECTOR)) {
-			const by = given_back_by(el);
 			const f = el as Field;
-			if (by === null || !keepable(f)) continue;
-			const kept = changed_kept(f, by);
+			const kind = kind_of(f);
+			if (!keepable(f, kind)) continue;
+			const kept = changed_kept(f);
 			if (kept === null) continue;
 			const addr = element_address(region, el);
 			if (!addr) continue;
-			recs.push({ region: name, addr, tag: el.tagName, type: f.type, kept });
+			recs.push({ region: name, addr, kind, kept });
 		}
 	}
 	if (recs.length) store.set(page, recs);
@@ -201,9 +157,8 @@ function apply_region(region: Element, name: string, recs: FieldRec[]): void {
 	for (const r of recs) {
 		if (r.region !== name) continue;
 		const el = resolve_address(region, r.addr);
-		if (!el || el.tagName !== r.tag) continue;
-		const f = el as Field;
-		if (f.type !== r.type || given_back_by(el) !== r.kept.by || !keepable(f)) continue;
+		const f = el as Field | null;
+		if (!f || kind_of(f) !== r.kind || !keepable(f, r.kind)) continue;
 		if (give_back(f, r.kept)) {
 			f.dispatchEvent(new Event('input', { bubbles: true }));
 			f.dispatchEvent(new Event('change', { bubbles: true }));
