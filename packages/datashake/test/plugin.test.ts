@@ -26,8 +26,13 @@ const files: Record<string, string> = {
 	'/app/src/lib/D.css': `import '$app/state';`
 };
 const read = (f: string) => files[f] ?? null;
+const KIT_STATE = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
 const resolve = async (spec: string) =>
-	spec === '$lib/lang' ? { id: '/app/src/lib/lang.ts' } : null;
+	spec === '$lib/lang'
+		? { id: '/app/src/lib/lang.ts' }
+		: spec === '$app/state'
+			? { id: KIT_STATE }
+			: null;
 
 describe('page_reads', () => {
 	it('a helper call is unknown until settled, then folds in its keys', async () => {
@@ -88,11 +93,7 @@ describe('page_reads', () => {
 		const r = page_reads((f) => all[f] ?? null);
 		for (const [f, code] of Object.entries(routed)) r.module(f, code);
 		await r.settle(async (spec) =>
-			spec === '$lib/slug'
-				? { id: '/app/src/lib/slug.ts' }
-				: spec === '$lib/lang'
-					? { id: '/app/src/lib/lang.ts' }
-					: null
+			spec === '$lib/slug' ? { id: '/app/src/lib/slug.ts' } : resolve(spec)
 		);
 		expect(r.route('/app/src/lib/Params.svelte')).toBe(true);
 		expect(r.route('/app/src/lib/Route.svelte')).toBe(true);
@@ -102,7 +103,6 @@ describe('page_reads', () => {
 	});
 
 	it("a page taken under a spelling of Kit's page module the analysis does not read makes the module's keys unknown, with why", async () => {
-		const KIT_STATE = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
 		const spelled: Record<string, string> = {
 			'/app/src/lib/Two.svelte': dedent`
 				<script>
@@ -117,6 +117,14 @@ describe('page_reads', () => {
 					import { format } from '$lib/format';
 				</script>
 				<p>{format(navigating)}</p>
+			`,
+			'/app/src/lib/Picked.svelte': dedent`
+				<script>
+					import { navigating } from '$app/state';
+					let { name } = $props();
+					const picked = import(name);
+				</script>
+				<p>{navigating ? '' : picked}</p>
 			`
 		};
 		const r = page_reads((f) => spelled[f] ?? null);
@@ -133,6 +141,8 @@ describe('page_reads', () => {
 		expect(r.keys('/app/src/lib/Two.svelte')).toBe('unknown');
 		expect(r.why('/app/src/lib/Two.svelte')?.why).toContain('$kit-state');
 		expect(r.none('/app/src/lib/Busy.svelte')).toBe(true);
+		expect(r.none('/app/src/lib/Picked.svelte')).toBe(false);
+		expect(r.keys('/app/src/lib/Picked.svelte')).toBe('unknown');
 	});
 
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {

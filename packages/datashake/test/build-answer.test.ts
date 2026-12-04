@@ -87,6 +87,7 @@ async function answer(alias: Record<string, string> = {}, kit = KIT): Promise<bo
 				{ find: '$app', replacement: path.join(root, kit, 'src/runtime/app') }
 			]
 		},
+		ssr: { noExternal: ['page-user'] },
 		plugins: [...ogygia(), datashake(), svelte({ configFile: false })],
 		build: { write: false, ssr: path.join(root, 'src', 'server.ts'), minify: false }
 	})) as Rollup.RolldownOutput;
@@ -172,7 +173,7 @@ describe("a real server build's answer, with Kit installed outside node_modules/
 		expect(await answer({}, KIT_LINKED)).toEqual([true]);
 	});
 
-	it('a region whose dependency datashake never reads takes the page from Kit reads its page', async () => {
+	it('a region whose bundled dependency takes the page from Kit reads its page', async () => {
 		app(
 			{
 				'src/lib/Region.svelte': dedent`

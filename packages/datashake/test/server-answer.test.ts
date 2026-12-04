@@ -26,7 +26,12 @@ async function answer(
 ): Promise<Record<string, boolean> | null> {
 	const reads = page_reads((f) => modules[f]?.code ?? null);
 	for (const [id, m] of Object.entries(modules)) reads.module(id, m.code);
-	await reads.settle(async () => null);
+	await reads.settle(async (specifier) => {
+		if (specifier === '$app/state') return { id: KIT_STATE };
+		const lib = specifier.replace(/^\$lib\//, '/app/src/lib/');
+		const id = [lib, `${lib}.ts`, `${lib}.svelte`].find((f) => f in modules);
+		return id ? { id } : null;
+	});
 	const program = new Program({ forms: true, router: true });
 	for (const [iid, component] of Object.entries(regions)) {
 		const vp = `\0ogygia:region/entry/${iid}`;
