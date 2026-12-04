@@ -374,7 +374,7 @@ describe('the page-read report', () => {
 			late_server_regions: new Map<string, string>(),
 			page_reads: null as PageReadAnswers | null
 		};
-		const kit_graph = {
+		const kit_graph: Record<string, { importedIds: string[]; dynamicallyImportedIds: string[] }> = {
 			...graph,
 			'/app/src/lib/store.ts': { importedIds: [kit], dynamicallyImportedIds: [] },
 			[kit]: { importedIds: [], dynamicallyImportedIds: [] }

@@ -112,7 +112,9 @@ async function compiled(
 		page_reads: {
 			module() {},
 			keys: (id) => (readers.has(id) ? new Set(['a']) : null),
-			route: () => false
+			route: () => false,
+			none: () => false,
+			why: () => null
 		}
 	});
 	s.compiler.prescan();
@@ -157,6 +159,7 @@ function page_data_reads(s: Session, graph: Graph, order_seed: number | null): u
 	const out = s.compiler.relocate(PLACEHOLDER, s.compiler.find_leg('ssr')!, {
 		graph: (id) => listed[id] ?? null,
 		module_ids: () => Object.keys(listed),
+		rendered: () => true,
 		chunk_file: 'manifest.js',
 		file_name: String,
 		facade_file: () => undefined

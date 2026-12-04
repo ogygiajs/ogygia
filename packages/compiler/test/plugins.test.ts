@@ -329,6 +329,7 @@ describe('realms, named by the plugin', () => {
 			settle: async () => {},
 			keys: () => null,
 			route: () => false,
+			none: () => false,
 			why: () => null,
 			dev: async () => ({ keys: null, why: [] })
 		};
