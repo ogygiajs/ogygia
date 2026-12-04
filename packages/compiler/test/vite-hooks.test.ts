@@ -3292,4 +3292,39 @@ describe("the dev bridge: what a dev server's generated server modules read off 
 		for (const e of Object.values(new_server.environments)) p.closeBundle.call({ environment: e });
 		expect(slots()).toEqual([]);
 	});
+
+	it("one plugin serving two dev servers writes each server's own bridge key into the server module it loads for that server", async () => {
+		kit3();
+		const { p } = await setup('serve');
+		const env = (name: string) => ({
+			name,
+			config: { consumer: name === 'ssr' ? 'server' : 'client' }
+		});
+		const served = () => ({
+			...dev_server(),
+			environments: { client: env('client'), ssr: env('ssr') }
+		});
+		const first = served();
+		const second = served();
+		p.configureServer(first);
+		const [first_slot] = slots();
+		p.configureServer(second);
+		const second_slot = slots().find((s) => s !== first_slot);
+		const key_in = async (s: typeof first) => {
+			const host = path.join(root, 'src/routes/+page.svelte');
+			const r = (await p.resolveId.call(hook_this('ssr'), 'ogygia:server/region-deps', host, {
+				ssr: true
+			})) as string | { id: string };
+			const id = typeof r === 'string' ? r : r.id;
+			const out = await p.load.call({ ...hook_this('ssr'), environment: s.environments.ssr }, id, {
+				ssr: true
+			});
+			const code = typeof out === 'string' ? out : (out as { code: string }).code;
+			return /Symbol\.for\(("[^"]*")\)/.exec(code)?.[1];
+		};
+		expect({ first: await key_in(first), second: await key_in(second) }).toEqual({
+			first: JSON.stringify(first_slot!.description),
+			second: JSON.stringify(second_slot!.description)
+		});
+	});
 });
