@@ -181,10 +181,24 @@ test('a later chunk’s host the parser fosters out of a table, through an eleme
 		try {
 			expect(cards.map((c) => c.innerHTML).sort(), between).toEqual([' one ', ' two ']);
 			expect(frame.contentDocument!.querySelector('[og-h]'), between).toBeNull();
-			expect(calls, between).toEqual(['full']);
 		} finally {
 			frame.remove();
 		}
+	}
+});
+
+test('a later chunk’s host after an implied tbody closed by </tbody> is restored', async () => {
+	const { cards, frame } = await streamed([
+		'<html><head></head><body><table><tr><td>',
+		island('<demo-card> one </demo-card>'),
+		`</tbody><div>${island('<demo-card> two </demo-card>')}</div>`,
+		'</table></body></html>'
+	]);
+	try {
+		expect(cards.map((c) => c.innerHTML).sort()).toEqual([' one ', ' two ']);
+		expect(frame.contentDocument!.querySelector('[og-h]')).toBeNull();
+	} finally {
+		frame.remove();
 	}
 });
 

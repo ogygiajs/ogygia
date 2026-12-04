@@ -59,16 +59,13 @@ test('a page with no og-handoff="replace" host makes no observer of replace root
 	expect((win as unknown as { __og_replace?: unknown }).__og_replace).toBeUndefined();
 });
 
-test('a replace host that never upgrades, then leaves the page, is not held by the page’s watch of replace roots', () => {
+test('a replace host that never upgrades, then leaves the page, is not held by the page’s watch of replace roots: it keeps them weakly, with no sweep', () => {
 	const doc = win.document as unknown as Document;
 	doc.head.innerHTML = '<template data-og-head="k"><style>b{color:red}</style></template>';
 	doc.body.innerHTML = host(0, ' og-handoff="replace"') + host(1, ' og-handoff="replace"');
 	expect(restore(doc)).toBe(2);
-	const w = win as unknown as { __og_replace?: { roots: Map<Node, unknown> } };
-	expect(w.__og_replace?.roots.size).toBe(2);
-	doc.querySelector('demo-card')!.remove();
-	restore_adopt();
-	expect(w.__og_replace?.roots.size ?? 0).toBe(1);
+	const w = win as unknown as { __og_replace?: { roots: unknown } };
+	expect(w.__og_replace?.roots).toBeInstanceOf(WeakMap);
 });
 
 test('a later chunk’s restore reads only what came since the last restore, never the whole document (#2266)', () => {

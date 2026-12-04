@@ -1262,6 +1262,42 @@ test('ogygia:handoff for a replace host nested inside another shadow root: compo
 	expect(deep.shadowRoot!.querySelector('b')).toBeNull();
 });
 
+type ReplaceWatch = { __og_replace?: { mo: MutationObserver } };
+
+test('a handed-off root is not observed while another replace root still waits: its writes queue no records', async () => {
+	await page('<demo-p1> a </demo-p1><demo-p2> b </demo-p2>', (h) =>
+		plan('demo-p2', ' og-handoff="replace"')(plan('demo-p1', ' og-handoff="replace"')(h))
+	);
+	restore(document);
+	define_painting('demo-p1');
+	const one = document.querySelector('demo-p1') as Painting;
+	one.paint();
+	await microtask();
+	expect(one.shadowRoot!.querySelector('b')).toBeNull();
+	const two = document.querySelector('demo-p2')!;
+	expect(two.shadowRoot!.querySelector('b')).not.toBeNull();
+	for (let i = 0; i < 50; i++) one.shadowRoot!.append(document.createElement('span'));
+	expect((window as ReplaceWatch).__og_replace!.mo.takeRecords()).toEqual([]);
+	define_painting('demo-p2');
+	(two as Painting).paint();
+	await microtask();
+	expect(two.shadowRoot!.querySelector('b')).toBeNull();
+});
+
+test('a replace host that never upgraded, out of the page for a while and put back, still hands off when it upgrades', async () => {
+	await page('<demo-away> a </demo-away>', plan('demo-away', ' og-handoff="replace"'));
+	restore(document);
+	const host = document.querySelector('demo-away')!;
+	const region = host.parentElement!;
+	host.remove();
+	restore_adopt();
+	region.append(host);
+	restore_adopt();
+	define_reusing('demo-away');
+	await microtask();
+	expect(host.shadowRoot!.innerHTML).toBe('<i class="own">own</i><slot></slot>');
+});
+
 test('ogygia:handoff: a host that handed off before the morph copies it never hands off again, and its copy’s next writes stay', async () => {
 	const fragment = await answer(
 		'<demo-early-told> hi </demo-early-told>',
