@@ -211,7 +211,7 @@ These sections used to be on this page. Each now lives on its own page:
 
 - <a id="for-agents-and-scripts" href="/docs/devtools/profiler/scripts#for-agents-and-scripts">JSON reports</a>, in Scripts and CI
 - <a id="report-in-code" href="/docs/devtools/profiler/scripts#report-in-code">Reports in code</a>, in Scripts and CI
-- <a id="in-ci-budgets-and-the-first-bad-commit" href="/docs/devtools/profiler/scripts#in-ci-budgets-and-the-first-bad-commit">CI budgets and the first bad commit</a>, in Scripts and CI
+- <a id="in-ci-budgets-and-the-first-bad-commit" href="/docs/devtools/profiler/scripts#profile-page">Profile from a script</a>, in Scripts and CI
 - <a id="serverless-and-edge" href="/docs/devtools/profiler/production#serverless-and-edge">Serverless hosts</a>, in Production
 - <a id="in-production" href="/docs/devtools/profiler/production#in-production">Login</a>, in Production
 - <a id="sharper-names-with-source-maps" href="/docs/devtools/profiler/production#sharper-names-with-source-maps">Source maps</a>, in Production
