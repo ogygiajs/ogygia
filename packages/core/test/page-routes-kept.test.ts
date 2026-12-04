@@ -23,7 +23,10 @@ const need = new Set(['locale']);
 const at = (path: string) => new URL(`https://app.test${path}`);
 
 beforeEach(() => {
-	configure_render_page({ warn: null, nodes: { [ROUTE]: [['locale'], ['heavy']] } });
+	configure_render_page({
+		warn: null,
+		nodes: { [ROUTE]: { nodes: [['locale'], ['heavy']], universal: false } }
+	});
 	reset_page_lookups();
 });
 

@@ -289,9 +289,11 @@ export class IslandsEndpoint {
 	#need_page_keys(endpoint: string, event: RequestEvent): void {
 		const q = endpoint.indexOf('?');
 		if (q === -1) return;
-		const cap = capability_of(new URLSearchParams(endpoint.slice(q + 1)));
+		const params = new URLSearchParams(endpoint.slice(q + 1));
+		const cap = capability_of(params);
 		const target = capability_target(cap);
-		if (target !== null) need_page_keys(event.request, this.#page_keys(target, cap.payload));
+		if (target !== null)
+			need_page_keys(event.request, this.#page_keys(target, cap.payload), params.get('pv'));
 	}
 
 	/** The `page.data` keys a hole reads: its tree's, as the build answered, or null (not known)
@@ -750,7 +752,7 @@ export class IslandsEndpoint {
 
 		const ttl = Number(ttl_raw) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
-		need_page_keys(event.request, this.#page_keys(target, payload));
+		need_page_keys(event.request, this.#page_keys(target, payload), url.searchParams.get('pv'));
 		const wakes = cap.wakes === '1';
 		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
 		const timing: { queue_ms?: number; render_ms?: number } = {};

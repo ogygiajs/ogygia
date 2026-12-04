@@ -135,9 +135,12 @@ const PAGE_NODES: Relocation = {
 			const keys = !code ? null : load_keys(code, id!);
 			return keys === null ? true : [...keys].sort();
 		};
-		const out: Record<string, (true | string[] | null)[]> = {};
+		const out: Record<string, { nodes: (true | string[] | null)[]; universal: boolean }> = {};
 		for (const route of cx.route_nodes())
-			out[route.id] = route.nodes.map((file) => (file === null ? null : keys_of(file)));
+			out[route.id] = {
+				nodes: route.nodes.map((file) => (file === null ? null : keys_of(file))),
+				universal: route.universal
+			};
 		const json = JSON.stringify(out);
 		return (quote) => in_literal(json, quote);
 	}
