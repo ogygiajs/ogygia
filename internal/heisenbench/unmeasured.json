@@ -85,15 +85,23 @@
 			"reason": "module constant: the early start's script tag, built once when the server loads (its three JSON arguments)"
 		},
 		{
+			"id": "packages/core/src/attribute-is.ts > attribute_is",
+			"reason": "one attribute read and one fold of its value per form field kept or critical resource found, constant work per element; proven in packages/core/test/case-blind-attributes.test.ts (#2440)"
+		},
+		{
+			"id": "packages/core/src/attribute-is.ts > lower",
+			"reason": "one character code per uppercase ASCII letter of an attribute value, constant work; proven in packages/core/test/case-blind-attributes.test.ts (#2440)"
+		},
+		{
 			"id": "packages/core/src/early-code.ts > start_early_code",
 			"reason": "runs in the browser only, inline in a page (its source is written into the HTML, never called on the server); what it costs a page is measured in real browsers, paired, LCP and TBT per page (lane C2's matrix); proven in packages/core/test/browser/early-code.test.ts"
 		},
 		{
-			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~d9f0ae",
+			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~6db3f9",
 			"reason": "runs in the browser only, inline in a page: the first paint's callback; proven in packages/core/test/browser/early-code.test.ts"
 		},
 		{
-			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~d9f0ae > start",
+			"id": "packages/core/src/early-code.ts > start_early_code > PerformanceObserver:0~6db3f9 > start",
 			"reason": "runs in the browser only, inline in a page: adds one link, at most once per file; proven in packages/core/test/browser/early-code.test.ts"
 		},
 		{
