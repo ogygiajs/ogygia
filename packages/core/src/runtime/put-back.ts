@@ -64,7 +64,7 @@ function carry_field(from: Element, to: Element, fields: Fields): void {
 	} else if (from instanceof HTMLTextAreaElement && typeof was === 'string') {
 		const area = to as HTMLTextAreaElement;
 		if (area.value !== was) area.value = was;
-	} else if (from instanceof HTMLOptionElement && !fields?.has(from.parentElement!)) {
+	} else if (from instanceof HTMLOptionElement && !fields?.has(from.closest('select')!)) {
 		const option = to as HTMLOptionElement;
 		if (option.selected !== from.selected) option.selected = from.selected;
 	}
