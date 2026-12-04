@@ -785,6 +785,28 @@ describe('pnpm formal', () => {
 				);
 			});
 
+	for (const [how, guard, before] of [
+		['as its guard', 'Bug("failed_hydrate_wipes") => ', ''],
+		['through a definition', 'Wiped => ', 'Wiped == Bug("failed_hydrate_wipes")\n\n']
+	] as const)
+		it(`fails a property a planted bug switches off ${how}, where the design itself breaks it, by the property`, () => {
+			const out = check_models(
+				[small_wake()],
+				edited('RegionWake', (text) =>
+					text
+						.replace(
+							'ELSE IF Bug("failed_hydrate_wipes") THEN markup[r] ELSE "server"]',
+							'ELSE IF Bug("failed_hydrate_wipes") THEN markup[r] ELSE markup[r]]'
+						)
+						.replace(/^FailedKeepsMarkup == /m, `${before}FailedKeepsMarkup == ${guard}`)
+				)
+			);
+			assert.ok(
+				out.failures.some((f) => f.startsWith('RegionWake: FailedKeepsMarkup reads Bug')),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	for (const [antecedent, said] of [
 		['[]<>(\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
 		['<>[](\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
