@@ -2,4 +2,4 @@
 '@ogygia/content': minor
 ---
 
-Code colors are CSS now: `theme.css` colors tokens from nine `--twp-*` properties, in light and dark mode.
+Code token colors come from nine `--twp-*` CSS properties with light and dark values, so a site restyles code by setting them.
