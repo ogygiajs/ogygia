@@ -158,21 +158,49 @@ it('a region that draws only text, watched by two trackers (two margins), keeps 
 	expect(el.getAttribute('style')).toBe('display:contents');
 });
 
-it('a region that draws only text, whose text spills out of a short box above the screen onto it, is seen (#2470 review 4)', async () => {
-	root = document.createElement('div');
-	root.innerHTML = `<div style="height: ${innerHeight}px"></div><div style="height: 10px; line-height: ${innerHeight}px"><ogygia-region style="display:contents">a<br>b<br>c</ogygia-region></div><div style="height: ${innerHeight * 4}px"></div>`;
-	document.body.prepend(root);
-	scrollTo(0, innerHeight * 2);
-	const el = root.querySelector('ogygia-region')!;
-	const range = document.createRange();
-	range.selectNodeContents(el);
-	const text = range.getBoundingClientRect();
-	expect(text.bottom > 0 && text.top < innerHeight, 'its text is on screen').toBe(true);
+for (const [how, clip] of [
+	['visible both ways', ''],
+	['visible down only (clipped across)', 'overflow-x: clip;']
+] as const)
+	it(`a region that draws only text, whose text spills out of a short box above the screen onto it, is seen, when the box is ${how} (#2470 review 5)`, async () => {
+		root = document.createElement('div');
+		root.innerHTML = `<div style="height: ${innerHeight}px"></div><div style="height: 10px; width: 1px; ${clip} line-height: ${innerHeight}px"><ogygia-region style="display:contents">a b c</ogygia-region></div><div style="height: ${innerHeight * 4}px"></div>`;
+		document.body.prepend(root);
+		scrollTo(0, innerHeight * 2);
+		const el = root.querySelector('ogygia-region')!;
+		const range = document.createRange();
+		range.selectNodeContents(el);
+		const text = range.getBoundingClientRect();
+		expect(text.bottom > 0 && text.top < innerHeight, 'its text is on screen').toBe(true);
+		let fired = 0;
+		once_on_screen(el, '0px', () => fired++);
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+		expect(on_screen(el)).toBe(true);
+		scrollTo(0, 0);
+	});
+
+it('a region with text on screen and an element far below it is seen, by the watch, by a one-off read and by the scroll hold’s box (#2470 review 5)', async () => {
+	const el = region(
+		`Some intro text<div style="margin-top: ${innerHeight * 3}px; height: 10px"></div>`
+	);
+	expect(on_screen(el)).toBe(true);
+	const box = drawn_box(el);
+	expect(box !== null && box.top < innerHeight).toBe(true);
 	let fired = 0;
 	once_on_screen(el, '0px', () => fired++);
 	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
+it('a region that draws only text at the top of a shadow root is seen, by the watch and by a one-off read (#2470 review 5)', async () => {
+	root = document.createElement('div');
+	document.body.prepend(root);
+	const shadow = root.attachShadow({ mode: 'open' });
+	shadow.innerHTML = '<ogygia-region style="display:contents">hello</ogygia-region>';
+	const el = shadow.querySelector('ogygia-region')!;
 	expect(on_screen(el)).toBe(true);
-	scrollTo(0, 0);
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
 });
 
 it('a region that draws only text, on screen, is on screen to a one-off read too, with nothing watching it (#2470 review 2)', () => {
