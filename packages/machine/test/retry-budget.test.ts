@@ -1,7 +1,7 @@
 // A retry budget (policy.ts `retryBudget`): the numbers live in the policy, the count in the one
 // budget the senders share.
-import { describe, expect, it } from 'vitest';
-import { policy, retryBudget } from '../src/index.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { clock, policy, retryBudget } from '../src/index.ts';
 
 const spend = (b: { retry(): boolean }) => {
 	let n = 0;
@@ -32,6 +32,21 @@ describe('retryBudget', () => {
 		b.tried();
 		expect(b.retry()).toBe(true);
 		expect(b.retry()).toBe(false);
+	});
+
+	it('forgets the tries older than its window, so a later failure gets its retries again', () => {
+		let now = 1_000;
+		vi.spyOn(clock, 'mono').mockImplementation(() => now);
+		const b = retryBudget(policy({ budget: { share: 0.2, floor: 1, window: 60_000 } }));
+		for (let i = 0; i < 10; i++) b.tried();
+		expect(spend(b)).toBe(2);
+		now += 30_000;
+		b.tried();
+		expect(b.retry(), 'the outage still counts half a minute on').toBe(false);
+		now += 30_001;
+		expect(b.retry(), 'a minute on, the outage aged out').toBe(true);
+		expect(b.retry()).toBe(false);
+		vi.restoreAllMocks();
 	});
 
 	it('never refuses under a policy with no budget', () => {

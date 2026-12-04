@@ -2,7 +2,8 @@
 // cached page) renews once (`&renew=1`), and the handle answers the hole with a fresh
 // capability. Two copies of the hole share that one fetch: both answer from it, and both must move
 // onto the fresh capability, or the copy that only joined asks with the expired one next time.
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import { clock } from '@ogygia/machine';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
 import { fetch_hole } from '../../src/runtime/hole-fetch.ts';
@@ -12,6 +13,7 @@ import { CLOCK_SKEW_SEC } from '../../src/batches.ts';
 const real_fetch = window.fetch;
 afterEach(() => {
 	window.fetch = real_fetch;
+	vi.restoreAllMocks();
 	document.body.innerHTML = '';
 	_reset();
 });
@@ -75,4 +77,21 @@ test('a region whose capability may not have expired yet (inside the clock slack
 	const maybe = `${call}&exp=${now_sec() - 60}&sig=old`;
 	await fetch_hole(maybe);
 	expect(calls).toEqual([maybe, renewal_url(maybe)]);
+});
+
+test('a region whose browser clock runs hours ahead asks plainly once its renewal is refused as early', async () => {
+	const calls: string[] = [];
+	window.fetch = async (input) => {
+		const url = String(input);
+		calls.push(url);
+		if (url.includes('renew=1'))
+			return new Response('', { status: 403, headers: { 'x-ogygia-deny': 'renew-window' } });
+		return new Response('<p>served</p>', { status: 200, headers: { 'content-type': 'text/html' } });
+	};
+	const fresh = `${call}&exp=${now_sec() + 3600}&sig=new`;
+	const ahead = Date.now() + 2 * 3600_000;
+	vi.spyOn(clock, 'wall').mockImplementation(() => ahead);
+	const html = await fetch_hole(fresh);
+	expect(String(html)).toContain('served');
+	expect(calls).toEqual([renewal_url(fresh), fresh]);
 });
