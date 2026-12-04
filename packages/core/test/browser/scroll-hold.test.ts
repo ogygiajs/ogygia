@@ -198,3 +198,25 @@ it('a region that draws nothing yet far below the saved position is not held for
 		root.remove();
 	}
 });
+
+for (const [name, after] of [
+	[
+		'holds only a fixed drawer, hidden above the screen',
+		'<div style="height: 0"><div style="position: fixed; top: -200px; left: 0; height: 40px">drawer</div></div>'
+	],
+	[
+		'is a bar stuck above the screen',
+		'<div style="position: sticky; bottom: 100vh; height: 40px">bar</div>'
+	]
+])
+	it(`a region that draws nothing yet far below the saved position is not held for when what follows it ${name}, since that is not where the page flow is (#2470 review 3)`, async () => {
+		root = document.createElement('div');
+		root.innerHTML = `<div style="height: 4000px"></div><ogygia-region entry="/never-loaded.js" wake="load" style="display:contents"></ogygia-region>${after}<div style="height: 6000px"></div>`;
+		document.body.prepend(root);
+		const visit = scope();
+		hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+		await frame();
+		await frame();
+		expect(document.documentElement.style.overflowAnchor).toBe('');
+		visit.close();
+	});

@@ -102,20 +102,31 @@ it('a region that draws only text, below the fold, is seen once it is scrolled t
 	scrollTo(0, 0);
 });
 
-it('a region that draws only text, below the fold, is seen once what is above it shrinks, with no scroll (#2470 review 2)', async () => {
-	root = document.createElement('div');
-	root.innerHTML = `<div data-above style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region><div style="height: ${innerHeight}px"></div>`;
-	document.body.prepend(root);
-	const el = root.querySelector('ogygia-region')!;
-	let fired = 0;
-	once_on_screen(el, '0px', () => fired++);
-	await frame();
-	await frame();
-	await frame();
-	expect(fired).toBe(0);
-	root.querySelector<HTMLElement>('[data-above]')!.style.height = '10px';
-	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
-});
+for (const [shell, open, close] of [
+	['a fixed-height wrapper', `<div style="height: ${5}00vh">`, '</div>'],
+	[
+		'a min-height layout shell',
+		`<div style="min-height: 500vh; display: grid; align-content: start">`,
+		'</div>'
+	],
+	['a scroll container', `<div style="height: 50vh; overflow: auto">`, '</div>']
+] as const)
+	it(`a region that draws only text, out of sight in ${shell}, is seen once what is above it shrinks, with no scroll and no change of page size (#2470 review 3)`, async () => {
+		root = document.createElement('div');
+		root.innerHTML = `${open}<div data-above style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region>${close}`;
+		document.body.prepend(root);
+		const el = root.querySelector('ogygia-region')!;
+		let fired = 0;
+		once_on_screen(el, '0px', () => fired++);
+		await frame();
+		await frame();
+		await frame();
+		expect(fired).toBe(0);
+		const height = document.documentElement.scrollHeight;
+		root.querySelector<HTMLElement>('[data-above]')!.style.height = '10px';
+		expect(document.documentElement.scrollHeight, 'the page is the same size').toBe(height);
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	});
 
 it('a region that draws only text, on screen, is on screen to a one-off read too, with nothing watching it (#2470 review 2)', () => {
 	expect(on_screen(region('hello'))).toBe(true);
