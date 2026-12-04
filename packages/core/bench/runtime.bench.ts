@@ -608,7 +608,15 @@ bench(
 					name: 'devtools',
 					client: { hooks: { regionMount: (e) => void heard_mounts.push(e.urls.length) } }
 				},
-				{ name: 'analytics', client: { hooks: { regionMount: () => void heard_mounts.push(0) } } }
+				{
+					name: 'analytics',
+					client: {
+						hooks: {
+							regionMount: () => void heard_mounts.push(0),
+							regionUnmount: () => void heard_mounts.push(0)
+						}
+					}
+				}
 			]);
 			return { regions: mounted_regions(40) };
 		},

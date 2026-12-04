@@ -1541,8 +1541,8 @@
 			"reason": "browser only: is this still the live region's hydrating visit, constant work; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > defer:0~771fc3",
-			"reason": "browser only: disposes a live region's island when it leaves `live`, constant work besides Svelte's unmount; proven in packages/core/test/browser/live-region.test.ts"
+			"id": "packages/core/src/runtime/live-program.ts > live_hydrate > defer:0~f0a8a7",
+			"reason": "browser only: tells the regionUnmount its mount owes and disposes a live region's island when it leaves `live`, constant work besides Svelte's unmount; proven in packages/core/test/browser/live-region.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/hole-fetch.ts > fetch_hole",
@@ -11275,6 +11275,10 @@
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #tell_failed",
 			"reason": "browser only (#2296): a failed region told to the regionFailed hook and devtools (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-rerender-said.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #tell_unmount",
+			"reason": "browser only: closes what the region's last regionMount owes, telling its regionUnmount once (a DOM element: not replayable), constant work; proven in packages/core/test/browser/region-mount-pairs.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #take_down",
