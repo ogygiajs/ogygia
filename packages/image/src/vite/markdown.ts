@@ -116,15 +116,13 @@ function expression_end(text: string, open: number): number {
 	return -1;
 }
 
-const OPEN_BRACE = 0x7b;
-
 function raw_html(code: string): string {
-	const next = /\x7b|<(script|style)\b|<!--/gi;
+	const next = /\{|<(script|style)\b|<!--/gi;
 	let out = '';
 	let at = 0;
 	for (let m = next.exec(code); m !== null; m = next.exec(code)) {
 		const i = m.index;
-		if (code.charCodeAt(i) === OPEN_BRACE) {
+		if (m[0] === '{') {
 			const end = expression_end(code, i);
 			if (end === -1) break;
 			out += code.slice(at, i) + ' '.repeat(end + 1 - i);
