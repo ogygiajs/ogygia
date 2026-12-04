@@ -823,7 +823,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		unrigged:
-			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand'
+			'no rig drives the hole machine along this design yet: its `today` is read from core.ts by hand (#2462)'
 	},
 	{
 		name: 'PageRetry',
@@ -861,7 +861,7 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		unrigged:
-			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand"
+			"no rig drives the page's retries along this design yet: its `today` is read from hole-retries.ts by hand (#2462)"
 	},
 	{
 		name: 'HydrateDrain',
@@ -899,6 +899,6 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		unrigged:
-			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand"
+			"no rig drives the drain's order or its timers yet (the RegionWake rig gives each turn by hand): its `today` is read from schedule.ts by hand (#2462)"
 	}
 ];
