@@ -122,7 +122,6 @@ export type ApiModule = { id: string; exports: ApiExport[]; files: string[] };
 // build:lib; a changed hash re-extracts on the next page compile).
 const memo = new Map<string, { key: string; mod: ApiModule }>();
 
-/** mtime+size hash over the documented packages' dist d.ts sets — the generator's whole input space. */
 function distStamp(): string {
 	let h = 2166136261;
 	const mix = (s: string) => {
