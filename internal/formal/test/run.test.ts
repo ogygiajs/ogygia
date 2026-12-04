@@ -662,7 +662,7 @@ describe('pnpm formal', () => {
 			),
 			never.failures.join('\n')
 		);
-		const narrowed = `${limits.leave!} /\\ call.kind # "render"`;
+		const narrowed = `${limits.leave!} /\\ renders = 0`;
 		const out = check_models(
 			[
 				{
