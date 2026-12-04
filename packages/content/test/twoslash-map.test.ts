@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { highlight } from '../src/markdown/highlight.ts';
 
 it("a map of language to highlighter is mdsvex's own twoslash option, passed straight through", async () => {
@@ -15,9 +15,19 @@ it("a map of language to highlighter is mdsvex's own twoslash option, passed str
 	expect(seen).toEqual(['const a = 1;']);
 });
 
+it('an empty twoslash map is a map of no checkers, as mdsvex takes it: a twoslash fence renders plain', async () => {
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	try {
+		const out = await highlight('const a = 1;', 'ts', { highlight: { twoslash: {} } }, 'twoslash');
+		expect(out).toContain('twinkleplop');
+		expect(String(warn.mock.calls[0]?.[0])).toContain('markdown.highlight.twoslash has no checker');
+	} finally {
+		warn.mockRestore();
+	}
+});
+
 it('a twoslash object that is neither { svelte } nor a map of highlighters fails with a code', async () => {
 	for (const twoslash of [
-		{},
 		{ svelte: true, typescript: (c: string) => c },
 		{ svelte: 'yes' },
 		{ typescript: true }
