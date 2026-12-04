@@ -54,6 +54,12 @@ describe('inline_markers', () => {
 		expect(html).not.toContain('og-mark');
 	});
 
+	it('a marker pairs only with its neighbour: in +++a---b+++ no pair forms', async () => {
+		const html = await highlight('let s = "+++a---b+++";', 'js');
+		expect(html).not.toContain('og-mark');
+		expect(html).toContain('+++a---b+++');
+	});
+
 	it('skips markdown-family fences — a docs page showing the syntax renders it literally', async () => {
 		const html = await highlight('let +++count+++ = 0;', 'md');
 		expect(html).not.toContain('og-mark');

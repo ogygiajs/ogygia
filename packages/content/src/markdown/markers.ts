@@ -70,7 +70,8 @@ export function diff_markers(): MetaParser {
  * span inside a line. The delimiters are taken out where the fence is highlighted, and what each
  * pair held is wrapped in a `<span>` of its class. A `---` alone on a line, and twoslash's
  * `---cut---` directives, are never markers;
- * markers pair with the next marker of the same kind; an unpaired marker stays as written.
+ * a marker pairs only with the very next marker, and only when that one is of its kind, so in
+ * `+++a---b+++` no pair forms and all three stay as written, as does any unpaired marker.
  * Markdown-family fences, and `diff`, show the markers as written.
  */
 export function inline_markers(options: InlineMarkerOptions = {}): MetaParser {
