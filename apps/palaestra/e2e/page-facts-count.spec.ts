@@ -20,3 +20,14 @@ test('the holes a page loads at once look their page up once: they go in one req
 	expect(counts).toEqual({ lookups: 2, page_loads: 3 });
 	expect(holes.filter((h) => h.method === 'POST')).toHaveLength(1);
 });
+
+test('a hole whose tree reads nothing of the page never looks it up; one reading a key through a barrel does, and gets it', async ({
+	page
+}, info) => {
+	const slug = `answer-${info.project.name}-${info.retry}-${Date.now()}`;
+	await page.goto(`/page-facts-count/${slug}/answer`);
+	await expect(page.locator('[data-pfa="format"]')).toHaveText('#1');
+	await expect(page.locator('[data-pfa="locale"]')).toHaveText('en');
+	const counts = await (await page.request.get(`/page-facts-count/counts/${slug}`)).json();
+	expect(counts).toEqual({ lookups: 1, page_loads: 2 });
+});

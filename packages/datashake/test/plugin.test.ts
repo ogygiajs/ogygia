@@ -26,8 +26,13 @@ const files: Record<string, string> = {
 	'/app/src/lib/D.css': `import '$app/state';`
 };
 const read = (f: string) => files[f] ?? null;
+const KIT_STATE = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
 const resolve = async (spec: string) =>
-	spec === '$lib/lang' ? { id: '/app/src/lib/lang.ts' } : null;
+	spec === '$lib/lang'
+		? { id: '/app/src/lib/lang.ts' }
+		: spec === '$app/state'
+			? { id: KIT_STATE }
+			: null;
 
 describe('page_reads', () => {
 	it('a helper call is unknown until settled, then folds in its keys', async () => {
@@ -93,12 +98,69 @@ describe('page_reads', () => {
 		const all = { ...files, ...routed };
 		const r = page_reads((f) => all[f] ?? null);
 		for (const [f, code] of Object.entries(routed)) r.module(f, code);
+		await r.settle(async (spec) =>
+			spec === '$lib/slug' ? { id: '/app/src/lib/slug.ts' } : resolve(spec)
+		);
 		expect(r.server('/app/src/lib/Params.svelte')).toBe(true);
 		expect(r.server('/app/src/lib/Route.svelte')).toBe(true);
-		expect(r.server('/app/src/lib/Helper.svelte')).toBe(true);
-		expect(r.server('/app/src/lib/Url.svelte')).toBe(true);
+		expect(r.server('/app/src/lib/Helper.svelte')).toBe('unknown');
+		expect(r.server('/app/src/lib/Url.svelte')).toBe('unknown');
 		expect(r.server('/app/src/lib/UrlOnly.svelte')).toBe(false);
 		expect(r.server('/app/src/lib/never-seen.ts')).toBeNull();
+	});
+
+	it("a page taken under a spelling of Kit's page module the analysis does not read makes the module's keys unknown, with why", async () => {
+		const spelled: Record<string, string> = {
+			'/app/src/lib/Two.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+					import { page as same } from '$kit-state';
+				</script>
+				<p>{page.data.user} {same.data.locale}</p>
+			`,
+			'/app/src/lib/Busy.svelte': dedent`
+				<script>
+					import { navigating } from '$app/state';
+					import { format } from '$lib/format';
+				</script>
+				<p>{format(navigating)}</p>
+			`,
+			'/app/src/lib/Picked.svelte': dedent`
+				<script>
+					import { navigating } from '$app/state';
+					let { name } = $props();
+					const picked = import(name);
+				</script>
+				<p>{navigating ? '' : picked}</p>
+			`
+		};
+		const r = page_reads((f) => spelled[f] ?? null);
+		for (const [f, code] of Object.entries(spelled)) r.module(f, code);
+		await r.settle(async (spec) =>
+			spec === '$app/state' || spec === '$kit-state'
+				? { id: KIT_STATE }
+				: spec === '$app/stores'
+					? { id: '/app/node_modules/@sveltejs/kit/src/runtime/app/stores.js' }
+					: spec === '$lib/format'
+						? { id: '/app/src/lib/format.ts' }
+						: null
+		);
+		expect(r.keys('/app/src/lib/Two.svelte')).toBe('unknown');
+		expect(r.why('/app/src/lib/Two.svelte')?.why).toContain('$kit-state');
+		expect(r.keys('/app/src/lib/Busy.svelte')).toBeNull();
+		expect(r.keys('/app/src/lib/Picked.svelte')).toBeNull();
+	});
+
+	it('an import of an id a plugin already resolved (a virtual module) is accounted for without resolving it again', async () => {
+		const code = dedent`
+			import { page } from '$app/state';
+			import { seed } from '\0ogygia:server';
+			export const here = () => (page.url.pathname ? seed : null);
+		`;
+		const r = page_reads(() => code);
+		r.module('/app/src/lib/here.ts', code);
+		await r.settle(async (specifier) => (specifier.startsWith('\0') ? null : resolve(specifier)));
+		expect(r.keys('/app/src/lib/here.ts')).toEqual(new Set());
 	});
 
 	it("dev: the files' keys together, a helper followed; an unresolved helper is unknown with why", async () => {

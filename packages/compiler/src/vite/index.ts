@@ -147,7 +147,9 @@ import {
 	remote_hash_of,
 	summarize_chunk_contents
 } from '../link/island-deps.ts';
-import { report_seed_shaping } from '../link/build-output.ts';
+import { page_read_report, report_seed_shaping } from '../link/build-output.ts';
+import { kit_modules } from '../link/page-read-answers.ts';
+import { server_regions } from '../link/server-manifest.ts';
 import { unpatched } from '../link/relocations.ts';
 import { bundler_reshake, shake_server_bundle, type ShakeBundle } from '../link/dead-exports.ts';
 import { emit_island_deps_handoff, refuse_client_secrets } from '../link/build-output.ts';
@@ -221,7 +223,8 @@ function page_reads_after_preprocess(reads: PageReads, plugins: readonly Plugin[
 			);
 		},
 		keys: (id) => reads.keys(id),
-		server: (id) => reads.server(id)
+		server: (id) => reads.server(id),
+		why: (id) => reads.why(id)
 	};
 }
 
@@ -1093,8 +1096,16 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				return source === code ? null : { code: source, map: null };
 			},
 
+			async renderStart() {
+				const leg = leg_of(this);
+				if (!is_build || !leg.server) return;
+				leg.kit = await kit_modules((s) => this.resolve(s));
+				await page_reads?.settle((s, importer) => this.resolve(s, importer));
+			},
+
 			renderChunk(code, chunk, _options, meta) {
 				let facades: Map<string, string> | null = null;
+				let rendered: Set<string> | null = null;
 				return compiler_of(session, 'renderChunk').relocate(code, leg_of(this), {
 					chunk_file: chunk.fileName,
 					file_name: (ref) => this.getFileName(ref),
@@ -1107,7 +1118,16 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						return facades.get(id);
 					},
 					graph: (id) => this.getModuleInfo(id),
-					module_ids: () => this.getModuleIds()
+					module_ids: () => this.getModuleIds(),
+					rendered: (id) => {
+						if (rendered === null) {
+							rendered = new Set();
+							for (const c of Object.values(meta.chunks))
+								for (const [mid, m] of Object.entries(c.modules))
+									if (m.renderedLength > 0) rendered.add(mid);
+						}
+						return rendered.has(id);
+					}
 				});
 			},
 
@@ -1134,6 +1154,10 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				for (const r of unpatched(leg.server, chunks))
 					warn('relocation_unpatched', { name: r.name, leg: leg.name });
 				if (leg.server) {
+					const regions = server_regions(compiler.program).length;
+					if (regions && !page_reads) console.log(line('page_reads_unshaken', { regions }));
+					else if (regions && leg.kit === null) console.log(line('page_reads_kit_unresolved'));
+					if (leg.page_reads?.size) console.log(page_read_report(leg.page_reads, root, __P));
 					await shake_server_bundle(bundle as unknown as ShakeBundle, await bundler_reshake());
 					return;
 				}
