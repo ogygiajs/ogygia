@@ -72,6 +72,23 @@ describe('element rewrites: what goes to render', () => {
 		expect(seen[0][0].html).toContain('og-h="1"');
 	});
 
+	it('an element after page markup the browser may read apart from ogygia, around svg, is not rendered: it fails, said with the construct', async () => {
+		const seen: RewriteElement[][] = [];
+		const { chunk, failed } = chunked([scoped(seen)]);
+		const before = '<demo-card>a</demo-card>';
+		const after = '<demo-card>b</demo-card>';
+		const out = await chunk(doc(island(`${before}<p><b>x</p><svg></b></svg>${after}`)));
+		expect(seen.flat().map((el) => el.html.includes('>a<'))).toEqual([true]);
+		expect(out.html).toContain(after);
+		expect(failed.map((f) => [f.code, f.name, f.error])).toEqual([
+			[
+				'rewrite_element_failed',
+				'demo-card',
+				'the browser may read the page around it apart from ogygia: <b> closed by </p> where the browser opens it again, before <svg>'
+			]
+		]);
+	});
+
 	it('the ids of a response keep counting past each element, so marks never collide', async () => {
 		const { chunk } = chunked([scoped()]);
 		const out = await chunk(doc(island('<demo-card>a</demo-card><demo-card>b</demo-card>')));
@@ -382,6 +399,30 @@ describe('element rewrites: failures cost only the element', () => {
 			expect(failed.map((f) => [f.code, f.name])).toEqual([[code, 'demo-link']]);
 		});
 
+	it('a render whose markup the browser may read apart from ogygia, around svg, goes out as ogygia rendered it, said with the construct', async () => {
+		const { chunk, failed } = chunked([
+			picky(() => '<demo-link><p><b>x</p><svg></b></svg></demo-link>')
+		]);
+		const out = await chunk(page);
+		expect(out.html).toContain('<demo-link>bad</demo-link>');
+		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'demo-link']]);
+		expect(failed[0].error).toBe(
+			'the browser may read its html apart from ogygia: <b> closed by </p> where the browser opens it again, before <svg>'
+		);
+	});
+
+	it('a render whose end tag an open <p> keeps from closing is said with the element that blocks it', async () => {
+		const { chunk, failed } = chunked([picky(() => '<demo-link><p>a<p>b</demo-link>')]);
+		await chunk(page);
+		expect(failed.map((f) => [f.code, f.name, f.error])).toEqual([
+			[
+				'rewrite_element_failed',
+				'demo-link',
+				'its html does not close everything it opens: an open <p> keeps </demo-link> from closing it'
+			]
+		]);
+	});
+
 	it('a render that writes og-h as an id ogygia never writes (00, 0x0) has lost the mark: said as rewrite_marks_lost, never settled as a host without a plan', async () => {
 		for (const id of ['0$1', '$1x0', ' $1']) {
 			const { chunk, failed } = chunked([
@@ -489,10 +530,13 @@ describe('element rewrites: failures cost only the element', () => {
 	});
 
 	it('rule_rewrite_outside_unplaced: something to write outside templates with no element it is for is said with the rule’s code, not dropped quietly', () => {
-		new Outside({ outside: '' } as never, { spans: [], split: null, safe: true, frees: [] }).add(
-			'<meta name="x">',
-			-1
-		);
+		new Outside({ outside: '' } as never, {
+			spans: [],
+			split: null,
+			safe: true,
+			frees: [],
+			refused: []
+		}).add('<meta name="x">', -1);
 		expect(said.map((a) => String(a[0])).join('\n')).toContain('rule_rewrite_outside_unplaced');
 	});
 
@@ -514,7 +558,8 @@ describe('element rewrites: failures cost only the element', () => {
 			spans: [span],
 			split: null,
 			safe: true,
-			frees: [html.indexOf('</template>') + 11]
+			frees: [html.indexOf('</template>') + 11],
+			refused: []
 		});
 		const out: string[] = [];
 		outside.write(html, 0, start, out);
@@ -572,8 +617,14 @@ describe('buggify points: each way a render fails, drawn by the simulator', () =
 		const out = await chunk(page);
 		expect(out.html).toBe(page);
 		expect(failed.map((f) => [f.code, f.error])).toEqual([
-			['rewrite_element_failed', 'its html does not close everything it opens'],
-			['rewrite_element_failed', 'its html does not close everything it opens']
+			[
+				'rewrite_element_failed',
+				'its html does not close everything it opens: it leaves <div> open'
+			],
+			[
+				'rewrite_element_failed',
+				'its html does not close everything it opens: it leaves <div> open'
+			]
 		]);
 	});
 

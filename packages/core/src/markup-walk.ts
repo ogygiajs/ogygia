@@ -842,6 +842,12 @@ export class MarkupCursor {
 		return this.kind === 0 && this.#v === 4;
 	}
 
+	/** From this piece on, a browser may read the markup apart from the walk (`open.contested`
+	 *  says why): what is read here is not to be trusted. */
+	get contested(): boolean {
+		return this.open.contested !== '';
+	}
+
 	next(): boolean {
 		const q = this.#queue;
 		if (this.#at === q.length) {
@@ -882,7 +888,10 @@ export class MarkupCursor {
 					const name = name_of(html, ns, ne);
 					code = space_code(open.end(name));
 					this.#tag = name;
-				} else if (TOKEN.open) code = 1;
+				} else {
+					if (TOKEN.open) code = 1;
+					if (open.at_point && html.startsWith('<![CDATA[', lt)) contested_cdata(html, lt, open);
+				}
 				this.#cdata = open.cdata;
 				if (next === -1) next = n;
 				q.push(kind, lt, end, ne, code);
@@ -916,6 +925,13 @@ export function markup_text(html: string): string {
 		else out.push(cdata_words(html.slice(at.start, at.end)));
 	}
 	return out.join('');
+}
+
+// @why at an svg or math integration point Chromium reads `<![CDATA[` as a comment to the first `>`, Firefox and WebKit as a CDATA section to `]]>` (test: browser/markup-engines.test.ts › a CDATA at an integration point with a < before its end is read apart by the engines, and the walk says it is contested)
+function contested_cdata(html: string, lt: number, open: OpenElements): void {
+	const next = html.indexOf('<', lt + 9);
+	if (next !== -1 && !html.slice(lt + 9, next).includes(']]>'))
+		open.contest('a CDATA section with a < in it where svg or math holds HTML');
 }
 
 function cdata_words(text: string): string {

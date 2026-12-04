@@ -181,6 +181,10 @@ class Lexer {
 	get open(): OpenElements {
 		return this.#at.open;
 	}
+	/** From this token on the browser may read the markup apart: nothing here is read or written. */
+	get contested(): boolean {
+		return this.#at.contested;
+	}
 	next(): boolean {
 		const at = this.#at;
 		if (!at.next()) return false;
@@ -221,6 +225,7 @@ const NO_ATTRS: readonly Attr[] = Object.freeze([]) as readonly Attr[];
 /** (nothing to remove from a tag without ogygia's marks; only a tag with marks ever adds to its set) */
 // static: the empty set, shared and never written
 const NO_REMOVE = new Set<string>();
+const OG_C: ReadonlySet<string> = new Set(['og-c']);
 
 /** The attributes of the start tag whose name ends at `from`, read by core's tag walk as the browser
  *  reads them, in source order (repeats included: a remover drops every copy). */
@@ -433,6 +438,7 @@ function plan_hosts(html: string, o: MarkOptions): boolean[] {
 	const stack: { host: number; owned: boolean }[] = [];
 	let in_body = kind !== 'document';
 	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.contested) break;
 		if (tok.t === 'start') {
 			const name = tok.name;
 			if (name === 'body') in_body = true;
@@ -535,11 +541,19 @@ export function mark_with(
 	const under_now = () => (top() ? top().under : -1);
 
 	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.contested) break;
 		if (tok.t === 'start') {
 			const name = tok.name;
 			if (name === 'body') in_body = true;
 			const open = tok.open;
-			if (open.ignored) continue;
+			if (open.ignored) {
+				const parent = top();
+				if (parent && parent.host !== -1 && in_body) {
+					out.push(html.slice(pos, tok.name_end), ` og-c="${parent.host}.-"`);
+					pos = tok.name_end;
+				}
+				continue;
+			}
 			let escapes = false;
 			for (let j = open.cut; j < stack.length; j++) if (stack[j].host !== -1) escapes = true;
 			drop_to(stack, open.cut);
@@ -660,14 +674,33 @@ export function mark_with(
  *  the page in place of its element: an unclosed tag, comment or raw-text element there would take
  *  in the rest of the page, and a stray end tag would close an element of the page around it. */
 export function closes_all(html: string): boolean {
+	return close_failure(html) === null;
+}
+
+/** Why `html` does not close what it opens (see {@link closes_all}), or why the browser may read it
+ *  apart from ogygia (`contested`); `null` when it closes all and reads alike. */
+export function close_failure(html: string): { why: string; contested: boolean } | null {
 	let height = 0;
-	for (const at = new MarkupCursor(html); at.next();) {
-		if ((at.kind === 2 && at.open.cut === height) || at.unclosed) return false;
+	const at = new MarkupCursor(html);
+	while (at.next()) {
+		if (at.contested) return { why: at.open.contested, contested: true };
+		if (at.kind === 2 && at.open.cut === height) return { why: blocked(at), contested: false };
+		if (at.unclosed) return { why: 'it ends inside a tag or comment', contested: false };
 		if (at.kind === 1 || at.kind === 2) height = at.open.height;
 		else if (at.kind === 0 && !at.raw && at.end === html.length && opens_at_end(html, at.start))
-			return false;
+			return { why: 'it ends inside a tag or comment', contested: false };
 	}
-	return height === 0;
+	if (height === 0) return null;
+	return { why: `it leaves <${at.open.name_at(height - 1)}> open`, contested: false };
+}
+
+function blocked(at: MarkupCursor): string {
+	const open = at.open;
+	const end = `</${at.name}>`;
+	for (let i = open.height - 1; i >= 0; i--)
+		if (open.name_at(i) === at.name)
+			return `an open <${open.innermost_special}> keeps ${end} from closing it`;
+	return `${end} closes an element around it`;
 }
 
 function opens_at_end(html: string, from: number): boolean {
@@ -721,7 +754,7 @@ function rewrite_start(
 	html: string,
 	tok: { start: number; end: number; name_end: number },
 	attrs: Attr[],
-	drop: Set<string>,
+	drop: ReadonlySet<string>,
 	add: string,
 	rename?: string
 ): string {
@@ -887,6 +920,7 @@ export function settle(
 	};
 
 	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.contested) break;
 		// inside a head asset being lifted out of a document's body: nothing to rewrite until its end
 		if (head_cut) {
 			if (tok.t === 'end' && tok.name === head_cut.name && --head_cut.depth === 0) {
@@ -980,7 +1014,13 @@ export function settle(
 			const self = tok.self;
 			if (stand_in) elements.start('og-as', self, false, false, name);
 			else elements.start(name, self, false, tag_html_attrs(html, name, tok.name_end));
-			if (elements.ignored) continue;
+			if (elements.ignored) {
+				if (og_c) {
+					out.push(html.slice(pos, tok.start), rewrite_start(html, tok, attrs, OG_C, ''));
+					pos = tok.end;
+				}
+				continue;
+			}
 			drop_to(stack, elements.cut);
 			// the rewrite (a tag without ogygia's marks has nothing to remove: no Set made for it)
 			const remove = has_og ? new Set<string>() : NO_REMOVE;
@@ -1109,6 +1149,7 @@ export function with_used_sheets(html: string, used: readonly UsedSheet[]): stri
 	const stack: TreeFrame[] = [];
 	const og_in = og_within(html);
 	for (const tok = new Lexer(html); tok.next();) {
+		if (tok.contested) break;
 		if (tok.t === 'end') {
 			drop_to(stack, tok.open.cut);
 			continue;
@@ -1295,7 +1336,8 @@ export function restored_marks(html: string): { hosts: Set<number>; children: Se
 	const all: { kind: string; k: number; i: number }[] = [];
 	if (html.indexOf('og-') === -1) return { hosts, children: new Set() };
 	for (const at = new MarkupCursor(html); at.next();)
-		if (at.kind === 1) {
+		if (at.contested) break;
+		else if (at.kind === 1) {
 			let h = true;
 			let c = true;
 			visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {

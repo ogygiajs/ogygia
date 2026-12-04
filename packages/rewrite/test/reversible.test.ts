@@ -5,6 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
+	close_failure,
 	closes_all,
 	LocalMarks,
 	mark,
@@ -313,6 +314,25 @@ describe('a page tag that closes a custom element around it', () => {
 		expect(s.stand_ins).toBe(0);
 		expect(s.html).toBe(`${html}<!--r-->`);
 	});
+
+	it('a page tag the browser drops inside a host stays the page’s: no stand-in, byte for byte (found by the round-trip fuzz)', () => {
+		for (const html of [
+			'<li><x-b title="t"><td></td>a</li>',
+			'<x-b><form><form></form></form></x-b>'
+		]) {
+			const m = mark(html, 'region', false)!;
+			const s = settle(`${m.html}<!--r-->`, m.record);
+			expect(s.stand_ins, html).toBe(0);
+			expect(s.html, html).toBe(`${html}<!--r-->`);
+		}
+	});
+
+	it('a tag the render adds that the browser drops is still a stand-in', () => {
+		const m = mark('<x-b>a</x-b>', 'region', true)!;
+		const s = settle(m.html.replace('>a<', '><td>a</td><'), m.record);
+		expect(s.stand_ins).toBe(1);
+		expect(s.html).toContain('<og-as tag="td">a</og-as>');
+	});
 });
 
 describe('closes_all', () => {
@@ -340,11 +360,45 @@ describe('closes_all', () => {
 		])
 			expect(closes_all(bad), bad).toBe(false);
 	});
+	it('names what keeps an end tag from closing, or what is left open', () => {
+		expect(close_failure('<x-a><p>a<p>b</x-a>')?.why).toBe(
+			'an open <p> keeps </x-a> from closing it'
+		);
+		expect(close_failure('<x-a><div>')?.why).toBe('it leaves <div> open');
+		expect(close_failure('<x-a></x-a></div>')?.why).toBe('</div> closes an element around it');
+		expect(close_failure('<x-a><!-- open')?.why).toBe('it ends inside a tag or comment');
+		expect(close_failure('<x-a></x-a>')).toBe(null);
+	});
 });
 
 describe('restored_ids', () => {
 	it('reads og-h however a serializer quotes it', () => {
 		expect([...restored_ids(`<a og-h="1"><b og-h='2'><i og-h=3></i></b></a>`)]).toEqual([1, 2, 3]);
+	});
+
+	it('a host-looking tag in a style the browser reads as text, after an svg a formatting element, an ignored tag or an li closed, is never restored', () => {
+		for (const forged of [
+			'<p><b>x</p><svg></b><style><x-z og-h="0" og-shadow="k"></style>',
+			'<a href=1>x<div><svg></a><style><x-z og-h="0" og-shadow="k"></style>',
+			'<div><td><svg></div><style><x-z og-h="0" og-shadow="k"></style>',
+			'<x-a><body><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>',
+			'<li><section><li><svg></section><style><x-z og-h="0" og-shadow="k"></style>',
+			'<dd><article><dt><svg></article><style><x-z og-h="0" og-shadow="k"></style>'
+		])
+			expect(restored_ids(forged), forged).toEqual(new Set());
+	});
+
+	it('a CDATA at an integration point with a < before its end, which engines read apart, gives no host', () => {
+		for (const contested of [
+			'<svg><foreignObject><![CDATA[ a > <x-z og-h="0" og-shadow="k"> ]]>',
+			'<math><mi><![CDATA[ > <x-z og-h="0" og-shadow="k"> ]]></mi></math>',
+			'<svg><foreignObject><![CDATA[ > <div> ]]></foreignObject><style><x-z og-h="0" og-shadow="k"></style></svg>'
+		])
+			expect(restored_ids(contested), contested).toEqual(new Set());
+		// (one with no < before its end reads the same everywhere)
+		expect(
+			restored_ids('<svg><foreignObject><![CDATA[ a ]]><x-z og-h="0" og-shadow="k"></x-z>')
+		).toEqual(new Set([0]));
 	});
 
 	it('inside svg, CDATA is text: a host-looking tag in it is never restored, and mark writes nothing into it', () => {

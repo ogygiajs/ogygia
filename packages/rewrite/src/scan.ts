@@ -166,9 +166,19 @@ export interface Scanned {
 	/** each point where the chunk leaves its last open template (right after that `</template>`),
 	 *  in order: where the document applies a sheet again */
 	frees: number[];
+	/** matched elements left as they are: the browser may read the markup around them apart from
+	 *  the scan */
+	refused: Refused[];
 }
 
-const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [] };
+/** A matched element left as it is, and why. */
+export interface Refused {
+	name: string;
+	failed: string;
+}
+
+const NOTHING: Scanned = { spans: [], split: null, safe: false, frees: [], refused: [] };
+const NO_CONTEXT: readonly string[] = [];
 
 /** May this chunk hold a match? A few native searches: a chunk that answers no is not read until a
  *  later chunk has one (what it opened or closed then decides that chunk's reading). */
@@ -226,7 +236,9 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let shadow = false;
 	let template = false;
 	const frees: number[] = [];
+	const refused: Refused[] = [];
 	const elements = state.elements;
+	let shared: readonly string[] = NO_CONTEXT;
 	for (const at = new MarkupCursor(html, elements); at.next();) {
 		carry_from = -1;
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
@@ -236,9 +248,15 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		const templates = state.templates;
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
+		if (elements.cut < shared.length) shared = NO_CONTEXT;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
-			if (start !== -1)
+			if (start !== -1 && elements.contested !== '')
+				refused.push({
+					name: open.name,
+					failed: `the browser may read the page around it apart from ogygia: ${elements.contested}`
+				});
+			else if (start !== -1)
 				spans.push({
 					start,
 					end: own ? at.end : at.start,
@@ -269,7 +287,9 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					open = { name, height: elements.height, failed: taken === true ? null : taken };
 					start = at.start;
 					owned = island_around(state, csr);
-					context = Array.from({ length: elements.cut }, (_, i) => elements.name_at(i));
+					if (shared.length !== elements.cut)
+						shared = Array.from({ length: elements.cut }, (_, i) => elements.name_at(i));
+					context = shared;
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 				}
@@ -291,7 +311,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	for (const s of spans)
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
 		else split ??= { name: s.name, failed: s.failed };
-	return { spans: own, split, safe, frees };
+	return { spans: own, split, safe, frees, refused };
 }
 
 function opens_at(html: string, from: number, to: number): number {

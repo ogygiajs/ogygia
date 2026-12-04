@@ -87,6 +87,14 @@ export const REWRITE_WARNINGS = {
 			was asked about (with what is inside it) goes out as ogygia rendered it, and the error says
 			which test threw on which element.
 
+			Or the html does not close the way the browser closes it: an open element keeps the end tag
+			from closing (the error names it, as in \`an open <p> keeps </x-card> from closing it\`; close
+			that element first), or markup before it is one the browser may build apart from ogygia's
+			reading (a \`<b>\` closed by \`</p>\` and opened again, CDATA with a \`<\` inside a
+			\`foreignObject\`). Then ogygia does not guess where an svg, a math element or a
+			\`<style>\` begins: it leaves the element as ogygia rendered it, and the error names the
+			construct. Write that markup as plain nesting (close the \`<b>\` before the \`</p>\`).
+
 			Make \`render\` return one result per element it was given, in order, each one HTML that
 			closes what it opens, and make each test return a boolean for any name.
 		`
