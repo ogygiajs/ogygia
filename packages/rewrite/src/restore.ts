@@ -34,7 +34,8 @@ export function restore(root: Document | DocumentFragment | Element, lite?: numb
 	return restore_with(isScriptUrl, restore_roots(), root, lite);
 }
 
-/** Apply the records of roots restored out of the page whose host is in it now (`RestoreRoots.adopt`). */
+/** Apply the records of roots restored out of the page whose host is in it now
+ *  (`RestoreRoots.adopt`). */
 export function restore_adopt(): void {
 	restore_roots().adopt();
 }
@@ -50,9 +51,10 @@ export type RestorerGlobals = PageGlobals & {
 export interface RestoreRoots {
 	/** Where the restorer keeps what it shares across restores: `window` on a page. */
 	g: RestorerGlobals;
-	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by `make`
-	 *  in its place. A page element of that name (`<div id="__og_sheets">`) is a property of the
-	 *  window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its own. */
+	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by
+	 *  `make` in its place. A page element of that name (`<div id="__og_sheets">`) is a property of
+	 *  the window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its
+	 *  own. */
 	data: <K extends keyof RestorerGlobals>(
 		name: K,
 		is: (value: unknown) => boolean,
