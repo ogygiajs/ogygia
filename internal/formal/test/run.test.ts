@@ -776,6 +776,31 @@ describe('pnpm formal', () => {
 				);
 			});
 
+	for (const [antecedent, said] of [
+		['[]<>(\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
+		['<>[](\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
+		['[](renders = 0)', '[] (always) outside an action property'],
+		["[][renders' = renders]_vars", '[][...]_vars outside an action property'],
+		[
+			'((\\A q \\in Regions : wake[q] = "armed") ~> (\\A q \\in Regions : wake[q] = "cold"))',
+			'~> more than once'
+		]
+	] as const)
+		it(`fails a liveness property that holds only where ${antecedent} does, by the operator`, () => {
+			const out = check_models(
+				[small_wake()],
+				edited('RegionWake', (text) =>
+					text.replace(/^WakeSettles == /m, `WakeSettles == ${antecedent} => `)
+				)
+			);
+			assert.ok(
+				out.failures.some((f) =>
+					f.startsWith(`RegionWake: RegionWake.tla, in WakeSettles, states ${said}`)
+				),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
 		const wake = small_wake();
 		assert.deepEqual(check_models([wake], MODULES, {}).failures, [
