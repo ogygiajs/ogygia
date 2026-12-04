@@ -86,17 +86,20 @@ export type NodeMask = {
 };
 
 const KIT_NODES_PARAM = 'x-sveltekit-invalidated';
+const KIT_PARAM_PREFIX = 'x-sveltekit-';
 
 type Decoders = Record<string, (value: unknown) => unknown>;
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 type Deferred = { fulfil: (v: unknown) => void; reject: (e: unknown) => void };
 
 /** Kit's data URL for a page, as its client builds it: the data suffix on the path, the page's
- *  search kept, the trailing-slash marker when the path ends in `/`, and the nodes to run when a
- *  `mask` is given. */
+ *  search kept but for Kit's own keys (`x-sveltekit-…`), the trailing-slash marker when the path
+ *  ends in `/`, and the nodes to run when a `mask` is given. */
 export function data_url_of(page: URL, mask?: string): string {
 	const u = new URL(page.href);
 	u.hash = '';
+	for (const key of [...u.searchParams.keys()])
+		if (key.startsWith(KIT_PARAM_PREFIX)) u.searchParams.delete(key);
 	const p = page.pathname;
 	u.pathname = p.endsWith('.html')
 		? `${p.slice(0, -5)}.html__data.json`
@@ -110,15 +113,19 @@ function why_mask_differs(
 	plan: NodeMask,
 	route: string | null,
 	nodes: readonly ({ type?: string } | null)[]
-): string | null {
-	if (route !== plan.route) return `Kit matched ${route ?? 'no route'}, not ${plan.route}`;
+): { differs: string; moved: boolean } | null {
+	if (route !== plan.route)
+		return { differs: `Kit matched ${route ?? 'no route'}, not ${plan.route}`, moved: true };
 	if (nodes.length !== plan.nodes.length)
-		return `Kit ran ${nodes.length} nodes for ${plan.route}, the build saw ${plan.nodes.length}`;
+		return {
+			differs: `Kit ran ${nodes.length} nodes for ${plan.route}, the build saw ${plan.nodes.length}`,
+			moved: false
+		};
 	for (let i = 0; i < nodes.length; i++) {
 		const asked = plan.mask[i] === '1';
 		const node = nodes[i];
 		if (!asked ? node?.type !== 'skip' : (node === null) !== (plan.nodes[i] === null))
-			return `node ${i} of ${plan.route} is not what the build saw`;
+			return { differs: `node ${i} of ${plan.route} is not what the build saw`, moved: false };
 	}
 	return null;
 }
@@ -139,7 +146,7 @@ export async function look_up_page(
 	owner?: Scope,
 	lookup?: { id: string; signal: AbortSignal },
 	plan?: NodeMask
-): Promise<PageFacts | { miss: string } | { differs: string }> {
+): Promise<PageFacts | { miss: string } | { differs: string; moved: boolean }> {
 	let res: Response;
 	try {
 		res = await kit_fetch(data_url_of(page, plan?.mask), {
@@ -200,7 +207,7 @@ export async function look_up_page(
 	if (differs !== null) {
 		// oxlint-disable-next-line ogygia/no-silent-failures -- the caller looks the page up whole and says why
 		void reader.cancel().catch(() => {});
-		return { differs };
+		return differs;
 	}
 
 	const deferreds = new Map<number, Deferred>();

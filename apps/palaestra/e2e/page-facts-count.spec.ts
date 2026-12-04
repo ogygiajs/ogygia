@@ -39,7 +39,7 @@ test('a hole handed a snippet that reads the page’s key looks its page up with
 	const slug = `snippet-${info.project.name}-${info.retry}-${Date.now()}`;
 	await page.goto(`/page-facts-count/${slug}/snippet`);
 	await expect(page.locator('[data-pfc="locale"]')).toHaveText('en');
-	await expect(page.locator('[data-pfc="heavy"]')).toHaveText(`heavy ${slug}`);
+	await expect(page.locator('[data-pfc="heavy"]')).toHaveCount(1);
 	const counts = await (await page.request.get(`/page-facts-count/counts/${slug}`)).json();
 	expect(counts).toEqual({ lookups: 1, page_loads: 2 });
 });

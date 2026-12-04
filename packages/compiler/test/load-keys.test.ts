@@ -76,6 +76,8 @@ describe('the keys a server load returns', () => {
 			'export function load() { return { a: 1 }; } ({ load } = other);'
 		],
 		['an exported class named load', 'export class load {}'],
+		['a declared load with no body', 'export declare function load(): { a: number };'],
+		['a load declared twice', 'var load = () => ({ a: 1 }); function load() {} export { load };'],
 		[
 			'a load bound by an import and exported',
 			'import { get } from "./shared.ts"; export { get as load };'

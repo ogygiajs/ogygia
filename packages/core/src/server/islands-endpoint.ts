@@ -108,6 +108,20 @@ export interface EndpointHost {
 	page_keys(id: string): readonly string[] | null;
 }
 
+/** Whether a hole's props payload carries a ref (a snippet, a function, a store, a live class
+ *  instance): code its region's build answer did not read. Read before its MAC is checked, so an
+ *  answer can only widen a lookup; a payload too long to be signed, or that does not decode, is
+ *  taken to hold code. */
+export function payload_holds_code(payload: string): boolean {
+	if (payload.length > MAX_REGION_PROPS_LEN) return true;
+	try {
+		return B64Url.decode(payload).includes(`["${REF_WIRE_KEY}",`);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- a payload that does not decode is refused at render; its need is "not known" until then
+	} catch {
+		return true;
+	}
+}
+
 function foreign_key(k: string | null): boolean {
 	return k !== null && k !== signing_key().fp;
 }
@@ -275,8 +289,15 @@ export class IslandsEndpoint {
 	#need_page_keys(endpoint: string, event: RequestEvent): void {
 		const q = endpoint.indexOf('?');
 		if (q === -1) return;
-		const target = capability_target(capability_of(new URLSearchParams(endpoint.slice(q + 1))));
-		if (target !== null) need_page_keys(event.request, this.#host.page_keys(target));
+		const cap = capability_of(new URLSearchParams(endpoint.slice(q + 1)));
+		const target = capability_target(cap);
+		if (target !== null) need_page_keys(event.request, this.#page_keys(target, cap.payload));
+	}
+
+	/** The `page.data` keys a hole reads: its tree's, as the build answered, or null (not known)
+	 *  when its props carry code (a snippet, a function, a live value) the build did not read. */
+	#page_keys(target: string, payload: string): readonly string[] | null {
+		return payload_holds_code(payload) ? null : this.#host.page_keys(target);
 	}
 
 	/** One signed hole rendered in place with THIS request's event (a plugin's `ctx.renderHole`:
@@ -728,7 +749,7 @@ export class IslandsEndpoint {
 
 		const ttl = Number(ttl_raw) || 0;
 		const reads_page_data = this.#host.reads_page_data(target);
-		need_page_keys(event.request, this.#host.page_keys(target));
+		need_page_keys(event.request, this.#page_keys(target, payload));
 		const wakes = cap.wakes === '1';
 		const cache = await this.#hole_cache(target, payload, wakes, event, ttl, reads_page_data);
 		const timing: { queue_ms?: number; render_ms?: number } = {};

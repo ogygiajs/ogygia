@@ -442,8 +442,9 @@ export const SERVER_WARNINGS = {
 			`${a.path}: a page lookup that ran only the loads its regions need got an answer for other nodes than the build saw (${a.why}); this route is now looked up whole.`,
 		details: (): string => prose`
 			A region rendered outside its page reads only some of the page's data, and the build knows
-			which server loads can return it, so a lookup asks Kit to run only those (and every layout
-			above them). Kit's answer names the route it matched and the nodes it ran. Here they were
+			which server loads can return it, so a lookup asks Kit to run every layout and to leave out
+			the page's own load when that returns none of it. Kit's answer names the route it matched
+			and the nodes it ran. Here the nodes were
 			not the ones the build saw for that route, so the answer was dropped and the page was
 			looked up whole, as it is from now on in this process. Said once per route. Please report
 			it with the route's files and your Kit version.
@@ -529,6 +530,18 @@ export const SERVER_WARNINGS = {
 			Dev and e2e builds only (a rule ogygia checks on itself). Shared work (a render, a fetch
 			that callers join) keeps its answer for the next caller, but never a failure: the next
 			caller tries again. One kept an error as its answer, so every later caller gets it.
+		`
+	},
+	rule_page_lookup_key_skipped: {
+		text: (a: { detail: string }): string =>
+			`rule broken, a page lookup skipped a server load that returns a key its islands read: ${a.detail}`,
+		details: (): string => prose`
+			Dev and e2e builds only (a rule ogygia checks on itself). With \`datashake()\` listed, a
+			page lookup for server islands runs every layout's server load, and skips the page's own
+			server load when the build proved it returns none of the \`page.data\` keys the islands
+			read. This lookup skipped it, but the page's load does return the key: the build read
+			that load's keys wrong, and the island rendered without it. Please report it with the
+			load's code. Removing \`datashake()\` makes every lookup run every load.
 		`
 	},
 	rule_hole_page_read_unpredicted: {

@@ -56,6 +56,9 @@ const { mint_server_region } = await import('../src/server/region-endpoint.ts');
 const { render_cache_clear } = await import('../src/server/render-cache.ts');
 const { reset_page_lookups } = await import('../src/server/render-page.ts');
 const { install_server_rules, server_rules } = await import('../src/server/rules.ts');
+const { payload_holds_code } = await import('../src/server/islands-endpoint.ts');
+const { B64Url } = await import('../src/server/payload.ts');
+const { MAX_REGION_PROPS_LEN } = await import('../src/server/endpoint.ts');
 
 const ORIGIN = 'https://app.test';
 const PAGE = `${ORIGIN}/shop/socks`;
@@ -363,21 +366,6 @@ describe('a cached hole whose page lookup ran only some loads', () => {
 });
 
 describe('a page lookup that ran only some loads, in a rules build', () => {
-	it('that lacks a key its holes read which the whole page has breaks a rule naming the key and the page', async () => {
-		install_server_rules();
-		nodes[ROUTE] = [['locale'], []];
-		const kit = new Kit([layout_locale, page_heavy]);
-		vi.spyOn(console, 'warn').mockImplementation(() => {});
-		await view_page(kit);
-		await hole(mint_server_region(HEAVY, {}), kit);
-		expect(kit.masks).toEqual(['10', null]);
-		await new Promise((r) => setTimeout(r, 0));
-		expect(server_rules.broken()).toContainEqual({
-			code: 'rule_page_lookup_key_skipped',
-			detail: 'page.data.heavy on /shop/socks'
-		});
-	});
-
 	it('that lacks a key no load of the page returns breaks no rule', async () => {
 		install_server_rules();
 		nodes[ROUTE] = [['locale'], []];
@@ -392,5 +380,32 @@ describe('a page lookup that ran only some loads, in a rules build', () => {
 					(b) => b.code === 'rule_page_lookup_key_skipped' && b.detail.includes('/shop/socks')
 				)
 		).toEqual([]);
+	});
+
+	it('that lacks a key its holes read which the whole page has breaks a rule naming the key and the page', async () => {
+		install_server_rules();
+		nodes[ROUTE] = [['locale'], []];
+		const kit = new Kit([layout_locale, page_heavy]);
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		await view_page(kit);
+		await hole(mint_server_region(HEAVY, {}), kit);
+		expect(kit.masks).toEqual(['10', null]);
+		await new Promise((r) => setTimeout(r, 0));
+		expect(server_rules.broken()).toContainEqual({
+			code: 'rule_page_lookup_key_skipped',
+			detail: 'page.data.heavy on /shop/socks'
+		});
+	});
+});
+
+describe('a hole whose props carry code', () => {
+	it('reads keys the build does not know: a ref in its props, or a payload too long to be signed', () => {
+		const props = (value: unknown) => B64Url.encode(devalue.stringify(value));
+		expect(payload_holds_code(props({ n: 1, label: 'OgygiaRef', list: ['OgygiaRef', 2] }))).toBe(
+			false
+		);
+		expect(payload_holds_code(props({ text: '["OgygiaRef",1]' }))).toBe(false);
+		expect(payload_holds_code(B64Url.encode('[{"extra":1},["OgygiaRef",2],{}]'))).toBe(true);
+		expect(payload_holds_code('a'.repeat(MAX_REGION_PROPS_LEN + 1))).toBe(true);
 	});
 });

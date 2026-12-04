@@ -56,7 +56,7 @@ import type { ServerManifestModule } from '../contract/virtual-modules.ts';
 import { shape_page_data, type SeedAsk } from './seed-shape.ts';
 import { PAGE_FACTS_SCRIPT_TYPE } from '../page-facts-script.ts';
 import { line, warn } from '../messages/server.ts';
-import { note_hole_page_read } from './rules.ts';
+import { note_hole_page_read, note_page_lookup_key_skipped } from './rules.ts';
 import { bucket32 } from '../contract/hash.ts';
 import { server_ports } from '../server-ports.ts';
 
@@ -110,6 +110,10 @@ class PageRoutes {
 		return this.#by_path.get(path);
 	}
 
+	forget(path: string): void {
+		this.#by_path.delete(path);
+	}
+
 	newly_differs(route: string): boolean {
 		if (this.#differ.has(route)) return false;
 		this.#differ.add(route);
@@ -129,12 +133,10 @@ export function note_page_route(path: string, route_id: string | null): void {
 
 /**
  * Which nodes a lookup of `page` runs, for the `page.data` keys its request `need`s (null: every
- * node). A node runs when its load can return a needed key, or its keys are unknown; so does every
- * node above the deepest one that runs (a layout guard that may redirect or throw keeps guarding
- * what is below it), and every node with no server module up to there (Kit answers each with
- * nothing, which checks the build saw it). Null, and the page is looked up whole, when the route is
- * not known yet, the build has no answer for it, Kit disagreed with the build about it, or every
- * node runs anyway.
+ * node). Every layout runs, so a layout guard that redirects or throws keeps guarding. The page's
+ * own load is left out only when the build knows its keys and none of them is needed. Null, and
+ * the page is looked up whole, when the route is not known yet, the build has no answer for it,
+ * Kit disagreed with the build about it, the page has no server load, or its load runs anyway.
  */
 export function plan_lookup(page: URL, need: ReadonlySet<string> | null): NodeMask | null {
 	const table = server_ports()?.render_page_nodes;
@@ -143,13 +145,10 @@ export function plan_lookup(page: URL, need: ReadonlySet<string> | null): NodeMa
 	const route = routes.route(page.pathname);
 	if (route === undefined || !routes.trusted(route)) return null;
 	const nodes = table[route];
-	if (!nodes) return null;
-	let deepest = -1;
-	nodes.forEach((keys, i) => {
-		if (keys === true || keys?.some((k) => need.has(k))) deepest = i;
-	});
-	if (deepest === nodes.length - 1) return null;
-	return { route, nodes, mask: nodes.map((_, i) => (i <= deepest ? '1' : '0')).join('') };
+	if (!nodes || nodes.length === 0) return null;
+	const leaf = nodes[nodes.length - 1];
+	if (leaf === null || leaf === true || leaf.some((k) => need.has(k))) return null;
+	return { route, nodes, mask: `${'1'.repeat(nodes.length - 1)}0` };
 }
 
 const needs = new WeakMap<Request, Set<string> | null>();
@@ -207,7 +206,10 @@ export const PAGE_LOOKUP_LINES_WINDOW_MS = 60_000;
 export const PAGE_LOOKUP_WRITE_OFF_MS = 60_000;
 
 type Missed = { miss: string };
-type Differs = { differs: string };
+type Differs = { differs: string; moved: boolean };
+
+/** The facts of lookups that ran only some loads (the rules build checks them). */
+const masked = new WeakSet<PageFacts>();
 type Waiter = { enter: (place: Place) => void; gone: () => void };
 
 class Lookups {
@@ -363,8 +365,14 @@ function load(
 			miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
 		}))
 		.then((answer) => {
-			if (!('differs' in answer) || !plan) return answer;
-			if (PageRoutes.get().newly_differs(plan.route))
+			if (!plan || 'miss' in answer) return answer;
+			if (!('differs' in answer)) {
+				masked.add(answer);
+				return answer;
+			}
+			const routes = PageRoutes.get();
+			if (answer.moved) routes.forget(page.pathname);
+			else if (routes.newly_differs(plan.route))
 				warn('outside_page_nodes_differ', { path: page.pathname, why: answer.differs });
 			return answer;
 		});
@@ -403,13 +411,31 @@ const looked_up = request_local((owner: Scope) =>
 							if (!('miss' in facts)) {
 								Lookups.get().worked(path);
 								if (facts.route.id !== null) note_page_route(path, facts.route.id);
-								return facts;
+								return RULES ? check_masked(ask, facts, owner) : facts;
 							}
 							Lookups.get().missed(path, facts.miss);
 							return null;
 						})
 	})
 );
+
+/**
+ * RULES: a lookup that ran only some loads and lacks a key its holes read is looked up whole as
+ * well; a key the whole page has breaks `rule_page_lookup_key_skipped` (the build's answer for a
+ * load was wrong). The render keeps the answer it was given.
+ */
+async function check_masked(ask: LookUp, facts: PageFacts, owner: Scope): Promise<PageFacts> {
+	const need = ask.need;
+	if (!need || !masked.has(facts) || owner.closed) return facts;
+	const missing = [...need].filter((k) => !Object.hasOwn(facts.data, k));
+	if (missing.length === 0) return facts;
+	const whole = await Lookups.get().look_up({ ...ask, need: null }, owner);
+	if ('miss' in whole || 'differs' in whole) return facts;
+	for (const k of missing)
+		if (Object.hasOwn(whole.data, k))
+			note_page_lookup_key_skipped(ask.page.pathname, `page.data.${k}`);
+	return facts;
+}
 
 /** The answer each request's look-up gave (null: unavailable), held by the request itself: a render
  *  reads what it was answered, not whatever the flight still keeps (#993,
