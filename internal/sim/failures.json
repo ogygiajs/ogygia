@@ -321,9 +321,39 @@
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
+			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:1",
+			"reason": "an element whose held parts cannot be taken out (a hold test threw, a held element never closes) is not rendered, said with the code its cause names",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed"
+		},
+		{
+			"site": "packages/rewrite/src/pass.ts > run_steps > result:2",
 			"reason": "a failed put-back is said with the code its cause names: rewrite_held_lost for a lost part, rewrite_element_failed for a refused attribute",
 			"test": "packages/rewrite/test/hold.test.ts",
 			"name": "a refused attribute on a mark is the render’s fault, said as rewrite_element_failed, never rewrite_held_lost"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_out > catch:0",
+			"reason": "a hold test that throws fails only the element it was asked inside, never the response",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a hold test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders"
+		},
+		{
+			"site": "packages/rewrite/src/hold.ts > hold_out > catch:1",
+			"reason": "a holdContent test that throws fails only the element it was asked inside, never the response",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a holdContent test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders"
+		},
+		{
+			"site": "packages/rewrite/src/scan.ts > test_name > catch:0",
+			"reason": "a match test that throws marks only that element failed; the scan goes on past it",
+			"test": "packages/rewrite/test/hold.test.ts",
+			"name": "a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed"
 		},
 		{
 			"site": "packages/content/src/folder.ts > folder > throw:3",

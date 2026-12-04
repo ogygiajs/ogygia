@@ -935,9 +935,6 @@ function rewrite_start(
 	return s + html.slice(at, close) + add + html.slice(close, tok.end);
 }
 
-/** Where one of ogygia's marks may be: `og-` in any case. Any HTML whitespace or a slash may come
- *  before an attribute, so the search takes none: the tag's own attributes, read by
- *  {@link parse_attrs}, decide. */
 const OG_MARK = /og-/gi;
 const OG_SHADOW = /og-shadow/gi;
 
@@ -957,8 +954,6 @@ function within(html: string, needle: string | RegExp): (from: number, to: numbe
 	};
 }
 
-/** The host id an `og-h` or `og-u` value spells (as ogygia writes one: digits, no leading zero), or
- *  -1 for any other value, which names no host. */
 function host_id(value: string): number {
 	return /^(?:0|[1-9]\d{0,8})$/.test(value) ? Number(value) : -1;
 }
@@ -1006,8 +1001,6 @@ function same(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
 	return true;
 }
 
-/** {@link settle} with `plan` taken for the planned hosts; `read`: the planned hosts its own walk
- *  read (each start tag that carries `og-h` and `og-shadow`), which is the plan when the two differ. */
 function settle_with(
 	html: string,
 	record: MarkRecord,

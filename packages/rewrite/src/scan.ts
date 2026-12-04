@@ -40,24 +40,9 @@ export function union(matchers: readonly Matcher[]): Matcher {
 		else needles.push(...m.needles);
 	}
 	if (needles !== null && needles.length > MAX_NEEDLES) needles = null;
-	return { test: (name) => some_match(matchers, name), needles };
+	return { test: (name) => matchers.some((m) => m.test(name)), needles };
 }
 
-/** Does one of `matchers` take `name`? One that takes it wins over one that throws; when none
- *  takes it and one threw, the first throw goes on. */
-function some_match(matchers: readonly Matcher[], name: string): boolean {
-	let thrown: { error: unknown } | null = null;
-	for (const m of matchers)
-		try {
-			if (m.test(name)) return true;
-		} catch (error) {
-			thrown ??= { error };
-		}
-	if (thrown !== null) throw thrown.error;
-	return false;
-}
-
-/** `m`'s answer for `name`: whether it takes it, or why its test threw. */
 function test_name(m: Matcher, name: string): boolean | string {
 	try {
 		return m.test(name);

@@ -479,24 +479,31 @@ describe('a test that throws', () => {
 		return false;
 	};
 
-	for (const which of ['hold', 'holdContent'] as const)
-		it(`a ${which} test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders`, async () => {
-			for (const kind of ['region', 'document'] as const) {
-				const seen: RewriteElement[] = [];
-				const { pass, chunk, failed } = response([
-					{ ...card(seen), hold: undefined, [which]: throws_on_bad }
-				]);
-				const bad = '<x-card><x-bad>b</x-bad></x-card>';
-				const html = `${bad}<x-card><i>ok</i></x-card>`;
-				const out =
-					kind === 'region' ? await pass.region(html) : (await chunk(doc(island(html)))).html;
-				expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-card']]);
-				expect(failed[0].error).toContain('boom');
-				expect(out).toContain(bad);
-				expect(out).toContain('og-shadow="card"');
-				expect(seen.map((el) => el.html.includes('ok'))).toEqual([true]);
-			}
-		});
+	const fails_only_its_element = async (which: 'hold' | 'holdContent') => {
+		for (const kind of ['region', 'document'] as const) {
+			const seen: RewriteElement[] = [];
+			const { pass, chunk, failed } = response([
+				{ ...card(seen), hold: undefined, [which]: throws_on_bad }
+			]);
+			const bad = '<x-card><x-bad>b</x-bad></x-card>';
+			const html = `${bad}<x-card><i>ok</i></x-card>`;
+			const out =
+				kind === 'region' ? await pass.region(html) : (await chunk(doc(island(html)))).html;
+			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-card']]);
+			expect(failed[0].error).toBe(`its ${which} test threw on <x-bad>: boom`);
+			expect(out).toContain(bad);
+			expect(out).toContain('og-shadow="card"');
+			expect(seen.map((el) => el.html.includes('ok'))).toEqual([true]);
+		}
+	};
+
+	it('a hold test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders', async () => {
+		await fails_only_its_element('hold');
+	});
+
+	it('a holdContent test that throws fails only the element it was asked inside, said as rewrite_element_failed, and the rest of the response renders', async () => {
+		await fails_only_its_element('holdContent');
+	});
 
 	it('a match test that throws fails only the element it was asked about, with what is inside it, said as rewrite_element_failed', async () => {
 		for (const kind of ['region', 'document'] as const) {
@@ -522,27 +529,41 @@ describe('a test that throws', () => {
 	});
 });
 
+describe('a match test that throws beside another rewrite', () => {
+	it('the rewrite whose test took the element still renders it, and the one whose test threw says so', async () => {
+		const seen: RewriteElement[] = [];
+		const throws: ElementRewrite = {
+			match: () => {
+				throw new Error('boom');
+			},
+			render: (els) => els.map((el) => el.html)
+		};
+		const { chunk, failed } = response([throws, card(seen)]);
+		const out = (await chunk(doc(island('<x-card>a</x-card>')))).html;
+		expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_element_failed', 'x-card']]);
+		expect(seen).toHaveLength(1);
+		expect(out).toContain('og-shadow="card"');
+	});
+});
+
 describe('a held element that never closes', () => {
-	for (const [what, html, def] of [
-		['a <p> the next <p> closes', '<x-card><p>a<p>b</x-card>', { hold: ['p'] }],
-		[
-			'an <x-panel/> closed on itself in HTML, which a browser keeps open',
-			'<x-card><x-panel/>a</x-card>',
-			{}
-		],
-		[
-			'held content of a <p> the next <p> closes',
-			'<x-card><p>a<p>b</x-card>',
-			{ hold: undefined, holdContent: ['p'] }
-		]
-	] as const)
-		it(`is never handed to render (${what}): the element goes out as ogygia rendered it, said as rewrite_held_unclosed`, async () => {
+	it('is never handed to render: the element goes out as ogygia rendered it, said as rewrite_held_unclosed', async () => {
+		for (const [html, def, error] of [
+			['<x-card><p>a<p>b</x-card>', { hold: ['p'] }, 'the <p> it holds has no end tag of its own'],
+			['<x-card><x-panel/>a</x-card>', {}, 'the <x-panel> it holds has no end tag of its own'],
+			[
+				'<x-card><p>a<p>b</x-card>',
+				{ hold: undefined, holdContent: ['p'] },
+				'the <p> it holds the content of has no end tag of its own'
+			]
+		] as const) {
 			const seen: RewriteElement[] = [];
 			const { pass, failed } = response([{ ...card(seen), ...def }]);
 			expect(await pass.region(html)).toBe(html);
 			expect(seen).toEqual([]);
-			expect(failed.map((f) => [f.code, f.name])).toEqual([['rewrite_held_unclosed', 'x-card']]);
-		});
+			expect(failed).toEqual([{ ok: false, code: 'rewrite_held_unclosed', name: 'x-card', error }]);
+		}
+	});
 
 	it('an element of the held name closed on itself inside svg does not keep the held one open: it is held whole', async () => {
 		const seen: RewriteElement[] = [];

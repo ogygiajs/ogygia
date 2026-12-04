@@ -1,0 +1,9 @@
+---
+'@ogygia/rewrite': patch
+---
+
+A restored element whose render writes `og-shadow`, `og-h` or another mark after a newline, a tab, a form feed, a carriage return or a slash, or in upper case, is restored as one written after a space; it was quietly left unrestored, its `usedBy` sheet keys were not added, and `.check()` did not count it.
+Taking ogygia's marks out of a render's start tag keeps every other attribute as the browser reads it (a tag name or an unquoted value no longer runs into the attribute after it), and a second `og-h` on one tag, which the browser drops, no longer counts as a restored element.
+A `match`, `hold` or `holdContent` test that throws fails only the element it was asked about, said as `rewrite_element_failed`, instead of failing the whole response.
+A held element with no end tag of its own (`<p>a<p>b`, or `<x-panel/>` in HTML) fails its element with the new code `rewrite_held_unclosed` instead of reaching `render` unheld, and an element of the held name closed on itself inside `<svg>` no longer keeps the held element open.
+With `holdContent`, a content mark after a tag the render closed on itself in HTML (`<div/>`) puts the content at its holder's start, not inside that tag.

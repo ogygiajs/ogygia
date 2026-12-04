@@ -3273,15 +3273,19 @@
 			"reason": "one lowercase per attribute the render wrote on a held mark (a few at most); the bench's hold case runs with_attrs, and test/hold.test.ts proves every attribute shape (the callback is a closure: not replayable)"
 		},
 		{
-			"id": "packages/rewrite/src/hold.ts > with_attrs > visit_attrs:2~364ca9",
-			"reason": "one step per attribute of the held element's start tag, linear in its attributes; test/hold.test.ts proves the render's value wins and class tokens join (the callback is a closure: not replayable)"
-		},
-		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > details",
 			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_lost > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_unclosed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/rewrite/src/messages.ts > REWRITE_WARNINGS > rewrite_held_unclosed > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -3521,7 +3525,7 @@
 			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{
-			"id": "packages/rewrite/src/reversible.ts > settle > find:0~49cf38",
+			"id": "packages/rewrite/src/reversible.ts > settle_with > find:0~49cf38",
 			"reason": "moved from packages/core/src/server/reversible.ts with reshape (#607): not replayable here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
 		},
 		{

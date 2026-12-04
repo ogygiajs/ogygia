@@ -188,6 +188,21 @@ describe('settle', () => {
 			expect(settle(`${tag}${rest}`, m.record).html).toBe(`${kept}x</x-card>`);
 	});
 
+	it('a < inside an attribute value before og-shadow does not hide the host’s plan', () => {
+		const m = mark('<x-card class="own">x</x-card>', 'region', false)!;
+		const rest = m.html.slice(m.html.indexOf('>') + 1);
+		const s = settle(`<x-card og-h="0" title="a<b" og-shadow="k">${rest}`, m.record);
+		expect(s.planned).toBe(1);
+		expect(restored_ids(s.html)).toEqual(new Set([0]));
+	});
+
+	it('an og-h that is not a host id as ogygia writes one plans nothing, even with og-shadow', () => {
+		const m = mark('<x-card class="own">x</x-card>', 'region', false)!;
+		const rest = m.html.slice(m.html.indexOf('>') + 1);
+		for (const id of ['00', '0x0', ' 0', '', 'NaN'])
+			expect(settle(`<x-card og-h="${id}" og-shadow="k">${rest}`, m.record).planned).toBe(0);
+	});
+
 	it('a second og-h on one tag, which the browser drops, names no restored host', () => {
 		expect(restored_ids('<x-card og-h="0" title=x og-h="1" og-shadow="k">')).toEqual(new Set([0]));
 	});
