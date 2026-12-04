@@ -14,7 +14,8 @@ export const docs_content: ContentOptions = {
 			markdown: {
 				overrides: true,
 				wrapperClass: 'code-only',
-				code: {}
+				code: {},
+				parsePlugins: []
 			}
 		}
 	}

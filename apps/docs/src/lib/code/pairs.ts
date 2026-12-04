@@ -1,10 +1,9 @@
 import { CompilerSession, compile_inputs, type NodeView, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
-import { is_script_request } from '@ogygia/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { is_docs_page } from './docs-page.ts';
 import { table_starts, waive } from './tables.ts';
 
-const MARKDOWN_RE = /\.(svx|md)$/;
 const CRLF_G = /\r\n/g;
 const OPEN_RE = /^:::\s*[A-Za-z]/;
 const CLOSE_RE = /^:::\s*$/;
@@ -146,7 +145,7 @@ export function pairs(): Plugin {
 		name: 'docs-pairs',
 		enforce: 'pre',
 		transform(code, id) {
-			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
+			if (!is_docs_page(id)) return null;
 			const out = page_of(code);
 			return out === null ? null : { code: out, map: null };
 		}

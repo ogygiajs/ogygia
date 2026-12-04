@@ -1,11 +1,10 @@
 import { CompilerSession, compile_inputs, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
-import { is_script_request } from '@ogygia/compiler';
+import { is_docs_page } from '../code/docs-page.ts';
 import { DistStamp, extractModule } from './extract.ts';
 import { renderModule } from './render.ts';
 
 const DIRECTIVE = /^MODULE:\s*((?:ogygia|@ogygia\/[\w-]+)(?:\/[\w/-]+)?)\s*$/;
-const MARKDOWN_RE = /\.(svx|md)$/;
 const CRLF_G = /\r\n/g;
 const BRACE_G = /[{}]/g;
 
@@ -58,7 +57,7 @@ export function expandApi(): Plugin {
 			if (id.endsWith('.d.ts')) stamp.forget();
 		},
 		async transform(code, id) {
-			if (!MARKDOWN_RE.test(id.split('?')[0]!) || !is_script_request(id)) return null;
+			if (!is_docs_page(id)) return null;
 			if (!code.includes('MODULE:')) return null;
 			const md = code.replace(CRLF_G, '\n');
 			const quotes = spans(md, ['block_quote']).flatMap(([start, end, text]) => {
