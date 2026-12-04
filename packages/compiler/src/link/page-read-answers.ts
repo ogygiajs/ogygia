@@ -1,8 +1,10 @@
+import { V_SERVER_REGIONS } from '../ids.ts';
 import { server_regions } from './server-manifest.ts';
 import type { Program } from '../program.ts';
 import type { PageReadsSink } from '../ctx.ts';
 
 const KIT_PAGE_MODULE_RE = /\/@sveltejs\/kit\/src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
+const KIT_RUNTIME_RE = /\/@sveltejs\/kit\/src\/runtime\//;
 
 /** A module as the bundler's graph knows it. */
 export type GraphInfo = {
@@ -44,6 +46,11 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
  * A module the output dropped reads nothing when its reads were pinned (keys, `page.params`,
  * `page.route`): they sit in its own code, which never runs. An `'unknown'` module still reads
  * there, since the page may leave it by a re-export that has no code of its own.
+ *
+ * The walk follows what a region's render can run, so it stops at the two dispatchers that only
+ * reach code other requests run: Kit's runtime (whose server root imports the app's hooks, and
+ * through them every region) and the server regions' loader (each region it loads renders in its
+ * own request, under its own answer). Kit's page modules are still judged through their importers.
  */
 export function page_read_answers(cx: PageReadCx): PageReadAnswers {
 	const page_reads = cx.page_reads;
@@ -95,6 +102,8 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers {
 		if (ids) ids.push(id);
 		else ids_by_path.set(c, [id]);
 	}
+	const dispatches = (id: string) =>
+		KIT_RUNTIME_RE.test(clean(id)) || id.replace(/^\0/, '') === V_SERVER_REGIONS;
 	const proven_clean = new Set<string>();
 	const cause_of = (roots: readonly string[]): PageReadCause | null => {
 		const from = new Map<string, string | null>();
@@ -113,7 +122,7 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers {
 			}
 			if (!info) continue;
 			for (const next of [...info.importedIds, ...info.dynamicallyImportedIds])
-				if (!from.has(next)) {
+				if (!from.has(next) && !dispatches(next)) {
 					from.set(next, id);
 					queue.push(next);
 				}
