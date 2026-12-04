@@ -92,7 +92,7 @@ export function page_data_keys_answer(
 	id: string,
 	kind: 'svelte' | 'script'
 ): PageKeysAnswer {
-	return page_data_keys_answers(code, id, kind).client;
+	return answers_of(code, id, kind, CLIENT_ONLY).client!;
 }
 
 /** {@link page_data_keys_answer} for each side's run, from one parse: the bindings are found once
@@ -102,7 +102,19 @@ export function page_data_keys_answers(
 	id: string,
 	kind: 'svelte' | 'script'
 ): Readonly<Record<Side, PageKeysAnswer>> {
-	const both = (a: () => PageKeysAnswer) => ({ client: a(), server: a() });
+	return answers_of(code, id, kind, BOTH_SIDES) as Record<Side, PageKeysAnswer>;
+}
+
+const CLIENT_ONLY: readonly Side[] = ['client'];
+const BOTH_SIDES: readonly Side[] = ['client', 'server'];
+
+function answers_of(
+	code: string,
+	id: string,
+	kind: 'svelte' | 'script',
+	sides: readonly Side[]
+): Partial<Record<Side, PageKeysAnswer>> {
+	const both = (a: () => PageKeysAnswer) => per_side(sides, a);
 	const none = (): PageKeysAnswer => ({ keys: null, reason: null, pending: [], route: false });
 	if (!PAGE_SPECIFIER_HINT_RE.test(code)) return both(none);
 	const roots = parse_roots(code, id, kind);
@@ -133,7 +145,13 @@ export function page_data_keys_answers(
 			throw e;
 		}
 	};
-	return { client: walk('client'), server: walk('server') };
+	return per_side(sides, walk);
+}
+
+function per_side<T>(sides: readonly Side[], walk: (side: Side) => T): Partial<Record<Side, T>> {
+	const out: Partial<Record<Side, T>> = {};
+	for (const side of sides) out[side] = walk(side);
+	return out;
 }
 
 function all_answer(code: string, e: All): PageKeysAnswer {
@@ -161,7 +179,7 @@ export function summarize_export(
 	arg: number,
 	found: { route: boolean } = { route: false }
 ): ExportSummary {
-	const s = summarize_export_sides(code, id, kind, name, arg);
+	const s = summarize_export_sides(code, id, kind, name, arg, CLIENT_ONLY);
 	if (s === 'all' || is_reexport(s)) return s;
 	found.route = s.client.route;
 	return s.client.keys;
@@ -180,7 +198,8 @@ export function summarize_export_sides(
 	id: string,
 	kind: 'svelte' | 'script',
 	name: string,
-	arg: number
+	arg: number,
+	sides: readonly Side[] = BOTH_SIDES
 ): ExportSummaries {
 	const roots = parse_roots(code, id, kind);
 	if (!roots) return 'all';
@@ -279,9 +298,10 @@ export function summarize_export_sides(
 			throw e;
 		}
 	};
-	const client = reads('client');
-	const server = reads('server');
-	return client === ALL_READS && server === ALL_READS ? 'all' : { client, server };
+	const out = per_side(sides, reads);
+	return sides.every((side) => out[side] === ALL_READS)
+		? 'all'
+		: (out as Record<Side, HelperReads>);
 }
 
 const ALL_READS: HelperReads = { keys: 'all', route: true };
