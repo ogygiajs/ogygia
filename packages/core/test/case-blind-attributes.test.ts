@@ -55,8 +55,9 @@ test('a field in a form with autocomplete="on" is kept across a navigation in ha
 	expect(field.value).toBe('typed');
 });
 
-test('an image with fetchpriority="HIGH" is critical in happy-dom', async () => {
+test('a preload with fetchpriority="HIGH" is critical in happy-dom', async () => {
 	const { pending_critical } = await import('../src/runtime/load-scheduler.ts');
-	window.document.body.innerHTML = '<img src="/hero.png" fetchpriority="HIGH">';
-	expect(pending_critical()).toEqual([window.document.querySelector('img')]);
+	window.document.head.innerHTML =
+		'<link rel="preload" as="image" href="/hero.png" fetchpriority="HIGH">';
+	expect(pending_critical()).toEqual([window.document.querySelector('link')]);
 });

@@ -13,6 +13,7 @@ import type { CriticalOutcome } from '../contract/runtime-hooks.ts';
 import { criticalSettled, loadStarted } from 'ogygia:boot/hooks';
 import { downloaded, hear_responses } from './import-again.ts';
 import { srcset_candidates } from '../srcset.ts';
+import { attribute_is } from '../attribute-is.ts';
 
 export { fetch_priority_of, type LoadClass } from './load-class.ts';
 
@@ -178,13 +179,15 @@ export function critical_outcome(): CriticalReport | null {
 
 export function pending_critical(): Element[] {
 	const out: Element[] = [];
-	for (const img of document.querySelectorAll<HTMLImageElement>('img[fetchpriority="high" i]')) {
-		if (img.loading === 'lazy' || img.complete) continue;
+	for (const img of document.querySelectorAll<HTMLImageElement>('img[fetchpriority]')) {
+		if (!attribute_is(img, 'fetchpriority', 'high') || img.loading === 'lazy' || img.complete)
+			continue;
 		out.push(img);
 	}
 	for (const link of document.querySelectorAll<HTMLLinkElement>(
-		'link[rel~="preload"][fetchpriority="high" i]'
+		'link[rel~="preload"][fetchpriority]'
 	)) {
+		if (!attribute_is(link, 'fetchpriority', 'high')) continue;
 		if (link.media && !matchMedia(link.media).matches) continue;
 		const urls = preload_urls(link);
 		if (!urls.length) continue;
