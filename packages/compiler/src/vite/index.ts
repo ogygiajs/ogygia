@@ -64,6 +64,7 @@ export { definePlugin, MARKDOWN_EXTENSION_API } from './plugin-api.ts';
 export type {
 	MarkdownExtension,
 	MarkdownFinish,
+	WrittenLines,
 	OgygiaPlugin,
 	PluginDefinition,
 	BuildContext,

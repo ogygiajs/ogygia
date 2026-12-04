@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite';
 import { is_docs_page } from '../code/docs-page.ts';
+import type { WrittenPages } from '../code/written.ts';
 import { DistStamp, extractModule } from './extract.ts';
 import { spans } from './literal.ts';
 import { renderModule } from './render.ts';
@@ -7,8 +8,9 @@ import { renderModule } from './render.ts';
 const DIRECTIVE = /^MODULE:\s*((?:ogygia|@ogygia\/[\w-]+)(?:\/[\w/-]+)?)\s*$/;
 const CRLF_G = /\r\n/g;
 
-/** The Vite plugin: list it before `content()`. */
-export function expandApi(): Plugin {
+/** The Vite plugin: list it before `content()`. It keeps where each line it writes was written in
+ *  `written`. */
+export function expandApi(written: WrittenPages): Plugin {
 	const stamp = new DistStamp();
 	return {
 		name: 'docs-expand-api',
@@ -28,15 +30,17 @@ export function expandApi(): Plugin {
 				return name ? [{ start, end, name }] : [];
 			});
 			if (!quotes.length) return null;
-			let out = '';
+			const out = written.rewrite(code, md);
 			let at = 0;
 			for (const { start, end, name } of quotes) {
 				const mod = await extractModule(name, stamp);
 				for (const file of mod.files) this.addWatchFile(file);
-				out += md.slice(at, start) + renderModule(mod);
+				out.copy(at, start);
+				out.generate(renderModule(mod), start);
 				at = end;
 			}
-			return { code: out + md.slice(at), map: null };
+			out.copy(at, md.length);
+			return { code: written.keep(out), map: null };
 		}
 	};
 }

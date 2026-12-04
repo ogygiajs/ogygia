@@ -6,6 +6,9 @@ import { expandApi } from '../api-ref/expand-api.ts';
 import { code_of, hook } from '../vite-hooks.ts';
 import { docs_content } from './docs-content.ts';
 import { pairs } from './pairs.ts';
+import { WrittenPages } from './written.ts';
+
+const docs_passes_of = (written: WrittenPages) => [expandApi(written), pairs(written)];
 
 const FILE = '/app/src/content/playground/guides/01-page/+doc.svx';
 const ID = `${FILE}?og_preset=playground`;
@@ -38,7 +41,7 @@ async function render(options: ContentOptions, docs_passes: boolean): Promise<st
 	const [, ...vite] = content(options);
 	let code = PAGE;
 	if (docs_passes)
-		for (const plugin of [expandApi(), pairs()])
+		for (const plugin of docs_passes_of(new WrittenPages()))
 			code = code_of(await hook(plugin, 'transform')(code, ID)) ?? code;
 	for (const plugin of vite)
 		if (plugin.transform) code = code_of(await hook(plugin, 'transform')(code, ID)) ?? code;

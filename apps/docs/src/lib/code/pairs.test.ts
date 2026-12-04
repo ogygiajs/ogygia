@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { compile } from 'mdsvex/compile';
 import { dedent } from '@ogygia/core/plugin/utils';
-import { page_of } from './pairs.ts';
+import { page_of as paired } from './pairs.ts';
+import { WrittenPages } from './written.ts';
+
+const page_of = (md: string) => paired(md, new WrittenPages());
 
 const PAIR_RE =
 	/<section class="og-pair"><div class="og-words">([\s\S]*?)<\/div><div class="og-codes">([\s\S]*?)<\/div><\/section>/g;

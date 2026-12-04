@@ -1,4 +1,5 @@
 import type { NodeView, ParsePlugin } from 'mdsvex/compile';
+import type { Rewrite } from './written.ts';
 
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
@@ -77,24 +78,24 @@ export function table_starts(found: number[]): ParsePlugin {
 	};
 }
 
-type Waived = { md: string; moved: (offset: number) => number };
-
-export function waive(md: string, found: readonly number[]): Waived {
+/** Writes `md` into `into` with each table's waiver before it; returns where an offset into `md`
+ *  moved to. */
+export function waive(into: Rewrite, md: string, found: readonly number[]): (offset: number) => number {
 	const starts = [...found].sort((a, b) => a - b);
-	const out: string[] = [];
 	const added: number[] = [];
 	let at = 0;
 	let total = 0;
 	for (const start of starts) {
 		const line = md.lastIndexOf('\n', start - 1) + 1;
 		const waiver = `${WAIVER}\n${md.slice(line, start)}`;
-		out.push(md.slice(at, start), waiver);
+		into.copy(at, start);
+		into.insert(waiver);
 		total += waiver.length;
 		added.push(total);
 		at = start;
 	}
-	out.push(md.slice(at));
-	const moved = (offset: number): number => {
+	into.copy(at, md.length);
+	return (offset: number): number => {
 		let lo = 0;
 		let hi = starts.length;
 		while (lo < hi) {
@@ -104,5 +105,4 @@ export function waive(md: string, found: readonly number[]): Waived {
 		}
 		return offset + (lo === 0 ? 0 : added[lo - 1]!);
 	};
-	return { md: out.join(''), moved };
 }

@@ -4,7 +4,10 @@ import { compile } from 'mdsvex/compile';
 import { compile as compile_svelte } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { tables, waive } from './tables.ts';
-import { page_of } from './pairs.ts';
+import { Rewrite, WrittenPages } from './written.ts';
+import { page_of as paired } from './pairs.ts';
+
+const page_of = (md: string) => paired(md, new WrittenPages());
 
 const WAIVER = '<!-- svelte-ignore a11y_no_noninteractive_tabindex -->';
 
@@ -127,7 +130,9 @@ test('an offset moves by the waivers written before it, read in any order of tab
 		| y |
 		c
 	`;
-	const { md: out, moved } = waive(md, [10, 2]);
+	const page = new Rewrite(md, null);
+	const moved = waive(page, md, [10, 2]);
+	const out = page.text;
 	const one = WAIVER.length + 1;
 	assert.equal(
 		out,

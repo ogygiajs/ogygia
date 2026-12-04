@@ -10,6 +10,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { release_dates } from './src/lib/releases/dates.ts';
 import { expandApi } from './src/lib/api-ref/expand-api.ts';
 import { pairs } from './src/lib/code/pairs.ts';
+import { WrittenPages } from './src/lib/code/written.ts';
 import { docs_content } from './src/lib/code/docs-content.ts';
 
 // The Releases pages' dates, once at build into `virtual:release-dates`: when npm published each
@@ -45,6 +46,8 @@ const releaseDates = (): Plugin => {
 // registers its markdown config synchronously here (before sveltekit() loads svelte.config.js), so
 // the value-free `extensions()` / `preprocess()` from `@ogygia/content/vite` in svelte.config.js
 // resolve to the full markdown pipeline for the build.
+const written = new WrittenPages();
+
 export default defineConfig(({ command }) => ({
 	server: {
 		fs: { allow: [fileURLToPath(new URL('../../packages/', import.meta.url))] }
@@ -76,8 +79,9 @@ export default defineConfig(({ command }) => ({
 		// /__profiler), both dev only: the site deploys to Cloudflare Workers, which has no
 		// node:inspector and no process.cpuUsage for the profiler to record with.
 		devtools({ dock: command === 'serve', profiler: command === 'serve' }),
-		expandApi(),
-		pairs(),
+		expandApi(written),
+		pairs(written),
+		written.plugin(),
 		content(docs_content),
 		// The site's theme switch writes `data-theme` on <html>, so a dark twin follows it.
 		image({

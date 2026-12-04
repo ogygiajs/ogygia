@@ -6,6 +6,7 @@ import { expandApi } from '../api-ref/expand-api.ts';
 import { code_of, hook } from '../vite-hooks.ts';
 import { docs_content } from './docs-content.ts';
 import { pairs } from './pairs.ts';
+import { WrittenPages } from './written.ts';
 
 const FILE = '/app/src/content/docs/guide/written/+doc.svx';
 
@@ -36,7 +37,8 @@ const CODE_ID_RE = (code: string) => new RegExp(`<pre[^>]*\\bid="([^"]+)"[^>]*>(
 const LINK_LINE_RE = (href: string) => new RegExp(`"href":"${href}","text":"[^"]*","line":(\\d+)`);
 
 async function compiled_page(): Promise<string> {
-	const docs = [expandApi(), pairs()];
+	const written = new WrittenPages();
+	const docs = [expandApi(written), pairs(written), written.plugin()];
 	const [, ...vite] = content(docs_content);
 	const plugins = [...docs, ...vite];
 	for (const plugin of plugins)

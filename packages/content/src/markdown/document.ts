@@ -87,7 +87,14 @@ type DocumentOptions = {
 	anchors: boolean;
 	code_ids: boolean;
 	overrides: readonly string[];
+	/** Where a line of `source` was written (see the compiler's `WrittenLines.at`). */
+	written: (line: number) => readonly [line: number, within: number];
 };
+
+type Placed = { at: readonly [number, number]; out: number };
+
+const by_written = (a: Placed, b: Placed): number =>
+	a.at[0] - b.at[0] || a.at[1] - b.at[1] || a.out - b.out;
 
 type DocumentFacts = {
 	headings: Heading[];
@@ -161,8 +168,12 @@ export function document_plugin(
 	const code_ids = new Map<string, string[]>();
 	const stack: Array<{ depth: number; id: string }> = [];
 	const owners = new Map<string, string>();
-	const seen_code = new Set<string>();
-	let section: string | null = null;
+	const scopes: Array<Placed & { id: string }> = [];
+	const fences: Array<Placed & { code: string }> = [];
+	const place = (node: NodeView): Placed => {
+		const out = node.position?.start.line ?? 0;
+		return { at: o.written(out), out };
+	};
 
 	const later: Array<() => void> = [];
 	const overridden = (node: NodeView, alt: string | null = null): void => {
@@ -200,9 +211,33 @@ export function document_plugin(
 		elements[type] = { parse: (node: NodeView) => () => overridden(node) };
 	}
 
+	const assign_code_ids = (): void => {
+		const written = [...scopes].sort(by_written);
+		const ids = new Map<Placed, string>();
+		const seen = new Set<string>();
+		let s = -1;
+		for (const f of [...fences].sort(by_written)) {
+			while (s + 1 < written.length && by_written(written[s + 1]!, f) < 0) s++;
+			const h = hash_code(f.code.replace(WS_G, ' ').trim());
+			const base = s >= 0 ? `${written[s]!.id}-code-${h}` : `code-${h}`;
+			let id = base;
+			for (let n = 2; seen.has(id); n++) id = `${base}-${n}`;
+			seen.add(id);
+			ids.set(f, id);
+		}
+		for (const f of fences) {
+			const id = ids.get(f);
+			if (id === undefined) continue;
+			const queue = code_ids.get(f.code);
+			if (queue) queue.push(id);
+			else code_ids.set(f.code, [id]);
+		}
+	};
+
 	const plugin: ParsePlugin = {
 		name: 'ogygia',
 		document() {
+			assign_code_ids();
 			for (const run of later) run();
 		},
 		heading: {
@@ -221,7 +256,8 @@ export function document_plugin(
 						}
 					}
 					const text = ctx.text(node).trim();
-					const heading = `“${text}” (line ${node.position?.start.line ?? '?'})`;
+					const line = node.position?.start.line;
+					const heading = `“${text}” (line ${line === undefined ? '?' : o.written(line)[0]})`;
 					while (stack.length && stack[stack.length - 1]!.depth >= depth) stack.pop();
 					let id: string | null = null;
 					if (explicit !== null) id = fixed_id(ctx, explicit, heading);
@@ -233,7 +269,7 @@ export function document_plugin(
 					if (id === null) return;
 					owners.set(id, heading);
 					node.attrs.id = id;
-					section = id;
+					scopes.push({ ...place(node), id });
 					stack.push({ depth, id });
 					const outlined = OUTLINE_DEPTHS.find((d) => d === depth);
 					if (
@@ -274,7 +310,7 @@ export function document_plugin(
 						links.push({
 							href,
 							text: ctx.text(node).trim(),
-							...(line !== undefined ? { line } : {})
+							...(line !== undefined ? { line: o.written(line)[0] } : {})
 						});
 					}
 					overridden(node);
@@ -285,16 +321,7 @@ export function document_plugin(
 		code_fence: {
 			parse(node) {
 				return () => {
-					if (!o.code_ids) return;
-					const code = node.text_content;
-					const h = hash_code(code.replace(WS_G, ' ').trim());
-					const base = section ? `${section}-code-${h}` : `code-${h}`;
-					let id = base;
-					for (let n = 2; seen_code.has(id); n++) id = `${base}-${n}`;
-					seen_code.add(id);
-					const queue = code_ids.get(code);
-					if (queue) queue.push(id);
-					else code_ids.set(code, [id]);
+					if (o.code_ids) fences.push({ ...place(node), code: node.text_content });
 				};
 			}
 		},

@@ -35,7 +35,7 @@ import { is_mapping, parse_yaml } from './frontmatter.ts';
 import { error_at_or_start } from './error-at.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
-import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
+import { markdown_extensions, written_lines, type MarkdownExtension } from './extensions.ts';
 import { DEFAULT_OVERRIDE_TAGS, document_plugin, SLOT_TAG } from './document.ts';
 import { fold_sections, type PageSection } from './sections.ts';
 import {
@@ -61,6 +61,8 @@ const TAB_IMPORT_RE = /^\s*import\b[^\n]*\bTab(?:Group)?\b[^\n]*\bfrom\b/m;
 const LT_SCRIPT_G = /<(?=\/?(?:script|style))/gi;
 const LT_G = /</g;
 const CR_G = /\r\n?/g;
+const as_written = (line: number): readonly [number, number] => [line, 0];
+
 const SMART_PUNCTUATION: Readonly<SmartPunctuationOptions> = {
 	quotes: true,
 	ellipses: true,
@@ -392,10 +394,12 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			const filename = input.filename ?? '';
 
 			const extensions_now = markdown_extensions();
+			const lines_at = written_lines(extensions_now, input.content);
 			await Promise.all(pipeline.variants.map((g) => g.ready?.() ?? Promise.resolve()));
 			const doc_key = docs_store.key([
 				doc_sig(extensions_now),
 				content_css_key(path),
+				lines_at?.key ?? '',
 				input.content
 			]);
 			const hit = doc_cache.get(doc_key);
@@ -422,7 +426,8 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				headings: outline,
 				anchors: headingAnchors,
 				code_ids: codeIds,
-				overrides: override_tags
+				overrides: override_tags,
+				written: lines_at ? (line) => lines_at.at(line) : as_written
 			});
 			let result: CompileResult;
 			let sections: PageSection[];

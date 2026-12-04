@@ -93,6 +93,16 @@ export interface MarkdownFinish {
 	metadata?: Readonly<Record<string, string>>;
 }
 
+/** Where each line of a page an earlier transform rewrote was written. */
+export interface WrittenLines {
+	/** Part of the document cache key: differs whenever `at` answers differently for the same text. */
+	readonly key: string;
+	/** For a line of the text the pipeline compiles (from 1), where it was written: its line in the
+	 *  file, and its place among the lines a transform wrote in place of that one (0 for a line the
+	 *  file has as it is). Every line sorts by the pair as the page was written. */
+	at(line: number): readonly [line: number, within: number];
+}
+
 /** A markdown extension one plugin offers another's markdown pipeline (its Vite plugin's
  *  `api[MARKDOWN_EXTENSION_API]`): the one contract both sides compile against. `R` is the
  *  pipeline's parse plugin (mdsvex 1.x). */
@@ -111,6 +121,9 @@ export interface MarkdownExtension<R = unknown> {
 		filename: string,
 		frontmatter: Readonly<Record<string, unknown>>
 	) => MarkdownFinish;
+	/** Where the lines of a page this plugin rewrote were written, or null for a page it did not
+	 *  rewrite: links name, and a code block is scoped by its heading, as the page was written. */
+	written?: (source: string) => WrittenLines | null;
 }
 
 /** The Vite plugin `api` key a markdown extension is offered under. */

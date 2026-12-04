@@ -282,7 +282,8 @@ export const CONTENT_BUILD_ERRORS = {
 			`the Vite plugin '${a.plugin}' offers a markdown extension content cannot read.`,
 		details: (): string => prose`
 			A plugin offers a markdown extension on its \`api.ogygiaMarkdown\`: a \`name\`, a
-			\`cache_key()\`, and optionally \`parse\` (mdsvex 1.x parse plugins) and a \`finish\` step. This one is not
+			\`cache_key()\`, and optionally \`parse\` (mdsvex 1.x parse plugins), a \`finish\` step and \`written\`
+			(where the lines of a page it rewrote were written). This one is not
 			shaped that way, so its markdown would compile without it. The plugin and this version of
 			\`@ogygia/content\` do not fit: update them together.
 		`

@@ -6,11 +6,12 @@ import { content, preprocess } from '@ogygia/content/vite';
 import { code_of, hook } from '../vite-hooks.ts';
 import { docs_content } from '../code/docs-content.ts';
 import { expandApi } from './expand-api.ts';
+import { WrittenPages } from '../code/written.ts';
 import type { ApiModule } from './extract.ts';
 import { renderModule } from './render.ts';
 
 const run = (code: string, id: string, watched: string[] = []) =>
-	hook(expandApi(), 'transform', watched)(code, id);
+	hook(expandApi(new WrittenPages()), 'transform', watched)(code, id);
 
 const PAGE = dedent`
 	# Api
@@ -46,7 +47,7 @@ test('the d.ts files a reference reads are watched, so a build:lib in dev recomp
 });
 
 test('a build reads the d.ts stamps once for all its pages, and again after a d.ts changes', async (t) => {
-	const plugin = expandApi();
+	const plugin = expandApi(new WrittenPages());
 	const transform = hook(plugin, 'transform');
 	const reads = t.mock.method(fs, 'readdirSync');
 	const page = () => transform(PAGE, ID);

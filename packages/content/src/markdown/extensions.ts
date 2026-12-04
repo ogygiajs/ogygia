@@ -10,14 +10,15 @@
 import type {
 	MARKDOWN_EXTENSION_API,
 	MarkdownExtension as Offered,
-	MarkdownFinish
+	MarkdownFinish,
+	WrittenLines
 } from '@ogygia/compiler/vite';
 import { scope } from '@ogygia/machine';
 import { bridge } from '../bridge.ts';
 import { OgygiaError } from '../messages/build.ts';
 import type { ParsePlugin } from 'mdsvex/compile';
 
-export type { MarkdownFinish };
+export type { MarkdownFinish, WrittenLines };
 
 /** A markdown extension another plugin offers (compiler's contract, with mdsvex parse plugins). */
 export type MarkdownExtension = Offered<ParsePlugin>;
@@ -32,7 +33,8 @@ function is_extension(value: unknown): value is MarkdownExtension {
 		typeof v.name === 'string' &&
 		typeof v.cache_key === 'function' &&
 		(v.parse === undefined || Array.isArray(v.parse)) &&
-		(v.finish === undefined || typeof v.finish === 'function')
+		(v.finish === undefined || typeof v.finish === 'function') &&
+		(v.written === undefined || typeof v.written === 'function')
 	);
 }
 
@@ -54,4 +56,16 @@ export function hold_markdown_extensions(
 /** The extensions held now, in the order they were set. */
 export function markdown_extensions(): MarkdownExtension[] {
 	return [...bridge.markdownExtensions.values()];
+}
+
+/** Where the lines of `source` were written, by the first extension that rewrote it, or null. */
+export function written_lines(
+	extensions: readonly MarkdownExtension[],
+	source: string
+): WrittenLines | null {
+	for (const e of extensions) {
+		const lines = e.written?.(source);
+		if (lines) return lines;
+	}
+	return null;
 }
