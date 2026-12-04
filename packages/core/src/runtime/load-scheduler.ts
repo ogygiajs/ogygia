@@ -176,7 +176,7 @@ export function critical_outcome(): CriticalReport | null {
 	return s.kind === 'settled' ? s.report : null;
 }
 
-function pending_critical(): Element[] {
+export function pending_critical(): Element[] {
 	const out: Element[] = [];
 	for (const img of document.querySelectorAll<HTMLImageElement>('img[fetchpriority="high" i]')) {
 		if (img.loading === 'lazy' || img.complete) continue;

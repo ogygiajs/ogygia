@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
 
 const PACKAGES = fileURLToPath(new URL('../../', import.meta.url));
-const UNQUOTED_BEFORE_FLAG = /\[[\w-]+[~|^$*]?=[^"'\]\s]+\s+[is]\]/;
+const CASE_FLAG = /\[[^[\]]*=[^[\]]*\s[iIsS]\s*\]/;
 
 function sources(dir: string): string[] {
 	return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -14,10 +14,20 @@ function sources(dir: string): string[] {
 	});
 }
 
-test('every attribute selector with a case flag quotes its value: a DOM that only reads the quoted form (happy-dom) throws on the bare one (#2364)', () => {
-	expect(UNQUOTED_BEFORE_FLAG.test('[autocomplete=off i]')).toBe(true);
-	expect(UNQUOTED_BEFORE_FLAG.test('[autocomplete="off" i]')).toBe(false);
-	const bare: string[] = [];
+test('a line scan of package sources finds no attribute selector with a case flag: happy-dom ignores `i` and throws on `I`, so a case-blind value is read with attribute_is (#2440)', () => {
+	for (const flagged of [
+		'[autocomplete=off i]',
+		'[autocomplete="off" i]',
+		"[a='off' I]",
+		'[a = off i ]',
+		'[*|a=off s]',
+		'`[${k}=off i]`',
+		"'[a=' + v + ' i]'"
+	])
+		expect(CASE_FLAG.test(flagged), flagged).toBe(true);
+	for (const plain of ['[autocomplete="off"]', '(c, i) => [c, i]', '[data-x]', 'a[i]'])
+		expect(CASE_FLAG.test(plain), plain).toBe(false);
+	const flagged: string[] = [];
 	for (const pkg of readdirSync(PACKAGES)) {
 		let files: string[];
 		try {
@@ -30,8 +40,8 @@ test('every attribute selector with a case flag quotes its value: a DOM that onl
 			readFileSync(file, 'utf8')
 				.split('\n')
 				.forEach((line, i) => {
-					if (UNQUOTED_BEFORE_FLAG.test(line)) bare.push(`${relative(PACKAGES, file)}:${i + 1}`);
+					if (CASE_FLAG.test(line)) flagged.push(`${relative(PACKAGES, file)}:${i + 1}`);
 				});
 	}
-	expect(bare).toEqual([]);
+	expect(flagged).toEqual([]);
 });
