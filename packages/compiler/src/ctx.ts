@@ -117,6 +117,9 @@ export interface CompileCtxInit {
 	/** The plugin that reads which `page.data` keys a module reads (`b.pageReads`), handed each
 	 *  module the build compiles. Optional (default none: every region gets all of `page.data`). */
 	page_reads?: PageReadsSink | null;
+	/** A module's source as `page_reads` reads it: after the app's Svelte preprocessors. Optional
+	 *  (default the source as it is). */
+	page_source?: (id: string, code: string) => Promise<string>;
 	/** The plugins' prescan readers (`b.prescan`), in plugin order. Optional (default none). */
 	prescans?: readonly PrescanHook[];
 	/** The names of the plugins listed beside `ogygia()` (`'@ogygia/flags'`). Optional (default none). */
@@ -159,6 +162,7 @@ export interface CompileCtxInit {
 	fs?: Fs;
 }
 
+const source_as_is = async (_id: string, code: string): Promise<string> => code;
 export class CompileCtx {
 	/** Every read of the app's files goes through here (./fs.ts). */
 	readonly fs: Fs;
@@ -200,6 +204,7 @@ export class CompileCtx {
 	readonly macros: readonly PluginMacro[];
 	readonly markdown_exts: readonly string[];
 	readonly page_reads: PageReadsSink | null;
+	readonly page_source: (id: string, code: string) => Promise<string>;
 	readonly prescans: readonly PrescanHook[];
 	readonly plugins: readonly string[];
 	readonly pkg_root: string;
@@ -257,6 +262,7 @@ export class CompileCtx {
 		this.macros = init.macros ?? [];
 		this.markdown_exts = init.markdown_exts ?? [];
 		this.page_reads = init.page_reads ?? null;
+		this.page_source = init.page_source ?? source_as_is;
 		this.prescans = init.prescans ?? [];
 		this.plugins = init.plugins ?? [];
 		this.pkg_root = init.pkg_root;

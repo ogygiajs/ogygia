@@ -43,6 +43,7 @@ import { context_keys } from './link/context-detect.ts';
 import { own_reach, reaches_context, reaches_wire } from './link/own-reach.ts';
 import { router_css_roots } from './link/router-css.ts';
 import type { SourceMap } from 'magic-string';
+import { external_reads } from './link/external-reads.ts';
 import { relocate, relocations_of, type RelocateCx } from './link/relocations.ts';
 import { same_module_path, island_vpaths_affected_by_file } from './dev/hmr.ts';
 import { VirtualTable, import_chain } from './virtual/resolver.ts';
@@ -1886,7 +1887,10 @@ export class Compiler implements CoreApp {
 		}
 
 		if (ctx.is_build && ctx.page_reads)
-			ctx.page_reads.module(id.split('?')[0].split('\\').join('/'), code);
+			ctx.page_reads.module(
+				id.split('?')[0].split('\\').join('/'),
+				await ctx.page_source(id, code)
+			);
 
 		let out = code;
 		let touched = false;
@@ -2019,6 +2023,7 @@ export class Compiler implements CoreApp {
 		bundle: Pick<RelocateCx, 'graph' | 'module_ids' | 'chunk_file' | 'file_name' | 'facade_file'>
 	): { code: string; map: SourceMap | null } | null {
 		const ctx = this.#ctx;
+		let externals: ((id: string) => boolean) | null = null;
 		const out = relocate(code, relocations_of(leg.server), leg.relocated, {
 			program: this.program,
 			public_url: (iid) => ctx.island_public_url(iid),
@@ -2029,6 +2034,7 @@ export class Compiler implements CoreApp {
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
 			page_reads: ctx.page_reads,
+			external_reads: (id) => (externals ??= external_reads(ctx.root))(id),
 			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
 		});
 		if (out === null) return null;

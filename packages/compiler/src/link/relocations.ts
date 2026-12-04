@@ -54,6 +54,10 @@ function relative_file(from: string, to: string): string {
 export type GraphInfo = {
 	importedIds: readonly string[];
 	dynamicallyImportedIds: readonly string[];
+	/** the bundle leaves it out: nothing inside it is in the graph */
+	isExternal?: boolean;
+	/** its code; null for a module the bundle leaves out */
+	readonly code?: string | null;
 } | null;
 
 /** What a relocation's value is made from: the final records and the finished graph. */
@@ -73,6 +77,8 @@ export interface RelocateCx {
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then every
 	 *  hole looks the page up. */
 	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route'> | null;
+	/** Does a module the bundle leaves out read its page (`external_reads`)? */
+	external_reads(id: string): boolean;
 	/** The URL of the runtime the server leg's pages load, named from everything it compiled. */
 	runtime_url(): string;
 }
@@ -95,6 +101,14 @@ export interface Relocation<Cx = RelocateCx> {
 	value(cx: Cx): (quote: string, part: string) => string;
 }
 
+// @why rolldown's module info has no isExternal; an external is the module with no code (test: packages/datashake/test/unseen-reads-build.test.ts › an external dependency that depends on Kit answers)
+const is_external = (info: GraphInfo): boolean =>
+	!!info &&
+	(info.isExternal === true ||
+		(info.importedIds.length === 0 &&
+			info.dynamicallyImportedIds.length === 0 &&
+			info.code === null));
+
 const PAGE_DATA_READS: Relocation = {
 	name: 'page data reads',
 	token: PAGE_DATA_READS_TOKEN,
@@ -106,6 +120,7 @@ const PAGE_DATA_READS: Relocation = {
 		const imports_kit_page = (ids: readonly string[]) =>
 			ids.some((d) => KIT_PAGE_MODULE_RE.test(clean(d)));
 		const reads_itself = (id: string, info: GraphInfo) => {
+			if (is_external(info)) return cx.external_reads(id);
 			const c = clean(id);
 			const k = page_reads.keys(c);
 			if (k !== null) return k === 'unknown' || k.size > 0 || page_reads.route(c);

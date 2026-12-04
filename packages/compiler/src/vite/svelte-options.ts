@@ -1,8 +1,10 @@
-import type { CompileOptions } from 'svelte/compiler';
+import type { CompileOptions, PreprocessorGroup } from 'svelte/compiler';
 
 /** The parts of vite-plugin-svelte's resolved options that decide how it compiles a component. */
 export interface SvelteCompile {
 	readonly compilerOptions?: CompileOptions;
+	readonly preprocess?: PreprocessorGroup | readonly PreprocessorGroup[];
+	readonly extensions?: readonly string[];
 	dynamicCompileOptions?(data: {
 		filename: string;
 		code: string;

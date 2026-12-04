@@ -11547,6 +11547,42 @@
 		{
 			"id": "packages/router/src/router.ts > outcome > then:1~31d96a",
 			"reason": "an error path: one failed load's error as an outcome; proven in packages/router/test/router-dispatch.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/ctx.ts > source_as_is",
+			"reason": "build time, a default with no work: the source as it is, when no Svelte preprocessor is listed; proven in packages/compiler/test/page-source.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/page-source.ts > as_is",
+			"reason": "build time, no work: the source as it is, when the app lists no markup or script preprocessor; proven in packages/compiler/test/page-source.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/page-source.ts > page_source > preprocessed",
+			"reason": "build time, once per component with datashake listed: its cost is the app's own Svelte preprocessors (svelte/compiler preprocess), not ogygia's; proven in packages/compiler/test/page-source.test.ts and packages/datashake/test/unseen-reads-build.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/external-reads.ts > external_reads",
+			"reason": "build time, once per server build (only the manifest chunk's page-reads answer asks, and only for a module the bundle leaves out): makes the reader and its two caches; proven in packages/compiler/test/external-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/external-reads.ts > external_reads > reads",
+			"reason": "build time, once per server build (only the manifest chunk's page-reads answer asks, and only for a module the bundle leaves out): reads installed package.json files (the file system: not replayable); proven in packages/compiler/test/external-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/external-reads.ts > external_reads > read_package",
+			"reason": "build time, once per server build (only the manifest chunk's page-reads answer asks, and only for a module the bundle leaves out): one package.json read per installed package, cached; proven in packages/compiler/test/external-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/external-reads.ts > external_reads > tied",
+			"reason": "build time, once per server build (only the manifest chunk's page-reads answer asks, and only for a module the bundle leaves out): a walk over installed packages' dependencies, each answer cached; proven in packages/compiler/test/external-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/external-reads.ts > package_dir",
+			"reason": "build time, once per server build (only the manifest chunk's page-reads answer asks, and only for a module the bundle leaves out): Node's package lookup over node_modules dirs (the file system); proven in packages/compiler/test/external-reads.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/external-reads.ts > read_json",
+			"reason": "build time, once per server build (only the manifest chunk's page-reads answer asks, and only for a module the bundle leaves out): one package.json read (the file system); proven in packages/compiler/test/external-reads.test.ts"
 		}
 	]
 }

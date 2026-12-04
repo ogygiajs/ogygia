@@ -55,7 +55,8 @@ function cx(program: Program, order: readonly string[]): RelocateCx {
 		facade_file: () => undefined,
 		graph: () => null,
 		module_ids: () => [],
-		page_reads: null
+		page_reads: null,
+		external_reads: () => true
 	};
 }
 
