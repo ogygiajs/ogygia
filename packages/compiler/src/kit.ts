@@ -163,13 +163,18 @@ function kit_package(kit: string): { name?: unknown; version?: unknown } | null 
  * plugin: a standalone compile). Null when no Kit is found. Kit's paths, its major and its public env
  * are each read from this one folder, so a second Kit copy the app root resolves is never read.
  */
-export function running_kit(root: string, alias: readonly AppAlias[]): string | null {
+export function running_kit(
+	root: string,
+	alias: readonly AppAlias[],
+	not_kit?: (app: string) => void
+): string | null {
 	for (const a of alias) {
 		if (a.find !== '$app') continue;
 		const app = a.replacement.split(path.sep).join('/');
 		if (!app.endsWith('/src/runtime/app')) continue;
 		const kit = path.dirname(path.dirname(path.dirname(a.replacement)));
 		if (kit_package(kit)?.name === '@sveltejs/kit') return kit;
+		not_kit?.(a.replacement);
 	}
 	try {
 		return path.dirname(

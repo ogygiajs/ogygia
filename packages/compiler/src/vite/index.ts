@@ -320,7 +320,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: AppAlias[] = [];
 	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
-	let running: string | null = null;
+	let running: string | null | undefined;
 	let is_build = false;
 	let is_ssr = false;
 	const env_of = (ctx: unknown): { name: string; server: boolean } | null => {
@@ -508,7 +508,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				handler(config) {
 					running = running_kit(
 						path.resolve(config.root ?? '.'),
-						alias_list(config.resolve?.alias)
+						alias_list(config.resolve?.alias),
+						(app) => warn('kit_app_alias_not_kit', { app })
 					);
 					if (constants === null) return;
 					return { define: core_defines({ ...constants, kit_major: kit_major(running) }) };
@@ -678,8 +679,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					id_salt = '';
 				}
 
+				const kit_dir = running === undefined ? running_kit(root, resolve_alias) : running;
 				({ kit_wire_path, kit_remote_index, universal_hooks, client_hooks, kit_transport_init } =
-					resolve_kit_paths(root, running));
+					resolve_kit_paths(root, kit_dir));
 
 				const compiler = resolve(session, (prev) => {
 					const ctx = new CompileCtx({
@@ -688,7 +690,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						base: identity.base,
 						app_dir,
 						kit_version: identity.version,
-						kit: running,
+						kit: kit_dir,
 						libDir,
 						pkg_scan,
 						page_importers,
