@@ -1082,10 +1082,11 @@ test('seeded pages: every planned host is restored as this browser builds it (th
 	};
 	const wrong: string[] = [];
 	for (let r = 0; r < 300; r++) {
-		let inner = '<demo-card>';
-		for (let k = 2 + rnd(10); k > 0; k--) inner += ROUND_TRIP_PIECES[rnd(ROUND_TRIP_PIECES.length)];
-		inner += '</demo-card>';
-		wrong.push(...(await round_trip(inner)));
+		const pieces = Array.from(
+			{ length: 2 + rnd(10) },
+			() => ROUND_TRIP_PIECES[rnd(ROUND_TRIP_PIECES.length)]
+		);
+		wrong.push(...(await round_trip(`<demo-card>${pieces.join('')}</demo-card>`)));
 	}
 	expect(wrong.slice(0, 10)).toEqual([]);
 }, 60_000);

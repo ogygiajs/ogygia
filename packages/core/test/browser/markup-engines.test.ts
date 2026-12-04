@@ -239,8 +239,8 @@ test('an end tag a <dialog> keeps from closing in Chromium and WebKit closes thr
 test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
 	for (const html of [
 		'<template><table><form og-h="2">A</form></table></template>',
-		'<template><x-card og-h="1"><tbody><form og-h="2">A</form></x-card></template>',
-		'<template><x-card og-h="1"><tr><form og-h="2">A</form></x-card></template>',
+		'<template><tbody><form og-h="2">A</form></tbody></template>',
+		'<template><tr><form og-h="2">A</form></tr></template>',
 		'<form><template><table><form og-h="2">A</form></table></template></form>'
 	])
 		expect(walked(html).contested, html).toBe(true);
@@ -332,5 +332,5 @@ test('text or an element the browser moves out of a table (foster parenting) lea
 		expect(t.firstChild?.nodeName, html).not.toBe('TABLE');
 		expect(unsure(html), html).not.toBe('');
 	}
-	expect(unsure('<table>\n <tr><td>A</td></tr>\n</table>')).toBe('');
+	expect(unsure('<table> \t<tr><td>A</td></tr> </table>')).toBe('');
 });

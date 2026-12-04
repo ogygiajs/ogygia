@@ -20,6 +20,7 @@ export {
 	ATTRS_HTML,
 	ATTRS_MARK,
 	IMPLIED_CLOSERS,
+	is_formatting,
 	OpenElements,
 	type Space
 } from './open-elements.ts';

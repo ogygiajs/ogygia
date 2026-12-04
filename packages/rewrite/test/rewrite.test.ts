@@ -190,13 +190,9 @@ describe('element rewrites: what goes to render', () => {
 		expect(await ends(body)).toEqual(['<demo-card>1<form>2</demo-card>']);
 	});
 
-	it('a <form> in a table closes at once, so it does not keep the element around it open (review 6 H2)', async () => {
+	it('an element in a table, which the browser moves before the table, is not rendered (review 6 H2, review 11 H2)', async () => {
 		const body = '<table><demo-card>1<form>2</demo-card>3</form>4</demo-card></table>';
-		// (its render, read outside the table, leaves the form open, so it fails)
-		expect(await ends(body)).toEqual([
-			'<demo-card>1<form>2</demo-card>',
-			'rewrite_element_failed demo-card'
-		]);
+		expect(await ends(body)).toEqual(['rewrite_element_failed demo-card']);
 	});
 
 	it('a </form> with elements open inside the form takes the form out, so the element around it ends at its own end tag (review 6 H2)', async () => {

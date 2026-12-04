@@ -66,6 +66,23 @@ const TABLE_ENDS: ReadonlySet<string> = new Set([
 	'caption',
 	'colgroup'
 ]);
+const FOSTER_TOPS: ReadonlySet<string> = new Set(['table', 'tbody', 'thead', 'tfoot', 'tr']);
+const IN_TABLE: ReadonlySet<string> = new Set([
+	'caption',
+	'colgroup',
+	'col',
+	'tbody',
+	'thead',
+	'tfoot',
+	'tr',
+	'td',
+	'th',
+	'table',
+	'style',
+	'script',
+	'template',
+	'form'
+]);
 const IMPLIED_ENDS: ReadonlySet<string> = new Set([
 	'dd',
 	'dt',
@@ -526,6 +543,26 @@ function drop(list: number[], k: number): void {
 	list.splice(list.lastIndexOf(k), 1);
 }
 
+function last_of(list: readonly string[]): string {
+	return list.length === 0 ? '' : list[list.length - 1];
+}
+
+function blank(html: string, from: number, to: number): boolean {
+	for (let i = from; i < to; i++) {
+		const c = html.charCodeAt(i);
+		if (c !== 0 && c !== 32 && c !== 9 && c !== 10 && c !== 12 && c !== 13) return false;
+	}
+	return true;
+}
+
+function template_mode(name: string): string {
+	if (name === 'caption' || name === 'colgroup' || BODIES.has(name)) return 'table';
+	if (name === 'col') return 'colgroup';
+	if (name === 'tr') return 'tbody';
+	if (name === 'td' || name === 'th') return 'row';
+	return 'body';
+}
+
 function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
@@ -584,6 +621,7 @@ export class OpenElements {
 	readonly #foreign = new Map<string, number[]>();
 	#marked = false;
 	#marked_open = 0;
+	readonly #template_modes: string[] = [];
 	readonly #phantoms: string[] = [];
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
@@ -691,6 +729,10 @@ export class OpenElements {
 	 *  the formatting elements a closing tag cut (`<b>` after `<p><b>x</p>`). */
 	text(html: string, from: number, to: number): void {
 		if (this.#after_body) this.#outside_body();
+		if (this.unsure === '' && this.#fosters() && !blank(html, from, to))
+			this.#unsure(
+				`text in a <${this.#names[this.#names.length - 1]}>, which the browser moves before the table`
+			);
 		const at = this.#phantom_at;
 		const n = at.length;
 		if (n === 0 || at[n - 1] !== -1 || this.#phantom_levels[n - 1] !== this.#marker.length) return;
@@ -744,7 +786,11 @@ export class OpenElements {
 		if ((name === 'a' || name === 'nobr') && this.#phantom_names.has(name)) this.#reopen();
 		const was_foreign = this.#html.length !== this.#names.length;
 		this.#marked = (attrs & ATTRS_MARK) !== 0;
+		const modes = this.#template_modes;
+		const t = modes.length - 1;
+		const first = t >= 0 && modes[t] === '' && (name === 'noscript' || !HEAD_CONTENT.has(name));
 		const space = this.#start(name, self, raw, (attrs & ATTRS_HTML) !== 0, alias);
+		if (first && t < modes.length) modes[t] = template_mode(name);
 		this.#started = true;
 		if (this.ignored && this.#marked && (name === 'body' || name === 'html'))
 			this.contest(
@@ -777,6 +823,10 @@ export class OpenElements {
 			} else code = this.#codes[h - 1];
 		}
 		if (code === 0) {
+			if (this.#fosters() && !IN_TABLE.has(name))
+				this.#unsure(
+					`a <${name}> in a <${this.#names[h - 1]}>, which the browser moves before the table`
+				);
 			this.#leave_head_or_colgroup(name);
 			if (name === 'svg') code = 2;
 			else if (name === 'math') code = 3;
@@ -888,6 +938,16 @@ export class OpenElements {
 	#unsure(why: string): void {
 		if (this.unsure === '') this.unsure = why;
 		if (this.#marked_open !== 0) this.#copies(why);
+	}
+
+	#fosters(): boolean {
+		const h = this.#flags.length;
+		return (
+			h !== 0 &&
+			this.#reopened_at !== h &&
+			(this.#flags[h - 1] & E_HTML) !== 0 &&
+			FOSTER_TOPS.has(this.#names[h - 1])
+		);
 	}
 
 	#copies(why: string): void {
@@ -1064,6 +1124,7 @@ export class OpenElements {
 			return IGNORED;
 		}
 		if (names[ts] === 'template') {
+			if (last_of(this.#template_modes) === 'body') return IGNORED;
 			this.#why = `a <${name}> in a <template>`;
 			this.#modeless_plan = name === 'col';
 			return -1;
@@ -1337,6 +1398,7 @@ export class OpenElements {
 			else a.push(i);
 		}
 		if (name === 'form' && code === 0 && this.#open('template') === -1) this.#form = true;
+		if (name === 'template' && code === 0) this.#template_modes.push('');
 		if ((f & E_SPECIAL) !== 0) this.#special.push(i);
 		if ((f & E_SCOPE) !== 0) this.#scope.push(i);
 		if ((f & E_BUTTON) !== 0) this.#button.push(i);
@@ -1363,6 +1425,7 @@ export class OpenElements {
 			const f = flags.pop()!;
 			const name = names.pop()!;
 			if ((f & E_MARKED) !== 0) this.#marked_open--;
+			if (name === 'template' && (f & E_HTML) !== 0) this.#template_modes.pop();
 			const code = this.#codes.pop()!;
 			if ((f & E_MARKER) !== 0) {
 				marker = true;
