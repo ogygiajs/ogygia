@@ -240,13 +240,10 @@ bench('page metadata: a page with frontmatter gets one metadata export', () =>
 	markdown_index.with_metadata(FRONTED_PAGE, FRONTMATTER, FRONTMATTER, { key0: '"written"' })
 		.length);
 
-bench(
-	'search: the display text of a data-only entry, its code, links and marks taken out',
-	() =>
-		search.data_text(
-			'Run `a < b` in a [guide](/docs/guide), with ![a chart](/c.png) and **bold** `x<y` text.'
-		).length
-);
+bench('search: the display text of a data-only entry, its code, links and marks taken out', () =>
+	search.data_text(
+		'Run `a < b` in a [guide](/docs/guide), with ![a chart](/c.png) and **bold** `x<y` text.'
+	).length);
 
 bench(
 	'highlight(): a fence in a language with no grammar renders plain and warns',
