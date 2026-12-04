@@ -151,6 +151,44 @@ test('a commit that throws under a view transition skips the transition', async 
 	expect(skipped).toBe(1);
 });
 
+test('a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in', async () => {
+	const g = globalThis as { __og_restore_ready?: PromiseLike<void> };
+	g.__og_restore_ready = new Promise<void>(() => {});
+	pages['/rn-restorer-never'] = { body: '<p>next</p>' };
+	try {
+		void r.navigate(new URL('/rn-restorer-never', location.href));
+		await expect.poll(() => handed, { timeout: 8_000 }).toEqual(['/rn-restorer-never']);
+	} finally {
+		delete g.__og_restore_ready;
+	}
+	expect(document.querySelector('p')?.textContent).toBe('first');
+});
+
+test('a navigation waiting for the page restorer stops waiting when a later one starts: the later one swaps in, the earlier is never handed off', async () => {
+	const g = globalThis as {
+		__og_restore_ready?: PromiseLike<void>;
+		__og_restore?: (root: unknown) => number;
+	};
+	g.__og_restore_ready = new Promise<void>(() => {});
+	pages['/rn-restorer-first'] = { body: '<p>earlier</p>' };
+	pages['/rn-restorer-later'] = { body: '<p>later</p>' };
+	try {
+		const first = r.navigate(new URL('/rn-restorer-first', location.href));
+		await expect.poll(() => fetched).toContain('/rn-restorer-first');
+		await frame();
+		g.__og_restore = () => 0;
+		await go('/rn-restorer-later');
+		let settled = false;
+		void first.then(() => (settled = true));
+		await expect.poll(() => settled, { timeout: 1_000 }).toBe(true);
+	} finally {
+		delete g.__og_restore_ready;
+		delete g.__og_restore;
+	}
+	expect(document.querySelector('p')?.textContent).toBe('later');
+	expect(handed).toEqual([]);
+});
+
 test('a navigation that replaces the entry keeps the scroll where it is', async () => {
 	document.body.innerHTML = `<p>first</p>${TALL}`;
 	scrollTo(0, 300);
