@@ -198,6 +198,27 @@ mdsvex 1.x wraps a page in a *template* rather than a layout. Pass `templates` (
 
 Option keys are camelCase, in `markdown`, `markdown.code` and `markdown.highlight` alike. A snake_case key (`heading_ids`, `line_numbers`) fails the build with `content_markdown_option_unknown`, naming the key to write instead (`headingIds`, `lineNumbers`), and so does any key ogygia does not know. That includes the other mdsvex 1.x options (`components`, `directives`, `footnotes`, `links`, `snippets`, `sources` and the rest): `markdown()` does not offer them, because ogygia sets the ones it needs itself.
 
+## Moving from mdsvex 0.x
+
+Pages compile with mdsvex 1.x and its markdown dialect, PFM, so a page written for CommonMark can read differently:
+
+- `*x*` is strong and `_x_` is emphasis; `~x~` is subscript and `^x^` superscript.
+- `~~~` opens no fence, and an indented block is not code.
+- Markdown inside an HTML block is read as markdown, and a `<` that opens no tag is text.
+- Every `>` line of a blockquote needs its `>`.
+
+`npx @mdsvex/migrate src` rewrites pages to PFM. It escapes `:::`, so put back the `:::` lines of containers and tab groups after it runs.
+
+Every language mdsvex's highlighter has is loaded: bash, c, cpp, css, diff, dockerfile, dotenv, go, graphql, html, http, ini, javascript, json, jsonc, markdown, powershell, python, rust, shellsession, sql, svelte, toml, tsx, typescript, yaml, and their usual short names. `highlight.languages` adds one, or a name for one. A fence in any other language renders as plain, escaped text, with a `content_markdown_warning` (`unknown_language`) once per language per file. A fence with no language renders plain with no warning.
+
+A code block is `pre.twinkleplop`, with `has-highlight`, `has-diff-add`, `has-diff-del` and the like for what its lines carry. Each line is a `span.l` (with `highlight`, `diff-add`, `diff-del` or `focus`), each token a `span.tok <type>`, a line number a `span.ln`, and a `/word/` match `.highlighted-word`. CSS written for Shiki's markup, or for the old `og-diff` classes, no longer applies.
+
+A fence meta that names a line past the end of its fence (`{9}` on a 3-line fence), `{0}`, or a range that runs backwards (`{2-1}`) fails the build with `content_markdown_compile_failed`.
+
+`overrides.tags` takes the elements markdown writes: `a`, `img`, `code`, `pre`, `p`, `em`, `strong`, `del`, `sup`, `sub`, `blockquote`, `ul`, `ol`, `li`, `input`, `hr`, `br`, `h1` to `h6`, and a table's `table`, `thead`, `tbody`, `tr`, `th` and `td`. Any other tag fails the build with `content_overrides_tag_unknown`.
+
+`splitSections(entry)` and `stripProse(entry)` take an entry (its `source` and `meta`) and are async. A page `markdown()` compiled brings the sections its one parse read, so the search index parses no page again.
+
 ## Heading ids
 
 Each heading gets an id from its text, for links and the page outline. Give one your own with `{#id}` at the end of the line: `## Getting started {#start}`. Two headings cannot share an id: when an explicit id is one another heading already has, the build fails with `content_heading_id_taken`, naming the page and both headings. Give one of them another `{#…}`.
