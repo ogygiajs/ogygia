@@ -39,7 +39,7 @@ import {
 	tags,
 	text_of
 } from '../wire-markup.ts';
-import { warn } from '../messages/core.ts';
+import { warn } from '../messages/lazy.ts';
 import { KNOWN_HEADER_CAP } from '../contract/known-copies.ts';
 import { add_head_owners, adopt_owner_record, head_owners } from '../head-owners.ts';
 import { release_head_nodes } from './head-release.ts';
