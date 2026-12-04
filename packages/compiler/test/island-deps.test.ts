@@ -857,7 +857,9 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 		expect(server).toContain("lookup('env', entry");
 		expect(server).toContain('return v === null ? true : v;');
 		expect(
-			/region_reads_env\(_entry\) \{ return true; \}/.test(island_deps_module(true, '/app'))
+			/region_reads_env\(_entry\) \{ return true; \}/.test(
+				island_deps_module(true, { bridge: null })
+			)
 		).toBe(true);
 		expect(
 			/region_reads_env\(_entry\) \{ return false; \}/.test(island_deps_module(false, null))
@@ -995,7 +997,9 @@ describe('remotes map', () => {
 		expect(collectIslandDepModulepreloads(b, [], hash_of).remotes[FACADE]).toEqual([]);
 	});
 
-	test('at scale: 3 000 chunks, 300 facades, 60 remote modules, shared + dynamic + cyclic edges \u2014 exact vs a naive reference, fast', () => {
+	test('at scale: 3 000 chunks, 300 facades, 60 remote modules, shared + dynamic + cyclic edges \u2014 exact vs a naive reference, in counted linear work, never timed (#2226)', () => {
+		const LOOKUPS_PER_STEP = 3;
+		const EDGE_READS_PER_STEP = 2;
 		// Deterministic LCG so a failure reproduces.
 		let s = 20260914;
 		const rnd = (n: number) => (s = (s * 1664525 + 1013904223) >>> 0) % n;
@@ -1018,14 +1022,18 @@ describe('remotes map', () => {
 			b[files[i]] = chunk(files[i], mods, imports, dyn);
 		}
 		// naive reference: BFS over imports + dynamicImports, collect remote hashes
-		const reference = (start: string): string[] => {
+		const reference = (start: string) => {
 			const seen = new Set([start]);
 			const q = [start];
 			const out = new Set<string>();
+			let modules = 0;
+			let work = 0;
 			while (q.length) {
 				const f = q.shift()!;
 				const c = b[f];
 				if (!c) continue;
+				modules += c.moduleIds.length;
+				work += 1 + c.imports.length + c.dynamicImports.length;
 				for (const id of c.moduleIds) {
 					const h = hash_of(id);
 					if (h) out.add(h);
@@ -1036,15 +1044,53 @@ describe('remotes map', () => {
 						q.push(n);
 					}
 			}
-			return [...out].sort();
+			return { hashes: [...out].sort(), modules, work };
 		};
-		const t0 = performance.now();
-		const r = collectIslandDepModulepreloads(b, [], hash_of);
-		const ms = performance.now() - t0;
+		let hashed = 0;
+		let lookups = 0;
+		let edge_reads = 0;
+		const counted_edges = (edges: string[]) =>
+			new Proxy(edges, {
+				get(target, key, receiver) {
+					if (typeof key === 'string' && /^\d+$/.test(key)) edge_reads++;
+					return Reflect.get(target, key, receiver);
+				}
+			});
+		const wrapped: typeof b = {};
+		for (const [file, c] of Object.entries(b))
+			wrapped[file] = {
+				...c,
+				imports: counted_edges(c.imports),
+				dynamicImports: counted_edges(c.dynamicImports)
+			};
+		const counted = new Proxy(wrapped, {
+			get(target, key, receiver) {
+				if (typeof key === 'string') lookups++;
+				return Reflect.get(target, key, receiver);
+			}
+		});
+		const r = collectIslandDepModulepreloads(counted, [], (id) => (hashed++, hash_of(id)));
 		expect(Object.keys(r.remotes).length).toBe(300);
-		for (let i = 0; i < 300; i++) expect(r.remotes[`/${files[i]}`]).toEqual(reference(files[i]));
-		expect(ms).toBeLessThan(2000);
-		// and the static-only preload walk never lists a dynamic-only chunk
+		let modules = 0;
+		let work = 0;
+		for (let i = 0; i < 300; i++) {
+			const ref = reference(files[i]);
+			expect(r.remotes[`/${files[i]}`]).toEqual(ref.hashes);
+			modules += ref.modules;
+			work += ref.work;
+		}
+		expect(
+			hashed,
+			'each island hashes each module id of its closure at most once'
+		).toBeLessThanOrEqual(modules);
+		expect(
+			lookups,
+			'chunk lookups stay linear in the chunks and edges of each closure'
+		).toBeLessThanOrEqual(LOOKUPS_PER_STEP * work + N);
+		expect(
+			edge_reads,
+			'edge reads stay linear in the chunks and edges of each closure'
+		).toBeLessThanOrEqual(EDGE_READS_PER_STEP * work); // and the static-only preload walk never lists a dynamic-only chunk
 		for (let i = 0; i < 300; i++)
 			for (const d of r.js[`/${files[i]}`]) expect(b[d.slice(1)].type).toBe('chunk');
 	});
@@ -1057,7 +1103,7 @@ describe('remotes map', () => {
 			expect(m.entry_location('/e/a.js')).toBeNull();
 		});
 		test('dev links a region by its module url, always seeds the page, and an identity is its own location', async () => {
-			const m = await load_module(island_deps_module(true, '/app'));
+			const m = await load_module(island_deps_module(true, { bridge: null }));
 			expect(m.region_css('/src/lib/A.svelte')).toEqual(['/src/lib/A.svelte']);
 			expect(m.region_css('')).toEqual([]);
 			expect(m.region_reads_page('/src/lib/A.svelte')).toBe(true);
@@ -1071,7 +1117,7 @@ describe('remotes map', () => {
 			expect(m?.[1]).toContain('return null');
 		});
 		test('dev → null (fail-open: no chunk closure to consult)', () => {
-			const m = ISLAND_REMOTES_FN_RE.exec(island_deps_module(true, '/app'));
+			const m = ISLAND_REMOTES_FN_RE.exec(island_deps_module(true, { bridge: null }));
 			expect(m?.[1]).toContain('return null');
 		});
 		test('prod SSR → reads the handoff\u2019s `remotes` map, null for a missing map or unknown entry', async () => {
@@ -1185,7 +1231,7 @@ describe('collect_inline_css', () => {
 	});
 
 	test('the virtual module exposes region_css_inline on every leg (null where nothing is kept)', async () => {
-		for (const src of [island_deps_module(false, null), island_deps_module(true, '/app')])
+		for (const src of [island_deps_module(false, null), island_deps_module(true, { bridge: null })])
 			expect((await load_module(src)).region_css_inline('/a.css')).toBeNull();
 		const m = await with_handoff({ css_inline: { '/a.css': 'a{}', '/n.css': 5 } });
 		expect(m.region_css_inline('/a.css')).toBe('a{}');

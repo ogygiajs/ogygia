@@ -34,6 +34,9 @@ export interface Leg {
 	kitCodec?: string | null;
 	/** the import chain that reached the module being loaded (resolver.ts `import_chain`) */
 	via?: () => string;
+	/** DEV: the bridge key of the dev server the module is loaded for (dev-bridge.ts), `null` when
+	 *  none serves it */
+	dev_bridge?: string | null;
 	/** BUILD, server leg: resolves once the bundler has compiled every module of the bundle but the
 	 *  ones `skip` names (vite/graph-compiled.ts) */
 	compiled?: (skip: (id: string) => boolean) => Promise<void>;

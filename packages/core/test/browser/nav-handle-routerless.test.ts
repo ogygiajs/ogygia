@@ -9,8 +9,18 @@ import { HAS, set_feature_word } from '../_stubs/boot.runtime-flags.ts';
 import { F_ROUTER } from '../../src/contract/features.ts';
 
 const ALL = HAS;
-beforeAll(() => set_feature_word(ALL & ~F_ROUTER));
-afterAll(() => set_feature_word(ALL));
+const real_fetch = window.fetch;
+const OGYGIA_PAGE =
+	'<!doctype html><html><head><meta name="ogygia-csr" content="false"></head><body></body></html>';
+beforeAll(() => {
+	set_feature_word(ALL & ~F_ROUTER);
+	window.fetch = async () =>
+		new Response(OGYGIA_PAGE, { status: 200, headers: { 'content-type': 'text/html' } });
+});
+afterAll(() => {
+	set_feature_word(ALL);
+	window.fetch = real_fetch;
+});
 
 const NAV = Symbol.for('ogygia.nav');
 const scope = globalThis as unknown as Record<symbol, Record<string, unknown> | undefined>;
@@ -21,7 +31,6 @@ test('without the router, invalidateAll and invalidate refresh (they never need 
 	const handle = scope[NAV]!;
 	expect(handle, 'the MPA handle is published').toBeDefined();
 
-	// the page here is no ogygia page, so the refresh reads it and leaves the document alone
 	await expect((handle.invalidateAll as () => Promise<void>)()).resolves.toBeUndefined();
 	await expect((handle.invalidate as () => Promise<void>)()).resolves.toBeUndefined();
 	// and twice at once: the second takes over from the first, both settle

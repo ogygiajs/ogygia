@@ -254,6 +254,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > may_reload > catch:0",
+			"reason": "a soft refresh whose answer cannot merge, where session storage refuses the reload mark, does not reload (nothing would stop a reload loop): it keeps the page and says soft_refresh_failed with the reason",
+			"test": "packages/core/test/browser/soft-refresh-foreign-landing.test.ts",
+			"name": "a refresh whose answer cannot merge, where session storage refuses the reload mark, keeps the page and says so"
+		},
+		{
 			"site": "packages/core/src/runtime/frame-store.ts > reserve > throw:0",
 			"reason": "a batch part the server failed as a whole (a 5xx or 429 for the batch, #2371): its landed wait throws the part's error, so each joined binder hears its own fetch failing and retries by its policy",
 			"test": "packages/core/test/frame-store.test.ts",
@@ -3089,25 +3095,25 @@
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:0",
 			"reason": "the realm's restorer chunk that does not download: the page says it and the answers waiting go on; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:0",
 			"reason": "the restorer's failed load is handled: said, and the wait settles; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:1",
 			"reason": "the wording chunk lost too: the error itself is printed; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:1",
 			"reason": "the wording chunk's failed load prints the error alone; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/core/src/runtime/hook-told.ts > isolated > .catch:0",
