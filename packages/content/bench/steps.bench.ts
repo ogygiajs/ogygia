@@ -20,8 +20,7 @@ import type { Heading } from '../src/index.ts';
 const SIZE = 200;
 const F = '```';
 
-const message_length = (e: unknown): number =>
-	(e instanceof Error ? e.message : String(e)).length;
+const message_length = (e: unknown): number => (e instanceof Error ? e.message : String(e)).length;
 
 /** A run's own copy of an input: a cache keeps what it has read, and a run must count the work. */
 class Fresh {
