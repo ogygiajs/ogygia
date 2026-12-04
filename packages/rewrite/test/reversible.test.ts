@@ -123,6 +123,16 @@ describe('mark', () => {
 			expect(plan(inner), inner).toBe('og-h="0"');
 	});
 
+	it('a hidden input in a table, and a table the browser fostered from that has closed, leave later hosts their plan (review 12 MEDIUM)', () => {
+		const plan = (html: string) => mark(html, 'region', false)!.html.match(/og-[hu]="0"/)?.[0];
+		expect(plan('<table><input type="hidden"></table><demo-card>a</demo-card>')).toBe('og-h="0"');
+		expect(plan('<table>X</table><demo-card>a</demo-card>')).toBe('og-h="0"');
+		expect(plan('<table><span>X</span></table><div><demo-card>a</demo-card></div>')).toBe(
+			'og-h="0"'
+		);
+		expect(plan('<table>X<demo-card>a</demo-card></table>')).toBe('og-u="0"');
+	});
+
 	it('a Kit-hydrated document is Svelte-owned throughout its body; a region answer plans every host', () => {
 		expect(mark(doc('<demo-card><p>x</p></demo-card>'), 'document', true)!.html).toContain(
 			'og-h="0"'

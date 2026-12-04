@@ -190,6 +190,15 @@ describe('element rewrites: what goes to render', () => {
 		expect(await ends(body)).toEqual(['<demo-card>1<form>2</demo-card>']);
 	});
 
+	it('a host the page owns that loses its plan where the walk is unsure says rewrite_host_unplanned (review 12 MEDIUM)', async () => {
+		const { chunk, failed } = chunked([{ page: (html: string) => html }]);
+		await chunk(doc(island('<table><span>A</span><demo-card>a</demo-card></table>')));
+		expect(failed.map((f) => `${f.code} ${f.name}`)).toEqual(['rewrite_host_unplanned demo-card']);
+		const quiet = chunked([{ page: (html: string) => html }]);
+		await quiet.chunk(doc(island('<table><input type="hidden"></table><demo-card>a</demo-card>')));
+		expect(quiet.failed).toEqual([]);
+	});
+
 	it('an element in a table, which the browser moves before the table, is not rendered (review 6 H2, review 11 H2)', async () => {
 		const body = '<table><demo-card>1<form>2</demo-card>3</form>4</demo-card></table>';
 		expect(await ends(body)).toEqual(['rewrite_element_failed demo-card']);
