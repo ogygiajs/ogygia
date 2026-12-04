@@ -1,5 +1,10 @@
 import type { PluginHighlightOptions } from 'mdsvex';
-import type { HighlightConfig, HighlightOptions, HtmlHighlighter } from 'mdsvex/highlight';
+import type {
+	HighlightConfig,
+	HighlightOptions,
+	HtmlHighlighter,
+	LanguageModule
+} from 'mdsvex/highlight';
 import type { FenceMeta } from 'mdsvex/compile';
 import { flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
@@ -125,7 +130,23 @@ class MarkingHighlighter {
 	checks(lang: string): boolean {
 		return this.#checked.has(language_of(this.#all, lang || this.#fallback));
 	}
+
+	/** True for a fence whose language is plain text (`text`, `txt`, `plaintext`, unless the app
+	 *  names one of them as a language of its own). */
+	plain(lang: string): boolean {
+		return lang !== '' && this.#all[language_of(this.#all, lang)] === PLAIN_TEXT;
+	}
 }
+
+const PLAIN_TEXT: LanguageModule = {
+	tokenize: () => () => ({ tokens: new Uint32Array(0), token_types: [] })
+};
+
+const PLAIN_LANGUAGES: Readonly<Record<string, LanguageModule | string>> = {
+	text: PLAIN_TEXT,
+	txt: 'text',
+	plaintext: 'text'
+};
 
 const DEFAULT_WRAPPER = 'code-only';
 const MAX_HIGHLIGHTERS = 4;
@@ -210,14 +231,11 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 			twoslash_map.svelte = on_first_use(() => svelte.create_highlighter());
 		}
 	}
-	const all: Readonly<Record<string, unknown>> = {
-		...hl.default_aliases,
-		...languages,
-		...rest.languages
-	};
+	const own = { ...PLAIN_LANGUAGES, ...languages, ...rest.languages };
+	const all: Readonly<Record<string, unknown>> = { ...hl.default_aliases, ...own };
 	return new MarkingHighlighter(
 		hl.create_highlight,
-		{ ...rest, languages: { ...languages, ...rest.languages }, twoslash: twoslash_map },
+		{ ...rest, languages: own, twoslash: twoslash_map },
 		all
 	);
 }
@@ -454,7 +472,7 @@ function render_fence(
 		if (b === null) return null;
 		if (b.attributes === null) return wrap(b, cfg.wrapperClass);
 		const own = escape_braces(
-			`${String(attr('data-lang', lang || null))}${String(attr('id', id))}${String(attr('data-file', file))}`
+			`${String(attr('data-lang', lang && !inner.plain(lang) ? lang : null))}${String(attr('id', id))}${String(attr('data-file', file))}`
 		);
 		return wrap({ ...b, attributes: `${own}${b.attributes}` }, cfg.wrapperClass);
 	}
