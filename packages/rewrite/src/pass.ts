@@ -14,7 +14,6 @@ import {
 	mark,
 	mark_with,
 	remap,
-	restored_ids,
 	restored_marks,
 	root_attr,
 	settle,
@@ -489,21 +488,21 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 			error: 'its html does not close everything it opens'
 		};
 	if (el.restored) {
-		const was = restored_marks(el.html);
-		const now = restored_marks(html);
-		for (const id of was.hosts)
-			if (!now.hosts.has(id))
-				return { ok: false, code: 'rewrite_marks_lost', name, error: 'og-h dropped' };
-		for (const mark of was.children)
-			if (!now.children.has(mark))
-				return {
-					ok: false,
-					code: 'rewrite_marks_lost',
-					name,
-					error: `the child mark ${mark} was dropped or spoiled`
-				};
+		const lost = lost_mark(el.html, html);
+		if (lost !== null) return { ok: false, code: 'rewrite_marks_lost', name, error: lost };
 	}
 	return { ok: true, html, sheets };
+}
+
+/** The first mark of a host ogygia restores in `before` that `after` lost (its `og-h`, or a child's
+ *  mark), said for the person who wrote the render, or null when every one is there as written. */
+function lost_mark(before: string, after: string): string | null {
+	const was = restored_marks(before);
+	const now = restored_marks(after);
+	for (const id of was.hosts) if (!now.hosts.has(id)) return `og-h="${id}" was dropped or spoiled`;
+	for (const mark of was.children)
+		if (!now.children.has(mark)) return `the child mark ${mark} was dropped or spoiled`;
+	return null;
 }
 
 function outer_mark(html: string): { html: string; attr: string } | null {
@@ -627,9 +626,8 @@ async function run_page(
 	if (ctx.signal.aborted) return;
 	if (typeof out !== 'string')
 		return page_failed(res, ctx, `page returned ${typeof out}, not a string`, null);
-	const kept = restored_ids(out);
-	for (const id of restored_ids(before))
-		if (!kept.has(id)) return page_failed(res, ctx, "it dropped ogygia's og-h marks", null);
+	const lost = lost_mark(before, out);
+	if (lost !== null) return page_failed(res, ctx, `it lost ogygia's marks: ${lost}`, null);
 	unit.cur = out;
 	unit.changed = true;
 }
