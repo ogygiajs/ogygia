@@ -30,8 +30,12 @@ import type { PageGlobals, PendingShadow, RootWait } from '@ogygia/core/plugin/c
 import { isScriptUrl } from '@ogygia/core/plugin/utils';
 
 /** The restorer with core's script-URL check: what a module calls. */
-export function restore(root: Document | DocumentFragment | Element, lite?: number): number {
-	return restore_with(isScriptUrl, restore_roots(), root, lite);
+export function restore(
+	root: Document | DocumentFragment | Element,
+	lite?: number,
+	count?: number
+): number {
+	return restore_with(isScriptUrl, restore_roots(), root, lite, count);
 }
 
 /** Apply the records of roots restored out of the page whose host is in it now (`RestoreRoots.adopt`). */
@@ -53,12 +57,15 @@ export type RestorerGlobals = PageGlobals & {
 	__og_mark?: (Node | null)[];
 	/** The one observer of every watched `replace` root: the record of each (held weakly, so a host
 	 *  that leaves the page for good takes its root with it), the roots it observes (`live`), and how
-	 *  many of those it still observes though they left the watch (`dead`). */
+	 *  many of those it still observes though they left the watch (`dead`); `kept`: how many `live`
+	 *  held after it was last pruned (a root collected before its handoff is pruned once `live` has
+	 *  doubled since). */
 	__og_replace?: {
 		mo: MutationObserver;
 		roots: WeakMap<Node, RootWait>;
 		live: WeakRef<Node>[];
 		dead: number;
+		kept: number;
 	};
 };
 
@@ -99,7 +106,8 @@ export function restore_with(
 	is_script_url: (value: string) => boolean,
 	roots: RestoreRoots,
 	root: Document | DocumentFragment | Element,
-	lite?: number
+	lite?: number,
+	count?: number
 ): number {
 	const doc: Document = (root as Node).ownerDocument ?? (root as Document);
 	const page = roots.page;
@@ -207,6 +215,7 @@ export function restore_with(
 			}
 		return out;
 	};
+	if (parts && count && find(page, '[og-h]').length < count) parts = null;
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
 	if (from && 'querySelectorAll' in from) {
@@ -663,10 +672,10 @@ export function restore_with(
  *  a root whose host left the page stays watched while it lives (put back, it still hands off)
  *  and goes with its host. An observer cannot stop observing one root, so once the roots that
  *  left the watch are as many as those in it, it observes the watched ones again, alone. No
- *  observer is made before the first `replace` root. The `__og_carry` it sets gives the morph's copy of a waiting
- *  host its root (declarative when the copy is not defined), copies of the children, the record
- *  (its `replace` nodes named by their copies) and the watch; the record keeps its place in
- *  `__og_waiting`. */
+ *  observer is made before the first `replace` root. The `__og_carry` it sets gives the morph's
+ *  copy of a waiting host its root (declarative when the copy is not defined), copies of the
+ *  children, the record (its `replace` nodes named by their copies) and the watch; the record
+ *  keeps its place in `__og_waiting`. */
 export function restore_roots(
 	g: RestorerGlobals = window as RestorerGlobals,
 	page: Document = document
@@ -730,19 +739,20 @@ export function restore_roots(
 				const w = watch();
 				judge(records);
 				if (2 * w.dead < w.live.length) return;
-				judge(w.mo.takeRecords());
+				for (let r = w.mo.takeRecords(); r.length; r = w.mo.takeRecords()) judge(r);
 				w.mo.disconnect();
 				w.dead = 0;
-				w.live = w.live.filter((ref) => {
+				w.kept = (w.live = w.live.filter((ref) => {
 					const root = ref.deref();
 					if (!root || !w.roots.has(root)) return false;
 					w.mo.observe(root, { childList: true });
 					return true;
-				});
+				})).length;
 			}),
 			roots: new WeakMap<Node, RootWait>(),
 			live: [],
-			dead: 0
+			dead: 0,
+			kept: 0
 		});
 	const unwatch = (rec: RootWait, from: Node) => {
 		const w = watching();
@@ -782,6 +792,7 @@ export function restore_roots(
 		const w = watch();
 		rec.sent = new Set<Node>(Array.from(rec.root.childNodes));
 		w.roots.set(rec.root, rec);
+		if (w.live.length > 2 * w.kept + 8) w.kept = (w.live = w.live.filter((r) => r.deref())).length;
 		w.live.push(new WeakRef(rec.root));
 		w.mo.observe(rec.root, { childList: true });
 	};

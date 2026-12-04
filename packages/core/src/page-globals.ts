@@ -46,8 +46,9 @@ export type PendingShadow = ShadowRoot & { __og_pending?: RootWait };
 /** The page-wide hooks, each optional: the bundle that sets it may not be on the page. */
 export interface PageGlobals {
 	/** The rewrite restorer: restores a document, fragment or element; the count it restored. `lite`:
-	 *  skip the walk into declarative shadow roots already in the page. */
-	__og_restore?: (root: ParentNode, lite?: number) => number;
+	 *  skip the walk into declarative shadow roots already in the page. `count`: the hosts a later
+	 *  chunk holds; finding fewer after the last restore, it reads the whole page. */
+	__og_restore?: (root: ParentNode, lite?: number, count?: number) => number;
 	/** Set while the page loads a restorer of its own (its document carried none): settles once
 	 *  `__og_restore` is in, or failed to load. An answer read before then waits for it. */
 	__og_restore_ready?: Promise<void>;

@@ -62,8 +62,8 @@ export function report_restores(): void {
 	const w = window as PageGlobals;
 	const run = pageHook('__og_restore');
 	if (run)
-		w.__og_restore = (root, lite) => {
-			const restored = run(root, lite);
+		w.__og_restore = (root, lite, count) => {
+			const restored = run(root, lite, count);
 			report();
 			return restored;
 		};

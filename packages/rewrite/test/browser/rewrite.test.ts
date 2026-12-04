@@ -175,8 +175,7 @@ test('a later chunk’s host a script moved before the last restore is still res
 	const { cards, frame } = await streamed([
 		'<html><head></head><body><div id="top"></div><div id="app">',
 		island('<demo-card> one </demo-card>'),
-		island('<demo-card> two </demo-card>') +
-			'<script>document.getElementById("top").append(document.currentScript.previousElementSibling)</script>',
+		`${island('<demo-card> two </demo-card>')}<script>document.getElementById("top").append(document.currentScript.previousElementSibling)</script>`,
 		'</div></body></html>'
 	]);
 	try {

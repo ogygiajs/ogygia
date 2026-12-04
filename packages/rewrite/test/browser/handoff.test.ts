@@ -5,6 +5,7 @@
 // host hears once the restore is done, and the sheets an `og-shadow` key may name.
 import { afterEach, expect, test, vi } from 'vitest';
 import { cdp, server } from 'vitest/browser';
+import type {} from '@vitest/browser-playwright';
 import { transformMarkup } from '../../src/reversible.ts';
 import { restore, restore_adopt } from '../../src/restore.ts';
 import { report_restores } from '../../src/restore-report.ts';
