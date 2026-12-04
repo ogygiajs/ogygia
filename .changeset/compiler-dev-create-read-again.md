@@ -2,4 +2,4 @@
 '@ogygia/compiler': patch
 ---
 
-In dev, a new route file whose add the watcher dropped is now listed when a sibling's create, first read before the folder landed, is read again after the watcher's quiet window: that second read lists the folders again, and the event replayed to the dev server is the strongest one the server heard of the file (a create over a change). A delete ends the file's pending second read, so a deleted file is never replayed.
+In dev, a route file's create is now read again as a create after the watcher's quiet window, so a create first read before its folder landed lists that folder. A route file event the watcher may have dropped is replayed as a change (with an add beside it for a create), so Vite still reloads what it loaded from the file, and a file deleted in the meantime is never replayed.

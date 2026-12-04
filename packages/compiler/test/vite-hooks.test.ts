@@ -2655,7 +2655,7 @@ describe('the dev server', () => {
 		}
 	});
 
-	it("an add the watcher dropped in a new route folder is listed by the second read of a sibling's create first read before the folder landed, and replayed as a create", async () => {
+	it("an add the watcher dropped in a new route folder is listed by the second read of a sibling's create first read before the folder landed, and replayed as a change and an add", async () => {
 		app();
 		const { p } = await setup('serve');
 		const s = served();
@@ -2678,7 +2678,19 @@ describe('the dev server', () => {
 			before: false,
 			after: true
 		});
-		expect(events).toEqual(['add']);
+		expect(events).toEqual(['change', 'add']);
+	});
+
+	it('a route two new folders deep is listed by its create: every folder above it that was read is read again', async () => {
+		app();
+		const { p } = await setup('serve');
+		const s = served();
+		p.configureServer(s);
+		expect(await load(p, 'ogygia:server/route-csr', 'ssr')).not.toContain('"/a/b"');
+		write('src/routes/a/b/+page.svelte', '<h1>B</h1>\n');
+		const options = write('src/routes/a/b/+page.ts', 'export const csr = true;\n');
+		p.watchChange.call(heard_on(s), options, { event: 'create' });
+		expect(await load(p, 'ogygia:server/route-csr', 'ssr')).toContain('"/a/b"');
 	});
 
 	it('a file heard changed and then created before its second read is replayed as a change and, for the create, an add', async () => {

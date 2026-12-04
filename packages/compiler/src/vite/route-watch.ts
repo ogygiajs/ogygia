@@ -4,13 +4,6 @@ import type { FileEvent } from '../kit.ts';
 // @why chokidar (Vite's watcher) drops a path's `change` that comes within 50 ms of the one it reported, with no trailing event (test: test/vite-hooks.test.ts › a save the watcher reports half-written is read again once it is written)
 const WATCHER_DROPS_CHANGES_MS = 50;
 
-/** The event Vite's watcher (chokidar) emits for each file event a plugin's `watchChange` hears. */
-export const WATCHER_EVENT: Readonly<Record<FileEvent, 'add' | 'change' | 'unlink'>> = {
-	create: 'add',
-	update: 'change',
-	delete: 'unlink'
-};
-
 /** DEV: a dev server a file event is heard on, and the scope it serves in (closed when it closes). */
 export interface RouteServer<S> {
 	readonly scope: Scope;
@@ -19,6 +12,8 @@ export interface RouteServer<S> {
 
 interface SecondRead<S> {
 	readonly file: string;
+	/** the strongest event the server heard of the file since its last second read: a create over
+	 *  an update */
 	readonly event: FileEvent;
 	readonly at: RouteServer<S>;
 	readonly life: Scope;
@@ -32,8 +27,10 @@ interface SecondRead<S> {
  * so a first read can be a write in progress, and an add the watcher drops in a new folder leaves
  * only a sibling's create to list it: the second read is the same event read again (a create lists
  * its folders again). A delete ends the file's second reads still pending.
- * When any read finds a change, the event a watcher may have dropped is `replay`ed, as the event it
- * was, on every open server that heard the file before and has not read it again yet, so each
+ * A file has one second read per server, after the last event that server heard of it, as the
+ * strongest of those events (`watchChange` hears each event once per environment). When any read
+ * finds a change, the event a watcher may have dropped is `replay`ed, as the strongest event it
+ * heard, on every open server that heard the file before and has not read it again yet, so each
  * updates what it ran from the file as it does for any event: the read is shared, so another
  * server's read can be the one that sees the change.
  */
@@ -62,25 +59,30 @@ export class RouteWatch<S> {
 		}
 		if (changed) this.#found(file, at);
 		if (!at) return;
+		let strongest = event;
+		for (const wait of this.#waits.snapshot())
+			if (wait.file === file && wait.at === at) {
+				if (wait.event === 'create') strongest = 'create';
+				wait.life.close();
+			}
 		const life = at.scope.child();
-		this.#waits.add({ file, event, at, life }, life);
+		const wait: SecondRead<S> = { file, event: strongest, at, life };
+		this.#waits.add(wait, life);
 		life.timeout(() => {
-			if (this.#read(file, event)) this.#found(file, null);
+			if (this.#read(file, strongest)) this.#found(file, null);
 			life.close();
 		}, WATCHER_DROPS_CHANGES_MS * 2);
 	}
 
 	/** A read found `file` changed: each second read of it still pending ends, and every server
 	 *  one was pending on heard the file before, so is replayed with the strongest event it heard
-	 *  of it, a create over an update (`heard`: the one that just reported it, not replayed). */
+	 *  of it (`heard`: the one that just reported it, not replayed). */
 	#found(file: string, heard: RouteServer<S> | null): void {
-		const replay = new Map<RouteServer<S>, FileEvent>();
 		for (const wait of this.#waits.snapshot())
 			if (wait.file === file) {
-				if (wait.at !== heard && replay.get(wait.at) !== 'create') replay.set(wait.at, wait.event);
 				wait.life.close();
+				if (wait.at !== heard) this.#replay(wait.at.server, file, wait.event);
 			}
-		for (const [s, event] of replay) this.#replay(s.server, file, event);
 	}
 
 	#read(file: string, event: FileEvent): boolean {
