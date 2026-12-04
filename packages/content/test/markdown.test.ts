@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ParsePlugin } from 'mdsvex/compile';
 import { compile } from 'svelte/compiler';
 import { extensions, ogygiaPreprocess } from '../src/markdown/index.ts';
-import { highlight, normalize_highlight } from '../src/markdown/highlight.ts';
+import { highlight, configure_highlight } from '../src/markdown/highlight.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,7 +23,7 @@ describe('markdown preset', () => {
 	});
 
 	it('the highlighter defaults to the code-only wrapper', () => {
-		expect(normalize_highlight().wrapperClass).toBe('code-only');
+		expect(configure_highlight().wrapperClass).toBe('code-only');
 	});
 });
 

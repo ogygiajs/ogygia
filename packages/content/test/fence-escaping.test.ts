@@ -4,12 +4,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
-import {
-	block_html,
-	fence_highlighter,
-	get_highlighter,
-	normalize_highlight
-} from '../src/markdown/highlight.ts';
+import { configure_highlight, fence_highlighter, get_highlighter } from '../src/markdown/highlight.ts';
 import { default_pipeline } from '../src/markdown/code.ts';
 import { fc } from '@ogygia/config/sim';
 import { decodeText } from '@ogygia/core/plugin/utils';
@@ -17,7 +12,7 @@ import { decodeText } from '@ogygia/core/plugin/utils';
 beforeAll(() => __set_fence_cache_dir(null));
 afterAll(() => __set_fence_cache_dir(undefined));
 
-const cfg = normalize_highlight();
+const cfg = configure_highlight();
 const quiet = { filename: undefined, unknown_language: () => {}, warn: () => {} };
 const render = async (lang: string, meta = '', id: string | null = null) => {
 	const h = fence_highlighter(
@@ -28,7 +23,8 @@ const render = async (lang: string, meta = '', id: string | null = null) => {
 		() => id
 	);
 	const b = h.block('let a = 1;', lang, meta, quiet);
-	return b === null ? '' : block_html(b);
+	if (b === null) return '';
+	return `${b.before}${b.attributes === null ? b.body : `<pre${b.attributes}>${b.body}</pre>`}${b.after}`;
 };
 
 /** The start tags in `html` (what a browser would parse as elements). */

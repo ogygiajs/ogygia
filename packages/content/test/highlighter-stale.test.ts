@@ -22,10 +22,10 @@ vi.mock('@ogygia/machine', async (importOriginal) => {
 	};
 });
 
-const { get_highlighter, normalize_highlight } = await import('../src/markdown/highlight.ts');
+const { get_highlighter, configure_highlight } = await import('../src/markdown/highlight.ts');
 
 it('a highlighter flight that answers STALE starts the highlighter once, never asking again', async () => {
-	const h = await get_highlighter(normalize_highlight());
+	const h = await get_highlighter(configure_highlight());
 	expect(typeof h.marked).toBe('function');
 	expect(asked.count).toBe(1);
 }, 60_000);

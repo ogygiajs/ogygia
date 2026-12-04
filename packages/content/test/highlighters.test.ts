@@ -6,7 +6,7 @@ import { create_highlight } from 'mdsvex/highlight';
 import {
 	get_highlighter,
 	highlight,
-	normalize_highlight,
+	configure_highlight,
 	fence_config_key
 } from '../src/markdown/highlight.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
@@ -79,7 +79,7 @@ it('highlight() names a key it does not take as passed to highlight(), not as a 
 });
 
 it('markdown.langs, which an earlier ogygia took, fails the build and says what loads instead', () => {
-	expect(() => normalize_highlight({ langs: ['js'] } as object)).toThrow(
+	expect(() => configure_highlight({ langs: ['js'] } as object)).toThrow(
 		expect.objectContaining({
 			code: 'content_markdown_option_removed',
 			message: expect.stringContaining('markdown.langs')
@@ -93,8 +93,8 @@ it('two highlight configs are two highlighters, and two cache keys', async () =>
 	expect(await highlight('const x = 1;', 'js', plain)).not.toContain('class="ln"');
 	expect(await highlight('const x = 1;', 'js', numbered)).toContain('class="ln"');
 	const pipe = default_pipeline();
-	expect(fence_config_key(normalize_highlight(plain), pipe)).not.toEqual(
-		fence_config_key(normalize_highlight(numbered), pipe)
+	expect(fence_config_key(configure_highlight(plain), pipe)).not.toEqual(
+		fence_config_key(configure_highlight(numbered), pipe)
 	);
 });
 
@@ -114,7 +114,7 @@ it('snippets, and highlights that alternate configs, make each highlighter once'
 });
 
 it("a fence's +++ / --- marks reach only its own block, and block() answers synchronously", async () => {
-	const h = await get_highlighter(normalize_highlight());
+	const h = await get_highlighter(configure_highlight());
 	const ctx = { filename: undefined, unknown_language() {}, warn() {} };
 	const marked = h.marked('let a = 1;\nlet b = 2;', 'ts', '', ctx, [
 		{ lines: [2], class: 'only-here' }

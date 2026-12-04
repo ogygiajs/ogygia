@@ -2,13 +2,9 @@ import { bench } from '@bench/heisenbench/bench';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { refuse_options } from '../src/markdown/options.ts';
 import {
-	check_twoslash,
 	configure_highlight,
 	highlight,
-	is_map,
-	language_of,
 	on_first_use,
-	tab_stops,
 	__heisenbench as highlight_private
 } from '../src/markdown/highlight.ts';
 import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
@@ -19,6 +15,8 @@ import { page_sections } from '../src/site/search-sections.ts';
 import { __heisenbench as markdown_index } from '../src/markdown/index.ts';
 import { __heisenbench as search } from '../src/site/search.ts';
 import type { Heading } from '../src/index.ts';
+
+const { check_twoslash, is_map, language_of, tab_stops } = highlight_private;
 
 const SIZE = 200;
 const F = '```';

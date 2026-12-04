@@ -2,10 +2,11 @@ import { bench } from '@bench/heisenbench/bench';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { create_highlight, load_default_languages, type HighlightConfig } from 'mdsvex/highlight';
 import {
+	configure_highlight,
 	fence_config_key,
 	highlight,
-	normalize_highlight,
-	render_code
+	render_code,
+	type ResolvedHighlight
 } from '../src/markdown/highlight.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
 import { infostring, type CodePipeline } from '../src/markdown/code.ts';
@@ -113,13 +114,13 @@ const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 type Own = {
 	code: string;
 	meta: string;
-	cfg: ReturnType<typeof normalize_highlight>;
+	cfg: ResolvedHighlight;
 	key: string[];
 };
 
 const own_setup = async (code: string): Promise<Own> => {
 	__set_fence_cache_dir(null);
-	const cfg = normalize_highlight();
+	const cfg = configure_highlight();
 	const key = fence_config_key(cfg, MARKED);
 	await render_code(cfg, MARKED, key, 'x', 'ts', '', AT);
 	await highlight('x', 'ts', {});
