@@ -561,7 +561,15 @@ describe('pnpm formal', () => {
 		] as const)
 			assert.deepEqual(
 				check_models(
-					[{ ...wake, app_calls: { ...wake.app_calls!, sizes: [...wake.app_calls!.sizes, size] } }],
+					[
+						{
+							...wake,
+							app_calls: {
+								...wake.app_calls!,
+								sizes: [...wake.app_calls!.sizes, size]
+							}
+						}
+					],
 					MODULES
 				).failures.map((f) => f.split(':').slice(0, 2).join(':')),
 				[`RegionWake: app_calls counts ${size} among its sizes, ${why}`]
@@ -647,7 +655,10 @@ describe('pnpm formal', () => {
 						...wake,
 						app_calls: {
 							...wake.app_calls!,
-							limits: { ...wake.app_calls!.limits, leave: 'left < MaxLeaves /\\ StillOut(r)' }
+							limits: {
+								...wake.app_calls!.limits,
+								leave: 'left < MaxLeaves /\\ StillOut(r)'
+							}
 						}
 					}
 				],
@@ -708,6 +719,35 @@ describe('pnpm formal', () => {
 					)
 				),
 				out.failures.join('\n')
+			);
+		});
+
+	for (const [what, action, guard, move] of [
+		[
+			'a leave outside app code while its region wakes',
+			'Leaves(r)',
+			'(InAppCall \\/ wake[r] # "waking")',
+			'leave'
+		],
+		['a navigation outside app code', 'NavigatesAway', 'InAppCall', 'navigate away']
+	] as const)
+		it(`fails a design that refuses ${what}, by the move`, () => {
+			const out = check_models(
+				[small_wake()],
+				edited('RegionWake', (text) =>
+					text.replace(
+						new RegExp(`^(${action.replace(/[()]/g, '\\$&')} ==\\n    /\\\\ AppActs)$`, 'm'),
+						`$1\n    /\\ ${guard}`
+					)
+				)
+			);
+			assert.ok(
+				out.failures.some((f) =>
+					f.startsWith(
+						`RegionWake: the app cannot ${move} exactly where the docs let it (AppMay_${move.replace(' ', '_')})`
+					)
+				),
+				out.failures.join('\n') || 'no failure at all'
 			);
 		});
 
