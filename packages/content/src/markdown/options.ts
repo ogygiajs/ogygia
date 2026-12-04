@@ -2,15 +2,15 @@ import { OgygiaError } from '../messages/build.ts';
 import type { CodeOptions, MarkdownOptions } from './index.ts';
 import type { HighlightSettings, MarkdownHighlightOptions } from './highlight.ts';
 
+const COLORS = 'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.';
+const PARSE_PLUGINS = 'Use `parsePlugins`, mdsvex 1.x parse plugins.';
+
 const REMOVED: ReadonlyMap<string, string> = new Map([
-	['themes', 'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'],
-	[
-		'defaultColor',
-		'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'
-	],
+	['themes', COLORS],
+	['defaultColor', COLORS],
 	['transformers', 'Use `highlight.annotations`, mdsvex’s annotation plugins.'],
-	['remark', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
-	['rehype', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
+	['remark', PARSE_PLUGINS],
+	['rehype', PARSE_PLUGINS],
 	[
 		'layout',
 		'Use `templates`, mdsvex 1.x templates, picked with `defaultTemplate` or `selectTemplate`.'
