@@ -2881,6 +2881,26 @@
 			"reason": "the page-facts reader is cancelled when the request ends: a cancel when its owner ends, constant work"
 		},
 		{
+			"id": "packages/core/src/hooks.ts > OgygiaHandle > #serve > request_contexts:4~a844f7",
+			"reason": "the handle's per-request wrap that ends a write in the kept facts' write world (a RequestEvent, not cloneable), constant work; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > keeps_facts",
+			"reason": "one lookup in the build's route table (held in the process's server ports, not replayable), constant work; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > page_facts_began > <anonymous>~7d7871",
+			"reason": "a write's end: one bump of the kept facts' write world for one browser key, constant work; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/core/src/server/render-page.ts > page_kept",
+			"reason": "builds the kept record from the page snapshot (a RequestEvent, not cloneable), constant work but for copying the route's params; run by packages/core/test/render-page-kept.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > route_reader > routes > derived:2~1d3a69",
+			"reason": "the route reader's query for one universal module's `load` export (its run is load_of_text over the file text, read through the query database, not replayable); run by packages/compiler/test/page-reads-build.test.ts"
+		},
+		{
 			"id": "packages/core/src/server/render-page.ts > facts_of",
 			"reason": "reads the request's kept page facts (a Request, not cloneable), constant work; run by packages/core/test/render-page.test.ts"
 		},

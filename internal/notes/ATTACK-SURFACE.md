@@ -6,7 +6,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Request inputs: headers, query, cookies and bodies read from a request
 
-136 entries.
+137 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -39,6 +39,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/early-holes-csp.ts` | `add_early_holes_csp` | `headers.get(name)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `cookies.get(DEVTOOLS_COOKIE)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `headers.get('sec-fetch-site')` | 1 |
+| `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('pv')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_answer` | `searchParams('renew')` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#region_session` | `cookies.get(session_cookie)` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `headers.get('sec-fetch-site')` | 1 |
@@ -149,7 +150,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-129 entries.
+132 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -186,11 +187,14 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/core/src/server/cookie-carry.ts` | `read_value` | `decodeURIComponent` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `#verify_region_mac` | `devalue parse` | 1 |
 | `packages/core/src/server/islands-endpoint.ts` | `render_batch` | `JSON.parse` | 1 |
+| `packages/core/src/server/kept-facts.ts` | `revive_dates` | `JSON.parse` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `decodeURIComponent` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `devalue unflatten` | 1 |
 | `packages/core/src/server/page-facts.ts` | `look_up_page` | `JSON.parse` | 2 |
 | `packages/core/src/server/page-facts.ts` | `settle_streamed` | `JSON.parse` | 1 |
 | `packages/core/src/server/payload.ts` | `decode` | `atob` | 1 |
+| `packages/core/src/server/render-page.ts` | `kept_for` | `devalue parse` | 1 |
+| `packages/core/src/server/render-page.ts` | `kept_for` | `JSON.parse` | 1 |
 | `packages/core/src/shims/kit-remote/client-stub.ts` | `seed_query_responses` | `devalue parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `maps_app_code` | `JSON.parse` | 1 |
 | `packages/devtools/src/build/profiler-maps.ts` | `slim_map` | `JSON.parse` | 1 |
