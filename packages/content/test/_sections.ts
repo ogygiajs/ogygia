@@ -11,5 +11,5 @@ export function sections_of(code: string, filename: string): PageSection[] {
 	const spec = IMPORTED_RE.exec(code)?.[1];
 	if (spec === undefined) return JSON.parse(INLINE_RE.exec(code)![1]!) as PageSection[];
 	const file = path.resolve(path.dirname(filename), JSON.parse(spec) as string);
-	return JSON.parse(JSON.parse(fs.readFileSync(file, 'utf8')) as string) as PageSection[];
+	return JSON.parse(fs.readFileSync(file, 'utf8')) as PageSection[];
 }
