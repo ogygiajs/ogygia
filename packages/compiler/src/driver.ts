@@ -1345,9 +1345,9 @@ export class Compiler implements CoreApp {
 	/**
 	 * Client leg: the runtime chunk + one deterministic chunk per deduped hydrate region. `loaded` —
 	 * the server leg's transformed-module set (the handoff the plugin reads) — gates the emit to
-	 * islands whose HOST the server bundle actually contains; `null` (no handoff: standalone, or a
-	 * client-only build) keeps every prescanned island, as before. Returns the skipped islands, each
-	 * with its host, root-relative and sorted.
+	 * islands one of whose HOSTS the server bundle actually contains; `null` (no handoff: standalone,
+	 * or a client-only build) keeps every prescanned island, as before. Returns the skipped islands,
+	 * each with its region and hosts, root-relative and sorted.
 	 */
 	emit_build_chunks(
 		leg: BuildLeg,
@@ -1362,16 +1362,17 @@ export class Compiler implements CoreApp {
 				name: RUNTIME_ENTRY_NAME + (feat ? `-${feat}` : '')
 			});
 		}
-		const { region_kinds, by_id, registry } = this.program;
-		const skipped: { island: string; host: string }[] = [];
+		const { region_kinds, by_id, registry, id_hosts } = this.program;
+		const skipped: SkippedIsland[] = [];
 		for (const [rid, kind] of region_kinds) {
 			if (kind !== 'hydrate') continue;
 			const virtualPath = by_id.get(rid);
 			if (!virtualPath) continue;
 			if (leg.island_entry_refs.has(rid)) continue;
 			const entry = registry.get(virtualPath);
-			if (entry?.hostPath && !island_host_loaded(entry.hostPath, loaded)) {
-				skipped.push({ island: entry.componentPath ?? virtualPath, host: entry.hostPath });
+			const hosts = entry?.hostPath ? [...(id_hosts.get(rid) ?? [entry.hostPath])] : [];
+			if (!island_host_loaded(hosts, loaded)) {
+				skipped.push({ island: entry?.componentPath ?? virtualPath, region: rid, hosts });
 				continue;
 			}
 			this.emit_island_entry(leg, emitFile, rid, virtualPath);

@@ -161,7 +161,7 @@ export const ANALYSES: readonly Analysis[] = [
 	},
 	{
 		name: 'emit_gate',
-		predicts: 'the islands whose host the server bundle loads',
+		predicts: 'the islands any of whose hosts the server bundle loads',
 		direction: 'over',
 		fallback: 'every island (no handoff emits all)',
 		where: { file: 'compiler/src/link/emit-gate.ts', symbol: 'island_host_loaded' },

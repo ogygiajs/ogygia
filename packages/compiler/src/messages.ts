@@ -1184,18 +1184,23 @@ const WARNED = {
 	}
 };
 
+/** How many skipped islands the `island_chunks_not_emitted` report names before it counts the rest. */
+export const SKIPPED_LISTED = 10;
+
 /** The build's reports: printed at info level with `line(code, args)`, never warned. */
 export const BUILD_REPORTS = {
 	island_chunks_not_emitted: {
 		text: (a: { count: number }): string =>
-			`${a.count} island chunk(s) not emitted: their host modules are not in the server bundle (unreachable from this build's routes).`,
+			`${a.count} island chunk(s) not emitted: none of their host modules is in the server bundle (unreachable from this build's routes).`,
 		details: (): string => prose`
-			The client build found islands whose host components no route of this build renders, so
-			it left their chunks out. Nothing is wrong unless an island is missing from a page that
-			should have it: then check the route that renders its host is part of the build.
+			The client build found islands that no route of this build renders through any of their
+			hosts, so it left their chunks out. An island whose host a route renders always ships,
+			whatever its other hosts. A skipped island is a problem only when a page should have it:
+			then the route that renders one of its hosts is missing from the build.
 
-			The lines below the report name each island's component file and the host the server
-			bundle does not contain, root-relative. A long list names the first ten and counts the
+			The lines below the report name each island's component file, its region id (one
+			component is two islands when it wakes two ways) and the hosts a route must render for it
+			to ship, root-relative. A long list names the first ${SKIPPED_LISTED} and counts the
 			rest.
 		`
 	},

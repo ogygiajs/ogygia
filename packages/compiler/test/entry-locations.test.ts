@@ -489,8 +489,16 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 		});
 		expect(emitted).toEqual([]);
 		expect(skipped).toEqual([
-			{ island: 'src/lib/Chart.svelte', host: 'src/routes/+page.svelte' },
-			{ island: 'src/lib/Widget.svelte', host: 'src/routes/+page.svelte' }
+			{
+				island: 'src/lib/Chart.svelte',
+				region: expect.any(String),
+				hosts: ['src/routes/+page.svelte']
+			},
+			{
+				island: 'src/lib/Widget.svelte',
+				region: expect.any(String),
+				hosts: ['src/routes/+page.svelte']
+			}
 		]);
 	});
 	it('a shared island ships when any of its hosts is in the server bundle, not only the first-sorted one', () => {
@@ -505,7 +513,13 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 			const files: Record<string, string> = {
 				'src/routes/+layout.ts': 'export const csr = false;\n',
 				'src/routes/a/+page.svelte': page,
-				'src/routes/b/+page.svelte': page,
+				'src/routes/b/+page.svelte': `${dedent`
+					<script>
+						import Chart from '$lib/Chart.svelte' with { wake: 'idle' };
+						import Seen from '$lib/Chart.svelte' with { wake: 'visible' };
+					</script>
+					<Chart /><Seen />
+				`}\n`,
 				'src/lib/Chart.svelte': `<p>c</p>\n`
 			};
 			for (const [rel, src] of Object.entries(files)) {
@@ -519,7 +533,21 @@ describe('the driver: entries emitted by name, mapped, and shimmed', () => {
 				loaded: new Set([host_key(path.join(at, 'src/routes/b/+page.svelte'))])
 			});
 			expect(skipped).toEqual([]);
-			expect(emitted.length).toBe(1);
+			expect(emitted.length).toBe(2);
+
+			const none = make(at);
+			const left_out = none.emit_build_chunks(client(none), fake_emit().emit, {
+				emitRuntime: false,
+				loaded: new Set()
+			});
+			expect(left_out.length).toBe(2);
+			expect(left_out[0].region).not.toBe(left_out[1].region);
+			expect(left_out.map((s) => [s.island, s.hosts])).toEqual(
+				expect.arrayContaining([
+					['src/lib/Chart.svelte', ['src/routes/a/+page.svelte', 'src/routes/b/+page.svelte']],
+					['src/lib/Chart.svelte', ['src/routes/b/+page.svelte']]
+				])
+			);
 		} finally {
 			fs.rmSync(at, { recursive: true, force: true });
 		}
