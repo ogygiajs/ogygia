@@ -7285,6 +7285,14 @@
 			"reason": "STALE path only: called by #hydrate's $await give_up, so only a wake whose wait went STALE (its region left while its code loaded) pays its one promise and closure; a wake that lands pays nothing; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
 		},
 		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > throw_mount_failure",
+			"reason": "STALE path only: wake_island's $await give_up, so only a wake whose wait went STALE pays one optional call; a wake that lands pays nothing; packages/core/test/browser/region-own-failure.test.ts › a first effect that takes its own region off the page and then throws is said once, as a failed hydrate runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/render-catcher.ts > RenderCatcher > unmounts > <anonymous>~e1b36a",
+			"reason": "teardown only: runs once when a woken island is let go, a field read and the unmount it wraps (a Svelte flush only after a throw reached the boundary); browser-only, Svelte's unmount does not replay; packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
 			"id": "packages/core/src/runtime/core.ts > say_stale_load > then:1~4b3b40",
 			"reason": "error path only: runs once when a STALE wake's module fails, and says its failure, since nothing else hears it; packages/core/test/browser/hole-lifecycle.test.ts › a module that throws after its region left the page says its failure runs it"
 		},
