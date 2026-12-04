@@ -25,7 +25,7 @@ function load_restorer(w: PageGlobals): Promise<void> {
 			if (!pageHook('__og_restore_adopt')) w.__og_restore_adopt = () => restore_adopt();
 		},
 		(error: unknown) =>
-			void import('./messages.ts').then(
+			import('./messages.ts').then(
 				({ OgygiaError }) => console.error(new OgygiaError('restorer_unloaded'), error),
 				() => console.error(error)
 			)
