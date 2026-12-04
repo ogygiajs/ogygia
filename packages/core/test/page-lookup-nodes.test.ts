@@ -316,6 +316,24 @@ describe('a page lookup', () => {
 		expect(warned.filter((w) => w.includes('outside_page_nodes_differ'))).toEqual([]);
 	});
 
+	it('of a route Kit matches its path elsewhere a second time (a reroute that reads more than the path) is looked up whole from then on, and said once', async () => {
+		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		const kit = new Kit([null, layout_locale, page_heavy]);
+		const warned: string[] = [];
+		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
+			warned.push(a.map(String).join(' '));
+		});
+		for (let view = 0; view < 3; view++) {
+			kit.route = ROUTE;
+			await view_page(kit);
+			kit.route = '/shop/[other]';
+			const out = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
+			expect(out).toContain('<p data-key="locale">fr</p>');
+		}
+		expect(kit.masks).toEqual(['110', null, '110', null, null]);
+		expect(warned.filter((w) => w.includes('outside_page_nodes_differ'))).toHaveLength(1);
+	});
+
 	it('of a route Kit runs more nodes for than the build saw is made again whole, and stays whole', async () => {
 		nodes[ROUTE] = [null, ['locale'], ['heavy']];
 		const kit = new Kit([null, () => ({ team: 'blue' }), layout_locale, page_heavy]);
@@ -407,6 +425,18 @@ describe('a hole whose props carry code', () => {
 		expect(payload_holds_code(props({ text: '["OgygiaRef",1]' }))).toBe(false);
 		expect(payload_holds_code(B64Url.encode('[{"extra":1},["OgygiaRef",2],{}]'))).toBe(true);
 		expect(payload_holds_code('a'.repeat(MAX_REGION_PROPS_LEN + 1))).toBe(true);
+	});
+
+	it('is not decoded for a hole whose keys the build does not know: its answer cannot change', async () => {
+		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		const kit = new Kit([null, layout_locale, page_heavy]);
+		await view_page(kit);
+		const decode = vi.spyOn(B64Url, 'decode');
+		await hole(mint_server_region(UNKNOWN, {}), kit);
+		const decoded = decode.mock.calls.length;
+		decode.mockClear();
+		await hole(mint_server_region(LOCALE, {}), kit);
+		expect(decode.mock.calls.length).toBe(decoded + 1);
 	});
 
 	it('reads keys the build does not know when its payload does not decode', () => {

@@ -406,6 +406,25 @@ describe('the page-read report', () => {
 		`);
 	});
 
+	test('names the module that made a region’s keys unknown, not an earlier reader whose keys are known', () => {
+		const c = compiler_with(
+			{ aaaaaaaaaaaa: '/app/src/Header.svelte' },
+			{ '/app/src/lib/fmt.ts': new Set(['locale']), '/app/src/lib/store.ts': 'unknown' }
+		);
+		const leg = {
+			server: true,
+			relocated: new Map<string, number>(),
+			late_server_regions: new Map<string, string>(),
+			page_reads: null as PageReadAnswers | null,
+			kit: KIT
+		};
+		c.relocate(PLACEHOLDER, leg, bundle);
+		expect(page_read_report(leg.page_reads!, '/app').split('\n').slice(2)).toEqual([
+			'  src/lib/store.ts:7 — `page.data` is spread (1 region)',
+			'    src/Header.svelte → src/lib/nav.ts → src/lib/store.ts'
+		]);
+	});
+
 	test('names the import of Kit that made a region read, in a module seed shaping did not pin', () => {
 		const kit = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
 		const c = compiler_with(

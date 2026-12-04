@@ -33,6 +33,16 @@ describe('the keys a server load returns', () => {
 		],
 		['a module with no load', 'export const prerender = false;', []],
 		[
+			'a load beside other code that names load only as a property or a key',
+			'export const load = () => ({ a: 1 }); export const o = { load: 1 }; export const f = (x) => x.load;',
+			['a']
+		],
+		[
+			'a load with a type annotation',
+			'import type { PageServerLoad } from "./$types"; export const load: PageServerLoad = () => ({ a: 1 });',
+			['a']
+		],
+		[
 			'a return inside a callback, not the load’s',
 			'export const load = () => { const f = () => { return 1; }; return { z: f() }; };',
 			['z']
@@ -129,6 +139,38 @@ describe('the keys a server load returns', () => {
 		[
 			'a returned literal that sets its prototype',
 			'const base = { secret: 1 }; export const load = () => ({ __proto__: base, a: 1 });'
+		],
+		[
+			'a load given its own call, which Kit runs it through',
+			'export function load() { return { a: 1 }; }\nload.call = () => ({ secret: 1 });'
+		],
+		[
+			'a load given a call by defineProperty',
+			'export function load() { return { a: 1 }; }\nObject.defineProperty(load, "call", { value: () => ({ secret: 1 }) });'
+		],
+		[
+			'a load given a new prototype',
+			'export function load() { return { a: 1 }; }\nObject.setPrototypeOf(load, { call: () => ({ secret: 1 }) });'
+		],
+		[
+			'an arrow load given its own call',
+			'export const load = () => ({ a: 1 });\nload.call = () => ({ secret: 1 });'
+		],
+		[
+			'a load patched by Object.assign',
+			'export const load = () => ({ a: 1 });\nObject.assign(load, { call: () => ({ secret: 1 }) });'
+		],
+		[
+			'a load handed to a helper',
+			'import { patch } from "./p";\nexport const load = () => ({ a: 1 });\npatch(load);'
+		],
+		[
+			'a load named by typeof',
+			'export const load = () => ({ a: 1 }); export const kind = typeof load;'
+		],
+		[
+			'a load kept in an object',
+			'export const load = () => ({ a: 1 }); export const loads = { load };'
 		]
 	])('%s is not known', (_, code) => {
 		expect(keys(code)).toBeNull();
