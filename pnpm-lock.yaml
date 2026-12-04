@@ -519,9 +519,9 @@ importers:
       '@ogygia/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@ogygia/data-shake':
+      '@ogygia/datashake':
         specifier: workspace:*
-        version: link:../../packages/data-shake
+        version: link:../../packages/datashake
       '@ogygia/devtools':
         specifier: workspace:*
         version: link:../../packages/devtools
