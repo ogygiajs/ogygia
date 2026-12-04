@@ -597,6 +597,7 @@ class Scoped extends Life implements Scope {
 			} catch (error) {
 				errors.push(error);
 			}
+			if (this._closing) await Promise.resolve();
 		}
 		for (const done of await Promise.allSettled(this._settling ?? []))
 			if (done.status === 'rejected' && this._awaited) errors.push(done.reason);
