@@ -25,6 +25,7 @@ import { emit as dt_emit } from '../events/bus.ts';
 import {
 	OG_FP,
 	OG_LATE,
+	OG_HEAD,
 	OG_LOCATIONS,
 	OG_MARK,
 	OG_OWNER,
@@ -1044,6 +1045,14 @@ function merge_head(new_head: HTMLHeadElement): Element[] {
 			if (node.hasAttribute(OG_OWNER)) add_head_owners(existing, head_owners(node));
 			continue;
 		}
+		const sheet = node.getAttribute(OG_HEAD);
+		const there =
+			sheet === null ? null : current.querySelector(`[${OG_HEAD}="${CSS.escape(sheet)}"]`);
+		if (there !== null) {
+			session().claim_page_head(there);
+			live.set(key, there);
+			continue;
+		}
 		const at = head_slot(node, live);
 		if (node.tagName === 'STYLE') {
 			live.set(key, install_head_style(node, current, at));
@@ -1083,7 +1092,7 @@ function restorer_in(attempt: Life): boolean | Promise<boolean> {
 		wait.later(() => wait.close(), RESTORER_WAIT_MS);
 		ready.then(
 			() => {
-				resolve(true);
+				resolve(page_hook('__og_restore') !== undefined);
 				wait.close();
 			},
 			() => wait.close()
