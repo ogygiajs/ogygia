@@ -4,6 +4,7 @@ import { is_dimensioned } from './dimensions.ts';
 import type { IndexedPage } from './search-sections.ts';
 import type { PageSection } from '../markdown/sections.ts';
 import { OgygiaError } from '../messages/runtime.ts';
+import { first_cause } from '../messages/cause.ts';
 import { flights, STALE } from '@ogygia/machine';
 import { escapeText as esc_html } from '@ogygia/core/plugin/utils';
 import { markup_text } from '@ogygia/core/internal/instruments';
@@ -92,7 +93,7 @@ function data_text(src: string): string {
  * with no text.
  */
 export async function split_sections(page: IndexedPage): Promise<PageSection[]> {
-	return (await import('./search-sections.ts')).page_sections(page, null);
+	return (await load_sections()).page_sections(page, null);
 }
 
 /** A page's plain text, its headings with it, as the search index reads it. */
@@ -116,7 +117,6 @@ function prose_of(sections: readonly PageSection[]): string {
  */
 export async function build_docs(ol: Outline, only?: Collection[]): Promise<SearchDoc[]> {
 	const docs: SearchDoc[] = [];
-	let sections: typeof import('./search-sections.ts') | null = null;
 	const addrs = is_dimensioned(ol) ? await ol.canonicalAddresses() : await ol.addresses();
 	for (const slug of addrs) {
 		const hit = await ol.resolve(slug);
@@ -128,8 +128,7 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 		const title = typeof data.title === 'string' ? data.title : slug;
 
 		if (entry.source) {
-			sections ??= await import('./search-sections.ts');
-			const chunks = await sections.page_sections(entry, slug);
+			const chunks = await (await load_sections()).page_sections(entry, slug);
 			const by_key = new Map<string, SearchDoc>();
 			for (const c of chunks) {
 				const anchor = c.heading?.id ?? '';
@@ -168,6 +167,18 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 		}
 	}
 	return docs;
+}
+
+type SectionsModule = typeof import('./search-sections.ts');
+
+async function load_sections(): Promise<SectionsModule> {
+	try {
+		return await import('./search-sections.ts');
+	} catch (thrown) {
+		throw new OgygiaError('content_search_sections_load_failed', {
+			reason: String(first_cause(thrown))
+		});
+	}
 }
 
 type OramaModule = typeof import('@orama/orama');

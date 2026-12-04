@@ -404,16 +404,22 @@
 			"name": "a page mdsvex refuses fails with content_search_page_refused, saying why"
 		},
 		{
-			"site": "packages/content/src/site/search.ts > build_docs > import:0",
-			"reason": "the section reader, loaded only when a page with a source is indexed; a load that fails rejects the index build with its error as the cause",
+			"site": "packages/content/src/site/search.ts > load_sections > import:0",
+			"reason": "the section reader, loaded on first use so importing the package does not load the markdown compiler; a load that fails is coded content_search_sections_load_failed with its reason",
 			"test": "packages/content/test/search-sections-load.test.ts",
-			"name": "a section reader that does not load rejects the index build with its own error as the cause"
+			"name": "a section reader that does not load fails splitSections and stripProse coded, with its reason"
 		},
 		{
-			"site": "packages/content/src/site/search.ts > split_sections > import:0",
-			"reason": "the section reader, loaded on first use so importing the package does not load the markdown compiler; a load that fails rejects the call with its error",
+			"site": "packages/content/src/site/search.ts > load_sections > catch:0",
+			"reason": "the failed load is caught where the section reader loads, for both the index build and splitSections",
 			"test": "packages/content/test/search-sections-load.test.ts",
-			"name": "a section reader that does not load fails splitSections and stripProse with its own error"
+			"name": "a section reader that does not load fails the index build coded, with its reason"
+		},
+		{
+			"site": "packages/content/src/site/search.ts > load_sections > throw:0",
+			"reason": "the caught load failure becomes content_search_sections_load_failed, with the first cause as its reason",
+			"test": "packages/content/test/search-sections-load.test.ts",
+			"name": "a section reader that does not load fails the index build coded, with its reason"
 		},
 		{
 			"site": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > markup > throw:0",

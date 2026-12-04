@@ -16,6 +16,7 @@ import {
 	type HighlightedBlock
 } from './fence-cache.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
+import { first_cause } from '../messages/cause.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Overlays } from './markers.ts';
 import { escape_braces, SLOT_TAG, TAB_STOP_OK } from './document.ts';
@@ -150,16 +151,8 @@ const PLAIN_LANGUAGES: Readonly<Record<string, LanguageModule | string>> = {
 
 const DEFAULT_WRAPPER = 'code-only';
 const MAX_HIGHLIGHTERS = 4;
-const MAX_CAUSES = 16;
 
 let active: ResolvedHighlight | null = null;
-
-function first_cause(error: unknown): unknown {
-	let at = error;
-	for (let n = 0; at instanceof Error && at.cause !== undefined && n < MAX_CAUSES; n++)
-		at = at.cause;
-	return at;
-}
 
 function not_installed(cause: unknown, name: string): boolean {
 	return (

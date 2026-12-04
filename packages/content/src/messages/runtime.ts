@@ -247,6 +247,16 @@ export const CONTENT_ERRORS = {
 			The next term typed asks again.
 		`
 	},
+	content_search_sections_load_failed: {
+		text: (a: { reason: string }): string =>
+			`the search index could not load its section reader: ${a.reason}`,
+		details: (): string => prose`
+			The search index reads each page's sections with a part of \`@ogygia/content\` it loads
+			on first use, so importing the package does not load the markdown compiler. That part did
+			not load, for the reason the message gives: an install that is broken, or a bundle that
+			left it out. Install \`@ogygia/content\` again, and check what bundles the server.
+		`
+	},
 	content_search_engine_missing: {
 		text: (): string =>
 			`search could not load its engine, "@orama/orama" (a dependency of @ogygia/content)`,
