@@ -463,7 +463,14 @@ export class SpaRouter {
 	}
 
 	invalidateAll(): Promise<void> {
-		return nav().then((n) => (n === STALE ? undefined : n.invalidate_all(this.current_url)));
+		return nav().then((n) =>
+			n === STALE ? undefined : n.invalidate_all(this.current_url, () => this.reload())
+		);
+	}
+
+	/** A soft refresh's answer it cannot merge in place: the browser loads the page whole. */
+	reload(): void {
+		location.reload();
 	}
 
 	invalidate(): Promise<void> {
