@@ -126,6 +126,25 @@ describe("a page read the region's source does not show (#2408)", () => {
 		expect(await reads({ preprocess: [adds_user] })).toEqual({ Hole: true });
 	}, 60_000);
 
+	it('a preprocessor that adds the page import and a page.data read to a component that never mentioned the page: reads', async () => {
+		app('<p>plain</p>\n');
+		const adds_import: PreprocessorGroup = {
+			name: 'adds-import',
+			markup: ({ content, filename }) =>
+				filename?.endsWith('Hole.svelte')
+					? {
+							code: [
+								"<script>import { page } from '$app/state';</script>",
+								content,
+								'<i>{page.data.user}</i>',
+								''
+							].join('\n')
+						}
+					: undefined
+		};
+		expect(await reads({ preprocess: [adds_import] })).toEqual({ Hole: true });
+	}, 60_000);
+
 	it('the same component with no preprocessor: reads nothing', async () => {
 		app(READS_URL);
 		expect(await reads()).toEqual({ Hole: false });

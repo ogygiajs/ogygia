@@ -3095,6 +3095,31 @@ describe('the dev server', () => {
 	});
 });
 
+describe('the seed-shaping plugin', () => {
+	it('that says nothing of what it wants is handed every .svelte module the build compiles', async () => {
+		app();
+		write('node_modules/x-reads/package.json', JSON.stringify({ name: 'x-reads' }));
+		const handed: string[] = [];
+		const tool = definePlugin({
+			name: 'x-reads',
+			build: (b) =>
+				b.pageReads({
+					module: (id: string) => void handed.push(id),
+					settle: async () => {},
+					keys: () => null,
+					route: () => false,
+					why: () => null,
+					dev: async () => ({ keys: null, why: [] })
+				})
+		});
+		const { p } = await setup('build', { plugins: [tool] });
+		const plain = write('src/lib/Plain.svelte', '<p>plain</p>\n');
+		await p.buildStart.call(hook_this('ssr'));
+		await p.transform.call(hook_this('ssr'), '<p>plain</p>\n', plain, { ssr: true });
+		expect(handed).toEqual([plain.split(path.sep).join('/')]);
+	});
+});
+
 describe("the dev bridge: what a dev server's generated server modules read off the compiler serving them", () => {
 	const g = globalThis as Record<symbol, unknown>;
 	/** The globals that name this app's root. */
