@@ -223,13 +223,14 @@ describe('code dialect', () => {
 		expect(text_of(html)).toContain('const s = `a ${b}` + "\\\\n" + {c};');
 	});
 
-	it('a text, txt or plaintext fence renders plain, with no language and no warning', async () => {
+	it('a text, txt or plaintext fence renders plain with no warning, and only text drops its data-lang, as on main', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		try {
 			for (const lang of ['text', 'txt', 'plaintext', 'Text']) {
 				const code = await render(`\`\`\`${lang}\nconst a = "x" <b>\n\`\`\`\n`);
 				expect(code, lang).toContain('const a = &quot;x&quot; &lt;b&gt;');
-				expect(code, lang).not.toContain('data-lang=');
+				if (lang === 'text') expect(code, lang).not.toContain('data-lang=');
+				else expect(code, lang).toContain(`data-lang="${lang}"`);
 				expect(code, lang).not.toContain('class="tok');
 			}
 			expect(warn.mock.calls.map((c) => c.join(' '))).toEqual([]);
