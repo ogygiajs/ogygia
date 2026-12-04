@@ -1721,10 +1721,6 @@
 			"reason": "puts a capture's span recorder in: runs only as a V8 inspector capture starts, constant work; proven in packages/devtools/test/profiler-recorder.test.ts"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > trustedFlights:0 > run",
-			"reason": "starts mdsvex (a dynamic import, then its instance) once and keeps it; mdsvex reaches @ogygia/core's built compiler, which a bench run does not load (see packages/content/bench/markdown.bench.ts); its failed start and retry are proven in packages/content/test/markdown-start.test.ts"
-		},
-		{
 			"id": "packages/core/src/plugin/css.ts > trustedFlights:0~1bae6c > run",
 			"reason": "the dynamic import of the generated virtual:ogygia/router-css, which resolves only under the app's Vite pipeline; its failed read and the read after it are proven against a real Vite dev server in packages/core/test/router-css-dev.test.ts"
 		},
@@ -2834,18 +2830,6 @@
 		},
 		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_query_failed > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/content/src/site/search.ts > section_starts_rise",
-			"reason": "a dev and rules-build check, folded out of production: one compare per heading of a page; run by packages/content/test/search-rules.test.ts"
-		},
-		{
-			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > details",
-			"reason": "a message table entry: wording only"
-		},
-		{
-			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_section_starts > text",
 			"reason": "a message table entry: wording only"
 		},
 		{
@@ -6521,10 +6505,6 @@
 			"reason": "the markdown check above: its prose's {…} expressions, linear in its text but for an unclosed brace (a page Svelte refuses anyway); test/markdown-code.test.ts runs it"
 		},
 		{
-			"id": "packages/compiler/src/parse/scan.ts > frontmatter_end",
-			"reason": "once per markdown check above: two regex runs over the page's first lines; test/markdown-code.test.ts runs it"
-		},
-		{
 			"id": "packages/compiler/src/parse/scan.ts > markdown_prose",
 			"reason": "the markdown check above, only for a markdown page that names import.meta.og.: one CommonMark parse (micromark, linear) and its code tokens blanked; test/markdown-code.test.ts runs it"
 		},
@@ -7017,14 +6997,6 @@
 			"reason": "one Set read per reason (nine), constant work"
 		},
 		{
-			"id": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > build:0~e12236 > stayed",
-			"reason": "once per plugin at config time: one array push, constant work"
-		},
-		{
-			"id": "packages/compiler/src/vite/plugin-api.ts > resolve_plugins > build:0~e12236 > get routesDir",
-			"reason": "a plugin's read of the routes folder: one seam call, constant work"
-		},
-		{
 			"id": "packages/compiler/src/vite/plugin-api.ts > NO_SEAMS > routes_dir",
 			"reason": "the empty seam a plugin sees before the build is set up: throws, constant work"
 		},
@@ -7441,18 +7413,6 @@
 			"reason": "config time: reads the resolved plugin list for markdown extensions once per resolved config, linear in the plugins; packages/content/test/markdown-extensions.test.ts runs it"
 		},
 		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_chain",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_staged",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > rehype_staged > flatMap:0~fb6852",
-			"reason": "joins the app's and the extensions' rehype entries, once per markdown compile (and once per mdsvex start), linear in the entries; packages/content/test/markdown-extensions.test.ts runs it"
-		},
-		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_markdown_extension_invalid > details",
 			"reason": "a message's prose for its docs page and build error: constant text, printed once when the build fails"
 		},
@@ -7651,10 +7611,6 @@
 		{
 			"id": "packages/image/src/pixels.ts > position_of",
 			"reason": "constant work per file encoded: maps a position name to sharp's (reads sharp.strategy, module state the replay cannot clone), next to the encode itself; test/server.test.ts and test/encode-settings.test.ts run it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > map:0~16553b",
-			"reason": "once per held markdown extension per content file compiled (one or two): its name and cache key, the key of the mdsvex instance; test/markdown-extensions.test.ts runs it"
 		},
 		{
 			"id": "packages/image/src/source-urls.ts > source_url",
@@ -8589,22 +8545,6 @@
 			"reason": "constant work per endpoint request around app.verify (core's HMAC, measured in core's capability benches) and parse_recipe (measured); test/server.test.ts runs every refusal"
 		},
 		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > escape_text_lt",
-			"reason": "compile time, once per markdown text node: returns at once without a `<`, else one pass over the text; the markdown compile benches include it"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt",
-			"reason": "a rehype plugin's factory, once per mdsvex start"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt > <anonymous>~7d37cb",
-			"reason": "the plugin's transformer, once per markdown document: starts the walk"
-		},
-		{
-			"id": "packages/content/src/markdown/rehype-text-lt.ts > rehypeTextLt > walk",
-			"reason": "compile time, linear in the document's hast nodes, once per markdown document"
-		},
-		{
 			"id": "packages/image/src/vite/index.ts > image > loader > load",
 			"reason": "build only: one og-image module's load, its cost the encoder's (exempt above), once per image per build; packages/image/e2e runs it"
 		},
@@ -8783,14 +8723,6 @@
 		{
 			"id": "packages/image/src/store.ts > runtime_store",
 			"reason": "once per live server: two mkdirs, two lstats and the store opened; test/server.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > all_exist",
-			"reason": "one stat per file a kept markdown compile's extensions read, on a cache hit only (none for a post with no image); test/markdown-extensions.test.ts runs it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > all_exist > every:0~2b67d5",
-			"reason": "one stat per file a kept markdown compile's extensions read, on a cache hit only (none for a post with no image); test/markdown-extensions.test.ts runs it"
 		},
 		{
 			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > kept",
@@ -10179,10 +10111,6 @@
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > on:2~efa631",
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
-			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
