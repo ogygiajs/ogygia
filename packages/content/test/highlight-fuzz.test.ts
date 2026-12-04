@@ -154,12 +154,19 @@ const ENTITIES: Readonly<Record<string, string>> = {
 const ENTITY_G = /&(?:lt|gt|amp|quot|#39|#123|#125);/g;
 const ENTITY_AT = /^&(?:lt|gt|amp|quot|#39|#123|#125);/;
 
+const ANY_TAG_G = /<[^>]*>/g;
+const LEAD_NL = /^\n/;
+const TRAIL_NL = /\n$/;
+const CODE_BODY = /<code>([\s\S]*)<\/code>/;
+const SPAN_OPEN_G = /<span\b/g;
+const SPAN_CLOSE_G = /<\/span>/g;
+
 function text_of(html: string): string {
-	return html.replace(/<[^>]*>/g, '').replace(ENTITY_G, (e) => ENTITIES[e]!);
+	return html.replace(ANY_TAG_G, '').replace(ENTITY_G, (e) => ENTITIES[e]!);
 }
 
 function shown(source: string): string {
-	return source.replace(/^\n/, '').replace(/\n$/, '');
+	return source.replace(LEAD_NL, '').replace(TRAIL_NL, '');
 }
 
 const TAG = /<\/?([a-z]+)((?:\s+[a-z-]+="[^"<>{}]*")*)\s*>/gy;
@@ -192,14 +199,14 @@ function malformed(html: string): string | null {
 }
 
 function lines_of(html: string): string[] {
-	const body = /<code>([\s\S]*)<\/code>/.exec(html)?.[1] ?? '';
+	const body = CODE_BODY.exec(html)?.[1] ?? '';
 	return body.split('\n');
 }
 
 function line_leaks(html: string): string | null {
 	for (const [i, line] of lines_of(html).entries()) {
-		const opens = line.match(/<span\b/g)?.length ?? 0;
-		const closes = line.match(/<\/span>/g)?.length ?? 0;
+		const opens = line.match(SPAN_OPEN_G)?.length ?? 0;
+		const closes = line.match(SPAN_CLOSE_G)?.length ?? 0;
 		if (opens !== closes) return `line ${i + 1} opens ${opens} spans and closes ${closes}`;
 	}
 	return null;

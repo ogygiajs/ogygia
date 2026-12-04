@@ -5,6 +5,10 @@ import { infostring } from '../src/markdown/code.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
+const DASHES_G = /---/g;
+const ADD_MARK_G = /og-mark og-mark-add/g;
+const SPAN_OPEN_G = /<span/g;
+const SPAN_CLOSE_G = /<\/span>/g;
 const highlight = async (code: string, lang: string, options: InlineMarkerOptions = {}) =>
 	(
 		await render_snippet(
@@ -41,7 +45,7 @@ describe('inline_markers', () => {
 			'js'
 		);
 		expect(html).not.toContain('og-mark');
-		expect(html.match(/---/g)!.length).toBeGreaterThanOrEqual(2);
+		expect(html.match(DASHES_G)!.length).toBeGreaterThanOrEqual(2);
 	});
 
 	it('an unpaired marker is left as-is', async () => {
@@ -66,11 +70,11 @@ describe('inline_markers', () => {
 
 	it('a multi-line highlight closes and reopens per line (spans cannot cross lines)', async () => {
 		const html = await highlight('+++let a = 1;\nlet b = 2;+++', 'js');
-		const opens = html.match(/og-mark og-mark-add/g) ?? [];
+		const opens = html.match(ADD_MARK_G) ?? [];
 		expect(opens.length).toBeGreaterThanOrEqual(2);
 		for (const line of html.split('\n')) {
-			const open = (line.match(/<span/g) ?? []).length;
-			const close = (line.match(/<\/span>/g) ?? []).length;
+			const open = (line.match(SPAN_OPEN_G) ?? []).length;
+			const close = (line.match(SPAN_CLOSE_G) ?? []).length;
 			expect(open).toBe(close);
 		}
 	});
