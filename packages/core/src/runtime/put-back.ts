@@ -1,7 +1,5 @@
 import type { HeldLake } from './lakes.ts';
 
-/** A field as it was before a hydrate's first attempt: a text area's value, a select's options
- *  chosen, or an input's value, tick and half tick. */
 type FieldState =
 	| string
 	| readonly boolean[]
