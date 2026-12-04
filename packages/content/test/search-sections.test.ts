@@ -156,6 +156,24 @@ describe('a page is parsed once', () => {
 		expect(parse).toHaveBeenCalledTimes(1);
 	});
 
+	it('a `meta.headings` entry that is not a heading is skipped, the real ones still split', async () => {
+		const page = {
+			source: async () => PAGE_ONCE,
+			meta: {
+				headings: [
+					'setup',
+					{ depth: 2, text: 'No id' },
+					{ depth: 7, id: 'deep', text: 'Deep' },
+					{ depth: 2, id: 'setup', text: 'Setup' }
+				]
+			}
+		};
+		expect(rows(await split_sections(page))).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.']
+		]);
+	});
+
 	it('a page with no source has no sections', async () => {
 		expect(await split_sections({ meta: { headings: [] } })).toEqual([]);
 		expect(await strip_prose({})).toBe('');
