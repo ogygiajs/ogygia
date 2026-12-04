@@ -354,6 +354,8 @@ export const load: PageServerLoad = async ({ url }) => {
 <SearchPage q={data.q} hits={data.hits} />
 ```
 
+For your own search engine, feed it `await splitSections(entry)` (one `{ heading, text }` per collected heading, plus the lead) or `await stripProse(entry)` (one string). Both take an ENTRY, not its source text, and are async: a `markdown()` page brings the sections its compile already read, so nothing is parsed twice. Never re-strip `await entry.source()` with your own regexes.
+
 ```svelte file=src/routes/+error.svelte
 <script lang="ts">
 	import { page } from '$app/state';

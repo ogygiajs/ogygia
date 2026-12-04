@@ -1,18 +1,23 @@
 import type { Heading } from '../index.ts';
 import { OgygiaError } from '../messages/runtime.ts';
-import { page_parse, type ParsedHeading } from '../markdown/page-parse.ts';
-import { slugify } from '../markdown/slug.ts';
-import { strip_prose } from './search.ts';
+import { page_parse } from '../markdown/page-parse.ts';
+import { compiled_sections, fold_sections, type PageSection } from '../markdown/sections.ts';
 
-declare const __OGYGIA_RULES__: boolean | undefined;
-const RULES: boolean =
-	import.meta.env?.DEV || (typeof __OGYGIA_RULES__ !== 'undefined' ? __OGYGIA_RULES__ : false);
+/** A page as the search index reads it: an entry's lazy `source` and its `meta` (`headings`). */
+type IndexedPage = { source?: () => Promise<string>; meta?: unknown };
 
-const LINE_END_RE = /\r\n|\r|\n/;
+function headings_of(meta: unknown): Heading[] {
+	if (meta && typeof meta === 'object' && 'headings' in meta) {
+		const h = (meta as { headings: unknown }).headings;
+		if (Array.isArray(h)) return h as Heading[];
+	}
+	return [];
+}
 
-function parsed_headings(source: string): readonly ParsedHeading[] {
+async function parsed_sections(source: () => Promise<string>) {
+	const text = await source();
 	try {
-		return page_parse(source).headings;
+		return page_parse(text).sections;
 	} catch (e) {
 		throw new OgygiaError('content_search_page_refused', {
 			message: e instanceof Error ? e.message : String(e)
@@ -20,60 +25,28 @@ function parsed_headings(source: string): readonly ParsedHeading[] {
 	}
 }
 
-function pair_headings(
-	headings: Heading[],
-	parsed: readonly ParsedHeading[]
-): (ParsedHeading | null)[] {
-	let from = 0;
-	return headings.map((h) => {
-		const key = slugify(h.text);
-		for (let i = from; i < parsed.length; i++) {
-			const p = parsed[i]!;
-			if (p.depth === h.depth && (p.id === h.id || slugify(p.text) === key)) {
-				from = i + 1;
-				return p;
-			}
-		}
-		return null;
-	});
-}
-
-/** The rule a page's section starts keep: each on a later line than the one before (null: kept). */
-export function section_starts_rise(starts: readonly number[]): string | null {
-	for (let i = 1; i < starts.length; i++)
-		if (starts[i]! <= starts[i - 1]!)
-			return `heading ${i + 1} starts on line ${starts[i]}, not after heading ${i} (line ${starts[i - 1]})`;
-	return null;
-}
-
 /**
- * Split a page's source into `{ heading, text }` chunks: the lead, then one per collected heading,
- * from where the markdown parser finds it in the source to the next one. A collected heading the
- * source does not show keeps its chunk, with no text.
+ * Split a page into `{ heading, text }` chunks: the lead, then one per collected heading
+ * (`meta.headings`), each with the plain text mdsvex reads under it up to the next one. A page
+ * `markdown()` compiled brings the chunks its compile read, so it is not parsed again; another
+ * source's text is parsed once here. A collected heading the page does not show keeps its chunk,
+ * with no text.
+ *
+ * @heisenbench linear in page
  */
-export function split_sections(
-	source: string,
-	headings: Heading[]
-): { heading: Heading | null; text: string }[] {
-	const lines = source.split(LINE_END_RE);
-	const paired = pair_headings(headings, parsed_headings(source));
-	const starts = paired.flatMap((p) => (p ? [p.start] : []));
-	if (RULES) {
-		const broken = section_starts_rise(starts);
-		if (broken) throw new OgygiaError('content_search_section_starts', { detail: broken });
+export async function split_sections(page: IndexedPage): Promise<PageSection[]> {
+	const { source } = page;
+	if (!source) return [];
+	const compiled = compiled_sections.get(source);
+	if (compiled) return [...compiled];
+	return fold_sections(await parsed_sections(source), headings_of(page.meta));
+}
+
+/** A page's plain text, its headings with it, as the search index reads it. */
+export async function strip_prose(page: IndexedPage): Promise<string> {
+	let out = '';
+	for (const c of await split_sections(page)) {
+		for (const part of [c.heading?.text ?? '', c.text]) if (part) out += out ? ` ${part}` : part;
 	}
-	const text = (from: number, to: number) => strip_prose(lines.slice(from, to).join('\n'));
-	const chunks: { heading: Heading | null; text: string }[] = [
-		{ heading: null, text: text(0, starts[0] ?? lines.length) }
-	];
-	let next = 0;
-	paired.forEach((p, i) => {
-		if (!p) {
-			chunks.push({ heading: headings[i]!, text: '' });
-			return;
-		}
-		next++;
-		chunks.push({ heading: headings[i]!, text: text(p.end + 1, starts[next] ?? lines.length) });
-	});
-	return chunks.filter((c) => c.text || c.heading);
+	return out;
 }

@@ -1,25 +1,95 @@
 // The search index splits a page into sections where the markdown parser found its headings, never
-// where a line merely looks like one (#2281). A page is compiled through the real markdown pipeline
-// for its collected headings, then its source is split as the search index splits it, and every
-// section keeps its own anchor and text.
-import { describe, expect, it } from 'vitest';
+// where a line merely looks like one (#2281). A page compiled through the real markdown pipeline
+// carries the sections its one parse read; another source's text is parsed once by the index.
+// Every section keeps its own anchor and text.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CompilerSession } from 'mdsvex/compile';
 import { dedent } from '@ogygia/core/plugin/utils';
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
-import { split_sections } from '../src/site/search-sections.ts';
+import { markdown } from '../src/formats.ts';
+import { split_sections, strip_prose } from '../src/site/search-sections.ts';
+import type { PageSection } from '../src/markdown/sections.ts';
 import type { Heading } from '../src/index.ts';
 
 const METADATA_RE = /export const metadata = (\{.*?\});/s;
+const SECTIONS_RE = /export const __ogygia_sections = (\[.*?\]);\n/s;
+
+async function compile(source: string, options?: MarkdownOptions, filename = '/x/page.svx') {
+	const out = await ogygiaPreprocess(options).markup?.({ content: source, filename });
+	return (out as { code: string }).code;
+}
+
+/** The page module a compile gives, as the markdown format reads it. */
+function module_of(code: string, source: () => Promise<string>) {
+	return {
+		default: () => null,
+		metadata: JSON.parse(METADATA_RE.exec(code)![1]!) as Record<string, unknown>,
+		__ogygia_source: source,
+		__ogygia_sections: JSON.parse(SECTIONS_RE.exec(code)![1]!) as PageSection[]
+	};
+}
+
+const rows = (chunks: PageSection[]) => chunks.map((c) => [c.heading?.id ?? null, c.text]);
 
 /** The page compiled as `/x/page.svx`, then split as the search index splits it: [anchor, text]. */
 async function sections(source: string, options?: MarkdownOptions) {
-	const out = await ogygiaPreprocess(options).markup?.({
-		content: source,
-		filename: '/x/page.svx'
-	});
-	const code = (out as { code: string }).code;
-	const { headings } = JSON.parse(METADATA_RE.exec(code)![1]) as { headings: Heading[] };
-	return split_sections(source, headings).map((c) => [c.heading?.id ?? null, c.text]);
+	const code = await compile(source, options);
+	const entry = await markdown({ './page.svx': module_of(code, async () => source) }).get('page');
+	return rows(await split_sections(entry!));
 }
+
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+describe('a page is parsed once', () => {
+	const PAGE_ONCE = dedent`
+		Lead.
+
+		## Setup
+
+		Run it.
+	`;
+
+	it('a compiled page is parsed once by its compile, and its sections come from that parse', async () => {
+		const parse = vi.spyOn(CompilerSession.prototype, 'parse');
+		const code = await compile(PAGE_ONCE, undefined, '/x/once.svx');
+		expect(parse).toHaveBeenCalledTimes(1);
+		const read = vi.fn(async () => PAGE_ONCE);
+		const entry = await markdown({ './page.svx': module_of(code, read) }).get('page');
+		expect(rows(await split_sections(entry!))).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it.']
+		]);
+		expect(await strip_prose(entry!)).toBe('Lead. Setup Run it.');
+		expect(parse).toHaveBeenCalledTimes(1);
+		expect(read).not.toHaveBeenCalled();
+	});
+
+	it('a source the compile did not read is parsed once, and once only for the same text', async () => {
+		const parse = vi.spyOn(CompilerSession.prototype, 'parse');
+		const text = dedent`
+			${PAGE_ONCE}
+
+			Once more.
+		`;
+		const page = {
+			source: async () => text,
+			meta: { headings: [{ depth: 2, id: 'setup', text: 'Setup' }] }
+		};
+		expect(rows(await split_sections(page))).toEqual([
+			[null, 'Lead.'],
+			['setup', 'Run it. Once more.']
+		]);
+		await strip_prose(page);
+		expect(parse).toHaveBeenCalledTimes(1);
+	});
+
+	it('a page with no source has no sections', async () => {
+		expect(await split_sections({ meta: { headings: [] } })).toEqual([]);
+		expect(await strip_prose({})).toBe('');
+	});
+});
 
 describe('search sections in `:::` blocks (#2281)', () => {
 	it('headings inside a `::: tabs` group each start their own section', async () => {
@@ -41,9 +111,9 @@ describe('search sections in `:::` blocks (#2281)', () => {
 				After text.
 			`)
 		).toEqual([
-			[null, 'Lead ::: tabs == One'],
-			['alpha', 'Alpha text a == Two'],
-			['beta', 'Beta text b :::'],
+			[null, 'Lead'],
+			['alpha', 'Alpha text a'],
+			['beta', 'Beta text b'],
 			['after', 'After text.']
 		]);
 	});
@@ -70,9 +140,9 @@ describe('search sections in `:::` blocks (#2281)', () => {
 				After text.
 			`)
 		).toEqual([
-			[null, 'Lead ::: tip'],
-			['in-tip', 'Tip text. ::: ::: details ::: warning'],
-			['deep', 'Deep text. ::: :::'],
+			[null, 'Lead TIP'],
+			['in-tip', 'Tip text. Details WARNING'],
+			['deep', 'Deep text.'],
 			['after', 'After text.']
 		]);
 	});
@@ -95,12 +165,12 @@ describe('split_sections on any source (#2281)', () => {
 		{ depth: 2, id: 'setup', text: 'Setup' },
 		{ depth: 2, id: 'usage', text: 'Usage' }
 	];
-	const split = (source: string, hs = headings()) =>
-		split_sections(source, hs).map((c) => [c.heading?.id ?? null, c.text]);
+	const split = async (source: string, hs = headings()) =>
+		rows(await split_sections({ source: async () => source, meta: { headings: hs } }));
 
-	it('a source with CRLF line ends splits at its headings', () => {
+	it('a source with CRLF line ends splits at its headings', async () => {
 		expect(
-			split('Lead.\r\n\r\n## Setup\r\n\r\nRun it.\r\n\r\n## Usage\r\n\r\nUse it.\r\n')
+			await split('Lead.\r\n\r\n## Setup\r\n\r\nRun it.\r\n\r\n## Usage\r\n\r\nUse it.\r\n')
 		).toEqual([
 			[null, 'Lead.'],
 			['setup', 'Run it.'],
@@ -108,21 +178,21 @@ describe('split_sections on any source (#2281)', () => {
 		]);
 	});
 
-	it('a source with lone CR line ends splits at its headings', () => {
-		expect(split('Lead.\r\r## Setup\r\rRun it.\r\r## Usage\r\rUse it.\r')).toEqual([
+	it('a source with lone CR line ends splits at its headings', async () => {
+		expect(await split('Lead.\r\r## Setup\r\rRun it.\r\r## Usage\r\rUse it.\r')).toEqual([
 			[null, 'Lead.'],
 			['setup', 'Run it.'],
 			['usage', 'Use it.']
 		]);
 	});
 
-	it('a heading the source does not have keeps its section, and the others keep theirs', () => {
+	it('a heading the source does not have keeps its section, and the others keep theirs', async () => {
 		const hs: Heading[] = [
 			{ depth: 2, id: 'setup', text: 'Setup' },
 			{ depth: 2, id: 'gone', text: 'Gone' },
 			{ depth: 2, id: 'usage', text: 'Usage' }
 		];
-		expect(split(PAGE, hs)).toEqual([
+		expect(await split(PAGE, hs)).toEqual([
 			[null, 'Lead.'],
 			['setup', 'Run it.'],
 			['gone', ''],
@@ -130,13 +200,13 @@ describe('split_sections on any source (#2281)', () => {
 		]);
 	});
 
-	it('two collected headings with one text pair with two headings in the source, never one twice', () => {
+	it('two collected headings with one text pair with two headings in the source, never one twice', async () => {
 		const hs: Heading[] = [
 			{ depth: 2, id: 'setup', text: 'Setup' },
 			{ depth: 2, id: 'setup-1', text: 'Setup' },
 			{ depth: 2, id: 'usage', text: 'Usage' }
 		];
-		expect(split(PAGE, hs)).toEqual([
+		expect(await split(PAGE, hs)).toEqual([
 			[null, 'Lead.'],
 			['setup', 'Run it.'],
 			['setup-1', ''],
@@ -144,10 +214,10 @@ describe('split_sections on any source (#2281)', () => {
 		]);
 	});
 
-	it('an explicit `{#id}` pairs a heading whose text the id does not spell', () => {
+	it('an explicit `{#id}` pairs a heading whose text the id does not spell', async () => {
 		const hs: Heading[] = [{ depth: 2, id: 'start', text: 'Getting started' }];
 		expect(
-			split(
+			await split(
 				dedent`
 					Lead.
 
@@ -345,8 +415,8 @@ describe('search sections follow the parsed headings (#2281)', () => {
 				Use text.
 			`)
 		).toEqual([
-			[null, 'Lead ::: tip Mind this Tip text. :::'],
-			['install', 'Install text. ::: details More. :::'],
+			[null, 'Lead Mind this Tip text.'],
+			['install', 'Install text. Details More.'],
 			['use', 'Use text.']
 		]);
 	});
@@ -406,7 +476,9 @@ describe('search sections follow the parsed headings (#2281)', () => {
 describe('a page the search index cannot read', () => {
 	const A: Heading[] = [{ depth: 2, id: 'a', text: 'A' } as Heading];
 
-	it('a page mdsvex refuses fails with content_search_page_refused, saying why', () => {
+	const page_of = (text: string) => ({ source: async () => text, meta: { headings: A } });
+
+	it('a page mdsvex refuses fails with content_search_page_refused, saying why', async () => {
 		const page = dedent`
 			a[^1]
 
@@ -414,7 +486,7 @@ describe('a page the search index cannot read', () => {
 
 			y
 		`;
-		expect(() => split_sections(page, A)).toThrow(
+		await expect(split_sections(page_of(page))).rejects.toThrow(
 			expect.objectContaining({
 				code: 'content_search_page_refused',
 				message: expect.stringContaining('[^1] has no definition')
@@ -422,7 +494,7 @@ describe('a page the search index cannot read', () => {
 		);
 	});
 
-	it('a :::name directive, which only the page compile has a component for, is read through', () => {
+	it('a :::name directive, which only the page compile has a component for, is read through', async () => {
 		const page = dedent`
 			:::tip
 			x
@@ -432,7 +504,7 @@ describe('a page the search index cannot read', () => {
 
 			y
 		`;
-		expect(split_sections(page, A).at(-1)).toEqual({
+		expect((await split_sections(page_of(page))).at(-1)).toEqual({
 			heading: A[0],
 			text: 'y'
 		});

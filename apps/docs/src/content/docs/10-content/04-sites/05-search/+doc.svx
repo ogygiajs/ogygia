@@ -109,6 +109,22 @@ The engine itself is a *contract rather than a fixed dependency*. Orama is the d
 
 :::
 
+## Sections for your own index
+
+The index reads each page once. A page that `markdown()` compiled brings the plain text its compile read, split by heading, so building the index parses nothing again. A page from a source of your own (a CMS that hands back markdown) is parsed once, when the index reads it. To feed the same sections to another engine, pass an entry to `splitSections`, or to `stripProse` for the page's plain text in one string. Both are async:
+
+```ts
+import { splitSections, stripProse } from '@ogygia/content';
+
+const entry = await guides.get('install'); // an entry of a content() collection
+for (const { heading, text } of await splitSections(entry)) {
+  // heading: one of entry.meta.headings, or null for the text before the first one
+}
+const all = await stripProse(entry);
+```
+
+The text is what a reader sees: code blocks, tags and markdown marks are left out, and a `:::` container or tab group reads as its content.
+
 ## Do / don't
 
 - *Do* ship the static index for a prerendered site. An on-device worker is faster to serve, works offline, and the server never sees a keystroke.

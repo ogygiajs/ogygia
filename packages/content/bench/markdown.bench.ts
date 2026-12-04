@@ -1,7 +1,7 @@
 // The markdown pipeline's own passes on docs-shaped pages (frontmatter, nested headings, prose
 // with inline code and links, fences, code groups, callout containers): the frontmatter parser
 // over a site's worth of pages, the tab-group and container rewrites, the heading collector (TOC
-// ids, scoping, dedupe), and the search index's section split, prose strip and excerpt.
+// ids, scoping, dedupe), the page parse, and the search index's section fold, split and excerpt.
 //
 // The pages are generated, not read from apps/docs: a docs edit must never move these counts.
 // The full `ogygiaPreprocess` run (mdsvex, highlighted fences) reaches @ogygia/core's built
@@ -9,10 +9,12 @@
 import { bench } from '@bench/heisenbench/bench';
 import { transform_containers } from '../src/markdown/containers.ts';
 import { parseFrontmatter } from '../src/markdown/frontmatter.ts';
-import { compile } from 'mdsvex/compile';
+import { compile, type TextSection } from 'mdsvex/compile';
 import { document_plugin } from '../src/markdown/document.ts';
+import { page_parse } from '../src/markdown/page-parse.ts';
+import { fold_sections } from '../src/markdown/sections.ts';
 import { transform_tabs } from '../src/markdown/tabs.ts';
-import { excerpt_of, strip_prose } from '../src/site/search.ts';
+import { excerpt_of } from '../src/site/search.ts';
 import { split_sections } from '../src/site/search-sections.ts';
 import type { Heading } from '../src/index.ts';
 
@@ -123,6 +125,20 @@ function sectioned(sections: number): { source: string; headings: Heading[] } {
 	return { source, headings };
 }
 
+/** A long page's plain-text sections, and the `##` headings its collector would hand the fold. */
+function folded(sections: number): { sections: TextSection[]; headings: Heading[] } {
+	const { source, headings } = sectioned(sections);
+	return { sections: page_parse(source).sections, headings };
+}
+
+/** A docs site's pages as the search index reads them: one plain text per page, `k` times longer. */
+const site_text = (count: number, k: number): string[] =>
+	site(count, k).map((s) =>
+		page_parse(s)
+			.sections.map((x) => x.text)
+			.join(' ')
+	);
+
 const DOCUMENT = {
 	file: 'page.md',
 	heading_ids: true,
@@ -164,19 +180,51 @@ bench(
 	}
 );
 
+/** A run's own copy of the page: the parse cache keeps a page it has read, and a growth run must
+ *  count the parse, not the cache. */
+class Fresh {
+	#round = 0;
+	of(source: string): string {
+		return `${source}\n${this.#round++}\n`;
+	}
+}
+
 bench(
-	'search: split a long page into sections and strip their prose',
-	({ source, headings }) => split_sections(source, headings).length,
-	{ setup: () => sectioned(20), scale: (_ctx, k) => sectioned(20 * k) }
+	'page parse: the plain text of a long page, by heading',
+	({ source, fresh }) => page_parse(fresh.of(source)).sections.length,
+	{
+		setup: () => ({ source: doc_page(5, 20), fresh: new Fresh() }),
+		scale: (ctx, k) => ({ source: doc_page(5, 20 * k), fresh: ctx.fresh })
+	}
 );
 
 bench(
-	'search: strip and excerpt a docs site for a two-word query',
-	({ sources }) => {
+	'search: fold a long page into its collected sections',
+	({ sections, headings }) => fold_sections(sections, headings).length,
+	{ setup: () => folded(20), scale: (_ctx, k) => folded(20 * k) }
+);
+
+bench(
+	'search: split a page markdown() did not compile, parsed once, into sections',
+	async ({ source, headings, fresh }) => {
+		const text = fresh.of(source);
+		return (await split_sections({ source: async () => text, meta: { headings } })).length;
+	},
+	{
+		setup: () => ({ ...sectioned(20), fresh: new Fresh() }),
+		scale: (ctx, k) => ({ ...sectioned(20 * k), fresh: ctx.fresh })
+	}
+);
+
+bench(
+	'search: excerpt a docs site for a two-word query',
+	({ texts }) => {
 		let n = 0;
-		for (const s of sources) n += excerpt_of(strip_prose(s), ['lake', 'frozen']).length;
+		for (const t of texts) n += excerpt_of(t, ['lake', 'frozen']).length;
 		return n;
 	},
-	// Grows the pages, not their number: a longer page is where a strip pass could go superlinear.
-	{ setup: () => ({ sources: site(60) }), scale: (_ctx, k) => ({ sources: site(60, k) }) }
+	{
+		setup: () => ({ texts: site_text(60, 1) }),
+		scale: (_ctx, k) => ({ texts: site_text(60, k) })
+	}
 );

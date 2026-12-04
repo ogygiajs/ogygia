@@ -14,7 +14,10 @@
 import fs from 'node:fs';
 import type { PreprocessorGroup } from 'svelte/compiler';
 import {
-	compile_async,
+	CompilerSession,
+	compile_inputs,
+	parsed_text,
+	type CompileResult,
 	type MathRenderer,
 	type ParsePlugin,
 	type TemplateOptions
@@ -32,6 +35,7 @@ import { module_script, try_region_emit } from './region-emit.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
 import { DEFAULT_OVERRIDE_TAGS, document_plugin, SLOT_TAG } from './document.ts';
+import { fold_sections, type PageSection } from './sections.ts';
 import {
 	configure_highlight,
 	fence_config_key,
@@ -409,10 +413,12 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				fence_highlighter(await get_highlighter(cfg), cfg, pipeline, config_key, doc.facts.code_id)
 			);
 			const highlighter = override_tags.includes('pre') ? slotted_pre(blocks) : blocks;
-			let result;
+			let result: CompileResult;
+			let sections: PageSection[];
 			try {
 				math_renderer ??= typeof math === 'object' ? await load_math(math) : math;
-				result = await compile_async(raw, {
+				const session = new CompilerSession();
+				const inputs = compile_inputs({
 					filename: path,
 					parse_plugins: [
 						...parsePlugins,
@@ -433,6 +439,18 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 						}
 					}
 				});
+				const parsed = session.parse(raw, inputs);
+				try {
+					await session.settle(parsed);
+					sections = fold_sections(
+						parsed_text(parsed, { code_blocks: false }).sections,
+						outline ? doc.facts.headings : []
+					);
+				} catch (e) {
+					session.drop(parsed);
+					throw e;
+				}
+				result = session.render(parsed, inputs);
 			} catch (e) {
 				if (e instanceof OgygiaError) throw e;
 				throw new OgygiaError('content_markdown_compile_failed', {
@@ -476,6 +494,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			const lines: string[] = [];
 			const src = source_line(filename);
 			if (src) lines.push(src);
+			lines.push(`export const __ogygia_sections = ${script_json(sections, true)};`);
 			lines.push(`export const __ogygia_css = ${JSON.stringify(content_css_key(path))};`);
 			lines.push(...extra);
 			if (

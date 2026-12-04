@@ -15,8 +15,8 @@ const mint_site = (
 	opts: Partial<Parameters<typeof siteRaw>[0]> = {}
 ) => siteRaw({ outline: outlineArg, ...opts });
 import { ogygiaPreprocess, type MarkdownOptions } from '../src/markdown/index.ts';
-import { build_docs, orama_engine, rerank, strip_prose } from '../src/site/search.ts';
-import { split_sections } from '../src/site/search-sections.ts';
+import { build_docs, orama_engine, rerank } from '../src/site/search.ts';
+import { split_sections, strip_prose } from '../src/site/search-sections.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 type Meta = { headings: Heading[] };
@@ -734,7 +734,9 @@ describe('link audit', () => {
 });
 
 describe('search — projection', () => {
-	it('strip_prose removes frontmatter, code, tags, markdown syntax', () => {
+	const page = (src: string) => ({ source: async () => src });
+
+	it('strip_prose removes frontmatter, code, tags, markdown syntax', async () => {
 		const src = `${dedent`
 				---
 				title: X
@@ -750,22 +752,23 @@ describe('search — projection', () => {
 				const y = 2;
 				\`\`\`
 			`}\n`;
-		expect(strip_prose(src)).toBe('Heading Some bold and code and a link.');
+		expect(await strip_prose(page(src))).toBe('Heading Some bold and code and a link.');
 	});
 
 	// tags are cut where the browser cuts them (#1370): a `<` that opens no tag is a word's, a `>` in
 	// a quoted value stays inside its tag, a script's text is not prose, inline code is literal text
-	it('strip_prose keeps the words the browser shows, whatever the tags hold', () => {
-		expect(strip_prose('a < b and c > d')).toBe('a < b and c d');
-		expect(strip_prose('<a title="x>y" data-q=\'"\'>go</a> on')).toBe('go on');
-		expect(strip_prose('<p>one</p><script>if (a < b) x()</script><style>p{}</style>two')).toBe(
+	it('strip_prose keeps the words the browser shows, whatever the tags hold', async () => {
+		const strip = (src: string) => strip_prose(page(src));
+		expect(await strip('a &lt; b and c > d')).toBe('a < b and c > d');
+		expect(await strip('<a title="x>y" data-q=\'"\'>go</a> on')).toBe('go on');
+		expect(await strip('<p>one</p><script>if (a < b) x()</script><style>p{}</style>two')).toBe(
 			'one two'
 		);
-		expect(strip_prose('use `<script>` here. More text.')).toBe('use script here. More text.');
-		expect(strip_prose('<!-- a <b>note</b> --> kept')).toBe('kept');
+		expect(await strip('use `<script>` here. More text.')).toBe('use <script> here. More text.');
+		expect(await strip('<!-- a <b>note</b> --> kept')).toBe('kept');
 	});
 
-	it('split_sections chunks by heading, aligned to collected headings', () => {
+	it('split_sections chunks by heading, aligned to collected headings', async () => {
 		const source = dedent`
 				# Install
 
@@ -783,7 +786,7 @@ describe('search — projection', () => {
 			{ depth: 2 as const, id: 'setup', text: 'Setup' },
 			{ depth: 2 as const, id: 'usage', text: 'Usage' }
 		];
-		const chunks = split_sections(source, headings);
+		const chunks = await split_sections({ source: async () => source, meta: { headings } });
 		expect(chunks.map((c) => c.heading?.id ?? null)).toEqual([null, 'setup', 'usage']);
 		expect(chunks[1].text).toContain('Run the installer');
 	});

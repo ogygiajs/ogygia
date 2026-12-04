@@ -41,20 +41,22 @@ vi.mock('mdsvex/compile', async (importOriginal) => {
 			}
 			return real.compile_inputs(...args);
 		},
-		compile_async: async (...args: Parameters<typeof real.compile_async>) => {
-			if (fail.compile > 0) {
-				fail.compile--;
-				throw new Error('a plugin failed');
+		CompilerSession: class extends real.CompilerSession {
+			override render(...args: Parameters<InstanceType<typeof real.CompilerSession>['render']>) {
+				if (fail.compile > 0) {
+					fail.compile--;
+					throw new Error('a plugin failed');
+				}
+				const out = super.render(...args);
+				if (fail.metadata_spacing > 0) {
+					fail.metadata_spacing--;
+					return {
+						...out,
+						code: out.code.replace('export const metadata = ', 'export const metadata= ')
+					};
+				}
+				return out;
 			}
-			const out = await real.compile_async(...args);
-			if (fail.metadata_spacing > 0) {
-				fail.metadata_spacing--;
-				return {
-					...out,
-					code: out.code.replace('export const metadata = ', 'export const metadata= ')
-				};
-			}
-			return out;
 		}
 	};
 });

@@ -203,23 +203,13 @@ export const CONTENT_ERRORS = {
 			the next change. Fix the content, or the outline.
 		`
 	},
-	content_search_section_starts: {
-		text: (a: { detail: string }): string =>
-			`a page's search sections are out of order: ${a.detail}`,
-		details: (): string => prose`
-			The search index splits each page into sections at its headings, in the order the page
-			lists them. Two headings found on one line, or a later one found above an earlier one,
-			would hand one section's text to another. This is a bug in ogygia: please report it with
-			the page's source.
-		`
-	},
 	content_search_page_refused: {
 		text: (a: { message: string }): string =>
 			`the search index cannot read a page, mdsvex refuses it: ${a.message}`,
 		details: (): string => prose`
-			The search index reads each page's headings with mdsvex, the parser that compiles it. A
-			page mdsvex refuses (a footnote with no definition, say) has no sections to index. The
-			page's own compile fails with the same fault: fix the page where the message says.
+			The search index reads a page that markdown() did not compile (a source's own text) with
+			mdsvex, the parser markdown() compiles with. A page mdsvex refuses (a footnote with no
+			definition, say) has no sections to index. Fix the page where the message says.
 		`
 	},
 	content_search_index_fetch_failed: {

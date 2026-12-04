@@ -1,4 +1,4 @@
-import type { Heading, LinkRef } from '../index.ts';
+import type { LinkRef } from '../index.ts';
 import { href_of, OUTLINE_TOKEN, type Collection, type Outline } from './outline.ts';
 import { is_dimensioned } from './dimensions.ts';
 import { OgygiaError } from '../messages/runtime.ts';
@@ -66,9 +66,8 @@ export type SearchOptions = {
 	base?: string;
 };
 
-/** Light markdown/svx strip for index text: fences, tags, inline markers. Not a parser — good
- *  enough for tokenization. */
-export function strip_prose(src: string): string {
+/** A data-only entry's display fields as index text: fences, tags and inline markers out. */
+function data_text(src: string): string {
 	const literal = src
 		.replace(FRONTMATTER_BLOCK_RE, '')
 		.replace(CODE_FENCE_G, ' ')
@@ -101,11 +100,10 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 		if (!entry) continue;
 		const data = entry.data as { title?: string; summary?: string };
 		const title = typeof data.title === 'string' ? data.title : slug;
-		const headings = extract_headings(entry.meta);
 
 		if (entry.source) {
 			const { split_sections } = await import('./search-sections.ts');
-			const chunks = split_sections(await entry.source(), headings);
+			const chunks = await split_sections(entry);
 			const by_key = new Map<string, SearchDoc>();
 			for (const c of chunks) {
 				const anchor = c.heading?.id ?? '';
@@ -139,19 +137,11 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 				title,
 				section: hit.record.section,
 				heading: '',
-				text: strip_prose(`${summary} ${extra}`)
+				text: data_text(`${summary} ${extra}`)
 			});
 		}
 	}
 	return docs;
-}
-
-function extract_headings(meta: unknown): Heading[] {
-	if (meta && typeof meta === 'object' && 'headings' in meta) {
-		const h = (meta as { headings: unknown }).headings;
-		if (Array.isArray(h)) return h as Heading[];
-	}
-	return [];
 }
 
 type OramaModule = typeof import('@orama/orama');

@@ -1,4 +1,9 @@
-import { HeadingIdError, type NodeView, type ParsePlugin, type PluginContext } from 'mdsvex/compile';
+import {
+	HeadingIdError,
+	type NodeView,
+	type ParsePlugin,
+	type PluginContext
+} from 'mdsvex/compile';
 import { random } from '@ogygia/machine';
 import { fnv1a32 } from '@ogygia/core/plugin/utils';
 import type { Heading, LinkRef } from '../index.ts';
@@ -138,7 +143,8 @@ function trim_end(node: View, ctx: PluginContext): void {
 	if (kept) node.append('text', kept);
 }
 
-/** The plugin for one document, and what it collects. `source` is the text mdsvex parses. */
+/** The plugin for one document, and what it collects. `source` is the text mdsvex parses.
+ *  @heisenbench linear in source */
 export function document_plugin(
 	source: string,
 	o: DocumentOptions
