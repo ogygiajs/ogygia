@@ -218,8 +218,13 @@ bench(
 			highlight: false,
 			parse_plugins: ext.parse as unknown as ParsePlugin[]
 		});
-		const done = ext.finish(out.code, post);
-		return done.code.length + done.lines.length + ext.cache_key().length;
+		const done = ext.finish(out.code, post, out.metadata ?? {});
+		return (
+			done.code.length +
+			done.lines.length +
+			Object.keys(done.metadata).length +
+			ext.cache_key().length
+		);
 	},
 	{
 		setup: () => {

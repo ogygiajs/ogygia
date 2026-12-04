@@ -1,0 +1,230 @@
+// The small steps around the highlighter and the page parse, each as its own case: the markdown
+// option check and the camelCase to mdsvex names, the tab-stop pass, a twoslash map's alias walk
+// and map check, a twoslash fence read for what it cannot show, a titled fence, the macro check's
+// text ranges and the search text of a page.
+import { bench } from '@bench/heisenbench/bench';
+import { mdsvex_names, refuse_options } from '../src/markdown/options.ts';
+import {
+	configure_highlight,
+	highlight,
+	is_map,
+	language_of,
+	on_first_use,
+	tab_stops,
+	TAB_STOP_OK
+} from '../src/markdown/highlight.ts';
+import { __set_fence_cache_dir, type HighlightedBlock } from '../src/markdown/fence-cache.ts';
+import { text_ranges } from '../src/markdown/text-ranges.ts';
+import { strip_prose } from '../src/site/search-sections.ts';
+import type { Heading } from '../src/index.ts';
+
+const SIZE = 200;
+const F = '```';
+
+/** A run's own copy of an input: a cache keeps what it has read, and a run must count the work. */
+class Fresh {
+	#round = 0;
+	of(text: string): string {
+		return `${text}\n${this.#round++}\n`;
+	}
+}
+
+const quiet = () => {
+	__set_fence_cache_dir(null);
+	console.warn = () => {};
+};
+
+const offered = (n: number): { options: object; keys: ReadonlySet<string> } => {
+	const keys = Array.from({ length: n }, (_, i) => `optionKey${i}`);
+	return { options: Object.fromEntries(keys.map((k) => [k, true])), keys: new Set(keys) };
+};
+
+bench(
+	'markdown options: a config of many offered keys is checked (linear)',
+	({ options, keys }) => (refuse_options(options, 'markdown.', keys), keys.size),
+	{ setup: () => offered(SIZE), scale: (_ctx, k) => offered(SIZE * k) }
+);
+
+bench(
+	'markdown options: a snake_case key fails, listing many options (linear)',
+	({ keys }) => {
+		try {
+			refuse_options({ option_key: true }, 'markdown.', keys);
+			return 0;
+		} catch (e) {
+			return (e as Error).message.length;
+		}
+	},
+	{ setup: () => offered(SIZE), scale: (_ctx, k) => offered(SIZE * k) }
+);
+
+bench(
+	'markdown.highlight: many camelCase settings under mdsvex names (linear)',
+	({ options }) => Object.keys(mdsvex_names(options)).length,
+	{ setup: () => offered(SIZE), scale: (_ctx, k) => offered(SIZE * k) }
+);
+
+bench('markdown.highlight: every setting, checked and named', () =>
+	Object.keys(
+		configure_highlight({
+			wrapperClass: false,
+			highlight: {
+				languages: {},
+				defaultLanguage: 'ts',
+				onUnknownLanguage: 'plain',
+				lineNumbers: true,
+				annotations: false,
+				render: {},
+				twoslash: false
+			}
+		}).highlight
+	).length);
+
+const block = (pres: number): HighlightedBlock => ({
+	before: '',
+	attributes: null,
+	body: Array.from({ length: pres }, (_, i) =>
+		i % 3 === 0 ? '<pre tabindex="-1"><code>a</code></pre>' : '<pre class="p"><code>a</code></pre>'
+	).join('<p>b</p>'),
+	after: '',
+	props: '',
+	code: '',
+	code_template: null,
+	live: null,
+	dropped: null
+});
+
+bench(
+	'tab stops: a block of many <pre> (linear)',
+	({ b }) => tab_stops(b, TAB_STOP_OK).body.length,
+	{ setup: () => ({ b: block(SIZE) }), scale: (_ctx, k) => ({ b: block(SIZE * k) }) }
+);
+
+bench('tab stops: a block with its <pre> attributes apart', () =>
+	tab_stops({ ...block(0), attributes: ' class="twinkleplop"' }, TAB_STOP_OK).attributes!.length);
+
+const fake = (code: string): string => `<pre><code>${code.length}</code></pre>`;
+
+const aliases = (depth: number): Record<string, string> =>
+	Object.fromEntries(
+		Array.from({ length: depth }, (_, i) => [
+			`alias${i}`,
+			i + 1 === depth ? 'typescript' : `alias${i + 1}`
+		])
+	);
+
+bench(
+	'twoslash languages: a fence name that is an alias of an alias (linear)',
+	({ all }) => language_of(all, 'alias0').length,
+	{ setup: () => ({ all: aliases(SIZE) }), scale: (_ctx, k) => ({ all: aliases(SIZE * k) }) }
+);
+
+const map_of = (n: number): Record<string, typeof fake> =>
+	Object.fromEntries(Array.from({ length: n }, (_, i) => [`lang${i}`, fake]));
+
+bench(
+	'twoslash map: a map of many languages is read as one (linear)',
+	({ twoslash }) => (is_map(twoslash) ? 1 : 0),
+	{
+		setup: () => ({ twoslash: map_of(SIZE) }),
+		scale: (_ctx, k) => ({ twoslash: map_of(SIZE * k) })
+	}
+);
+
+bench('twoslash map: { svelte: true } is not a map, and a mixed object is refused', () => {
+	let n = is_map({ svelte: true }) ? 1 : 0;
+	try {
+		is_map({ svelte: true, typescript: fake } as never);
+	} catch (e) {
+		n += (e as Error).message.length;
+	}
+	return n;
+});
+
+bench('twoslash checker: built at its first fence, kept for the next', () => {
+	const run = on_first_use(() => fake);
+	return run('a') + run('b');
+});
+
+const MAP = { highlight: { twoslash: { typescript: fake } } };
+
+const warmed = async <T>(options: object, ctx: T): Promise<T> => {
+	quiet();
+	await highlight('x', 'ts', options);
+	return ctx;
+};
+
+bench(
+	'twoslash fence: a meta of many parts read for what twoslash cannot show (linear)',
+	async ({ meta, fresh }) => (await highlight(fresh.of('let a = 1;'), 'ts', MAP, meta)).length,
+	{
+		setup: () => warmed(MAP, { meta: `{1} ${'word '.repeat(SIZE)}twoslash`, fresh: new Fresh() }),
+		scale: (ctx, k) => ({ meta: `{1} ${'word '.repeat(SIZE * k)}twoslash`, fresh: ctx.fresh })
+	}
+);
+
+bench(
+	'twoslash fence: a [!hl] annotation renders it without twoslash',
+	async ({ fresh }) =>
+		(await highlight(fresh.of('let a = 1; // [!hl]'), 'ts', MAP, 'twoslash')).length,
+	{ setup: () => warmed(MAP, { fresh: new Fresh() }) }
+);
+
+bench(
+	'titled fence: a title and many meta parts (linear)',
+	async ({ meta, fresh }) => (await highlight(fresh.of('let a = 1;'), 'ts', {}, meta)).length,
+	{
+		setup: () => warmed({}, { meta: `title="a.ts" ${'[x] '.repeat(SIZE)}`, fresh: new Fresh() }),
+		scale: (ctx, k) => ({ meta: `title="a.ts" ${'[x] '.repeat(SIZE * k)}`, fresh: ctx.fresh })
+	}
+);
+
+const crlf_page = (n: number): string =>
+	Array.from(
+		{ length: n },
+		(_, i) => `Line ${i} with \`code\`.\r\n\r\n${F}ts\r\nlet a${i} = 1;\r\n${F}\r\n`
+	).join('\r\n');
+
+bench(
+	'text ranges: a long CRLF page, its code spans and fences (linear)',
+	({ src, fresh }) => text_ranges(fresh.of(src), '/app/src/content/a.md').length,
+	{
+		setup: () => ({ src: crlf_page(SIZE / 4), fresh: new Fresh() }),
+		scale: (ctx, k) => ({ src: crlf_page((SIZE / 4) * k), fresh: ctx.fresh })
+	}
+);
+
+bench(
+	'text ranges: a page mdsvex refuses fails with a code',
+	({ fresh }) => {
+		try {
+			return text_ranges(fresh.of('a[^1] b'), '/app/src/content/a.md').length;
+		} catch (e) {
+			return (e as Error).message.length;
+		}
+	},
+	{ setup: () => ({ fresh: new Fresh() }) }
+);
+
+const sectioned = (n: number): { text: string; headings: Heading[] } => {
+	const headings: Heading[] = [];
+	const parts = ['Lead.'];
+	for (let i = 0; i < n; i++) {
+		headings.push({ depth: 2, id: `part-${i}`, text: `Part ${i}` });
+		parts.push(`## Part ${i}`, `Some prose for part ${i}, with \`code\`.`);
+	}
+	return { text: `${parts.join('\n\n')}\n`, headings };
+};
+
+bench(
+	'search: the text of a page markdown() did not compile (linear)',
+	async ({ page, fresh }) => {
+		const text = fresh.of(page.text);
+		return (await strip_prose({ source: async () => text, meta: { headings: page.headings } }))
+			.length;
+	},
+	{
+		setup: () => ({ page: sectioned(SIZE / 4), fresh: new Fresh() }),
+		scale: (ctx, k) => ({ page: sectioned((SIZE / 4) * k), fresh: ctx.fresh })
+	}
+);

@@ -23,7 +23,9 @@ const BRACE_OPEN_G = /\{/g;
 const BRACE_CLOSE_G = /\}/g;
 
 type Twoslash = PluginHighlightOptions['twoslash'] | HighlightOptions['twoslash'];
-type Camel<S extends string> = S extends `${infer A}_${infer B}` ? `${A}${Capitalize<Camel<B>>}` : S;
+type Camel<S extends string> = S extends `${infer A}_${infer B}`
+	? `${A}${Capitalize<Camel<B>>}`
+	: S;
 type MdsvexHighlight = Omit<PluginHighlightOptions, 'twoslash'> & { twoslash?: Twoslash };
 
 /** mdsvex 1.x's `highlight` options, each under its camelCase name. */
@@ -86,12 +88,15 @@ async function optional<T>(load: () => Promise<T>, name: string): Promise<T> {
 	}
 }
 
-function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
+/** A highlighter built at its first fence. */
+export function on_first_use(build: () => HtmlHighlighter): HtmlHighlighter {
 	let built: HtmlHighlighter | null = null;
 	return (code, render) => (built ??= build())(code, render);
 }
 
-function is_map(
+/** Whether `twoslash` is mdsvex's map of language to highlighter; refuses any other object.
+ *  @heisenbench linear in twoslash */
+export function is_map(
 	twoslash: NonNullable<ResolvedHighlight['highlight']['twoslash']>
 ): twoslash is Record<string, HtmlHighlighter> {
 	if (typeof twoslash !== 'object') return false;
@@ -157,7 +162,9 @@ async function start_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlig
 	};
 }
 
-function language_of(all: Readonly<Record<string, unknown>>, name: string): string {
+/** The language a fence name ends at, through its aliases.
+ *  @heisenbench linear in all */
+export function language_of(all: Readonly<Record<string, unknown>>, name: string): string {
 	let at = Object.hasOwn(all, name) ? name : name.toLowerCase();
 	for (let v = all[at]; typeof v === 'string'; v = all[at]) at = v;
 	return at;
