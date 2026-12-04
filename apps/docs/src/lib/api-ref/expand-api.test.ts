@@ -2,8 +2,12 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dedent } from '@ogygia/core/plugin/utils';
+import { content, preprocess } from '@ogygia/content/vite';
 import { code_of, hook } from '../vite-hooks.ts';
+import { docs_content } from '../code/docs-content.ts';
 import { expandApi } from './expand-api.ts';
+import type { ApiModule } from './extract.ts';
+import { renderModule } from './render.ts';
 
 const run = (code: string, id: string, watched: string[] = []) =>
 	hook(expandApi(), 'transform', watched)(code, id);
@@ -80,4 +84,50 @@ test('a brace the reference writes outside its code is a character, and inside i
 	assert.ok(out !== null);
 	assert.match(out, /&#123;[^\n]*&#125;/);
 	assert.match(out, /```[^`]*\{[^`]*```/);
+});
+
+const EXPORT_FILE = '/app/src/content/docs/api/+doc.svx';
+
+async function compiled_reference(mod: ApiModule): Promise<string> {
+	const [, ...vite] = content(docs_content);
+	let code = renderModule(mod);
+	for (const plugin of vite)
+		if (plugin.transform) code = code_of(await hook(plugin, 'transform')(code, EXPORT_FILE)) ?? code;
+	const [group] = preprocess();
+	const out = await group?.markup?.({ content: code, filename: EXPORT_FILE });
+	assert.ok(out);
+	return out.code.slice(out.code.indexOf('</script>'));
+}
+
+test('a rendered export reads its JSDoc as CommonMark: one strong, real emphasis, indented code, straight quotes, its kind in a paragraph', async () => {
+	const html = await compiled_reference({
+		id: '@ogygia/example',
+		files: [],
+		exports: [
+			{
+				name: 'cached',
+				kind: 'function',
+				text: 'function cached(key: string): Hit;',
+				doc: dedent`
+					Reads **one** entry, *quickly*. It's a "hit" or not -- and so on...
+
+					    const hit = cached('a');
+				`,
+				params: [{ name: 'key', doc: "the entry's key, 'a' or 'b'" }],
+				examples: [],
+				returns: "('hit' | 'miss')",
+				members: []
+			}
+		]
+	});
+	assert.match(html, /<p><span class="api-kind api-kind--function">function<\/span><\/p>/);
+	assert.match(html, /<strong>Exports<\/strong>/);
+	assert.match(html, /<strong>Returns<\/strong>/);
+	assert.match(html, /Reads <strong>one<\/strong> entry, <em>quickly<\/em>\./);
+	assert.doesNotMatch(html, /<strong><strong>|<strong>\s*<strong>/);
+	assert.match(html, /It(?:'|&#39;)s a (?:"|&quot;)hit(?:"|&quot;) or not -- and so on\.\.\./);
+	assert.match(html, /the entry(?:'|&#39;)s key, (?:'|&#39;)a(?:'|&#39;) or (?:'|&#39;)b(?:'|&#39;)/);
+	assert.match(html, /\((?:'|&#39;)hit(?:'|&#39;) \| (?:'|&#39;)miss(?:'|&#39;)\)/);
+	assert.match(html, /<pre[^>]*>[\s\S]*cached[\s\S]*<\/pre>/);
+	assert.doesNotMatch(html, /<p>const hit/);
 });
