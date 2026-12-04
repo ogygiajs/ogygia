@@ -921,7 +921,8 @@ export class ForeignStack {
 const SPACES: readonly Space[] = [false, false, 'svg', 'math'];
 
 function space_code(s: Space): number {
-	return s === false ? 0 : s === 'svg' ? 2 : 3;
+	if (s === false) return 0;
+	return s === 'svg' ? 2 : 3;
 }
 
 /**
