@@ -1579,7 +1579,6 @@ class OgygiaRegion extends HTMLElement {
 		// out of the document nothing watches it: a copy it keeps is compared if it wakes again (its
 		// sleep ends with its lifetime, below)
 		if (this.#watching) mark_region_changed(this);
-		this.#tell_unmount();
 		const live = this.#live_run;
 		if (live !== null && live.kind !== 'idle') live.go('idle');
 		const hole = this.#hole_run;
