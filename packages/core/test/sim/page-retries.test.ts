@@ -9,7 +9,7 @@
 // - a blip (at most two failed requests, or the server down for the first asks only, however slow
 //   its answers after within that time) leaves every hole that stayed filled.
 import { describe, it } from 'vitest';
-import { fc, simulate } from '@ogygia/config/sim';
+import { fc, simulate, type SimStep } from '@ogygia/config/sim';
 import { policy, rootLife } from '@ogygia/machine';
 import { HoleRetries } from '../../src/runtime/hole-retries.ts';
 import { stream } from '../../src/policies.ts';
@@ -166,7 +166,7 @@ describe("a page's hole retries, simulated", () => {
 					h.seen();
 				};
 				await sim.play([
-					...steps.map((s) => {
+					...steps.map((s): SimStep => {
 						if (s.kind === 'wait')
 							return ['60 ms pass', () => new Promise<void>((r) => setTimeout(r, 60))] as const;
 						if (s.kind === 'end')
