@@ -120,10 +120,27 @@ test('nothing but tables is touched', () => {
 });
 
 test('an offset moves by the waivers written before it, read in any order of table starts', () => {
-	const md = 'a\n| x |\nb\n| y |\nc';
+	const md = dedent`
+		a
+		| x |
+		b
+		| y |
+		c
+	`;
 	const { md: out, moved } = waive(md, [10, 2]);
 	const one = WAIVER.length + 1;
-	assert.equal(out, `a\n${WAIVER}\n| x |\nb\n${WAIVER}\n| y |\nc`);
+	assert.equal(
+		out,
+		dedent`
+			a
+			${WAIVER}
+			| x |
+			b
+			${WAIVER}
+			| y |
+			c
+		`
+	);
 	assert.deepEqual([0, 2, 3, 10, 11, md.length].map(moved), [
 		0,
 		2,
