@@ -8,7 +8,7 @@
 // compiler (`dist`), so it waits for Heisenbench's coverage run of a built tree.
 import { bench } from '@bench/heisenbench/bench';
 import { transform_containers } from '../src/markdown/containers.ts';
-import { parseFrontmatter } from '../src/markdown/frontmatter.ts';
+import { parseFrontmatter, parse_yaml } from '../src/markdown/frontmatter.ts';
 import { compile, type TextSection } from 'mdsvex/compile';
 import { document_plugin } from '../src/markdown/document.ts';
 import { page_parse } from '../src/markdown/page-parse.ts';
@@ -171,7 +171,11 @@ bench(
 	'headings: the TOC of a long page, read in the parse',
 	({ source }) => {
 		const doc = document_plugin(source, DOCUMENT);
-		compile(source, { highlight: false, parse_plugins: [doc.plugin] });
+		compile(source, {
+			highlight: false,
+			parse_plugins: [doc.plugin],
+			frontmatter: { parse: (fm: string) => parse_yaml(fm) as Record<string, unknown> }
+		});
 		return doc.facts.headings.length;
 	},
 	{
