@@ -1869,6 +1869,10 @@
 			"reason": "browser only: the navigation's staged build (its page fetch, the parsed document, live link elements; not recorded), linear in the page; proven in apps/palaestra/e2e/router-ownership.spec.ts, router-race.spec.ts and packages/core/test/browser/nav-sheets-inert.test.ts (#267)"
 		},
 		{
+			"id": "packages/core/src/runtime/router-nav.ts > restorer_in",
+			"reason": "browser only, once per navigation of a page that loads its restorer: one wait on the restorer's chunk, a timer and a cleanup on the visit's scope (live objects, not cloneable), constant work; proven in packages/core/test/browser/router-nav-more.test.ts › a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
+		},
+		{
 			"id": "packages/core/src/runtime/router-nav.ts > navigate > commit",
 			"reason": "browser only: the navigation's commit, the head merge and body reconcile on the live document (not cloneable), linear in the page; proven in every palaestra navigation e2e and packages/core/test/browser/nav-swap-fails.test.ts (#276)"
 		},

@@ -38,7 +38,8 @@ export function restore(
 	return restore_with(isScriptUrl, restore_roots(), root, lite, count);
 }
 
-/** Apply the records of roots restored out of the page whose host is in it now (`RestoreRoots.adopt`). */
+/** Apply the records of roots restored out of the page whose host is in it now
+ *  (`RestoreRoots.adopt`). */
 export function restore_adopt(): void {
 	restore_roots().adopt();
 }
@@ -73,9 +74,10 @@ export type RestorerGlobals = PageGlobals & {
 export interface RestoreRoots {
 	/** Where the restorer keeps what it shares across restores: `window` on a page. */
 	g: RestorerGlobals;
-	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by `make`
-	 *  in its place. A page element of that name (`<div id="__og_sheets">`) is a property of the
-	 *  window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its own. */
+	/** The datum `name` of `g`: its own property when `is` takes it for the datum, else made by
+	 *  `make` in its place. A page element of that name (`<div id="__og_sheets">`) is a property of
+	 *  the window too: a browser keeps it on the prototype chain, some DOMs (happy-dom) as its
+	 *  own. */
 	data: <K extends keyof RestorerGlobals>(
 		name: K,
 		is: (value: unknown) => boolean,
@@ -122,10 +124,12 @@ export function restore_with(
 		() => new Map()
 	);
 	// (a DOM without `CSS.escape` — jsdom — gets a quote-safe escape for the attribute selectors)
-	const esc = (s: string) =>
-		typeof CSS !== 'undefined' && CSS.escape
-			? CSS.escape(s)
-			: s.split('\\').join('\\\\').split('"').join('\\"');
+	const named = (s: string) =>
+		`[data-og-head="${
+			typeof CSS !== 'undefined' && CSS.escape
+				? CSS.escape(s)
+				: s.split('\\').join('\\\\').split('"').join('\\"')
+		}"]`;
 	// A constructed sheet can only be adopted by a root in the document that made it: a root made in
 	// an answer's inert fragment (or an incoming page's parsed document) adopts once its host is in
 	// the page — `restore_adopt()`, called right after the insertion, in the same task.
@@ -218,12 +222,14 @@ export function restore_with(
 	if (parts && count && find(page, '[og-h]').length < count) parts = null;
 
 	// 0. head assets an answer carries (`data-og-head`): into the page's head once per key
+	const into = root === doc ? doc.head : head;
 	if (from && 'querySelectorAll' in from) {
 		for (const el of find(from, '[data-og-head],style[data-og-stand-ins]')) {
+			if (el.parentNode === into) continue;
 			const key = el.getAttribute('data-og-head');
-			const sel = key === null ? 'style[data-og-stand-ins]' : `[data-og-head="${esc(key)}"]`;
-			if (head.querySelector(sel)) el.remove();
-			else head.appendChild(el);
+			const sel = key === null ? 'style[data-og-stand-ins]' : named(key);
+			if (into.querySelector(sel)) el.remove();
+			else into.appendChild(el);
 		}
 	}
 
@@ -232,7 +238,7 @@ export function restore_with(
 	): { sheet: CSSStyleSheet | null; css: string; media: string | null } | null => {
 		const have = sheets.get(key);
 		if (have) return have;
-		const sel = `:is(template,style)[data-og-head="${esc(key)}"]`;
+		const sel = `template${named(key)},style${named(key)}`;
 		// (an incoming page carries its sheets in its own head until the swap)
 		const tpl = ((doc !== page && doc.head?.querySelector(sel)) ||
 			head.querySelector(sel) ||
