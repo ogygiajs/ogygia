@@ -2015,8 +2015,11 @@ export class Compiler implements CoreApp {
 	 */
 	relocate(
 		code: string,
-		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions'>,
-		bundle: Pick<RelocateCx, 'graph' | 'module_ids' | 'chunk_file' | 'file_name' | 'facade_file'>
+		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads' | 'kit'>,
+		bundle: Pick<
+			RelocateCx,
+			'graph' | 'module_ids' | 'rendered' | 'chunk_file' | 'file_name' | 'facade_file'
+		>
 	): { code: string; map: SourceMap | null } | null {
 		const ctx = this.#ctx;
 		const out = relocate(code, relocations_of(leg.server), leg.relocated, {
@@ -2028,7 +2031,12 @@ export class Compiler implements CoreApp {
 			facade_file: bundle.facade_file,
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
+			rendered: bundle.rendered,
 			page_reads: ctx.page_reads,
+			kit: leg.kit,
+			note_page_reads: (answers) => {
+				leg.page_reads = answers;
+			},
 			root: ctx.root,
 			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
 		});
