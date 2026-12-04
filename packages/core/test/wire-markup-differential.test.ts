@@ -184,6 +184,7 @@ it('a comment the document never closes runs to its end, as the browser reads it
 		'<p>a<!b<i>',
 		'<p>a<?x <i>',
 		'<p>a</ x<i>',
+		'<p>a</ x',
 		'<!DOCTYPE html',
 		'<p>a</',
 		'<p>a<!',
