@@ -1,11 +1,18 @@
 import fs from 'node:fs';
-import { parse_roots, type AstNode } from '@ogygia/compiler';
+import { is_kit_page, parse_roots, type AstNode } from '@ogygia/compiler';
 
 type Node = AstNode;
 
 export type PageKeys = ReadonlySet<string> | 'all';
 
-const PAGE_SPECIFIER_RE = /^\$app\/(?:state|stores)$/;
+const PAGE_SPECIFIER_RE = /^\$app\/(?:state|stores)(?:\.js|\/index\.js)?$/;
+const KIT_PAGE_SPECIFIERS: readonly string[] = ['$app/state', '$app/stores'];
+const IMPORTING_NODES: ReadonlySet<string> = new Set([
+	'ImportDeclaration',
+	'ExportAllDeclaration',
+	'ExportNamedDeclaration',
+	'ImportExpression'
+]);
 const SAFE_FIELDS: ReadonlySet<string> = new Set([
 	'url',
 	'params',
@@ -70,6 +77,10 @@ export type PageKeysAnswer = {
 	pending: PendingCall[];
 	/** It reads `page.params` or `page.route`, which a server render for a page looks up. */
 	route: boolean;
+	/** Every other module it imports, by specifier, for the build to resolve: one that is Kit's page
+	 *  module under a spelling the analysis does not read makes the answer `'all'`
+	 *  ({@link account_page_imports}). Null when one cannot be named (a computed `import()`). */
+	imports: string[] | null;
 };
 
 /**
@@ -115,7 +126,13 @@ function answers_of(
 	sides: readonly Side[]
 ): Partial<Record<Side, PageKeysAnswer>> {
 	const both = (a: () => PageKeysAnswer) => per_side(sides, a);
-	const none = (): PageKeysAnswer => ({ keys: null, reason: null, pending: [], route: false });
+	const none = (): PageKeysAnswer => ({
+		keys: null,
+		reason: null,
+		pending: [],
+		route: false,
+		imports: []
+	});
 	if (!PAGE_SPECIFIER_HINT_RE.test(code)) return both(none);
 	const roots = parse_roots(code, id, kind);
 	if (!roots)
@@ -123,12 +140,15 @@ function answers_of(
 			keys: 'all',
 			reason: { why: 'the module did not parse here (the bundler will say why)', line: null },
 			pending: [],
-			route: true
+			route: true,
+			imports: []
 		}));
 	const scan = new Scan(code);
+	let imports: string[] | null;
 	try {
 		for (const root of roots) scan.collect_bindings(root);
 		if (!scan.refs.size) return both(none);
+		imports = scan.computed_import ? null : [...scan.imports];
 		let grew = true;
 		while (grew) grew = roots.map((root) => scan.grow(root)).some(Boolean);
 	} catch (e) {
@@ -139,7 +159,13 @@ function answers_of(
 		scan.begin(side);
 		try {
 			for (const root of roots) scan.walk(root, null, null);
-			return { keys: scan.keys, reason: null, pending: scan.pending, route: scan.route };
+			return {
+				keys: scan.keys,
+				reason: null,
+				pending: scan.pending,
+				route: scan.route,
+				imports
+			};
 		} catch (e) {
 			if (e instanceof All) return all_answer(code, e);
 			throw e;
@@ -159,7 +185,8 @@ function all_answer(code: string, e: All): PageKeysAnswer {
 		keys: 'all',
 		reason: { why: e.why, line: e.at === null ? null : line_of(code, e.at) },
 		pending: [],
-		route: true
+		route: true,
+		imports: []
 	};
 }
 
@@ -329,6 +356,8 @@ class Scan {
 	keys = new Set<string>();
 	pending: PendingCall[] = [];
 	route = false;
+	readonly imports = new Set<string>();
+	computed_import = false;
 	readonly #imports = new Map<string, { specifier: string; imported: string }>();
 	readonly #store = new Map<string, 'get' | 'derived'>();
 	readonly #local_fns = new Map<string, Node>();
@@ -396,6 +425,13 @@ class Scan {
 		return false;
 	}
 
+	#note_import(node: Node): void {
+		if (!IMPORTING_NODES.has(node.type) || !node.source) return;
+		const specifier = static_string(node.source);
+		if (specifier === null) this.computed_import = true;
+		else if (!PAGE_SPECIFIER_RE.test(specifier)) this.imports.add(specifier);
+	}
+
 	collect_bindings(root: Node): void {
 		visit(root, (node) => {
 			if (node.type === 'FunctionDeclaration' && node.id?.name && !enclosing_scope(node))
@@ -408,6 +444,7 @@ class Scan {
 				!enclosing_scope(node)
 			)
 				this.#local_fns.set(node.id.name, node.init);
+			this.#note_import(node);
 			if (
 				(node.type === 'ExportAllDeclaration' ||
 					(node.type === 'ExportNamedDeclaration' &&
@@ -1003,6 +1040,75 @@ export async function follow_pending_page_calls(
 		program.page_keys.set(module, keys ?? new Set());
 	}
 	program.page_pending.clear();
+}
+
+/**
+ * For every module whose keys were read from its source: resolve each other module it imports the
+ * way the build does. The analysis reads Kit's page modules only under the spellings it knows
+ * (`$app/state`, `$app/stores`, with `.js` or `/index.js`), so one that resolves to any module of
+ * Kit's page state under another (an alias, `$app/state/server.js`) makes every side's answer
+ * `'all'`, with the specifier as its reason; so does one that does not resolve, a computed `import()`, or a build
+ * where Kit's page modules do not resolve at all. An id a plugin already resolved (`\0…`) is
+ * compared as it is. Runs after {@link follow_pending_page_calls}, once per module.
+ */
+export async function account_page_imports(
+	page_imports: Map<string, string[] | null>,
+	sides: readonly PendingReads[],
+	resolve: PendingResolver
+): Promise<void> {
+	const settle = async (specifier: string, importer: string) => {
+		try {
+			const resolved = await resolve(specifier, importer);
+			return resolved?.id ? clean_id(resolved.id) : null;
+			// oxlint-disable-next-line ogygia/no-silent-failures -- an unresolved import makes its module's answer 'all' below, with the reason in the build report
+		} catch {
+			return null;
+		}
+	};
+	const unaccounted = (module: string, why: string) => {
+		for (const side of sides) {
+			side.page_keys.set(module, 'all');
+			side.page_key_reasons.set(module, { why, line: null });
+			side.page_route.add(module);
+		}
+	};
+	let kit: { pages: Set<string>; runtime: null } | null = null;
+	for (const [module, specifiers] of page_imports) {
+		if (kit === null) {
+			kit = { pages: new Set(), runtime: null };
+			for (const s of KIT_PAGE_SPECIFIERS) {
+				const id = await settle(s, module);
+				if (id) kit.pages.add(id);
+			}
+		}
+		if (!kit.pages.size) {
+			unaccounted(module, "Kit's page modules (`$app/state`, `$app/stores`) did not resolve");
+			continue;
+		}
+		if (specifiers === null) {
+			unaccounted(module, 'it imports a module by a computed `import()`');
+			continue;
+		}
+		for (const specifier of specifiers) {
+			const id = specifier.startsWith('\0') ? specifier : await settle(specifier, module);
+			if (id === null) {
+				unaccounted(module, `\`${specifier}\` did not resolve, so it may be Kit's page module`);
+				break;
+			}
+			if (is_kit_page(kit, id)) {
+				unaccounted(
+					module,
+					`\`${specifier}\` is Kit's page module, under a spelling the analysis does not read`
+				);
+				break;
+			}
+		}
+	}
+	page_imports.clear();
+}
+
+function clean_id(id: string): string {
+	return id.split('?')[0].split('\\').join('/');
 }
 
 async function summarize_call(

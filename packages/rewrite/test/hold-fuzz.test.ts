@@ -1,8 +1,3 @@
-// HELD PARTS ARE CUT WHERE THE BROWSER PUTS THEIR ELEMENTS. For any matched element, each outermost
-// held element (or its children, for holdContent) is cut exactly where parse5 (the HTML spec's
-// parser) starts and ends it, and its mark sits where it sat; one the browser closes without an end
-// tag of its own fails the element. svg and math read `/>` as a close, their HTML integration points
-// (foreignObject, mi) do not.
 import { describe, expect, it } from 'vitest';
 import { fc, fuzz, parse_in } from '@ogygia/config/html-fuzz';
 import { hold_out, holds } from '../src/hold.ts';

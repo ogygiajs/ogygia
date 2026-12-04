@@ -41,7 +41,8 @@ describe('form continuity keeps no secrets', () => {
 		['a card security code', { autocomplete: 'CC-CSC' }],
 		['a card expiry in a named section', { autocomplete: 'section-pay billing cc-exp' }],
 		['a field the page marked autocomplete="off"', { autocomplete: 'off' }],
-		['a field in a form marked autocomplete="off"', {}, { autocomplete: 'off' }]
+		['a field in a form marked autocomplete="off"', {}, { autocomplete: 'off' }],
+		['a field in a form marked autocomplete="OFF"', {}, { autocomplete: 'OFF' }]
 	];
 
 	for (const [what, attrs, form] of typed_secrets)
@@ -131,6 +132,18 @@ describe('form continuity keeps no secrets', () => {
 		document.body.append(el);
 		return el;
 	}
+
+	it('a field in a form marked autocomplete="off" that holds a field named getAttribute is not saved', () => {
+		const html = '<form autocomplete="Off"><input name="getAttribute"><input id="t"></form>';
+		markup('/o.js', html).querySelector<HTMLInputElement>('#t')!.value = 'hunter2';
+		snapshot_forms(document.body, '/off shadowed');
+		leave();
+
+		const again = markup('/o.js', html).querySelector<HTMLInputElement>('#t')!;
+		arm_form_restore('/off shadowed');
+
+		expect(again.value).toBe('');
+	});
 
 	it('a form with a field named getAttribute neither breaks the save nor loses the fields beside it', () => {
 		const html = '<form><input name="getAttribute"><input id="t"></form>';

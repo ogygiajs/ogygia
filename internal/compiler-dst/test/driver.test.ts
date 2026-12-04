@@ -176,6 +176,9 @@ describe('a transform', () => {
 		};
 		const b = with_plugin(false);
 		await transform_module(b.s, reader, 'client');
+		await b.reads.settle(async (specifier) =>
+			specifier === '$app/state' ? { id: '/kit/src/runtime/app/state/index.js' } : null
+		);
 		expect(b.reads.keys(reader)).toEqual(new Set(['title']));
 		const d = with_plugin(true);
 		await transform_module(d.s, reader, 'client');

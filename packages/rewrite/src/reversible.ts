@@ -950,6 +950,7 @@ export function settle(
 		}
 		if (pending_text && tok.t !== 'text') finish_text(null);
 		if (tok.t === 'text') {
+			elements.text(html, tok.start, tok.end);
 			if (pending_text) {
 				out.push(html.slice(pos, tok.start));
 				pos = tok.start;

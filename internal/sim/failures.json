@@ -4400,6 +4400,12 @@
 			"name": "the re-shake throws, or writes no map, or drops what the chunk still exports"
 		},
 		{
+			"site": "packages/compiler/src/link/page-read-answers.ts > kit_modules > catch:0",
+			"reason": "a Kit page specifier whose resolve throws (Kit 3 has no $app/stores) is left out, and Kit's page modules come from the one that resolves; the test makes $app/stores throw and still finds $app/state's directory",
+			"test": "packages/compiler/test/kit-page-modules.test.ts",
+			"name": "come from `$app/state` alone when resolving `$app/stores` throws"
+		},
+		{
 			"site": "packages/compiler/src/link/dead-exports.ts > shake_chunk > result:1",
 			"reason": "a re-shake with no map says nothing of what it kept: the chunk kept, failed true; the test reads its reason",
 			"test": "packages/compiler/test/dead-exports.test.ts",
@@ -4455,6 +4461,12 @@
 		},
 		{
 			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:0",
+			"reason": "the rule's refusal to check nothing: the bundler's graph holds none of the island modules; proved: the throw removed turns the test red",
+			"test": "packages/compiler/test/island-closure-packages.test.ts",
+			"name": "a bundler graph that holds none of the island modules fails the rule instead of checking nothing"
+		},
+		{
+			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:1",
 			"reason": "the rule's own refusal: a module that read $app/* joined the island graph after its client transform; proved: the throw removed turns the test red",
 			"test": "packages/compiler/test/island-closure-packages.test.ts",
 			"name": "one that joins after its client transform ran fails the rule"
