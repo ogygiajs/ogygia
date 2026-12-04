@@ -275,3 +275,10 @@ test('a formatting element with an og-h mark that the browser opens again is cop
 	expect(walked('<p><i>A</p>B').contested).toBe(false);
 	expect(walked('<p><i og-h="2">A</i></p>B').contested).toBe(false);
 });
+
+test('an end tag that closes a formatting element with an og-h mark past a block makes the browser copy it, mark and all, and the walk says it is contested (review 10 sweep)', () => {
+	const html = '<i og-h="2">A<div>B</i>C</div>';
+	expect(page_marks(html)).toBe('i i');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<i>A<div>B</i>C</div>').contested).toBe(false);
+});
