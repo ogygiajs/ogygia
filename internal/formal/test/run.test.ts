@@ -153,7 +153,8 @@ describe('pnpm formal', () => {
 					{
 						...mailbox,
 						liveness: [],
-						bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn')
+						bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn'),
+						unread: { 'MailboxPromise!GetsATurn': 'a test: its liveness property left out' }
 					}
 				],
 				modules
@@ -400,7 +401,8 @@ describe('pnpm formal', () => {
 				{
 					...scope,
 					liveness: [],
-					bugs: scope.bugs.filter((b) => b.breaks !== 'ClosesReturn')
+					bugs: scope.bugs.filter((b) => b.breaks !== 'ClosesReturn'),
+					unread: { 'ScopePromise!AllRan': 'a test: its liveness property left out' }
 				}
 			],
 			edited('Scope', (text) => text.replace('Bug("close_spins")', 'TRUE'))
@@ -446,7 +448,8 @@ describe('pnpm formal', () => {
 				{
 					...lock,
 					liveness: [],
-					bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed')
+					bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed'),
+					unread: { 'LockPromise!Served': 'a test: its liveness property left out' }
 				}
 			],
 			edited('Lock', (text) =>
