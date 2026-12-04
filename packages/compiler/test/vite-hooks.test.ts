@@ -2655,7 +2655,7 @@ describe('the dev server', () => {
 		}
 	});
 
-	it('a new route folder whose create is read before its files land is listed once they do, and replayed as a create', async () => {
+	it("an add the watcher dropped in a new route folder is listed by the second read of a sibling's create first read before the folder landed, and replayed as a create", async () => {
 		app();
 		const { p } = await setup('serve');
 		const s = served();

@@ -2,4 +2,4 @@
 '@ogygia/compiler': patch
 ---
 
-In dev, a new route file whose create the watcher reported before its write landed is now listed once it lands: the read ogygia makes again after the watcher's quiet window now lists the folders again for a create (it read the file only), and the event it replays to the dev server is the create it was, not a change.
+In dev, a new route file whose add the watcher dropped is now listed when a sibling's create, first read before the folder landed, is read again after the watcher's quiet window: that second read lists the folders again, and the event replayed to the dev server is the strongest one the server heard of the file (a create over a change). A delete ends the file's pending second read, so a deleted file is never replayed.

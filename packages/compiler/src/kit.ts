@@ -46,7 +46,7 @@ export interface Routes {
 	readonly has_csr_true: Query<string, boolean>;
 	/**
 	 * A file event at `abs`: read again what anything read of it (its text, what is at it, and on an
-	 * add or a delete every listing above it). Whether a route answer changed: an edit that leaves
+	 * add or a delete every listing above it, up to the last one a route answer read). Whether a route answer changed: an edit that leaves
 	 * every route's options as they were changes none.
 	 */
 	touch(abs: string, event: FileEvent): boolean;
@@ -114,7 +114,10 @@ export function route_reader(files: Fs): Routes {
 			db.refresh(text, abs);
 			db.refresh(at, abs);
 			if (event !== 'update')
-				for (let dir = path.dirname(abs); ; dir = path.dirname(dir)) {
+				for (let dir = path.dirname(abs), below = false; ; dir = path.dirname(dir)) {
+					const read = db.holds(listing, dir);
+					if (below && !read) break;
+					below ||= read;
 					db.refresh(listing, dir);
 					db.refresh(at, dir);
 					if (path.dirname(dir) === dir) break;

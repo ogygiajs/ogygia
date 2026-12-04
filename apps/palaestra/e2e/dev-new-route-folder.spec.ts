@@ -49,6 +49,10 @@ async function write_new(file: string, text: string) {
 let srv: SpawnedServer | undefined;
 
 test.describe('a route folder added while dev runs (#2209)', () => {
+	test.skip(
+		({ browserName }) => browserName !== 'chromium',
+		'it reads the dev server over fetch: no browser'
+	);
 	test.beforeAll(async () => {
 		remove_folders();
 		srv = await spawn_server({

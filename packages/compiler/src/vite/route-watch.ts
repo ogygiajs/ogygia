@@ -29,8 +29,8 @@ interface SecondRead<S> {
  * once more after the watcher's quiet window, while the dev server it was heard on is open. The
  * answers are the program's, read once for every server, so each change is `invalidate`d on every
  * open dev server. A save that truncates the file and then writes it is reported at the truncate,
- * so a first read can be a write in progress, and an add the watcher drops in a folder leaves only
- * its sibling's create to list it: the second read is the same event read again (a create lists
+ * so a first read can be a write in progress, and an add the watcher drops in a new folder leaves
+ * only a sibling's create to list it: the second read is the same event read again (a create lists
  * its folders again). A delete ends the file's second reads still pending.
  * When any read finds a change, the event a watcher may have dropped is `replay`ed, as the event it
  * was, on every open server that heard the file before and has not read it again yet, so each
