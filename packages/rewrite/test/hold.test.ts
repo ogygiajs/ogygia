@@ -456,15 +456,20 @@ describe('holdContent', () => {
 
 describe('hold_out on a foreign root', () => {
 	it('an svg the held elements sit in directly counts as foreign: a self-closed path is held whole, each one', () => {
-		const out = hold_out('<svg><path d="M0 0"/><path d="M1 1"/></svg>', holds('path'), null);
-		expect(out?.html).toBe('<svg><og-held og-i="0"></og-held><og-held og-i="1"></og-held></svg>');
-		expect(out?.parts.map((p) => p.html)).toEqual(['<path d="M0 0"/>', '<path d="M1 1"/>']);
+		expect(hold_out('<svg><path d="M0 0"/><path d="M1 1"/></svg>', holds('path'), null)).toEqual({
+			html: '<svg><og-held og-i="0"></og-held><og-held og-i="1"></og-held></svg>',
+			parts: [
+				{ content: false, html: '<path d="M0 0"/>' },
+				{ content: false, html: '<path d="M1 1"/>' }
+			]
+		});
 	});
 
 	it('a self-closed element in a math root has no children to hold: holdContent leaves it, and holds the next one that has', () => {
-		const out = hold_out('<math><mi/><mi>x</mi></math>', null, holds('mi'));
-		expect(out?.html).toBe('<math><mi/><mi og-hc="0"><og-held og-i="0"></og-held></mi></math>');
-		expect(out?.parts.map((p) => p.html)).toEqual(['x']);
+		expect(hold_out('<math><mi/><mi>x</mi></math>', null, holds('mi'))).toEqual({
+			html: '<math><mi/><mi og-hc="0"><og-held og-i="0"></og-held></mi></math>',
+			parts: [{ content: true, html: 'x' }]
+		});
 	});
 });
 

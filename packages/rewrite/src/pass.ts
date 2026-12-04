@@ -6,6 +6,7 @@ import { DEV } from 'esm-env';
 import { buggify, random } from '@ogygia/machine';
 import {
 	ascii_lower,
+	attr_cuts,
 	check_script,
 	closes_all,
 	HTML_SPACE,
@@ -74,7 +75,8 @@ export interface Failure {
 		| 'rewrite_element_failed'
 		| 'rewrite_marks_lost'
 		| 'rewrite_element_split'
-		| 'rewrite_held_lost';
+		| 'rewrite_held_lost'
+		| 'rewrite_held_unclosed';
 	name: string;
 	error: string;
 }
@@ -295,6 +297,8 @@ class Response {
 		else if (f.code === 'rewrite_marks_lost') warn('rewrite_marks_lost', { name: f.name });
 		else if (f.code === 'rewrite_held_lost')
 			warn('rewrite_held_lost', { name: f.name, error: f.error });
+		else if (f.code === 'rewrite_held_unclosed')
+			warn('rewrite_held_unclosed', { name: f.name, error: f.error });
 		else if (this.dev) warn('rewrite_element_split', { name: f.name });
 	}
 
@@ -495,10 +499,9 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 function outer_mark(html: string): { html: string; attr: string } | null {
 	const a = root_attr(html, 'og-c');
 	if (a === null) return null;
-	let from = a.start;
-	while (from > 0 && HTML_SPACE.test(html[from - 1])) from--;
+	const [cut] = attr_cuts(html, a.name_end, [a]);
 	return {
-		html: `${html.slice(0, from)}${html.slice(a.end)}`,
+		html: `${html.slice(0, cut.from)}${cut.text}${html.slice(cut.to)}`,
 		attr: ` ${html.slice(a.start, a.end)}`
 	};
 }
@@ -530,10 +533,23 @@ async function run_steps(
 		for (const unit of units) {
 			const state = scan_state(whole === null || whole.kind === 'region');
 			for (const span of scan(unit.cur, step.match, state, whole?.csr ?? false).spans) {
+				if (span.failed !== null) {
+					res.failed({
+						ok: false,
+						code: 'rewrite_element_failed',
+						name: span.name,
+						error: span.failed
+					});
+					continue;
+				}
 				const raw = unit.cur.slice(span.start, span.end);
 				const outer = outer_mark(raw);
 				const bare = outer ? outer.html : raw;
 				const held = step.hold || step.content ? hold_out(bare, step.hold, step.content) : null;
+				if (held !== null && 'code' in held) {
+					res.failed({ ok: false, code: held.code, name: span.name, error: held.error });
+					continue;
+				}
 				const local = new LocalMarks(held ? held.html : bare);
 				targets.push({
 					unit,

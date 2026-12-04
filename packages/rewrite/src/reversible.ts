@@ -68,6 +68,52 @@ export const VOID: ReadonlySet<string> = new Set([
 function is_space(c: number): boolean {
 	return c === 32 || c === 9 || c === 10 || c === 12 || c === 13;
 }
+/** One cut of a start tag: `[from, to)` goes, `text` takes its place. */
+export interface AttrCut {
+	from: number;
+	to: number;
+	text: string;
+}
+
+/** The cuts that take the attributes at `spans` (`[start, end)` each, in source order) out of the
+ *  start tag whose name ends at `name_end`: each with the whitespace before it, and a space in its
+ *  place where what follows would otherwise run into what stays before it (a name or a value into
+ *  the name after it, an unquoted value into a `/`), so every attribute that stays reads as it did. */
+export function attr_cuts(
+	html: string,
+	name_end: number,
+	spans: readonly { start: number; end: number }[]
+): AttrCut[] {
+	const cuts: AttrCut[] = [];
+	let at = name_end;
+	for (const s of spans) {
+		if (s.start < at) continue;
+		let from = s.start;
+		while (from > at && is_space(html.charCodeAt(from - 1))) from--;
+		const last = cuts[cuts.length - 1];
+		if (last !== undefined && from === at) last.to = s.end;
+		else cuts.push({ from, to: s.end, text: '' });
+		at = s.end;
+	}
+	let kept = name_end;
+	let before = -1;
+	for (const c of cuts) {
+		if (c.from > kept) before = html.charCodeAt(c.from - 1);
+		const next = html.charCodeAt(c.to);
+		const apart =
+			c.to >= html.length ||
+			is_space(next) ||
+			next === 62 ||
+			before === 34 ||
+			before === 39 ||
+			before === 47 ||
+			(next === 47 && before === -1);
+		if (!apart) c.text = ' ';
+		kept = c.to;
+	}
+	return cuts;
+}
+
 function is_alpha(c: number): boolean {
 	return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
 }
@@ -880,16 +926,67 @@ function rewrite_start(
 ): string {
 	let s = `<${rename ?? html.slice(tok.start + 1, tok.name_end)}`;
 	let at = tok.name_end;
-	for (const a of attrs) {
-		if (!drop.has(a.name)) continue;
-		// (with the whitespace before it: ogygia inserted its marks as ` og-…`)
-		let from = a.start;
-		while (from > at && is_space(html.charCodeAt(from - 1))) from--;
-		s += html.slice(at, from);
-		at = a.end;
+	const dropped = attrs.filter((a) => drop.has(a.name));
+	for (const cut of dropped.length ? attr_cuts(html, tok.name_end, dropped) : []) {
+		s += html.slice(at, cut.from) + cut.text;
+		at = cut.to;
 	}
 	const close = html.charCodeAt(tok.end - 2) === 47 ? tok.end - 2 : tok.end - 1;
 	return s + html.slice(at, close) + add + html.slice(close, tok.end);
+}
+
+/** Where one of ogygia's marks may be: `og-` in any case. Any HTML whitespace or a slash may come
+ *  before an attribute, so the search takes none: the tag's own attributes, read by
+ *  {@link parse_attrs}, decide. */
+const OG_MARK = /og-/gi;
+const OG_SHADOW = /og-shadow/gi;
+
+function find(html: string, needle: string | RegExp, from: number): number {
+	if (typeof needle === 'string') return html.indexOf(needle, from);
+	needle.lastIndex = from;
+	return needle.exec(html)?.index ?? -1;
+}
+
+/** Does the tag at `[from, to)` hold `needle`? A forward-only cursor: tags come in document order,
+ *  so each occurrence is searched for once (a search from every tag is quadratic in the gaps). */
+function within(html: string, needle: string | RegExp): (from: number, to: number) => boolean {
+	let at = find(html, needle, 0);
+	return (from, to) => {
+		if (at !== -1 && at < from) at = find(html, needle, from);
+		return at !== -1 && at < to;
+	};
+}
+
+/** The host id an `og-h` or `og-u` value spells (as ogygia writes one: digits, no leading zero), or
+ *  -1 for any other value, which names no host. */
+function host_id(value: string): number {
+	return /^(?:0|[1-9]\d{0,8})$/.test(value) ? Number(value) : -1;
+}
+
+/** The ids of the hosts a render's output gives a plan: the start tags that carry both `og-h` and
+ *  `og-shadow`, as the browser reads them. Only the tags where `og-shadow` is spelled are read (no
+ *  second tokenization; never a per-tag search, which is quadratic in the gap to the next mark). */
+export function planned_hosts(html: string): Set<number> {
+	const plan = new Set<number>();
+	for (let at = find(html, OG_SHADOW, 0); at !== -1;) {
+		const lt = html.lastIndexOf('<', at);
+		let h: string | undefined;
+		let shadow = false;
+		const t =
+			lt === -1
+				? null
+				: next_any_tag(html, lt, (ns, ne, vs, ve, vq) => {
+						const name = html.slice(ns, ne).toLowerCase();
+						if (name === 'og-h') h ??= vq === -1 ? '' : html.slice(vs, ve);
+						else if (name === 'og-shadow') shadow = true;
+					});
+		if (t !== null && t.start === lt && t.end > at) {
+			const k = h === undefined ? -1 : host_id(decode(h));
+			if (shadow && k !== -1) plan.add(k);
+			at = find(html, OG_SHADOW, t.end);
+		} else at = find(html, OG_SHADOW, at + 1);
+	}
+	return plan;
 }
 
 export function settle(
@@ -897,31 +994,29 @@ export function settle(
 	record: MarkRecord,
 	opts: { dev?: boolean; context?: readonly string[] } = {}
 ): Settled {
-	// pass 1: the planned hosts the transform gave a plan — only the tags carrying `og-shadow`, found
-	// by one forward indexOf walk (no second tokenization; never a per-tag search, which is quadratic
-	// in the gap to the next mark)
-	const plan = new Set<number>();
-	for (let at = html.indexOf(' og-shadow='); at !== -1; at = html.indexOf(' og-shadow=', at + 11)) {
-		const lt = html.lastIndexOf('<', at);
-		if (lt === -1) continue;
-		// (the tag that starts there, read by core's walk, must hold the mark: a `<` inside an
-		// attribute value, or text, is not this tag's start)
-		const t = next_any_tag(html, lt);
-		if (t === null || t.start !== lt || t.end <= at) continue;
-		const h = t.attr('og-h');
-		if (h !== undefined) plan.add(Number(decode(h)));
-	}
-	/** Does the tag at `[from, to)` hold `needle`? A forward-only cursor: tags come in document order,
-	 *  so each occurrence is searched for once (a search from every tag is quadratic in the gaps). */
-	const within = (needle: string) => {
-		let at = html.indexOf(needle);
-		return (from: number, to: number) => {
-			if (at !== -1 && at < from) at = html.indexOf(needle, from);
-			return at !== -1 && at < to;
-		};
-	};
-	const og_in = within(' og-');
-	const head_in = within(OG_HEAD);
+	const plan = planned_hosts(html);
+	const first = settle_with(html, record, opts, plan);
+	if (same(first.read, plan)) return first.settled;
+	return settle_with(html, record, opts, first.read).settled;
+}
+
+function same(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean {
+	if (a.size !== b.size) return false;
+	for (const k of a) if (!b.has(k)) return false;
+	return true;
+}
+
+/** {@link settle} with `plan` taken for the planned hosts; `read`: the planned hosts its own walk
+ *  read (each start tag that carries `og-h` and `og-shadow`), which is the plan when the two differ. */
+function settle_with(
+	html: string,
+	record: MarkRecord,
+	opts: { dev?: boolean; context?: readonly string[] },
+	plan: ReadonlySet<number>
+): { settled: Settled; read: Set<number> } {
+	const read = new Set<number>();
+	const og_in = within(html, OG_MARK);
+	const head_in = within(html, OG_HEAD);
 	const out: string[] = [];
 	let pos = 0;
 	const stack: Stack = [];
@@ -1031,12 +1126,13 @@ export function settle(
 			const drop = implied === DROP;
 			const close = drop ? -1 : implied;
 			const parent = stack[stack.length - 1];
-			const has_og = og_in(tok.start, tok.end);
+			const may_og = og_in(tok.start, tok.end);
 			const head_attr = head_in(tok.start, tok.end);
 			const attrs =
-				has_og || head_attr || close !== -1
+				may_og || head_attr || close !== -1
 					? parse_attrs(html, tok.name_end)
 					: (NO_ATTRS as Attr[]);
+			const has_og = may_og && attrs.some((a) => a.name.startsWith('og-'));
 			// a head asset in a document's body: lifted into the head (deduped by key)
 			if (doc && head_attr && !has_og) {
 				const key = attrs.find((a) => a.name === OG_HEAD)?.value;
@@ -1079,7 +1175,9 @@ export function settle(
 			let reset: Record<string, string | null> | null = null;
 			let planned_host = false;
 			if (og_h) {
-				const k = Number(og_h.value);
+				const k = host_id(og_h.value);
+				if (og_h.name === 'og-h' && k !== -1 && attrs.some((a) => a.name === 'og-shadow'))
+					read.add(k);
 				if (og_h.name === 'og-u' || !plan.has(k)) {
 					remove.add(og_h.name);
 					remove.add('og-shadow');
@@ -1119,7 +1217,7 @@ export function settle(
 				push(stack, {
 					name: stand_in ? 'og-as' : name,
 					as: stand_in ? name : undefined,
-					host: is_host ? Number(og_h!.value) : -1,
+					host: is_host ? host_id(og_h!.value) : -1,
 					next: 0,
 					owned: false,
 					under: -1,
@@ -1156,7 +1254,16 @@ export function settle(
 				(check ??= {})[k] = record.source.slice(rec.inner_start, rec.inner_end);
 		}
 	}
-	return { html: out.join(''), planned: plan.size, stand_ins, head, ...(check ? { check } : {}) };
+	return {
+		settled: {
+			html: out.join(''),
+			planned: plan.size,
+			stand_ins,
+			head,
+			...(check ? { check } : {})
+		},
+		read
+	};
 }
 
 /** A sheet a response declared with `usedBy`: the elements that need it in a shadow root. */
@@ -1194,7 +1301,7 @@ export const HTML_SPACE: RegExp = /[ \t\n\f\r]/;
 export function with_used_sheets(html: string, used: readonly UsedSheet[]): string {
 	const hosts: TreeHost[] = [];
 	const stack: Stack<TreeFrame> = [];
-	let at_og = html.indexOf(' og-');
+	const og_in = within(html, OG_MARK);
 	for (const tok = new Lexer(html); tok.next();) {
 		if (tok.t === 'end') {
 			pop_to(stack, tok.name);
@@ -1207,8 +1314,7 @@ export function with_used_sheets(html: string, used: readonly UsedSheet[]): stri
 		if (close !== -1) cut(stack, close);
 		const parent = stack[stack.length - 1];
 		const owner = parent ? parent.owner : -1;
-		if (at_og !== -1 && at_og < tok.start) at_og = html.indexOf(' og-', tok.start);
-		const has_og = at_og !== -1 && at_og < tok.end;
+		const has_og = og_in(tok.start, tok.end);
 		let tree = owner !== -1 && parent.tree;
 		const attrs = has_og || tree ? parse_attrs(html, tok.name_end) : NO_ATTRS;
 		let og_h: Attr | undefined;
@@ -1218,12 +1324,7 @@ export function with_used_sheets(html: string, used: readonly UsedSheet[]): stri
 				if (a.name === 'og-c' && tree && a.value.slice(0, a.value.indexOf('.')) === hosts[owner].k)
 					tree = false;
 				else if (a.name === 'og-h') og_h ??= a;
-				else if (
-					a.name === 'og-shadow' &&
-					html.charCodeAt(a.start - 1) === 32 &&
-					html.startsWith('og-shadow=', a.start)
-				)
-					shadow ??= a;
+				else if (a.name === 'og-shadow') shadow ??= a;
 			}
 		if (tree) need_sheets(name, attrs, used, hosts[owner].hits);
 		const foreign = name === 'svg' || name === 'math' || !!parent?.foreign;
@@ -1324,14 +1425,15 @@ function is_id_comment(html: string, at: number): boolean {
 	return html.startsWith('<!--og-c ', at) || html.startsWith('<!--og-t ', at);
 }
 
-/** The value of the attribute `name` on the start tag `html` opens with, and its span. */
+/** The value of the attribute `name` on the start tag `html` opens with, its span, and where the
+ *  tag's name ends. */
 export function root_attr(
 	html: string,
 	name: string
-): { start: number; end: number; value: string } | null {
+): { start: number; end: number; value: string; name_end: number } | null {
 	const at = new MarkupCursor(html);
 	if (!at.next() || at.kind !== 1) return null;
-	let found: { start: number; end: number; value: string } | null = null;
+	let found: { start: number; end: number; value: string; name_end: number } | null = null;
 	visit_attrs(html, at.ne, (ns, ne, vs, ve, vq) => {
 		if (found !== null || html.slice(ns, ne).toLowerCase() !== name) return;
 		let end = ne;
@@ -1339,7 +1441,8 @@ export function root_attr(
 		found = {
 			start: ns,
 			end,
-			value: vq === -1 ? '' : html.slice(vs, ve)
+			value: vq === -1 ? '' : html.slice(vs, ve),
+			name_end: at.ne
 		};
 	});
 	return found;
@@ -1381,13 +1484,16 @@ export function restored_ids(html: string): Set<number> {
 	const out = new Set<number>();
 	if (html.indexOf('og-') === -1) return out;
 	for (const at = new MarkupCursor(html); at.next();)
-		if (at.kind === 1)
+		if (at.kind === 1) {
+			let first = true;
 			visit_attrs(html, at.ne, (ns, ne, vs, _ve, vq) => {
-				if (vq === -1 || ne - ns !== 4 || !is_id_mark(html, ns)) return;
+				if (!first || ne - ns !== 4 || !is_id_mark(html, ns)) return;
 				if ((html.charCodeAt(ns + 3) | 32) !== 104) return;
-				const r = read_id(html, vs);
+				first = false;
+				const r = vq === -1 ? null : read_id(html, vs);
 				if (r) out.add(r.id);
 			});
+		}
 	return out;
 }
 

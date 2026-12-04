@@ -83,8 +83,12 @@ export const REWRITE_WARNINGS = {
 			one still failed, so it went out as ogygia rendered it and renders in the browser. The rest
 			of the page is not affected. Said once per response and element name, in every build.
 
+			Or a \`match\`, \`hold\` or \`holdContent\` test threw on an element: the matched element it
+			was asked about (with what is inside it) goes out as ogygia rendered it, and the error says
+			which test threw on which element.
+
 			Make \`render\` return one result per element it was given, in order, each one HTML that
-			closes what it opens.
+			closes what it opens, and make each test return a boolean for any name.
 		`
 	},
 	rewrite_marks_lost: {
@@ -119,6 +123,21 @@ export const REWRITE_WARNINGS = {
 			slot for one), and leave its \`og-i\` as it is. Keep each holding element exactly once,
 			with its \`og-hc\` and an end tag. \`og-hc\` is ogygia's: neither the page nor the render
 			may write one.
+		`
+	},
+	rewrite_held_unclosed: {
+		text: (a: { name: string; error: string }): string =>
+			`<${a.name}> holds an element that never closes: ${a.error}. It went out as ogygia rendered it.`,
+		details: (): string => prose`
+			A rewrite with \`hold\` or \`holdContent\` takes each held element out of a matched one, up
+			to that element's own end tag, so \`render\` never sees it. This held element has none
+			before the matched element ends: an end tag the page left out (\`<p>a<p>b\`, where the
+			browser closes the first \`<p>\` at the second), or a tag closed on itself in HTML
+			(\`<x-panel/>\`, which the browser keeps open). What it holds has no end to cut at, so the
+			matched element is not rendered: it went out as ogygia rendered it, and renders in the
+			browser. Said once per response and element name, in every build.
+
+			Write the end tag of every element a rewrite holds (\`<x-panel></x-panel>\`).
 		`
 	},
 	rewrite_element_split: {

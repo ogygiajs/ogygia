@@ -452,7 +452,8 @@ describe('element rewrites: failures cost only the element', () => {
 			owned: false,
 			context: [],
 			shadow: false,
-			template: false
+			template: false,
+			failed: null
 		};
 		const outside = new Outside({ outside: '<meta name="w">' } as never, {
 			spans: [span],
