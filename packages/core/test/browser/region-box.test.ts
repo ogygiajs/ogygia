@@ -305,3 +305,48 @@ it('a region that draws only text, spilling up out of a short box just below the
 	once_on_screen(el, '0px', () => fired++);
 	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
 });
+
+const FIXED = '<div style="position: fixed; top: 0; left: 0; width: 50px; height: 50px"></div>';
+const covers = (box: ReturnType<typeof drawn_box>): boolean =>
+	box !== null &&
+	((box as { past?: boolean }).past === true || (box.top < innerHeight && box.bottom > 0));
+
+async function seen_past_walk(html: string, y: number): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = html;
+	document.body.prepend(root);
+	scrollTo(0, y);
+	const el = root.querySelector('ogygia-region')!;
+	expect(on_screen(el), 'a one-off read').toBe(true);
+	expect(covers(drawn_box(el)), 'the scroll hold’s box').toBe(true);
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	try {
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	} finally {
+		scrollTo(0, 0);
+	}
+}
+
+const below = (inner: string) =>
+	`<div style="height: ${innerHeight * 2}px"></div>${inner}<div style="height: ${innerHeight}px"></div>`;
+
+it('a region holding a tall box five regions deep, overflowing a short box scrolled above the screen, is seen (#2470 review 8)', () =>
+	seen_past_walk(
+		`<div style="height: 10px">${nest(5, '<div style="height: 3000px"></div>')}</div>`,
+		500
+	));
+
+it('a region holding text and a fixed box five regions deep, in a short box below the screen, is seen (#2470 review 8)', () =>
+	seen_past_walk(below(`<div style="height: 30px">${R(`hi${nest(4, FIXED)}`)}</div>`), 0));
+
+it('a region holding seventeen empty box-less elements then a fixed box, in a clipping box below the screen, is seen (#2470 review 8)', () =>
+	seen_past_walk(
+		below(
+			`<div style="height: 10px; overflow: hidden">${R(`${'<span style="display: contents"></span>'.repeat(17)}${FIXED}`)}</div>`
+		),
+		0
+	));
+
+it('a region holding a fixed box five regions deep, in a clipping box below the screen, is seen (#2470 review 8)', () =>
+	seen_past_walk(below(`<div style="height: 10px; overflow: hidden">${nest(5, FIXED)}</div>`), 0));
