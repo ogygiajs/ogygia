@@ -82,16 +82,12 @@ describe('a twoslash fence that carries markers', () => {
 		expect(warned()).toEqual([]);
 	}, 60_000);
 
-	it.fails(
-		'https://github.com/pngwn/twinkleplop/issues/193: a twoslash fence keeps its hovers with its line highlight and its [!hl] annotation (when this passes, delete highlight.ts meta_markers and the plain render one_variant makes to find a `[!` annotation)',
-		async () => {
-			const lined = await highlight(CODE, 'ts', TWOSLASH, '{2} twoslash');
-			expect(lined).toContain('twoslash-hover');
-			expect(lined).toMatch(/<span class="l highlight">/);
-			const annotated = await highlight(`${CODE} // [!hl]`, 'ts', TWOSLASH, 'twoslash');
-			expect(annotated).toContain('twoslash-hover');
-			expect(annotated).toMatch(/<span class="l highlight">/);
-		},
-		60_000
-	);
+	it.fails('https://github.com/pngwn/twinkleplop/issues/193: a twoslash fence keeps its hovers with its line highlight and its [!hl] annotation (when this passes, delete highlight.ts meta_markers and the plain render one_variant makes to find a `[!` annotation)', async () => {
+		const lined = await highlight(CODE, 'ts', TWOSLASH, '{2} twoslash');
+		expect(lined).toContain('twoslash-hover');
+		expect(lined).toMatch(/<span class="l highlight">/);
+		const annotated = await highlight(`${CODE} // [!hl]`, 'ts', TWOSLASH, 'twoslash');
+		expect(annotated).toContain('twoslash-hover');
+		expect(annotated).toMatch(/<span class="l highlight">/);
+	}, 60_000);
 });

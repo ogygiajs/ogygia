@@ -75,7 +75,11 @@ describe('a markdown option the config does not offer fails the build', () => {
 	});
 
 	it('any other key in `highlight` is unknown, and the message lists its keys', () => {
-		refused({ highlight: { lineNumber: true } }, 'content_markdown_option_unknown', '`lineNumbers`');
+		refused(
+			{ highlight: { lineNumber: true } },
+			'content_markdown_option_unknown',
+			'`lineNumbers`'
+		);
 	});
 
 	it('the camelCase `highlight` keys reach mdsvex', async () => {

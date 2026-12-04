@@ -77,7 +77,10 @@ describe('a page is parsed once', () => {
 
 	it('a kept compile whose sections file is gone compiles again and writes it back', async () => {
 		const file = (code: string) =>
-			path.resolve('/x', JSON.parse(/__ogygia_sections = \(\) => import\(("[^"]+")\)/.exec(code)![1]!) as string);
+			path.resolve(
+				'/x',
+				JSON.parse(/__ogygia_sections = \(\) => import\(("[^"]+")\)/.exec(code)![1]!) as string
+			);
 		const pp = ogygiaPreprocess();
 		const page = { content: `${PAGE_ONCE}\n${Math.random()}\n`, filename: '/x/gone.svx' };
 		const first = ((await pp.markup!(page)) as { code: string }).code;

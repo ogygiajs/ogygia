@@ -241,8 +241,11 @@ function sections_line(page: string, doc_key: string, sections: PageSection[]): 
 	if (file === null)
 		return `export const __ogygia_sections = () => Promise.resolve(${script_json(sections, true)});`;
 	page_sections.set(doc_key, JSON.stringify(sections));
-	const rel = relative(dirname(page), file).replace(BACKSLASH_G, '/');
-	const spec = isAbsolute(page) ? (rel.startsWith('.') ? rel : `./${rel}`) : file;
+	let spec = file;
+	if (isAbsolute(page)) {
+		spec = relative(dirname(page), file).replace(BACKSLASH_G, '/');
+		if (!spec.startsWith('.')) spec = `./${spec}`;
+	}
 	return `export const __ogygia_sections = () => import(${JSON.stringify(spec)}).then((m) => JSON.parse(m.default));`;
 }
 
@@ -253,7 +256,8 @@ function with_metadata(
 	written: Readonly<Record<string, string>>
 ): string {
 	const fields = Object.entries(metadata).map(
-		([k, v]) => `${script_json(k, true)}:${Object.hasOwn(written, k) ? written[k] : script_json(v, true)}`
+		([k, v]) =>
+			`${script_json(k, true)}:${Object.hasOwn(written, k) ? written[k] : script_json(v, true)}`
 	);
 	const line = `export const metadata = {${fields.join(',')}};`;
 	if (frontmatter === undefined) return inject_module(code, [line]);
@@ -441,7 +445,13 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			let sections: PageSection[];
 			try {
 				const blocks = svelte_blocks(
-					fence_highlighter(await get_highlighter(cfg), cfg, pipeline, config_key, doc.facts.code_id)
+					fence_highlighter(
+						await get_highlighter(cfg),
+						cfg,
+						pipeline,
+						config_key,
+						doc.facts.code_id
+					)
 				);
 				const highlighter = override_tags.includes('pre') ? slotted_pre(blocks) : blocks;
 				math_renderer ??= typeof math === 'object' ? await load_math(math) : math;
