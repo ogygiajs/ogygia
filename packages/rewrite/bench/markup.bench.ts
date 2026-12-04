@@ -258,6 +258,21 @@ bench(
 	}
 );
 
+const spelled = (k: number) => {
+	const m = mark(
+		`<x-card>a < b ${'og-shadow OG-SHADOW '.repeat(800 * k)}</x-card>`,
+		'region',
+		false
+	)!;
+	return { html: m.html, record: m.record };
+};
+
+bench(
+	'rewrite settle: an element whose text spells og-shadow over and over (steps grow with the text, never with its square)',
+	({ html, record }) => settle(html, record).html.length,
+	{ setup: () => spelled(1), scale: (_ctx, k) => spelled(k) }
+);
+
 function scoped_sheets(els: readonly RewriteElement[]) {
 	return scoped(els).map((html) => ({
 		html,
