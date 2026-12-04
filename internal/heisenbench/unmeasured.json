@@ -12275,6 +12275,30 @@
 		{
 			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > PLAIN_TEXT > tokenize",
+			"reason": "makes the plain-text language's tokenizer, once per highlighter, constant work; run by packages/content/test/markdown.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/highlight.ts > PLAIN_TEXT > tokenize > <anonymous>~b6a286",
+			"reason": "a plain-text fence's tokens, always none, constant work; run by packages/content/test/markdown.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/document.ts > html_tags_opened > replace:1~332192",
+			"reason": "unescapes one code block's template text, linear in the block; proven in packages/content/test/markdown.test.ts"
+		},
+		{
+			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > written_at",
+			"reason": "maps one line through the page's line maps, constant work per line; proven in packages/content/test/markdown-extensions.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_load_failed > text",
+			"reason": "an error's wording, built once when the section reader does not load; proven in packages/content/test/search-sections-load.test.ts"
+		},
+		{
+			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_load_failed > details",
+			"reason": "an error's long wording, read only by the message page and the CLI's explain; constant text"
 		}
 	]
 }
