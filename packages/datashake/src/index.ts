@@ -1,6 +1,6 @@
 import type { PageReads } from '@ogygia/compiler/vite';
 import {
-	follow_pending_sides,
+	follow_pending_page_calls,
 	mentions_page_store,
 	page_data_keys_answer,
 	page_data_keys_answers,
@@ -48,7 +48,7 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 			}
 		},
 		async settle(resolve) {
-			await follow_pending_sides(sides, resolve, read);
+			await follow_pending_page_calls(client, resolve, read);
 		},
 		keys(id) {
 			if (client.page_pending.has(id)) return 'unknown';

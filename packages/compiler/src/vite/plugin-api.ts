@@ -266,9 +266,11 @@ export interface PageReads {
 	 *  (it was never seen reading the page). */
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
 	/** Does a module's SERVER render read the page: a `page.data` key, a read it cannot pin, or
-	 *  `page.params` / `page.route` (itself or through a helper it hands the page to; true while
-	 *  unsettled)? A server render gets those only from its page lookup. Null: never seen reading
-	 *  the page. A branch only the client runs reads nothing here, one only the server runs does. */
+	 *  `page.params` / `page.route` (itself or through a helper it hands the page to)? A server
+	 *  render gets those only from its page lookup. Null: never seen reading the page. A branch only
+	 *  the client runs reads nothing here, one only the server runs does. The build reads it
+	 *  unsettled (the server leg ends before the client leg's `settle`), so a helper the page is
+	 *  handed to answers true. */
 	server(id: string): boolean | null;
 	/** Why a module answers `'unknown'` (the build's seed report, the profiler). */
 	why(id: string): PageReadWhy | null;
