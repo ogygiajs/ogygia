@@ -35,6 +35,7 @@ The package's other entry points:
 | `@ogygia/content/docs-shell` | The `DocsShell` component. See [Shells & components](/docs/content/sites/shell). |
 | `@ogygia/content/slot` | `SiteSlot`, the component that compiled markdown routes [overridable elements](/docs/content/sites/shell#overriding-markdown-elements) through. Compiled code imports it; you do not. |
 | `@ogygia/content/theme.css` · `/shell.css` | The stock theme tokens and the shell's styles, both opt-in imports. Other token themes are under `@ogygia/content/themes/*`. See [Shells & components](/docs/content/sites/shell#styling-is-opt-in). |
+| `@ogygia/content/code.css` | The code-block colors: the token palette, light and dark, and the line marks. `theme.css` brings it; import it on its own without the ogygia theme. See [Code colors](/docs/content/markdown#code-colors). |
 | `@ogygia/content/types` | The macro types (`import.meta.og.*`), referenced from `src/ogygia.d.ts`. |
 
 ## The `content()` plugin

@@ -11,7 +11,10 @@
  * The token system: a zinc neutral scale + one accent, layered SURFACES (bg → subtle → raised →
  * inset) for depth, a type + space + radius + shadow + motion scale. The voice is calm, modern,
  * lively — micro-transitions on everything interactive, real (soft) elevation, honest dark mode.
+ * The code-block colors are code.css, imported here.
  */
+
+@import './code.css';
 
 @layer ogygia {
 	:root {
@@ -665,7 +668,7 @@
 		border-radius: var(--og-radius-lg);
 		border: 1px solid var(--og-line);
 		/* The block paints on the ogygia surface, so the recess reads in both themes; syntax colors
-		 * come from the `--twp-*` tokens below. */
+		 * come from the `--twp-*` tokens of code.css. */
 		background: var(--og-bg-subtle);
 		color: var(--twp-fg);
 		/* recessed panel + a hairline top sheen — gives the block a defined edge against the page */
@@ -681,236 +684,6 @@
 	.og-body pre code {
 		font-family: var(--og-mono);
 		background: transparent !important;
-	}
-
-	/* ── diff-marked lines (the `+++` / `---` fence dialect, and the `[!add]` / `[!del]` markers) ──
-	   A marked line is a full-bleed tinted stripe with a +/- gutter sign; the code itself keeps its
-	   token colors. Lines are inline elements inside <code>, so the stripe pads out to the pre's
-	   edges with negative margins. */
-	pre:is(.has-diff-add, .has-diff-del) .l:is(.diff-add, .diff-del),
-	pre.twinkleplop .l.highlight {
-		display: inline-block;
-		width: calc(100% + 2 * var(--og-code-pad, 1rem));
-		margin-inline: calc(-1 * var(--og-code-pad, 1rem));
-		padding-inline: calc(var(--og-code-pad, 1rem) - 0.75em);
-	}
-	pre:is(.has-diff-add, .has-diff-del) .l::before {
-		display: inline-block;
-		width: 0.75em;
-		opacity: 0.75;
-		user-select: none;
-	}
-	pre.twinkleplop .l.diff-add {
-		background: light-dark(rgb(16 185 129 / 0.12), rgb(16 185 129 / 0.16));
-	}
-	pre:is(.has-diff-add, .has-diff-del) .l.diff-add::before {
-		content: '+';
-		color: light-dark(rgb(4 120 87), rgb(52 211 153));
-	}
-	pre.twinkleplop .l.diff-del {
-		background: light-dark(rgb(239 68 68 / 0.1), rgb(239 68 68 / 0.14));
-	}
-	pre:is(.has-diff-add, .has-diff-del) .l.diff-del::before {
-		content: '-';
-		color: light-dark(rgb(185 28 28), rgb(248 113 113));
-	}
-
-	/* ── highlight conventions: `{1,3}` lines, `/word/` words, `[!code focus]`, line numbers ── */
-	pre.twinkleplop .l.highlight {
-		background: var(--og-accent-soft);
-		box-shadow: inset 2px 0 0 var(--og-accent-line);
-	}
-	pre.twinkleplop .highlighted-word {
-		border-radius: 0.25em;
-		background: var(--og-accent-soft);
-		outline: 1px solid var(--og-accent-line);
-	}
-	pre.twinkleplop.has-focus .l:not(.focus) {
-		opacity: 0.5;
-		transition: opacity var(--og-dur-slow) var(--og-ease);
-	}
-	pre.twinkleplop.has-focus:hover .l:not(.focus) {
-		opacity: 1;
-	}
-	pre.twinkleplop .ln {
-		display: inline-block;
-		min-width: 2ch;
-		margin-inline-end: 1.5ch;
-		text-align: end;
-		color: var(--twp-comment);
-		user-select: none;
-	}
-	pre.twinkleplop :is(.error, .warning, .info) {
-		text-decoration: underline wavy;
-		text-decoration-skip-ink: none;
-	}
-	pre.twinkleplop .error {
-		text-decoration-color: light-dark(rgb(185 28 28), rgb(248 113 113));
-	}
-	pre.twinkleplop .warning {
-		text-decoration-color: light-dark(rgb(180 83 9), rgb(251 191 36));
-	}
-	pre.twinkleplop .info {
-		text-decoration-color: var(--og-accent);
-	}
-
-	/* ── code tokens (twinkleplop: a `span.tok <type>` per token) ──
-	   GitHub light and dark, picked by `color-scheme` (the light comment and function colors a
-	   shade darker, to reach 4.5:1 on every built-in code surface: theme-contrast.test.ts). Nine
-	   `--twp-<role>` colors on the root, so a few overrides repaint the code; a type no rule names
-	   keeps the block's `--twp-fg`. */
-	:root {
-		--twp-fg: light-dark(#1f2328, #e6edf3);
-		--twp-comment: light-dark(#59636e, #8b949e);
-		--twp-keyword: light-dark(#cf222e, #ff7b72);
-		--twp-string: light-dark(#0a3069, #a5d6ff);
-		--twp-constant: light-dark(#0550ae, #79c0ff);
-		--twp-function: light-dark(#6f42c1, #d2a8ff);
-		--twp-type: light-dark(#953800, #ffa657);
-		--twp-tag: light-dark(#116329, #7ee787);
-		--twp-deleted: light-dark(#82071e, #ffa198);
-	}
-	.twinkleplop
-		:is(
-			.comment,
-			.doctype,
-			.hash,
-			.label,
-			.blockquote_marker,
-			.code_fence,
-			.front_matter_marker,
-			.hr,
-			.hard_break,
-			.block_scalar_header,
-			.doc_marker
-		) {
-		color: var(--twp-comment);
-	}
-	.twinkleplop
-		:is(
-			.keyword,
-			.operator,
-			.unit,
-			.lifetime,
-			.expression,
-			.svelte_block,
-			.format,
-			.attr_sigil,
-			.directive,
-			.tag
-		) {
-		color: var(--twp-keyword);
-	}
-	.twinkleplop
-		:is(
-			.string,
-			.regex,
-			.template,
-			.autolink,
-			.autolink_open,
-			.autolink_close,
-			.link_text,
-			.link_text_open,
-			.link_text_close,
-			.url,
-			.url_link,
-			.url_title
-		) {
-		color: var(--twp-string);
-	}
-	.twinkleplop
-		:is(
-			.boolean,
-			.number,
-			.null,
-			.bit,
-			.datetime,
-			.constant,
-			.builtin,
-			.type,
-			.variant,
-			.property,
-			.attribute,
-			.attr_name,
-			.entity,
-			.selector_class,
-			.selector_id,
-			.selector_pseudo,
-			.svelte_directive,
-			.heading,
-			.heading_marker,
-			.code,
-			.code_block,
-			.code_language,
-			.code_open,
-			.code_close,
-			.output,
-			.prompt_prefix
-		) {
-		color: var(--twp-constant);
-	}
-	.twinkleplop :is(.function, .decorator) {
-		color: var(--twp-function);
-	}
-	.twinkleplop
-		:is(
-			.class_name,
-			.namespace,
-			.parameter,
-			.css_variable,
-			.changed,
-			.changed_marker,
-			.list_marker
-		) {
-		color: var(--twp-type);
-	}
-	.twinkleplop
-		:is(
-			.tag_name,
-			.selector,
-			.inserted,
-			.inserted_marker,
-			.task_marker,
-			.escape,
-			.string_escape,
-			.array_table_header
-		) {
-		color: var(--twp-tag);
-	}
-	.twinkleplop :is(.deleted, .deleted_marker) {
-		color: var(--twp-deleted);
-	}
-	.twinkleplop :is(.heading, .heading_marker, .hr, .bold) {
-		font-weight: bold;
-	}
-	.twinkleplop .italic {
-		font-style: italic;
-	}
-	.twinkleplop .strike {
-		text-decoration: line-through;
-	}
-	.twinkleplop .autolink {
-		text-decoration: underline;
-	}
-	.twinkleplop :is(.space, .tab, .newline) {
-		white-space: pre;
-	}
-
-	/* ── inline diff marks (the `+++added+++` / `---removed---` dialect — inline-markers.ts) ──
-	   A marked SPAN inside a line: tinted pill, code keeps its token colors. */
-	.og-mark {
-		border-radius: 0.25em;
-		padding: 0.08em 0.25em;
-		margin: -0.08em -0.05em;
-	}
-	.og-mark-add {
-		background: light-dark(rgb(16 185 129 / 0.16), rgb(16 185 129 / 0.22));
-	}
-	.og-mark-remove {
-		background: light-dark(rgb(239 68 68 / 0.13), rgb(239 68 68 / 0.2));
-		text-decoration: line-through;
-		text-decoration-thickness: 0.08em;
-		text-decoration-color: light-dark(rgb(185 28 28 / 0.6), rgb(248 113 113 / 0.6));
 	}
 
 	/* Code-block chrome (added by CodeChrome): the HEADER BAR — structure + default token tints live

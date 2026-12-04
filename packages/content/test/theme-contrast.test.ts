@@ -112,7 +112,7 @@ describe('the default code themes on the built-in code surfaces (#2328)', () => 
 		`;
 		const html = (await highlight(sample, 'ts', {})) + (await highlight(markup, 'svelte', {}));
 		const types = new Set([...html.matchAll(/class="tok ([\w]+)"/g)].map(([, type]) => type));
-		const css = readFileSync(`${SITE}theme.css`, 'utf8');
+		const css = readFileSync(`${SITE}code.css`, 'utf8');
 		const palette = new Map(
 			[...css.matchAll(/--twp-(\w+): light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/gi)].map(
 				([, role, light, dark]) => [role, { light: light.toLowerCase(), dark: dark.toLowerCase() }]
@@ -130,7 +130,7 @@ describe('the default code themes on the built-in code surfaces (#2328)', () => 
 		expect([...types].filter((type) => role_of.has(type)).length).toBeGreaterThan(5);
 		const pairs = [...types, 'fg'].map((type) => {
 			const pair = palette.get(role_of.get(type) ?? 'fg');
-			if (!pair) throw new Error(`theme.css has no color for ${type}`);
+			if (!pair) throw new Error(`code.css has no color for ${type}`);
 			return pair;
 		});
 		expect(pairs.length).toBeGreaterThan(5);

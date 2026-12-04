@@ -62,6 +62,7 @@
 			"default": "./src/site/components/DocsShell.svelte"
 		},
 		"./theme.css": "./src/site/theme.css",
+		"./code.css": "./src/site/code.css",
 		"./shell.css": "./src/site/shell.css",
 		"./themes/*": "./src/site/themes/*",
 		"./types": {
@@ -103,6 +104,7 @@
 				"default": "./dist/site/components/DocsShell.svelte"
 			},
 			"./theme.css": "./dist/site/theme.css",
+			"./code.css": "./dist/site/code.css",
 			"./shell.css": "./dist/site/shell.css",
 			"./themes/*": "./dist/site/themes/*",
 			"./types": {

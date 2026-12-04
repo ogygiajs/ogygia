@@ -87,6 +87,16 @@ The infostring after the language goes through the fence pipeline (line highligh
 - A comment marker on a line, such as `// [!hl]`, `// [!focus]`, `// [!add]` or `// [!del]`, marks that line and is taken out of the rendered code. These are mdsvex's default annotations and need no setup. Shiki's `// [!code ++]`, `// [!code focus]` and `// [!code highlight]` forms work once you add `shiki_notation()` (see [Annotations](#annotations)).
 - `/// file: app.ts` on the first line gives the same filename as a special comment that is stripped from the rendered code (by the `slash_meta()` parser). Prefer `title=` unless you are porting content that already uses the comment form.
 
+## Code colors
+
+Code blocks are colored by a stylesheet, not by the build. `@ogygia/content/theme.css` brings it. Without the ogygia theme, import it on its own, once, in your root layout:
+
+```ts
+import '@ogygia/content/code.css';
+```
+
+It colors each token, light and dark by the page's `color-scheme`, and draws the line marks (diff lines, highlighted lines and words, focus, line numbers). Its rules sit in `@layer ogygia`, so your own CSS wins. To repaint the code, set the nine `--twp-*` colors on `:root`: `--twp-fg`, `--twp-comment`, `--twp-keyword`, `--twp-string`, `--twp-constant`, `--twp-function`, `--twp-type`, `--twp-tag` and `--twp-deleted`.
+
 ## Diff markers
 
 Two dialects for "change this code" prose ship as fence meta parsers. The *line-level* dialect marks a whole line with a ` +++  ` / ` ---  ` prefix, and the marker never reaches the reader:
