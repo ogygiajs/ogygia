@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { bench } from '@bench/heisenbench/bench';
-import { compile, type ParsePlugin } from 'mdsvex/compile';
+import { compile } from 'mdsvex/compile';
 import {
 	DEFAULT_BREAKPOINTS,
 	DEFAULT_FORMATS,
@@ -216,7 +216,7 @@ bench(
 		const out = compile(source, {
 			filename: post,
 			highlight: false,
-			parse_plugins: ext.parse as unknown as ParsePlugin[]
+			parse_plugins: [...ext.parse]
 		});
 		const done = ext.finish(out.code, post, out.metadata ?? {});
 		return (

@@ -39,7 +39,7 @@ export interface ImageNode {
 }
 
 /** The mdsvex 1.x parse plugin: a local (or listed remote) markdown image → `<Og__Img>`. */
-export interface ImageParse {
+export type ImageParse = {
 	name: string;
 	image: {
 		parse(
@@ -47,7 +47,7 @@ export interface ImageParse {
 			ctx: { text(node: ImageNode): string; readonly filename: string | undefined }
 		): () => void;
 	};
-}
+};
 
 /** The markdown extension content reads (compiler's `MarkdownExtension`, the one contract both
  *  packages compile against). */
