@@ -52,17 +52,20 @@ function draws(el: Element, depth: number, read: (el: Element) => Seen | undefin
 	return kind;
 }
 
-// @why a run of text in a flex or grid container is one anonymous item, which an inline wrapper around part of it would split (test: test/browser/region-box.test.ts › a watched region that draws only text next to other text in a flex row is left as it is, and counts as seen, since no observer can see it)
-function joins_text(el: Element): boolean {
-	let p = el.parentElement;
-	while (p && getComputedStyle(p).display === 'contents') p = p.parentElement;
-	if (!p || !/flex|grid/.test(getComputedStyle(p).display)) return false;
-	for (const n of [el.previousSibling, el.nextSibling])
-		if (n?.nodeType === 3 && /\S/.test((n as Text).data)) return true;
-	return false;
+// @why text has no element and a `display: contents` element no box, so a region that draws only text is placed by the nearest ancestor with a box that holds its text: early, never late (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
+function laid_out(el: Element): Element | null {
+	for (let a = el.parentElement; a; a = a.parentElement) {
+		if (a === document.documentElement) return a;
+		const css = getComputedStyle(a);
+		if (css.display === 'contents') continue;
+		const spills =
+			css.overflowX === 'visible' &&
+			css.overflowY === 'visible' &&
+			(a.scrollHeight > a.clientHeight || a.scrollWidth > a.clientWidth);
+		if (!spills) return a;
+	}
+	return null;
 }
-
-const TEXTS: MutationObserverInit = { childList: true, subtree: true, characterData: true };
 
 class Tracker {
 	readonly io: IntersectionObserver;
@@ -74,7 +77,7 @@ class Tracker {
 	readonly read = (el: Element): Seen | undefined => this.seen.get(el);
 	readonly owner: Life;
 	#swaps: MutationObserver | null = null;
-	readonly #inlined = new Map<Element, [style: string | null, life: Life]>();
+	readonly #hosts = new Map<Element, Element>();
 	readonly #swap_targets = new Map<Element, Set<Element>>();
 
 	constructor(root_margin: string, owner: Life) {
@@ -113,40 +116,19 @@ class Tracker {
 			if (!now?.delete(heard) || now.size) return;
 			this.heard.delete(el);
 			this.decided.delete(el);
-			this.#contents(el);
+			this.#host(el, null);
 			this.#follow(el, el, DEPTH, false);
 		};
 	}
 
-	// @why an element that is `display: contents` has no box for an IntersectionObserver, and text has no element; a box-less region that draws only text lays out the same as an inline element (test: test/browser/region-box.test.ts › a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1))
-	#inline(el: Element): void {
-		const life = this.owner.child();
-		this.#inlined.set(el, [el.getAttribute('style'), life]);
-		(el as HTMLElement).style.display = 'inline';
-		life
-			.watch(
-				new MutationObserver(() => {
-					this.#contents(el);
-					this.#look_again(el);
-				})
-			)
-			.observe(el, TEXTS);
-		this.#look_again(el);
-	}
-
-	#contents(el: Element): void {
-		const was = this.#inlined.get(el);
-		if (!was) return;
-		this.#inlined.delete(el);
-		was[1].close();
-		if (was[0] === null) el.removeAttribute('style');
-		else el.setAttribute('style', was[0]);
-	}
-
-	#look_again(el: Element): void {
-		this.seen.delete(el);
-		this.io.unobserve(el);
-		this.io.observe(el);
+	#host(el: Element, host: Element | null): void {
+		const was = this.#hosts.get(el);
+		if (was === host) return;
+		if (was) this.#unobserve(was, el);
+		if (host) {
+			this.#hosts.set(el, host);
+			this.#observe(host, el);
+		} else this.#hosts.delete(el);
 	}
 
 	#observe(target: Element, watched: Element): void {
@@ -227,10 +209,12 @@ class Tracker {
 		if (!set) return;
 		this.#follow(el, el, DEPTH, true);
 		let on = decide(el, DEPTH, this.read);
-		if (on === false && !this.#inlined.has(el) && draws(el, DEPTH, this.read) === 1) {
-			if (!joins_text(el)) return this.#inline(el);
-			on = true;
+		let host: Element | null = null;
+		if (on === false && draws(el, DEPTH, this.read) === 1) {
+			host = laid_out(el);
+			on = host ? this.seen.get(host)?.crosses : false;
 		}
+		this.#host(el, host);
 		if (on === undefined || on === this.decided.get(el)) return;
 		this.decided.set(el, on);
 		for (const heard of Array.from(set)) heard(on);
@@ -279,13 +263,11 @@ export function on_screen(el: Element): boolean {
 	if (known !== undefined) return known;
 	const on = decide(el, DEPTH, measure);
 	if (on !== false || draws(el, DEPTH, measure) !== 1) return on === true;
-	const range = document.createRange();
-	range.selectNodeContents(el);
-	const s = measure(range);
-	return s.crosses && (s.w > 0 || s.h > 0);
+	const host = laid_out(el);
+	return host !== null && measure(host).crosses;
 }
 
-function measure(el: Element | Range): Seen {
+function measure(el: Element): Seen {
 	const r = el.getBoundingClientRect();
 	return {
 		crosses: r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth,

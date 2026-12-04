@@ -254,12 +254,6 @@
 	],
 	"covered": [
 		{
-			"site": "packages/core/src/runtime/viewport.ts > Tracker > inline > observer:0",
-			"reason": "a region made inline gains an element: its own style is back before the browser lays it out; the test is red without the observer",
-			"test": "packages/core/test/browser/region-box.test.ts",
-			"name": "a watched region that draws only text gets its own style back, byte for byte, when its watch stops, and when it gains an element"
-		},
-		{
 			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
 			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
 			"test": "packages/core/test/render-page-kept.test.ts",
