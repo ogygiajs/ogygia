@@ -95,7 +95,8 @@ describe('code dialect', () => {
 			\`\`\`
 		`,
 			filename: '/x/page.md'
-		}); // inside {@html `...`}; only backtick/backslash/${ are escaped, not "
+		});
+		expect(c).not.toContain('\\"');
 		expect(c).toContain('class="og-code"');
 		expect(c).toContain('data-pref="case"');
 		expect(c).toContain('data-pref-set="upper"');
