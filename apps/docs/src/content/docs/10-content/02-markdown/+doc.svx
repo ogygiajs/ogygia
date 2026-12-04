@@ -426,6 +426,12 @@ Pages compile with mdsvex 1.x and its markdown dialect, PFM, so a page written f
 - Markdown inside an HTML block is read as markdown, and a `<` that opens no tag is text.
 - Every `>` line of a blockquote needs its `>`.
 - Quotes still curl and three dots still make an ellipsis, but `--` stays two hyphens: type `—` for an em dash.
+- A bare URL is text: write `<https://example.com>` or `[text](https://example.com)` to link it.
+- Two trailing spaces no longer break a line; end the line with `\` instead.
+- Footnotes (`[^1]` and `[^1]: …`) render, as a list at the end of the page.
+- A task list item is a plain `<li>` with its checkbox: the `contains-task-list` and `task-list-item` classes are gone.
+- Inside a line of text, a `<tag>` that names no HTML element or imported component shows as text, and so does a custom element such as `<x-widget>`.
+- Markdown inside a raw `<a>` in a list item is read: `- <a href="/x">*hi*</a>` makes `hi` strong.
 
 `npx @mdsvex/migrate src` rewrites pages to PFM. It escapes `:::`, so put back the `:::` lines of containers and tab groups after it runs.
 

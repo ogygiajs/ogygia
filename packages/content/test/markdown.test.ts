@@ -724,6 +724,39 @@ describe('prose as mdsvex 0.x wrote it', () => {
 		expect(body(c)).toContain('<p>A pause -- and --- another.</p>');
 	});
 
+	it('a bare URL stays text, as the markdown docs say', async () => {
+		const c = await render('See https://example.com here.\n');
+		expect(body(c)).toContain('<p>See https://example.com here.</p>');
+	});
+
+	it('a trailing backslash breaks a line and two trailing spaces do not, as the markdown docs say', async () => {
+		const c = await render('one  \ntwo\\\nthree\n');
+		expect(body(c)).toContain('<p>one  \ntwo<br />\nthree</p>');
+	});
+
+	it('a footnote renders, with its list at the end of the page, as the markdown docs say', async () => {
+		const c = await render('A note[^1].\n\n[^1]: The note.\n');
+		expect(body(c)).toContain('<a href="#fn-1" id="fnref-1" role="doc-noteref">1</a>');
+		expect(body(c)).toContain('<section class="footnotes" role="doc-endnotes"');
+	});
+
+	it('a task list item is a plain li with its checkbox, as the markdown docs say', async () => {
+		const c = await render('- [ ] todo\n- [x] done\n');
+		expect(body(c)).toContain('<li><input type="checkbox" disabled /> todo</li>');
+		expect(body(c)).toContain('<li><input type="checkbox" checked disabled /> done</li>');
+		expect(body(c)).not.toContain('task-list');
+	});
+
+	it('a tag that is no HTML element or imported component shows as text, as the markdown docs say', async () => {
+		const c = await render('Use <Thing> and <x-widget> here.\n');
+		expect(body(c)).toContain('<p>Use &lt;Thing&gt; and &lt;x-widget&gt; here.</p>');
+	});
+
+	it('markdown inside a raw a in a list item is read, as the markdown docs say', async () => {
+		const c = await render('- <a href="/x">*hi* there</a>\n');
+		expect(body(c)).toContain('<li><a href="/x"><strong>hi</strong> there</a></li>');
+	});
+
 	it('a heading keeps its plain-letter id while its outline text and permalink label curl, as main did', async () => {
 		const c = await render(`## Don't "stop"\n`);
 		expect(metadataOf(c).headings).toEqual([{ depth: 2, id: 'dont-stop', text: 'Don’t “stop”' }]);
