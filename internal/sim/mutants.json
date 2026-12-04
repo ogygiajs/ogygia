@@ -766,7 +766,7 @@
 		"id": "rewrite-outside-at-inner-template",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (state.templates === 0) frees.push(at.end - offset);",
+		"code": "if (templates > 0 && state.templates === 0) frees.push(at.end - offset);",
 		"operator": "statement",
 		"from": "state.templates === 0",
 		"to": "true"
@@ -892,36 +892,36 @@
 		"id": "scan-owner-is-page",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "owned = r.length ? r[r.length - 1] : csr;",
+		"code": "owned = island_around(state, csr);",
 		"operator": "statement",
-		"from": "r.length ? r[r.length - 1] : csr",
+		"from": "island_around(state, csr)",
 		"to": "csr"
 	},
 	{
 		"id": "scan-region-never-closed",
 		"file": "packages/rewrite/src/scan.ts",
-		"in": "read",
-		"code": "if (name === 'ogygia-region') state.regions.pop();",
+		"in": "keep",
+		"code": "if ((kind & K_REGION) !== 0) state.regions--;",
 		"operator": "statement",
-		"from": "state.regions.pop();",
+		"from": "state.regions--;",
 		"to": "void state;"
 	},
 	{
 		"id": "scan-depth-uncounted",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (name === open.name) open.depth++;",
+		"code": "open = { name, height: elements.height, failed: taken === true ? null : taken };",
 		"operator": "statement",
-		"from": "open.depth++",
-		"to": "void open"
+		"from": "height: elements.height,",
+		"to": "height: elements.height + 1,"
 	},
 	{
 		"id": "reversible-closes-all-lenient",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "closes_all",
-		"code": "return stack.length === 0;",
+		"code": "return height === 0;",
 		"operator": "statement",
-		"from": "return stack.length === 0;",
+		"from": "return height === 0;",
 		"to": "return true;",
 		"aim": "rewrite.render-malformed"
 	},
@@ -981,5 +981,32 @@
 		"operator": "statement",
 		"from": "link.settle_in(frag);",
 		"to": ""
+	},
+	{
+		"id": "markup-breaks-out-never",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > start",
+		"code": "if ((n & N_BREAKS_OUT) !== 0 || (name === 'font' && html_attrs)) {",
+		"operator": "statement",
+		"from": "(n & N_BREAKS_OUT) !== 0",
+		"to": "false"
+	},
+	{
+		"id": "markup-cdata-in-html",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "OpenElements > cdata",
+		"code": "return h !== 0 && (this.#flags[h - 1] & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0;",
+		"operator": "statement",
+		"from": "h !== 0 &&",
+		"to": "true ||"
+	},
+	{
+		"id": "markup-space-at-integration-point",
+		"file": "packages/core/src/open-elements.ts",
+		"in": "foreign_flags",
+		"code": "if (SVG_HTML_POINTS.has(name)) f |= E_HTML_POINT | E_SPECIAL | E_SCOPE;",
+		"operator": "statement",
+		"from": "f |= E_HTML_POINT | E_SPECIAL | E_SCOPE;",
+		"to": "f |= E_SPECIAL | E_SCOPE;"
 	}
 ]
