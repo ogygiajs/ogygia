@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { dedent } from '../../../packages/core/src/contract/dedent.ts';
 import { DEADLOCK, MODELS, type Model } from '../src/models.ts';
-import { check_models, formal_modules } from '../src/run.ts';
+import { APP_CODE, check_models, formal_modules } from '../src/run.ts';
 
 const MODULES = formal_modules();
 
@@ -141,7 +141,11 @@ describe('pnpm formal', () => {
 			assert.match(out.failures[0] ?? '', /^Mailbox: the design does not hold/);
 			const blind = check_models(
 				[
-					{ ...mailbox, liveness: [], bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn') }
+					{
+						...mailbox,
+						liveness: [],
+						bugs: mailbox.bugs.filter((b) => b.breaks !== 'GetsItsTurn')
+					}
 				],
 				modules
 			);
@@ -354,7 +358,13 @@ describe('pnpm formal', () => {
 				====
 			`
 		};
-		const bugs = [{ name: 'never_ready', breaks: 'JobEnds', what: 'the work is never ready' }];
+		const bugs = [
+			{
+				name: 'never_ready',
+				breaks: 'JobEnds',
+				what: 'the work is never ready'
+			}
+		];
 		const out = check_models([made('Job', bugs, ['JobEnds'])], modules);
 		assert.deepEqual(out.failures, [
 			'Job: planted bug never_ready breaks JobEnds and passes every safety check, yet WhatStartedEnds holds (ok): Busy is narrower than the work that started, so a stuck state would rest'
@@ -377,7 +387,13 @@ describe('pnpm formal', () => {
 	it('fails a design whose owed steps go round for ever without ending, with no liveness property of its own', () => {
 		const scope = model('Scope');
 		const out = check_models(
-			[{ ...scope, liveness: [], bugs: scope.bugs.filter((b) => b.breaks !== 'ClosesReturn') }],
+			[
+				{
+					...scope,
+					liveness: [],
+					bugs: scope.bugs.filter((b) => b.breaks !== 'ClosesReturn')
+				}
+			],
 			edited('Scope', (text) => text.replace('Bug("close_spins")', 'TRUE'))
 		);
 		assert.match(out.failures[0] ?? '', /^Scope: the design does not hold: liveness/);
@@ -417,7 +433,13 @@ describe('pnpm formal', () => {
 	it('fails a design that owes nothing when its model does not say why', () => {
 		const lock = model('Lock');
 		const out = check_models(
-			[{ ...lock, liveness: [], bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed') }],
+			[
+				{
+					...lock,
+					liveness: [],
+					bugs: lock.bugs.filter((b) => b.breaks !== 'WaiterServed')
+				}
+			],
 			edited('Lock', (text) =>
 				text
 					.replace(/^Owers == Owners$/m, 'Owers == {}')
@@ -496,14 +518,49 @@ describe('pnpm formal', () => {
 		);
 	});
 
-	it('fails a model that leaves out a move APP_CODE lists, by the move', () => {
+	it('fails a move APP_CODE lists that the run gives no effect, and a model limiting a move APP_CODE does not list, by the move', () => {
 		const wake = small_wake();
-		const { touch: _touch, ...moves } = wake.app_calls!.moves;
-		const out = check_models([{ ...wake, app_calls: { ...wake.app_calls!, moves } }], MODULES);
-		assert.deepEqual(out.failures, [
-			'RegionWake: app_calls names no move touch, which APP_CODE says the docs let the app take in its code: a design cannot drop a move the docs allow'
-		]);
+		const listed = APP_CODE.RegionWake!;
+		assert.deepEqual(
+			check_models([wake], MODULES, {
+				RegionWake: { ...listed, moves: [...listed.moves, 'sing'] }
+			}).failures,
+			[
+				'RegionWake: APP_CODE lists the move sing, and the run gives it no effect (APP_MOVES): a move is checked by what it does, which the run says, never the model'
+			]
+		);
+		const limits = { ...wake.app_calls!.limits, sing: 'TRUE' };
+		assert.deepEqual(
+			check_models([{ ...wake, app_calls: { ...wake.app_calls!, limits } }], MODULES).failures,
+			['RegionWake: app_calls limits sing, which is no move APP_CODE lists for it']
+		);
 	});
+
+	for (const [action, move] of [
+		['Fires(r)', 'touch'],
+		['Leaves(r)', 'leave'],
+		['Connects(r)', 'put back'],
+		['NavigatesAway', 'navigate away']
+	] as const)
+		it(`fails a design whose ${action} is never taken inside app code, though a throw or a return is, by the move (${move})`, () => {
+			const out = check_models(
+				[small_wake()],
+				edited('RegionWake', (text) =>
+					text.replace(
+						new RegExp(`^${action.replace(/[()]/g, '\\$&')} ==$`, 'm'),
+						`${action} ==\n    /\\ ~InAppCall`
+					)
+				)
+			);
+			assert.ok(
+				out.failures.some((f) =>
+					f.startsWith(
+						`RegionWake: inside app code the design calls, the app cannot ${move} where the docs let it (AppMay_${move.replace(' ', '_')})`
+					)
+				),
+				out.failures.join('\n')
+			);
+		});
 
 	it('fails a model that calls app code APP_CODE lists nothing for, and one APP_CODE lists that names none', () => {
 		const wake = small_wake();
@@ -517,39 +574,36 @@ describe('pnpm formal', () => {
 		);
 	});
 
-	it('fails a move whose step is no step of the design, by the move', () => {
-		const wake = small_wake();
-		const unchanged =
-			'dom, checks, life, visit, wake, run, run_of, late, call, app, app_of, fx, ends, mounts, broke, owed_say, said, rr, renders';
-		const made_up = {
-			...wake.app_calls!.moves.leave!,
-			step: `left' = left + 1 /\\ UNCHANGED <<${unchanged}>>`
-		};
+	it('fails a design where a leave inside app code takes every region off, by the move', () => {
 		const out = check_models(
-			[
-				{
-					...wake,
-					app_calls: { ...wake.app_calls!, moves: { ...wake.app_calls!.moves, leave: made_up } }
-				}
-			],
-			MODULES
+			[small_wake()],
+			edited('RegionWake', (text) =>
+				text.replace(
+					'    /\\ dom\' = [dom EXCEPT ![r] = "out"]',
+					'    /\\ dom\' = IF InAppCall THEN [q \\in Regions |-> "out"] ELSE [dom EXCEPT ![r] = "out"]'
+				)
+			)
 		);
-		assert.match(
-			out.failures[0] ?? '',
-			/^RegionWake: inside app code the design calls, the app cannot leave where the docs let it \(AppMay_leave\)/
+		assert.ok(
+			out.failures.some((f) =>
+				f.startsWith(
+					'RegionWake: inside app code the design calls, the app cannot leave where the docs let it (AppMay_leave)'
+				)
+			),
+			out.failures.join('\n')
 		);
 	});
 
-	it('fails a move whose when never holds, and one narrowed away from a kind of app code, by the move and the kind', () => {
+	it('fails a limit that never holds, and one narrowed away from a kind of app code, by the move and the kind', () => {
 		const wake = small_wake();
-		const moves = wake.app_calls!.moves;
+		const limits = wake.app_calls!.limits!;
 		const never = check_models(
 			[
 				{
 					...wake,
 					app_calls: {
 						...wake.app_calls!,
-						moves: { ...moves, touch: { ...moves.touch!, when: 'FALSE' } }
+						limits: { ...limits, touch: 'FALSE' }
 					}
 				}
 			],
@@ -563,12 +617,17 @@ describe('pnpm formal', () => {
 			),
 			never.failures.join('\n')
 		);
-		const narrowed = {
-			...moves.leave!,
-			when: `${moves.leave!.when} /\\ call.kind # "render"`
-		};
+		const narrowed = `${limits.leave!} /\\ call.kind # "render"`;
 		const out = check_models(
-			[{ ...wake, app_calls: { ...wake.app_calls!, moves: { ...moves, leave: narrowed } } }],
+			[
+				{
+					...wake,
+					app_calls: {
+						...wake.app_calls!,
+						limits: { ...limits, leave: narrowed }
+					}
+				}
+			],
 			MODULES
 		);
 		assert.ok(

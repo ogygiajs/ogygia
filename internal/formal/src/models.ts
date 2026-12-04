@@ -117,26 +117,30 @@ interface ModelOf {
 }
 
 /**
- * What the app may do inside app code a design calls (`Model.app_calls`).
+ * What the app may do inside app code a design calls (`Model.app_calls`): where the design's own
+ * state shows what a move does. The run owns each move's effect (`APP_MOVES` in `run.ts`), written
+ * over these, and never takes a step from the model.
  *
  * - `inside`: an operator of the design true in every state where app code it called is running;
  *   `kind`: an expression of the design naming which kind of app code runs there.
- * - `moves`: each move the docs let the app take there, by name: `when` it applies (a state
- *   predicate) and the design's `step` for it.
- * - `throw` and `return`: the design's steps for each. Every piece of app code may throw and may
- *   return, so these apply wherever app code runs: they have no `when`.
- *
- * The run checks, in every state inside, that each move that applies can be taken as a step of
- * the design (`AppMay_<move>`); that each move applies somewhere in each kind of app code
- * `APP_CODE` lists for the design (`AppMayReach_<move>_<kind>` must fail), so a `when` that never
- * holds there is refused; and that every move `APP_CODE` lists is named here.
+ * - `running`: which app code runs, its attempt and all: the same for as long as it runs.
+ * - `site`: which piece of app code runs, past its attempt: the same when a throw runs it again.
+ * - `failed`: what the design keeps of the app's failures: it changes when app code fails for good.
+ * - `regions`: the design's regions; `on_page`, `armed` and `waking`: state predicates of one, `r`.
+ * - `limits`: by move, the bound the model's sizes put on it, a state predicate of `r` (a move
+ *   with none applies wherever its effect can start).
  */
 export interface AppCalls {
 	readonly inside: string;
 	readonly kind: string;
-	readonly moves: Readonly<Record<string, { readonly when: string; readonly step: string }>>;
-	readonly throw: string;
-	readonly return: string;
+	readonly running: string;
+	readonly site: string;
+	readonly failed: string;
+	readonly regions: string;
+	readonly on_page: string;
+	readonly armed: string;
+	readonly waking: string;
+	readonly limits?: Readonly<Record<string, string>>;
 }
 
 /** A planted bug the code on main still has. */
@@ -605,7 +609,12 @@ export const MODELS: readonly Model[] = [
 			'packages/core/src/runtime/region-machines.ts',
 			'packages/core/src/runtime/schedule.ts'
 		],
-		constants: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '2', MaxRenders: '1' },
+		constants: {
+			Regions: '{"r1", "r2"}',
+			MaxVisits: '2',
+			MaxLeaves: '2',
+			MaxRenders: '1'
+		},
 		invariants: [
 			'LiveInItsVisit',
 			'WakesOnce',
@@ -619,28 +628,18 @@ export const MODELS: readonly Model[] = [
 		app_calls: {
 			inside: 'InAppCall',
 			kind: 'AppCode',
-			moves: {
-				leave: {
-					when: 'left < MaxLeaves /\\ \\E r \\in Regions : dom[r] = "in"',
-					step: '\\E r \\in Regions : Leaves(r)'
-				},
-				put_back: {
-					when: '\\E r \\in Regions : dom[r] = "out" /\\ (life[r] # "detached" \\/ visit[r] < MaxVisits)',
-					step: '\\E r \\in Regions : Connects(r)'
-				},
-				touch: {
-					when: '\\E r \\in Regions : dom[r] = "in" /\\ wake[r] = "armed"',
-					step: '\\E r \\in Regions : Fires(r)'
-				},
-				navigate_away: {
-					when: 'left < MaxLeaves /\\ \\E r \\in Regions : dom[r] = "in"',
-					step: 'NavigatesAway'
-				}
-			},
-			throw:
-				'Evaluated(call.r, FALSE) \\/ Mounts(call.r, FALSE) \\/ EffectsReturn(call.r, FALSE) \\/ Rendered(call.r, FALSE)',
-			return:
-				'Evaluated(call.r, TRUE) \\/ Mounts(call.r, TRUE) \\/ EffectsReturn(call.r, TRUE) \\/ Rendered(call.r, TRUE)'
+			running: 'call',
+			site: '<<call.kind, call.r, call.v>>',
+			failed: 'broke',
+			regions: 'Regions',
+			on_page: 'dom[r] = "in"',
+			armed: 'wake[r] = "armed"',
+			waking: 'wake[r] = "waking"',
+			limits: {
+				leave: 'left < MaxLeaves',
+				navigate_away: 'left < MaxLeaves',
+				put_back: 'life[r] # "detached" \\/ visit[r] < MaxVisits'
+			}
 		},
 		bugs: [
 			{
@@ -731,7 +730,12 @@ export const MODELS: readonly Model[] = [
 		],
 		today: [],
 		rig: {
-			sizes: { Regions: '{"r1", "r2"}', MaxVisits: '2', MaxLeaves: '1', MaxRenders: '1' },
+			sizes: {
+				Regions: '{"r1", "r2"}',
+				MaxVisits: '2',
+				MaxLeaves: '1',
+				MaxRenders: '1'
+			},
 			rests: (s) =>
 				(s.call as { kind: string }).kind === 'none' &&
 				!wake_pending(s) &&

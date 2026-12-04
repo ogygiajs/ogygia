@@ -105,23 +105,31 @@ committed (run `pnpm formal` and commit `internal/formal/traces/`). `pnpm lint` 
 9. If the design calls app code (a callback, a module's top-level code, a component, its effects,
    a later render), say what the app may do there. `APP_CODE`, in `src/run.ts` and apart from the
    model, lists the kinds of app code the design calls and the moves the docs let the app take in
-   each (take a region off, put one back, touch one, navigate away). The model's `app_calls` names
-   an operator of the design true in every state inside app code (`inside`), an expression naming
-   which kind runs there (`kind`), each move `APP_CODE` lists (`moves`: when it applies, a state
-   predicate, and the design's step for it), and the design's steps for `throw` and `return`,
-   which apply in every piece of app code by rule: they have no `when`. The run checks:
-   - in every state inside, each move that applies can be taken as a step of the design
-     (`AppMay_<move>`, `ENABLED <<Next /\ step>>_vars`): a design that narrows what the app may do
-     in its own code (an `AppActs` that is false inside a mount, a component that can never throw),
-     or names a step that is no step of its `Next`, fails by the move's name;
+   each (take a region off, put one back, touch one, navigate away). The run owns what each move
+   does (`APP_MOVES`): a leave takes one region off the page and leaves the rest, a put back puts
+   one on, a touch takes an armed wake to waking, a navigation takes every region off; a throw
+   ends the app code and either fails it for good or runs it again, and a return ends it and fails
+   nothing. The model never names a step: its `app_calls` only says where the design's state shows
+   these: an operator true in every state inside app code (`inside`), an expression naming which
+   kind runs there (`kind`), the app code running, attempt and all (`running`), which piece of app
+   code that is (`site`), what the design keeps of failures (`failed`), and, of a region `r`, on
+   the page, armed and waking. `limits`, by move, is the bound the model's sizes put on it (one
+   leave in all). The run checks:
+   - in every state inside, wherever a move can start, a step of the design has its effect while
+     the same app code still runs (`AppMay_<move>`,
+     `ENABLED <<Next /\ effect /\ AppRunning' = AppRunning>>_vars`), and a throw and a return each
+     have theirs: a design that narrows what the app may do in its own code (an `AppActs` false
+     inside a mount, a `Fires` never taken inside app code, a component that can never throw)
+     fails by the move's name, and a throw or a return, always possible, never stands in for a
+     move;
    - each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
-     `~(inside /\ kind = k)`, must fail), and each move applies somewhere inside each kind
-     (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a `when`
+     `~(inside /\ kind = k)`, must fail), and each move can start somewhere inside each kind
+     (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
      that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
      nothing;
-   - every move `APP_CODE` lists is named in `app_calls`, and a model that calls app code
-     `APP_CODE` lists nothing for (or the other way round) is refused: a move cannot just be
-     deleted.
+   - a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list,
+     and a model that calls app code `APP_CODE` lists nothing for (or the other way round) are
+     refused by name.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -164,9 +172,11 @@ liveness and, with that taken away, by `GoesOnOrRests` alone; a close that goes 
 fails by `WhatStartedEnds` with Scope's own liveness taken away; a queue whose deadline timer
 never fires fails although every holder releases; two owed passing work back and forth for ever
 fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fails, by name where
-a planted bug shows the stuck state it hides; a move left out of `app_calls`, a move whose step is
-no step of the design, a `when` that never holds or is narrowed away from one kind of app code, and
-a design that never runs one kind of app code each fail by name; and fairness or a `Spec` written
+a planted bug shows the stuck state it hides; a design whose `Fires`, `Leaves`, `Connects` or
+`NavigatesAway` is never taken inside app code (a throw or a return still is), a leave inside app
+code that takes every region off, a move the run gives no effect, a limit that never holds or is
+narrowed away from one kind of app code, and a design that never runs one kind of app code each
+fail by name; and fairness or a `Spec` written
 in a design,
 fairness written in `Prelude`, a `Rests` written in a design or in a module it extends (however
 it is spaced), a `Busy` that reads `ENABLED`, `fair_only_on` over all of `Owers`, and

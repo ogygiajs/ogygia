@@ -16,16 +16,18 @@
  *   planted bugs. A model that owes anything needs a planted bug that only a progress check finds:
  *   one that leaves it stuck or breaks a liveness property, and passes every safety check. Each
  *   such bug must also break `WhatStartedEnds`, so a `Busy` narrower than the work hides none.
- * - A design that calls app code says what the app may do there (`app_calls`), and `APP_CODE`,
- *   kept apart from the models, lists the kinds of app code it calls and the moves the docs allow in
- *   each: a model that leaves one out is refused by the move's name. Every piece of app code may
- *   throw and may return. In every state inside app code, each move that applies can be taken as a
- *   step of the design (`AppMay_<move>`, `ENABLED <<Next /\ step>>_vars`), checked with the
- *   design, so a design that lets the app do less in its own code, or names a step that is no step
- *   of it, fails by the move's name. And each kind of app code is reached
- *   (`NeverInAppCode_<kind>` must fail), and each move applies somewhere inside each kind
- *   (`AppMayReach_<move>_<kind>` must fail), so a design that never calls some app code, or a
- *   `when` that never holds in it, cannot pass by holding of nothing.
+ * - A design that calls app code says where its state shows what the app does there (`app_calls`),
+ *   and `APP_CODE`, kept apart from the models, lists the kinds of app code it calls and the moves
+ *   the docs allow in each. The run gives each move its effect (`APP_MOVES`: a leave takes one
+ *   region off the page, a touch starts an armed wake), and every piece of app code may throw and
+ *   may return (`ANYWHERE_DOES`). In every state inside app code, wherever a move can start, a step
+ *   of the design has its effect while the same app code still runs (`AppMay_<move>`, `ENABLED
+ *   <<Next /\ effect /\ AppRunning' = AppRunning>>_vars`), checked with the design: so a design
+ *   that lets the app do less in its own code fails by the move's name, and no throw or return can
+ *   stand in for a move. And each kind of app code is reached (`NeverInAppCode_<kind>` must fail),
+ *   and each move can start somewhere inside each kind (`AppMayReach_<move>_<kind>` must fail), so
+ *   a design that never calls some app code, or a limit that never holds in it, cannot pass by
+ *   holding of nothing.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -61,7 +63,10 @@ const TRACES = join(FORMAL, 'traces');
  */
 const STUCK = 'GoesOnOrRests';
 const ENDS = 'WhatStartedEnds';
-const SAFE = { invariants: ['BusyWhileOwed'], properties: ['OnlyTheAppStartsWork'] };
+const SAFE = {
+	invariants: ['BusyWhileOwed'],
+	properties: ['OnlyTheAppStartsWork']
+};
 const HELD = {
 	invariants: [STUCK, ...SAFE.invariants],
 	properties: [...SAFE.properties, ENDS]
@@ -79,6 +84,35 @@ const APP_REACH = 'AppMayReach_';
 const NEVER_IN_APP = 'NeverInAppCode_';
 /** The moves every piece of app code may take, wherever it runs. */
 const ANYWHERE = ['throw', 'return'] as const;
+
+/** What each move the docs let the app take inside its own code does, written by the run over the
+ *  design's `app_calls` (`AppOnPage(r)`, `AppArmed(r)`, `AppWaking(r)`, `AppRegions`): where it
+ *  can start (`from`, of the region `r`), and what the step that takes it does (`to`). A step of
+ *  the design with that effect, taken while the same app code is still running, is the move: never
+ *  a throw or a return, and never a step the model names. */
+export const APP_MOVES: Readonly<Record<string, { readonly from: string; readonly to: string }>> = {
+	leave: {
+		from: 'AppOnPage(r)',
+		to: "~AppOnPage(r)' /\\ \\A q \\in AppRegions \\ {r} : AppOnPage(q)' = AppOnPage(q)"
+	},
+	put_back: {
+		from: '~AppOnPage(r)',
+		to: "AppOnPage(r)' /\\ \\A q \\in AppRegions \\ {r} : AppOnPage(q)' = AppOnPage(q)"
+	},
+	touch: { from: 'AppOnPage(r) /\\ AppArmed(r)', to: "AppWaking(r)'" },
+	navigate_away: {
+		from: '\\E q \\in AppRegions : AppOnPage(q)',
+		to: "\\A q \\in AppRegions : ~AppOnPage(q)'"
+	}
+};
+
+/** What throwing and returning do: the app code that ran is done with. A throw either fails it for
+ *  good (what the design keeps of failures changes) or runs the same code again; a return moves on
+ *  from it and fails nothing. */
+const ANYWHERE_DOES: Readonly<Record<(typeof ANYWHERE)[number], string>> = {
+	throw: "AppRunning' # AppRunning /\\ (AppFailed' # AppFailed \\/ AppSite' = AppSite)",
+	return: "AppRunning' # AppRunning /\\ AppSite' # AppSite /\\ AppFailed' = AppFailed"
+};
 
 /** What a design that calls app code must let the app do there, by model: the kinds of app code it
  *  calls (the values of its `app_calls.kind`) and the moves the docs let the app take in each, past
@@ -179,7 +213,8 @@ export function root_of(
 			`
 		)
 		.join('\n');
-	const may = m.app_calls === undefined ? '' : app_may(m.app_calls, app_code[m.name]?.kinds ?? []);
+	const code = app_code[m.name];
+	const may = m.app_calls === undefined || code === undefined ? '' : app_may(m.app_calls, code);
 	const init = from_init
 		? dedent`
 				NoBug == INSTANCE ${m.name} WITH Bugs <- {}
@@ -210,35 +245,41 @@ export function root_of(
 	return { name, text: `${text}\n` };
 }
 
-/** Each move `calls` names (`throw` and `return` wherever app code runs, the rest where their
- *  `when` holds): it can be taken as a step of the design (`AppMay_<move>`); each kind of app code
- *  is reached (`NeverInAppCode_<kind>`, must fail); and each move applies in each kind
- *  (`AppMayReach_<move>_<kind>`, must fail). */
-function app_may(calls: AppCalls, kinds: readonly string[]): string {
-	const moves = app_moves(calls);
+/** Each move `APP_CODE` lists, and `throw` and `return`: inside app code, wherever the move can
+ *  start (and the model's sizes let it), a step of the design takes it, with the effect the run
+ *  gives it, while the same app code is still running (`AppMay_<move>`); throwing and returning,
+ *  with theirs, in every state inside. Each kind of app code is reached (`NeverInAppCode_<kind>`,
+ *  must fail); and each move can start in each kind (`AppMayReach_<move>_<kind>`, must fail). */
+function app_may(calls: AppCalls, code: AppCode): string {
 	const kind_is = (k: string) => `(${calls.kind}) = "${k}"`;
 	return [
-		...moves.map(
-			({ move, when, step }) =>
-				`${APP_MAY}${move} == (${calls.inside} /\\ (${when})) => ENABLED <<Next /\\ (${step})>>_vars`
+		`AppRegions == ${calls.regions}`,
+		`AppOnPage(r) == ${calls.on_page}`,
+		`AppArmed(r) == ${calls.armed}`,
+		`AppWaking(r) == ${calls.waking}`,
+		`AppRunning == ${calls.running}`,
+		`AppSite == ${calls.site}`,
+		`AppFailed == ${calls.failed}`,
+		...code.moves.flatMap((move) => [
+			`AppWhen_${move}(r) == ${APP_MOVES[move]!.from} /\\ (${calls.limits?.[move] ?? 'TRUE'})`,
+			`${APP_MAY}${move} == \\A r \\in AppRegions : (${calls.inside} /\\ AppWhen_${move}(r)) => ENABLED <<Next /\\ ${APP_MOVES[move]!.to} /\\ AppRunning' = AppRunning>>_vars`
+		]),
+		...ANYWHERE.map(
+			(move) =>
+				`${APP_MAY}${move} == ${calls.inside} => ENABLED <<Next /\\ ${ANYWHERE_DOES[move]}>>_vars`
 		),
-		...kinds.map((k) => `${NEVER_IN_APP}${k} == ~(${calls.inside} /\\ ${kind_is(k)})`),
-		...kinds.flatMap((k) =>
-			moves.map(
-				({ move, when }) =>
-					`${APP_REACH}${move}_${k} == ~(${calls.inside} /\\ ${kind_is(k)} /\\ (${when}))`
+		...code.kinds.map((k) => `${NEVER_IN_APP}${k} == ~(${calls.inside} /\\ ${kind_is(k)})`),
+		...code.kinds.flatMap((k) =>
+			code.moves.map(
+				(move) =>
+					`${APP_REACH}${move}_${k} == ~(${calls.inside} /\\ ${kind_is(k)} /\\ \\E r \\in AppRegions : AppWhen_${move}(r))`
 			)
 		)
 	].join('\n');
 }
 
-/** Every move `calls` names, with when it applies: `throw` and `return` wherever app code runs. */
-function app_moves(calls: AppCalls): Array<{ move: string; when: string; step: string }> {
-	return [
-		...Object.entries(calls.moves).map(([move, { when, step }]) => ({ move, when, step })),
-		...ANYWHERE.map((move) => ({ move, when: 'TRUE', step: calls[move] }))
-	];
-}
+/** Every move the app may take in `code`'s app code: `APP_CODE`'s, then `throw` and `return`. */
+const app_moves = (code: AppCode): string[] => [...code.moves, ...ANYWHERE];
 
 /** The configuration of a run: its constants, the planted bugs, its `spec`, and what it checks.
  *  The checker's deadlock check is off: `GoesOnOrRests` is the stricter one. */
@@ -316,9 +357,12 @@ function app_code_refused(m: Model, app_code: Readonly<Record<string, AppCode>>)
 	if (wanted.kinds.length === 0)
 		return `${m.name}: APP_CODE lists no kind of app code it calls: the run checks nothing of it`;
 	for (const move of wanted.moves)
-		if (m.app_calls.moves[move] === undefined)
-			return `${m.name}: app_calls names no move ${move}, which APP_CODE says the docs let the app take in its code: a design cannot drop a move the docs allow`;
-	for (const name of [...Object.keys(m.app_calls.moves), ...wanted.kinds])
+		if (APP_MOVES[move] === undefined)
+			return `${m.name}: APP_CODE lists the move ${move}, and the run gives it no effect (APP_MOVES): a move is checked by what it does, which the run says, never the model`;
+	for (const move of Object.keys(m.app_calls.limits ?? {}))
+		if (!wanted.moves.includes(move))
+			return `${m.name}: app_calls limits ${move}, which is no move APP_CODE lists for it`;
+	for (const name of [...wanted.moves, ...wanted.kinds])
 		if (!/^\w+$/.test(name))
 			return `${m.name}: ${name} is no name a TLA+ operator can carry (letters, digits and _ only)`;
 	return null;
@@ -359,7 +403,9 @@ export function check_models(
 			continue;
 		}
 		const may =
-			m.app_calls === undefined ? [] : app_moves(m.app_calls).map((x) => `${APP_MAY}${x.move}`);
+			m.app_calls === undefined
+				? []
+				: app_moves(app_code[m.name]!).map((move) => `${APP_MAY}${move}`);
 		const owes = m.owes_nothing === undefined;
 		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
@@ -408,7 +454,7 @@ export function check_models(
 					);
 					continue;
 				}
-				for (const { move } of app_moves(calls).filter((x) => x.when !== 'TRUE')) {
+				for (const move of app_code[m.name]!.moves) {
 					const reach = `${APP_REACH}${move}_${k}`;
 					const found = check_model(m, modules, [], [reach], [], 'Spec', app_code);
 					if (found.result.name !== reach)
