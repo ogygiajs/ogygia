@@ -98,6 +98,7 @@ class PageRoutes {
 	}
 	readonly #by_path = lru<string, string>({ name: 'page routes', max: PAGE_ROUTES_KEPT });
 	readonly #differ = new Set<string>();
+	readonly #moved = new Set<string>();
 
 	seen(path: string, route: string): void {
 		this.#by_path.set(path, route);
@@ -107,8 +108,16 @@ class PageRoutes {
 		return this.#by_path.get(path);
 	}
 
-	forget(path: string): void {
+	/** A lookup planned for `route` found its path matched to another: the path is forgotten. The
+	 *  second time for one route, Kit matches by more than the path (a `reroute` hook that reads
+	 *  the search), and true: the route is looked up whole from then on. */
+	moved(path: string, route: string): boolean {
 		this.#by_path.delete(path);
+		if (!this.#moved.has(route)) {
+			this.#moved.add(route);
+			return false;
+		}
+		return this.newly_differs(route);
 	}
 
 	newly_differs(route: string): boolean {
@@ -367,9 +376,11 @@ function load(
 				return answer;
 			}
 			const routes = PageRoutes.get();
-			if (answer.moved) routes.forget(page.pathname);
-			else if (routes.newly_differs(plan.route))
-				warn('outside_page_nodes_differ', { path: page.pathname, why: answer.differs });
+			if (answer.moved ? routes.moved(page.pathname, plan.route) : routes.newly_differs(plan.route))
+				warn('outside_page_nodes_differ', {
+					path: page.pathname,
+					why: answer.moved ? `${answer.differs}, a second time` : answer.differs
+				});
 			return answer;
 		});
 }

@@ -12069,8 +12069,8 @@
 			"reason": "per region request or batch call, one base64 decode and substring search of a payload capped at the props length limit; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > PageRoutes > forget",
-			"reason": "per lookup Kit answered for another route, one bounded map delete; proven in packages/core/test/page-lookup-nodes.test.ts"
+			"id": "packages/core/src/server/render-page.ts > PageRoutes > moved",
+			"reason": "per lookup whose route moved, one bounded map delete and one set read or write (bounded by the build's routes); proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
 			"id": "packages/core/src/server/render-page.ts > check_masked",
@@ -12093,18 +12093,6 @@
 			"reason": "rules builds only (folded out of production): a lookup that skipped a load checked once against a whole one; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/link/load-keys.ts > assigned_names",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > assigned_names > target",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
-			"id": "packages/compiler/src/link/load-keys.ts > assigned_names > walk",
-			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/link/load-keys.ts > bound_names",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
 		},
@@ -12114,6 +12102,14 @@
 		},
 		{
 			"id": "packages/compiler/src/link/load-keys.ts > declared_names",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > names_elsewhere",
+			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/link/load-keys.ts > load_keys > name_at",
 			"reason": "build time, once per server load module of a server build: reads the keys its load returns; proven in packages/compiler/test/load-keys.test.ts"
 		}
 	]

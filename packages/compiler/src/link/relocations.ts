@@ -113,7 +113,11 @@ const PAGE_NODES: Relocation = {
 	value(cx) {
 		if (!cx.page_reads || !cx.kit) return () => 'null';
 		const copies = new Map<string, string[]>();
+		const imported = new Set<string>();
 		for (const id of cx.module_ids()) {
+			const info = cx.graph(id);
+			for (const next of info?.importedIds ?? []) imported.add(next);
+			for (const next of info?.dynamicallyImportedIds ?? []) imported.add(next);
 			if (id.startsWith('\0')) continue;
 			const path = id.split('?')[0].split('\\').join('/');
 			const had = copies.get(path);
@@ -125,7 +129,9 @@ const PAGE_NODES: Relocation = {
 			const ids = copies.get(path) ?? [];
 			const codes = new Set(ids.map((id) => cx.graph(id)?.code));
 			const id = ids.find((at) => !at.includes('?'));
-			const code = codes.size === 1 && id !== undefined ? cx.graph(id)?.code : null;
+			// @why Kit builds each route's server module as an entry of its own, which no module imports; an importer can patch the `load` Kit calls (test: test/page-reads-build.test.ts › a load module another module imports (which can patch the load Kit calls) answers that its keys are not known)
+			const code =
+				codes.size === 1 && id !== undefined && !imported.has(id) ? cx.graph(id)?.code : null;
 			const keys = !code ? null : load_keys(code, id!);
 			return keys === null ? true : [...keys].sort();
 		};

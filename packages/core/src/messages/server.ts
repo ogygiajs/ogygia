@@ -439,15 +439,16 @@ export const SERVER_WARNINGS = {
 	},
 	outside_page_nodes_differ: {
 		text: (a: { path: string; why: string }): string =>
-			`${a.path}: a page lookup that ran only the loads its regions need got an answer for other nodes than the build saw (${a.why}); this route is now looked up whole.`,
+			`${a.path}: a page lookup that ran only the loads its regions need got an answer its plan did not hold (${a.why}); this route is now looked up whole.`,
 		details: (): string => prose`
 			A region rendered outside its page reads only some of the page's data, and the build knows
 			which server loads can return it, so a lookup asks Kit to run every layout and to leave out
 			the page's own load when that returns none of it. Kit's answer names the route it matched
 			and the nodes it ran. Here the nodes were
-			not the ones the build saw for that route, so the answer was dropped and the page was
-			looked up whole, as it is from now on in this process. Said once per route. Please report
-			it with the route's files and your Kit version.
+			not the ones the build saw for that route, or Kit matched the page's path to another
+			route a second time (a \`reroute\` hook that reads more than the path), so the answer was
+			dropped and the page was looked up whole, as it is from now on in this process. Said once
+			per route. Please report it with the route's files and your Kit version.
 		`
 	},
 	outside_page_lookup_written_off: {

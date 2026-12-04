@@ -101,43 +101,32 @@ function bound_names(n: Node | null, out: string[]): boolean {
 	}
 }
 
-function assigned_names(program: Node): Set<string> | null {
-	const out: string[] = [];
-	let known = true;
-	const target = (t: Node | null) => {
-		const at = unwrap(t);
-		if (!at) return;
-		if (at.type === 'MemberExpression') return;
-		if (at.type === 'ObjectPattern') {
-			for (const p of at.properties as Node[])
-				target((p.type === 'RestElement' ? p.argument : p.value) as Node);
-			return;
-		}
-		if (at.type === 'ArrayPattern') {
-			for (const e of at.elements as (Node | null)[]) target(e);
-			return;
-		}
-		if (at.type === 'AssignmentPattern') return target(at.left as Node);
-		if (at.type === 'RestElement') return target(at.argument as Node);
-		if (at.type === 'Identifier') out.push(at.name as string);
-		else known = false;
-	};
-	const walk = (n: Node) => {
-		if (n.type === 'AssignmentExpression') target(n.left as Node);
-		else if (n.type === 'UpdateExpression') target(n.argument as Node);
-		else if (
-			(n.type === 'ForInStatement' || n.type === 'ForOfStatement') &&
-			(n.left as Node).type !== 'VariableDeclaration'
-		)
-			target(n.left as Node);
-		for (const [k, v] of Object.entries(n)) {
-			if (k === 'parent' || !v || typeof v !== 'object') continue;
-			for (const c of (Array.isArray(v) ? v : [v]) as Node[])
-				if (c && typeof c.type === 'string') walk(c);
-		}
-	};
-	walk(program);
-	return known ? new Set(out) : null;
+const NAME_ONLY: ReadonlyMap<string, string> = new Map([
+	['MemberExpression', 'property'],
+	['Property', 'key'],
+	['MethodDefinition', 'key'],
+	['PropertyDefinition', 'key'],
+	['AccessorProperty', 'key'],
+	['ExportSpecifier', 'exported'],
+	['ImportSpecifier', 'imported'],
+	['LabeledStatement', 'label'],
+	['BreakStatement', 'label'],
+	['ContinueStatement', 'label'],
+	['TSPropertySignature', 'key'],
+	['TSMethodSignature', 'key'],
+	['TSQualifiedName', 'right']
+]);
+
+function names_elsewhere(n: Node, name: string, own: ReadonlySet<Node>): boolean {
+	if (n.type === 'Identifier') return n.name === name && !own.has(n);
+	const name_only = NAME_ONLY.get(n.type);
+	for (const [k, v] of Object.entries(n)) {
+		if (k === 'parent' || !v || typeof v !== 'object') continue;
+		if (k === name_only && !n.computed) continue;
+		for (const c of (Array.isArray(v) ? v : [v]) as Node[])
+			if (c && typeof c.type === 'string' && names_elsewhere(c, name, own)) return true;
+	}
+	return false;
 }
 
 function declared_names(decl: Node): string[] | null {
@@ -156,9 +145,11 @@ function declared_names(decl: Node): string[] | null {
  * `+layout.server.ts`), from its code: the union over every `return` of the exported function,
  * each an object literal whose keys are written out. Null when that cannot be proven: a spread, a
  * computed key, a returned variable or call, a `load` made by a call, bound by a pattern, imported,
- * re-exported from another module or written to anywhere in the module, an `export *`, a
- * returned `then` or `__proto__` key, a module that names `eval` or `Function`, or any export whose
- * shape it does not know. A module that exports no `load` returns no keys.
+ * or re-exported from another module, an `export *`, a returned `then` or `__proto__` key, a
+ * module that names `eval` or `Function`, any export whose shape it does not know, or a `load`
+ * named anywhere in the module but its declaration and its export (Kit calls `load.call(…)`, so a
+ * write to it, a call that takes it, or any other use may change what that call returns). A
+ * module that exports no `load` returns no keys.
  */
 export function load_keys(code: string, id: string): ReadonlySet<string> | null {
 	const r = parse_module(code, id);
@@ -169,15 +160,24 @@ export function load_keys(code: string, id: string): ReadonlySet<string> | null 
 	const local = (name: string, value: Node | null) =>
 		locals.set(name, locals.has(name) ? null : value);
 	let load_local: string | null = null;
+	const named = new Map<string, Node[]>();
+	const name_at = (id: Node | null | undefined) => {
+		if (id?.type !== 'Identifier') return;
+		const at = named.get(id.name as string);
+		if (at) at.push(id);
+		else named.set(id.name as string, [id]);
+	};
 	for (const s of body) {
 		if (s.type === 'ExportAllDeclaration') return null;
 		if (s.type === 'ExportDefaultDeclaration') continue;
 		const exported = s.type === 'ExportNamedDeclaration';
 		const decl = exported ? (s.declaration as Node | null) : s;
-		if (decl?.type === 'FunctionDeclaration' && decl.id)
+		if (decl?.type === 'FunctionDeclaration' && decl.id) {
 			local((decl.id as Node).name as string, decl);
-		else if (decl?.type === 'VariableDeclaration')
+			name_at(decl.id as Node);
+		} else if (decl?.type === 'VariableDeclaration')
 			for (const d of decl.declarations as Node[]) {
+				name_at(d.id as Node);
 				const names: string[] = [];
 				const single = (d.id as Node).type === 'Identifier';
 				if (!bound_names(d.id as Node, names)) return null;
@@ -203,12 +203,13 @@ export function load_keys(code: string, id: string): ReadonlySet<string> | null 
 			if (from.type !== 'Identifier') return null;
 			load_local = from.name as string;
 		}
+		if (!s.source)
+			for (const spec of (s.specifiers as Node[] | undefined) ?? []) name_at(spec.local as Node);
 	}
 	if (load_local === null) return new Set();
 	const fn = locals.get(load_local);
 	if (!fn) return null;
 	if (runs_text(program)) return null;
-	const assigned = assigned_names(program);
-	if (assigned === null || assigned.has(load_local)) return null;
+	if (names_elsewhere(program, load_local, new Set(named.get(load_local)))) return null;
 	return function_keys(fn);
 }

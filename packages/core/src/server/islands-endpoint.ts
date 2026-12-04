@@ -297,7 +297,8 @@ export class IslandsEndpoint {
 	/** The `page.data` keys a hole reads: its tree's, as the build answered, or null (not known)
 	 *  when its props carry code (a snippet, a function, a live value) the build did not read. */
 	#page_keys(target: string, payload: string): readonly string[] | null {
-		return payload_holds_code(payload) ? null : this.#host.page_keys(target);
+		const keys = this.#host.page_keys(target);
+		return keys === null || payload_holds_code(payload) ? null : keys;
 	}
 
 	/** One signed hole rendered in place with THIS request's event (a plugin's `ctx.renderHole`:

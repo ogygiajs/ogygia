@@ -142,27 +142,27 @@ describe('the keys a server load returns', () => {
 		],
 		[
 			'a load given its own call, which Kit runs it through',
-			'export function load() { return { a: 1 }; }\nload.call = () => ({ secret: 1 });'
+			'export function load() { return { a: 1 }; } load.call = () => ({ secret: 1 });'
 		],
 		[
 			'a load given a call by defineProperty',
-			'export function load() { return { a: 1 }; }\nObject.defineProperty(load, "call", { value: () => ({ secret: 1 }) });'
+			'export function load() { return { a: 1 }; } Object.defineProperty(load, "call", { value: () => ({ secret: 1 }) });'
 		],
 		[
 			'a load given a new prototype',
-			'export function load() { return { a: 1 }; }\nObject.setPrototypeOf(load, { call: () => ({ secret: 1 }) });'
+			'export function load() { return { a: 1 }; } Object.setPrototypeOf(load, { call: () => ({ secret: 1 }) });'
 		],
 		[
 			'an arrow load given its own call',
-			'export const load = () => ({ a: 1 });\nload.call = () => ({ secret: 1 });'
+			'export const load = () => ({ a: 1 }); load.call = () => ({ secret: 1 });'
 		],
 		[
 			'a load patched by Object.assign',
-			'export const load = () => ({ a: 1 });\nObject.assign(load, { call: () => ({ secret: 1 }) });'
+			'export const load = () => ({ a: 1 }); Object.assign(load, { call: () => ({ secret: 1 }) });'
 		],
 		[
 			'a load handed to a helper',
-			'import { patch } from "./p";\nexport const load = () => ({ a: 1 });\npatch(load);'
+			'import { patch } from "./p"; export const load = () => ({ a: 1 }); patch(load);'
 		],
 		[
 			'a load named by typeof',

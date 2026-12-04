@@ -222,7 +222,7 @@ async function server_build(
 			write: false,
 			ssr: true,
 			minify: false,
-			rollupOptions: {
+			rolldownOptions: {
 				input: routes_first
 					? { ...route_entries(), server: path.join(root, 'src', 'server.ts') }
 					: { server: path.join(root, 'src', 'server.ts'), ...route_entries() }
@@ -423,9 +423,11 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 	it('a load module another module imports (which can patch the load Kit calls) answers that its keys are not known', async () => {
 		app(
 			'Loc.svelte',
-			patched_shop(
-				`${manifest}\nimport { patched } from '$lib/patch';\nexport { region_reads_page_data, route_page_nodes, load_server_regions, patched };`
-			)
+			patched_shop(dedent`
+				${manifest}
+				import { patched } from '$lib/patch';
+				export { region_reads_page_data, route_page_nodes, load_server_regions, patched };
+			`)
 		);
 		const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['locale']) }, {}, true);
 		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');

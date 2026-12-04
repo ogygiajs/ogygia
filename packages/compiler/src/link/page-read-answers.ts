@@ -95,7 +95,8 @@ export interface PageReadCx {
 }
 
 /** Why a server region reads its page: the import chain from its component to the first module
- *  that reads it (both ends included), and what that module reads. */
+ *  that reads it (both ends included), and what that module reads; when its keys are not known, the
+ *  chain to the module that made them not known, and why. */
 export interface PageReadCause {
 	readonly chain: readonly string[];
 	readonly why: string;
@@ -217,8 +218,9 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 			const info = cx.graph(id);
 			const own = reads_itself(id, info);
 			if (own) {
+				if (own.keys === null)
+					return { chain: chain_to(id), why: own.why, line: own.line, keys: null };
 				first ??= { chain: chain_to(id), why: own.why, line: own.line };
-				if (own.keys === null) return { ...first, keys: null };
 				for (const k of own.keys) keys.add(k);
 			}
 			if (!info) continue;
@@ -226,16 +228,13 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 				if (from.has(next) || dispatches(id, next)) continue;
 				from.set(next, id);
 				if (!left_out(next)) queue.push(next);
-				else if (external.reaches(next)) {
+				else if (external.reaches(next))
 					return {
-						...(first ?? {
-							chain: chain_to(next),
-							why: 'it is a dependency the build left out, and its package can reach $app/state or $app/stores',
-							line: null
-						}),
+						chain: chain_to(next),
+						why: 'it is a dependency the build left out, and its package can reach $app/state or $app/stores',
+						line: null,
 						keys: null
 					};
-				}
 			}
 		}
 		if (first) return { ...first, keys };

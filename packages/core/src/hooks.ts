@@ -613,18 +613,26 @@ class OgygiaHandle {
 			// route and params Kit matched, which the data alone does not carry.
 			if (HAS & F_FRAMES && event.isDataRequest && event.request.headers.has(PAGE_FACTS_HEADER)) {
 				if (event.request.signal.aborted) return new Response(null, { status: 204 });
-				const res = await answering_lookup(
+				const answer = await answering_lookup(
 					event.request.headers.get(PAGE_LOOKUP_ID_HEADER),
 					resolve(event)
 				);
+				const named = encodeURIComponent(
+					JSON.stringify({ id: event.route.id, params: event.params })
+				);
 				try {
-					res.headers.set(
-						PAGE_FACTS_ROUTE_HEADER,
-						encodeURIComponent(JSON.stringify({ id: event.route.id, params: event.params }))
-					);
-					// oxlint-disable-next-line ogygia/no-silent-failures -- an immutable response; the render keeps the endpoint's route and params
+					answer.headers.set(PAGE_FACTS_ROUTE_HEADER, named);
+					return answer;
+					// oxlint-disable-next-line ogygia/no-silent-failures -- an immutable response: its copy names the route
 				} catch {}
-				return res;
+				try {
+					const res = new Response(answer.body, answer);
+					res.headers.set(PAGE_FACTS_ROUTE_HEADER, named);
+					return res;
+					// oxlint-disable-next-line ogygia/no-silent-failures -- an answer no copy can hold (an error response): it goes out as it is, and a lookup that ran only some loads is made again whole
+				} catch {
+					return answer;
+				}
 			}
 			if (HAS & F_FRAMES) note_page_route(event.url.pathname, event.route.id);
 			// DEVTOOLS for this browser (a BUILD: only one that turned it on — contract/switch.ts). Its
