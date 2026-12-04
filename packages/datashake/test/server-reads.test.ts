@@ -58,6 +58,19 @@ const files: Record<string, string> = {
 		<p>{v}</p>
 	`,
 	'/app/secret.ts': 'export function secret_of(p) { return p.data.secret; }\n',
+	'/app/HoleWithIsland.svelte': dedent`
+		<script>
+			import ClientIsland from './ClientIsland.svelte';
+		</script>
+		<ClientIsland />
+	`,
+	'/app/ClientIsland.svelte': dedent`
+		<script>
+			import { page } from '$app/state';
+			const theme = import.meta.env.SSR ? 'light' : page.data.theme;
+		</script>
+		<p>{theme}</p>
+	`,
 	'/app/ServerParams.svelte': dedent`
 		<script>
 			import { page } from '$app/state';
@@ -75,7 +88,12 @@ const HOLES: Record<string, string> = {
 	dddddddddddd: '/app/Both.svelte',
 	eeeeeeeeeeee: '/app/ClientSsr.svelte',
 	ffffffffffff: '/app/ServerHelper.svelte',
-	gggggggggggg: '/app/ServerParams.svelte'
+	gggggggggggg: '/app/ServerParams.svelte',
+	hhhhhhhhhhhh: '/app/HoleWithIsland.svelte'
+};
+
+const IMPORTS: Readonly<Record<string, readonly string[]>> = {
+	'/app/HoleWithIsland.svelte': ['/app/ClientIsland.svelte']
 };
 
 function server_answer(reads: PageReads): Record<string, boolean> {
@@ -111,7 +129,9 @@ function server_answer(reads: PageReads): Record<string, boolean> {
 		new CompileCtx(init as CompileCtxInit)
 	);
 	const graph = (id: string) =>
-		Object.hasOwn(files, id) ? { importedIds: [], dynamicallyImportedIds: [] } : null;
+		Object.hasOwn(files, id)
+			? { importedIds: [...(IMPORTS[id] ?? [])], dynamicallyImportedIds: [] }
+			: null;
 	const out = compiler.relocate(
 		PLACEHOLDER,
 		{ server: true, relocated: new Map(), late_server_regions: new Map() } as never,
@@ -128,15 +148,14 @@ function server_answer(reads: PageReads): Record<string, boolean> {
 }
 
 describe('a hole’s page lookup follows what its server render reads', () => {
-	test('a read only the server runs needs the lookup; one only the client runs does not; the client seed keeps only what the client reads', async () => {
+	test('a read either side runs needs the lookup: the server render’s, or the client run’s that the facts tail carries; the client seed keeps only what the client reads', async () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
-		await r.settle(async (spec) => (spec === './secret.ts' ? { id: '/app/secret.ts' } : null));
 		expect(server_answer(r)).toMatchObject({
 			aaaaaaaaaaaa: true,
 			bbbbbbbbbbbb: true,
 			dddddddddddd: true,
-			eeeeeeeeeeee: false
+			eeeeeeeeeeee: true
 		});
 		expect(r.keys('/app/ServerSide.svelte')).toEqual(new Set());
 		expect(r.keys('/app/ServerSsr.svelte')).toEqual(new Set());
@@ -153,11 +172,11 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 		expect(r.server('/app/ClientSide.svelte')).toBe(true);
 	});
 
-	test('a helper handed the page only in a server-only branch needs the lookup, and the client seed carries nothing for it', async () => {
+	test('the server answer is read before settle, as the server leg builds first: a hole that hands the page to a helper looks its page up', async () => {
 		const r = page_reads((f) => files[f] ?? null);
 		for (const [f, code] of Object.entries(files)) r.module(f, code);
-		await r.settle(async (spec) => (spec === './secret.ts' ? { id: '/app/secret.ts' } : null));
 		expect(server_answer(r).ffffffffffff).toBe(true);
+		await r.settle(async (spec) => (spec === './secret.ts' ? { id: '/app/secret.ts' } : null));
 		expect(r.keys('/app/ServerHelper.svelte')).toEqual(new Set());
 	});
 
@@ -167,5 +186,12 @@ describe('a hole’s page lookup follows what its server render reads', () => {
 		await r.settle(async () => null);
 		expect(server_answer(r).gggggggggggg).toBe(true);
 		expect(r.keys('/app/ServerParams.svelte')).toEqual(new Set());
+	});
+
+	test('a hole whose island reads page.data only in a client branch still looks its page up, so its facts tail carries the key', async () => {
+		const r = page_reads((f) => files[f] ?? null);
+		for (const [f, code] of Object.entries(files)) r.module(f, code);
+		expect(r.keys('/app/ClientIsland.svelte')).toEqual(new Set(['theme']));
+		expect(server_answer(r).hhhhhhhhhhhh).toBe(true);
 	});
 });

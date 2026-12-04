@@ -93,13 +93,6 @@ describe('page_reads', () => {
 		const all = { ...files, ...routed };
 		const r = page_reads((f) => all[f] ?? null);
 		for (const [f, code] of Object.entries(routed)) r.module(f, code);
-		await r.settle(async (spec) =>
-			spec === '$lib/slug'
-				? { id: '/app/src/lib/slug.ts' }
-				: spec === '$lib/lang'
-					? { id: '/app/src/lib/lang.ts' }
-					: null
-		);
 		expect(r.server('/app/src/lib/Params.svelte')).toBe(true);
 		expect(r.server('/app/src/lib/Route.svelte')).toBe(true);
 		expect(r.server('/app/src/lib/Helper.svelte')).toBe(true);
