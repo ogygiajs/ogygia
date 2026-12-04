@@ -29,8 +29,9 @@ interface SecondRead<S> {
  * once more after the watcher's quiet window, while the dev server it was heard on is open. The
  * answers are the program's, read once for every server, so each change is `invalidate`d on every
  * open dev server. A save that truncates the file and then writes it is reported at the truncate,
- * and a new file can be reported before its write lands, so a first read can be a write in
- * progress: the second read is the same event read again (a create lists its folders again).
+ * so a first read can be a write in progress, and an add the watcher drops in a folder leaves only
+ * its sibling's create to list it: the second read is the same event read again (a create lists
+ * its folders again). A delete ends the file's second reads still pending.
  * When any read finds a change, the event a watcher may have dropped is `replay`ed, as the event it
  * was, on every open server that heard the file before and has not read it again yet, so each
  * updates what it ran from the file as it does for any event: the read is shared, so another
@@ -54,8 +55,13 @@ export class RouteWatch<S> {
 
 	/** The watcher reported `event` at `file`, on `at` (`null`: no dev server is serving yet). */
 	heard(file: string, event: FileEvent, at: RouteServer<S> | null): void {
-		if (this.#read(file, event) && event !== 'delete') this.#found(file, at);
-		if (!at || event === 'delete') return;
+		const changed = this.#read(file, event);
+		if (event === 'delete') {
+			for (const wait of this.#waits.snapshot()) if (wait.file === file) wait.life.close();
+			return;
+		}
+		if (changed) this.#found(file, at);
+		if (!at) return;
 		const life = at.scope.child();
 		this.#waits.add({ file, event, at, life }, life);
 		life.timeout(() => {
@@ -65,13 +71,13 @@ export class RouteWatch<S> {
 	}
 
 	/** A read found `file` changed: each second read of it still pending ends, and every server
-	 *  one was pending on heard the file before, so is replayed with the first event it heard of it
-	 *  (`heard`: the one that just reported it, not replayed). */
+	 *  one was pending on heard the file before, so is replayed with the strongest event it heard
+	 *  of it, a create over an update (`heard`: the one that just reported it, not replayed). */
 	#found(file: string, heard: RouteServer<S> | null): void {
 		const replay = new Map<RouteServer<S>, FileEvent>();
 		for (const wait of this.#waits.snapshot())
 			if (wait.file === file) {
-				if (wait.at !== heard && !replay.has(wait.at)) replay.set(wait.at, wait.event);
+				if (wait.at !== heard && replay.get(wait.at) !== 'create') replay.set(wait.at, wait.event);
 				wait.life.close();
 			}
 		for (const [s, event] of replay) this.#replay(s.server, file, event);
