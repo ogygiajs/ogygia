@@ -31,11 +31,12 @@ export const devalue_download: Policy = /* @__PURE__ */ policy({
 /** A region's download, online: a hole's fetch of its region, and an island's code (#2271): three
  *  tries, 0.5 s then 1 s apart, before a hole keeps its fallback and an island its server markup.
  *  Long enough for a server restart's blip or a network that just came back, short enough that a
- *  broken region settles fast (runtime/network.ts `next_try`). */
+ *  broken region settles fast (runtime/network.ts `next_try`). Each wait is cut by up to half, at
+ *  random (#2371): the holes of a page that failed together (an outage) do not ask again together. */
 export const region_fetch: Policy = /* @__PURE__ */ policy({
 	attempts: 3,
 	backoff: [500, 1000],
-	jitter: 0,
+	jitter: 0.5,
 	deadline: Infinity
 });
 
