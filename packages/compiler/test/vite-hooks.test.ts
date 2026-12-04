@@ -2681,6 +2681,29 @@ describe('the dev server', () => {
 		expect(events).toEqual(['add']);
 	});
 
+	it('a file heard changed and then created before its second read is replayed as a create, the stronger event', async () => {
+		app();
+		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
+		const { p } = await setup('serve');
+		const s = served();
+		const events: string[] = [];
+		const heard = { ...s, watcher: { emit: (event: string) => void events.push(event) } };
+		p.configureServer(heard);
+		await load(p, 'ogygia:server/route-csr', 'ssr');
+		vi.useFakeTimers();
+		try {
+			p.watchChange.call(heard_on(s), options, { event: 'update' });
+			vi.advanceTimersByTime(20);
+			p.watchChange.call(heard_on(s), options, { event: 'create' });
+			vi.advanceTimersByTime(40);
+			write('src/routes/+page.ts', 'export const csr = true;\n');
+			vi.advanceTimersByTime(1_000);
+			expect(events).toEqual(['add']);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("a half-written save heard while an earlier save's second read is pending is still replayed once written: the earlier read's empty answer never drops the later wait", async () => {
 		app();
 		const options = write('src/routes/+page.ts', 'export const csr = false;\n');
