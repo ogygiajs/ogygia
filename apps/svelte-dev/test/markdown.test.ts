@@ -133,6 +133,7 @@ describe('twoslash', () => {
 		expect(html).not.toContain('not-installed');
 		expect(html).not.toContain('injected.d.ts');
 		expect(html).toContain('x');
+		expect(html).toMatch(/<pre[^>]*tabindex="0"/);
 	}, 120_000);
 
 	it('each fence is type-checked once, whether it passes or fails', async () => {

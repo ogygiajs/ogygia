@@ -348,7 +348,17 @@ function block_of(
 	meta: string,
 	ctx: Context
 ): HighlightedBlock | null {
-	return inner.marked(marked.source, lang, meta, ctx, marked.overlays);
+	const b = inner.marked(marked.source, lang, meta, ctx, marked.overlays);
+	if (b === null) return null;
+	if (b.attributes === null) return { ...b, body: b.body.replace(PRE_TAG_G, tab_stop) };
+	return TABINDEX_RE.test(b.attributes) ? b : { ...b, attributes: `${b.attributes} tabindex="0"` };
+}
+
+const PRE_TAG_G = /<pre(?=[\s>])[^>]*/g;
+const TABINDEX_RE = /\stabindex=/;
+
+function tab_stop(open: string): string {
+	return TABINDEX_RE.test(open) ? open : `${open} tabindex="0"`;
 }
 
 function one_variant(
