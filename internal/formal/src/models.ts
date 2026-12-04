@@ -129,6 +129,8 @@ interface ModelOf {
  * - `regions`: the design's regions; `on_page`, `armed` and `waking`: state predicates of one, `r`.
  * - `limits`: by move, the bound the model's sizes put on it, a state predicate of `r` (a move
  *   with none applies wherever its effect can start).
+ * - `sizes`: the design's variables its sizes bound (what it counts, or what a count is kept
+ *   for). A limit reads only these and constants, after following the design's definitions.
  */
 export interface AppCalls {
 	readonly inside: string;
@@ -141,6 +143,7 @@ export interface AppCalls {
 	readonly armed: string;
 	readonly waking: string;
 	readonly limits?: Readonly<Record<string, string>>;
+	readonly sizes: readonly string[];
 }
 
 /** A planted bug the code on main still has. */
@@ -645,7 +648,8 @@ export const MODELS: readonly Model[] = [
 				leave: 'left < MaxLeaves',
 				navigate_away: 'left < MaxLeaves',
 				put_back: 'life[r] # "detached" \\/ visit[r] < MaxVisits'
-			}
+			},
+			sizes: ['left', 'visit', 'life', 'renders']
 		},
 		bugs: [
 			{

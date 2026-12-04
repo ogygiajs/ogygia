@@ -115,7 +115,8 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    kind runs there (`kind`), the app code running, attempt and all (`running`), which piece of app
    code that is (`site`), what the design keeps of failures (`failed`), and, of a region `r`, on
    the page, armed and waking. `limits`, by move, is the bound the model's sizes put on it (one
-   leave in all). The run checks:
+   leave in all), and `sizes` names the variables those sizes bound (`left`, `visit`, `life`,
+   `renders` in `RegionWake`). The run checks:
    - in every state inside, wherever a move can start, a step of the design has its effect while
      the same app code still runs (`AppMay_<move>`,
      `ENABLED <<Next /\ effect /\ AppRunning' = AppRunning>>_vars`), and a throw and a return each
@@ -128,9 +129,11 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
      (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
      that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
      nothing;
-   - a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list,
-     and a model that calls app code `APP_CODE` lists nothing for (or the other way round) are
-     refused by name.
+   - a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list, a
+     limit that reads any variable but a size (through the design's definitions, so a variable
+     that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
+     size that is no variable or is the app code running, and a model that calls app code
+     `APP_CODE` lists nothing for (or the other way round) are refused by name.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design

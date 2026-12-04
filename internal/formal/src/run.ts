@@ -367,10 +367,13 @@ function definitions(text: string): Map<string, string> {
 	return defs;
 }
 
-/** The variables `expr` reads in `m`'s design, through every definition of the design and the
- *  modules it extends it names, on down: by meaning, so a name that stands for app state reads it
- *  however it is spelled. */
-function reads_of(m: Model, modules: Record<string, string>, expr: string): Set<string> {
+/** The names of `m`'s design and the modules it extends: its definitions and its variables. */
+interface Names {
+	readonly defs: ReadonlyMap<string, string>;
+	readonly variables: ReadonlySet<string>;
+}
+
+function names_of(m: Model, modules: Record<string, string>): Names {
 	const defs = new Map<string, string>();
 	const variables = new Set<string>();
 	for (const name of read_by(m, modules, true)) {
@@ -379,6 +382,12 @@ function reads_of(m: Model, modules: Record<string, string>, expr: string): Set<
 		for (const decl of text.matchAll(/^VARIABLES?\s+([\s\S]*?)(?=\n\s*\n|\n[A-Za-z\\])/gm))
 			for (const v of decl[1]!.split(',')) if (v.trim() !== '') variables.add(v.trim());
 	}
+	return { defs, variables };
+}
+
+/** The variables `expr` reads, through every definition it names, on down: by meaning, so a name
+ *  that stands for some state reads it however it is spelled. */
+function reads_of({ defs, variables }: Names, expr: string): Set<string> {
 	const read = new Set<string>();
 	const seen = new Set<string>();
 	const walk = (text: string) => {
@@ -398,8 +407,9 @@ function reads_of(m: Model, modules: Record<string, string>, expr: string): Set<
 
 /** Why `m`'s app code is refused before its design runs, or null: it calls app code `app_code`
  *  lists nothing for, or `app_code` lists app code it does not say it calls, or it leaves out a
- *  move `app_code` lists, or a limit reads the app code running (by meaning, through the design's
- *  definitions), or a name of its own is not one a TLA+ operator can carry. */
+ *  move `app_code` lists, or a size is no variable or is the app code running, or a limit reads
+ *  a variable that is no size (by meaning, through the design's definitions), or a name of its
+ *  own is not one a TLA+ operator can carry. */
 function app_code_refused(
 	m: Model,
 	modules: Record<string, string>,
@@ -417,19 +427,27 @@ function app_code_refused(
 	for (const move of wanted.moves)
 		if (APP_MOVES[move] === undefined)
 			return `${m.name}: APP_CODE lists the move ${move}, and the run gives it no effect (APP_MOVES): a move is checked by what it does, which the run says, never the model`;
+	const names = names_of(m, modules);
 	const app_state = reads_of(
-		m,
-		modules,
+		names,
 		[m.app_calls.running, m.app_calls.kind, m.app_calls.inside].join(' ')
 	);
+	const sizes = new Set(m.app_calls.sizes);
+	for (const size of sizes) {
+		if (!names.variables.has(size))
+			return `${m.name}: app_calls counts ${size} among its sizes, which is no variable of the design`;
+		if (app_state.has(size))
+			return `${m.name}: app_calls counts ${size} among its sizes, which is the app code running: a limit that reads it could keep a move from some app code the docs let take it`;
+	}
 	for (const [move, limit] of Object.entries(m.app_calls.limits ?? {})) {
 		if (!wanted.moves.includes(move))
 			return `${m.name}: app_calls limits ${move}, which is no move APP_CODE lists for it`;
-		const reads = (limit.match(/(?<![.!\w])[A-Za-z_]\w*/g) ?? []).find((name) =>
-			[...reads_of(m, modules, name)].some((v) => app_state.has(v))
-		);
-		if (reads !== undefined)
-			return `${m.name}: app_calls limits ${move} by ${reads}, which is the app code running: a limit is a bound of the model's sizes, and one that reads the app code could keep the move from some app code the docs let take it`;
+		const plain = limit.replace(/"[^"]*"/g, '""');
+		for (const name of plain.match(/(?<![.!\w])[A-Za-z_]\w*/g) ?? []) {
+			const outside = [...reads_of(names, name)].filter((v) => !sizes.has(v));
+			if (outside.length > 0)
+				return `${m.name}: app_calls limits ${move} by ${name}, which is no size of the model (it reads ${outside.join(', ')}; its sizes are ${[...sizes].join(', ')}): a limit is a bound of the model's sizes, and one that reads other state, the app code running or what tracks it, could keep the move from some app code the docs let take it`;
+		}
 	}
 	for (const name of [...wanted.moves, ...wanted.kinds])
 		if (!/^\w+$/.test(name))

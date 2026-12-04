@@ -548,8 +548,23 @@ describe('pnpm formal', () => {
 					],
 					MODULES
 				).failures.join('\n'),
-				/^RegionWake: app_calls limits leave by (call|AppCode|InAppCall), which is the app code running/,
+				/^RegionWake: app_calls limits leave by (call|AppCode|InAppCall), which is no size of the model \(it reads call/,
 				limit
+			);
+	});
+
+	it('fails a size that is no variable of the design, and one that is the app code running, by the size', () => {
+		const wake = small_wake();
+		for (const [size, why] of [
+			['leaves', 'which is no variable of the design'],
+			['call', 'which is the app code running']
+		] as const)
+			assert.deepEqual(
+				check_models(
+					[{ ...wake, app_calls: { ...wake.app_calls!, sizes: [...wake.app_calls!.sizes, size] } }],
+					MODULES
+				).failures.map((f) => f.split(':').slice(0, 2).join(':')),
+				[`RegionWake: app_calls counts ${size} among its sizes, ${why}`]
 			);
 	});
 
@@ -582,7 +597,9 @@ describe('pnpm formal', () => {
 					],
 					aliased
 				).failures.join('\n'),
-				new RegExp(`^RegionWake: app_calls limits leave by ${name}, which is the app code running`),
+				new RegExp(
+					`^RegionWake: app_calls limits leave by ${name}, which is no size of the model \\(it reads call;`
+				),
 				name
 			);
 	});
