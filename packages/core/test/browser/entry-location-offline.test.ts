@@ -8,11 +8,12 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { import_entry, note_entry_location } from '../../src/runtime/entry-locations.ts';
 
 afterEach(() => {
+	vi.useRealTimers();
 	vi.unstubAllGlobals();
 	delete (navigator as { onLine?: boolean }).onLine;
 });
 
-test('fails at once while offline, asking no map, so the wake hears it offline', async () => {
+test('fails at once while offline, with the clock stopped and no timer left waiting, asking no map, so the wake hears it offline', async () => {
 	const identity = '/test/browser/fixtures/ogygia/og-region.000000000ab0.js';
 	note_entry_location(
 		identity,
@@ -28,9 +29,9 @@ test('fails at once while offline, asking no map, so the wake hears it offline',
 		}
 		return real(input, init);
 	});
-	const started = performance.now();
+	vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 	await expect(import_entry(identity)).rejects.toBeTruthy();
+	expect(vi.getTimerCount()).toBe(0);
 	expect(navigator.onLine).toBe(false);
 	expect(reads).toBe(0);
-	expect(performance.now() - started).toBeLessThan(900);
 }, 20_000);

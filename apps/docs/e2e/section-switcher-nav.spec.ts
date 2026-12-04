@@ -95,7 +95,7 @@ test('the section switcher opens after every client-side navigation, inside a se
 
 	// inside the section: the switcher's island is kept, the same node across the navigation
 	await page.locator(TRIGGER).evaluate((b) => b.setAttribute('data-e2e-before-nav', ''));
-	await sidebar_nav(page, 'Writing a plugin', '/docs/core/plugins');
+	await sidebar_nav(page, 'Plugins', '/docs/core/plugins');
 	await expect(page.locator(`${TRIGGER}[data-e2e-before-nav]`)).toHaveCount(1);
 	await opens(page);
 
@@ -110,8 +110,8 @@ test('loaded on a section page, the switcher still opens after a navigation insi
 	test.setTimeout(3 * 60_000);
 	await page.goto(`${base}/docs/core/overview`);
 	await expect(page.locator(TRIGGER)).toHaveCount(1, { timeout: 60_000 });
-	await sidebar_nav(page, 'Writing a plugin', '/docs/core/plugins');
+	await sidebar_nav(page, 'Plugins', '/docs/core/plugins');
 	await opens(page);
-	await sidebar_nav(page, 'Overview', '/docs/core/overview');
+	await sidebar_nav(page, 'Core', '/docs/core/overview');
 	await opens(page);
 });

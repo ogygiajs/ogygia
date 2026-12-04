@@ -330,19 +330,6 @@
 		transform: translateY(-50%);
 	}
 
-	/* VT paint order: the whole sidebar (named og-sidebar inline) is one layer above the gliding
-	   chip (contract). It shows its new state at once (old snapshot hidden: no label painted twice).
-	   On a shell change the router folds the name into the page cross-fade first. */
-	::view-transition-group(og-sidebar) {
-		z-index: 10;
-		animation: none;
-	}
-	::view-transition-old(og-sidebar) {
-		display: none;
-	}
-	::view-transition-new(og-sidebar) {
-		animation: none;
-	}
 	/* the sidebar's panel (its parent) clips the sidebar and chip layers to its box, where nested
 	   VT groups exist: no scrolled-out row paints over the page */
 	:has(> .og-sidebar) {
@@ -1424,7 +1411,6 @@
 	.og-tt {
 		display: none;
 	}
-	:root:not([data-theme]) .og-tt-system,
 	:root[data-theme='light'] .og-tt-light,
 	:root[data-theme='dark'] .og-tt-dark {
 		display: inline;

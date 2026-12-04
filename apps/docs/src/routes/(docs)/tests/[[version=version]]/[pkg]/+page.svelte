@@ -109,7 +109,8 @@
 
 	{#if failures.length}
 		<h2 id="failures">Failing</h2>
-		<div class="table-wrap">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="table-wrap" role="region" aria-labelledby="failures" tabindex="0">
 			<table>
 				<thead>
 					<tr>
@@ -140,7 +141,8 @@
 		<p class="note">End-to-end suites are not part of this report yet.</p>
 	{/if}
 	<TestFilter total={data.rows.length}>
-		<div class="table-wrap">
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="table-wrap" role="region" aria-labelledby="tests" tabindex="0">
 			<table class="grid">
 				<thead>
 					<tr>

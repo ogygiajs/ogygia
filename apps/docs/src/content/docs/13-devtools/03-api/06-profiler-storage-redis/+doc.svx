@@ -1,0 +1,8 @@
+---
+title: '@ogygia/devtools/profiler/storage/redis'
+summary: RedisStore, a profiler report store every instance can share.
+---
+
+This page is generated from the package's own `.d.ts` files on every build, so the signatures, descriptions and examples below always match the source.
+
+> MODULE: @ogygia/devtools/profiler/storage/redis

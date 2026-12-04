@@ -2,73 +2,105 @@
 	// Homepage partial demo: the server picks the component per result, signs it, and hands it back.
 	// This island never imports PackageCard / EmptyResult — it renders whatever the wire delivers.
 	//
-	// ONE loading indicator: `of` takes the remote call's promise, so the region owns the whole
-	// wait (fetch AND styled paint) and `placeholder` fills it. No `loading` state to reconcile —
-	// there is nothing here that claims to know when the card is ready, so nothing can disagree.
-	import { Region } from 'ogygia';
+	// Every search is a real round trip, a repeat of the same word included: a word already asked
+	// for is refreshed, so the server renders it again. Svelte's async mode keeps a new `<Region>`
+	// off screen until its answer is in (the old result stays), so the wait is shown here: `asking`
+	// is set in its own update, before the search starts, and cleared when that search's region mounts.
+	import '$lib/styles/widget.css';
+	import { Region, type RegionValue } from 'ogygia';
+	import type { Attachment } from 'svelte/attachments';
 	import { search } from '$lib/partials/search.remote';
 
 	let q = $state('svelte');
-	let query = $state<string | null>(null);
+	let run = $state<{ n: number; of: Promise<RegionValue> } | null>(null);
+	let asking = $state<number | null>(null);
+	let count = 0;
+	const busy = $derived(asking !== null);
+
+	function ask(word: string): Promise<RegionValue> {
+		const call = search(word);
+		return call.ready ? call.refresh().then(() => call) : Promise.resolve(call);
+	}
+
+	function submit(e: SubmitEvent) {
+		e.preventDefault();
+		const n = ++count;
+		const word = q;
+		asking = n;
+		setTimeout(() => {
+			run = { n, of: ask(word) };
+		});
+	}
+
+	const landed =
+		(n: number): Attachment =>
+		() => {
+			if (asking === n) asking = null;
+		};
 </script>
 
-<div class="search-demo">
-	<form
-		class="search-demo-form"
-		onsubmit={(e) => {
-			e.preventDefault();
-			query = q;
-		}}
-	>
+<div class="widget widget--wide search-demo">
+	<div class="widget-head">
+		<span class="widget-label">Held region</span>
+		<span class="widget-state">{busy ? 'asking the server' : run ? 'server-picked' : 'ready'}</span>
+	</div>
+	<form class="widget-row" onsubmit={submit}>
 		<input
-			class="search-demo-input"
+			class="widget-input"
 			bind:value={q}
 			placeholder="try: svelte, kit, vite, ogygia"
 			aria-label="Search packages"
 		/>
-		<button class="search-demo-btn" type="submit">Search</button>
+		<button type="submit" aria-busy={busy}>
+			{#if busy}<span class="widget-spinner"></span>{/if}Search
+		</button>
 	</form>
 
-	<div class="search-demo-result" aria-live="polite">
-		{#if query}
-			<Region of={search(query)}>
-				{#snippet placeholder()}<p class="search-demo-hint">Searching…</p>{/snippet}
-			</Region>
-		{:else}
-			<p class="search-demo-hint">Search to fetch a component from the server.</p>
+	<div class="search-demo-result" class:is-busy={busy} aria-live="polite" aria-busy={busy}>
+		{#if run}
+			{#key run.n}
+				<div class="search-demo-answer" {@attach landed(run.n)}>
+					<Region of={run.of}>
+						{#snippet placeholder()}
+							<p class="widget-wait">
+								<span class="widget-spinner"></span>the server is picking a component…
+							</p>
+						{/snippet}
+					</Region>
+				</div>
+			{/key}
+		{:else if !busy}
+			<p class="widget-wait">Search to fetch a component from the server.</p>
+		{/if}
+		{#if busy}
+			<p class="widget-wait search-demo-wait">
+				<span class="widget-spinner"></span>the server is picking a component…
+			</p>
 		{/if}
 	</div>
+	<p class="widget-meta">each search is a new server round trip · the demo server waits 400ms</p>
 </div>
 
 <style>
-	.search-demo {
+	.search-demo-result {
+		min-height: 6.5rem;
 		display: grid;
-		gap: 0.75rem;
+		align-content: start;
 	}
-	.search-demo-form {
-		display: flex;
-		gap: 0.5rem;
+	.search-demo-result > :global(*) {
+		grid-area: 1 / 1;
 	}
-	.search-demo-input {
-		flex: 1;
-		font: inherit;
-		padding: 0.45rem 0.7rem;
-		border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
-		border-radius: 8px;
-		background: transparent;
-		color: inherit;
+	.search-demo-answer {
+		transition: opacity 140ms ease;
 	}
-	.search-demo-btn {
-		font: inherit;
-		padding: 0.45rem 0.9rem;
-		border: 1px solid currentColor;
-		border-radius: 8px;
-		background: transparent;
-		color: inherit;
-		cursor: pointer;
+	.is-busy .search-demo-answer {
+		opacity: 0.3;
 	}
-	.search-demo-hint {
-		margin: 0;
-		opacity: 0.6;
+	.search-demo-wait {
+		align-self: start;
+		justify-self: start;
+		padding: 0.5rem 0.65rem;
+		border: 1px solid var(--hair);
+		background: var(--paper);
 	}
 </style>

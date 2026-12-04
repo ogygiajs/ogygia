@@ -1,62 +1,39 @@
 ---
 title: Client islands
-summary: Mark an import with `wake`, and that component ships JavaScript on a schedule. The marked binding is a portable island you can pass around like any component.
+summary: Mark an import with wake, and that one component ships JavaScript on the schedule you pick while the rest of the page stays server HTML. The marked import is a normal component you can pass around, list and render dynamically.
 related:
   - regions/timing-nesting
-  - regions/server-islands
+  - regions/snippets
   - reference/constraints
 ---
 
-On a `csr = false` page nothing runs in the browser, which is what you want for most of the page but not for the parts that have to react to the visitor, such as a counter, a menu, a form widget or a chart. A **client island** is how you bring those parts back to life. You mark the component's import with `wake`, and ogygia ships JavaScript for that component alone, on the schedule you chose, while the rest of the page stays server HTML with no client code.
+On a `csr = false` page nothing runs in the browser unless you mark it. That's what you want for most of the page, but not for the parts that react to the visitor: a counter, a menu, a form widget, a chart. A **client island** brings those parts to life. You mark the component's import with `wake`, and ogygia ships JavaScript for that component alone, on the schedule you chose.
 
-```svelte
+```svelte title=src/routes/+page.svelte
 <script>
-  import Counter from './Counter.svelte' with { wake: 'load' };
+  import Counter from '$lib/Counter.svelte' with {
+    +++wake: 'load'+++
+  };
 </script>
 
+<h1>Static heading</h1>
 <Counter start={3} />
 ```
 
-Nothing else on the page changes. If a part never needs JavaScript, leave it unmarked so it stays HTML, or make it a [lake](/docs/regions/lakes) when it sits inside an island.
+The server renders `Counter` into the page like any component, wrapped in an `<ogygia-region>` element. When its schedule fires, the runtime loads its code and hydrates it against the HTML that is already there. If a part never needs JavaScript, leave it unmarked.
 
-## Named and barrel imports
+## Wake schedules {#pick-when-it-wakes}
 
-The mark works on a named import too, so a component that only reaches you through a barrel (a design system's `index.ts`, a `@company/ui` package) is marked the same way:
+The word you give `wake` decides when the island's JavaScript loads and runs: `load`, `idle`, `visible`, `interaction` or a media query like `'(max-width: 600px)'`. [Timing and nesting](/docs/regions/timing-nesting#schedules) defines each one, with `visible` margins, how downloads are queued and what a replayed click can't do.
 
-```svelte
-<script>
-  import { Header } from '@company/ui' with { wake: 'load' };
-  import { Ticker as FastTicker } from '@company/ui' with { wake: 'idle' };
-</script>
-
-<Header />
-<FastTicker />
-```
-
-The island imports `Header` from `@company/ui` by its export name, and the bundler tree-shakes the barrel as it would anywhere else, so one marked component out of a hundred ships one component. Each named export is its own region: two exports of one barrel never collide. It works the same in a `.ts` or `.js` registry, where the marked binding is a [mountable held binding](/docs/regions/held-regions#mountable-ts-bindings), and re-exporting it (`export { Header }`) exports the region.
-
-**One `with` covers every name in its import.** Everything in the braces becomes a region, so put components with different schedules, and anything that is not a component, on separate lines:
-
-```ts
-import { Header, Footer } from '@company/ui' with { wake: 'load' }; // both are regions
-import { Search } from '@company/ui' with { wake: 'idle' };        // its own schedule
-import { formatDate } from '@company/ui';                          // not a component: no mark
-```
-
-The build checks this. A marked name used as anything but a component (called, read into with `.`, spread, `typeof`, put in text, `{@render}`, an action) fails with the line and the plain import line to move it to. So does a mark on `import * as ui`, on `import type`, or on an import that binds no name.
-
-Import organizers: TypeScript's organize imports, `eslint-plugin-import-x` and Biome never merge a marked import with a plain one. `eslint-plugin-import`'s `import/no-duplicates` autofix does: it can move a plain name under a `with`, merge two different `with` clauses into one, or drop one. Turn that rule off, or use `import-x/no-duplicates`.
-
-## The schedules
-
-The word you give `wake` decides when the island's JavaScript runs: `load` runs it immediately, `visible` when the island scrolls into view, and `interaction` on the first pointer, key or focus inside it (the click that woke it is replayed, and typed text stays). There are also `idle` and CSS media queries, and [Timing & nesting](/docs/regions/timing-nesting) is the full reference for all of them, including `visible` margins and nested regions.
-
-Each demo below is a real island on this page with a different schedule. If you reload with JavaScript off, the markup is still there and the widgets stay static.
+Each demo below is a real island with a different schedule. Each one shows when it woke, so you can see the `idle` and `visible` islands wake after the `load` one, and the `interaction` one stay asleep until you press it. Your first press still counts: it's replayed once the island is live. With JavaScript off, the markup is still there and nothing responds.
 
 <script>
-  import LoadLive from './LoadLive.svelte' with { wake: 'load' };
-  import IdleLive from './IdleLive.svelte' with { wake: 'idle' };
-  import VisibleLive from './VisibleLive.svelte' with { wake: 'visible' };
+  import LoadLive from '$lib/demos/LoadLive.svelte' with { wake: 'load' };
+  import IdleLive from '$lib/demos/IdleLive.svelte' with { wake: 'idle' };
+  import VisibleLive from '$lib/demos/VisibleLive.svelte' with { wake: 'visible' };
+  import InteractionWidget from '$lib/demos/InteractionWidget.svelte' with { wake: 'interaction' };
+  import ReplayFrame from '$lib/ReplayFrame.svelte' with { wake: 'visible' };
 </script>
 
 <div class="doc-demo-row">
@@ -72,146 +49,243 @@ Each demo below is a real island on this page with a different schedule. If you 
     <figcaption><code>wake: 'visible'</code></figcaption>
     <VisibleLive />
   </figure>
+  <figure class="doc-demo">
+    <figcaption><code>wake: 'interaction'</code></figcaption>
+    <InteractionWidget />
+  </figure>
 </div>
 
-Each island's `$effect` writes its `Live since …`, `Idle after …` or `In view …` stamp after it wakes, so the stamps are evidence that the component hydrated rather than baked values. You can see the `idle` and `visible` islands wake later than the `load` one.
+In the example, the menu wakes at once, the comments when they scroll into view, and the search box when the visitor reaches for it.
 
-## The binding is the island
-
-When you mark an import, ogygia rewrites the **binding itself** into a virtual island wrapper. The template still says `<Counter />`, but `Counter` is now a portable component that you can use anywhere a Svelte component goes: assign it, pass it, or render it in a list.
-
-```svelte
+```svelte title=src/routes/+page.svelte
 <script>
-  import A from './A.svelte' with { wake: 'load' };
+  import Menu from '$lib/Menu.svelte' with { wake: 'load' };
+  import Comments from '$lib/Comments.svelte' with {
+    wake: 'visible'
+  };
+  import Search from '$lib/Search.svelte' with {
+    wake: 'interaction'
+  };
 </script>
 
-<A start={3} />
-
-<!-- dynamic -->
-{@const Active = A}
-<Active start={3} />
-
-<!-- in a list -->
-{#each [{ Comp: A, props }] as { Comp, props }}
-  <Comp {...props} />
-{/each}
+<Menu />
+<Search />
+<Comments />
 ```
 
-You don't need `<svelte:component>`, because in Svelte 5 the marked import is an ordinary component value. Islands therefore compose the same way Svelte components do, without a special island slot or registry.
+## Props
 
-### Dedupe by identity
+Props work as they do on any component, with one difference: the server serializes them into the page, and the browser reads them back when the island wakes. So a prop has to be data:
 
-Wrappers are deduplicated by **component path plus strategy and options**, not by where the tag appears or which component hosts it. A marked import used a thousand times across a page produces **one** wrapper module and **one** client entry chunk, and every instance shares that entry URL. Each instance still gets its own region and its own props payload during SSR, and a deferred island's signature stays per instance.
+- **Crosses:** anything [devalue](https://github.com/sveltejs/devalue) serializes: strings, numbers, booleans, `null`, `undefined`, plain objects and arrays, `Date`, `Map`, `Set`, `BigInt`, `URL`, `RegExp`, typed arrays, and repeated or circular references.
+- **Crosses live:** an instance of a class that declares a wire codec. Every island that gets it shares one live object. See [Sharing state](/docs/data-state/state-context#sharing-state).
+- **Crosses as a region:** children and snippets. Plain children freeze to HTML, and a named `{#snippet}` hydrates inside the island. See [Snippets](/docs/regions/snippets).
+- **Doesn't cross:** functions (an `onSave` callback), promises, and a class instance whose class has no wire codec. Do the work inside the island, call a [remote function](/docs/data-state/remote-functions), or mark the function with [`import.meta.og.$`](/docs/data-state/boundary) so a handle crosses. A value that can't be copied stops the server with [`prop_not_serializable`](/e/prop_not_serializable). The build refuses a function written into an island's props, and the server refuses a callback that takes no arguments.
 
-Here is one marked import rendered three times on this page. The three share one client entry chunk, and each hydrates into its own independent state:
+A prop is a copy. Changing it inside the island changes nothing outside, and in dev ogygia warns ([`prop_mutation`](/e/prop_mutation)). Copy it into the island's own `$state` and change that. [Constraints](/docs/reference/constraints) has the full rules.
 
-<div class="doc-demo-row">
-  <div class="doc-demo"><LoadLive /></div>
-  <div class="doc-demo"><LoadLive /></div>
-  <div class="doc-demo"><LoadLive /></div>
-</div>
+The same goes for the tag's attributes. `<Counter bind:count />` passes `count` in as a copy, and nothing flows back, because the page's script doesn't run in the browser. An event attribute like `onchange={…}` is a function, so it doesn't cross.
 
-## Props, not children
+An island can also read [`page`](/docs/data-state/page-data) from `$app/state`, and [context](/docs/data-state/state-context#context) the page sets.
 
-Props are real Svelte props passed into the wrapper, and devalue serializes them into the island's payload, so they have to be serializable: numbers, strings, plain objects and arrays. These **cannot** cross the boundary:
+In the example, the layout passes the cart's size to a badge island, which copies it into its own `$state`.
 
-- **Functions**, such as an `onSave` callback, because devalue cannot carry a closure. The build refuses one written into an island's props, and the server refuses a callback that takes no arguments. Do the work inside the island, call a [remote function](/docs/data-state/remote-functions), or mark the function with [`import.meta.og.$`](/docs/data-state/boundary) so a handle crosses.
-- **Host children and snippets.** Put the island's UI, and its [lakes](/docs/regions/lakes), inside the island's own `.svelte` file. The one exception is the reserved `ogygiaFallback` snippet on a [server island](/docs/regions/server-islands).
-- **Live class instances**, unless the class opts in as [shared state](/docs/data-state/state-context#sharing-state).
-
-[Constraints](/docs/reference/constraints) has the full list of what crosses the boundary.
-
-## A worked example: a cart badge
-
-Here is a header badge that shows the cart. It hydrates on `load`, so it is live as soon as the page starts:
-
-```svelte title=CartBadge.svelte
+```svelte title=src/lib/CartBadge.svelte
 <script>
-  let { count = 0 } = $props();
+  let { initial = 0 } = $props();
+  let count = $state(initial);
 </script>
 
-<span class="badge">{count}</span>
+<button onclick={() => count++}>Cart ({count})</button>
 ```
 
-```svelte title=+page.svelte
+```svelte title=src/routes/+layout.svelte
 <script>
-  import CartBadge from '$lib/CartBadge.svelte' with { wake: 'load' };
+  import CartBadge from '$lib/CartBadge.svelte' with {
+    wake: 'load'
+  };
+  let { data, children } = $props();
 </script>
 
-<CartBadge count={items.length} />
-```
-
-A _different_ island, such as an "Add to cart" button, can update this badge when the two share one live object, which [Shared state](/docs/data-state/state-context#sharing-state) describes.
-
-## The boot island: run code, not UI
-
-On a `csr = false` page, the script of `+page.svelte` or `+layout.svelte` never runs in the browser, so top-level `onMount`, `$effect`, listeners, telemetry and store hydration are all inert ([Constraints](/docs/reference/constraints) lists the rest). An island is the _only_ place where client code runs. When you need to run code without rendering any UI, you make an island that renders nothing. That is a **boot island**: a component with no markup whose only job is its `$effect`.
-
-```svelte title=Telemetry.svelte
-<script>
-  let { dsn } = $props();
-
-  $effect(() => {
-    const t = init_telemetry(dsn);
-    return () => t.stop();   // teardown runs when the island unmounts
-  });
-</script>
-<!-- no markup -->
-```
-
-```svelte title=+layout.svelte
-<script>
-  import Telemetry from '$lib/Telemetry.svelte' with { wake: 'load' };
-</script>
-
-<Telemetry dsn={data.dsn} />
+<header><CartBadge initial={data.cart.length} /></header>
 {@render children()}
 ```
 
-- **Values are props.** Because the page script is inert, you give the island what it needs as serializable props (`dsn={data.dsn}`), under the same boundary rule as any island.
-- **Lifecycle follows the page.** A page-level boot island runs its `$effect` again on each navigation, because the page remounts. A layout-level boot island usually has to _continue_ across navigations instead of reopening a socket on every route. Add `keep`, and its live instance moves onto the new page without remounting:
+## Islands as values {#binding}
 
-```svelte
-import Telemetry from '$lib/Telemetry.svelte' with { wake: 'load', keep: 'telemetry' };
+When you mark an import, ogygia replaces the **binding itself** with an island wrapper. The template still says `<Counter />`, but `Counter` is now a component that carries its island settings wherever it goes. You can assign it, pass it as a prop, put it in an object, or render it from a list, and it's still an island.
+
+A marked import used a thousand times on a page makes **one** wrapper module and **one** client chunk. Each placement still gets its own region and its own props.
+
+In the example, the page keeps `Chart` and `Table` in a `views` object and picks one from the load's data, and each pick is still an island that wakes when visible.
+
+The demo below is that page. Four panels come from a list, and each picks its component from the `views` map by its `kind`. Each one is its own island with its own state: add a bar to one chart, or sort one table, and the others don't change. Press **show as table** under a panel: the server picks the other component for it, and the new one hydrates as an island too.
+
+<div class="doc-demo">
+  <ReplayFrame src="/demo/views" title="Islands as values demo" label="/demo/views · views[panel.kind]" note="↻ starts over with the first set of kinds" height={420} wide />
+</div>
+
+```svelte title=src/routes/+page.svelte
+<script>
+  import Chart from '$lib/Chart.svelte' with {
+    wake: 'visible'
+  };
+  import Table from '$lib/Table.svelte' with {
+    wake: 'visible'
+  };
+
+  let { data } = $props();
+  const views = { chart: Chart, table: Table };
+  const View = views[data.view];
+</script>
+
+<View rows={data.rows} />
+
+{#each data.panels as panel}
+  {@const Panel = views[panel.kind]}
+  <Panel rows={panel.rows} />
+{/each}
 ```
 
-::: tip A module store often needs no boot at all
-Top-level code in a `.svelte.ts` module runs when the first island imports it, so if an island reads your store, the store initializes itself. You need a boot island only for effects that must run on pages with **no** islands, such as site-wide analytics or a global keydown listener.
-:::
+## Package and barrel imports {#named-and-barrel-imports}
 
-## When another script edits a sleeping island
+The mark works on a named import too, so a component that reaches you through a barrel (a design system's `index.ts`, a package) is marked the same way. The island imports the component by its export name, and the bundler tree-shakes the barrel, so one marked component out of a hundred ships one component. Rename with `as` when you need two schedules for one component.
 
-An island can sleep for a long time while other scripts run, such as a design-system runtime, an A/B tool or a translator. Some of them edit the DOM inside the island, removing a whitespace node or adding a comment. Svelte hydrates by walking the nodes it finds, so an edited island would normally be thrown away and rendered again in the browser, and the click that woke it would land on a dead node.
+**One `with` covers every name in its braces.** Put components with different schedules, and anything that isn't a component, on separate import lines. The build checks this: a marked name used as anything but a component (called, read with `.`, spread, `typeof`, put in text, `{@render}`, an action) fails with the plain import line to write instead ([`region_binding_not_component`](/e/region_binding_not_component)).
 
-To prevent that, ogygia keeps each island's server markup from the moment the island connects, and hydrates on wake with recovery off. If the walk fails and the live DOM differs from that markup, ogygia puts the server markup back and hydrates that instead, which matches by construction. The island gets `data-og-healed` and, in dev, one warning that names it. Only if that also fails does Svelte render the island client-side, as before (`data-og-recovered`). A heal discards whatever the other script added, so scripts should still leave `<ogygia-region>` subtrees alone; [Who owns the DOM](/docs/regions/dom-ownership) shows where a third-party widget can sit safely.
+Import sorters usually leave marked imports alone. TypeScript's organize imports, `eslint-plugin-import-x` and Biome never merge a marked import with a plain one. The autofix of `eslint-plugin-import`'s `import/no-duplicates` does: it can move a plain name under a `with`, or merge two different `with` clauses. Turn that rule off, or use `import-x/no-duplicates`.
 
-## Do / don't
+A component library can ship marked components of its own. [Packaging](/docs/reference/packaging) shows how.
 
-| Do                                                                                       | Don't                                                                                                                                         |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Set `wake: 'visible'` on islands below the fold. It costs nothing and saves work.        | Don't pass callbacks or class instances as props, because they cannot cross. Move the logic inside, or use a remote function or shared state. |
-| Keep islands small and focused on one job, since a smaller island ships less JavaScript. | Don't wrap the whole page in one island. That is `csr = true` with extra steps.                                                               |
+In the example, the layout wakes `Header`, `Footer` and `Ticker` at load, a second `Ticker` renamed `SlowTicker` when idle, and imports the helper `formatDate` on a plain line of its own.
 
-<style>
-  .doc-demo-row {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
-    gap: 1rem;
-    margin: 1.5rem 0;
-  }
-  .doc-demo {
-    margin: 0;
-    padding: 1.25rem;
-    border: 1px solid var(--line);
-    border-radius: var(--r-md, 12px);
-    background: var(--bg-sunken);
-  }
-  .doc-demo figcaption {
-    margin-bottom: 0.75rem;
-    font: 400 0.75rem/1 var(--font-mono);
-    color: var(--text-faint);
-  }
-  .doc-demo figcaption code {
-    color: var(--accent);
-  }
-</style>
+```svelte title=src/routes/+layout.svelte
+<script>
+  import { Header, Footer, Ticker } from '@acme/ui' with {
+    wake: 'load'
+  };
+  import { Ticker as SlowTicker } from '@acme/ui' with {
+    wake: 'idle'
+  };
+  import { formatDate } from '@acme/ui';
+  let { children } = $props();
+</script>
+
+<Header />
+<Ticker />
+{@render children()}
+<SlowTicker />
+<Footer updated={formatDate(new Date())} />
+```
+
+## Boot islands {#boot-island}
+
+On a `csr = false` page, the `<script>` of `+page.svelte` and `+layout.svelte` never runs in the browser, so `onMount`, `$effect`, event listeners and analytics written there do nothing. An island is the only place browser code runs.
+
+When you need code without UI, write an island that renders nothing. That's a **boot island**: a component with no markup whose job is its `$effect`. Give it what it needs as props, under the same rules as any island.
+
+A boot island in a page remounts on each navigation, so its `$effect` runs again. One in a layout usually has to keep running instead, without reopening a socket on every route: add `keep`, and the live instance moves to the next page.
+
+If an island already imports your store module, you may not need a boot island at all. Top-level code in a `.svelte.ts` module runs when the first island imports it. A boot island is for code that has to run on pages with no islands, like site-wide analytics or a global keyboard shortcut.
+
+```svelte title=src/lib/Analytics.svelte
+<script>
+  import { startTracking } from '$lib/analytics';
+  let { siteId } = $props();
+
+  $effect(() => {
+    const tracker = startTracking(siteId);
+    return () => tracker.stop();
+  });
+</script>
+```
+
+```svelte title=src/routes/+layout.svelte
+<script>
+  import Analytics from '$lib/Analytics.svelte' with {
+    wake: 'load',
+    +++keep: 'analytics'+++
+  };
+  let { data, children } = $props();
+</script>
+
+<Analytics siteId={data.siteId} />
+{@render children()}
+```
+
+## Persistence across navigations {#keep}
+
+With `keep: 'name'`, an island survives an SPA navigation. When the next page places an island with the same name, the live element and its state move into the new spot instead of remounting, so a music player keeps playing. The new page's props are pushed into the live component, so a prop that changes per route still updates.
+
+`keep` needs the [SPA router](/docs/app/spa-router). With `ogygia({ router: false })` every navigation is a full page load, so nothing is kept, and dev warns ([`keep_without_router`](/e/keep_without_router)). Use a different name for each kind of thing you keep. [Keep a whole island](/docs/data-state/state-context#continuity-surviving-navigation-persistent-islands) has more.
+
+In the example, a player in the root layout keeps playing as the visitor moves between pages, and takes each page's track as a prop.
+
+```svelte title=src/routes/+layout.svelte
+<script>
+  import Player from '$lib/Player.svelte' with {
+    wake: 'load',
+    keep: 'player'
+  };
+  let { data, children } = $props();
+</script>
+
+<Player track={data.track} />
+{@render children()}
+```
+
+## Hydration state {#hydrated}
+
+When an island has hydrated, its `<ogygia-region>` element gets a `data-hydrated` attribute and fires an `ogygia:hydrated` event, which bubbles. Tests can wait for the attribute, and page code can listen for the event.
+
+Inside the island, [`hydratedBy()`](/docs/regions/timing-nesting#replayed-click) tells you which schedule woke it.
+
+```ts title=tests/cart.spec.ts
+import { test, expect } from '@playwright/test';
+
+test('cart badge counts', async ({ page }) => {
+  await page.goto('/');
+  const badge = page.locator('ogygia-region[data-hydrated]', {
+    hasText: 'Cart'
+  });
+  await badge.getByRole('button').click();
+  await expect(badge).toContainText('Cart (1)');
+});
+```
+
+## Inline islands {#inline}
+
+An island placed inside a `<p>` must render an inline element, like a `<span>`. If its component renders a `<div>` or a `<p>`, the browser's HTML parser moves that block out of the paragraph before any script runs, the island finds itself empty, and a second copy mounts beside the first. In dev, ogygia names the island ([`island_block_in_inline`](/e/island_block_in_inline)). Render a `<span>`, or place the island on its own line.
+
+```svelte title=src/lib/LikeCount.svelte
+<script>
+  let { likes = 0 } = $props();
+  let count = $state(likes);
+</script>
+
+<span><button onclick={() => count++}>♥ {count}</button></span>
+```
+
+## Foreign DOM edits {#when-another-script-edits-a-sleeping-island}
+
+An island can sleep for a long time while other scripts run: a design-system runtime, an A/B tool, a translator. Some of them edit the DOM inside the island, removing a whitespace node or adding a comment. Svelte hydrates by walking the nodes it finds, so an edited island would normally be thrown away and rendered again, and the click that woke it would land on a node that no longer exists.
+
+To prevent that, ogygia keeps each island's server markup from the moment it connects. If the walk fails because the live DOM drifted, ogygia puts the server markup back and hydrates that. The island gets `data-og-healed`, and in dev one warning names it ([`island_healed`](/e/island_healed)). Only if that also fails does Svelte render the island in the browser (`data-og-recovered`), and dev explains the likely causes ([`hydration_discarded`](/e/hydration_discarded)).
+
+A heal discards whatever the other script added, so scripts should still leave `<ogygia-region>` elements alone. [DOM ownership](/docs/regions/dom-ownership) shows where a third-party widget can sit safely.
+
+## Error handling {#failures}
+
+An island that can't load stays as its server HTML. It doesn't break the page:
+
+- **Its code can't be fetched** (a network error, or a file missing after a deploy): [`island_load_failed`](/e/island_load_failed). After a deploy, ogygia retries with the current build's file before it reports this.
+- **A file its code imports failed**, and the browser keeps that failure until the page reloads: [`chunk_reload_needed`](/e/chunk_reload_needed), said once per page.
+- **The component threw while hydrating**: [`island_hydrate_failed`](/e/island_hydrate_failed), with the component's error after it.
+
+## Do and don't
+
+- **Do** use `wake: 'visible'` for islands below the fold.
+- **Do** keep islands small and focused, since a smaller island ships less code.
+- **Do** put browser-only code in a boot island.
+- **Don't** pass callbacks or class instances without a codec as props. Move the logic inside, or use shared state.
+- **Don't** wrap the whole page in one island. One island around the whole page ships all of its code, like `csr = true`.
