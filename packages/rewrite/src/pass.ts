@@ -93,18 +93,21 @@ export interface PassOptions {
 export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
 /** @internal A later chunk's restore: the hosts that came after the last restore (`lite`: none
  *  inside a declarative shadow root, none the parser moves before an open table), or every host in
- *  the document when the chunk put one where that does not reach (`FOSTERING`). */
+ *  the document when the chunk put one where that does not reach (`fostered`). */
 export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
 
-// @why the HTML parser foster-parents an element directly in a table, tbody, thead, tfoot or tr to before the table (test: test/rewrite.test.ts › a later chunk's host directly in a table an earlier chunk opened)
-const FOSTERING: ReadonlySet<string | undefined> = new Set([
-	'table',
-	'tbody',
-	'thead',
-	'tfoot',
-	'tr'
-]);
+// @why the HTML parser foster-parents an element opened directly in a table, tbody, thead, tfoot or tr to before the table, with all it holds (test: test/browser/rewrite.test.ts › a later chunk’s host the parser fosters out of a table, through an element between them, is restored)
+const FOSTERING: ReadonlySet<string> = new Set(['table', 'tbody', 'thead', 'tfoot', 'tr']);
+const TABLE_CONTENT: ReadonlySet<string> = new Set(['td', 'th', 'caption', 'template']);
+
+function fostered(context: readonly string[]): boolean {
+	for (let i = context.length - 1; i >= 0; i--) {
+		if (TABLE_CONTENT.has(context[i])) return false;
+		if (FOSTERING.has(context[i])) return true;
+	}
+	return false;
+}
 
 const FIRST_LOAD = '<meta name="ogygia-first-load">';
 
@@ -695,9 +698,7 @@ function settle_unit(unit: Unit, res: Response, all: boolean, span: Span): UnitO
 		stand_ins: s.stand_ins,
 		full:
 			s.planned > 0 &&
-			(span.shadow ||
-				FOSTERING.has(span.context[span.context.length - 1]) ||
-				html.indexOf('shadowrootmode') !== -1),
+			(span.shadow || fostered(span.context) || html.indexOf('shadowrootmode') !== -1),
 		check,
 		first_load
 	};
