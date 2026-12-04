@@ -237,6 +237,56 @@ describe('children', () => {
 		expect(order).toEqual(['leaf (older)', 'mid', 'top']);
 	});
 
+	it('a grandparent closed by a grandchild that was closed directly waits for every close between them (#2368)', () => {
+		const order: string[] = [];
+		const top = scope();
+		const mid = top.child();
+		const leaf = mid.child();
+		top.defer(() => order.push('top'));
+		mid.defer(() => order.push('mid'));
+		leaf.defer(() => order.push('leaf (older)'));
+		leaf.defer(() => top.close());
+		leaf.close();
+		expect(order).toEqual(['leaf (older)', 'mid', 'top']);
+		expect([top.closed, mid.closed, leaf.closed]).toEqual([true, true, true]);
+	});
+
+	it('four levels: a root closed by the deepest scope, closed directly, closes each level child first (#2368)', () => {
+		const order: string[] = [];
+		const a = scope();
+		const b = a.child();
+		const c = b.child();
+		const d = c.child();
+		a.defer(() => order.push('a'));
+		b.defer(() => order.push('b'));
+		c.defer(() => order.push('c'));
+		d.defer(() => order.push('d (older)'));
+		d.defer(() => a.close());
+		d.close();
+		expect(order).toEqual(['d (older)', 'c', 'b', 'a']);
+	});
+
+	it('what a middle and a top close throw both come out of the grandchild’s close (#2368)', () => {
+		const top = scope();
+		const mid = top.child();
+		const leaf = mid.child();
+		top.defer(() => {
+			throw new Error('top');
+		});
+		mid.defer(() => {
+			throw new Error('mid');
+		});
+		leaf.defer(() => top.close());
+		let thrown: unknown = null;
+		try {
+			leaf.close();
+		} catch (error) {
+			thrown = error;
+		}
+		expect(thrown).toBeInstanceOf(AggregateError);
+		expect((thrown as AggregateError).errors.map((e: Error) => e.message)).toEqual(['mid', 'top']);
+	});
+
 	it('what the owed parent close throws is thrown by the child’s close, with the child’s own (#2368)', () => {
 		const parent = scope();
 		const child = parent.child();
