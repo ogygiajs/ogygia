@@ -1,16 +1,6 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
 import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
-import {
-	attr_cuts,
-	decode,
-	ForeignStack,
-	HTML_SPACE,
-	space_of,
-	tag_name,
-	VOID,
-	type AttrCut,
-	type Space
-} from './reversible.ts';
+import { attr_cuts, decode, HTML_SPACE, tag_name, VOID, type AttrCut } from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
@@ -101,7 +91,6 @@ export function hold_out(
 	const parts: HeldPart[] = [];
 	let pos = 0;
 	let root = true;
-	const foreign = new ForeignStack();
 	let held: {
 		name: string;
 		start: number;
@@ -115,8 +104,7 @@ export function hold_out(
 		if (at.kind === 1) {
 			const name = tag_name(html, at.start + 1, at.ne);
 			const self = html.charCodeAt(at.end - 2) === 47;
-			const space = foreign.open(name, self);
-			const closed = VOID.has(name) || (self && space !== false);
+			const closed = VOID.has(name) || (self && at.space !== false);
 			if (root) {
 				root = false;
 				continue;
@@ -150,7 +138,6 @@ export function hold_out(
 			}
 		} else if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
-			foreign.close(name);
 			if (held !== null) {
 				if (name === held.name && --held.depth === 0) {
 					if (held.content === -1) {
@@ -239,7 +226,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	const placed = new Uint8Array(parts.length);
 	const holders: number[] = Array.from({ length: parts.length }, () => -1);
 	const moved: number[] = [];
-	const stack: { name: string; holds: number; foreign: Space }[] = [];
+	const stack: { name: string; holds: number }[] = [];
 	const any_content = parts.some((p) => p.content) || HOLDER_IN.test(html);
 	let mark_end = -1;
 	for (const at = new MarkupCursor(html); at.next();) {
@@ -265,7 +252,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 		const name = tag_name(html, at.start + 1, at.ne);
 		if (name !== HELD) {
 			let holds = -1;
-			const foreign = space_of(name, stack[stack.length - 1]);
+			const foreign = at.space;
 			const self = html.charCodeAt(at.end - 2) === 47;
 			if (any_content) {
 				const { holder } = mark_attrs(html, at.ne);
@@ -285,7 +272,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 					edits.push({ from: holder.from, to: holder.to, text: holder.text });
 				}
 			}
-			if (!VOID.has(name) && !(self && foreign)) stack.push({ name, holds, foreign });
+			if (!VOID.has(name) && !(self && foreign)) stack.push({ name, holds });
 			continue;
 		}
 		const { index, holder, attrs } = mark_attrs(html, at.ne);

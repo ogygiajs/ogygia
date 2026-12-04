@@ -8,7 +8,6 @@ import {
 	closes_all,
 	LocalMarks,
 	mark,
-	planned_hosts,
 	restored_ids,
 	settle,
 	tag_name,
@@ -371,8 +370,15 @@ describe('restored_ids', () => {
 	});
 });
 
-describe('planned_hosts on a long text that spells og-shadow', () => {
+describe('settle on a long text that spells og-shadow', () => {
+	const settled_from = (html: string) => {
+		const marked = mark(html, 'region', false)!;
+		return settle(marked.html.replace('og-h="0"', 'og-h="0" og-shadow="k"'), marked.record);
+	};
 	const walked = (html: string): number => {
+		const marked = mark(html, 'region', false)!;
+		const out = marked.html.replace('og-h="0"', 'og-h="0" og-shadow="k"');
+		html = out;
 		let n = 0;
 		const last = (
 			Object.getOwnPropertyDescriptor(String.prototype, 'lastIndexOf') as {
@@ -403,7 +409,7 @@ describe('planned_hosts on a long text that spells og-shadow', () => {
 			return r;
 		});
 		try {
-			planned_hosts(html);
+			settle(out, marked.record);
 		} finally {
 			back.mockRestore();
 			ahead.mockRestore();
@@ -412,7 +418,7 @@ describe('planned_hosts on a long text that spells og-shadow', () => {
 	};
 
 	it('text that spells og-shadow before any tag does not end the plan: the host after it is planned', () => {
-		expect(planned_hosts('og-shadow <x-card og-h="0" og-shadow="k">')).toEqual(new Set([0]));
+		expect(settled_from('og-shadow <x-card>a</x-card>').planned).toBe(1);
 	});
 
 	it('reads each character a bounded number of times, in any case and after a stray <: never once per word', () => {

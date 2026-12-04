@@ -15,6 +15,7 @@ import {
 	mark_with,
 	remap,
 	restored_ids,
+	restored_marks,
 	root_attr,
 	settle,
 	STAND_IN_CSS,
@@ -488,10 +489,19 @@ function judge(el: RewriteElement, out: unknown): Rendered | Failure {
 			error: 'its html does not close everything it opens'
 		};
 	if (el.restored) {
-		const kept = restored_ids(html);
-		for (const id of restored_ids(el.html))
-			if (!kept.has(id))
+		const was = restored_marks(el.html);
+		const now = restored_marks(html);
+		for (const id of was.hosts)
+			if (!now.hosts.has(id))
 				return { ok: false, code: 'rewrite_marks_lost', name, error: 'og-h dropped' };
+		for (const mark of was.children)
+			if (!now.children.has(mark))
+				return {
+					ok: false,
+					code: 'rewrite_marks_lost',
+					name,
+					error: `the child mark ${mark} was dropped or spoiled`
+				};
 	}
 	return { ok: true, html, sheets };
 }

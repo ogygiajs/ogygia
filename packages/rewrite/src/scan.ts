@@ -1,8 +1,7 @@
-import { MarkupCursor } from '@ogygia/core/internal/instruments';
+import { ForeignStack, MarkupCursor } from '@ogygia/core/internal/instruments';
 import {
 	ascii_lower,
 	custom_name,
-	ForeignStack,
 	page_close,
 	page_open,
 	region_at,
@@ -195,7 +194,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let shadow = false;
 	let template = false;
 	const frees: number[] = [];
-	for (const at = new MarkupCursor(html); at.next();) {
+	for (const at = new MarkupCursor(html, state.foreign); at.next();) {
 		carry_from = -1;
 		if (at.kind === 0) carry_from = at.raw ? raw_from : opens_at(html, at.start, at.end);
 		else if (at.kind === 2) raw_from = -1;
@@ -206,7 +205,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				if (name === open.name) open.depth++;
 				continue;
 			}
-			if (state.foreign.open(name, html.charCodeAt(at.end - 2) === 47)) continue;
+			if (at.space) continue;
 			if (name === 'template') state.templates++;
 			else if (name === 'body') state.in_body = true;
 			else if (name === 'ogygia-region') state.regions.push(region_at(html, at.ne) === 'island');
@@ -241,7 +240,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 				}
 				continue;
 			}
-			if (!state.foreign.close(name) && !state.foreign.inside) {
+			if (at.space === false) {
 				if (name === 'ogygia-region') state.regions.pop();
 				else if (name === 'template' && state.templates > 0) {
 					state.templates--;
