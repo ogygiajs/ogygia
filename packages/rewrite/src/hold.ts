@@ -1,5 +1,5 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
-import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
+import { ForeignStack, MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
 import { attr_cuts, decode, HTML_SPACE, tag_name, VOID, type AttrCut } from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
@@ -79,6 +79,26 @@ function threw(test: 'hold' | 'holdContent', name: string, thrown: unknown): Hol
 	return { code: 'rewrite_element_failed', error: `its ${test} test threw on <${name}>: ${why}` };
 }
 
+interface Holding {
+	name: string;
+	start: number;
+	ne: number;
+	end: number;
+	content: number;
+	height: number;
+}
+
+function open_held(at: MarkupCursor, name: string, content: number, stack: ForeignStack): Holding {
+	return { name, start: at.start, ne: at.ne, end: at.end, content, height: stack.height };
+}
+
+function unclosed(held: Holding): HoldFailed {
+	return {
+		code: 'rewrite_held_unclosed',
+		error: `the <${held.name}> it ${held.content === -1 ? 'holds' : 'holds the content of'} has no end tag of its own`
+	};
+}
+
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
  *  inside it (the element named by `og-hc`), numbered from 0 together. `null` when there is none. */
@@ -91,16 +111,10 @@ export function hold_out(
 	const parts: HeldPart[] = [];
 	let pos = 0;
 	let root = true;
-	let held: {
-		name: string;
-		start: number;
-		ne: number;
-		end: number;
-		depth: number;
-		content: number;
-	} | null = null;
+	let held: Holding | null = null;
 	const mark = (n: number) => `<${HELD} ${HELD_INDEX}="${n}"></${HELD}>`;
-	for (const at = new MarkupCursor(html); at.next();) {
+	const stack = new ForeignStack(true);
+	for (const at = new MarkupCursor(html, stack); at.next();) {
 		if (at.kind === 1) {
 			const name = tag_name(html, at.start + 1, at.ne);
 			const self = html.charCodeAt(at.end - 2) === 47;
@@ -110,7 +124,7 @@ export function hold_out(
 				continue;
 			}
 			if (held !== null) {
-				if (name === held.name && !closed) held.depth++;
+				if (stack.height < held.height) return unclosed(held);
 				continue;
 			}
 			const el = hold?.asks || content?.asks ? { restored: carries_og_h(html, at.ne) } : NOT_ASKED;
@@ -131,41 +145,37 @@ export function hold_out(
 					out.push(html.slice(pos, at.start), mark(parts.length));
 					parts.push({ content: false, html: html.slice(at.start, at.end) });
 					pos = at.end;
-				} else held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: -1 };
+				} else held = open_held(at, name, -1, stack);
 			} else if (takes === 'content') {
-				held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: parts.length };
+				held = open_held(at, name, parts.length, stack);
 				parts.push({ content: true, html: '' });
 			}
 		} else if (at.kind === 2) {
 			const name = tag_name(html, at.start + 2, at.ne);
 			if (held !== null) {
-				if (name === held.name && --held.depth === 0) {
-					if (held.content === -1) {
-						out.push(html.slice(pos, held.start), mark(parts.length));
-						parts.push({ content: false, html: html.slice(held.start, at.end) });
-						pos = at.end;
-					} else {
-						const n = held.content;
-						out.push(
-							html.slice(pos, held.ne),
-							` ${HOLDER}="${n}"`,
-							html.slice(held.ne, held.end),
-							mark(n)
-						);
-						parts[n].html = html.slice(held.end, at.start);
-						pos = at.start;
-					}
-					held = null;
+				const height = stack.height;
+				if (height >= held.height) continue;
+				if (height !== held.height - 1 || name !== held.name) return unclosed(held);
+				if (held.content === -1) {
+					out.push(html.slice(pos, held.start), mark(parts.length));
+					parts.push({ content: false, html: html.slice(held.start, at.end) });
+					pos = at.end;
+				} else {
+					const n = held.content;
+					out.push(
+						html.slice(pos, held.ne),
+						` ${HOLDER}="${n}"`,
+						html.slice(held.ne, held.end),
+						mark(n)
+					);
+					parts[n].html = html.slice(held.end, at.start);
+					pos = at.start;
 				}
-				continue;
+				held = null;
 			}
 		}
 	}
-	if (held !== null)
-		return {
-			code: 'rewrite_held_unclosed',
-			error: `the <${held.name}> it ${held.content === -1 ? 'holds' : 'holds the content of'} has no end tag of its own`
-		};
+	if (held !== null) return unclosed(held);
 	if (!parts.length) return null;
 	out.push(html.slice(pos));
 	return { html: out.join(''), parts };

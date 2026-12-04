@@ -857,6 +857,24 @@ export class ForeignStack {
 	/** The space tags here are read in: the innermost open element's, or `false` (HTML) inside an
 	 *  integration point or outside svg and math. Read it; only the stack's own moves write it. */
 	here: Space = false;
+	/** `track`: the stack also keeps the HTML elements open outside svg and math (a cursor walking
+	 *  with it hands it every tag, not only the ones in foreign content), so an end tag that reaches
+	 *  them closes the svg and math above them, and `height` counts every element. */
+	readonly track: boolean;
+
+	constructor(track = false) {
+		this.track = track;
+	}
+
+	readonly #below: string[] = [];
+
+	/** How many elements are open (with `track`; without, only those inside svg and math). An
+	 *  element is still open while the height stays above what it was when the element opened. */
+	get height(): number {
+		let h = this.#below.length;
+		for (const f of this.#open) h += 1 + f.html.length;
+		return h;
+	}
 
 	/** A start tag (`name` in lower case): its space, kept open unless it closed itself. An HTML tag
 	 *  that breaks out of svg or math closes what it breaks out of first. `raw`: the name is a raw-text
@@ -872,9 +890,9 @@ export class ForeignStack {
 				open.push({ name, foreign: s, html: [] });
 				this.#moved();
 			}
-		} else if (top !== undefined && !HTML_VOID.has(name)) {
-			const html = top.html;
-			if (!(raw && html[html.length - 1] === name)) html.push(name);
+		} else if (!HTML_VOID.has(name)) {
+			const html = top !== undefined ? top.html : this.track ? this.#below : null;
+			if (html !== null && !(raw && html[html.length - 1] === name)) html.push(name);
 		}
 		return s;
 	}
@@ -884,12 +902,16 @@ export class ForeignStack {
 	close(name: string): Space {
 		const open = this.#open;
 		if (this.here !== false && (name === 'p' || name === 'br')) this.#break_out();
+		let special = false;
 		for (let i = open.length - 1; i >= 0; i--) {
 			const f = open[i];
 			if (f.html.length) {
+				if (special) return false;
 				const j = f.html.lastIndexOf(name);
 				if (j !== -1) {
 					f.html.length = j;
+					open.length = i + 1;
+					this.#moved();
 					return false;
 				}
 				// @why parse5 matches end tags to elements by tag id across namespaces, and an adjusted svg `foreignObject` has none (test: test/wire-markup-differential.test.ts › inside svg or math, CDATA is text and style, title and script hold markup; HTML rules are back in foreignObject and mi, and after a tag that breaks out)
@@ -900,6 +922,14 @@ export class ForeignStack {
 				this.#moved();
 				return f.foreign;
 			}
+			special ||= space_of('', f) === false || f.name === 'annotation-xml';
+		}
+		const below = this.#below;
+		const j = special ? -1 : below.lastIndexOf(name);
+		if (j !== -1) {
+			below.length = j;
+			open.length = 0;
+			this.#moved();
 		}
 		return false;
 	}
@@ -950,6 +980,7 @@ export class MarkupCursor {
 	 *  last tag that moved it (only this cursor moves it while it walks) */
 	#open_any: boolean;
 	#inside: boolean;
+	readonly #track: boolean;
 	/** `foreign`: the svg and math elements open where `html` starts (a chunk's, read on from the last
 	 *  one), updated as the walk goes. */
 	constructor(html: string, foreign: ForeignStack | null = null) {
@@ -957,6 +988,7 @@ export class MarkupCursor {
 		this.#foreign = foreign;
 		this.#open_any = foreign !== null && foreign.open_any;
 		this.#inside = foreign !== null && foreign.here !== false;
+		this.#track = foreign !== null && foreign.track;
 	}
 
 	/** A tag's space: for a start tag, the one it opens in; for an end tag, the space of the svg or
@@ -994,10 +1026,11 @@ export class MarkupCursor {
 						if (raw === 'svg' || raw === 'math') {
 							code = this.#foreign_tag(html, true);
 							raw = null;
-						}
+						} else if (this.#track) this.#foreign_tag(html, true);
 					}
 					if (raw !== null) next = raw_close(html, end, raw);
-				} else if (kind === 2 && this.#open_any) code = this.#foreign_tag(html, false);
+				} else if (kind === 2 && (this.#open_any || this.#track))
+					code = this.#foreign_tag(html, false);
 				if (next === -1) next = n;
 				if (lt > i) q.push(0, i, lt, i, 0);
 				q.push(kind, lt, end, TOKEN.ne, code);

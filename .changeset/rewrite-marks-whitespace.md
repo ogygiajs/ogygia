@@ -14,3 +14,4 @@ With `holdContent`, a content mark after a tag the render closed on itself in HT
 A render or `page` function that drops or spoils the mark of a restored element's child (`og-c="0.01"`, `<!--og-c 0.x t-->`) is said as `rewrite_marks_lost` (`rewrite_page_failed` for `page`) instead of quietly losing that child's restore.
 Inside `<svg>` or `<math>`, CDATA is read as text and `style`, `title` and `script` hold markup, as the browser reads them: a mark-like tag inside CDATA is no longer planned or restored, and one inside an svg `<style>` is.
 The settle step reads a render's output in one pass, a little faster than before on every page.
+A held element ends where the browser ends it: one its parent's end tag closes (`<b><x-panel/></b>`) fails with `rewrite_held_unclosed` instead of reaching a later `</x-panel>`, and around svg nested in a `foreignObject` the held element's own end tag is found as the browser finds it.
