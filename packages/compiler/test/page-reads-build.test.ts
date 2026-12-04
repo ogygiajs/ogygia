@@ -334,6 +334,42 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');
 		expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], null, true] });
 	});
+
+	it.each([
+		['after the module Kit runs', ['shop_page', 'shop_source']],
+		['before the module Kit runs', ['shop_source', 'shop_page']]
+	])(
+		'a load module the build also imports as a ?raw copy %s answers that its keys are not known',
+		async (_, order) => {
+			const imports: Record<string, string> = {
+				shop_page: "import * as shop_page from './routes/shop/+page.server.ts';",
+				shop_source: "import shop_source from './routes/shop/+page.server.ts?raw';"
+			};
+			app('Loc.svelte', {
+				'src/lib/Loc.svelte': dedent`
+					<script>
+						import { page } from '$app/state';
+					</script>
+					<p>{page.data.heavy}</p>
+				`,
+				'src/routes/+layout.server.ts': "export const load = () => ({ locale: 'en' });",
+				'src/routes/shop/+page.svelte': '<h1>shop</h1>',
+				'src/routes/shop/+page.server.ts': 'export const load = () => ({ heavy: 1 });',
+				'src/server.ts': [
+					"import { region_reads_page_data, route_page_nodes, load_server_regions } from 'ogygia:server/server-manifest';",
+					"import * as root_layout from './routes/+layout.server.ts';",
+					...order.map((name) => imports[name]),
+					'export { region_reads_page_data, route_page_nodes, load_server_regions, root_layout, shop_page, shop_source };'
+				].join('\n')
+			});
+			const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['heavy']) }, {}, true);
+			const nodes = patched<Record<string, unknown>>(
+				await server_build(plugin),
+				'route_page_nodes'
+			);
+			expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], true] });
+		}
+	);
 });
 
 describe("a server build's answer through a barrel", () => {

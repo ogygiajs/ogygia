@@ -89,6 +89,46 @@ describe('the keys a server load returns', () => {
 		[
 			'a load exported as a namespace import',
 			'import * as m from "./shared.ts"; export { m as load };'
+		],
+		[
+			'a returned literal with a then method, which Kit awaits as a promise',
+			'export const load = () => ({ then(r) { r({ secret: 1 }); } });'
+		],
+		[
+			'an async load returning a literal with a then arrow',
+			'export async function load() { return { then: (r) => r({ secret: 1 }) }; }'
+		],
+		[
+			'a returned literal with a then getter',
+			'export const load = () => ({ get then() { return undefined; }, a: 1 });'
+		],
+		[
+			'a returned literal with a "then" string key',
+			'export const load = () => ({ "then": 1, a: 1 });'
+		],
+		[
+			'a function load that direct eval can reassign',
+			'export function load() { return { a: 1 }; } eval("load = () => ({ secret: 1 })");'
+		],
+		[
+			'a load module that calls eval anywhere',
+			'export function load() { return { a: 1 }; } function later(s) { return eval(s); } export { later };'
+		],
+		[
+			'a load module that makes a function from text',
+			'export function load() { return { a: 1 }; } export const make = (s) => new Function(s);'
+		],
+		[
+			'a load module that calls Function from text',
+			'export function load() { return { a: 1 }; } export const make = (s) => Function(s);'
+		],
+		[
+			'a load module that reaches eval by another name',
+			'export function load() { return { a: 1 }; } export const run = (s) => globalThis.eval(s);'
+		],
+		[
+			'a returned literal that sets its prototype',
+			'const base = { secret: 1 }; export const load = () => ({ __proto__: base, a: 1 });'
 		]
 	])('%s is not known', (_, code) => {
 		expect(keys(code)).toBeNull();
