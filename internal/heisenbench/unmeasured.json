@@ -3489,7 +3489,7 @@
 			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1#2",
 			"reason": "off the restorer bench's path (it restores the page itself, so no root waits): makes the list of waiting roots the first time a root restored out of the page is recorded, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
