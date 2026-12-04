@@ -4,7 +4,10 @@
 // page's, and takes the island down, its markup gone. A region that the throwing code itself took off
 // the page has its failure said all the same (AGENTS.md: every failure is reported with a code).
 import { afterEach, beforeEach, expect, inject, test, vi } from 'vitest';
+import { flushSync, mount, unmount } from 'svelte';
 import { observe } from '@ogygia/machine';
+import Counter from './fixtures/Counter.svelte';
+import { dead_hits, dead_hits_reset } from './fixtures/dead-click-hits.ts';
 import { from_b64 } from './b64.ts';
 import { hear_none, subscribe_realms } from '../_hooks.ts';
 import type { RegionFailedEvent } from '../../src/contract/runtime-hooks.ts';
@@ -205,4 +208,87 @@ test('a later render that takes its own region off the page and then throws is s
 	expect(said('region_rerender_failed', entry), 'once').toBe(1);
 	expect(heard, 'the region is no longer the page’s: no hook is told').toEqual([]);
 	expect(region_now(el)?.live).toBe(false);
+});
+
+/** A region whose island (fixtures/DeadClick.svelte) has a button with a click handler and a child
+ *  that throws as it hydrates, beside another Svelte root on the page that delegates clicks too; the
+ *  steps its wake takes, and the clicks its region hears on its `#dead` button. */
+function dead_click(name: string) {
+	const entry = `/test/browser/fixtures/dead-click-entry.ts?${name}`;
+	document.body.innerHTML = `<div id="other"></div><ogygia-region wake="interaction" entry="${entry}">${from_b64(inject('dead_click_render_b64'))}</ogygia-region>`;
+	const el = document.querySelector<HTMLElement>('ogygia-region')!;
+	const server = el.innerHTML;
+	dead_hits_reset();
+	const other = mount(Counter, { target: document.getElementById('other')!, props: { start: 1 } });
+	flushSync();
+	const clicks: Element[] = [];
+	el.addEventListener('click', (e) => {
+		const at = (e.target as Element).closest('#dead');
+		if (at) clicks.push(at);
+	});
+	bootDev(realms);
+	const wake: string[] = [];
+	const stop = observe((_name, _from, to, machine) => {
+		if (machine === region_now(el)?.runs[1] && to) wake.push(to.kind);
+	});
+	const failed = async () => {
+		try {
+			await expect.poll(() => wake.at(-1), { timeout: 5_000 }).toBe('failed');
+			await new Promise((r) => setTimeout(r, 300));
+		} finally {
+			stop();
+		}
+	};
+	return { el, server, entry, clicks, failed, done: () => unmount(other) };
+}
+
+test('a click on the server markup a failed hydrate put back runs none of the failed component’s handlers', async () => {
+	const { el, server, entry, clicks, failed, done } = dead_click('direct');
+	try {
+		el.querySelector('#dead')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await failed();
+		expect(said('island_hydrate_failed', entry), 'said once').toBe(1);
+		expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
+		el.querySelector<HTMLElement>('#dead')!.click();
+		await new Promise((r) => setTimeout(r, 50));
+		expect(clicks, 'the click landed on the server button').toEqual([el.querySelector('#dead')]);
+		expect(dead_hits(), 'the failed component’s handler ran').toBe(0);
+	} finally {
+		done();
+	}
+});
+
+test('a click held while a region woke is replayed once onto the server markup its failed hydrate put back, and runs none of the failed component’s handlers', async () => {
+	const { el, server, clicks, failed, done } = dead_click('held');
+	try {
+		el.querySelector<HTMLElement>('#dead')!.click();
+		await failed();
+		expect(el.innerHTML, 'the server markup stays as it is').toBe(server);
+		expect(clicks, 'replayed once, onto the button on the page').toEqual([
+			el.querySelector('#dead')
+		]);
+		expect(dead_hits(), 'the failed component’s handler ran on the replay').toBe(0);
+	} finally {
+		done();
+	}
+});
+
+test('what the visitor typed and ticked in a region whose hydrate failed is kept, and so is their focus', async () => {
+	const { el, failed, done } = dead_click('typed');
+	try {
+		const typed = el.querySelector<HTMLInputElement>('#typed')!;
+		typed.value = 'typed while it slept';
+		typed.focus();
+		typed.setSelectionRange(2, 5);
+		el.querySelector<HTMLInputElement>('#ticked')!.checked = true;
+		el.querySelector('#dead')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		await failed();
+		const now = el.querySelector<HTMLInputElement>('#typed')!;
+		expect(now.value).toBe('typed while it slept');
+		expect(el.querySelector<HTMLInputElement>('#ticked')!.checked).toBe(true);
+		expect(document.activeElement, 'focus stays in the field').toBe(now);
+		expect([now.selectionStart, now.selectionEnd]).toEqual([2, 5]);
+	} finally {
+		done();
+	}
 });
