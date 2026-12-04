@@ -253,7 +253,9 @@ const SPLIT_CARDS = [
 	'<x-card><x-a><dialog>d</x-a></dialog></x-card>',
 	'<x-card><template><table><form>f</form></table></template></x-card>',
 	'<x-card><body og-h="2">b</x-card>',
-	'<x-card><p><i og-h="3">i</p>j</x-card>'
+	'<x-card><p><i og-h="3">i</p>j</x-card>',
+	'<x-card><b og-h="4"><table>t</table></b></x-card>',
+	'<x-card><template><x-y></x-y><tr>r</tr></template><template><tr><td>c</td></tr></template></x-card>'
 ];
 const CARDS = [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD, SELECT_CARD, REOPEN_CARD, ...SPLIT_CARDS];
 const model_cards = (n: number): string[] =>

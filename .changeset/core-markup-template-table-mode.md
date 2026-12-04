@@ -2,4 +2,4 @@
 '@ogygia/core': patch
 ---
 
-The markup walk now drops a table part in a template that opened with another tag, as browsers do, instead of reading it as a table row or cell.
+The markup walk now reads table parts in a template as browsers do: it drops the ones they drop, and contests a marked one it cannot place.

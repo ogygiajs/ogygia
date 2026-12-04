@@ -100,6 +100,29 @@ describe('mark', () => {
 		).toContain('og-u="0"');
 	});
 
+	it('a host whose children the browser moves, copies or builds otherwise than its markup reads gets no plan, even in an answer (review 11 H2)', () => {
+		const plan = (inner: string) => mark(inner, 'region', false)!.html.match(/og-[hu]="0"/)?.[0];
+		for (const inner of [
+			'<demo-card><b>A<div>B</b>C</div></demo-card>',
+			'<demo-card><i>A<p>B</i>C</p></demo-card>',
+			'<demo-card><a>A<div><a>B</a></div></demo-card>',
+			'<demo-card><table> A </table></demo-card>',
+			'<demo-card><table><span>A</span></table></demo-card>',
+			'<demo-card><b>A</demo-card>B',
+			'<demo-card><p>A</demo-card>',
+			'<demo-card></p>A</demo-card>',
+			'<demo-card><a></div>x</a></demo-card>',
+			'<demo-card>A'
+		])
+			expect(plan(inner), inner).toBe('og-u="0"');
+		for (const inner of [
+			'<demo-card><b>A</b><p>B</p><div><span>C</div></demo-card>',
+			'<demo-card><table> <tr><td>A</td></tr> </table></demo-card>',
+			'<demo-card><x-y>A</x-y></demo-card>'
+		])
+			expect(plan(inner), inner).toBe('og-h="0"');
+	});
+
 	it('a Kit-hydrated document is Svelte-owned throughout its body; a region answer plans every host', () => {
 		expect(mark(doc('<demo-card><p>x</p></demo-card>'), 'document', true)!.html).toContain(
 			'og-h="0"'

@@ -563,6 +563,28 @@ function template_mode(name: string): string {
 	return 'body';
 }
 
+const ROW_MODES: ReadonlyMap<string, string> = new Map([
+	['tr', 'row'],
+	['tbody', 'tbody'],
+	['thead', 'tbody'],
+	['tfoot', 'tbody'],
+	['colgroup', 'colgroup']
+]);
+
+function template_takes(mode: string, name: string): number {
+	if (mode === 'table') {
+		if (name === 'caption' || name === 'colgroup' || BODIES.has(name)) return 1;
+		return name === 'table' ? 0 : -1;
+	}
+	if (mode === 'tbody') {
+		if (name === 'tr') return 1;
+		return name === 'td' || name === 'th' ? -1 : 0;
+	}
+	if (mode === 'row') return name === 'td' || name === 'th' ? 1 : 0;
+	if (mode === 'colgroup') return name === 'col' ? 1 : 0;
+	return 0;
+}
+
 function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
@@ -575,8 +597,8 @@ export function is_formatting(name: string): boolean {
 /** `OpenElements.start`'s `attrs`: the tag carries what makes it HTML to svg and math (a `font`'s
  *  `color`, `face` or `size`, an `annotation-xml`'s HTML `encoding`). */
 export const ATTRS_HTML = 1;
-/** `OpenElements.start`'s `attrs`: the tag carries a mark the browser may copy: an `og-` attribute
- *  on a `body` or `html`, an `og-h` on a formatting element. */
+/** `OpenElements.start`'s `attrs`: the tag carries a mark the browser may copy or drop: an `og-`
+ *  attribute on a `body` or `html`, an `og-h` on a formatting element or a table part. */
 export const ATTRS_MARK = 2;
 
 /**
@@ -1124,7 +1146,25 @@ export class OpenElements {
 			return IGNORED;
 		}
 		if (names[ts] === 'template') {
-			if (last_of(this.#template_modes) === 'body') return IGNORED;
+			const first = last_of(this.#template_modes);
+			const mode = first === '' && ts === h - 1 ? template_mode(name) : first;
+			if (mode === 'body' && name === 'table') return this.#implied(name, NAMES.get(name) ?? 0);
+			if (mode === 'body' || ts === h - 1) {
+				const takes = template_takes(mode, name);
+				if (takes === 0) return IGNORED;
+				if (takes === 1) {
+					this.#modeless_plan = name === 'col';
+					return -1;
+				}
+			} else if (
+				(this.#flags[h - 1] & E_HTML) !== 0 &&
+				template_takes(ROW_MODES.get(names[h - 1]) ?? '', name) === 1
+			) {
+				this.#modeless_plan = name === 'col';
+				return -1;
+			}
+			if (this.#marked)
+				this.contest(`a marked <${name}> in a <template>, which the browser may drop`);
 			this.#why = `a <${name}> in a <template>`;
 			this.#modeless_plan = name === 'col';
 			return -1;

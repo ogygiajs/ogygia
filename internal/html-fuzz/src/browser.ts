@@ -277,7 +277,14 @@ export const ORACLE_CORPUS: readonly string[] = [
 	'<template><x-y></x-y><tr og-h="2">A</tr></template>',
 	'<template>A<div></div><td og-h="2">B</td></template>',
 	'<template><span></span><caption og-h="2">C</caption></template>',
-	'<template><tr og-h="2"><td og-h="3">A</td></tr></template>'
+	'<template><tr og-h="2"><td og-h="3">A</td></tr></template>',
+	'<template>A<tr og-h="2">B</option>C<x-card og-h="1">D<select og-h="3">E<caption og-h="4">F</template>',
+	'<template>C</br><li>D<table>F<td og-h="2">H<x-card og-h="1">I</x-card></template>',
+	'<template><tr><td>A</td></tr><tr og-h="2"><td og-h="3">B</td></tr></template>',
+	'<template><tbody><tr og-h="2"><td>A</td></tr></tbody><caption og-h="3">C</caption></template>',
+	'<template><colgroup><col og-h="2"></colgroup><tbody og-h="3"></tbody></template>',
+	'<template><col og-h="2"><tr og-h="3">A</tr></template>',
+	'<template><td>A</td><tr og-h="2"><td og-h="3">B</td></tr></template>'
 ];
 
 const sim_env: Readonly<Record<string, string | undefined>> =
