@@ -181,10 +181,11 @@ import type { OgygiaOptions } from './options.ts';
 import { SVELTE_DEV_ISLAND_ENTRIES } from './svelte-entries.ts';
 import { OgygiaError, warn, line } from '../messages.ts';
 import { RouteWatch } from './route-watch.ts';
-import { registry, scope } from '@ogygia/machine';
+import { registry, say, scope } from '@ogygia/machine';
 
 const DEV_CSS_FILE_RE = /\.(css|scss|sass|less|styl)$/;
 const BACKSLASH_G = /\\/g;
+const not_kit_said = say();
 
 const CSS_EXT_RE = /\.css$/;
 const STYLE_BEARING_FILE_RE = /\.(svelte|css|scss|sass|less|styl)$/;
@@ -320,7 +321,6 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const core_halves = CoreHalves.read(CORE_ROOT);
 	let resolve_alias: AppAlias[] = [];
 	let constants: Omit<ConstantInput, 'kit_major'> | null = null;
-	let running: string | null | undefined;
 	let is_build = false;
 	let is_ssr = false;
 	const env_of = (ctx: unknown): { name: string; server: boolean } | null => {
@@ -506,10 +506,10 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			config: {
 				order: 'post',
 				handler(config) {
-					running = running_kit(
+					const running = running_kit(
 						path.resolve(config.root ?? '.'),
 						alias_list(config.resolve?.alias),
-						(app) => warn('kit_app_alias_not_kit', { app })
+						(app) => not_kit_said.once(app, () => warn('kit_app_alias_not_kit', { app }))
 					);
 					if (constants === null) return;
 					return { define: core_defines({ ...constants, kit_major: kit_major(running) }) };
@@ -679,7 +679,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					id_salt = '';
 				}
 
-				const kit_dir = running === undefined ? running_kit(root, resolve_alias) : running;
+				const kit_dir = running_kit(root, resolve_alias);
 				({ kit_wire_path, kit_remote_index, universal_hooks, client_hooks, kit_transport_init } =
 					resolve_kit_paths(root, kit_dir));
 

@@ -151,7 +151,7 @@ function kit_package(kit: string): { name?: unknown; version?: unknown } | null 
 			name?: unknown;
 			version?: unknown;
 		};
-		// oxlint-disable-next-line ogygia/no-silent-failures -- no package.json to read: not a Kit folder, the documented null
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no package.json, or one that does not parse: not a Kit folder, the documented null
 	} catch {
 		return null;
 	}
