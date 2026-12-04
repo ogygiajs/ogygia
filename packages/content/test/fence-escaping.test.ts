@@ -4,7 +4,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
-import { configure_highlight, fence_highlighter, get_highlighter } from '../src/markdown/highlight.ts';
+import {
+	configure_highlight,
+	fence_highlighter,
+	get_highlighter
+} from '../src/markdown/highlight.ts';
 import { default_pipeline } from '../src/markdown/code.ts';
 import { fc } from '@ogygia/config/sim';
 import { decodeText } from '@ogygia/core/plugin/utils';

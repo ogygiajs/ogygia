@@ -149,6 +149,8 @@ export function twoslash_highlighters(plain: HighlightConfig): Record<string, Ht
 		typescript: on_first_use(() =>
 			script_checker().create_highlighter({ lang: 'ts', on_error: fallback('ts') })
 		),
-		svelte: on_first_use(() => svelte_checker().create_highlighter({ on_error: fallback('svelte') }))
+		svelte: on_first_use(() =>
+			svelte_checker().create_highlighter({ on_error: fallback('svelte') })
+		)
 	};
 }

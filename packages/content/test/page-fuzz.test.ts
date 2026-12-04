@@ -177,7 +177,8 @@ async function compile(
 	try {
 		return { code: await compiled(ogygiaPreprocess(o), { content: source, filename: file }) };
 	} catch (e) {
-		if (typeof e !== 'object' || e === null || !('code' in e) || typeof e.code !== 'string') throw e;
+		if (typeof e !== 'object' || e === null || !('code' in e) || typeof e.code !== 'string')
+			throw e;
 		return { error: e.code };
 	}
 }

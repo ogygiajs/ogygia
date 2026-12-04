@@ -11,6 +11,8 @@ it('a page mdsvex refuses at no known place is named without a line', async () =
 	const refused = split_sections({ source: async () => 'x', meta: { headings: [] } });
 	await expect(refused).rejects.toMatchObject({
 		code: 'content_search_page_refused',
-		message: expect.stringContaining('cannot read a page, mdsvex refuses it: the page cannot be read')
+		message: expect.stringContaining(
+			'cannot read a page, mdsvex refuses it: the page cannot be read'
+		)
 	});
 });
