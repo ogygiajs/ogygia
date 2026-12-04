@@ -60,4 +60,18 @@ interface ImportMetaOg {
 		fn: (...args: A) => R,
 		opts?: { key?: (...args: A) => string }
 	): (...args: A) => R;
+	/**
+	 * Mark a store factory so a store crosses island boundaries LIVE and keeps its custom
+	 * methods: `export const counter = import.meta.og.store((seed) => writable(seed))`. The build
+	 * registers the factory under a tag, and an island rebuilds the store THROUGH it, the first
+	 * parameter being the seed value. Returns the SAME factory. Legal only as a direct call
+	 * around the factory; anything else is a build error.
+	 *
+	 * The factory returns an object on every branch. An environment guard such as
+	 * `(seed) => browser ? writable(seed) : undefined` is a type error: at runtime that branch
+	 * crosses as plain data and warns (`store_factory_unbranded`). Return a store on both sides
+	 * and guard the side effects inside the factory instead.
+	 */
+	// oxlint-disable-next-line typescript/no-explicit-any -- the seed is whatever the factory's own parameter says; `unknown` would refuse every typed seed
+	store<F extends (seed?: any) => object>(factory: F): F;
 }
