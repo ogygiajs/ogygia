@@ -92,12 +92,22 @@ describe('refused by code', () => {
 		}).message;
 		expect(dropped).toContain('the transportable classes of module "src/lib/stamp.ts"');
 		expect(dropped).toContain('no response');
-		expect(dropped).toContain('read their values as missing');
+		expect(dropped, 'a value of them fails where it is read (#2296)').toContain(
+			'fails where it is read'
+		);
 		expect(dropped, 'the next page tries it again too').toContain('the next page that holds them');
 		expect(failed).toContain('the transportable classes of module "src/lib/stamp.ts"');
 		expect(failed).toContain('got an answer');
 		expect(failed).toContain('a module it imports that failed');
 		expect(failed).not.toContain('the server answered');
+		const threw = new CoreError('transportable_class_missing', {
+			tag: 'src/lib/stamp.ts',
+			failure: 'threw'
+		}).message;
+		expect(threw, 'a module that threw is no answered download (#2326)').toContain(
+			'its code threw as it ran'
+		);
+		expect(threw).not.toContain('got an answer');
 	});
 
 	it('a script whose run is not a function', () => {

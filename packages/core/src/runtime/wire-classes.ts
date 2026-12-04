@@ -1,4 +1,4 @@
-import { plainFlights, type Life, type Run } from '@ogygia/machine';
+import { plainFlights, STALE, type Life, type Run, type Stale } from '@ogygia/machine';
 import { createRun } from '@ogygia/machine';
 import { wire_loaders, wire_all } from 'ogygia:region';
 import { import_again } from './import-again.ts';
@@ -9,6 +9,7 @@ import {
 	class_given_up,
 	give_up_class,
 	note_class_download,
+	FOR_TAB,
 	type ClassFailure
 } from '../class-downloads.ts';
 export { page_value_reviver } from '../class-downloads.ts';
@@ -113,7 +114,7 @@ function commit(holder: Holder): void {
 	page_seeds.set(visit, want);
 	for (const path of want) {
 		const how = class_give_up(path, holder.life);
-		if (how !== null) give_up_class(path, how, how === 'failed' ? null : visit.scope);
+		if (how !== null) give_up_class(path, how, FOR_TAB.has(how) ? null : visit.scope);
 	}
 	holder.life.close();
 	if (latest_pending.get(visit) === holder) latest_pending.delete(visit);
@@ -159,7 +160,12 @@ function page_paths(region: Element, want: Set<string>): Set<string> {
 			scan(el.querySelector(`:scope > script[${OGYGIA_PROVIDE}]`)?.textContent, want);
 	const doc = region.ownerDocument;
 	scan(doc.querySelector(`script[${OGYGIA_PROVIDE_PAGE}]`)?.textContent, want);
-	for (const p of seed_classes_of(runtime_session.visit, doc)) want.add(p);
+	return seed_and_facts(runtime_session.visit, doc, want);
+}
+
+function seed_and_facts(visit: PageVisit, doc: Document, want: Set<string>): Set<string> {
+	for (const p of seed_classes_of(visit, doc)) want.add(p);
+	for (const text of visit.facts) scan(text, want);
 	return want;
 }
 
@@ -190,6 +196,8 @@ type PageClass = Run<PageClassStates, typeof page_class_steps>;
 const VERDICT_FAILURE: Readonly<Record<DownloadVerdict, ClassFailure>> = {
 	dropped: 'dropped',
 	answered: 'failed',
+	refused: 'refused',
+	threw: 'threw',
 	unknown: 'unknown'
 };
 
@@ -211,8 +219,9 @@ async function attempt(m: PageClass, path: string, holder: Holder, tries: number
 	const after = $await(visit.task(() => download_next(failure, tries + 1, region_fetch)));
 	if (settled_now(path, holder)) m.go('settled');
 	else if (after.next === GIVE_UP) {
-		const tab = after.verdict === 'answered' && holder.key === holder.visit;
-		give_up_class(path, VERDICT_FAILURE[after.verdict], tab ? null : holder.life);
+		const how = VERDICT_FAILURE[after.verdict];
+		const tab = FOR_TAB.has(how) && holder.key === holder.visit;
+		give_up_class(path, how, tab ? null : holder.life);
 		m.go('settled');
 	} else if (after.next === WAIT_ONLINE) {
 		m.go('offline', { error: failure });
@@ -238,8 +247,15 @@ function settle(path: string, holder: Holder): Promise<unknown> {
 const settles = new WeakMap<object, Map<string, Promise<unknown>>>();
 
 function beside(holder: Holder, path: string): Promise<unknown> | undefined {
-	const other = holder.key === holder.visit ? latest_pending.get(holder.visit)?.key : holder.visit;
-	return other === undefined ? undefined : settles.get(other)?.get(path);
+	const page = holder.key === holder.visit;
+	const other = page ? latest_pending.get(holder.visit) : undefined;
+	const first = settles.get(page ? (other?.key ?? {}) : holder.visit)?.get(path);
+	if (!first || !other) return first;
+	return first.then(() => {
+		const how = class_give_up(path, other.life);
+		if (how !== null && !other.life.closed)
+			give_up_class(path, how, FOR_TAB.has(how) ? null : holder.visit.scope);
+	});
 }
 
 function settled(holder: Holder, want: Set<string>): Promise<unknown> | null {
@@ -271,11 +287,36 @@ function settled(holder: Holder, want: Set<string>): Promise<unknown> | null {
 export function page_values_ready(region: Element): Promise<unknown> | null {
 	if (!paths.length) return null;
 	const visit = runtime_session.visit;
-	const want = page_paths(region, new Set());
+	return read_for(visit, page_paths(region, new Set()), () =>
+		region.isConnected ? page_values_ready(region) : null
+	);
+}
+
+/**
+ * The classes the page value `text` holds (a streamed page value, resolved after the seed), settled
+ * for the page the document loaded with, its stream's page, as {@link page_values_ready} settles a
+ * seed's, before it is read (#2326). Once a navigation swapped that page out (or swaps it out
+ * meanwhile), it is `STALE` (or settles `STALE`): nothing more loads, nothing is said, and the
+ * value is not read, as no page on screen reads it. `null` when there is nothing to wait for.
+ */
+export function page_text_ready(text: string): Promise<unknown> | Stale | null {
+	const visit = runtime_session.document_visit;
+	if (visit.scope.closed) return STALE;
+	if (!paths.length) return null;
+	const want = new Set<string>();
+	scan(text, want);
+	return read_for(visit, want, () => STALE);
+}
+
+function read_for(
+	visit: PageVisit,
+	want: Set<string>,
+	again: () => unknown
+): Promise<unknown> | null {
 	const ready = settled(page_holder(visit), want);
 	if (ready === null) return null;
 	return ready.then((all) => {
-		if (visit.scope.closed) return region.isConnected ? page_values_ready(region) : all;
+		if (visit.scope.closed) return again() ?? all;
 		owe(visit, want);
 		page_applied(visit);
 		return all;
@@ -298,7 +339,7 @@ export function page_classes_for(
 ): Promise<unknown> | null {
 	if (!paths.length) return null;
 	if (kind !== 'facts') return settled(pending_holder(doc, visit), classes_in_seeds(doc));
-	const want = seed_classes_of(visit, doc);
+	const want = seed_and_facts(visit, doc, new Set());
 	return (
 		settled(page_holder(visit), want)?.then((all) => {
 			owe(visit, want);

@@ -74,6 +74,8 @@ export type LiveLink = {
 	dom_ready: () => Promise<unknown>;
 	kit_boot_failed: (err: unknown) => boolean;
 	say_island_failed: (entry: string | null, err: unknown) => void;
+	/** The region failed: the `regionFailed` hook and devtools are told, as for a failed wake. */
+	told_failed: (el: Element, err: unknown) => void;
 	client_region_mount: typeof import('./region-hooks.ts').client_region_mount;
 };
 
@@ -276,9 +278,20 @@ async function live_hydrate(
 		);
 		if (!ours()) return;
 		if (HOOK_REGION_MOUNT) link.client_region_mount(el);
-		const app = core.hydrate_live(el, entry, mod, props);
+		const app = core.hydrate_live(el, entry, mod, props, (error) => {
+			const now = live.now;
+			if (now.kind !== 'live' || now.app !== app) return;
+			live.go('failed', { module, error });
+			link.told_failed(el, error);
+		});
 		if (!app) return;
+		const failed = app.mount_failure?.();
+		if (failed) {
+			app.dispose();
+			throw failed.error;
+		}
 		live.go('live', { module, app });
+		app.woke?.();
 		live.visit().defer(() => {
 			if (HOOK_REGION_UNMOUNT)
 				hooks().regionUnmount!({ el, entry: el.getAttribute('entry') ?? '' });
@@ -292,6 +305,7 @@ async function live_hydrate(
 		// (a tick that took over, or the region gone: the failure is no longer this visit's)
 		if (live.epoch !== mine) return;
 		link.say_island_failed(el.getAttribute('entry'), error);
+		link.told_failed(el, error);
 		live.go('failed', { module, error });
 	} finally {
 		if (live.epoch === mine) live.go('idle');

@@ -46,8 +46,9 @@ function stub_name(specifier: string): string | null {
 }
 
 /** The hydrate core's `svelte` (its `hydrate` / `unmount`): Node resolves Svelte's server build, where
- *  they throw, so the hydration benches get the stand-in (packages/core/test/_stubs/svelte-hydrate.ts).
- *  Every other module keeps the real `svelte`. */
+ *  they throw, so the hydration benches get the stand-in (packages/core/test/_stubs/svelte-hydrate.ts),
+ *  and its region root (RegionRoot.svelte) one that runs its body as that stand-in runs a component
+ *  (packages/core/test/_stubs/region-root.ts). Every other module keeps the real `svelte`. */
 const HYDRATE_CORE = '/packages/core/src/runtime/hydrate-core.ts';
 
 function hydrate_core_import(context: { parentURL?: string }): boolean {
@@ -109,6 +110,8 @@ registerHooks({
 		if (BENCH_FILE_RE.test(specifier)) BenchWorld.load();
 		if (specifier === 'svelte' && hydrate_core_import(context))
 			return { url: new URL('svelte-hydrate.ts', STUBS).href, shortCircuit: true };
+		if (specifier === './RegionRoot.svelte' && hydrate_core_import(context))
+			return { url: new URL('region-root.ts', STUBS).href, shortCircuit: true };
 		if (specifier.startsWith(ISLAND_FILES)) {
 			const file = new URL('island-module.ts', STUBS);
 			file.searchParams.set('entry', specifier.slice(ISLAND_FILES.length));

@@ -34,8 +34,13 @@ export async function handle_error(error: unknown): Promise<{ status?: number; m
  * transport decoders so custom types round-trip. Called ONCE by the runtime before the first
  * island hydrates, so every reused `Query` constructor finds its SSR value and never re-fetches.
  * @param text devalue-stringified `{ q?, l?, f? }` payload
+ * @param with_decoders the decoders to read it with: the app's, as the runtime makes them for a
+ *   page value (one query whose class did not load fails where it is read, the rest seed)
  */
-export function seed_query_responses(text: string): void {
+export function seed_query_responses(
+	text: string,
+	with_decoders: typeof decoders = app.decoders
+): void {
 	let data: {
 		q?: Record<string, (typeof query_responses)[string]>;
 		p?: Record<string, (typeof prerender_responses)[string]>;
@@ -43,7 +48,7 @@ export function seed_query_responses(text: string): void {
 		f?: Record<string, (typeof query_responses)[string]>;
 	} | null;
 	try {
-		data = parse(text, app.decoders) as typeof data;
+		data = parse(text, with_decoders) as typeof data;
 	} catch (e) {
 		if (import.meta.env.DEV) warn('page_payload_unreadable', { what: 'remote data' }, e);
 		return;

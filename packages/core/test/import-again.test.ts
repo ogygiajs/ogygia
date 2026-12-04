@@ -255,6 +255,144 @@ describe('import_again', () => {
 		}
 	});
 
+	it('a retry the server answered with a 404, timed as WebKit does (a response start, no status), is no stuck loader: no reload is asked for, and the next call asks again (#2325)', async () => {
+		const said: string[] = [];
+		on_reload_needed((url) => said.push(url));
+		const entries = vi
+			.spyOn(performance, 'getEntriesByName')
+			.mockImplementation(
+				(name) =>
+					(name.includes('og-retry')
+						? [{ responseStart: 1 }]
+						: []) as unknown as PerformanceEntryList
+			);
+		const fetched = vi
+			.spyOn(globalThis, 'fetch')
+			.mockImplementation(async () => new Response('not found', { status: 404 }));
+		const moves: string[] = [];
+		const off = observe((name, from, to) => {
+			if (name === 'import-again') moves.push(`${from.kind} -> ${to ? to.kind : 'stopped'}`);
+		});
+		try {
+			const file = 'https://shop.test/_app/immutable/chunks/gone-2325.js';
+			const asked: string[] = [];
+			const load = import_again(
+				() => Promise.reject(SAFARI),
+				async (url: string) => {
+					asked.push(url);
+					throw SAFARI;
+				},
+				file
+			);
+			await expect(load()).rejects.toBe(SAFARI);
+			await expect(load()).rejects.toBe(SAFARI);
+			await expect(load()).rejects.toBe(SAFARI);
+			expect(moves, 'never stuck').not.toContain('failed -> stuck');
+			expect(said, 'no reload asked for').toEqual([]);
+			expect(asked, 'each call asks again').toEqual([`${file}?og-retry=1`, `${file}?og-retry=2`]);
+		} finally {
+			off();
+			entries.mockRestore();
+			fetched.mockRestore();
+			on_reload_needed(() => {});
+		}
+	});
+
+	it('a status read that gets no response leaves the loader asking again, never stuck (#2325)', () =>
+		asks_again_after('no-response', () => Promise.reject(new TypeError('Load failed'))));
+
+	it('a status read that gets no answer in its wait, and is called off leaves the loader asking again, never stuck (#2325)', () =>
+		asks_again_after(
+			'no-answer',
+			(_url: unknown, init?: RequestInit) =>
+				new Promise<Response>((_, reject) =>
+					init?.signal?.addEventListener('abort', () => reject(new DOMException('', 'AbortError')))
+				)
+		));
+
+	/** A loader whose WebKit-timed retries get `answer` when their status is read: never stuck, and
+	 *  each call asks again. */
+	async function asks_again_after(
+		label: string,
+		answer: (url: unknown, init?: RequestInit) => Promise<Response>
+	): Promise<void> {
+		{
+			const entries = vi
+				.spyOn(performance, 'getEntriesByName')
+				.mockImplementation(
+					(name) =>
+						(name.includes('og-retry')
+							? [{ responseStart: 1 }]
+							: []) as unknown as PerformanceEntryList
+				);
+			const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(answer as typeof fetch);
+			const moves: string[] = [];
+			const off = observe((name, from, to) => {
+				if (name === 'import-again') moves.push(`${from.kind} -> ${to ? to.kind : 'stopped'}`);
+			});
+			vi.useFakeTimers();
+			try {
+				const file = `https://shop.test/_app/immutable/chunks/no-status-${label}.js`;
+				const asked: string[] = [];
+				const load = import_again(
+					() => Promise.reject(SAFARI),
+					async (url: string) => {
+						asked.push(url);
+						throw SAFARI;
+					},
+					file
+				);
+				await expect(load()).rejects.toBe(SAFARI);
+				await expect(load()).rejects.toBe(SAFARI);
+				const next = expect(load()).rejects.toBe(SAFARI);
+				await vi.runAllTimersAsync();
+				await next;
+				expect(moves, 'never stuck').not.toContain('failed -> stuck');
+				expect(asked).toEqual([`${file}?og-retry=1`, `${file}?og-retry=2`]);
+			} finally {
+				vi.useRealTimers();
+				off();
+				entries.mockRestore();
+				fetched.mockRestore();
+			}
+		}
+	}
+
+	it('a retry whose own file came (timed as WebKit does) and still failed is stuck once a read of the file says it is there: a dependency failed (#2325)', async () => {
+		const moves: string[] = [];
+		const off = observe((name, from, to) => {
+			if (name === 'import-again') moves.push(`${from.kind} -> ${to ? to.kind : 'stopped'}`);
+		});
+		const entries = vi
+			.spyOn(performance, 'getEntriesByName')
+			.mockImplementation(
+				(name) =>
+					(name.includes('og-retry')
+						? [{ responseStart: 1 }]
+						: []) as unknown as PerformanceEntryList
+			);
+		const fetched = vi
+			.spyOn(globalThis, 'fetch')
+			.mockImplementation(async () => new Response('export {}', { status: 200 }));
+		try {
+			const file = 'https://shop.test/_app/immutable/chunks/dep-2325.js';
+			const load = import_again(
+				() => Promise.reject(SAFARI),
+				async () => {
+					throw SAFARI;
+				},
+				file
+			);
+			await expect(load()).rejects.toBe(SAFARI);
+			await expect(load()).rejects.toBe(SAFARI);
+			await vi.waitFor(() => expect(moves).toContain('failed -> stuck'));
+		} finally {
+			off();
+			entries.mockRestore();
+			fetched.mockRestore();
+		}
+	});
+
 	it('a retry already out when another got stuck still lands: the file loaded after all, and every later call is that load', async () => {
 		const file = 'https://shop.test/_app/immutable/chunks/late.js';
 		// (retry 1's own file came, so its failure is a dependency's: stuck; retry 2 is still out)

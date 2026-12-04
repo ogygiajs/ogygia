@@ -11,7 +11,7 @@ Steps == [s \in States |->
     CASE s = "idle" -> {"static", "hydrating"}
       [] s = "static" -> {"idle", "hydrating"}
       [] s = "hydrating" -> {"idle", "static", "hydrating", "live", "failed"}
-      [] s = "live" -> {"idle", "static", "hydrating"}
+      [] s = "live" -> {"idle", "static", "hydrating", "failed"}
       [] s = "failed" -> {"idle", "static", "hydrating"}]
 After == [s \in {} |-> "none"]
 Final == {s \in States : Steps[s] = {}}
@@ -30,6 +30,7 @@ Go_hydrating_failed == ~stopped /\ state = "hydrating" /\ state' = "failed" /\ U
 Go_live_idle == ~stopped /\ state = "live" /\ state' = "idle" /\ UNCHANGED stopped
 Go_live_static == ~stopped /\ state = "live" /\ state' = "static" /\ UNCHANGED stopped
 Go_live_hydrating == ~stopped /\ state = "live" /\ state' = "hydrating" /\ UNCHANGED stopped
+Go_live_failed == ~stopped /\ state = "live" /\ state' = "failed" /\ UNCHANGED stopped
 Go_failed_idle == ~stopped /\ state = "failed" /\ state' = "idle" /\ UNCHANGED stopped
 Go_failed_static == ~stopped /\ state = "failed" /\ state' = "static" /\ UNCHANGED stopped
 Go_failed_hydrating == ~stopped /\ state = "failed" /\ state' = "hydrating" /\ UNCHANGED stopped
@@ -48,6 +49,7 @@ Next ==
     \/ Go_live_idle
     \/ Go_live_static
     \/ Go_live_hydrating
+    \/ Go_live_failed
     \/ Go_failed_idle
     \/ Go_failed_static
     \/ Go_failed_hydrating

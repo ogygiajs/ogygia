@@ -24,7 +24,9 @@ export interface RegionHydratedEvent {
 	readonly ssrHtml?: string | null;
 }
 
-/** A region failed to hydrate. */
+/** A region failed: its wake (its hydrate, or what its first effects threw), or, once it woke, a
+ *  later render that threw (it is taken down). `since`: when the wake began, or when that render
+ *  failed; `turn`: when the wake's turn came (a failed wake only). */
 export interface RegionFailedEvent {
 	readonly el: Element;
 	readonly message: string;
