@@ -1,7 +1,7 @@
 import type { HighlightOptions } from 'mdsvex/highlight';
 import type { Fence, MetaParser } from './code.ts';
 
-type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
+export type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
 
 type Marks = { diff?: true; inline?: { add: string; remove: string } };
 

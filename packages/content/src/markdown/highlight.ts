@@ -12,7 +12,7 @@ import {
 } from './fence-cache.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
-import { take_marks } from './markers.ts';
+import { take_marks, type Overlays } from './markers.ts';
 import { escape_braces, SLOT_TAG } from './document.ts';
 import {
 	default_pipeline,
@@ -64,8 +64,6 @@ export type ResolvedHighlight = {
 };
 
 type Context = Parameters<HighlightConfig['block']>[3];
-type Overlays = NonNullable<NonNullable<HighlightOptions['render']>['overlays']>;
-type HighlightedFence = ReturnType<HighlightConfig['block']>;
 
 type ParseMeta = NonNullable<HighlightOptions['parse_meta']>;
 
@@ -113,7 +111,7 @@ class MarkingHighlighter {
 		meta: string,
 		ctx: Context,
 		overlays: Overlays
-	): HighlightedFence {
+	): HighlightedBlock | null {
 		this.#marks = overlays;
 		try {
 			return this.#config.block(code, lang, meta, ctx);
@@ -129,12 +127,14 @@ class MarkingHighlighter {
 
 const DEFAULT_WRAPPER = 'code-only';
 const MAX_HIGHLIGHTERS = 4;
+const MAX_CAUSES = 16;
 
 let active: ResolvedHighlight | null = null;
 
 function first_cause(error: unknown): unknown {
 	let at = error;
-	for (let n = 0; at instanceof Error && at.cause !== undefined && n < 16; n++) at = at.cause;
+	for (let n = 0; at instanceof Error && at.cause !== undefined && n < MAX_CAUSES; n++)
+		at = at.cause;
 	return at;
 }
 
