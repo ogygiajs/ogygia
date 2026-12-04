@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'vitest';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { resolveConfig, type Plugin } from 'vite';
+import { createServer, resolveConfig, type Plugin } from 'vite';
 import { ogygia } from '../src/vite/index.ts';
 
 const made: string[] = [];
@@ -12,13 +12,21 @@ afterAll(() => {
 
 const kit_at = (dir: string, version: string) => {
 	mkdirSync(path.join(dir, 'src', 'runtime', 'app'), { recursive: true });
+	mkdirSync(path.join(dir, 'src', 'exports', 'node'), { recursive: true });
 	writeFileSync(path.join(dir, 'src', 'runtime', 'shared-server.js'), '');
+	writeFileSync(path.join(dir, 'src', 'exports', 'index.js'), 'export {};\n');
+	writeFileSync(path.join(dir, 'src', 'exports', 'node', 'index.js'), 'export {};\n');
 	writeFileSync(
 		path.join(dir, 'package.json'),
 		JSON.stringify({
 			name: '@sveltejs/kit',
 			version,
-			exports: { './package.json': './package.json' }
+			type: 'module',
+			exports: {
+				'.': './src/exports/index.js',
+				'./node': './src/exports/node/index.js',
+				'./package.json': './package.json'
+			}
 		})
 	);
 	return dir;
@@ -49,4 +57,75 @@ test("Vite runs ogygia's Kit read after Kit's own early config adds its $app ali
 		'serve'
 	);
 	expect(config.define?.__OGYGIA_KIT_MAJOR__).toBe('2');
+});
+
+test("an app whose root resolves one Kit copy but runs another sends every bare Kit import to the running copy, its own and ogygia's alike", async () => {
+	const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'og-kit-dedupe-')));
+	made.push(dir);
+	const root = path.join(dir, 'app');
+	mkdirSync(path.join(root, 'src', 'routes'), { recursive: true });
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', private: true }));
+	const page = path.join(root, 'src', 'routes', '+page.server.js');
+	writeFileSync(page, "import { error } from '@sveltejs/kit';\n");
+	kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '3.1.0');
+	const running = kit_at(path.join(dir, 'outside', 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	const core = path.join(dir, 'outside', 'node_modules', '@ogygia', 'core', 'x.js');
+	mkdirSync(path.dirname(core), { recursive: true });
+	writeFileSync(core, "import { error } from '@sveltejs/kit';\n");
+	const server = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		plugins: [ogygia(), fake_kit(running)],
+		server: { middlewareMode: true, ws: false, watch: null }
+	});
+	try {
+		const where = async (spec: string, importer: string) =>
+			(await server.environments.ssr.pluginContainer.resolveId(spec, importer))?.id;
+		expect({
+			app: await where('@sveltejs/kit', page),
+			app_node: await where('@sveltejs/kit/node', page),
+			core: await where('@sveltejs/kit', core)
+		}).toEqual({
+			app: path.join(running, 'src', 'exports', 'index.js'),
+			app_node: path.join(running, 'src', 'exports', 'node', 'index.js'),
+			core: path.join(running, 'src', 'exports', 'index.js')
+		});
+	} finally {
+		await server.close();
+	}
+});
+
+test('an app that resolves and runs one Kit copy keeps every bare Kit import on it', async () => {
+	const dir = realpathSync(mkdtempSync(path.join(tmpdir(), 'og-kit-dedupe-one-')));
+	made.push(dir);
+	const root = path.join(dir, 'app');
+	mkdirSync(path.join(root, 'src', 'routes'), { recursive: true });
+	writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'app', private: true }));
+	const page = path.join(root, 'src', 'routes', '+page.server.js');
+	writeFileSync(page, "import { error } from '@sveltejs/kit';\n");
+	const kit = kit_at(path.join(root, 'node_modules', '@sveltejs', 'kit'), '2.70.0');
+	kit_at(path.join(dir, 'nested', 'node_modules', '@sveltejs', 'kit'), '2.1.0');
+	const nested = path.join(dir, 'nested', 'x.js');
+	writeFileSync(nested, "import { error } from '@sveltejs/kit';\n");
+	const server = await createServer({
+		root,
+		configFile: false,
+		logLevel: 'silent',
+		plugins: [ogygia(), fake_kit(kit)],
+		server: { middlewareMode: true, ws: false, watch: null }
+	});
+	try {
+		const where = async (spec: string, importer: string) =>
+			(await server.environments.ssr.pluginContainer.resolveId(spec, importer))?.id;
+		expect({
+			app: await where('@sveltejs/kit', page),
+			nested: await where('@sveltejs/kit', nested)
+		}).toEqual({
+			app: path.join(kit, 'src', 'exports', 'index.js'),
+			nested: path.join(kit, 'src', 'exports', 'index.js')
+		});
+	} finally {
+		await server.close();
+	}
 });
