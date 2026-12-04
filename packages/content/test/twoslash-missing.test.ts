@@ -3,13 +3,20 @@ import { highlight } from '../src/markdown/highlight.ts';
 
 const missing = vi.hoisted(() => new Set<string>());
 
+const not_found = vi.hoisted(
+	() => (name: string) =>
+		Object.assign(new Error(`Cannot find package '${name}' imported from /app/x.js`), {
+			code: 'ERR_MODULE_NOT_FOUND'
+		})
+);
+
 vi.mock('@twinkleplop/twoslash', async (importOriginal) => {
-	if (missing.has('@twinkleplop/twoslash')) throw new Error('Cannot find package');
+	if (missing.has('@twinkleplop/twoslash')) throw not_found('@twinkleplop/twoslash');
 	return importOriginal();
 });
 
 vi.mock('@twinkleplop/twoslash-svelte', async (importOriginal) => {
-	if (missing.has('@twinkleplop/twoslash-svelte')) throw new Error('Cannot find package');
+	if (missing.has('@twinkleplop/twoslash-svelte')) throw not_found('@twinkleplop/twoslash-svelte');
 	return importOriginal();
 });
 
