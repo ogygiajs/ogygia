@@ -8,6 +8,7 @@ import {
 	read_server_handoff,
 	server_handoff_json,
 	server_handoff_path,
+	skipped_islands,
 	skipped_islands_report,
 	SKIPPED_LISTED
 } from '../src/link/emit-gate.ts';
@@ -76,6 +77,23 @@ describe('the report of the islands the gate left out (#2207)', () => {
 		expect(lines.length).toBe(2 + SKIPPED_LISTED + 1);
 		expect(lines.at(-2)).toContain(`src/lib/Island${SKIPPED_LISTED - 1}.svelte`);
 		expect(lines.at(-1)).toBe('  +3 more');
+	});
+
+	it('names each path root-relative without its query, sorted by island then host', () => {
+		expect(
+			skipped_islands(root, [
+				{ island: join(root, 'src/lib/B.svelte'), host: join(root, 'src/routes/b/+page.svelte') },
+				{
+					island: join(root, 'node_modules/pkg/A.svelte?og-region'),
+					host: join(root, 'src/lib/Z.svelte')
+				},
+				{ island: join(root, 'src/lib/B.svelte'), host: join(root, 'src/routes/a/+page.svelte') }
+			])
+		).toEqual([
+			{ island: 'node_modules/pkg/A.svelte', host: 'src/lib/Z.svelte' },
+			{ island: 'src/lib/B.svelte', host: 'src/routes/a/+page.svelte' },
+			{ island: 'src/lib/B.svelte', host: 'src/routes/b/+page.svelte' }
+		]);
 	});
 
 	it('a list of exactly the cap has no tail', () => {

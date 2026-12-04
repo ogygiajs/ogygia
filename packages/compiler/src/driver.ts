@@ -66,6 +66,7 @@ import {
 } from './link/registry-stub.ts';
 import {
 	island_host_loaded,
+	skipped_islands,
 	type HandedRuntime,
 	type ServerHandoff,
 	type SkippedIsland
@@ -1362,8 +1363,7 @@ export class Compiler implements CoreApp {
 			});
 		}
 		const { region_kinds, by_id, registry } = this.program;
-		const skipped: SkippedIsland[] = [];
-		const rel = (p: string) => path.relative(this.#ctx.root, strip_id(p)).split(path.sep).join('/');
+		const skipped: { island: string; host: string }[] = [];
 		for (const [rid, kind] of region_kinds) {
 			if (kind !== 'hydrate') continue;
 			const virtualPath = by_id.get(rid);
@@ -1371,15 +1371,12 @@ export class Compiler implements CoreApp {
 			if (leg.island_entry_refs.has(rid)) continue;
 			const entry = registry.get(virtualPath);
 			if (entry?.hostPath && !island_host_loaded(entry.hostPath, loaded)) {
-				skipped.push({
-					island: rel(entry.componentPath ?? virtualPath),
-					host: rel(entry.hostPath)
-				});
+				skipped.push({ island: entry.componentPath ?? virtualPath, host: entry.hostPath });
 				continue;
 			}
 			this.emit_island_entry(leg, emitFile, rid, virtualPath);
 		}
-		return skipped.sort((a, b) => by_code_unit(a.island, b.island) || by_code_unit(a.host, b.host));
+		return skipped_islands(this.#ctx.root, skipped);
 	}
 
 	/**

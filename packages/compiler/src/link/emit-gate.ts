@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { line } from '../messages.ts';
-import { host_key } from '../program.ts';
+import { host_key, strip_id } from '../program.ts';
+import { by_code_unit } from './location-map.ts';
 import type { RuntimeMarks } from './runtime-entry.ts';
 
 export const SERVER_HANDOFF = 'og-server-handoff.json';
@@ -127,6 +128,26 @@ export function island_host_loaded(
 export interface SkippedIsland {
 	island: string;
 	host: string;
+}
+
+/** The skipped islands as the report names them: each path root-relative with `/`, its query
+ *  dropped, sorted by island then host. */
+export function skipped_islands(
+	root: string,
+	rows: readonly { island: string; host: string }[]
+): SkippedIsland[] {
+	const out: SkippedIsland[] = [];
+	for (const r of rows)
+		out.push({ island: root_relative(root, r.island), host: root_relative(root, r.host) });
+	return out.sort(by_island_then_host);
+}
+
+function root_relative(root: string, file: string): string {
+	return path.relative(root, strip_id(file)).split(path.sep).join('/');
+}
+
+function by_island_then_host(a: SkippedIsland, b: SkippedIsland): number {
+	return by_code_unit(a.island, b.island) || by_code_unit(a.host, b.host);
 }
 
 /** How many skipped islands the report names before it counts the rest. */
