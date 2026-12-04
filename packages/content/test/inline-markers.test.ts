@@ -4,9 +4,17 @@ import { inline_markers, type InlineMarkerOptions } from '../src/markdown/marker
 import { infostring } from '../src/markdown/code.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
+const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 const highlight = async (code: string, lang: string, options: InlineMarkerOptions = {}) =>
-	(await render_snippet({ code: { meta: [infostring(), inline_markers(options)] } }, code, lang))
-		.html;
+	(
+		await render_snippet(
+			{ code: { meta: [infostring(), inline_markers(options)] } },
+			code,
+			lang,
+			'',
+			AT
+		)
+	).html;
 
 describe('inline_markers', () => {
 	it('wraps an added span, strips the delimiters', async () => {

@@ -10,6 +10,8 @@ import {
 	fence_config_key
 } from '../src/markdown/highlight.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
+
+const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 import { default_pipeline } from '../src/markdown/code.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
 
@@ -49,7 +51,7 @@ it('highlight() with a highlighter mdsvex cannot start (an alias cycle) fails co
 
 it('an og.code snippet whose twoslash map names a language mdsvex lacks fails coded, with the reason mdsvex gives', async () => {
 	await expect(
-		render_snippet({ highlight: { twoslash: { zig: () => '' } } }, 'let a = 1;', 'js')
+		render_snippet({ highlight: { twoslash: { zig: () => '' } } }, 'let a = 1;', 'js', '', AT)
 	).rejects.toMatchObject({
 		code: 'content_markdown_compile_failed',
 		message: expect.stringContaining('highlight.twoslash.zig is not a language')
@@ -100,9 +102,10 @@ it('snippets, and highlights that alternate configs, make each highlighter once'
 	const run = Math.random().toString(36).slice(2);
 	const a = { highlight: { defaultLanguage: 'yaml' } };
 	const b = { highlight: { defaultLanguage: 'toml' } };
-	await render_snippet(null, `let warm_${run} = 0;`, 'js');
+	await render_snippet(null, `let warm_${run} = 0;`, 'js', '', AT);
 	vi.mocked(create_highlight).mockClear();
-	for (let i = 0; i < 12; i++) await render_snippet(null, `let v${i}_${run} = ${i};`, 'js');
+	for (let i = 0; i < 12; i++)
+		await render_snippet(null, `let v${i}_${run} = ${i};`, 'js', '', AT);
 	expect(vi.mocked(create_highlight)).toHaveBeenCalledTimes(0);
 	for (let i = 0; i < 6; i++) {
 		await highlight(`let a${i}_${run} = 1;`, 'js', a);

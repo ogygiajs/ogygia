@@ -54,19 +54,22 @@ describe('a markdown option the config does not offer fails the build', () => {
 	});
 
 	it('an og.code snippet refuses an option, as a markdown page does', async () => {
-		await expect(render_snippet({ heading_ids: true } as never, 'x', 'js')).rejects.toMatchObject({
+		const at = { file: '/app/src/x.ts', line: 1, column: 0 };
+		await expect(
+			render_snippet({ heading_ids: true } as never, 'x', 'js', '', at)
+		).rejects.toMatchObject({
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`headingIds`')
 		});
 		await expect(
-			render_snippet({ code: { cache_salt: 'x' } } as never, 'x', 'js')
+			render_snippet({ code: { cache_salt: 'x' } } as never, 'x', 'js', '', at)
 		).rejects.toMatchObject({
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`cacheSalt`')
 		});
-		await expect(render_snippet({ layout: {} } as never, 'x', 'js')).rejects.toMatchObject({
-			code: 'content_markdown_option_removed'
-		});
+		await expect(render_snippet({ layout: {} } as never, 'x', 'js', '', at)).rejects.toMatchObject(
+			{ code: 'content_markdown_option_removed' }
+		);
 	});
 
 	it('a snake_case key in `highlight` names the camelCase one', () => {

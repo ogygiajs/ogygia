@@ -522,23 +522,26 @@ export function fence_highlighter(
 	};
 }
 
-function snippet_context(): Context {
+/** Where a snippet's code was written, for the warnings and failures it reports. */
+export type CodePlace = { file: string; line: number; column: number };
+
+const HIGHLIGHT_CALL: CodePlace = { file: 'highlight()', line: 1, column: 0 };
+
+function snippet_context(place: CodePlace): Context {
 	return {
 		filename: undefined,
 		unknown_language: (name) =>
 			warn('content_markdown_warning', {
-				file: 'highlight()',
-				line: 1,
-				column: 0,
+				...place,
 				code: 'unknown_language',
 				message: `no highlighter for the language ${name}, its code renders plain`
 			}),
-		warn: (code, message) =>
-			warn('content_markdown_warning', { file: 'highlight()', line: 1, column: 0, code, message })
+		warn: (code, message) => warn('content_markdown_warning', { ...place, code, message })
 	};
 }
 
-/** One fence (or snippet) as HTML, through the same path a markdown fence takes.
+/** One fence (or snippet) as HTML, through the same path a markdown fence takes. `place` is where
+ *  its code was written, named by its warnings and failures.
  *  @heisenbench n log n in code */
 export async function render_code(
 	cfg: ResolvedHighlight,
@@ -546,19 +549,18 @@ export async function render_code(
 	config_key: ReadonlyArray<string>,
 	code: string,
 	lang: string,
-	meta = ''
+	meta: string,
+	place: CodePlace
 ): Promise<string> {
 	await Promise.all(pipe.variants.map((g) => g.ready?.() ?? Promise.resolve()));
 	let b: HighlightedBlock | null;
 	try {
 		const h = fence_highlighter(await get_highlighter(cfg), cfg, pipe, config_key, () => null);
-		b = h.block(code, lang, meta, snippet_context());
+		b = h.block(code, lang, meta, snippet_context(place));
 	} catch (e) {
 		if (e instanceof OgygiaError) throw e;
 		throw new OgygiaError('content_markdown_compile_failed', {
-			file: 'highlight()',
-			line: 1,
-			column: 0,
+			...place,
 			message: e instanceof Error ? e.message : String(e)
 		});
 	}
@@ -580,5 +582,13 @@ export async function highlight(
 	const cfg = options ? normalize_highlight(options, "highlight()'s ") : active;
 	if (!cfg) throw new OgygiaError('content_highlight_unconfigured');
 	const pipe = default_pipeline();
-	return render_code(cfg, pipe, fence_config_key(cfg, pipe), code, lang, rawMeta ?? '');
+	return render_code(
+		cfg,
+		pipe,
+		fence_config_key(cfg, pipe),
+		code,
+		lang,
+		rawMeta ?? '',
+		HIGHLIGHT_CALL
+	);
 }

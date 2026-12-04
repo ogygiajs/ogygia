@@ -2,6 +2,7 @@ import {
 	configure_highlight,
 	fence_config_key,
 	render_code,
+	type CodePlace,
 	type ResolvedHighlight
 } from './highlight.ts';
 import { CODE_KEYS, MARKDOWN_KEYS, refuse_options } from './options.ts';
@@ -45,9 +46,10 @@ export async function render_snippet(
 	options: MarkdownOptions | null | undefined,
 	source: string,
 	lang: string,
-	meta?: string,
+	meta: string,
+	place: CodePlace,
 	env: CodeEnv = code_env(options)
 ): Promise<SerializedRegion> {
 	const { cfg, pipe, config_key } = env;
-	return { html: await render_code(cfg, pipe, config_key, source, lang, meta ?? '') };
+	return { html: await render_code(cfg, pipe, config_key, source, lang, meta, place) };
 }

@@ -108,6 +108,7 @@ const MARKED: CodePipeline = {
 	meta: [infostring(), diff_markers(), inline_markers()],
 	variants: []
 };
+const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 
 type Own = {
 	code: string;
@@ -120,7 +121,7 @@ const own_setup = async (code: string): Promise<Own> => {
 	__set_fence_cache_dir(null);
 	const cfg = normalize_highlight();
 	const key = fence_config_key(cfg, MARKED);
-	await render_code(cfg, MARKED, key, 'x', 'ts');
+	await render_code(cfg, MARKED, key, 'x', 'ts', '', AT);
 	await highlight('x', 'ts', {});
 	return { code, meta: '{1}', cfg, key };
 };
@@ -136,7 +137,7 @@ for (const [name, make] of OWN_SHAPES) {
 	);
 	bench(
 		`a fence with both marker dialects: ${name}, as the code grows (linear)`,
-		({ code, meta, cfg, key }: Own) => render_code(cfg, MARKED, key, code, 'ts', meta),
+		({ code, meta, cfg, key }: Own) => render_code(cfg, MARKED, key, code, 'ts', meta, AT),
 		{
 			setup: () => own_setup(make(SIZE)),
 			scale: (ctx, k) => ({ ...ctx, code: make(SIZE * k) })

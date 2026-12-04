@@ -6,6 +6,7 @@ import { inline_markers } from '../src/markdown/markers.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 const TWOSLASH = { highlight: { twoslash: true } } as const;
+const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 const CODE = 'const a = 1;\nconst b = a * 2;';
 
 const warned = () =>
@@ -54,7 +55,8 @@ describe('a twoslash fence that carries markers', () => {
 			{ ...TWOSLASH, code: { meta: [infostring(), inline_markers()] } },
 			'const a = +++1+++;',
 			'ts',
-			'twoslash'
+			'twoslash',
+			AT
 		);
 		expect(html).toContain('og-mark-add');
 		expect(html).not.toContain('+++');
@@ -72,7 +74,8 @@ describe('a twoslash fence that carries markers', () => {
 						const shown = hidden;
 					`,
 					'ts',
-					'twoslash'
+					'twoslash',
+					AT
 				);
 				expect(html).toContain('twoslash-hover');
 				expect(html).toContain('shown');

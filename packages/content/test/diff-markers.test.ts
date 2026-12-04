@@ -6,8 +6,9 @@ import { infostring } from '../src/markdown/code.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 
 const OPTS = { code: { meta: [infostring(), diff_markers()] } };
+const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 const highlight = async (code: string, lang: string) =>
-	(await render_snippet(OPTS, code, lang)).html;
+	(await render_snippet(OPTS, code, lang, '', AT)).html;
 
 describe('diff_markers', () => {
 	it('strips the markers and classes the lines', async () => {
@@ -76,7 +77,7 @@ describe('diff_markers', () => {
 	it("a fence's marks reach that fence only: the next fence, after one that failed, has none", async () => {
 		expect(await highlight('+++ let a;\n+++ let b;', 'ts')).toContain('diff-add');
 		await expect(
-			render_snippet(OPTS, '+++ let a;', 'ts', '{9}').then((r) => r.html)
+			render_snippet(OPTS, '+++ let a;', 'ts', '{9}', AT).then((r) => r.html)
 		).rejects.toMatchObject({ code: 'content_markdown_compile_failed' });
 		const after = await highlight('let c;\nlet d;', 'ts');
 		expect(after).not.toContain('diff-');

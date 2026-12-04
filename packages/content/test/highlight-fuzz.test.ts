@@ -13,6 +13,8 @@ import { dedent } from '@ogygia/core/plugin/utils';
 import { highlight, type MarkdownHighlightOptions } from '../src/markdown/highlight.ts';
 import { __set_fence_cache_dir } from '../src/markdown/fence-cache.ts';
 import { render_snippet } from '../src/markdown/snippet.ts';
+
+const AT = { file: '/app/src/x.ts', line: 1, column: 0 };
 import { infostring } from '../src/markdown/code.ts';
 import { diff_markers, inline_markers } from '../src/markdown/markers.ts';
 import { OgygiaError } from '../src/messages/build.ts';
@@ -377,18 +379,18 @@ describe("ogygia's diff markers", () => {
 	const opts = { code: { meta: [infostring(), diff_markers(), inline_markers()] } };
 
 	it('regression (seed 314): an empty first line before a marked one keeps both lines', async () => {
-		const { html } = await render_snippet(opts, '\n+++a+++', 'typescript');
+		const { html } = await render_snippet(opts, '\n+++a+++', 'typescript', '', AT);
 		expect(lines_of(html)).toHaveLength(1);
 		expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe('a');
 	});
 
 	it.fails('twinkleplop (https://github.com/pngwn/twinkleplop/issues/194), seed 314: an unmarked line in a marked block keeps its trailing blanks', async () => {
-		const { html } = await render_snippet(opts, '; \n+++a+++', 'typescript');
+		const { html } = await render_snippet(opts, '; \n+++a+++', 'typescript', '', AT);
 		expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe('; \na');
 	});
 
 	it('regression: a bare marker on the last line marks an empty line, inside the fence', async () => {
-		const { html } = await render_snippet(opts, 'let a;\n+++', 'typescript');
+		const { html } = await render_snippet(opts, 'let a;\n+++', 'typescript', '', AT);
 		expect(lines_of(html)).toHaveLength(2);
 		expect(lines_of(html)[1]).toContain('diff-add');
 	});
@@ -417,7 +419,7 @@ describe("ogygia's diff markers", () => {
 				MARKED_LANGS,
 				fc.array(row, { minLength: 1, maxLength: 5 }).filter(trimmed_by_194),
 				async (l, rows) => {
-					const { html } = await render_snippet(opts, source_of(rows), l);
+					const { html } = await render_snippet(opts, source_of(rows), l, '', AT);
 					expect(text_of(/<pre[\s\S]*<\/pre>/.exec(html)![0])).toBe(text_of_rows(rows));
 				}
 			),
@@ -433,7 +435,7 @@ describe("ogygia's diff markers", () => {
 				async (l, rows) => {
 					const source = source_of(rows);
 					const expected = text_of_rows(rows);
-					const { html } = await render_snippet(opts, source, l);
+					const { html } = await render_snippet(opts, source, l, '', AT);
 					const pre = /<pre[\s\S]*<\/pre>/.exec(html)![0];
 					expect(text_of(pre)).toBe(expected);
 					expect(line_leaks(pre), pre).toBeNull();

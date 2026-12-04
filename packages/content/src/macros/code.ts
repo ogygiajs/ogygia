@@ -73,12 +73,20 @@ function line_of(src: string, offset: number): number {
 	return line;
 }
 
-/** A located snippet call: the span to replace, plus its resolved static arguments. `code` carries
- *  `lang`/`meta`; `md` carries only `source` (the markdown text). */
+/** 0-based column of an absolute offset. */
+function column_of(src: string, offset: number): number {
+	return offset - (src.lastIndexOf('\n', offset - 1) + 1);
+}
+
+/** A located snippet call: the span to replace, where it starts (`line` from 1, `column` from 0),
+ *  plus its resolved static arguments. `code` carries `lang`/`meta`; `md` carries only `source`
+ *  (the markdown text). */
 export type CodeCall = {
 	kind: 'code' | 'md';
 	start: number;
 	end: number;
+	line: number;
+	column: number;
 	source: string;
 	lang: string;
 	meta: string;
@@ -119,29 +127,24 @@ function find_calls(src: string, region: JsRegion, id: string): CodeCall[] | nul
 		const method = og_member(n.callee as Node);
 		if (method !== 'code' && method !== 'md') return;
 		const abs = region.offset + n.start;
+		const line = line_of(src, abs);
+		const at = { start: abs, end: region.offset + n.end, line, column: column_of(src, abs) };
 		const args = (n.arguments as Node[] | undefined) ?? [];
 		if (method === 'md') {
 			if (args.length !== 1) {
-				throw new OgygiaError('content_md_arity', { file: id, line: line_of(src, abs) });
+				throw new OgygiaError('content_md_arity', { file: id, line });
 			}
 			const source = dedent(static_string(args[0], src, id, abs, 'text'));
-			calls.push({
-				kind: 'md',
-				start: abs,
-				end: region.offset + n.end,
-				source,
-				lang: '',
-				meta: ''
-			});
+			calls.push({ kind: 'md', ...at, source, lang: '', meta: '' });
 			return;
 		}
 		if (args.length < 2 || args.length > 3) {
-			throw new OgygiaError('content_code_arity', { file: id, line: line_of(src, abs) });
+			throw new OgygiaError('content_code_arity', { file: id, line });
 		}
 		const source = dedent(static_string(args[0], src, id, abs, 'source'));
 		const lang = static_string(args[1], src, id, abs, 'lang');
 		const meta = args[2] ? static_string(args[2], src, id, abs, 'meta') : '';
-		calls.push({ kind: 'code', start: abs, end: region.offset + n.end, source, lang, meta });
+		calls.push({ kind: 'code', ...at, source, lang, meta });
 	});
 	return calls;
 }

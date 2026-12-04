@@ -40,7 +40,9 @@ export function snippet_macros(config: () => MarkdownOptions | null | undefined)
 			m.markupExts,
 			async (call) => {
 				if (call.kind === 'md') return render_markdown(cfg, call.source);
-				return (await render_snippet(cfg, call.source, call.lang, call.meta, env_for(cfg))).html;
+				const place = { file: m.id, line: call.line, column: call.column };
+				return (await render_snippet(cfg, call.source, call.lang, call.meta, place, env_for(cfg)))
+					.html;
 			},
 			(src) => {
 				const r = m.regions(src);

@@ -29,7 +29,11 @@ describe('md(): a markdown string rendered at build time', () => {
 
 describe('code(): a snippet rendered at build time', () => {
 	it('renders the same code html as the same fence in a markdown document, but for its code id', async () => {
-		const snippet = await render_snippet(null, 'let a = 1;', 'js', 'file="a.js"');
+		const snippet = await render_snippet(null, 'let a = 1;', 'js', 'file="a.js"', {
+			file: '/app/src/x.ts',
+			line: 1,
+			column: 0
+		});
 		const fence = await render_markdown(
 			null,
 			dedent`
