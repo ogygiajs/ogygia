@@ -73,7 +73,6 @@ function line_of(src: string, offset: number): number {
 	return line;
 }
 
-/** 0-based column of an absolute offset. */
 function column_of(src: string, offset: number): number {
 	return offset - (src.lastIndexOf('\n', offset - 1) + 1);
 }

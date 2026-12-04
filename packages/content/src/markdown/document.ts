@@ -77,17 +77,11 @@ const OVERRIDABLE: ReadonlySet<string> = new Set([
 ]);
 
 type DocumentOptions = {
-	/** The page, for the errors its headings fail with. */
 	file: string;
-	/** Read an explicit `## Title {#id}`. */
 	heading_ids: boolean;
-	/** Give every heading an id and collect `min`–`max` into the outline; null for neither. */
 	headings: { min: number; max: number } | null;
-	/** A hover permalink on every h2–h6 with an id. */
 	anchors: boolean;
-	/** A stable id per code fence. */
 	code_ids: boolean;
-	/** The element names rendered through the slot. */
 	overrides: readonly string[];
 };
 
@@ -310,9 +304,8 @@ export function document_plugin(
 			finish: (code) =>
 				labels.length === 0
 					? code
-					: code.replace(
-							PERMALINK_LABEL_G,
-							(_, i: string) => escape_braces(String(attr('aria-label', labels[Number(i)]!)))
+					: code.replace(PERMALINK_LABEL_G, (_, i: string) =>
+							escape_braces(String(attr('aria-label', labels[Number(i)]!)))
 						)
 		}
 	};

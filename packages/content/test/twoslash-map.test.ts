@@ -42,7 +42,7 @@ it('a twoslash object that is neither { svelte } nor a map of highlighters fails
 });
 
 it('a bad twoslash value fails when the markdown config is read, before any fence renders', () => {
-	expect(() =>
-		ogygiaPreprocess({ highlight: { twoslash: { svelte: 'yes' } as never } })
-	).toThrow(expect.objectContaining({ code: 'content_twoslash_invalid' }));
+	expect(() => ogygiaPreprocess({ highlight: { twoslash: { svelte: 'yes' } as never } })).toThrow(
+		expect.objectContaining({ code: 'content_twoslash_invalid' })
+	);
 });

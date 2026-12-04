@@ -104,8 +104,7 @@ it('snippets, and highlights that alternate configs, make each highlighter once'
 	const b = { highlight: { defaultLanguage: 'toml' } };
 	await render_snippet(null, `let warm_${run} = 0;`, 'js', '', AT);
 	vi.mocked(create_highlight).mockClear();
-	for (let i = 0; i < 12; i++)
-		await render_snippet(null, `let v${i}_${run} = ${i};`, 'js', '', AT);
+	for (let i = 0; i < 12; i++) await render_snippet(null, `let v${i}_${run} = ${i};`, 'js', '', AT);
 	expect(vi.mocked(create_highlight)).toHaveBeenCalledTimes(0);
 	for (let i = 0; i < 6; i++) {
 		await highlight(`let a${i}_${run} = 1;`, 'js', a);

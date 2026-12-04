@@ -125,14 +125,12 @@ const MAX_HIGHLIGHTERS = 4;
 
 let active: ResolvedHighlight | null = null;
 
-/** The error at the end of `error`'s `cause` chain: what a loader that wraps errors first threw. */
 function first_cause(error: unknown): unknown {
 	let at = error;
 	for (let n = 0; at instanceof Error && at.cause !== undefined && n < 16; n++) at = at.cause;
 	return at;
 }
 
-/** Whether `cause` says the package `name` itself is not installed (not a package it imports). */
 function not_installed(cause: unknown, name: string): boolean {
 	return (
 		cause instanceof Error &&
@@ -293,7 +291,6 @@ export function fence_config_key(
 			.join(',')
 	];
 }
-
 
 /** A block as one HTML string. */
 export function block_html(b: HighlightedBlock): string {

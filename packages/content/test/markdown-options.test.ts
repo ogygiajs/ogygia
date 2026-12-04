@@ -67,9 +67,9 @@ describe('a markdown option the config does not offer fails the build', () => {
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`cacheSalt`')
 		});
-		await expect(render_snippet({ layout: {} } as never, 'x', 'js', '', at)).rejects.toMatchObject(
-			{ code: 'content_markdown_option_removed' }
-		);
+		await expect(render_snippet({ layout: {} } as never, 'x', 'js', '', at)).rejects.toMatchObject({
+			code: 'content_markdown_option_removed'
+		});
 	});
 
 	it('a snake_case key in `highlight` names the camelCase one', () => {
