@@ -419,10 +419,10 @@ export const region_deps: Family<RegionDepsModule> = virtual.family({
 		location_map: 'location_map',
 		handoff_problem: 'handoff_problem'
 	},
-	load: ({ ctx }: CoreApp, { ssr }) =>
+	load: ({ ctx }: CoreApp, { ssr, dev_bridge }) =>
 		island_deps_module(
 			ssr,
-			ctx.is_dev ? ctx.root : null,
+			ctx.is_dev ? { bridge: dev_bridge ?? null } : null,
 			path.relative(ctx.root, ctx.kit_dirs.out_dir)
 		)
 });

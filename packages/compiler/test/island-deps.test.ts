@@ -857,7 +857,9 @@ describe("Kit's public env map (KIT-PUBLIC-ENV)", () => {
 		expect(server).toContain("lookup('env', entry");
 		expect(server).toContain('return v === null ? true : v;');
 		expect(
-			/region_reads_env\(_entry\) \{ return true; \}/.test(island_deps_module(true, '/app'))
+			/region_reads_env\(_entry\) \{ return true; \}/.test(
+				island_deps_module(true, { bridge: null })
+			)
 		).toBe(true);
 		expect(
 			/region_reads_env\(_entry\) \{ return false; \}/.test(island_deps_module(false, null))
@@ -1101,7 +1103,7 @@ describe('remotes map', () => {
 			expect(m.entry_location('/e/a.js')).toBeNull();
 		});
 		test('dev links a region by its module url, always seeds the page, and an identity is its own location', async () => {
-			const m = await load_module(island_deps_module(true, '/app'));
+			const m = await load_module(island_deps_module(true, { bridge: null }));
 			expect(m.region_css('/src/lib/A.svelte')).toEqual(['/src/lib/A.svelte']);
 			expect(m.region_css('')).toEqual([]);
 			expect(m.region_reads_page('/src/lib/A.svelte')).toBe(true);
@@ -1115,7 +1117,7 @@ describe('remotes map', () => {
 			expect(m?.[1]).toContain('return null');
 		});
 		test('dev → null (fail-open: no chunk closure to consult)', () => {
-			const m = ISLAND_REMOTES_FN_RE.exec(island_deps_module(true, '/app'));
+			const m = ISLAND_REMOTES_FN_RE.exec(island_deps_module(true, { bridge: null }));
 			expect(m?.[1]).toContain('return null');
 		});
 		test('prod SSR → reads the handoff\u2019s `remotes` map, null for a missing map or unknown entry', async () => {
@@ -1229,7 +1231,7 @@ describe('collect_inline_css', () => {
 	});
 
 	test('the virtual module exposes region_css_inline on every leg (null where nothing is kept)', async () => {
-		for (const src of [island_deps_module(false, null), island_deps_module(true, '/app')])
+		for (const src of [island_deps_module(false, null), island_deps_module(true, { bridge: null })])
 			expect((await load_module(src)).region_css_inline('/a.css')).toBeNull();
 		const m = await with_handoff({ css_inline: { '/a.css': 'a{}', '/n.css': 5 } });
 		expect(m.region_css_inline('/a.css')).toBe('a{}');

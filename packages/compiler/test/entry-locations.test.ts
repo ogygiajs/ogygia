@@ -245,7 +245,7 @@ describe('entry_location: the handoff read at render time', () => {
 	});
 	it('the client leg knows no location; in dev the identity is the location', async () => {
 		expect((await load_module(island_deps_module(false, null))).entry_location('/x.js')).toBeNull();
-		const dev = await load_module(island_deps_module(true, '/app'));
+		const dev = await load_module(island_deps_module(true, { bridge: null }));
 		expect(dev.entry_location('/x.js')).toBe('/x.js');
 		expect(dev.entry_location('')).toBeNull();
 	});
