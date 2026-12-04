@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { ogygiaPreprocess } from '../src/markdown/index.ts';
+import { highlight } from '../src/markdown/highlight.ts';
+
+const refused = (options: object, code: string, says: string) =>
+	expect(() => ogygiaPreprocess(options as never)).toThrow(
+		expect.objectContaining({ code, message: expect.stringContaining(says) })
+	);
+
+describe('a markdown option the config does not offer fails the build', () => {
+	it('a snake_case spelling of an offered option names the camelCase one', () => {
+		for (const [key, camel] of [
+			['parse_plugins', 'parsePlugins'],
+			['default_template', 'defaultTemplate'],
+			['select_template', 'selectTemplate'],
+			['heading_ids', 'headingIds'],
+			['heading_anchors', 'headingAnchors'],
+			['code_ids', 'codeIds'],
+			['wrapper_class', 'wrapperClass']
+		])
+			refused({ [key]: undefined }, 'content_markdown_option_unknown', `\`${camel}\``);
+	});
+
+	it('an mdsvex 1.x option it does not offer is named as one', () => {
+		for (const key of [
+			'components',
+			'directives',
+			'footnotes',
+			'import_images',
+			'importImages',
+			'links',
+			'smart_punctuation',
+			'snippets',
+			'sources',
+			'plugins'
+		])
+			refused({ [key]: undefined }, 'content_markdown_option_not_offered', `\`${key}\``);
+	});
+
+	it('any other key is unknown, and the message lists the options', () => {
+		refused({ headingID: true }, 'content_markdown_option_unknown', 'parsePlugins');
+	});
+
+	it('an unknown key in `code` names the camelCase one', () => {
+		refused({ code: { cache_salt: 'x' } }, 'content_markdown_option_unknown', '`cacheSalt`');
+	});
+
+	it('highlight() refuses an unknown option, as the markdown config does', async () => {
+		await expect(highlight('x', 'js', { wrapper_class: false } as never)).rejects.toMatchObject({
+			code: 'content_markdown_option_unknown',
+			message: expect.stringContaining('`wrapperClass`')
+		});
+	});
+
+	it('every offered option is taken', () => {
+		expect(() =>
+			ogygiaPreprocess({
+				headingIds: true,
+				headings: true,
+				overrides: false,
+				containers: true,
+				tabs: true,
+				headingAnchors: true,
+				codeIds: true,
+				parsePlugins: [],
+				templates: undefined,
+				defaultTemplate: undefined,
+				selectTemplate: undefined,
+				math: false,
+				code: { meta: undefined, variants: undefined, cacheSalt: '' },
+				extensions: ['.md'],
+				region: false,
+				wrapperClass: false,
+				highlight: {}
+			})
+		).not.toThrow();
+	});
+});
