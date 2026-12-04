@@ -6558,6 +6558,18 @@
 			"reason": "a new visitor id that can no longer be stored (the answer left) still serves the render, and dev says visitor_not_saved; proved by hand: the catch made to rethrow turns both tests (hook and catch-all) red, twice",
 			"test": "packages/router/test/router-hook-order.test.ts",
 			"name": "served from the hook, renders with its id and says in dev the id was not saved"
+		},
+		{
+			"site": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > manifest > catch:0",
+			"reason": "an external's package.json that cannot be read counts as reaching Kit, so its region looks its page up; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/external-kit.test.ts",
+			"name": "when its package cannot be found or read: the build cannot see into it"
+		},
+		{
+			"site": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > manifest > parse:0",
+			"reason": "a package.json that does not parse counts as reaching Kit; proved by hand: the catch around the parse made to rethrow turns the test red",
+			"test": "packages/compiler/test/external-kit.test.ts",
+			"name": "when its package cannot be found or read: the build cannot see into it"
 		}
 	],
 	"impossible": [
@@ -6626,6 +6638,12 @@
 			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. deploy_check builds its flights with no world and calls a bare get(): no drop, dispose, fresh or signal reaches it. So no deploy check is ever STALE.",
 			"by": "packages/postrender/src/server.ts",
 			"name": "deploy_check"
+		},
+		{
+			"site": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > import:0",
+			"why": "the import of svelte/compiler runs only inside the ogygia Vite plugin's build, for a component the app's Svelte plugin compiles, and svelte is a required peer of @ogygia/compiler: a process running the plugin has svelte to import.",
+			"by": "packages/compiler/package.json",
+			"name": "\"svelte\": \"catalog:peers\""
 		}
 	],
 	"equivalent": [

@@ -145,6 +145,66 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #closure",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #manifest",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > reaches",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > installed",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > package_root",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess",
+			"reason": "build time, once per config: makes the reader of the app's preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b",
+			"reason": "build time, once per .svelte module that reads the page: runs the app's markup and script preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > filter:0~e985c0",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > find:0~ce293e",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > map:0~0f205a",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess",
+			"reason": "build time, once per config: wraps the seed-shaping plugin's answers; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > keys",
+			"reason": "build time: forwards to the seed-shaping plugin's keys (datashake's own tests measure it)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > module",
+			"reason": "build time, once per module the build compiles: forwards it to the seed-shaping plugin, a .svelte one that reads the page preprocessed first; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > route",
+			"reason": "build time: forwards to the seed-shaping plugin's route answer (datashake's own tests measure it)"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > wants",
+			"reason": "build time, once per .svelte module: one regex test (mentions_page_store, which datashake's tests measure)"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > text",
 			"reason": "a message table entry: wording only"
 		},
@@ -10209,7 +10269,7 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~a0fbe5 > CompileCtx:0~f99da2 > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{
