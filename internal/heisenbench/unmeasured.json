@@ -11857,8 +11857,12 @@
 			"reason": "one block from mdsvex's live highlighter (not cloneable) through tab_stops, which the tab stops growth case in bench/steps.bench.ts counts"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > trustedFlights:0~7154a6 > run",
+			"id": "packages/content/src/markdown/highlight.ts > trustedFlights:0~e2f401 > run",
 			"reason": "starts one highlighter per config key through start_highlighter, which Heisenbench cannot count (see start_highlighter); the flights keeps the last four"
+		},
+		{
+			"id": "packages/compiler/src/build-cache.ts > BuildCache > file",
+			"reason": "the path of one entry under the cache root, module state set from the app root and probed on the file system (hidden state, a mkdir); the build-cache tests run it with a root and with none"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > BUILD_ERRORS > plugin_markup_text_missing > details",
