@@ -250,6 +250,7 @@
 		"@typescript/native": "catalog:tsgo",
 		"@vitest/browser": "catalog:",
 		"@vitest/browser-playwright": "catalog:",
+		"happy-dom": "catalog:sim",
 		"ogygia-internal-macros": "workspace:*",
 		"rolldown": "catalog:",
 		"sass-embedded": "^1.104.1",
