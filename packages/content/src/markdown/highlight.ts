@@ -170,13 +170,14 @@ type TwoslashSetting = NonNullable<MdsvexHighlight['twoslash']>;
 /** Refuses a `twoslash` object that is neither mdsvex's map of language to highlighter nor
  *  `{ svelte }`.
  *  @heisenbench linear in twoslash */
-export function check_twoslash(twoslash: TwoslashSetting): void {
+export function check_twoslash(twoslash: TwoslashSetting, where = 'markdown.'): void {
 	if (typeof twoslash !== 'object') return;
 	const values = Object.entries(twoslash);
 	if (values.every(([, v]) => typeof v === 'function')) return;
 	if (values.length === 1 && values[0]![0] === 'svelte' && typeof values[0]![1] === 'boolean')
 		return;
 	throw new OgygiaError('content_twoslash_invalid', {
+		option: `${where}highlight.twoslash`,
 		keys: values.map(([k, v]) => `${k}: ${typeof v}`).join(', ')
 	});
 }
@@ -249,7 +250,7 @@ export function normalize_highlight(
 	refuse_options(options, where, HIGHLIGHT_KEYS);
 	refuse_options(options.highlight, `${where}highlight.`, HIGHLIGHT_SETTING_KEYS);
 	const settings: HighlightSettings = options.highlight ?? {};
-	if (settings.twoslash) check_twoslash(settings.twoslash);
+	if (settings.twoslash) check_twoslash(settings.twoslash, where);
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
 		highlight: mdsvex_names(settings)

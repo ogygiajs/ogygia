@@ -58,8 +58,8 @@ export const CONTENT_BUILD_ERRORS = {
 		`
 	},
 	content_twoslash_invalid: {
-		text: (a: { keys: string }): string =>
-			`markdown.highlight.twoslash is an object with ${a.keys}: it takes \`{ svelte: true }\`, or a map of language to highlighter function.`,
+		text: (a: { option: string; keys: string }): string =>
+			`${a.option} is an object with ${a.keys}: it takes \`{ svelte: true }\`, or a map of language to highlighter function.`,
 		details: (): string => prose`
 			\`markdown.highlight.twoslash\` takes \`true\`, \`{ svelte: true }\` (Svelte fences too), or
 			mdsvex's own map of language to highlighter, where every value is a function. An object
