@@ -156,7 +156,9 @@ function page_data_reads(s: Session, graph: Graph, order_seed: number | null): u
 			importedIds: order(graph[id].importedIds),
 			dynamicallyImportedIds: order(graph[id].dynamicallyImportedIds)
 		};
-	const out = s.compiler.relocate(PLACEHOLDER, s.compiler.find_leg('ssr')!, {
+	const leg = s.compiler.find_leg('ssr')!;
+	leg.kit = { pages: new Set(), runtime: null };
+	const out = s.compiler.relocate(PLACEHOLDER, leg, {
 		graph: (id) => listed[id] ?? null,
 		module_ids: () => Object.keys(listed),
 		rendered: () => true,
