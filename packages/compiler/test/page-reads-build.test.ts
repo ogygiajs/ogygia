@@ -486,6 +486,58 @@ describe("a server build's answer stops where a region's render stops", () => {
 	});
 });
 
+describe("a server build's answer walks Kit's runtime and stops only where it leaves it", () => {
+	it("a region rendering Kit's default error page reads its page, as that page does", async () => {
+		const error_page = `${KIT}/src/runtime/components/svelte-5/error.svelte`;
+		app('Err.svelte', {
+			[error_page]: dedent`
+				<script>
+					import { page } from '../../app/state/index.js';
+				</script>
+				<h1>{page.data.user}</h1>
+			`,
+			'src/lib/Err.svelte': dedent`
+				<script>
+					import E from 'kit-error-page';
+				</script>
+				<E />
+			`
+		});
+		expect(
+			await answers(reads_plugin({}), [], { 'kit-error-page': path.join(root, error_page) })
+		).toEqual([true]);
+	});
+
+	it("a region importing `$app/server` reads nothing of what Kit's server entry imports", async () => {
+		app('Server.svelte', {
+			'src/lib/Server.svelte': dedent`
+				<script>
+					import { read } from '$app/server';
+				</script>
+				<p>{typeof read}</p>
+			`,
+			[`${KIT}/src/runtime/app/server/index.js`]: dedent`
+				import { manifest } from '__sveltekit/server';
+				export const read = () => manifest;
+				export const getRequestEvent = () => null;
+			`,
+			'src/sveltekit-server.ts': dedent`
+				import { localeOf } from '$lib/reader.ts';
+				export const manifest = [localeOf];
+			`,
+			'src/lib/reader.ts': dedent`
+				import { page } from '$app/state';
+				export const localeOf = () => page.data.locale;
+			`
+		});
+		expect(
+			await answers(reads_plugin({ 'src/lib/reader.ts': new Set(['locale']) }), [], {
+				'__sveltekit/server': path.join(root, 'src/sveltekit-server.ts')
+			})
+		).toEqual([false]);
+	});
+});
+
 describe("a server build's answer still finds a reader beside or below where the walk stops", () => {
 	const reader = {
 		'src/lib/Loc.svelte': dedent`
