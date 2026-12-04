@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, hash as crypto_hash } from 'node:crypto';
 import { cache, say } from '@ogygia/machine';
 import { feature_word, fnv1a32, key_label, key_of, OWN_FILE_RE } from '@ogygia/core/contract';
 import {
@@ -26,7 +26,7 @@ import { is_script_request } from './script-request.ts';
 import { resolveFeatures, type FeatureId, type RuntimeMarks } from './link/runtime-entry.ts';
 import { FOUC_CSS_PREFIX, FOUC_SCOPED_PREFIX } from './fouc-css.ts';
 import { resolve_app_spec } from './app-spec.ts';
-import { island_imports } from './link/island-imports.ts';
+import { module_imports, type ModuleImports } from './link/island-imports.ts';
 import {
 	moduleHasTransportable,
 	svelteModuleHasTransportable,
@@ -217,8 +217,15 @@ const ISLAND_DEP_EXTS: readonly string[] = [
 	'.mjs'
 ];
 
-const MODULE_SPEC_RE =
-	/(?:^|[\n;])\s*(?:import|export)\b[^;'"()]*?from\s*['"]([^'"]+)['"]|(?:^|[\n;])\s*import\s*['"]([^'"]+)['"]/g;
+const KIT_RUNTIME = '/@sveltejs/kit/src/runtime/';
+const NO_IMPORTS: ModuleImports = { all: [], eager: [], from_text: false };
+/** The part of the bundler's plugin context `check_island_order` reads: its finished module graph. */
+export interface ModuleGraph {
+	getModuleInfo(id: string): {
+		readonly importedIds: readonly string[];
+		readonly dynamicallyImportedIds: readonly string[];
+	} | null;
+}
 const KIT_RUNTIME_APP = '/@sveltejs/kit/src/runtime/app/';
 /**
  * The island shim for an `$app/*` import, by specifier or by where Kit's alias sent it: Vite's alias
@@ -250,10 +257,8 @@ const SCAN_SCRIPT_RE = /\.(?:ts|js|mjs)$/;
 const REMOTE_FILE_RE = /\.remote\.[jt]s$/;
 
 const PLUGIN_PACKAGES: Readonly<Record<string, string>> = { '@ogygia/flags': 'flags()' };
+const PLUGIN_PACKAGE_NAMES: readonly string[] = Object.keys(PLUGIN_PACKAGES);
 const unlisted_said = say();
-function extract_module_specs(src: string): string[] {
-	return [...src.matchAll(MODULE_SPEC_RE)].map((m) => m[1] ?? m[2]);
-}
 
 const warned_undeclared = cache<string, true>({
 	name: 'warned undeclared package marks',
@@ -292,8 +297,10 @@ export class Compiler implements CoreApp {
 	 * (test/runtime-marks-reached.test.ts).
 	 */
 	start_leg(name: string, server: boolean, handoff: ServerHandoff | null = null): boolean {
-		if (this.#build.legs.has(name) && this.#ctx.is_build)
+		if (this.#build.legs.has(name) && this.#ctx.is_build) {
+			this.#keep_reached(this.#build);
 			this.#build = new_build(this.#build.program.fresh());
+		}
 		const build = this.#build;
 		if (!build.legs.has(name))
 			build.legs.set(
@@ -386,23 +393,24 @@ export class Compiler implements CoreApp {
 		const { runtime_marks, scan } = this.program;
 		const dev = ctx.is_dev;
 		const marks_before = dev ? JSON.stringify(runtime_marks) : '';
-		let specs: string[] = [];
+		let imports = NO_IMPORTS;
 
 		if (src === null) scan.set(full, null);
 		else {
 			const remote = kind === 'script' && REMOTE_FILE_RE.test(full);
-			specs = extract_module_specs(src);
+			if (this.#reads_specs(src)) imports = this.#imports_of(full, src);
 			const page_importers = ctx.page_importers;
 			const reach = own_reach(src, full, kind);
+			const eager = imports.eager;
 			const facts: FileFacts = {
 				crosses_wire: remote || reaches_wire(reach),
 				transportable:
 					kind === 'svelte'
 						? svelteModuleHasTransportable(src, full)
 						: moduleHasTransportable(src, full),
-				specs,
+				specs: eager,
 				router:
-					(page_importers.length > 0 && specs.some((s) => page_importers.includes(s))) ||
+					(page_importers.length > 0 && eager.some((s) => page_importers.includes(s))) ||
 					ctx.page_files.includes(full)
 			};
 			scan.set(full, facts);
@@ -412,7 +420,19 @@ export class Compiler implements CoreApp {
 		}
 
 		if (dev && JSON.stringify(runtime_marks) !== marks_before) this.#virtuals.move('regions');
-		return specs;
+		return imports.all;
+	}
+
+	/** Whether a scanned file's imports can matter to a reader of its facts, so it is worth a parse:
+	 *  in an app with server-router pages every file's do (a page module, a barrel one reaches), and
+	 *  otherwise only one that spells a specifier a prescan hook or a plugin check looks for. */
+	#reads_specs(src: string): boolean {
+		const ctx = this.#ctx;
+		if (ctx.page_importers.length > 0 || ctx.page_files.length > 0) return true;
+		for (const name of PLUGIN_PACKAGE_NAMES) if (src.includes(name)) return true;
+		for (const hook of ctx.prescans)
+			for (const name of hook.imports) if (src.includes(name)) return true;
+		return false;
 	}
 
 	/** How the prescan's walk reads `id`: the app's `src/` and the declared package surfaces, minus
@@ -865,7 +885,7 @@ export class Compiler implements CoreApp {
 				program.scan.set(f, {
 					crosses_wire: false,
 					transportable: false,
-					specs: src == null ? [] : extract_module_specs(src),
+					specs: src == null ? [] : this.#imports_of(f, src).eager,
 					router: true
 				});
 			}
@@ -1051,13 +1071,32 @@ export class Compiler implements CoreApp {
 	 *  server's module graph, transformed with Kit's real `$app/*` for a non-island importer; the
 	 *  plugin drains this list and drops those cached transforms so the next load re-resolves them. */
 	#closure_added: string[] = [];
-	/** Each walked file's imports, with the source they were read from (kept across rebuilds). */
-	readonly #closure_imports = new Map<string, { src: string; specs: readonly string[] }>();
+	/** Each read file's imports, with a hash of the source they were read from. Kept across the
+	 *  rebuilds of this compiler for the files the last build read (`#keep_reached`). */
+	readonly #closure_imports = new Map<string, { hash: string; imports: ModuleImports }>();
 	/** What the bundler resolved each package file's import to (`importer\0spec`), across the
 	 *  rebuilds of this compiler: a Kit 3 builder's watch. Kit 2 runs each client build as a new
 	 *  `vite.build`, a new plugin, so there it starts empty. An import that did not resolve is not
-	 *  kept. */
-	readonly #package_resolves = new Map<string, string>();
+	 *  kept, nor one whose importer the last build's walk did not reach. */
+	readonly #package_resolves = new Map<string, { importer: string; id: string }>();
+	readonly #said_from_text = new Set<string>();
+
+	/** How many entries the walk's caches hold: a long watch session keeps them to what its last
+	 *  build read (test/island-closure-packages.test.ts). */
+	closure_cache(): { imports: number; resolves: number } {
+		return { imports: this.#closure_imports.size, resolves: this.#package_resolves.size };
+	}
+
+	/** A new build begins: drop what the caches hold for files `last` did not read (its scan's and
+	 *  its closure walk's). */
+	#keep_reached(last: Build): void {
+		const { island_closure_seen: walked, program } = last;
+		const read = (file: string) => walked.has(file) || program.scan.has(file);
+		for (const file of this.#closure_imports.keys())
+			if (!read(file)) this.#closure_imports.delete(file);
+		for (const [key, { importer }] of this.#package_resolves)
+			if (!walked.has(importer)) this.#package_resolves.delete(key);
+	}
 
 	#mark_registered_closures(result: TransformResult): void {
 		if (!this.#ctx.is_dev) return;
@@ -1108,16 +1147,64 @@ export class Compiler implements CoreApp {
 	 * imports had been read as a page's: which side it took hung on which importer the bundler
 	 * reached first. Each one is reached through an import the closure walk cannot see. A module that
 	 * imports no `$app/*` itself is not reported (Svelte's runtime, ogygia's own helpers a generated
-	 * module imports), though one it imported while still page code may have kept Kit's `$app/*`:
-	 * that case goes unreported.
+	 * module imports). What such a module imported while still page code is read from the bundler's
+	 * finished graph (`graph`): every module island code imports, at any depth, that bound Kit's
+	 * own `$app/*` where an island reads a shim is reported too.
 	 */
-	check_island_order(): void {
+	check_island_order(graph: ModuleGraph, leg?: BuildLeg): void {
+		if (!this.#ctx.rules) return;
 		const { island_graph } = this.program;
-		const late: string[] = [];
+		if (this.#ships_island_code(leg) && !this.#graph_knows_an_island(graph))
+			throw new OgygiaError('island_graph_unmatched', { count: island_graph.size });
+		const late = new Set<string>();
 		for (const id of this.#build.transformed_outside_islands)
-			if (island_graph.has(id)) late.push(prescan_rel(this.#ctx, id));
-		if (late.length)
-			throw new OgygiaError('island_graph_late', { modules: late.sort().join(', ') });
+			if (island_graph.has(id)) late.add(id);
+		for (const id of this.#kit_app_readers(graph)) late.add(id);
+		if (late.size) {
+			const modules = [...late].map((id) => prescan_rel(this.#ctx, id)).sort();
+			throw new OgygiaError('island_graph_late', { modules: modules.join(', ') });
+		}
+	}
+
+	#ships_island_code(leg: BuildLeg | undefined): boolean {
+		for (const [rid, kind] of this.program.region_kinds)
+			if (kind === 'hydrate' && (!leg || leg.island_entry_refs.has(rid))) return true;
+		return false;
+	}
+
+	#graph_knows_an_island(graph: ModuleGraph): boolean {
+		for (const id of this.program.island_graph) if (graph.getModuleInfo(id)) return true;
+		return false;
+	}
+
+	/** The modules island code imports, at any depth through the bundler's graph, that import Kit's
+	 *  own `$app/*` module where an island reads a shim. Kit's runtime and the shims are not walked
+	 *  into: what they import is theirs. A module ogygia generates (an island's entry, wrapper or
+	 *  lazy module) leads only to island code: the ogygia helpers it imports are not the island's. */
+	#kit_app_readers(graph: ModuleGraph): string[] {
+		const shims = this.#ctx.app_shims;
+		const shim_files = new Set(Object.values(shims));
+		const seen = new Set<string>(this.program.island_graph);
+		const stack = [...seen];
+		const out: string[] = [];
+		const { registry, island_graph } = this.program;
+		for (let id = stack.pop(); id !== undefined; id = stack.pop()) {
+			const info = graph.getModuleInfo(id);
+			if (!info) continue;
+			const glue = registry.has(id);
+			let reads_kit = false;
+			for (const list of [info.importedIds, info.dynamicallyImportedIds])
+				for (const dep of list) {
+					if (app_shim_for(dep, shims) !== null) reads_kit = true;
+					else if (glue && !island_graph.has(strip_id(dep))) continue;
+					else if (!seen.has(dep) && !shim_files.has(dep) && !dep.includes(KIT_RUNTIME)) {
+						seen.add(dep);
+						stack.push(dep);
+					}
+				}
+			if (reads_kit) out.push(strip_id(id));
+		}
+		return out;
 	}
 
 	/**
@@ -1152,7 +1239,7 @@ export class Compiler implements CoreApp {
 				}
 				const src = this.#ctx.read_file(file);
 				if (src == null) continue;
-				for (const spec of this.#imports_of(file, src)) {
+				for (const spec of this.#imports_of(file, src).all) {
 					if (!spec || spec[0] === '\0') continue;
 					if (spec.startsWith('$app/')) {
 						if (app && !PAGE_FREE_APP_MODULES.has(spec)) program.island_reads_page = true;
@@ -1196,8 +1283,9 @@ export class Compiler implements CoreApp {
 	}
 
 	/** One level of the walk through the bundler's resolver, all at once. An import a package file
-	 *  makes resolves the same in every rebuild of one compiler, so once resolved it is not asked
-	 *  again; one that failed is asked again. */
+	 *  makes resolves the same in every rebuild of one compiler while the file it resolved to is
+	 *  there, so it is not asked again; one that failed, or whose file is gone (the package moved to
+	 *  another version), is asked again. */
 	async #bundler_resolve(
 		edges: readonly ClosureEdge[],
 		resolve: ClosureResolve
@@ -1207,7 +1295,11 @@ export class Compiler implements CoreApp {
 		const asks: Promise<string | null>[] = [];
 		for (const { spec, importer } of edges) {
 			const key = importer.includes(NODE_MODULES_DIR) ? `${importer}\0${spec}` : null;
-			const had = key === null ? undefined : known.get(key);
+			let had = key === null ? undefined : known.get(key)?.id;
+			if (key !== null && had !== undefined && !this.#still_there(had)) {
+				known.delete(key);
+				had = undefined;
+			}
 			keys.push(had === undefined ? key : null);
 			asks.push(had === undefined ? resolve(spec, importer) : Promise.resolve(had));
 		}
@@ -1215,26 +1307,43 @@ export class Compiler implements CoreApp {
 		for (let i = 0; i < keys.length; i++) {
 			const key = keys[i];
 			const id = found[i];
-			if (key !== null && id !== null) known.set(key, id);
+			if (key !== null && id !== null) known.set(key, { importer: edges[i].importer, id });
 		}
 		return found;
+	}
+
+	/** Whether a resolved id still names a file: a virtual or relative id is not a file to look for. */
+	#still_there(id: string): boolean {
+		const file = strip_id(id);
+		return !path.isAbsolute(file) || this.#ctx.fs.stat(file) === 'file';
 	}
 
 	/** Whether `file` imports an `$app/*` module an island reads through a shim (a mention in a
 	 *  comment is no import). */
 	#imports_app_shim(file: string, src: string): boolean {
-		for (const spec of this.#imports_of(file, src))
+		for (const spec of this.#imports_of(file, src).all)
 			if (Object.hasOwn(this.#ctx.app_shims, spec)) return true;
 		return false;
 	}
 
-	/** The imports of `file`, read once per version of its source (link/island-imports.ts). */
-	#imports_of(file: string, src: string): readonly string[] {
+	/** The imports of `file`, read once per version of its source (link/island-imports.ts). A dev
+	 *  or rules build says a file it could only read as text (`imports_read_from_text`), once per
+	 *  file in a session. */
+	#imports_of(file: string, src: string): ModuleImports {
+		const hash = crypto_hash('sha1', src, 'base64');
 		const had = this.#closure_imports.get(file);
-		if (had?.src === src) return had.specs;
-		const specs = island_imports(src, file);
-		this.#closure_imports.set(file, { src, specs });
-		return specs;
+		if (had?.hash === hash) return had.imports;
+		const imports = module_imports(src, file);
+		this.#closure_imports.set(file, { hash, imports });
+		if (
+			imports.from_text &&
+			(this.#ctx.is_dev || this.#ctx.rules) &&
+			!this.#said_from_text.has(file)
+		) {
+			this.#said_from_text.add(file);
+			warn('imports_read_from_text', { file: prescan_rel(this.#ctx, file) });
+		}
+		return imports;
 	}
 
 	/**
@@ -2015,8 +2124,11 @@ export class Compiler implements CoreApp {
 	 */
 	relocate(
 		code: string,
-		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions'>,
-		bundle: Pick<RelocateCx, 'graph' | 'module_ids' | 'chunk_file' | 'file_name' | 'facade_file'>
+		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads' | 'kit'>,
+		bundle: Pick<
+			RelocateCx,
+			'graph' | 'module_ids' | 'rendered' | 'chunk_file' | 'file_name' | 'facade_file'
+		>
 	): { code: string; map: SourceMap | null } | null {
 		const ctx = this.#ctx;
 		const out = relocate(code, relocations_of(leg.server), leg.relocated, {
@@ -2028,7 +2140,12 @@ export class Compiler implements CoreApp {
 			facade_file: bundle.facade_file,
 			graph: bundle.graph,
 			module_ids: bundle.module_ids,
+			rendered: bundle.rendered,
 			page_reads: ctx.page_reads,
+			kit: leg.kit,
+			note_page_reads: (answers) => {
+				leg.page_reads = answers;
+			},
 			root: ctx.root,
 			runtime_url: () => ctx.runtime_chunk_url(this.server_runtime().feature_hash)
 		});
