@@ -12065,6 +12065,10 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/content/src/formats.ts > markdown_format > set:1~d28504",
+			"reason": "closes over the page module's own `__ogygia_sections` loader (a dynamic import of the build cache's sections file), which no recorded input can replay; the search-sections tests run it with a list, with three wrong shapes, and through a real compile"
+		},
+		{
 			"id": "packages/content/src/messages/runtime.ts > CONTENT_ERRORS > content_search_sections_invalid > details",
 			"reason": "a message table entry: wording only"
 		},
