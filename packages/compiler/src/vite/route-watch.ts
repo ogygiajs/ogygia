@@ -12,6 +12,7 @@ export interface RouteServer<S> {
 
 interface SecondRead<S> {
 	readonly file: string;
+	readonly event: FileEvent;
 	readonly at: RouteServer<S>;
 	readonly life: Scope;
 }
@@ -21,21 +22,26 @@ interface SecondRead<S> {
  * once more after the watcher's quiet window, while the dev server it was heard on is open. The
  * answers are the program's, read once for every server, so each change is `invalidate`d on every
  * open dev server. A save that truncates the file and then writes it is reported at the truncate,
- * so its first read can be a write in progress. When any read finds a change, the event a watcher
- * may have dropped is `replay`ed on every open server that heard the file before and has not read
- * it again yet, so each updates what it ran from the file as it does for any event: the read is
- * shared, so another server's read can be the one that sees the change.
+ * so a first read can be a write in progress, and an add the watcher drops in a new folder leaves
+ * only a sibling's create to list it: the second read is the same event read again (a create lists
+ * its folders again). A delete ends the file's second reads still pending.
+ * A file has one second read per server, after the last event that server heard of it, as the
+ * strongest of those events (`watchChange` hears each event once per environment). When any read
+ * finds a change, the event a watcher may have dropped is `replay`ed, as the strongest event it
+ * heard, on every open server that heard the file before and has not read it again yet, so each
+ * updates what it ran from the file as it does for any event: the read is shared, so another
+ * server's read can be the one that sees the change.
  */
 export class RouteWatch<S> {
 	readonly #changed: (file: string, event: FileEvent) => readonly string[];
 	readonly #invalidate: (id: string) => void;
-	readonly #replay: (server: S, file: string) => void;
+	readonly #replay: (server: S, file: string, event: FileEvent) => void;
 	readonly #waits: Registry<SecondRead<S>> = registry<SecondRead<S>>();
 
 	constructor(
 		changed: (file: string, event: FileEvent) => readonly string[],
 		invalidate: (id: string) => void,
-		replay: (server: S, file: string) => void
+		replay: (server: S, file: string, event: FileEvent) => void
 	) {
 		this.#changed = changed;
 		this.#invalidate = invalidate;
@@ -44,27 +50,37 @@ export class RouteWatch<S> {
 
 	/** The watcher reported `event` at `file`, on `at` (`null`: no dev server is serving yet). */
 	heard(file: string, event: FileEvent, at: RouteServer<S> | null): void {
-		if (this.#read(file, event) && event !== 'delete') this.#found(file, at);
-		if (!at || event === 'delete') return;
+		const changed = this.#read(file, event);
+		if (event === 'delete') {
+			for (const wait of this.#waits.snapshot()) if (wait.file === file) wait.life.close();
+			return;
+		}
+		let strongest = event;
+		if (at)
+			for (const wait of this.#waits.snapshot())
+				if (wait.file === file && wait.at === at && wait.event === 'create') strongest = 'create';
+		if (changed) this.#found(file, at);
+		if (!at) return;
+		for (const wait of this.#waits.snapshot())
+			if (wait.file === file && wait.at === at) wait.life.close();
 		const life = at.scope.child();
-		this.#waits.add({ file, at, life }, life);
+		const wait: SecondRead<S> = { file, event: strongest, at, life };
+		this.#waits.add(wait, life);
 		life.timeout(() => {
-			if (this.#read(file, 'update')) this.#found(file, null);
+			if (this.#read(file, strongest)) this.#found(file, null);
 			life.close();
 		}, WATCHER_DROPS_CHANGES_MS * 2);
 	}
 
 	/** A read found `file` changed: each second read of it still pending ends, and every server
-	 *  one was pending on heard the file before, so is replayed (`heard`: the one that just reported
-	 *  it, not replayed). */
+	 *  one was pending on heard the file before, so is replayed with the strongest event it heard
+	 *  of it (`heard`: the one that just reported it, not replayed). */
 	#found(file: string, heard: RouteServer<S> | null): void {
-		const replay = new Set<RouteServer<S>>();
 		for (const wait of this.#waits.snapshot())
 			if (wait.file === file) {
-				if (wait.at !== heard) replay.add(wait.at);
 				wait.life.close();
+				if (wait.at !== heard) this.#replay(wait.at.server, file, wait.event);
 			}
-		for (const s of replay) this.#replay(s.server, file);
 	}
 
 	#read(file: string, event: FileEvent): boolean {

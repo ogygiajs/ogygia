@@ -254,6 +254,12 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > may_reload > catch:0",
+			"reason": "a soft refresh whose answer cannot merge, where session storage refuses the reload mark, does not reload (nothing would stop a reload loop): it keeps the page and says soft_refresh_failed with the reason",
+			"test": "packages/core/test/browser/soft-refresh-foreign-landing.test.ts",
+			"name": "a refresh whose answer cannot merge, where session storage refuses the reload mark, keeps the page and says so"
+		},
+		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
 			"reason": "a live region whose first effect throws as it hydrates fails that hydrate: taken down, said once, the regionFailed hook told, and never live",
 			"test": "packages/core/test/browser/region-rerender-said.test.ts",
@@ -1166,8 +1172,8 @@
 			"name": "a Kit-hydrated page: a watched host that leaves the document leaves the watch, a moved one stays, and the observer goes with the last one"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > observer:0",
-			"reason": "an og-handoff=\"replace\" root's observer: the random app's renders write no og-handoff. It disconnects at the handoff, and a later write into the root changes nothing; proved by hand: the disconnect taken out turns the test red",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > watch > observer:0",
+			"reason": "the page's one observer of og-handoff=\"replace\" roots: the random app's renders write no og-handoff. A root leaves the watch at its handoff (the observer stops with the last one), and a later write into the root changes nothing; proved by hand: the leave taken out turns the test red",
 			"test": "packages/rewrite/test/browser/handoff.test.ts",
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
 		},
@@ -1244,7 +1250,7 @@
 			"name": "check() of a region restores its host under jsdom"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > take > catch:0",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > judge > catch:0",
 			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30), seen by a replace-handoff root's observer: browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
 			"test": "packages/rewrite/test/check-jsdom.test.ts",
 			"name": "a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer"
@@ -2378,19 +2384,19 @@
 			"name": "`await using` gets the errors of an async disposal; a plain close reports them"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:0",
+			"site": "packages/machine/src/scope.ts > finish > catch:0",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "what a child throws is thrown by the parent’s close, after its own cleanups ran"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:1",
+			"site": "packages/machine/src/scope.ts > finish > catch:1",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "a release that throws does not stop the other releases or the cleanups (#346)"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:2",
+			"site": "packages/machine/src/scope.ts > finish > catch:2",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "a cleanup that throws does not stop the others; close throws it after all have run"
@@ -3005,25 +3011,25 @@
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:0",
 			"reason": "the realm's restorer chunk that does not download: the page says it and the answers waiting go on; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:0",
 			"reason": "the restorer's failed load is handled: said, and the wait settles; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:1",
 			"reason": "the wording chunk lost too: the error itself is printed; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:1",
 			"reason": "the wording chunk's failed load prints the error alone; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/core/src/runtime/hook-told.ts > isolated > .catch:0",
@@ -4682,28 +4688,22 @@
 			"name": "a torn or absent entry is a miss"
 		},
 		{
-			"site": "packages/compiler/src/kit.ts > resolve_kit_paths > catch:0",
-			"reason": "`catch { kit_wire_path = null; // ok: no Kit resolves (a standalone co…`: proved: the catch made to rethrow turns the test red, twice",
+			"site": "packages/compiler/src/kit.ts > kit_package > catch:0",
+			"reason": "a Kit folder with no package.json, or one that does not parse, reads as no package (no major); proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-absent.test.ts",
+			"name": "the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws"
+		},
+		{
+			"site": "packages/compiler/src/kit.ts > kit_package > parse:0",
+			"reason": "a package.json that does not parse reads as no package (no major); proved by hand: the catch around the parse made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-absent.test.ts",
+			"name": "the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws"
+		},
+		{
+			"site": "packages/compiler/src/kit.ts > running_kit > catch:0",
+			"reason": "no Kit resolves from the app root and no Kit alias: no running Kit, so none of Kit's paths, no shared-server module and no major; proved by hand: the catch made to rethrow turns all three tests red",
 			"test": "packages/compiler/test/kit-absent.test.ts",
 			"name": "a Kit that does not resolve (its manifest not exported) has none of Kit's paths"
-		},
-		{
-			"site": "packages/compiler/src/kit.ts > kit_shared_server > catch:0",
-			"reason": "no Kit resolves from the app root: no shared-server module, so a Kit 2 app's server module reads a null env and writes no channel; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/compiler/test/kit-absent.test.ts",
-			"name": "a Kit that does not resolve (its manifest not exported) has no shared-server module, so a Kit 2 app's server reads no public env"
-		},
-		{
-			"site": "packages/compiler/src/kit.ts > kit_major > catch:0",
-			"reason": "`catch { return null; // ok: no Kit resolves from the app root: the do…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/compiler/test/kit-absent.test.ts",
-			"name": "a Kit whose package.json does not parse has no major version"
-		},
-		{
-			"site": "packages/compiler/src/kit.ts > kit_major > parse:0",
-			"reason": "`catch { return null; // ok: no Kit resolves from the app root: the do…`: proved: the catch around the parse made to rethrow turns the test red, twice",
-			"test": "packages/compiler/test/kit-absent.test.ts",
-			"name": "a Kit whose package.json does not parse has no major version"
 		},
 		{
 			"site": "packages/compiler/src/link/build-output.ts > emit_island_deps_handoff > catch:0",

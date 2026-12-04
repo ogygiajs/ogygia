@@ -97,8 +97,28 @@
 			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
+			"id": "packages/compiler/src/kit.ts > kit_package",
+			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > running_kit",
+			"reason": "config time, once per Vite config resolve (and once per compile context made without one): a scan of the few aliases and at most one resolve, constant work; proven in packages/compiler/test/kit-running.test.ts › a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
+			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
+			"reason": "config time, once per Vite config resolve: at most two stats for the app's hooks file, constant work; proven in packages/compiler/test/kit-dirs.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > alias_list",
+			"reason": "config time, twice per Vite config resolve: Vite's alias list in one shape, linear in a handful of aliases; proven in packages/compiler/test/vite-hooks.test.ts › an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names"
+		},
+		{
 			"id": "packages/compiler/src/kit.ts > kit_shared_server",
-			"reason": "build time, once per load of the server's kit-env module: one resolve and one stat; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
+			"reason": "build time, once per load of the server's kit-env module: one stat only; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
 		},
 		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > reads_env",
@@ -145,6 +165,14 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/compiler/src/messages.ts > WARNED > kit_app_alias_not_kit > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > kit_app_alias_not_kit > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > text",
 			"reason": "a message table entry: wording only"
 		},
@@ -157,8 +185,8 @@
 			"reason": "build time, once per build: the lookup is kept on the build state; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~0b5788",
-			"reason": "build time, once per build: one resolve and one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~b64b96",
+			"reason": "build time, once per build: at most one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_version_unread > text",
@@ -2165,6 +2193,30 @@
 			"reason": "browser only: ends the visit, then one history replace and a document navigation; proven in apps/palaestra/e2e/mixed.spec.ts (#259) and router-document-fetch.spec.ts (#266: a download and a 204 link, clicked twice)"
 		},
 		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > reload",
+			"reason": "browser only: one location.reload() (a document load), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > invalidateAll > then:0~a18388 > invalidate_all:1~748a15",
+			"reason": "browser only: the soft refresh's hand-off to the router's reload, one call, constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > may_reload",
+			"reason": "browser only: one session storage read and write (the soft refresh's reload mark), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts › two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > reload",
+			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work; proven in apps/palaestra/e2e/routerless.spec.ts › a refresh answered with a page that is not ogygia’s reloads the page whole"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > soft_refresh_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > soft_refresh_failed > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > navigate > task:0~1a8181",
 			"reason": "browser only: the claimed navigation's wait for the navigation chunk, on the visit's own scope (one import, constant work); proven in packages/core/test/browser/router-claim-superseded.test.ts and apps/palaestra/e2e/router-race.spec.ts"
 		},
@@ -3325,16 +3377,28 @@
 			"reason": "browser only: one dynamic import of the realm's restorer at boot, where the document carried none; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806",
 			"reason": "browser only: the restorer's failed load, said once (packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f > then:0~b8a5d8",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806 > then:0~b8a5d8",
 			"reason": "browser only: prints the coded error, once"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f > then:1~01da59",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806 > then:1~01da59",
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add",
+			"reason": "constant work: chains one print promise (not cloneable) onto the realm's record of what it is still saying; proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add > then:0~a1b2d0",
+			"reason": "constant work: the empty step that ends the chain once every print settled (a promise callback, not replayable); proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > settled",
+			"reason": "constant work: hands back the one tracked promise (not cloneable); proven in packages/rewrite/test/said.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > boot > report",
@@ -3458,19 +3522,19 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > describe",
-			"reason": "off the restorer bench's path (its page restores clean): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > differ",
-			"reason": "off the restorer bench's path (its page restores clean): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm",
-			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~8e09ad",
-			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): one style declaration trimmed for the compare, constant work"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
@@ -3489,7 +3553,7 @@
 			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1#2",
 			"reason": "off the restorer bench's path (it restores the page itself, so no root waits): makes the list of waiting roots the first time a root restored out of the page is recorded, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
@@ -3498,11 +3562,27 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
-			"reason": "off the restorer bench's path (its page restores clean): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > arm > take",
-			"reason": "off the restorer bench's path (no component writes into a root there): an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
+			"id": "packages/rewrite/src/restore.ts > restore_roots > unwatch",
+			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8",
+			"reason": "off the restorer bench's path (its records are taken at adopt, before any microtask): the replace observer's callback, handing its records to judge (benched in packages/rewrite/bench/restore.bench.ts) and observing the watched roots again once half it observes left the watch; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8 > filter:0~ddea22",
+			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts › a handed-off root is not observed while another replace root still waits"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:2~9ea8b1",
+			"reason": "off the restorer bench's path (its hosts all have their sheets and restore without a log entry): makes the restore log the first time one is kept, constant work; test/restore-happy-dom.test.ts and the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:0~85dcaf",
+			"reason": "browser only: sets the realm's restorer hooks once its module loaded (the restorer bench calls restore() itself, never loads client.ts), constant work; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry",
@@ -3538,7 +3618,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
+			"reason": "off the restorer bench's path (its restores are of the page, which adopt their own records): applies the waiting roots after an answer's insertion or a router swap (restore_roots' adopt, which the bench runs), constant work besides; test/restore-happy-dom.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > map:0~1d7705",
@@ -5773,7 +5853,7 @@
 			"reason": "a message's one line for the build warning: a template over its detail, printed once per unlisted plugin"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > map:0~364fcf#3",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config~1b7dae > handler > map:0~364fcf#3",
 			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
@@ -6729,11 +6809,15 @@
 			"reason": "error path only: one module-graph read per step of the chain a virtual_wrong_realm error names; test/virtual-table.test.ts runs every branch"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~ac87fd > via",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > via",
 			"reason": "error path only: called only when a browser load is refused with virtual_wrong_realm; test/virtual-table.test.ts runs it through table.load"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~ac87fd > compiled",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > dev_bridge",
+			"reason": "dev only: called once per load of the server module that reads the bridge (region-deps); test/vite-hooks.test.ts loads it per dev server"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > compiled",
 			"reason": "build only, server leg: called once per load of a module that settles (three per build), handing the bundler's graph to the wait; test/graph-compiled.test.ts runs the wait in a real build"
 		},
 		{
@@ -6807,6 +6891,14 @@
 		{
 			"id": "packages/core/src/server/seed-shape.ts > unshipped_keys > filter:0~f1a081",
 			"reason": "dev and rules builds only: one set lookup per page.data key, constant work per key; proven in packages/core/test/seed-shaping-oracle.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~18eb24",
+			"reason": "makes one fixed answer object per side (two at most) for a module with no page read or one that cannot be read; the answer path it feeds is measured in the datashake bench"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~f89b06",
+			"reason": "makes one fixed answer object per side (two at most) for a module that did not parse; the answer path it feeds is measured in the datashake bench"
 		},
 		{
 			"id": "packages/datashake/src/vite.ts > datashake",
@@ -10209,8 +10301,16 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~b74977 > CompileCtx:0~29aaff > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc",
+			"reason": "once per config, only when Kit's $app alias leads to a folder that is not Kit: says kit_app_alias_not_kit once per folder; proven in packages/compiler/test/kit-running.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc > once:1~95d275",
+			"reason": "once per folder in a session: the kit_app_alias_not_kit warning itself; proven in packages/compiler/test/kit-running.test.ts"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",
