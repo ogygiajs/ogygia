@@ -211,6 +211,7 @@ export default defineClient({
 - A region whose wake fails, or whose later render throws, hears `regionFailed` and then `regionUnmount` at once. Its teardown tells nothing more.
 - A region taken off the page while it wakes hears `regionUnmount` at its teardown, though its island never started.
 - A wake tried again after a failed download hears `regionUnmount` before its next `regionMount`.
+- A wake that ends with no island and no failure (it had nothing to mount) hears `regionUnmount` as it ends.
 
 The rules every hook follows:
 

@@ -7646,7 +7646,11 @@
 		},
 		{
 			"id": "packages/core/src/runtime/put-back.ts > carry_field",
-			"reason": "failure path only, browser only: one form control's value, ticks, choice or files onto its copy, once per failed hydrate; packages/core/test/browser/region-own-failure.test.ts runs it"
+			"reason": "failure path only, browser only: one chosen option or file input onto its copy, once per failed hydrate; packages/core/test/browser/region-own-failure.test.ts runs it"
+		},
+		{
+			"id": "packages/core/src/runtime/put-back.ts > within",
+			"reason": "failure path only, browser only: whether the focused field (in an open shadow root too) is in the region, once per failed hydrate whose focus no copy took; packages/core/test/browser/region-own-failure.test.ts › a region whose hydrate failed keeps the focus in a field of an open shadow root in its markup runs it"
 		},
 		{
 			"id": "packages/core/src/runtime/put-back.ts > attach_shadow",

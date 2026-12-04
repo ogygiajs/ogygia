@@ -55,7 +55,7 @@ export function focused(): Element | null {
 
 /** `node` is in `region`, or in an open shadow root of an element in it. */
 function within(region: Element, node: Node): boolean {
-	for (let at: Node | null = node; at !== null; ) {
+	for (let at: Node | null = node; at !== null;) {
 		if (region.contains(at)) return true;
 		const root = at.getRootNode();
 		at = root instanceof ShadowRoot ? root.host : null;
@@ -95,7 +95,9 @@ export function put_back(
 	}
 	region.replaceChildren(...copy);
 	const focus = (c.focus ??
-		(active && within(region, active) && focused() !== active ? active : null)) as HTMLElement | null;
+		(active && within(region, active) && focused() !== active
+			? active
+			: null)) as HTMLElement | null;
 	if (!focus) return;
 	focus.focus({ preventScroll: true });
 	if (

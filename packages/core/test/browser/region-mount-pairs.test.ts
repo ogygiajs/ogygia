@@ -190,9 +190,7 @@ it_with_network_routes(
 	async () => {
 		const { el, moves, stop } = await downloads(RETRIES, 2);
 		try {
-			await expect
-				.poll(() => el.hasAttribute('data-hydrated'), { timeout: 10_000 })
-				.toBe(true);
+			await expect.poll(() => el.hasAttribute('data-hydrated'), { timeout: 10_000 }).toBe(true);
 			expect(moves).toContain('waking -> retrying');
 			await settled();
 			expect(of(el), 'the failed try paired before the next').toEqual([
@@ -213,9 +211,7 @@ it_with_network_routes(
 	async () => {
 		const { el, moves, stop } = await downloads(GIVES_UP, 1_000);
 		try {
-			await expect
-				.poll(() => moves.includes('waking -> failed'), { timeout: 10_000 })
-				.toBe(true);
+			await expect.poll(() => moves.includes('waking -> failed'), { timeout: 10_000 }).toBe(true);
 			await settled();
 			expect(moves.filter((m) => m === 'waking -> retrying')).toHaveLength(2);
 			expect(of(el), 'paired as it fails').toEqual([

@@ -289,9 +289,7 @@ test('what the visitor wrote in a text area, and a box left half ticked, in a re
 		el.querySelector('#dead')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		await failed();
 		expect(el.querySelector('#written'), 'a copy of the server node').not.toBe(written);
-		expect(el.querySelector<HTMLTextAreaElement>('#written')!.value).toBe(
-			'written while it slept'
-		);
+		expect(el.querySelector<HTMLTextAreaElement>('#written')!.value).toBe('written while it slept');
 		expect(el.querySelector<HTMLInputElement>('#mixed')!.indeterminate).toBe(true);
 	} finally {
 		done();

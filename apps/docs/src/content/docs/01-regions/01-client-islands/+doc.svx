@@ -185,6 +185,10 @@ An island can sleep for a long time while other scripts run, such as a design-sy
 
 To prevent that, ogygia keeps each island's server markup from the moment the island connects, and hydrates on wake with recovery off. If the walk fails and the live DOM differs from that markup, ogygia puts the server markup back and hydrates that instead, which matches by construction. The island gets `data-og-healed` and, in dev, one warning that names it. Only if that also fails does Svelte render the island client-side, as before (`data-og-recovered`). A heal discards whatever the other script added, so scripts should still leave `<ogygia-region>` subtrees alone; [Who owns the DOM](/docs/regions/dom-ownership) shows where a third-party widget can sit safely.
 
+## When an island throws as it wakes
+
+If the island's component throws on every attempt, the region keeps its server markup and says `island_hydrate_failed` once. The markup it keeps is a fresh copy of the server nodes, so none of the failed component's handlers run on it. What the visitor did before the throw comes with it: typed text, ticked and half-ticked boxes, chosen options and files, an open shadow root's content, and the focus with its selection. A click held while the island woke is replayed onto that markup once. Scroll positions inside the island are not kept, a closed shadow root comes back empty, an `<iframe>` loads again, and a playing `<video>` starts over.
+
 ## Do / don't
 
 | Do                                                                                       | Don't                                                                                                                                         |

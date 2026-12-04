@@ -572,9 +572,7 @@ describe('pnpm formal', () => {
 					],
 					aliased
 				).failures.join('\n'),
-				new RegExp(
-					`^RegionWake: app_calls limits leave by ${name}, which is the app code running`
-				),
+				new RegExp(`^RegionWake: app_calls limits leave by ${name}, which is the app code running`),
 				name
 			);
 	});
