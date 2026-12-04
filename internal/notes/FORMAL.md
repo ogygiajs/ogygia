@@ -119,52 +119,59 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
    that has none, is refused by name, so no model passes by being too small to show what it
    checks (RegionWake at one leave hides `no_detached_check`; at one region, a touch inside a
    mount).
-8. Plant a bug for every property, and, for a design that owes anything, at least one that only a
+8. Read every property the promise states. Each operator a promise the design instances defines
+   must be read by a property the model lists (through any definition, on down), or be named in
+   the model's `unread` with why it is left out (a promise shared by two designs, each checking
+   its part: `Waits` and `Whole` split `StalePromise`). A waiver of an operator a property reads,
+   or of none, is refused. So a model cannot drop a promised property together with its planted
+   bug and still pass.
+9. Plant a bug for every property, and, for a design that owes anything, at least one that only a
    progress check finds (below). `pnpm formal` fails on a model without them.
-9. If the design calls app code (a callback, a module's top-level code, a component, its effects,
-   a later render), say what the app may do there. `APP_CODE`, in `src/run.ts` and apart from the
-   model, lists the kinds of app code the design calls and the moves the docs let the app take in
-   each (take a region off, put one back, touch one, navigate away). The run owns what each move
-   does (`APP_MOVES`): a leave takes one region off the page and leaves the rest, a put back puts
-   one on, a touch takes an armed wake to waking, a navigation takes every region off; a throw
-   ends the app code and either fails it for good or runs it again, and a return ends it and fails
-   nothing. The model never names a step, and never an expression: its `app_calls` names the
-   design's variables that hold the app code running (`call`, a record of its kind, its attempt and
-   its site), what the design keeps of failures (`failed`), each region's place (`page`) and each
-   region's wake (`wake`), each refused by name unless it is a variable. The run writes every
-   predicate over them itself, from the values `APP_CODE` lists (the idle kind, the attempt's
-   field, a region's place on the page, a wake armed and waking): inside app code is the kind not
-   idle, the site is the record past its attempt, the regions are the domain of `page`. So the same
-   predicate holds for every region and every attempt, and no model can narrow where app code runs
-   or where a move can start to some of them (a model that said "inside" only for one region, or
-   only for first attempts, once let a design take a touch away from the rest). `limits`, by move, is the bound the model's sizes put on it (one
-   leave in all), and `sizes` names the variables those sizes bound (`left`, `visit`, `life`,
-   `renders` in `RegionWake`). The run checks:
-   - in every state where the app acts (inside app code, where any step of the app can be taken,
-     or where nothing is busy), wherever a move can start, the app's own step takes it, with its
-     effect and while the same app code still runs, exactly where the model's limit holds
-     (`AppMay_<move>`, `AppWhen(r) <=> ENABLED <<App /\ effect /\ AppRunning' = AppRunning>>_vars`),
-     and inside app code a throw and a return each have theirs. One rule for both sides: a design
-     that narrows what the app may do, in its own code or at the top of a task (an `AppActs` false
-     inside a mount, a `Fires` never taken inside app code, a leave refused while its region wakes,
-     a navigation only inside app code, a component that can never throw), fails by the move's
-     name; a limit of sizes alone that refuses more than a spent size (a leave in a region's last
-     lifetime, a put-back into a lifetime that has not ended) fails by the move too; and a throw or
-     a return, always possible, never stands in for a move. `life` is among `RegionWake`'s sizes
-     because a put-back spends a visit only when it starts a new lifetime; this rule keeps a limit
-     that reads it to exactly that;
-   - each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
-     `~(AppInside /\ AppKind = k)`, must fail), and each move can start somewhere inside each kind
-     (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
-     that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
-     nothing;
-   - a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list, a
-     limit that reads any variable but a size (through the design's definitions, so a variable
-     that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
-     size that is no variable or is the app code running, and a model that calls app code
-     `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
-     body runs to the next definition or module-level unit, so one written from the start of a
-     line is read all the same.
+10. If the design calls app code (a callback, a module's top-level code, a component, its effects,
+    a later render), say what the app may do there. `APP_CODE`, in `src/run.ts` and apart from the
+    model, lists the kinds of app code the design calls and the moves the docs let the app take in
+    each (take a region off, put one back, touch one, navigate away). The run owns what each move
+    does (`APP_MOVES`): a leave takes one region off the page and leaves the rest, a put back puts
+    one on, a touch takes an armed wake to waking, a navigation takes every region off; a throw
+    ends the app code and either fails it for good or runs it again, and a return ends it and fails
+    nothing. The model never names a step, and never an expression: its `app_calls` names the
+    design's variables that hold the app code running (`call`, a record of its kind, its attempt and
+    its site), what the design keeps of failures (`failed`), each region's place (`page`) and each
+    region's wake (`wake`), each refused by name unless it is a variable. The run writes every
+    predicate over them itself, from the values `APP_CODE` lists (the idle kind, the attempt's
+    field, a region's place on the page, a wake armed and waking): inside app code is the kind not
+    idle, the site is the record past its attempt, the regions are the domain of `page`. So the same
+    predicate holds for every region and every attempt, and no model can narrow where app code runs
+    or where a move can start to some of them (a model that said "inside" only for one region, or
+    only for first attempts, once let a design take a touch away from the rest). `limits`, by move, is the bound the model's sizes put on it (one
+    leave in all), and `sizes` names the variables those sizes bound (`left`, `visit`, `life`,
+    `renders` in `RegionWake`). The run checks:
+
+- in every state where the app acts (inside app code, where any step of the app can be taken,
+  or where nothing is busy), wherever a move can start, the app's own step takes it, with its
+  effect and while the same app code still runs, exactly where the model's limit holds
+  (`AppMay_<move>`, `AppWhen(r) <=> ENABLED <<App /\ effect /\ AppRunning' = AppRunning>>_vars`),
+  and inside app code a throw and a return each have theirs. One rule for both sides: a design
+  that narrows what the app may do, in its own code or at the top of a task (an `AppActs` false
+  inside a mount, a `Fires` never taken inside app code, a leave refused while its region wakes,
+  a navigation only inside app code, a component that can never throw), fails by the move's
+  name; a limit of sizes alone that refuses more than a spent size (a leave in a region's last
+  lifetime, a put-back into a lifetime that has not ended) fails by the move too; and a throw or
+  a return, always possible, never stands in for a move. `life` is among `RegionWake`'s sizes
+  because a put-back spends a visit only when it starts a new lifetime; this rule keeps a limit
+  that reads it to exactly that;
+- each kind of app code `APP_CODE` lists is reached (`NeverInAppCode_<kind>`,
+  `~(AppInside /\ AppKind = k)`, must fail), and each move can start somewhere inside each kind
+  (`AppMayReach_<move>_<kind>`, must fail): a design that never calls some app code, or a limit
+  that never holds there (`FALSE`, or one narrowed away from a kind), cannot pass by holding of
+  nothing;
+- a move `APP_CODE` lists that the run gives no effect, a limit on a move it does not list, a
+  limit that reads any variable but a size (through the design's definitions, so a variable
+  that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
+  size that is no variable or is the app code running, and a model that calls app code
+  `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
+  body runs to the next definition or module-level unit, so one written from the start of a
+  line is read all the same.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design

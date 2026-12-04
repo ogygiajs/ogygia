@@ -827,6 +827,25 @@ describe('pnpm formal', () => {
 		);
 	});
 
+	it('runs a model that waives a property of its promise by name, and fails a waiver of one it reads or of none, by the waiver', () => {
+		const whole = model('Whole');
+		assert.deepEqual(check_models([whole], MODULES).failures, []);
+		const { unread: _unread, ...none } = whole;
+		assert.match(
+			check_models([none], MODULES).failures[0] ?? '',
+			/^Whole: no property it lists reads StalePromise!CanStillCome, StalePromise!ValueIsItsState, StalePromise!StaleOnlyWhenOut, and its model does not waive them/
+		);
+		for (const [op, said] of [
+			['StalePromise!Settled', 'which a property it lists reads'],
+			['StalePromise!Nowhere', 'which is no operator of a promise its design instances']
+		] as const)
+			assert.equal(
+				check_models([{ ...whole, unread: { ...whole.unread, [op]: 'a test' } }], MODULES)
+					.failures[0],
+				`Whole: unread waives ${op}, ${said}${op.endsWith('Settled') ? ': a waiver names only what is left out' : ''}`
+			);
+	});
+
 	for (const [antecedent, said] of [
 		['[]<>(\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],
 		['<>[](\\A q \\in Regions : wake[q] # "waking")', '<> (eventually)'],

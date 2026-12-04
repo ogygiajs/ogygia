@@ -114,6 +114,10 @@ interface ModelOf {
 	 *  model: the kinds of app code the design calls and the moves the docs let the app take in
 	 *  each. */
 	readonly app_calls?: AppCalls;
+	/** The operators of a promise its design instances (`Promise!Op`) that no property it lists
+	 *  reads, each with why it is left out. Every other one must be read, so a property is never
+	 *  dropped together with the bug planted for it. */
+	readonly unread?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -189,6 +193,11 @@ export const MODELS: readonly Model[] = [
 				what: 'a move made inside another move goes round without returning, so neither move ever ends'
 			}
 		],
+		unread: {
+			'MachinePromise!NoMoveAfterStop': 'a stopped machine is Waits: Moves has no stop()',
+			'MachinePromise!MovesOnlyWhenIn':
+				'move(from, to) is Waits: Moves models go() and its observers'
+		},
 		today: [],
 		unrigged: MACHINE_UNRIGGED
 	},
@@ -239,6 +248,21 @@ export const MODELS: readonly Model[] = [
 		],
 		owes_nothing:
 			"every step is the app's: a wait, a move, a stop. A wait settles in the step that answers it or puts its state out of reach, so nothing is left in flight between steps",
+		unread: {
+			'StalePromise!NoStalePart':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!SettledOnceClosed':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!Settled':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'StalePromise!NoLateAnswer':
+				'the parts of a wait and its scope are Whole: Waits models one wait on one machine',
+			'MachinePromise!HeardInOrder': 'observers are Moves: Waits has none',
+			'MachinePromise!HeardAll': 'observers are Moves: Waits has none',
+			'MachinePromise!AtMostOnce': "a visit's cleanups are Moves: Waits has none",
+			'MachinePromise!Once': "a visit's cleanups are Moves: Waits has none",
+			'MachinePromise!Returned': 'moves made inside moves are Moves: Waits makes one at a time'
+		},
 		today: [],
 		unrigged: MACHINE_UNRIGGED
 	},
@@ -271,6 +295,14 @@ export const MODELS: readonly Model[] = [
 				what: 'a wait whose parts all settled, one of them STALE, never settles while its scope stays open'
 			}
 		],
+		unread: {
+			'StalePromise!CanStillCome':
+				'a wait on one machine state is Waits: Whole models a wait on its parts',
+			'StalePromise!ValueIsItsState':
+				'a wait on one machine state is Waits: Whole models a wait on its parts',
+			'StalePromise!StaleOnlyWhenOut':
+				'a wait on one machine state is Waits: Whole models a wait on its parts'
+		},
 		today: [],
 		unrigged: MACHINE_UNRIGGED
 	},

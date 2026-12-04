@@ -21,6 +21,8 @@
  * - Each model's sizes are at least their `LEAST`, kept apart from the model (`too_small`).
  * - A bug is planted in a step, never in a property: a property that reads `Bug`, through any
  *   definition it reads on down, is refused (`planted_in_property`).
+ * - Every operator a promise the design instances defines is read by a property the model lists,
+ *   or waived by name with a reason (`unread`, `promise_unread`).
  * - The temporal shape is the run's: `~>` once in a liveness property, `[][A]_vars` once in an
  *   action property, nothing else in any module it reads (`temporal`).
  * - A design that calls app code names the variables that hold what the app does there
@@ -427,6 +429,34 @@ function planted_in_property(m: Model, modules: Record<string, string>): string 
 	return null;
 }
 
+/** Why `m` is refused for a promise it leaves partly unchecked, or null: an operator a promise
+ *  its design instances defines (each one a property the docs promise) that no property the model
+ *  lists reads, through any definition on down, and its model does not waive by name with a
+ *  reason (`unread`); or a waiver of one that is read, or of no such operator. So a model cannot
+ *  drop a promised property together with the bug planted for it. */
+function promise_unread(m: Model, modules: Record<string, string>): string | null {
+	const promised: string[] = [];
+	for (const def of scope_of(m.name, modules).values()) {
+		const promise = instance_of(def);
+		if (def.module !== m.name || promise === null || GENERATED.has(promise)) continue;
+		for (const op of definitions(plain_text(modules[promise] ?? '')).keys())
+			promised.push(`${promise}!${op}`);
+	}
+	const read = new Set<string>();
+	for (const p of [...m.invariants, ...m.properties, ...m.liveness])
+		for (const def of reads_from(modules, m.name, p).keys()) read.add(`${def.module}!${def.name}`);
+	const waived = m.unread ?? {};
+	const dropped = promised.filter((op) => !read.has(op) && waived[op] === undefined);
+	if (dropped.length > 0)
+		return `${m.name}: no property it lists reads ${dropped.join(', ')}, and its model does not waive ${dropped.length === 1 ? 'it' : 'them'} (unread): every property a promise states is checked, or left out by name with a reason, so no model drops one together with its planted bug`;
+	for (const op of Object.keys(waived))
+		if (!promised.includes(op))
+			return `${m.name}: unread waives ${op}, which is no operator of a promise its design instances`;
+		else if (read.has(op))
+			return `${m.name}: unread waives ${op}, which a property it lists reads: a waiver names only what is left out`;
+	return null;
+}
+
 /** Why a model's run is refused, or null: a module it reads states fairness or reads `ENABLED`,
  *  reads `Bugs`, or reads `Bug` other than as `Bug("name")` (so each run plants only the bugs it
  *  names); or its design, or a module it extends, defines what the run builds (the checker would
@@ -446,7 +476,11 @@ function refused(m: Model, modules: Record<string, string>): string | null {
 			if (!BY_NAME.test(read))
 				return `${m.name}: ${name}.tla reads Bug other than as Bug("name") (${read.trim()}): a design asks Bug("name") of one of its planted bugs, by name`;
 	}
-	const one = one_of(m, modules) ?? temporal(m, modules) ?? planted_in_property(m, modules);
+	const one =
+		one_of(m, modules) ??
+		temporal(m, modules) ??
+		planted_in_property(m, modules) ??
+		promise_unread(m, modules);
 	if (one !== null) return one;
 	const built = [...root_of(m, true).text.matchAll(/^(\w+)(?:\([^)]*\))? ==/gm)].map((d) => d[1]!);
 	for (const name of read_by(m, modules, true)) {
