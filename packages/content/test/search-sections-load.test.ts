@@ -22,7 +22,7 @@ const loader: Source<{ headings: Heading[] }> = {
 	refs: async () => [entry]
 };
 
-it('a section reader that does not load fails the index with its own error, and builds no partial index', async () => {
+it('a section reader that does not load rejects the index build with its own error as the cause', async () => {
 	const { outline } = site({
 		outline: content({ loader, schema: v.object({ title: v.string() }) })
 	});
