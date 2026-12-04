@@ -339,6 +339,28 @@ describe('a rules build stops when island code imports a module that bound Kit�
 		expect(() => compiler.check_island_order(g)).not.toThrow();
 	});
 
+	test('ogygia’s own modules a generated island module imports are not island code: core reached by a relative workspace path that binds Kit’s `$app/state` passes', async () => {
+		const compiler = await built();
+		const glue = [...compiler.program.registry].find(
+			([id, e]) => e.role === 'lazy' && compiler.program.island_graph.has(id)
+		)?.[0];
+		expect(glue).toBeDefined();
+		const core = `${ROOT}/../../packages/core/dist`;
+		const g = graph({
+			[glue!]: { static: [`${core}/internal.js`] },
+			[`${core}/internal.js`]: { static: [`${core}/Region.svelte`] },
+			[`${core}/Region.svelte`]: { static: [`${core}/region-parts/plan.svelte.js`] },
+			[`${core}/region-parts/plan.svelte.js`]: { static: [KIT_STATE] }
+		});
+		expect(() => compiler.check_island_order(g)).not.toThrow();
+		const app = graph({
+			[glue!]: { static: [READER] },
+			[READER]: { static: [BELOW] },
+			[BELOW]: { static: [KIT_STATE] }
+		});
+		expect(() => compiler.check_island_order(app)).toThrow(/src\/lib\/below\.ts/);
+	});
+
 	test('a bundler graph that holds none of the island modules fails the rule instead of checking nothing', async () => {
 		const compiler = await built();
 		expect(compiler.program.island_graph.size).toBeGreaterThan(0);
