@@ -131,6 +131,22 @@ const KIT_RUNTIME: Readonly<Record<string, string>> = {
 	`
 };
 
+/** Kit's page state as Kit 2 lays it out: `$app/state` re-exports the page from `state/server.js`,
+ *  which reads it from the request's context, and `$app/state/server.js` resolves too. */
+const KIT_STATE_SPLIT: Readonly<Record<string, string>> = {
+	[`${KIT}/src/runtime/app/state/server.js`]: dedent`
+		import { getContext } from 'svelte';
+		const request = () => getContext('__request__');
+		export const page = { get data() { return request().page.data; } };
+		export const navigating = { get to() { return null; } };
+	`,
+	[`${KIT}/src/runtime/app/state/index.js`]: dedent`
+		import { page as server_page, navigating as server_navigating } from './server.js';
+		export const page = server_page;
+		export const navigating = server_navigating;
+	`
+};
+
 /** The server build's answers for its regions, reads-nothing first (`plugin` null: no seed-shaping
  *  plugin listed), each line it logged pushed to `logged`. `$app` is Kit's runtime directory under
  *  `kit`, the prefix alias Kit sets; `alias` maps more modules. */
@@ -143,13 +159,14 @@ async function answers(
 	vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => {
 		logged.push(a.map(String).join(' '));
 	});
-	write(
-		`${kit}/src/runtime/app/state/index.js`,
-		dedent`
-			export const page = globalThis.__page;
-			export const navigating = globalThis.__navigating;
-		`
-	);
+	if (!fs.existsSync(path.join(root, kit, 'src/runtime/app/state/index.js')))
+		write(
+			`${kit}/src/runtime/app/state/index.js`,
+			dedent`
+				export const page = globalThis.__page;
+				export const navigating = globalThis.__navigating;
+			`
+		);
 	for (const [rel, text] of Object.entries(KIT_RUNTIME))
 		if (!fs.existsSync(path.join(root, kit, rel))) write(path.join(kit, rel), text);
 	const out = (await build({
@@ -275,9 +292,9 @@ describe("a server build's answer through a barrel", () => {
 });
 
 describe("a server build's answer with no seed-shaping plugin", () => {
-	const SAID_RE = /ogygiajs\.dev\/e\/page_reads_by_import/g;
+	const SAID_RE = /ogygiajs\.dev\/e\/page_reads_unshaken/g;
 
-	it("a region whose tree never imports Kit's page modules reads nothing, and the build says once how it answered", async () => {
+	it("a region whose tree never imports Kit's page modules still looks its page up, and the build says once why", async () => {
 		app('Plain.svelte', {
 			'src/lib/Plain.svelte': dedent`
 				<script>
@@ -288,32 +305,82 @@ describe("a server build's answer with no seed-shaping plugin", () => {
 			'src/lib/fmt.ts': 'export const format = (n) => `#${n}`;'
 		});
 		const logged: string[] = [];
-		expect(await answer(null, logged)).toBe(false);
+		expect(await answers(null, logged)).toEqual([]);
 		expect(logged.join('\n').match(SAID_RE)).toHaveLength(1);
 	});
 
-	it("a region whose tree imports Kit's page modules reads its page, whatever it takes", async () => {
-		app('Busy.svelte', {
-			'src/lib/Busy.svelte': dedent`
+	it("a region taking the page from Kit's `$app/state/server.js` looks its page up", async () => {
+		app('Deep.svelte', {
+			...KIT_STATE_SPLIT,
+			'src/lib/Deep.svelte': dedent`
 				<script>
-					import { navigating } from '$app/state';
+					import { page } from '$app/state/server.js';
 				</script>
-				<p>{navigating ? 'busy' : 'idle'}</p>
+				<p>{page.data.user}</p>
 			`
 		});
-		expect(await answer(null)).toBe(true);
+		expect(await answers(null)).toEqual([]);
 	});
 
-	it('a region reading its page reads it with Kit installed outside node_modules/@sveltejs/kit', async () => {
-		app('Loc.svelte', {
-			'src/lib/Loc.svelte': dedent`
+	it("a region reading Kit's request context directly looks its page up", async () => {
+		app('Ctx.svelte', {
+			'src/lib/Ctx.svelte': dedent`
 				<script>
-					import { page } from '$app/state';
+					import { getContext } from 'svelte';
+					const request = getContext('__request__');
 				</script>
-				<p>{page.data.locale}</p>
+				<p>{request.page.data.user}</p>
 			`
 		});
-		expect(await answers(null, [], {}, 'kit/packages/kit')).toEqual([true]);
+		expect(await answers(null)).toEqual([]);
+	});
+});
+
+describe("a server build's answer takes every module of Kit's page state as Kit's page module", () => {
+	it("a region taking the page from `$app/state/server.js`, where Kit's page lives, reads its page", async () => {
+		app('Deep.svelte', {
+			...KIT_STATE_SPLIT,
+			'src/lib/Deep.svelte': dedent`
+				<script>
+					import { page } from '$app/state/server.js';
+				</script>
+				<p>{page.data.user}</p>
+			`
+		});
+		expect(await answers(reads_plugin({}))).toEqual([true]);
+	});
+
+	it('a region whose helper takes the page from `$app/state/server.js` reads its page', async () => {
+		app('Helped.svelte', {
+			...KIT_STATE_SPLIT,
+			'src/lib/Helped.svelte': dedent`
+				<script>
+					import { user } from '$lib/user.ts';
+				</script>
+				<p>{user()}</p>
+			`,
+			'src/lib/user.ts': dedent`
+				import { page } from '$app/state/server.js';
+				export const user = () => page.data.user;
+			`
+		});
+		expect(await answers(reads_plugin({}))).toEqual([true]);
+	});
+
+	it('a region whose pinned reader the bundler puts in a chunk of its own reads its page', async () => {
+		app('Lazy.svelte', {
+			'src/lib/Lazy.svelte': dedent`
+				<script>
+					const user = import('$lib/reader.ts').then((m) => m.user());
+				</script>
+				<p>{typeof user}</p>
+			`,
+			'src/lib/reader.ts': dedent`
+				import { page } from '$app/state';
+				export const user = () => page.data.user;
+			`
+		});
+		expect(await answers(reads_plugin({ 'src/lib/reader.ts': new Set(['user']) }))).toEqual([true]);
 	});
 });
 

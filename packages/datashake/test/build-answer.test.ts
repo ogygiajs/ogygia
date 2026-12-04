@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build, type Rollup } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import type { PreprocessorGroup } from 'svelte/compiler';
 import { dedent } from '@ogygia/core/contract';
 import { ogygia } from '@ogygia/compiler/vite';
 import { datashake } from '../src/vite.ts';
@@ -51,10 +52,20 @@ function app(files: Record<string, string>, kit = KIT): void {
 		`
 	);
 	write(
+		`${kit}/src/runtime/app/state/server.js`,
+		dedent`
+			import { getContext } from 'svelte';
+			const request = () => getContext('__request__');
+			export const page = { get data() { return request().page.data; } };
+			export const navigating = { get to() { return null; } };
+		`
+	);
+	write(
 		`${kit}/src/runtime/app/state/index.js`,
 		dedent`
-			export const page = globalThis.__page;
-			export const navigating = globalThis.__navigating;
+			import { page as server_page, navigating as server_navigating } from './server.js';
+			export const page = server_page;
+			export const navigating = server_navigating;
 		`
 	);
 	write(
@@ -70,8 +81,13 @@ function app(files: Record<string, string>, kit = KIT): void {
 	fs.symlinkSync(svelte_dir, path.join(root, 'node_modules', 'svelte'), 'dir');
 }
 
-/** The server build's answer for the region. `alias` adds spellings of more modules. */
-async function answer(alias: Record<string, string> = {}, kit = KIT): Promise<boolean[]> {
+/** The server build's answer for the region. `alias` adds spellings of more modules; `preprocess`
+ *  is the app's Svelte preprocessor. */
+async function answer(
+	alias: Record<string, string> = {},
+	kit = KIT,
+	preprocess?: PreprocessorGroup
+): Promise<boolean[]> {
 	vi.spyOn(console, 'log').mockImplementation(() => {});
 	const out = (await build({
 		root,
@@ -88,7 +104,7 @@ async function answer(alias: Record<string, string> = {}, kit = KIT): Promise<bo
 			]
 		},
 		ssr: { noExternal: ['page-user'] },
-		plugins: [...ogygia(), datashake(), svelte({ configFile: false })],
+		plugins: [...ogygia(), datashake(), svelte({ configFile: false, preprocess })],
 		build: { write: false, ssr: path.join(root, 'src', 'server.ts'), minify: false }
 	})) as Rollup.RolldownOutput;
 	const values: boolean[] = [];
@@ -141,7 +157,7 @@ describe("a real server build's answer, under another spelling of Kit's page mod
 		expect(await answer({ '$kit-state': `${KIT}/src/runtime/app/state/index.js` })).toEqual([true]);
 	});
 
-	it('a region taking only `navigating`, from `$app/state` and from `$app/state/index.js`, reads nothing of its page', async () => {
+	it("a region taking only `navigating` from Kit's page modules still reads its page: the import alone counts", async () => {
 		app({
 			'src/lib/Region.svelte': dedent`
 				<script>
@@ -151,7 +167,71 @@ describe("a real server build's answer, under another spelling of Kit's page mod
 				<p>{navigating === also ? 'same' : 'busy'}</p>
 			`
 		});
-		expect(await answer()).toEqual([false]);
+		expect(await answer()).toEqual([true]);
+	});
+
+	it("a region taking the page from `$app/state/server.js`, where Kit's page lives, reads its page", async () => {
+		app({
+			'src/lib/Region.svelte': dedent`
+				<script>
+					import { page } from '$app/state/server.js';
+				</script>
+				<p>{page.data.user}</p>
+			`
+		});
+		expect(await answer()).toEqual([true]);
+	});
+
+	it('a region whose helper takes the page from `$app/state/server.js` reads its page', async () => {
+		app({
+			'src/lib/Region.svelte': dedent`
+				<script>
+					import { user } from '$lib/user.ts';
+				</script>
+				<p>{user()}</p>
+			`,
+			'src/lib/user.ts': dedent`
+				import { page } from '$app/state/server.js';
+				export const user = () => page.data.user;
+			`
+		});
+		expect(await answer()).toEqual([true]);
+	});
+
+	it('a region importing `navigating` whose page read a Svelte preprocessor adds reads its page', async () => {
+		app({
+			'src/lib/Region.svelte': dedent`
+				<script>
+					import { navigating } from '$app/state';
+				</script>
+				<p>{navigating.to}</p><!--INJECT-->
+			`
+		});
+		const preprocess: PreprocessorGroup = {
+			markup: ({ content }) => ({
+				code: content
+					.replace(
+						"import { navigating } from '$app/state';",
+						"import { navigating, page as injected } from '$app/state';"
+					)
+					.replace('<!--INJECT-->', '<p>{injected.data.user}</p>')
+			})
+		};
+		expect(await answer({}, KIT, preprocess)).toEqual([true]);
+	});
+
+	it("a region importing `navigating` that reads Kit's request context directly reads its page", async () => {
+		app({
+			'src/lib/Region.svelte': dedent`
+				<script>
+					import { getContext } from 'svelte';
+					import { navigating } from '$app/state';
+					const request = getContext('__request__');
+				</script>
+				<p>{navigating.to}{request.page.data.user}</p>
+			`
+		});
+		expect(await answer()).toEqual([true]);
 	});
 });
 

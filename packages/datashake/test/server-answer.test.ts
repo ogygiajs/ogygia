@@ -13,6 +13,7 @@ import {
 import { page_reads } from '../src/index.ts';
 
 const KIT_STATE = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js';
+const KIT_STATE_SERVER = '/app/node_modules/@sveltejs/kit/src/runtime/app/state/server.js';
 const PLACEHOLDER =
 	'(() => { try { return JSON.parse("__OGYGIA_PAGE_DATA_READS__"); } catch { return null; } })()';
 
@@ -28,6 +29,7 @@ async function answer(
 	for (const [id, m] of Object.entries(modules)) reads.module(id, m.code);
 	await reads.settle(async (specifier) => {
 		if (specifier === '$app/state') return { id: KIT_STATE };
+		if (specifier === '$kit-server') return { id: KIT_STATE_SERVER };
 		const lib = specifier.replace(/^\$lib\//, '/app/src/lib/');
 		const id = [lib, `${lib}.ts`, `${lib}.svelte`].find((f) => f in modules);
 		return id ? { id } : null;
@@ -59,7 +61,11 @@ async function answer(
 		P: false,
 		outHash: new Map<string, number>()
 	};
-	const graph: Record<string, Module> = { ...modules, [KIT_STATE]: { code: '' } };
+	const graph: Record<string, Module> = {
+		...modules,
+		[KIT_STATE]: { code: '' },
+		[KIT_STATE_SERVER]: { code: '' }
+	};
 	const out = new Compiler(program, profiler, ctx).relocate(
 		PLACEHOLDER,
 		{
@@ -84,7 +90,27 @@ async function answer(
 }
 
 describe("the build's answer, from datashake's reads", () => {
-	it('a region whose tree imports only `navigating` from $app/state reads nothing of its page', async () => {
+	it("a region whose read keys are pinned but that also takes the page from another module of Kit's page state reads its page", async () => {
+		expect(
+			await answer(
+				{ aaaaaaaaaaaa: '/app/src/lib/Url.svelte' },
+				{
+					'/app/src/lib/Url.svelte': {
+						code: dedent`
+							<script>
+								import { page } from '$app/state';
+								import { page as server_page } from '$kit-server';
+							</script>
+							<p>{page.url.pathname}{server_page.data.user}</p>
+						`,
+						imports: [KIT_STATE, KIT_STATE_SERVER]
+					}
+				}
+			)
+		).toEqual({ aaaaaaaaaaaa: true });
+	});
+
+	it('a region whose tree imports only `navigating` from $app/state still reads its page: the import alone counts', async () => {
 		expect(
 			await answer(
 				{ aaaaaaaaaaaa: '/app/src/lib/Spinner.svelte' },
@@ -107,7 +133,7 @@ describe("the build's answer, from datashake's reads", () => {
 					}
 				}
 			)
-		).toEqual({ aaaaaaaaaaaa: false });
+		).toEqual({ aaaaaaaaaaaa: true });
 	});
 
 	it('a region whose tree reads a page.data key, or takes the page store as a namespace, reads its page', async () => {
