@@ -3,7 +3,7 @@ import type { Heading, LinkRef } from './index.ts';
 import { region } from '@ogygia/core';
 import { prebaked_region } from '@ogygia/core/internal';
 import { OgygiaError } from './messages/runtime.ts';
-import { compiled_sections, type PageSection } from './markdown/sections.ts';
+import { compiled_sections, is_page_section } from './markdown/sections.ts';
 import {
 	defineSource,
 	toRawSource,
@@ -33,16 +33,6 @@ function as_object(value: unknown, label: string): Record<string, unknown> {
 		});
 	}
 	return value as Record<string, unknown>;
-}
-
-function is_page_section(value: unknown): value is PageSection {
-	return (
-		typeof value === 'object' &&
-		value !== null &&
-		'heading' in value &&
-		'text' in value &&
-		typeof value.text === 'string'
-	);
 }
 
 /** Meta the markdown source derives: h2–h4 headings (for a TOC) and every markdown link (for the

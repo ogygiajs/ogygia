@@ -1,22 +1,14 @@
 import type { Heading } from '../index.ts';
 import { OgygiaError } from '../messages/runtime.ts';
 import { page_parse } from '../markdown/page-parse.ts';
-import { compiled_sections, fold_sections, type PageSection } from '../markdown/sections.ts';
+import {
+	compiled_sections,
+	fold_sections,
+	is_heading,
+	type PageSection
+} from '../markdown/sections.ts';
 
 type IndexedPage = { source?: () => Promise<string>; meta?: unknown };
-
-function is_heading(value: unknown): value is Heading {
-	return (
-		typeof value === 'object' &&
-		value !== null &&
-		'depth' in value &&
-		(value.depth === 2 || value.depth === 3 || value.depth === 4) &&
-		'id' in value &&
-		typeof value.id === 'string' &&
-		'text' in value &&
-		typeof value.text === 'string'
-	);
-}
 
 function headings_of(meta: unknown): Heading[] {
 	if (typeof meta !== 'object' || meta === null || !('headings' in meta)) return [];

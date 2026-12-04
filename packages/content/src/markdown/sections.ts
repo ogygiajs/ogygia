@@ -7,6 +7,30 @@ const WS_G = /\s+/g;
 /** One search chunk of a page: the lead (`heading: null`), or a collected heading and its text. */
 export type PageSection = { heading: Heading | null; text: string };
 
+export function is_heading(value: unknown): value is Heading {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'depth' in value &&
+		(value.depth === 2 || value.depth === 3 || value.depth === 4) &&
+		'id' in value &&
+		typeof value.id === 'string' &&
+		'text' in value &&
+		typeof value.text === 'string'
+	);
+}
+
+export function is_page_section(value: unknown): value is PageSection {
+	return (
+		typeof value === 'object' &&
+		value !== null &&
+		'heading' in value &&
+		(value.heading === null || is_heading(value.heading)) &&
+		'text' in value &&
+		typeof value.text === 'string'
+	);
+}
+
 /** How to load the sections a compiled page's parse read, by the page module's `source`
  *  function. */
 export const compiled_sections: WeakMap<
