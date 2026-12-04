@@ -16,6 +16,7 @@ import {
 } from '../../../core/src/runtime/html-sink.ts';
 import { restore, restore_adopt } from '../../src/restore.ts';
 import { report_restores } from '../../src/restore-report.ts';
+import { saying } from '../../src/said.ts';
 import { install_rules, runtime_rules } from '../../../core/src/runtime/rules.ts';
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
 
@@ -172,7 +173,7 @@ test('a shadow sheet a host names but the page lacks is said once per key, with 
 		{ kind: 'sheet', host: 'demo-card', key: 'demo-other.shadow' }
 	];
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalled());
+	await saying.settled();
 	const lines = said.mock.calls.map((c) => String(c[0]));
 	expect(lines.filter((l) => l.includes('restore_sheet_missing'))).toHaveLength(2);
 	expect(lines.some((l) => l.includes('demo-missing.shadow'))).toBe(true);
@@ -191,8 +192,7 @@ test('production: a late restore is said once per page and host tag, with its co
 		{ kind: 'late', host: 'demo-link' }
 	];
 	report_restores();
-	// (the wording loads when there is something to say, off the boot)
-	await vi.waitFor(() => expect(said).toHaveBeenCalled());
+	await saying.settled();
 	const lines = said.mock.calls.map((c) => String(c[0]));
 	expect(lines.filter((l) => l.includes('restore_late'))).toHaveLength(2);
 	expect(lines.some((l) => l.includes('demo-card'))).toBe(true);
@@ -210,7 +210,7 @@ test('a host that cannot have a shadow root is said once per page and host tag, 
 		{ kind: 'invalid', host: 'x-b' }
 	);
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalled());
+	await saying.settled();
 	const lines = said.mock.calls.map((c) => String(c[0]));
 	expect(lines.filter((l) => l.includes('restore_host_invalid'))).toHaveLength(2);
 	expect(lines.some((l) => l.includes('<a>'))).toBe(true);

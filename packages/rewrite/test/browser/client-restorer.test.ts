@@ -2,9 +2,10 @@
 // restorer inline; a page whose document carried none loads the realm's copy at boot, a chunk of its
 // own, so no boot carries it. An answer parsed before the copy is in waits for it (core's
 // region_fragment holds the answer until the hook's promise settles), and comes out restored.
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { PageGlobals } from '@ogygia/core/plugin/client';
 import client from '../../src/client.ts';
+import { saying } from '../../src/said.ts';
 import { restore } from '../../src/restore.ts';
 import { transformMarkup } from '../../src/reversible.ts';
 import { fake_scoped } from '../fixtures/fake-scoped-render.ts';
@@ -18,7 +19,26 @@ afterEach(() => {
 	delete w.__og_restore_ready;
 	delete w.__og_carry;
 	w.__og_waiting = undefined;
+	w.__og_restore_log = undefined;
 	document.body.replaceChildren();
+	vi.restoreAllMocks();
+});
+
+test('a mismatch the document’s own restore recorded is said once the boot has reported, and the saying holds no wait', async () => {
+	const printed = vi.spyOn(console, 'error').mockImplementation(() => {});
+	w.__og_restore = restore as NonNullable<PageGlobals['__og_restore']>;
+	w.__og_restore_log = [{ kind: 'mismatch', host: 'demo-card', t: 0, diff: 'at <p>: text' }];
+	client.boot!({ kitPage: false });
+	const tpl = document.createElement('template');
+	tpl.innerHTML = '<p>in</p>';
+	expect(client.hooks!.answerParsed!({ fragment: tpl.content })).toBeUndefined();
+	await w.__og_restore_ready;
+	await saying.settled();
+	expect(printed).toHaveBeenCalledTimes(1);
+	expect(String(printed.mock.calls[0][0])).toContain('restore_markup_broken');
+	expect(String(printed.mock.calls[0][0])).toContain('at <p>: text');
+	w.__og_restore_log = [];
+	client.boot!({ kitPage: false });
 });
 
 /** An answer a scoped render reshaped, parsed inert as the runtime parses one. */

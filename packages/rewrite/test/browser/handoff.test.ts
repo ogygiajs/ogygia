@@ -7,6 +7,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { transformMarkup } from '../../src/reversible.ts';
 import { restore, restore_adopt } from '../../src/restore.ts';
 import { report_restores } from '../../src/restore-report.ts';
+import { saying } from '../../src/said.ts';
 import { morph_children } from '../../../core/src/runtime/morph.ts';
 
 const SHEET = '<template data-og-head="demo-card.shadow">b{color:rgb(255, 0, 0)}</template>';
@@ -261,8 +262,8 @@ test('an og-handoff value neither adopt nor replace is adopt, logged and said wi
 		{ kind: 'handoff', host: 'demo-odd', key: 'swap' }
 	);
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(3));
-	await new Promise((r) => setTimeout(r, 50));
+	await saying.settled();
+	expect(said).toHaveBeenCalledTimes(3);
 	const lines = said.mock.calls.map((c) => String(c[0]));
 	expect(lines.filter((l) => l.includes('restore_handoff_unknown'))).toHaveLength(3);
 	expect(lines.filter((l) => l.includes('<demo-odd> has og-handoff="swap"'))).toHaveLength(1);
@@ -547,7 +548,8 @@ test('a bare or empty og-handoff is adopt, logged with its empty value once per 
 	expect(log.map(({ host, key }) => ({ host, key }))).toEqual([{ host: 'demo-bare', key: '' }]);
 	const said = vi.spyOn(console, 'warn').mockImplementation(() => {});
 	report_restores();
-	await vi.waitFor(() => expect(said).toHaveBeenCalledTimes(1));
+	await saying.settled();
+	expect(said).toHaveBeenCalledTimes(1);
 	expect(String(said.mock.calls[0][0])).toContain('restore_handoff_unknown');
 	expect(String(said.mock.calls[0][0])).toContain('og-handoff=""');
 	w.__og_restore_log = [];
