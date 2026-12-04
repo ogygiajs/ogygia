@@ -57,6 +57,7 @@ function cx(program: Program, order: readonly string[]): RelocateCx {
 		module_ids: () => [],
 		rendered: () => true,
 		page_reads: null,
+		kit: { pages: new Set(), runtime: null },
 		note_page_reads: () => {}
 	};
 }

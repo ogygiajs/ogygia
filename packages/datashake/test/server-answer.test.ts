@@ -61,7 +61,8 @@ async function answer(
 			server: true,
 			relocated: new Map(),
 			late_server_regions: new Map(),
-			page_reads: null
+			page_reads: null,
+			kit: { pages: new Set([KIT_STATE]), runtime: '/app/node_modules/@sveltejs/kit/src/runtime/' }
 		},
 		{
 			graph: (id) =>

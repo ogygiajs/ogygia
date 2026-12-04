@@ -3,8 +3,47 @@ import { server_regions } from './server-manifest.ts';
 import type { Program } from '../program.ts';
 import type { PageReadsSink } from '../ctx.ts';
 
-const KIT_PAGE_MODULE_RE = /\/@sveltejs\/kit\/src\/runtime\/app\/(?:state|stores)(?:[/.]|$)/;
-const KIT_RUNTIME_RE = /\/@sveltejs\/kit\/src\/runtime\//;
+const KIT_PAGE_SPECIFIERS: readonly string[] = ['$app/state', '$app/stores'];
+const KIT_RUNTIME_APP = '/runtime/app/';
+
+/** Kit's modules as this build resolves them: its page modules, and the runtime directory that
+ *  holds them. */
+export interface KitModules {
+	/** The ids `$app/state` and `$app/stores` resolve to (query-less, forward slashes). */
+	readonly pages: ReadonlySet<string>;
+	/** Kit's runtime directory (ending in `/`), the parent of the page modules' `app/`; null when
+	 *  they sit in no `runtime/app/` directory, and then the walk goes on through Kit's runtime. */
+	readonly runtime: string | null;
+}
+
+/** Kit's page modules and runtime, found by resolving `$app/state` and `$app/stores` the way the
+ *  build resolves them (a linked or workspace Kit has no `@sveltejs/kit` in its path). Null when
+ *  neither resolves. */
+export async function kit_modules(
+	resolve: (specifier: string) => Promise<{ id: string } | null | undefined>
+): Promise<KitModules | null> {
+	const pages = new Set<string>();
+	for (const specifier of KIT_PAGE_SPECIFIERS) {
+		let resolved: { id: string } | null | undefined = null;
+		try {
+			resolved = await resolve(specifier);
+			// oxlint-disable-next-line ogygia/no-silent-failures -- a Kit without this module (Kit 3 has no $app/stores) leaves it out; none resolving answers null, which the build reports
+		} catch {
+			resolved = null;
+		}
+		if (resolved?.id) pages.add(clean(resolved.id));
+	}
+	if (!pages.size) return null;
+	let runtime: string | null = null;
+	for (const page of pages) {
+		const at = page.lastIndexOf(KIT_RUNTIME_APP);
+		if (at >= 0) {
+			runtime = page.slice(0, at + KIT_RUNTIME_APP.length - 'app/'.length);
+			break;
+		}
+	}
+	return { pages, runtime };
+}
 
 /** A module as the bundler's graph knows it. */
 export type GraphInfo = {
@@ -23,6 +62,9 @@ export interface PageReadCx {
 	/** The seed-shaping plugin's answers (`datashake()`); null when none is listed, and then the
 	 *  import graph alone answers. */
 	readonly page_reads: Pick<PageReadsSink, 'keys' | 'route' | 'none' | 'why'> | null;
+	/** Kit's modules as the server build resolves them ({@link kit_modules}); null when they did
+	 *  not resolve, and then every region looks its page up. */
+	readonly kit: KitModules | null;
 }
 
 /** Why a server region reads its page: the import chain from its component to the first module
@@ -51,11 +93,16 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
  * reach code other requests run: Kit's runtime (whose server root imports the app's hooks, and
  * through them every region) and the server regions' loader (each region it loads renders in its
  * own request, under its own answer). Kit's page modules are still judged through their importers.
+ *
+ * Null when Kit's page modules did not resolve: then no module can be told apart as their importer,
+ * and every region looks its page up.
  */
-export function page_read_answers(cx: PageReadCx): PageReadAnswers {
+export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 	const page_reads = cx.page_reads;
-	const imports_kit_page = (ids: readonly string[]) =>
-		ids.some((d) => KIT_PAGE_MODULE_RE.test(clean(d)));
+	const kit = cx.kit;
+	if (!kit) return null;
+	const is_kit_page = (id: string) => kit.pages.has(clean(id));
+	const imports_kit_page = (ids: readonly string[]) => ids.some(is_kit_page);
 	const unread = page_reads
 		? 'it imports $app/state or $app/stores, and seed shaping never read it'
 		: 'it imports $app/state or $app/stores, and no seed-shaping plugin (datashake()) is listed to read what it takes';
@@ -86,7 +133,7 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers {
 			}
 			if (page_reads.none(c)) return null;
 		}
-		if (KIT_PAGE_MODULE_RE.test(c)) return null;
+		if (kit.pages.has(c)) return null;
 		if (
 			info &&
 			(imports_kit_page(info.importedIds) || imports_kit_page(info.dynamicallyImportedIds))
@@ -102,8 +149,10 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers {
 		if (ids) ids.push(id);
 		else ids_by_path.set(c, [id]);
 	}
+	const runtime = kit.runtime;
 	const dispatches = (id: string) =>
-		KIT_RUNTIME_RE.test(clean(id)) || id.replace(/^\0/, '') === V_SERVER_REGIONS;
+		(runtime !== null && clean(id).startsWith(runtime)) ||
+		id.replace(/^\0/, '') === V_SERVER_REGIONS;
 	const proven_clean = new Set<string>();
 	const cause_of = (roots: readonly string[]): PageReadCause | null => {
 		const from = new Map<string, string | null>();

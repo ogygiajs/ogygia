@@ -7,7 +7,16 @@ import { CompileCtx, Compiler, Program, normalize_import_keys } from '../src/ind
 import { partial_ctx_init } from './_compile-ctx.ts';
 import { code_fn } from './_code-fn.ts';
 import { page_read_report } from '../src/link/build-output.ts';
-import type { PageReadAnswers } from '../src/link/page-read-answers.ts';
+import type { KitModules, PageReadAnswers } from '../src/link/page-read-answers.ts';
+
+/** Kit's modules as an app's server build resolves `$app/state` and `$app/stores`. */
+const KIT: KitModules = {
+	pages: new Set([
+		'/app/node_modules/@sveltejs/kit/src/runtime/app/state/index.js',
+		'/app/node_modules/@sveltejs/kit/src/runtime/app/stores.js'
+	]),
+	runtime: '/app/node_modules/@sveltejs/kit/src/runtime/'
+};
 
 // the manifest's placeholder as the server manifest emits it (a string literal no bundler folds)
 const PLACEHOLDER =
@@ -91,7 +100,8 @@ describe('the page-data reads relocation', () => {
 		server: true,
 		relocated: new Map<string, number>(),
 		late_server_regions: new Map<string, string>(),
-		page_reads: null as PageReadAnswers | null
+		page_reads: null as PageReadAnswers | null,
+		kit: KIT
 	});
 
 	test('a reader anywhere in the tree (a dynamic import too) → true; none (a cycle too) → false', () => {
@@ -221,7 +231,15 @@ describe('the page-data relocation: a page reader seed shaping could not read', 
 		server: true,
 		relocated: new Map<string, number>(),
 		late_server_regions: new Map<string, string>(),
-		page_reads: null as PageReadAnswers | null
+		page_reads: null as PageReadAnswers | null,
+		kit: KIT
+	});
+
+	test("with Kit's page modules unresolved, every region looks its page up", () => {
+		const c = compiler_with({ aaaaaaaaaaaa: '/app/Hole.svelte' }, null);
+		const leg = { ...server_leg(), kit: null };
+		expect(value_of(c.relocate(PLACEHOLDER, leg, bundle)!.code)).toBeNull();
+		expect(leg.page_reads).toBeNull();
 	});
 
 	test('a hole reading the page through a $lib re-export looks up page.data', () => {
@@ -347,7 +365,8 @@ describe('the page-read report', () => {
 			server: true,
 			relocated: new Map<string, number>(),
 			late_server_regions: new Map<string, string>(),
-			page_reads: null as PageReadAnswers | null
+			page_reads: null as PageReadAnswers | null,
+			kit: KIT
 		};
 		c.relocate(PLACEHOLDER, leg, bundle);
 		expect(leg.page_reads).not.toBeNull();
@@ -372,7 +391,8 @@ describe('the page-read report', () => {
 			server: true,
 			relocated: new Map<string, number>(),
 			late_server_regions: new Map<string, string>(),
-			page_reads: null as PageReadAnswers | null
+			page_reads: null as PageReadAnswers | null,
+			kit: KIT
 		};
 		const kit_graph: Record<string, { importedIds: string[]; dynamicallyImportedIds: string[] }> = {
 			...graph,

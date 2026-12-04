@@ -2006,7 +2006,7 @@ export class Compiler implements CoreApp {
 	 */
 	relocate(
 		code: string,
-		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads'>,
+		leg: Pick<BuildLeg, 'server' | 'relocated' | 'late_server_regions' | 'page_reads' | 'kit'>,
 		bundle: Pick<
 			RelocateCx,
 			'graph' | 'module_ids' | 'rendered' | 'chunk_file' | 'file_name' | 'facade_file'
@@ -2024,6 +2024,7 @@ export class Compiler implements CoreApp {
 			module_ids: bundle.module_ids,
 			rendered: bundle.rendered,
 			page_reads: ctx.page_reads,
+			kit: leg.kit,
 			note_page_reads: (answers) => {
 				leg.page_reads = answers;
 			},

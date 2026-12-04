@@ -1235,6 +1235,18 @@ export const BUILD_REPORTS = {
 			\`navigating\`. List \`datashake()\` beside \`ogygia()\` and the build reads each module
 			for what it takes. Said once per build.
 		`
+	},
+	page_reads_kit_unresolved: {
+		text: (): string =>
+			'page lookups: $app/state and $app/stores did not resolve in the server build, so each request for a server region looks its page up',
+		details: (): string => prose`
+			The build finds Kit's page modules by resolving \`$app/state\` and \`$app/stores\` as the
+			server build does, then marks a region as reading its page when its code imports them.
+			Neither resolved here, so no region can be told apart, and each one looks its page up
+			first: one more run of the page's server \`load\` functions per request. A SvelteKit
+			build sets the \`$app\` alias; a build without it (a test harness, a custom Vite config)
+			gets this answer.
+		`
 	}
 };
 

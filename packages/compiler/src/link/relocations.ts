@@ -89,6 +89,7 @@ const PAGE_DATA_READS: Relocation = {
 	server_only: true,
 	value(cx) {
 		const answers = page_read_answers(cx);
+		if (!answers) return () => 'null';
 		cx.note_page_reads(answers);
 		const out: Record<string, boolean> = {};
 		for (const [iid, cause] of answers) out[iid] = cause !== null;

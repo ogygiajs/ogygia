@@ -136,6 +136,8 @@ import {
 	summarize_chunk_contents
 } from '../link/island-deps.ts';
 import { page_read_report, report_seed_shaping } from '../link/build-output.ts';
+import { kit_modules } from '../link/page-read-answers.ts';
+import { server_regions } from '../link/server-manifest.ts';
 import { unpatched } from '../link/relocations.ts';
 import { bundler_reshake, shake_server_bundle, type ShakeBundle } from '../link/dead-exports.ts';
 import { emit_island_deps_handoff, refuse_client_secrets } from '../link/build-output.ts';
@@ -1025,8 +1027,10 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 			},
 
 			async renderStart() {
-				if (is_build && leg_of(this).server)
-					await page_reads?.settle((s, importer) => this.resolve(s, importer));
+				const leg = leg_of(this);
+				if (!is_build || !leg.server) return;
+				leg.kit = await kit_modules((s) => this.resolve(s));
+				await page_reads?.settle((s, importer) => this.resolve(s, importer));
 			},
 
 			renderChunk(code, chunk, _options, meta) {
@@ -1080,6 +1084,8 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				for (const r of unpatched(leg.server, chunks))
 					warn('relocation_unpatched', { name: r.name, leg: leg.name });
 				if (leg.server) {
+					if (leg.kit === null && server_regions(compiler.program).length)
+						console.log(line('page_reads_kit_unresolved'));
 					if (leg.page_reads?.size) {
 						if (!page_reads)
 							console.log(line('page_reads_by_import', { regions: leg.page_reads.size }));
