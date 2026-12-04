@@ -30,7 +30,7 @@ import { bridge } from '../bridge.ts';
 import { RegionStore } from '../region-store.ts';
 import { transform_containers } from './containers.ts';
 import { transform_tabs } from './tabs.ts';
-import { parse_yaml } from './frontmatter.ts';
+import { is_map, parse_yaml } from './frontmatter.ts';
 import { error_at } from './text-ranges.ts';
 import { module_script, try_region_emit } from './region-emit.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
@@ -41,7 +41,6 @@ import {
 	fence_config_key,
 	fence_highlighter,
 	get_highlighter,
-	highlight_key,
 	slotted_pre,
 	svelte_blocks,
 	type MarkdownHighlightOptions
@@ -372,6 +371,8 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 	let config_key: string[] | null = null;
 	const doc_cache = new BuildCache<Kept>('markup');
 	const docs_store = new RegionStore('docs');
+	const fence_key = (): string[] =>
+		(config_key ??= fence_config_key(cfg, pipeline, code?.cacheSalt, installed_now()));
 	const doc_sig = (extensions_now: readonly MarkdownExtension[]) => {
 		fixed_sig ??= [
 			String(region_mode),
@@ -384,12 +385,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 			String(codeIds),
 			cache_identity(parsePlugins),
 			cache_identity({ templates, defaultTemplate, selectTemplate, math }),
-			highlight_key(cfg),
-			String(cfg.wrapperClass),
-			installed_now(),
-			cache_identity(pipeline.meta),
-			pipeline.variants.map((g) => `${g.pref.name}:${cache_identity(g.generate)}`).join(','),
-			code?.cacheSalt ?? ''
+			...fence_key()
 		].join('\0');
 		return [
 			fixed_sig,
@@ -438,7 +434,6 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 				code_ids: codeIds,
 				overrides: override_tags
 			});
-			config_key ??= fence_config_key(cfg, pipeline, code?.cacheSalt, installed_now());
 			let result: CompileResult;
 			let sections: PageSection[];
 			try {
@@ -447,7 +442,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 						await get_highlighter(cfg),
 						cfg,
 						pipeline,
-						config_key,
+						fence_key(),
 						doc.facts.code_id
 					)
 				);
@@ -469,9 +464,7 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 					frontmatter: {
 						parse: (fm: string) => {
 							const data = parse_yaml(fm);
-							return data && typeof data === 'object' && !Array.isArray(data)
-								? (data as Record<string, unknown>)
-								: {};
+							return is_map(data) ? data : {};
 						}
 					}
 				});
