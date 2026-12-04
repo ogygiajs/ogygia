@@ -105,7 +105,7 @@ const IMPORTS: Readonly<Record<string, readonly string[]>> = {
 	'/app/HoleWithIsland.svelte': ['/app/ClientIsland.svelte']
 };
 
-function server_answer(reads: PageReads): Record<string, boolean> {
+function server_answer(reads: PageReads): Record<string, boolean | string[]> {
 	const program = new Program({ forms: true, router: true });
 	for (const [iid, component] of Object.entries(HOLES)) {
 		const vp = `\0ogygia:region/entry/${iid}`;
@@ -117,7 +117,13 @@ function server_answer(reads: PageReads): Record<string, boolean> {
 		presets: {},
 		import_keys: normalize_import_keys(undefined),
 		resolve_alias: [],
-		page_reads: reads
+		page_reads: {
+			module: (id, code) => reads.module(id, code),
+			keys: (id) => reads.keys(id),
+			server: (id) => reads.server(id),
+			server_keys: (id) => reads.server_keys?.(id) ?? 'unknown',
+			why: (id) => reads.why(id)
+		}
 	};
 	const compiler = new Compiler(
 		program,

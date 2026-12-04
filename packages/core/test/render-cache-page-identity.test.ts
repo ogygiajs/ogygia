@@ -61,7 +61,7 @@ function hole_request(
 beforeEach(() => {
 	render_cache_clear();
 	configure_islands_endpoint(undefined);
-	configure_render_page({ warn: null });
+	configure_render_page({ warn: null, nodes: null });
 });
 
 afterEach(() => {
