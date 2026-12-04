@@ -290,3 +290,18 @@ for (const [what, inner] of [
 		once_on_screen(el, '0px', () => fired++);
 		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
 	});
+
+it('a region that draws only text, spilling up out of a short box just below the screen onto it, is seen (#2470 review 7)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight + 20}px"></div><div style="height: 20px; display: flex; flex-direction: column; justify-content: flex-end"><ogygia-region style="display:contents">${'word '.repeat(4000)}</ogygia-region></div><div style="height: ${innerHeight * 2}px"></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	const range = document.createRange();
+	range.selectNodeContents(el);
+	const text = range.getBoundingClientRect();
+	expect(text.top < 0 && text.bottom > innerHeight, 'its text covers the screen').toBe(true);
+	expect(on_screen(el), 'a one-off read').toBe(true);
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
