@@ -365,7 +365,6 @@ function one_variant(
 	return plain ?? block_of(inner, marked, fence.lang, plain_meta, ctx);
 }
 
-/** @heisenbench n log n in code */
 function render_fence(
 	inner: MarkingHighlighter,
 	cfg: ResolvedHighlight,

@@ -56,8 +56,6 @@ const SLOTTED: ReadonlyMap<string, Slotted> = new Map([
 
 const TABLE_PARTS: readonly string[] = ['table', 'thead', 'tbody', 'tr', 'th', 'td'];
 
-/** Every element markdown writes: the slotted node types, a table's parts, a task item's
- *  checkbox and a code block's `pre` (slotted where the block is highlighted). */
 const OVERRIDABLE: ReadonlySet<string> = new Set([
 	...SLOTTED.keys(),
 	...TABLE_PARTS,

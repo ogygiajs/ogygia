@@ -116,9 +116,6 @@ function expression_end(text: string, open: number): number {
 	return -1;
 }
 
-/** `code` with each `{…}` expression of its markup blanked, so only the raw HTML an author typed
- *  is left to read: a script's or a style's text and a comment are left as written (a tag read
- *  skips them), and a string in an expression is not a tag. */
 const OPEN_BRACE = 0x7b;
 
 function raw_html(code: string): string {
