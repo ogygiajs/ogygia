@@ -4,12 +4,9 @@
 	let { data } = $props();
 </script>
 
-<PageHead
-	title={data.code}
-	description="An ogygia {data.kind}: what it means and what to do about it."
-/>
+<PageHead title={data.code} category="Errors" description={data.description} />
 
-<main class="shell message">
+<div class="shell message">
 	<p class="eyebrow">ogygia {data.kind}</p>
 	<!-- (a long code breaks after an underscore, never mid-word) -->
 	<h1>
@@ -34,7 +31,7 @@
 		</dl>
 	{/if}
 	<p><a href="/e">Every error and warning</a></p>
-</main>
+</div>
 
 <style>
 	.message {

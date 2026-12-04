@@ -6,6 +6,8 @@
 	const posts = await postList();
 </script>
 
+<svelte:head><title>ogygia blog</title></svelte:head>
+
 <BlogList
 	{posts}
 	title="ogygia blog"
