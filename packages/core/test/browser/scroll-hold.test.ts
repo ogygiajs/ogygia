@@ -183,3 +183,18 @@ it('a region that draws nothing yet far below the saved position is not held for
 	expect(document.documentElement.style.overflowAnchor).toBe('');
 	visit.close();
 });
+
+it('a region that draws nothing yet far below the saved position is not held for when the element after it is fixed or absolute, since that element sits apart from the page flow (#2470 review 2)', async () => {
+	for (const position of ['fixed', 'absolute']) {
+		root = document.createElement('div');
+		root.innerHTML = `<div style="height: 4000px"></div><ogygia-region entry="/never-loaded.js" wake="load" style="display:contents"></ogygia-region><div style="position: ${position}; top: 0; left: 0; height: 40px">toast</div><div style="height: 6000px"></div>`;
+		document.body.prepend(root);
+		const visit = scope();
+		hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+		await frame();
+		await frame();
+		expect(document.documentElement.style.overflowAnchor, position).toBe('');
+		visit.close();
+		root.remove();
+	}
+});

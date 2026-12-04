@@ -101,3 +101,28 @@ it('a region that draws only text, below the fold, is seen once it is scrolled t
 	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
 	scrollTo(0, 0);
 });
+
+it('a region that draws only text, below the fold, is seen once what is above it shrinks, with no scroll (#2470 review 2)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div data-above style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region><div style="height: ${innerHeight}px"></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	await frame();
+	expect(fired).toBe(0);
+	root.querySelector<HTMLElement>('[data-above]')!.style.height = '10px';
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
+it('a region that draws only text, on screen, is on screen to a one-off read too, with nothing watching it (#2470 review 2)', () => {
+	expect(on_screen(region('hello'))).toBe(true);
+	reset_viewport();
+	root!.remove();
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region>`;
+	document.body.prepend(root);
+	expect(on_screen(root.querySelector('ogygia-region')!)).toBe(false);
+});
