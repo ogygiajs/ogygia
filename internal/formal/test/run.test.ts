@@ -555,7 +555,11 @@ describe('pnpm formal', () => {
 		const aliased = edited('RegionWake', (text) =>
 			text.replace(
 				/^AppCode == call\.kind$/m,
-				'AppCode == call.kind\nNotSecond == ~(call.kind = "mount" /\\ call.n = 1)\nSecondHand == NotSecond'
+				dedent`
+					AppCode == call.kind
+					NotSecond == ~(call.kind = "mount" /\\ call.n = 1)
+					SecondHand == NotSecond
+				`
 			)
 		);
 		for (const name of ['NotSecond', 'SecondHand'])
