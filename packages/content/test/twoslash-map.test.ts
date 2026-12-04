@@ -27,7 +27,7 @@ it('an empty twoslash map is a map of no checkers, as mdsvex takes it: a twoslas
 	}
 });
 
-it('a twoslash object that is neither { svelte } nor a map of highlighters fails with a code', async () => {
+it('a twoslash object that is neither { svelte } nor a map of highlighters fails with a code, naming the key as highlight() was given it', async () => {
 	for (const twoslash of [
 		{ svelte: true, typescript: (c: string) => c },
 		{ svelte: 'yes' },
@@ -37,12 +37,15 @@ it('a twoslash object that is neither { svelte } nor a map of highlighters fails
 			highlight('const a = 1;', 'ts', { highlight: { twoslash: twoslash as never } }, 'twoslash')
 		).rejects.toMatchObject({
 			code: 'content_twoslash_invalid',
-			message: expect.stringContaining('markdown.highlight.twoslash')
+			message: expect.stringContaining("highlight()'s highlight.twoslash is an object")
 		});
 });
 
-it('a bad twoslash value fails when the markdown config is read, before any fence renders', () => {
+it('a bad twoslash value fails when the markdown config is read, before any fence renders, naming markdown.highlight.twoslash', () => {
 	expect(() => ogygiaPreprocess({ highlight: { twoslash: { svelte: 'yes' } as never } })).toThrow(
-		expect.objectContaining({ code: 'content_twoslash_invalid' })
+		expect.objectContaining({
+			code: 'content_twoslash_invalid',
+			message: expect.stringContaining('markdown.highlight.twoslash is an object')
+		})
 	);
 });
