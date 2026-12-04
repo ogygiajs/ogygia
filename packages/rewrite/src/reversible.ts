@@ -795,6 +795,7 @@ function blocked(at: MarkupCursor): string {
 
 function opens_at_end(html: string, from: number): boolean {
 	for (let lt = html.indexOf('<', from); lt !== -1; lt = html.indexOf('<', lt + 1)) {
+		if (lt + 1 === html.length) return true;
 		const c = html.charCodeAt(lt + 1);
 		if (is_alpha(c) || c === 33 || c === 47) return true;
 	}

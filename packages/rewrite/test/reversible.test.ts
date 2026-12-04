@@ -410,6 +410,13 @@ describe('closes_all', () => {
 			expect(closes_all(bad), bad).toBe(false);
 		expect(close_failure('<svg><![CDATA[x</svg>')).not.toBe(null);
 	});
+	it('refuses a render that ends in a lone <, which the page text after it would join into a tag (#2431)', () => {
+		for (const bad of ['<x-a></x-a><', '<', 'a <x-a>b</x-a><'])
+			expect(closes_all(bad), bad).toBe(false);
+		expect(close_failure('<x-a></x-a><')?.why).toBe('it ends inside a tag or comment');
+		for (const ok of ['1 < 2', '<x-a></x-a>< ', '<script>a <</script>'])
+			expect(closes_all(ok), ok).toBe(true);
+	});
 	it('names what keeps an end tag from closing, or what is left open', () => {
 		expect(close_failure('<x-a><p>a<p>b</x-a>')?.why).toBe(
 			'an open <p> keeps </x-a> from closing it'
