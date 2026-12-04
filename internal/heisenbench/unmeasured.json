@@ -11989,14 +11989,6 @@
 			"reason": "per region request, one weak-map write; proven in packages/core/test/page-lookup-nodes.test.ts"
 		},
 		{
-			"id": "packages/core/src/server/render-page.ts > note_page_route",
-			"reason": "per page request or lookup, one bounded map read or write (512 paths kept); proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
-			"id": "packages/core/src/server/render-page.ts > plan_lookup",
-			"reason": "once per page lookup (not per region): one pass over the route's nodes, a handful; proven in packages/core/test/page-lookup-nodes.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/kit.ts > route_server_nodes",
 			"reason": "build time, once per server build: each page route's server nodes; proven against Kit's own manifest in packages/compiler/test/route-tree-kit.test.ts"
 		},

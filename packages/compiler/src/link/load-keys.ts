@@ -14,6 +14,29 @@ const WRAPPERS: ReadonlySet<string> = new Set([
 	'TSNonNullExpression'
 ]);
 
+/** Keys of a returned literal that change what Kit gets: Kit awaits the result (a `then` makes it
+ *  a promise), and `__proto__` sets the prototype instead of a key. */
+const NOT_DATA_KEYS: readonly string[] = ['then', '__proto__'];
+
+/** Names that run code made from text: a direct `eval` can reassign `load`. */
+const RUNS_TEXT: ReadonlySet<string> = new Set(['eval', 'Function']);
+
+function runs_text(n: Node): boolean {
+	if (n.type === 'Identifier' && RUNS_TEXT.has(n.name as string)) return true;
+	if (
+		n.type === 'MemberExpression' &&
+		!n.computed &&
+		RUNS_TEXT.has(((n.property as Node).name as string) ?? '')
+	)
+		return true;
+	for (const [k, v] of Object.entries(n)) {
+		if (k === 'parent' || !v || typeof v !== 'object') continue;
+		for (const c of (Array.isArray(v) ? v : [v]) as Node[])
+			if (c && typeof c.type === 'string' && runs_text(c)) return true;
+	}
+	return false;
+}
+
 const unwrap = (n: Node | null | undefined): Node | null => {
 	let at = n ?? null;
 	while (at && WRAPPERS.has(at.type)) at = at.expression as Node;
@@ -32,6 +55,7 @@ function literal_keys(n: Node | null): Set<string> | null {
 		else if (key.type === 'Literal' && typeof key.value === 'number') keys.add(String(key.value));
 		else return null;
 	}
+	for (const k of NOT_DATA_KEYS) if (keys.has(k)) return null;
 	return keys;
 }
 
@@ -141,8 +165,9 @@ function declared_names(decl: Node): string[] | null {
  * `+layout.server.ts`), from its code: the union over every `return` of the exported function,
  * each an object literal whose keys are written out. Null when that cannot be proven: a spread, a
  * computed key, a returned variable or call, a `load` made by a call, bound by a pattern, imported,
- * re-exported from another module or written to anywhere in the module, an `export *`, or any
- * export whose shape it does not know. A module that exports no `load` returns no keys.
+ * re-exported from another module or written to anywhere in the module, an `export *`, a
+ * returned `then` or `__proto__` key, a module that names `eval` or `Function`, or any export whose
+ * shape it does not know. A module that exports no `load` returns no keys.
  */
 export function load_keys(code: string, id: string): ReadonlySet<string> | null {
 	const r = parse_module(code, id);
@@ -191,6 +216,7 @@ export function load_keys(code: string, id: string): ReadonlySet<string> | null 
 	if (load_local === null) return new Set();
 	const fn = locals.get(load_local);
 	if (!fn) return null;
+	if (runs_text(program)) return null;
 	const assigned = assigned_names(program);
 	if (assigned === null || assigned.has(load_local)) return null;
 	return function_keys(fn);

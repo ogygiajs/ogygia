@@ -23,6 +23,7 @@ import { devalue_text } from './devalue-text.ts';
 import {
 	clock,
 	flights,
+	lru,
 	plainQueue,
 	say,
 	scope,
@@ -95,15 +96,11 @@ class PageRoutes {
 	static reset(): void {
 		PageRoutes.#held = undefined;
 	}
-	readonly #by_path = new Map<string, string>();
+	readonly #by_path = lru<string, string>({ name: 'page routes', max: PAGE_ROUTES_KEPT });
 	readonly #differ = new Set<string>();
 
 	seen(path: string, route: string): void {
-		const by = this.#by_path;
-		if (by.get(path) === route) return;
-		by.delete(path);
-		by.set(path, route);
-		if (by.size > PAGE_ROUTES_KEPT) by.delete(by.keys().next().value!);
+		this.#by_path.set(path, route);
 	}
 
 	route(path: string): string | undefined {

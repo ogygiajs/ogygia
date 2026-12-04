@@ -112,13 +112,21 @@ const PAGE_NODES: Relocation = {
 	server_only: true,
 	value(cx) {
 		if (!cx.page_reads || !cx.kit) return () => 'null';
-		const by_path = new Map<string, string>();
-		for (const id of cx.module_ids())
-			if (!id.startsWith('\0')) by_path.set(id.split('?')[0].split('\\').join('/'), id);
+		const copies = new Map<string, string[]>();
+		for (const id of cx.module_ids()) {
+			if (id.startsWith('\0')) continue;
+			const path = id.split('?')[0].split('\\').join('/');
+			const had = copies.get(path);
+			if (had) had.push(id);
+			else copies.set(path, [id]);
+		}
 		const keys_of = (file: string): true | string[] => {
-			const id = by_path.get(file.split('\\').join('/'));
-			const code = id === undefined ? null : cx.graph(id)?.code;
-			const keys = id === undefined || !code ? null : load_keys(code, id);
+			const path = file.split('\\').join('/');
+			const ids = copies.get(path) ?? [];
+			const codes = new Set(ids.map((id) => cx.graph(id)?.code));
+			const id = ids.find((at) => !at.includes('?'));
+			const code = codes.size === 1 && id !== undefined ? cx.graph(id)?.code : null;
+			const keys = !code ? null : load_keys(code, id!);
 			return keys === null ? true : [...keys].sort();
 		};
 		const out: Record<string, (true | string[] | null)[]> = {};
