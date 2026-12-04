@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { compile } from 'mdsvex/compile';
 import { dedent } from 'ogygia/plugin/utils';
 import { create_highlight, load_default_languages } from 'mdsvex/highlight';
@@ -134,6 +134,19 @@ describe('twoslash', () => {
 		expect(html).not.toContain('injected.d.ts');
 		expect(html).toContain('x');
 		expect(html).toMatch(/<pre[^>]*tabindex="0"/);
+	}, 120_000);
+
+	it('a fence that does not type-check warns once, with a code, naming the fence and the error', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			await twoslashed('ts', `import { y } from "not-installed-either";\ny();`);
+			const said = warn.mock.calls.map((c) => c.join(' '));
+			expect(said).toHaveLength(1);
+			expect(said[0]).toContain('twoslash_unchecked');
+			expect(said[0]).toContain('not-installed-either');
+		} finally {
+			warn.mockRestore();
+		}
 	}, 120_000);
 
 	it('each fence is type-checked once, whether it passes or fails', async () => {
