@@ -1,7 +1,7 @@
 import { regionBindingVirtualId, lazyEntryVirtualId } from '../ids.ts';
 
-function render_html_source(moduleUrl: string): string {
-	return `(props, wakes) => __ogRegionHtml(__ogRegionComp, ${JSON.stringify(moduleUrl)}, props, wakes)`;
+function render_html_source(iid: string, moduleUrl: string): string {
+	return `(props, wakes) => __ogRegionHtml(__ogRegionComp, ${JSON.stringify(moduleUrl)}, props, wakes, ${JSON.stringify(iid)})`;
 }
 
 /**
@@ -208,7 +208,7 @@ export function make_region_binding(opts: {
 	const meta = `__ogRegion: ${JSON.stringify(opts.iid)}, __module: ${JSON.stringify(opts.moduleUrl)}${opts.hydrate ? `, __hydrate: ${JSON.stringify(opts.hydrate)}` : ''}${opts.hydrate && opts.hydrateMargin != null ? `, __hydrateMargin: ${JSON.stringify(opts.hydrateMargin)}` : ''}`;
 	const ssr_source = `${component_import_line('__ogRegionComp', opts.componentPath, opts.exportName)}
 import { make_region_endpoint as __ogRegionSign, render_region_html as __ogRegionHtml } from 'ogygia/internal/server';
-export default { ${meta}, __component: __ogRegionComp, __sign: __ogRegionSign, __renderHtml: ${render_html_source(opts.moduleUrl)} };
+export default { ${meta}, __component: __ogRegionComp, __sign: __ogRegionSign, __renderHtml: ${render_html_source(opts.iid, opts.moduleUrl)} };
 `;
 	return {
 		id: opts.iid,
@@ -241,7 +241,7 @@ function wrapper_attach_binding(opts: {
 		ssr: `import __OgygiaWrap from ${JSON.stringify(opts.wrapperPath)};
 ${component_import_line('__ogRegionComp', opts.componentPath, opts.exportName)}
 import { make_region_endpoint as __ogRegionSign, render_region_html as __ogRegionHtml } from 'ogygia/internal/server';
-Object.assign(__OgygiaWrap, { ${meta}, __component: __ogRegionComp, __sign: __ogRegionSign, __renderHtml: ${render_html_source(opts.moduleUrl)} });
+Object.assign(__OgygiaWrap, { ${meta}, __component: __ogRegionComp, __sign: __ogRegionSign, __renderHtml: ${render_html_source(opts.iid, opts.moduleUrl)} });
 export default __OgygiaWrap;
 `,
 		client: `import __OgygiaWrap from ${JSON.stringify(opts.wrapperPath)};
