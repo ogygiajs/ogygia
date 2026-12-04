@@ -53,6 +53,20 @@ test('ten regions that each ask alone, failing at once, send at most twelve requ
 	expect(requests).toBeLessThanOrEqual(12);
 });
 
+test('ten regions failing for good say each failed request once', async () => {
+	let requests = 0;
+	window.fetch = async () => {
+		requests++;
+		return new Response('down', { status: 500 });
+	};
+	const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	document.body.innerHTML = Array.from({ length: 10 }, (_, i) => hole(own(i, true))).join('');
+	bootDev();
+	await tick(2_500);
+	const said = warned.mock.calls.filter((c) => String(c[0]).includes('region_fetch_failed'));
+	expect(said.length).toBe(requests);
+});
+
 test('a region failing alone still gets every try its policy gives', async () => {
 	let requests = 0;
 	window.fetch = async () => {
