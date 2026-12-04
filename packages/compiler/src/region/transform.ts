@@ -3,6 +3,7 @@ import MagicString from 'magic-string';
 import type { SourceMap } from 'magic-string';
 import { dedent } from '@ogygia/core/contract';
 import type { IslandDescriptor } from '../program.ts';
+import type { OgygiaPreset } from '../vite/options.ts';
 import { createHash } from 'node:crypto';
 import { foucCssVirtualId } from '../fouc-css.ts';
 import { collectCaptureInfo, collect_pattern_names as pattern_names } from '../free-vars.ts';
@@ -165,20 +166,24 @@ export type ImportKeys = {
 	region: string;
 };
 
+type PresetSlot = 'render' | 'wake' | 'fetch' | 'attr' | 'live' | 'stitch';
+
+const PRESET_SLOTS: Readonly<Record<keyof OgygiaPreset, PresetSlot>> = {
+	render: 'render',
+	wake: 'wake',
+	fetch: 'fetch',
+	margin: 'attr',
+	maxAge: 'live',
+	onExpire: 'live',
+	revalidate: 'live',
+	keep: 'attr',
+	stitch: 'stitch',
+	prefetch: 'attr'
+};
+
 /** The keys a region preset takes, by their standard names: a preset is config, so `importKeys`
  * never renames them. */
-export const PRESET_KEYS: ReadonlySet<string> = new Set([
-	'render',
-	'wake',
-	'fetch',
-	'margin',
-	'maxAge',
-	'onExpire',
-	'revalidate',
-	'keep',
-	'stitch',
-	'prefetch'
-]);
+export const PRESET_KEYS: ReadonlySet<string> = new Set(Object.keys(PRESET_SLOTS));
 
 const RENDER_MODES: ReadonlySet<string> = new Set(['static', 'deferred', 'live']);
 
@@ -850,22 +855,39 @@ class FileCompilation {
 			}
 			for (const [k, v] of Object.entries(preset)) {
 				if (v == null) continue;
-				if (k === 'render') render_mode = String(v);
-				else if (k === 'wake') wake_val = String(v);
-				else if (k === 'fetch') fetch_val = String(v);
-				else if (k === 'maxAge' || k === 'onExpire' || k === 'revalidate') live_opts[k] = v;
-				else if (k === 'margin' || k === 'keep' || k === 'prefetch') attrs.set(k, String(v));
-				else if (k === 'stitch') {
-					if (v !== true && v !== 'serve' && v !== 'edge') {
-						throw fail(
-							`preset '${from_preset}': \`stitch\` takes \`true\` / 'serve' (the hole fills at ORIGIN on every serve) or 'edge' (an ESI include the CDN fills — the shell stays edge-cached).`
-						);
-					}
-					attrs.set('stitch', v === 'edge' ? 'edge' : 'serve');
-				} else {
+				if (!PRESET_KEYS.has(k)) {
 					throw fail(
 						`unknown key \`${k}\` in preset '${from_preset}'. Use ${[...PRESET_KEYS].map((key) => `\`${key}\``).join(', ')}.`
 					);
+				}
+				const key = k as keyof OgygiaPreset;
+				const slot = PRESET_SLOTS[key];
+				switch (slot) {
+					case 'render':
+						render_mode = String(v);
+						break;
+					case 'wake':
+						wake_val = String(v);
+						break;
+					case 'fetch':
+						fetch_val = String(v);
+						break;
+					case 'live':
+						live_opts[key as 'maxAge' | 'onExpire' | 'revalidate'] = v;
+						break;
+					case 'attr':
+						attrs.set(key as 'margin' | 'keep' | 'prefetch', String(v));
+						break;
+					case 'stitch':
+						if (v !== true && v !== 'serve' && v !== 'edge') {
+							throw fail(
+								`preset '${from_preset}': \`stitch\` takes \`true\` / 'serve' (the hole fills at ORIGIN on every serve) or 'edge' (an ESI include the CDN fills — the shell stays edge-cached).`
+							);
+						}
+						attrs.set('stitch', v === 'edge' ? 'edge' : 'serve');
+						break;
+					default:
+						slot satisfies never;
 				}
 			}
 		} else {
