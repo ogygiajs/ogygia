@@ -1,7 +1,16 @@
 import type { Fence, MetaParser } from '@ogygia/content/markdown';
+import { createRequire } from 'node:module';
 import type { HighlightConfig, HtmlHighlighter } from 'mdsvex/highlight';
-import { create_highlighter } from '@twinkleplop/twoslash';
-import { create_highlighter as create_svelte_highlighter } from '@twinkleplop/twoslash-svelte';
+
+const require = createRequire(import.meta.url);
+
+function script_checker(): typeof import('@twinkleplop/twoslash') {
+	return require('@twinkleplop/twoslash');
+}
+
+function svelte_checker(): typeof import('@twinkleplop/twoslash-svelte') {
+	return require('@twinkleplop/twoslash-svelte');
+}
 
 type PlainContext = Parameters<HighlightConfig['block']>[3];
 
@@ -134,8 +143,12 @@ export function twoslash_highlighters(plain: HighlightConfig): Record<string, Ht
 		return plain_html(plain, lang, code);
 	};
 	return {
-		javascript: on_first_use(() => create_highlighter({ lang: 'js', on_error: fallback('js') })),
-		typescript: on_first_use(() => create_highlighter({ lang: 'ts', on_error: fallback('ts') })),
-		svelte: on_first_use(() => create_svelte_highlighter({ on_error: fallback('svelte') }))
+		javascript: on_first_use(() =>
+			script_checker().create_highlighter({ lang: 'js', on_error: fallback('js') })
+		),
+		typescript: on_first_use(() =>
+			script_checker().create_highlighter({ lang: 'ts', on_error: fallback('ts') })
+		),
+		svelte: on_first_use(() => svelte_checker().create_highlighter({ on_error: fallback('svelte') }))
 	};
 }
