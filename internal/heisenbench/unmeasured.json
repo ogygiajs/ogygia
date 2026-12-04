@@ -11777,10 +11777,6 @@
 			"reason": "one entry per variant generator in the code pipeline, once per config; the default pipeline has none, and a generator is a closure (not cloneable); the variant tests run it"
 		},
 		{
-			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > block > watched > unknown_language",
-			"reason": "the callback mdsvex calls for a fence language it has no grammar for: it marks the fence uncached and calls mdsvex's own callback (a closure over mdsvex's compile context, not cloneable)"
-		},
-		{
 			"id": "packages/content/src/markdown/highlight.ts > fence_highlighter > inline",
 			"reason": "hands one inline code span to mdsvex's live highlighter, a closure over its loaded grammars (not cloneable); the inline code tests run it"
 		},
@@ -11991,14 +11987,6 @@
 		{
 			"id": "packages/content/src/markdown/index.ts > ogygiaPreprocess > group > markup > compile_inputs:0~b05fc2 > frontmatter > parse",
 			"reason": "the frontmatter reader mdsvex calls once per page that has frontmatter, inside its session (not replayable); its work is parse_yaml, which the frontmatter tests run"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > stamps_of",
-			"reason": "one fs.statSync per file a kept compile read, once per page compile (the file system, not replayable); the kept compile tests run it"
-		},
-		{
-			"id": "packages/content/src/markdown/index.ts > stamps_of > map:0~0a2a7c",
-			"reason": "one file's modified time from fs.statSync, -1 when it is gone (the file system, not replayable)"
 		},
 		{
 			"id": "packages/content/src/messages/build.ts > CONTENT_BUILD_ERRORS > content_heading_id_taken > details",
