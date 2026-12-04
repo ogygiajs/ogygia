@@ -59,10 +59,14 @@ export class RenderCatcher {
 	}
 
 	/** `unmount`, after a throw the boundary took and has not handed on yet is handed on: the island
-	 *  is let go (its region left, or it is taken down) and its failure still said. */
+	 *  is let go (its region left, or it is taken down) and its failure still said. The flush settles
+	 *  the throw either way (handed on, or dropped with its boundary), so it is owed no more. */
 	unmounts(unmount: (app: unknown) => void): (app: unknown) => void {
 		return (app) => {
-			if (this.#taking) flushSync();
+			if (this.#taking) {
+				this.#taking = false;
+				flushSync();
+			}
 			unmount(app);
 		};
 	}
