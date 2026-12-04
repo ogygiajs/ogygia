@@ -236,14 +236,21 @@ state graph, and after each step compares what the code shows with the design's 
   code `island_hydrate_failed` or `island_load_failed` whose link names that lifetime's entry
   (another code, such as `interaction_hydrate_failed`, never stands in), and a failed re-render
   when it has `region_rerender_failed` naming it, each counted per lifetime and by code, so one said
-  twice, or said with the other code, is seen. The rig's realm hears the `regionFailed` hook, once
-  per lifetime each time its wake goes to `failed`; `regionHydrated`, once per lifetime as its wake
-  goes from `waking` to `awake`, and so is the `ogygia:hydrated` event the region sends then, and
-  the region carries `data-hydrated` from the first such step on; `regionUnmount`, once per
-  lifetime as a teardown ends it with its island live. A throw of the island's effects or of a
+  twice, or said with the other code, is seen. The rig's realm hears the hooks, held to these
+  rules (from the plugin docs' table of hooks, `18-core/01-plugins`), per lifetime:
+  `regionFailed` ("a region failed to hydrate") once each time its wake goes to `failed`;
+  `regionHydrated` ("a region hydrated") once as its wake goes from `waking` to `awake`, and so is
+  the `ogygia:hydrated` event the region sends then, and the region carries `data-hydrated` from
+  the first such step on, never for a wake that fails; `regionUnmount` ("a region's component left
+  the page") once as a teardown ends a lifetime whose island is live, and never for an island its
+  own failure took down (a failed first effect or a failed later render: `regionFailed` tells that
+  one, and its teardown finds no island). A throw of the island's effects or of a
   later render lets its island go at once (its boundary takes the markup away: the probe's teardown
-  counts it then, and nothing more when the island is taken down). Whether the region holds the
-  probe's markup is compared at every check with the design's `markup`: the server's from the
+  counts it then, and nothing more when the island is taken down). What the region holds is
+  compared at every check with the design's `markup`: `server` is the server
+  render exactly as the parser gives it back (only the anchor pairs a hydrate in flight wraps it
+  in are let through), `island` the live probe alone (adopted or rendered afresh), `gone` no
+  element and no text: the server's from the
   start of each lifetime, the island's once it mounts, gone once a boundary takes it or a teardown
   or a component that returned off the page lets the island go, gone while Svelte's client render
   (the third attempt) runs, and the server's again once that throws too. Any other warning than those of a component the design throws in (Svelte's
@@ -279,9 +286,12 @@ from each planted bug (`formal-region-wake-apart.test.ts`, the rig's `apart`, wh
 itself, about 10400 walks) are too many for every pull request, so they run in Chromium only, in
 their own job (e2e.yml `formal-rig`, part of `ci ok` when it runs), in four parts side by side
 (`OGYGIA_FORMAL_RIG_SHARD`: each part takes every fourth planted bug, walks from where those fork
-and tells those apart, so it draws each of their graphs once), beside `check` rather than after
-it: nightly, and when the formal area or a rig changes (`.github/scripts/ci-plan-inputs.ts`
-`formal_rig_job`). A change to the runtime alone is walked by `formal-region-wake.test.ts`, in
+and tells those apart, so it draws each of their graphs once), after `check` (check takes the
+runners first, and the parts run whether it passed or not): nightly, and when the formal area or a
+rig changes, or the setup that renders their server markup (`.github/scripts/ci-plan-inputs.ts`
+`formal_rig_job`). The plans are kept between runs under a hash of the formal area, the checker's
+version and what was asked (`src/rig-worker.ts`), so a new checker draws them afresh; the run lets
+the worker that draws them go as its server closes. A change to the runtime alone is walked by `formal-region-wake.test.ts`, in
 `check` and `browsers`, and by the long walks the next night. Every other run leaves both files out (`OGYGIA_FORMAL_RIG=1` lets them in). Each
 file says on the run's output how long its walks took, the first hundred and the last apart.
 

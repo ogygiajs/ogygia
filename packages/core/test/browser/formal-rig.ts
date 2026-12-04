@@ -188,8 +188,8 @@ const REALMS = [
  *  `hydrated` and `woke`: how many times `regionHydrated` was told, and `ogygia:hydrated` sent, of
  *  each lifetime (once as its wake goes awake); `marked`: the region carries `data-hydrated` (from
  *  the first lifetime that woke on). `unmounted`: how many times `regionUnmount` was told of each
- *  lifetime (once as a teardown lets its live island go). `shown`: the region holds the probe's
- *  markup (the server's or the live island's: the design's `markup`, not `gone`). */
+ *  lifetime (once as a teardown lets its live island go). `markup`: what the region holds, the
+ *  design's `markup` ({@link markup_of}); a region not yet on the page holds nothing (`gone`). */
 type Seen = {
 	dom: string;
 	life: string;
@@ -208,10 +208,29 @@ type Seen = {
 	woke: number[];
 	marked: boolean;
 	unmounted: number[];
-	shown: boolean;
+	markup: string;
 };
 
 type Call = { kind: string; r: string; v: number; n: number };
+
+const SERVER = (() => {
+	const parsed = document.createElement('template');
+	parsed.innerHTML = from_b64(inject('rig_render_b64'));
+	return parsed.innerHTML;
+})();
+
+/** What a region holds, as the design names it: `gone` (no element and no text); for a live island
+ *  `island` (the probe alone, adopted or rendered afresh); otherwise `server` (the server render
+ *  exactly, up to the anchor pairs a hydrate in flight wraps it in); anything else is `other`. */
+function markup_of(el: Element, live: boolean): string {
+	if (el.children.length === 0 && el.textContent === '') return 'gone';
+	const probe = el.querySelectorAll('[data-rig]').length === 1 && el.textContent === 'rig';
+	if (live) return probe ? 'island' : 'other';
+	const html = el.innerHTML
+		.replace(/^(<!--\[-->)+/, '<!--[-->')
+		.replace(/(<!--\]-->)+$/, '<!--]-->');
+	return html === SERVER ? 'server' : 'other';
+}
 
 class Region {
 	readonly el = document.createElement('ogygia-region');
@@ -275,7 +294,7 @@ class Region {
 			woke: [...this.woke],
 			marked: this.el.hasAttribute('data-hydrated'),
 			unmounted: [...this.unmounted],
-			shown: this.el.querySelector('[data-rig]') !== null
+			markup: markup_of(this.el, now?.live ?? false)
 		};
 	}
 
@@ -297,7 +316,7 @@ const field = (st: State, v: string, r: string) => (st[v] as Record<string, unkn
 const call_of = (st: State) => st.call as Call;
 
 /** What the design's steps along `path` mean for each region, after each state, as the rig
- *  compares it:
+ *  compares it (the hooks by the plugin docs' table, internal/notes/FORMAL.md):
  *
  *  - `unmounts`: the islands each lifetime let go. A step where the design's `app` goes from true
  *    to false lets go the one its lifetime (`app_of`) mounted; a component that returned off the
@@ -307,7 +326,9 @@ const call_of = (st: State) => st.call as Call;
  *  - `told`: the `regionFailed` hook, told once each time a lifetime's wake goes to `failed`.
  *  - `hydrated`: `regionHydrated` (and `ogygia:hydrated`), told once as a lifetime's wake goes
  *    from `waking` to `awake`; `marked`: `data-hydrated`, from the first such step on.
- *  - `unmounted`: `regionUnmount`, told once as a teardown ends a lifetime whose island is live. */
+ *  - `unmounted`: `regionUnmount`, told once as a teardown ends a lifetime whose island is live;
+ *    never for an island its own failure took down (`regionFailed` told of it, and its teardown
+ *    finds no island). */
 type Along = {
 	unmounts: number[];
 	told: number[];
@@ -408,7 +429,7 @@ function wanted(s: State, at: Along, r: string, settled: boolean): Seen {
 		woke: at.hydrated,
 		marked: at.marked,
 		unmounted: at.unmounted,
-		shown: (field(s, 'visit', r) as number) > 0 && field(s, 'markup', r) !== 'gone'
+		markup: (field(s, 'visit', r) as number) > 0 ? (field(s, 'markup', r) as string) : 'gone'
 	};
 }
 
