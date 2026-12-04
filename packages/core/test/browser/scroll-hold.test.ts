@@ -167,3 +167,15 @@ it('a region that draws nothing yet is held for when it wakes on load, and not w
 		root.remove();
 	}
 });
+
+it('a region that draws nothing yet far below the saved position is not held for: it sits where the page after it starts (#2470 review 1)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: 4000px"></div><ogygia-region entry="/never-loaded.js" wake="load" style="display:contents"></ogygia-region><div style="height: 6000px"></div>`;
+	document.body.prepend(root);
+	const visit = scope();
+	hold_scroll({ x: 0, y: 1200 }, lifeOf(visit));
+	await frame();
+	await frame();
+	expect(document.documentElement.style.overflowAnchor).toBe('');
+	visit.close();
+});

@@ -2,7 +2,7 @@
 // from what it renders, by the same walk the viewport watch uses to decide it is on screen.
 import { afterEach, expect, it } from 'vitest';
 import { region_box } from '../../src/runtime/region-box.ts';
-import { on_screen, reset_viewport } from '../../src/runtime/viewport.ts';
+import { on_screen, once_on_screen, reset_viewport } from '../../src/runtime/viewport.ts';
 
 let root: HTMLElement | null = null;
 afterEach(() => {
@@ -69,4 +69,35 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		expect(on_screen(near), inner).toBe(near_box !== null);
 		root?.remove();
 	}
+});
+
+const frame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+
+it('a region that draws only text lies where its text draws (#2470 review 1)', () => {
+	const box = region_box(region('hello'));
+	expect(box).not.toBe(null);
+	expect(box!.top).toBeCloseTo(100, 0);
+	expect(box!.bottom - box!.top).toBeGreaterThan(0);
+});
+
+it('a region that draws only text, on screen, is seen on screen (#2470 review 1)', async () => {
+	const el = region('hello');
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+});
+
+it('a region that draws only text, below the fold, is seen once it is scrolled to, and not before (#2470 review 1)', async () => {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: ${innerHeight * 3}px"></div><ogygia-region style="display:contents">hello</ogygia-region><div style="height: ${innerHeight}px"></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	expect(fired).toBe(0);
+	scrollTo(0, innerHeight * 2.5);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	scrollTo(0, 0);
 });
