@@ -254,6 +254,36 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/server/kept-facts.ts > plain_facts > catch:0",
+			"reason": "data that throws as it is read (a getter), or is too deep to walk, is answered null, and devalue writes it or names it; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "data that throws as it is read, or is too deep to walk, is not plain"
+		},
+		{
+			"site": "packages/core/src/plugin/reads.ts > unwatched_address > catch:0",
+			"reason": "a client address Kit cannot give names no address in a visitor's kept-facts address (a miss, never a throw); proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "is none when Kit cannot give it"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > render_page_version > catch:0",
+			"reason": "a page view's data devalue cannot write (a function) is versioned by its JSON, or by nothing, and nothing is kept for its holes; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a page view whose data neither devalue nor JSON can write carries no version"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > render_page_version > catch:1",
+			"reason": "data neither devalue nor JSON can write (a function and a bigint) mints no version: the hole's address is its call alone, and it looks its page up; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a page view whose data neither devalue nor JSON can write carries no version"
+		},
+		{
+			"site": "packages/core/src/server/render-page.ts > kept_for > catch:0",
+			"reason": "a kept text the app's transport refuses to decode is no hit: the hole looks its page up, as a lookup whose decode fails misses; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/core/test/render-page-kept.test.ts",
+			"name": "a kept text the app transport cannot decode looks its page up"
+		},
+		{
 			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
 			"reason": "the restorer wait's bound: a restorer that never loads ends the wait after RESTORER_WAIT_MS and the visit goes to the browser; proved by hand: the timer made to close nothing turns the test red (the navigation waits on)",
 			"test": "packages/core/test/browser/router-nav-more.test.ts",
@@ -6706,6 +6736,18 @@
 	],
 	"impossible": [
 		{
+			"site": "packages/core/src/server/render-page.ts > kept_for > parse:0",
+			"why": "it parses a kept text of kind plain, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
+			"by": "packages/core/src/server/kept-facts.ts",
+			"name": "plain_facts"
+		},
+		{
+			"site": "packages/core/src/server/kept-facts.ts > revive_dates > parse:0",
+			"why": "it parses a kept page view's Date places, which plain_facts wrote with JSON.stringify in this process and nothing else can change: JSON.parse of JSON.stringify's output never throws.",
+			"by": "packages/core/src/server/kept-facts.ts",
+			"name": "plain_facts"
+		},
+		{
 			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > said_failed > catch:0",
 			"why": "it parses the endpoint the hole just fetched and a refusal's final URL. The hole fetched only an endpoint is_allowed_region_endpoint took, which parsed it against the page; a refusal's final URL is a Response's url, an absolute URL the browser wrote. Neither throws, so the message never goes without its id.",
 			"by": "packages/core/src/runtime/html-sink.ts",
@@ -7125,7 +7167,6 @@
 		"packages/core/src/server/render-cache.ts > cached_render > throw:1",
 		"packages/core/src/server/render-page.ts > page_url_of > catch:0",
 		"packages/core/src/server/render-page.ts > prepare_render_page > stale:0",
-		"packages/core/src/server/render-page.ts > render_page_version > catch:0",
 		"packages/core/src/server/render-page.ts > render_page_facts_script > catch:0",
 		"packages/core/src/server/stream-regions.ts > batch_stream > refused:0",
 		"packages/core/src/server/stream-regions.ts > batch_stream > start > stream:0",

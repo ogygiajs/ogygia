@@ -25,11 +25,12 @@ export function set_region_reads_page_data(
 ): void {
 	region_reads_page_data = answers;
 }
-export let route_page_nodes: Record<string, readonly (true | readonly string[] | null)[]> | null =
-	null;
+type RoutePageNodes = {
+	nodes: readonly (true | readonly string[] | null)[];
+	universal: boolean;
+};
+export let route_page_nodes: Record<string, RoutePageNodes> | null = null;
 /** Set the build's server nodes per page route; `null`: unknown, as in dev. */
-export function set_route_page_nodes(
-	nodes: Record<string, readonly (true | readonly string[] | null)[]> | null
-): void {
+export function set_route_page_nodes(nodes: Record<string, RoutePageNodes> | null): void {
 	route_page_nodes = nodes;
 }

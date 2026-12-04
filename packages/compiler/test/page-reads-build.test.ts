@@ -165,9 +165,10 @@ async function answers(
 		logged.push(a.map(String).join(' '));
 	});
 	const code = await server_build(plugin, alias, kit);
-	const values: boolean[] = [];
-	for (const m of code.matchAll(/\\"[0-9a-z]+\\":(true|false|\[[^\]]*\])/g))
-		values.push(m[1] !== 'false');
+	const table = code.includes('region_reads_page_data = (')
+		? patched<Record<string, unknown> | null>(code, 'region_reads_page_data')
+		: null;
+	const values = Object.values(table ?? {}).map((v) => v !== false);
 	return values.sort((a, b) => Number(a) - Number(b));
 }
 
@@ -354,7 +355,40 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 		});
 		const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['locale']) }, {}, true);
 		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');
-		expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], null, true] });
+		expect(nodes).toEqual({
+			'/': { nodes: [['locale'], null], universal: false },
+			'/shop': { nodes: [['locale'], null, true], universal: false }
+		});
+	});
+
+	it('each page route says whether a universal load can change its page.data (a +page.ts or +layout.ts that exports load)', async () => {
+		app('Loc.svelte', {
+			...locale_reader,
+			'src/routes/+layout.server.ts': "export const load = () => ({ locale: 'en' });",
+			'src/routes/+layout.ts': 'export const csr = false;',
+			'src/routes/shop/+page.svelte': '<h1>shop</h1>',
+			'src/routes/shop/+page.server.ts': 'export const load = () => ({ heavy: 1 });',
+			'src/routes/shop/+page.ts': 'export const load = ({ data }) => ({ ...data, tags: [] });',
+			'src/routes/plain/+page.svelte': '<h1>plain</h1>',
+			'src/routes/plain/+page.ts': 'export const csr = false;',
+			'src/routes/deep/+layout.ts': 'export async function load() { return { x: 1 }; }',
+			'src/routes/deep/in/+page.svelte': '<h1>in</h1>',
+			'src/routes/star/+page.svelte': '<h1>star</h1>',
+			'src/routes/star/+page.ts': "export * from '$lib/options';",
+			'src/lib/options.ts': 'export const csr = false;',
+			'src/server.ts': dedent`
+				import { region_reads_page_data, route_page_nodes, load_server_regions } from 'ogygia:server/server-manifest';
+				export { region_reads_page_data, route_page_nodes, load_server_regions };
+			`
+		});
+		const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['locale']) }, {}, true);
+		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');
+		expect(nodes).toMatchObject({
+			'/shop': { nodes: [['locale'], ['heavy']], universal: true },
+			'/plain': { nodes: [['locale'], null], universal: false },
+			'/deep/in': { nodes: [['locale'], null, null], universal: true },
+			'/star': { nodes: [['locale'], null], universal: true }
+		});
 	});
 
 	it.each([
@@ -384,7 +418,10 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 				await server_build(plugin, {}, KIT, routes_first),
 				'route_page_nodes'
 			);
-			expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], true] });
+			expect(nodes).toEqual({
+				'/': { nodes: [['locale'], null], universal: false },
+				'/shop': { nodes: [['locale'], true], universal: false }
+			});
 		}
 	);
 
@@ -417,7 +454,10 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 		);
 		const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['locale']) }, {}, true);
 		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');
-		expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], ['heavy']] });
+		expect(nodes).toEqual({
+			'/': { nodes: [['locale'], null], universal: false },
+			'/shop': { nodes: [['locale'], ['heavy']], universal: false }
+		});
 	});
 
 	it('a load module another module imports (which can patch the load Kit calls) answers that its keys are not known', async () => {
@@ -431,7 +471,10 @@ describe("a server build's page.data keys, for a lookup that runs only the loads
 		);
 		const plugin = reads_plugin({ 'src/lib/Loc.svelte': new Set(['locale']) }, {}, true);
 		const nodes = patched<Record<string, unknown>>(await server_build(plugin), 'route_page_nodes');
-		expect(nodes).toEqual({ '/': [['locale'], null], '/shop': [['locale'], true] });
+		expect(nodes).toEqual({
+			'/': { nodes: [['locale'], null], universal: false },
+			'/shop': { nodes: [['locale'], true], universal: false }
+		});
 	});
 });
 
