@@ -41,7 +41,13 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { heisenbench_dir, bench_packages, link_heisenbench, REPO_ROOT } from './heisenbench.ts';
-import { gone_exemptions, unexempted_new_functions, type Exemption } from './stale.ts';
+import {
+	gone_exemptions,
+	unexempted_new_functions,
+	type Exemption,
+	type GateRule,
+	type SourceFunction
+} from './stale.ts';
 import { failed_cases, failed_cases_md } from './failed-cases.ts';
 import { read_ledger_file } from '../../sim/src/ledger-json.ts';
 import { unmirror } from './unmirror.ts';
@@ -204,11 +210,14 @@ for (const e of gone) log(`stale exemption: ${e.id}`);
 if (ids_only) {
 	const parts = [gone_md || '\nNo stale exemption.\n'];
 	if (values.base) {
+		const { gate } = (await import(
+			pathToFileURL(join(heisenbench, 'src', 'coverage', 'gate.ts')).href
+		)) as { gate: GateRule };
 		const fresh = unexempted_new_functions(
-			read_inventory(inventory),
+			JSON.parse(readFileSync(inventory, 'utf8')) as { functions: SourceFunction[] },
 			read_inventory(base_inventory_of(values.base)),
 			exemptions,
-			context_path
+			gate
 		);
 		for (const f of fresh) log(`new, no exemption: ${f.id}`);
 		const lines = fresh.length

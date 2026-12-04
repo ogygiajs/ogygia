@@ -254,6 +254,18 @@
 	],
 	"covered": [
 		{
+			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
+			"reason": "the restorer wait's bound: a restorer that never loads ends the wait after RESTORER_WAIT_MS and the visit goes to the browser; proved by hand: the timer made to close nothing turns the test red (the navigation waits on)",
+			"test": "packages/core/test/browser/router-nav-more.test.ts",
+			"name": "a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
+		},
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > reject:0",
+			"reason": "a restorer chunk whose load failed ends the wait at once and the visit goes to the browser; proved by hand: the handler made a no-op turns the test red (the visit waits out the 3 s bound)",
+			"test": "packages/core/test/browser/router-nav-more.test.ts",
+			"name": "a navigation whose page restorer fails to load gives the visit to the browser at once, without waiting out the restorer wait"
+		},
+		{
 			"site": "packages/core/src/runtime/router-nav.ts > may_reload > catch:0",
 			"reason": "a soft refresh whose answer cannot merge, where session storage refuses the reload mark, does not reload (nothing would stop a reload loop): it keeps the page and says soft_refresh_failed with the reason",
 			"test": "packages/core/test/browser/soft-refresh-foreign-landing.test.ts",
@@ -6648,6 +6660,18 @@
 			"reason": "a new visitor id that can no longer be stored (the answer left) still serves the render, and dev says visitor_not_saved; proved by hand: the catch made to rethrow turns both tests (hook and catch-all) red, twice",
 			"test": "packages/router/test/router-hook-order.test.ts",
 			"name": "served from the hook, renders with its id and says in dev the id was not saved"
+		},
+		{
+			"site": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > manifest > catch:0",
+			"reason": "an external's package.json that cannot be read counts as reaching Kit, so its region looks its page up; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/external-kit.test.ts",
+			"name": "when its package cannot be found or read: the build cannot see into it"
+		},
+		{
+			"site": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > manifest > parse:0",
+			"reason": "a package.json that does not parse counts as reaching Kit; proved by hand: the catch around the parse made to rethrow turns the test red",
+			"test": "packages/compiler/test/external-kit.test.ts",
+			"name": "when its package cannot be found or read: the build cannot see into it"
 		}
 	],
 	"impossible": [
@@ -6722,9 +6746,19 @@
 			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. deploy_check builds its flights with no world and calls a bare get(): no drop, dispose, fresh or signal reaches it. So no deploy check is ever STALE.",
 			"by": "packages/postrender/src/server.ts",
 			"name": "deploy_check"
+		},
+		{
+			"site": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > import:0",
+			"why": "the import of svelte/compiler runs only inside the ogygia Vite plugin's build, for a component the app's Svelte plugin compiles, and svelte is a required peer of @ogygia/compiler: a process running the plugin has svelte to import.",
+			"by": "packages/compiler/package.json",
+			"name": "\"svelte\": \"catalog:peers\""
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:3",
+			"why": "an abort that lands while the restorer wait settles true (a later visit ends this one's attempt first, which settles the wait false) is caught again by the check after seeds_ready: between the two, only the incoming document, never attached, is restored, and its deferred regions are batched on the next visit's scope, which the ended attempt closes. The navigation returns null either way and nothing reaches the live page."
+		},
 		{
 			"site": "packages/core/src/runtime/hole-fetch.ts > fetch_hole > .catch:0",
 			"why": "it cancels the body of a renewal the server refused as early (`renew-window`), of which only the status and the reason header were read. A cancel that fails leaves that body to the request's own end: the hole asks as it is either way."

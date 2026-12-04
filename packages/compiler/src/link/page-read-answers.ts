@@ -2,6 +2,7 @@ import { V_SERVER_REGIONS } from '../ids.ts';
 import { server_regions } from './server-manifest.ts';
 import type { Program } from '../program.ts';
 import type { PageReadsSink } from '../ctx.ts';
+import { ExternalKitReach } from './external-kit.ts';
 
 const KIT_PAGE_SPECIFIERS: readonly string[] = ['$app/state', '$app/stores'];
 const KIT_RUNTIME_APP = '/runtime/app/';
@@ -71,6 +72,8 @@ export function is_kit_page(kit: KitModules, id: string): boolean {
 export type GraphInfo = {
 	importedIds: readonly string[];
 	dynamicallyImportedIds: readonly string[];
+	/** `null` for a module the bundle left out (an external); a graph that does not say leaves it out */
+	code?: string | null;
 } | null;
 
 /** What the build's answer to "which server regions read their page" is made from. */
@@ -78,6 +81,8 @@ export interface PageReadCx {
 	readonly program: Program;
 	graph(id: string): GraphInfo;
 	module_ids(): Iterable<string>;
+	/** The app root, where Node finds a package the bundle leaves out at run time. */
+	readonly root: string;
 	/** Does some code of the module reach the output (a rendered length above zero in some chunk)?
 	 *  A module the output dropped (a barrel's re-export nothing uses) runs none of its reads. */
 	rendered(id: string): boolean;
@@ -119,6 +124,9 @@ const clean = (id: string) => id.split('?')[0].split('\\').join('/');
  * region it loads renders in its own request, under its own answer). Kit's own modules are walked
  * like any other, so a Kit component that reads the page (its default error page) reads it. Kit's
  * page modules are judged through their importers, which the walk reaches before it stops.
+ *
+ * A module the bundle left out (an external) has no code to walk: it reads the page when its
+ * package can reach Kit's page state ({@link ExternalKitReach}), and that ends its chain.
  *
  * Null, and every region looks its page up, when no seed-shaping plugin is listed (a read that
  * names no page module, such as Kit's request context, is then seen by nothing) or when Kit's page
@@ -176,10 +184,18 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 	const in_kit = (id: string) => kit_source !== null && clean(id).startsWith(kit_source);
 	const dispatches = (from: string, next: string) =>
 		next.replace(/^\0/, '') === V_SERVER_REGIONS || (in_kit(from) && !in_kit(next));
+	const external = new ExternalKitReach(cx.root);
+	const left_out = (id: string) => !id.startsWith('\0') && cx.graph(id)?.code === null;
 	const proven_clean = new Set<string>();
 	const cause_of = (roots: readonly string[]): PageReadCause | null => {
 		const from = new Map<string, string | null>();
 		for (const r of roots) from.set(r, null);
+		const chain_to = (id: string) => {
+			const chain: string[] = [];
+			for (let at: string | null = id; at !== null; at = from.get(at) ?? null)
+				chain.unshift(clean(at));
+			return chain;
+		};
 		const queue = [...roots];
 		for (let i = 0; i < queue.length; i++) {
 			const id = queue[i];
@@ -187,17 +203,21 @@ export function page_read_answers(cx: PageReadCx): PageReadAnswers | null {
 			const info = cx.graph(id);
 			const own = reads_itself(id, info);
 			if (own) {
-				const chain: string[] = [];
-				for (let at: string | null = id; at !== null; at = from.get(at) ?? null)
-					chain.unshift(clean(at));
-				return { chain, why: own.why, line: own.line };
+				return { chain: chain_to(id), why: own.why, line: own.line };
 			}
 			if (!info) continue;
-			for (const next of [...info.importedIds, ...info.dynamicallyImportedIds])
-				if (!from.has(next) && !dispatches(id, next)) {
-					from.set(next, id);
-					queue.push(next);
+			for (const next of [...info.importedIds, ...info.dynamicallyImportedIds]) {
+				if (from.has(next) || dispatches(id, next)) continue;
+				from.set(next, id);
+				if (!left_out(next)) queue.push(next);
+				else if (external.reaches(next)) {
+					return {
+						chain: chain_to(next),
+						why: 'it is a dependency the build left out, and its package can reach $app/state or $app/stores',
+						line: null
+					};
 				}
+			}
 		}
 		for (const id of from.keys()) proven_clean.add(id);
 		return null;

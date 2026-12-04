@@ -241,6 +241,78 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > constructor",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > declared",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one lookup of a name in a package.json's dependency lists; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > package_name",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one regex test of a package name; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > dev_kit",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #closure",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #manifest",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > reaches",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > installed",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess",
+			"reason": "build time, once per config: makes the reader of the app's preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b",
+			"reason": "build time, once per .svelte module that reads the page: runs the app's markup and script preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > filter:0~e985c0",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > find:0~ce293e",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > map:0~0f205a",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess",
+			"reason": "build time, once per config: wraps the seed-shaping plugin's answers; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > keys",
+			"reason": "build time: forwards to the seed-shaping plugin's keys (datashake's own tests measure it)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > module",
+			"reason": "build time, once per module the build compiles: forwards it to the seed-shaping plugin, a .svelte one that reads the page preprocessed first; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > server",
+			"reason": "build time: forwards to the seed-shaping plugin's server answer (datashake's own tests measure it)"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > wants",
+			"reason": "build time, once per .svelte module: one regex test (mentions_page_store, which datashake's tests measure)"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_app_alias_not_kit > text",
 			"reason": "a message table entry: wording only"
 		},
@@ -1871,6 +1943,10 @@
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > navigate > build",
 			"reason": "browser only: the navigation's staged build (its page fetch, the parsed document, live link elements; not recorded), linear in the page; proven in apps/palaestra/e2e/router-ownership.spec.ts, router-race.spec.ts and packages/core/test/browser/nav-sheets-inert.test.ts (#267)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > restorer_in",
+			"reason": "browser only, once per navigation of a page that loads its restorer: one wait on the restorer's chunk, a timer and a cleanup on the visit's scope (live objects, not cloneable), constant work; proven in packages/core/test/browser/router-nav-more.test.ts › a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > navigate > commit",
@@ -3773,11 +3849,11 @@
 			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8",
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e",
 			"reason": "off the restorer bench's path (its records are taken at adopt, before any microtask): the replace observer's callback, handing its records to judge (benched in packages/rewrite/bench/restore.bench.ts) and observing the watched roots again once half it observes left the watch; test/browser/handoff.test.ts runs it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~6c09c8 > filter:0~ddea22",
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e > filter:0~ddea22",
 			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts › a handed-off root is not observed while another replace root still waits"
 		},
 		{
@@ -10485,7 +10561,7 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~b74977 > CompileCtx:0~29aaff > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~66c6df > CompileCtx:0~7c9822 > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
 		},
 		{

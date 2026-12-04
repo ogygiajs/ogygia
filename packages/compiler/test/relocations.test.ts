@@ -38,7 +38,8 @@ function cx(): RelocateCx {
 		rendered: () => true,
 		page_reads: null,
 		kit: { pages: new Set(), runtime: null },
-		note_page_reads: () => {}
+		note_page_reads: () => {},
+		root: '/app'
 	};
 }
 

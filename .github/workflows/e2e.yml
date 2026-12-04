@@ -161,6 +161,10 @@ jobs:
       - name: No NUL byte in source
         run: node internal/checks/nul-bytes.ts
 
+      # one changeset per change: one plain sentence of at most 40 words (internal/checks/changeset-length.ts)
+      - name: Changesets are short
+        run: node internal/checks/changeset-length.ts
+
       - name: CI scripts' own tests
         run: pnpm run ci:test
 

@@ -59,6 +59,7 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 			await follow_pending_page_calls(client, resolve, read);
 			await account_page_imports(page_imports, [client, server], resolve);
 		},
+		wants: (code) => mentions_page_store(code),
 		keys(id) {
 			if (client.page_pending.has(id) || page_imports.has(id)) return 'unknown';
 			const k = client.page_keys.get(id);

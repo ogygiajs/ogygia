@@ -95,6 +95,7 @@ import {
 	find_plugins,
 	resolve_plugins,
 	type BuildSeams,
+	type PageReads,
 	type PluginDefinition,
 	type ResolvedPlugins,
 	type TransformContext,
@@ -136,6 +137,7 @@ import type { BuildLeg } from '../leg.ts';
 import { strip_bom } from '../bom.ts';
 
 import { preprocess_component_for_css } from './style-preprocess.ts';
+import { app_preprocess } from './app-preprocess.ts';
 import { needs_csr_false_full_reload, needs_island_entry_full_reload } from '../dev/hmr.ts';
 import { derive_css_scope_owners, type DevGraphModule } from '../dev/css-scope.ts';
 import {
@@ -164,7 +166,7 @@ import { core_defines, type ConstantInput } from '../virtual/core.ts';
 import { import_chain } from '../virtual/resolver.ts';
 import { importers_in } from './importers.ts';
 import { CoreHalves } from './core-halves.ts';
-import { CompileCtx, type PackageScan } from '../ctx.ts';
+import { CompileCtx, type PackageScan, type PageReadsSink } from '../ctx.ts';
 import { discover_package_files } from './package-files.ts';
 import { async_twin_redirect, svelte_async_enabled } from './late-island.ts';
 import { patch_kit_module } from '../kit-patches.ts';
@@ -206,6 +208,21 @@ function bundler_resolve(ctx: {
 		} catch {
 			return null;
 		}
+	};
+}
+
+function page_reads_after_preprocess(reads: PageReads, plugins: readonly Plugin[]): PageReadsSink {
+	const preprocess = app_preprocess(plugins);
+	return {
+		async module(id, code) {
+			reads.module(
+				id,
+				id.endsWith('.svelte') && (reads.wants?.(code) ?? true) ? await preprocess(code, id) : code
+			);
+		},
+		keys: (id) => reads.keys(id),
+		server: (id) => reads.server(id),
+		why: (id) => reads.why(id)
 	};
 }
 
@@ -712,7 +729,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 						component_css,
 						macros,
 						markdown_exts: markup.flatMap((m) => m.extensions),
-						page_reads,
+						page_reads: page_reads && page_reads_after_preprocess(page_reads, config.plugins),
 						prescans,
 						plugins: listed_plugins,
 						pkg_root: CORE_ROOT_ID,

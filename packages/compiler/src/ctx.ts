@@ -11,7 +11,7 @@ import type { ComponentCss } from './fouc-css.ts';
 /** The part of a seed-shaping plugin the compiler calls (the whole of it: vite/plugin-api.ts
  *  `PageReads`): each module the transform reads, and each module's answer when chunks are finished. */
 export interface PageReadsSink {
-	module(id: string, code: string): void;
+	module(id: string, code: string): void | Promise<void>;
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;
 	server(id: string): boolean | 'unknown' | null;
 	why(id: string): { readonly why: string; readonly line: number | null } | null;
