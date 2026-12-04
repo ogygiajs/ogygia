@@ -1,5 +1,3 @@
-// The API reference pre-transform, run by plain node:
-// `node --test src/lib/api-ref/expand-api.test.ts`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Plugin } from 'vite';
@@ -8,9 +6,9 @@ import { expandApi } from './expand-api.ts';
 
 type Transform = (this: unknown, code: string, id: string) => Promise<unknown>;
 
-const run = (code: string, id: string) =>
+const run = (code: string, id: string, watched: string[] = []) =>
 	(expandApi().transform as Plugin['transform'] & Transform).call(
-		{ addWatchFile() {}, warn() {} },
+		{ addWatchFile: (file: string) => watched.push(file), warn() {} },
 		code,
 		id
 	);
@@ -21,9 +19,10 @@ const PAGE = dedent`
 	> MODULE: @ogygia/content
 `;
 
+const ID = '/app/src/content/docs/api/+doc.svx';
+
 test('a page imported as text (?raw, ?url, ?inline) is left as written: its directive is not expanded', async () => {
-	for (const q of ['?raw', '?url', '?inline'])
-		assert.equal(await run(PAGE, `/app/src/content/docs/api/+doc.svx${q}`), null);
+	for (const q of ['?raw', '?url', '?inline']) assert.equal(await run(PAGE, `${ID}${q}`), null);
 });
 
 test('a page with no directive is left alone', async () => {
@@ -34,8 +33,22 @@ test('a page with no directive is left alone', async () => {
 
 				No reference here.
 			`,
-			'/app/src/content/docs/api/+doc.svx'
+			ID
 		),
 		null
 	);
+});
+
+test('the d.ts files a reference reads are watched, so a build:lib in dev recompiles the page', async () => {
+	const watched: string[] = [];
+	await run(PAGE, ID, watched);
+	assert.ok(watched.length > 0);
+	assert.ok(watched.every((file) => file.endsWith('.d.ts')));
+});
+
+test('a brace the reference writes outside its code is a character, and inside its code stays a brace', async () => {
+	const out = await run(PAGE, ID);
+	assert.ok(out && typeof out === 'object' && 'code' in out && typeof out.code === 'string');
+	assert.match(out.code, /&#123;[^\n]*&#125;/);
+	assert.match(out.code, /```[^`]*\{[^`]*```/);
 });

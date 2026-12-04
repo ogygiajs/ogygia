@@ -1,12 +1,4 @@
-/**
- * `> MODULE: @ogygia/content`: the docs' auto-generated API reference, as a Vite pre-transform that
- * writes the module's reference in place of the directive, as markdown, before the markdown
- * compiles. The headings and fences it writes are read like hand-written ones (outline, anchors,
- * code ids, the link audit). The markdown comes from the package's own rolled-up `dist/*.d.ts` (see
- * extract.ts). A change to that text re-keys the doc cache, and Vite watches the d.ts files each
- * page read, so a `build:lib` in dev recompiles the pages it touched.
- */
-import { compile, type ParsePlugin } from 'mdsvex/compile';
+import { CompilerSession, compile_inputs, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';
 import { extractModule } from './extract.ts';
@@ -19,7 +11,8 @@ const BRACE_G = /[{}]/g;
 
 type Span = readonly [start: number, end: number, text: string];
 
-/** The spans of `md` that mdsvex parses as nodes of these types, each with its text as read. */
+const entity = (b: string) => (b === '{' ? '&#123;' : '&#125;');
+
 function spans(md: string, types: readonly string[]): Span[] {
 	const found: Span[] = [];
 	const plugin: ParsePlugin = { name: 'api-ref spans' };
@@ -30,22 +23,19 @@ function spans(md: string, types: readonly string[]): Span[] {
 				if (at?.end) found.push([at.start.offset, at.end.offset, ctx.text(node)]);
 			}
 		};
-	compile(md, { highlight: false, parse_plugins: [plugin] });
+	new CompilerSession().parse(md, compile_inputs({ highlight: false, parse_plugins: [plugin] }));
 	return found.sort((a, b) => a[0] - b[0]);
 }
 
-/** Generated markdown that compiles as written: a brace outside code is a character, not a Svelte
- *  expression. */
 function brace_safe(md: string): string {
 	let out = '';
 	let at = 0;
 	for (const [start, end] of spans(md, ['code_span', 'code_fence'])) {
 		if (start < at) continue;
-		out += md.slice(at, start).replace(BRACE_G, (b) => (b === '{' ? '&#123;' : '&#125;'));
-		out += md.slice(start, end);
+		out += md.slice(at, start).replace(BRACE_G, entity) + md.slice(start, end);
 		at = end;
 	}
-	return out + md.slice(at).replace(BRACE_G, (b) => (b === '{' ? '&#123;' : '&#125;'));
+	return out + md.slice(at).replace(BRACE_G, entity);
 }
 
 /** The Vite plugin: list it before `content()`. */

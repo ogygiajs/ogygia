@@ -1,11 +1,4 @@
-/**
- * `> MODULE: svelte/motion` / `> TYPES: Configuration#Config`: svelte.dev's reference-page codegen
- * directives, as a Vite pre-transform that writes the reference in place of the directive, as
- * markdown, before the markdown compiles. The headings and fences it writes are read like
- * hand-written ones (outline, anchors, code ids, the link audit). The markdown comes from the
- * INSTALLED packages' own `.d.ts` (see type-docs.ts).
- */
-import { compile, type ParsePlugin } from 'mdsvex/compile';
+import { CompilerSession, compile_inputs, type ParsePlugin } from 'mdsvex/compile';
 import type { Plugin } from 'vite';
 import { is_script_request } from '@ogygia/compiler';
 import { render_module, render_types } from './type-docs.ts';
@@ -27,7 +20,14 @@ function spans(md: string, types: readonly string[]): Span[] {
 				if (at?.end) found.push([at.start.offset, at.end.offset, ctx.text(node)]);
 			}
 		};
-	compile(md, { highlight: false, parse_plugins: [plugin], frontmatter: { parse: () => ({}) } });
+	new CompilerSession().parse(
+		md,
+		compile_inputs({
+			highlight: false,
+			parse_plugins: [plugin],
+			frontmatter: { parse: () => ({}) }
+		})
+	);
 	return found.sort((a, b) => a[0] - b[0]);
 }
 

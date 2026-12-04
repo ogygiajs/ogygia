@@ -1,17 +1,3 @@
-/**
- * API-reference extraction — the data half of the docs' `> MODULE: ogygia/…` directive.
- *
- * Reads the PUBLIC surface of an ogygia entry point straight from the package's built, rolled-up
- * `dist/*.d.ts` (resolved through the export map's `types` condition), via the TypeScript compiler
- * API — so the reference regenerates from source on every build (`build:lib` always precedes the
- * docs build/dev in the root scripts) and documents exactly the types that ship. Node-only: runs
- * inside the expand-api pre-transform at compile time; TypeScript loads lazily.
- *
- * Freshness is watertight through two hooks the markdown pipeline exposes for generator plugins:
- * `cache_key` (an mtime hash of the whole d.ts set — a JSDoc edit re-keys every doc cache entry
- * that could have expanded it) and `dependencies` (the files each page actually read — Vite
- * recompiles the page in dev when they change).
- */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -165,7 +151,6 @@ export function distStamp(): string {
 	return (h >>> 0).toString(36);
 }
 
-/** TTL-memoized stamp — doc_sig reads it once per document compile; keep the stat sweep off the hot path. */
 function stripDeclare(text: string): string {
 	return text
 		.replace(/^export\s+declare\s+/, '')
