@@ -23,15 +23,31 @@ function headings_of(meta: unknown): Heading[] {
 	return Array.isArray(meta.headings) ? meta.headings.filter(is_heading) : [];
 }
 
-async function parsed_sections(source: () => Promise<string>) {
+async function parsed_sections(source: () => Promise<string>, page: string | null) {
 	const text = await source();
 	try {
 		return page_parse(text).sections;
 	} catch (e) {
 		throw new OgygiaError('content_search_page_refused', {
+			page,
+			line:
+				typeof e === 'object' && e !== null && 'line' in e && typeof e.line === 'number'
+					? e.line
+					: null,
 			message: e instanceof Error ? e.message : String(e)
 		});
 	}
+}
+
+export async function page_sections(
+	page: IndexedPage,
+	name: string | null
+): Promise<PageSection[]> {
+	const { source } = page;
+	if (!source) return [];
+	const compiled = compiled_sections.get(source);
+	if (compiled) return [...(await compiled())];
+	return fold_sections(await parsed_sections(source, name), headings_of(page.meta));
 }
 
 /**
@@ -43,12 +59,8 @@ async function parsed_sections(source: () => Promise<string>) {
  *
  * @heisenbench linear in page
  */
-export async function split_sections(page: IndexedPage): Promise<PageSection[]> {
-	const { source } = page;
-	if (!source) return [];
-	const compiled = compiled_sections.get(source);
-	if (compiled) return [...(await compiled())];
-	return fold_sections(await parsed_sections(source), headings_of(page.meta));
+export function split_sections(page: IndexedPage): Promise<PageSection[]> {
+	return page_sections(page, null);
 }
 
 /** A page's plain text, its headings with it, as the search index reads it. */

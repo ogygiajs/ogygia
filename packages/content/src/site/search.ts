@@ -103,7 +103,7 @@ export async function build_docs(ol: Outline, only?: Collection[]): Promise<Sear
 
 		if (entry.source) {
 			sections ??= await import('./search-sections.ts');
-			const chunks = await sections.split_sections(entry);
+			const chunks = await sections.page_sections(entry, slug);
 			const by_key = new Map<string, SearchDoc>();
 			for (const c of chunks) {
 				const anchor = c.heading?.id ?? '';
