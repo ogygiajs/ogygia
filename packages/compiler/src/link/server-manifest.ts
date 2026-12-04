@@ -97,10 +97,12 @@ export function server_manifest_module(
 		// placeholder in renderChunk (link/relocations.ts); dev leaves \`null\` (unknown → look up).
 		export const region_reads_page_data = ${is_dev ? 'null' : PAGE_DATA_READS_PLACEHOLDER};
 
-		// route id → each node of its data request (Kit's order): the \`page.data\` keys its server
-		// load can return, true when they are not known, null when it has no server module. A page
-		// lookup runs only the nodes a hole's keys need (server/render-page.ts). Patched like the one
-		// above; dev leaves \`null\` (every lookup runs every load).
+		// route id → \`nodes\`: each node of its data request (Kit's order): the \`page.data\` keys
+		// its server load can return, true when they are not known, null when it has no server
+		// module; \`universal\`: a universal load of the route can change its \`page.data\`. A page
+		// lookup runs only the nodes a hole's keys need, and a page view keeps its facts for its holes
+		// only when no universal load can change them (server/render-page.ts). Patched like the one
+		// above; dev leaves \`null\` (every lookup runs every load, no page view keeps its facts).
 		export const route_page_nodes = ${is_dev ? 'null' : PAGE_NODES_PLACEHOLDER};
 	`;
 }

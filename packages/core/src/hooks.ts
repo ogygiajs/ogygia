@@ -59,6 +59,8 @@ import {
 	configure_render_page,
 	note_page_route,
 	note_render_page_ask,
+	page_facts_began,
+	page_responded,
 	prepare_render_page,
 	render_page,
 	render_page_facts_script,
@@ -310,7 +312,11 @@ set_render_page_port({
 	},
 	version(hole_id) {
 		if (!hole_reads_page_data(hole_id)) return '';
-		const v = render_page_version(live_event() ?? undefined, bag_of()?.page ?? undefined);
+		const v = render_page_version(
+			live_event() ?? undefined,
+			bag_of()?.page ?? undefined,
+			app_transport
+		);
 		return v ? `&pv=${v}` : '';
 	}
 });
@@ -561,7 +567,12 @@ class OgygiaHandle {
 		return this.#render_over(ip) ? over_budget(this.render_rate, ip) : null;
 	}
 
-	#core: Handle = async ({ event, resolve }) => {
+	#core: Handle = (input) => {
+		const wrote = HAS & F_FRAMES && !building ? page_facts_began(input.event) : null;
+		return wrote === null ? this.#serve(input) : Promise.resolve(this.#serve(input)).finally(wrote);
+	};
+
+	#serve: Handle = async ({ event, resolve }) => {
 		const path = decode_pathname(event.url.pathname);
 		if (path === null) {
 			return new Response('Bad Request', { status: 400 });
@@ -718,6 +729,7 @@ class OgygiaHandle {
 						bag
 					)
 			});
+			if (HAS & F_FRAMES && !building) page_responded(event, response.headers, response.status);
 			if (devtools_personal) mark_personal(response);
 			if (bag.csp_sources?.length)
 				try {
