@@ -915,8 +915,8 @@ export class ForeignStack {
 	}
 }
 
-/** A cursor piece's space, by its number in the piece queue. */
-const SPACES: readonly Space[] = [false, 'svg', 'math'];
+/** A cursor piece's space, by the number in its queue slot that also says raw text (1). */
+const SPACES: readonly Space[] = [false, false, 'svg', 'math'];
 
 /** Is `html[ns, ne)` `svg` or `math`, in any case? */
 function opens_foreign(html: string, ns: number, ne: number): boolean {
@@ -941,7 +941,8 @@ export class MarkupCursor {
 	space: Space = false;
 	readonly #html: string;
 	#i = 0;
-	/** the pieces one step read, not yet handed out: kind, start, end, ne, raw, space (up to three) */
+	/** the pieces one step read, not yet handed out: kind, start, end, ne, and 1 for raw text or a
+	 *  tag's space as 2 (svg) or 3 (math) (up to three) */
 	readonly #queue: number[] = [];
 	#at = 0;
 	#foreign: ForeignStack | null;
@@ -964,14 +965,18 @@ export class MarkupCursor {
 			let f = this.#foreign;
 			if (!step(html, i, null, true, f !== null && f.inside)) {
 				// (past where the HTML ends inside a tag or comment: the rest is one text piece)
-				q.push(0, i, n, i, 0, 0);
+				q.push(0, i, n, i, 0);
 				this.#i = n;
 			} else {
 				const kind = TOKEN.kind;
 				const lt = TOKEN.lt;
 				const end = TOKEN.end;
 				let space: Space = false;
-				if (kind === 1 && ((f !== null && f.open_any) || opens_foreign(html, TOKEN.ns, TOKEN.ne))) {
+				if (
+					kind === 1 &&
+					((f !== null && f.open_any) ||
+						(TOKEN.ne - TOKEN.ns > 2 && opens_foreign(html, TOKEN.ns, TOKEN.ne)))
+				) {
 					f ??= this.#foreign = new ForeignStack();
 					space = f.open(
 						name_of(html, TOKEN.ns, TOKEN.ne),
@@ -984,9 +989,9 @@ export class MarkupCursor {
 				}
 				let next = kind === 1 && space === false ? after_start(html) : end;
 				if (next === -1) next = n;
-				if (lt > i) q.push(0, i, lt, i, 0, 0);
-				q.push(kind, lt, end, TOKEN.ne, 0, SPACES.indexOf(space));
-				if (next > end) q.push(0, end, next, end, 1, 0);
+				if (lt > i) q.push(0, i, lt, i, 0);
+				q.push(kind, lt, end, TOKEN.ne, space === false ? 0 : space === 'svg' ? 2 : 3);
+				if (next > end) q.push(0, end, next, end, 1);
 				this.#i = next;
 			}
 		}
@@ -995,9 +1000,10 @@ export class MarkupCursor {
 		this.start = q[k + 1];
 		this.end = q[k + 2];
 		this.ne = q[k + 3];
-		this.raw = q[k + 4] === 1;
-		this.space = SPACES[q[k + 5]];
-		this.#at = k + 6;
+		const v = q[k + 4];
+		this.raw = v === 1;
+		this.space = SPACES[v];
+		this.#at = k + 5;
 		return true;
 	}
 }
