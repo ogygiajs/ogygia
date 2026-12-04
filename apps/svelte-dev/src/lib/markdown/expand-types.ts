@@ -17,7 +17,6 @@ const BRACE_G = /[{}]/g;
 
 type Span = readonly [start: number, end: number, text: string];
 
-/** The spans of `md` that mdsvex parses as nodes of these types, each with its text as read. */
 function spans(md: string, types: readonly string[]): Span[] {
 	const found: Span[] = [];
 	const plugin: ParsePlugin = { name: 'type-docs spans' };
@@ -34,9 +33,7 @@ function spans(md: string, types: readonly string[]): Span[] {
 
 const entity = (b: string) => (b === '{' ? '&#123;' : '&#125;');
 
-/** Generated markdown that compiles as written: a brace outside code is a character, not a Svelte
- *  expression. */
-function brace_safe(md: string): string {
+export function brace_safe(md: string): string {
 	let out = '';
 	let at = 0;
 	for (const [start, end] of spans(md, ['code_span', 'code_fence'])) {

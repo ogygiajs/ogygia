@@ -11,14 +11,12 @@ import type { NodeView, ParsePlugin } from 'mdsvex/compile';
 
 const MARKER = /^\s*\[!(NOTE|LEGACY|DETAILS|DEPRECATED)\]\s?/;
 
-/** The nodes of a paragraph's first line, before its first line break. */
 function first_line(p: NodeView): NodeView[] {
 	const nodes: NodeView[] = [];
 	for (let c = p.first_child; c && c.type !== 'soft_break'; c = c.next) nodes.push(c);
 	return nodes;
 }
 
-/** Take the first `length` characters of the line off the paragraph. */
 function drop(p: NodeView, line: NodeView[], length: number): void {
 	let left = length;
 	for (const node of line) {

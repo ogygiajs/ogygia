@@ -7,7 +7,7 @@ import { admonitions } from '../src/lib/markdown/admonitions.ts';
 import { twoslash_highlighters, twoslash_meta } from '../src/lib/markdown/twoslash.ts';
 
 type Twoslash = ReturnType<typeof twoslash_highlighters>;
-import { expandTypes } from '../src/lib/markdown/expand-types.ts';
+import { brace_safe, expandTypes } from '../src/lib/markdown/expand-types.ts';
 import { commonmark, to_pfm } from '../src/lib/markdown/commonmark.ts';
 
 const html = (md: string) => compile(md, { highlight: false, parse_plugins: [admonitions] }).code;
@@ -302,6 +302,11 @@ describe('expandTypes', () => {
 		const out = await run(page, '/app/content/kit.md');
 		expect(out).toMatchObject({ code: expect.stringContaining('title: @sveltejs/kit') });
 	}, 120_000);
+
+	it('a brace in generated reference prose is a character, and one in code stays as written', () => {
+		const md = 'Takes `{ a }` or {b}.\n\n```ts\nlet c = { d };\n```\n';
+		expect(brace_safe(md)).toBe('Takes `{ a }` or &#123;b&#125;.\n\n```ts\nlet c = { d };\n```\n');
+	});
 });
 
 describe('commonmark', () => {
