@@ -326,6 +326,12 @@
 			"name": "a match test that throws on an element a chunk boundary cuts says rewrite_element_failed with its reason, not only the dev-time split"
 		},
 		{
+			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:2",
+			"reason": "an element the browser may read apart from ogygia (a contested walk, or a formatting element it opened again closing it) is said as rewrite_element_failed with where and why, and goes out unrendered",
+			"test": "packages/rewrite/test/rewrite.test.ts",
+			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered: it fails, and the elements after it still render (review 5 H4)"
+		},
+		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
 			"reason": "an element whose match test threw is not rendered: it goes out as ogygia rendered it, said as rewrite_element_failed, and the rest of the response renders",
 			"test": "packages/rewrite/test/hold.test.ts",
