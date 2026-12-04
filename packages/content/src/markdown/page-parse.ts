@@ -21,7 +21,6 @@ export type PageParse = {
 	sections: TextSection[];
 };
 
-const session = new CompilerSession();
 const parses = cache<string, PageParse>({ name: 'page parses', max: MAX_PAGES });
 
 const span = (node: NodeView): readonly [number, number] | null => {
@@ -57,7 +56,7 @@ export function page_parse(src: string): PageParse {
 		code_fence: at_code,
 		code_span: at_code
 	};
-	const parsed = session.parse(
+	const parsed = new CompilerSession().parse(
 		src,
 		compile_inputs({
 			highlight: false,
@@ -66,12 +65,8 @@ export function page_parse(src: string): PageParse {
 			frontmatter: { parse: () => ({}) }
 		})
 	);
-	try {
-		const { sections } = parsed_text(parsed, { code_blocks: false });
-		const out: PageParse = { code, frontmatter, sections };
-		parses.set(src, out);
-		return out;
-	} finally {
-		session.drop(parsed);
-	}
+	const { sections } = parsed_text(parsed, { code_blocks: false });
+	const out: PageParse = { code, frontmatter, sections };
+	parses.set(src, out);
+	return out;
 }
