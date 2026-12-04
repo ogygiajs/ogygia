@@ -163,6 +163,37 @@ describe('the imports a module makes at run time', () => {
 		]);
 	});
 
+	test('a re-export with no names still loads its module, in a script and in a component; `export type {} from` does not', () => {
+		const src = dedent`
+			export {} from './side.ts';
+			export {
+			} from "./spread.ts";
+			export { /* none */ } from './noted.ts';
+			export type {} from './types.ts';
+			// export {} from './commented.ts';
+			export const v = 1;
+		`;
+		expect(island_imports(src, '/x/mod.ts')).toEqual(['./side.ts', './spread.ts', './noted.ts']);
+		expect(island_imports(`export { /* none */ } from './noted.ts';\n`, '/x/noted.ts')).toEqual([
+			'./noted.ts'
+		]);
+		const component = dedent`
+			<script module lang="ts">
+			export {} from './side.ts';
+			</script>
+			<p>hi</p>
+		`;
+		expect(island_imports(component, '/x/Mod.svelte')).toEqual(['./side.ts']);
+	});
+
+	test('`import type {} from` names no module and loads none', () => {
+		const src = dedent`
+			import type {} from './t.ts';
+			import {} from './kept.ts';
+		`;
+		expect(island_imports(src, '/x/m.ts')).toEqual(['./kept.ts']);
+	});
+
 	test('a module that does not parse gives the specifiers it spells', () => {
 		expect(island_imports(`import a from './a.js';\nconst = ;`, '/x/broken.js')).toEqual([
 			'./a.js'

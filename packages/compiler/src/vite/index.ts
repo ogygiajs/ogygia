@@ -877,8 +877,9 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 
 			buildEnd(error) {
 				const compiler = compiler_of(session, 'buildEnd');
-				const server_leg = leg_of(this).server;
-				if (is_build && !server_leg && !error) compiler.check_island_order();
+				const leg = leg_of(this);
+				const server_leg = leg.server;
+				if (is_build && !server_leg && !error) compiler.check_island_order(this, leg);
 				if (is_build && server_leg && !standalone) {
 					const json = server_handoff_json(
 						compiler.ssr_transformed_hosts(),

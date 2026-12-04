@@ -4449,6 +4449,12 @@
 		},
 		{
 			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:0",
+			"reason": "the rule's refusal to check nothing: the bundler's graph holds none of the island modules; proved: the throw removed turns the test red",
+			"test": "packages/compiler/test/island-closure-packages.test.ts",
+			"name": "a bundler graph that holds none of the island modules fails the rule instead of checking nothing"
+		},
+		{
+			"site": "packages/compiler/src/driver.ts > Compiler > check_island_order > throw:1",
 			"reason": "the rule's own refusal: a module that read $app/* joined the island graph after its client transform; proved: the throw removed turns the test red",
 			"test": "packages/compiler/test/island-closure-packages.test.ts",
 			"name": "one that joins after its client transform ran fails the rule"
