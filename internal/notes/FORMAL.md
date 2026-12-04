@@ -133,7 +133,16 @@ the traces it wrote differ from the ones committed (run `pnpm formal` and commit
      limit that reads any variable but a size (through the design's definitions, so a variable
      that tracks the app code running, like a waking region's `wake`, cannot narrow a move), a
      size that is no variable or is the app code running, and a model that calls app code
-     `APP_CODE` lists nothing for (or the other way round) are refused by name.
+     `APP_CODE` lists nothing for (or the other way round) are refused by name. A definition's
+     body runs to the next definition or module-level unit, so one written from the start of a
+     line is read all the same;
+   - in every state, a limit refuses a move only where the design's own app step cannot take it
+     either (`LimitOnlyWhereSpent_<move>`,
+     `\A r : from(r) /\ ~limit(r) => ~ENABLED <<App /\ effect>>_vars`): a limit of sizes alone
+     that refuses more than a spent size (a leave in a region's last lifetime, a put-back into a
+     lifetime that has not ended) fails by the move. `life` is among `RegionWake`'s sizes because
+     a put-back spends a visit only when it starts a new lifetime; this check keeps a limit that
+     reads it to exactly that.
 
 A design that needs a machine's states and steps reads its generated module: set `over` to the
 module's name and the design gets `States`, `Initial` and `Steps(s)` from it. The waits design
@@ -179,7 +188,8 @@ fail `OnlyTheAppStartsWork`; a `Busy` copied from the guards of what is owed fai
 a planted bug shows the stuck state it hides; a design whose `Fires`, `Leaves`, `Connects` or
 `NavigatesAway` is never taken inside app code (a throw or a return still is), a leave inside app
 code that takes every region off, a move the run gives no effect, a limit that never holds or is
-narrowed away from one kind of app code, and a design that never runs one kind of app code each
+narrowed away from one kind of app code, a limit of sizes alone that refuses where the design's
+own app step can still move, a limit through a definition written from the start of a line, and a design that never runs one kind of app code each
 fail by name; and fairness or a `Spec` written
 in a design,
 fairness written in `Prelude`, a `Rests` written in a design or in a module it extends (however

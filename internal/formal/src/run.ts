@@ -27,7 +27,9 @@
  *   stand in for a move. And each kind of app code is reached (`NeverInAppCode_<kind>` must fail),
  *   and each move can start somewhere inside each kind (`AppMayReach_<move>_<kind>` must fail), so
  *   a design that never calls some app code, or a limit that never holds in it, cannot pass by
- *   holding of nothing.
+ *   holding of nothing. A limit reads only the model's sizes, and refuses a move only where the
+ *   design's own app step cannot take it either, in every state (`LimitOnlyWhereSpent_<move>`):
+ *   so a limit is a size spent, never a narrowing of what the app may do.
  */
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -82,6 +84,7 @@ const STARTS = 'StartsAsTheDesign';
 const APP_MAY = 'AppMay_';
 const APP_REACH = 'AppMayReach_';
 const NEVER_IN_APP = 'NeverInAppCode_';
+const SPENT = 'LimitOnlyWhereSpent_';
 /** The moves every piece of app code may take, wherever it runs. */
 const ANYWHERE = ['throw', 'return'] as const;
 
@@ -249,7 +252,9 @@ export function root_of(
  *  start (and the model's sizes let it), a step of the design takes it, with the effect the run
  *  gives it, while the same app code is still running (`AppMay_<move>`); throwing and returning,
  *  with theirs, in every state inside. Each kind of app code is reached (`NeverInAppCode_<kind>`,
- *  must fail); and each move can start in each kind (`AppMayReach_<move>_<kind>`, must fail). */
+ *  must fail); and each move can start in each kind (`AppMayReach_<move>_<kind>`, must fail). A
+ *  limit refuses its move only where the design's own app step cannot take it, in every state
+ *  (`LimitOnlyWhereSpent_<move>`). */
 function app_may(calls: AppCalls, code: AppCode): string {
 	const kind_is = (k: string) => `(${calls.kind}) = "${k}"`;
 	return [
@@ -264,6 +269,10 @@ function app_may(calls: AppCalls, code: AppCode): string {
 			`AppWhen_${move}(r) == ${APP_MOVES[move]!.from} /\\ (${calls.limits?.[move] ?? 'TRUE'})`,
 			`${APP_MAY}${move} == \\A r \\in AppRegions : (${calls.inside} /\\ AppWhen_${move}(r)) => ENABLED <<Next /\\ ${APP_MOVES[move]!.to} /\\ AppRunning' = AppRunning>>_vars`
 		]),
+		...Object.keys(calls.limits ?? {}).map(
+			(move) =>
+				`${SPENT}${move} == \\A r \\in AppRegions : (${APP_MOVES[move]!.from} /\\ ~(${calls.limits![move]!})) => ~ENABLED <<App /\\ ${APP_MOVES[move]!.to}>>_vars`
+		),
 		...ANYWHERE.map(
 			(move) =>
 				`${APP_MAY}${move} == ${calls.inside} => ENABLED <<Next /\\ ${ANYWHERE_DOES[move]}>>_vars`
@@ -497,7 +506,10 @@ export function check_models(
 		const may =
 			m.app_calls === undefined
 				? []
-				: app_moves(app_code[m.name]!).map((move) => `${APP_MAY}${move}`);
+				: [
+						...app_moves(app_code[m.name]!).map((move) => `${APP_MAY}${move}`),
+						...Object.keys(m.app_calls.limits ?? {}).map((move) => `${SPENT}${move}`)
+					];
 		const owes = m.owes_nothing === undefined;
 		const owing = owes ? 'OwesSomething' : 'OwesNothing';
 		let progress_only = 0;
@@ -529,6 +541,12 @@ export function check_models(
 			const move = design.result.name.slice(APP_MAY.length);
 			failures.push(
 				`${m.name}: inside app code the design calls, the app cannot ${move.replaceAll('_', ' ')} where the docs let it (${design.result.name}): the design narrows what the app may do in its own code`
+			);
+			for (const line of steps(design)) failures.push(`    ${line}`);
+		} else if (design.result.name?.startsWith(SPENT)) {
+			const move = design.result.name.slice(SPENT.length).replaceAll('_', ' ');
+			failures.push(
+				`${m.name}: app_calls limits ${move} where the design's own app step can still ${move} (${design.result.name}): a limit may only refuse a move once a size the model bounds is spent, never where the app may still take it, inside its own code or out`
 			);
 			for (const line of steps(design)) failures.push(`    ${line}`);
 		} else if (design.result.status !== 'ok') {

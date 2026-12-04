@@ -128,7 +128,8 @@ interface ModelOf {
  * - `failed`: what the design keeps of the app's failures: it changes when app code fails for good.
  * - `regions`: the design's regions; `on_page`, `armed` and `waking`: state predicates of one, `r`.
  * - `limits`: by move, the bound the model's sizes put on it, a state predicate of `r` (a move
- *   with none applies wherever its effect can start).
+ *   with none applies wherever its effect can start). It refuses the move only where the design's
+ *   own app step cannot take it either: where a size is spent.
  * - `sizes`: the design's variables its sizes bound (what it counts, or what a count is kept
  *   for). A limit reads only these and constants, after following the design's definitions.
  */
