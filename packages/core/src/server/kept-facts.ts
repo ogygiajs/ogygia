@@ -1,22 +1,3 @@
-/**
- * A PAGE VIEW'S FACTS, KEPT FOR ITS HOLES (#2371, internal/notes/region-page-context.md).
- *
- * A page render that mints a hole reading `page.data` already holds the page's facts. Its holes
- * would look the page up again, each running the page's server loads. Instead the render keeps its
- * facts for a short while, in this process, at an address only the same browser asking for the
- * same version of the same page can name:
- *
- *  - the visitor: the cookies the browser carries next (the page request's, with its response's
- *    `Set-Cookie` applied), its `Authorization`, `Accept-Language` and `User-Agent`, and its
- *    address as Kit gives it;
- *  - the page: its href (path and search);
- *  - the version: the keyed tag its holes carry (`pv`), an HMAC of the page data under the region
- *    key, so nobody can make it without the page's HTML;
- *  - the key's fingerprint, so a version minted under another key never names it.
- *
- * Anything that differs is a miss, and a miss is the lookup a hole made before. Only a hit has to be
- * right: it needs the browser the page was rendered for, asking for the version minted for it.
- */
 import { cache, clock, scope, type Cache, type Scope } from '@ogygia/machine';
 import { createHash } from 'node:crypto';
 import { sign } from './hmac.ts';

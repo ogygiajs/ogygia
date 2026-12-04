@@ -481,9 +481,6 @@ class LookedUpFacts implements FactsRead {
 	}
 }
 
-/** A page view's facts, named by what their data writes with the app's transport (devalue, as a
- *  render's answer carries it): a value it cannot write (a promise, a function, a class with no
- *  transport) leaves them unnamed. */
 class RecordedFacts implements FactsRead {
 	readonly #facts: PageFacts;
 	readonly #encoders: Record<string, (v: unknown) => unknown>;
@@ -714,16 +711,12 @@ function watched_data(facts: PageFacts, say: (message: string) => void): Record<
 	});
 }
 
-/** A page version this request minted: its keyed tag, the length of the data's JSON, and (in the
- *  page) the facts its holes may render from. */
 type Minted = { version: string; weight: number; facts: PageFacts | null };
 const minted = new WeakMap<Request, Minted>();
-/** A page request whose response is made: what its visitor's next request carries is known. */
 const responded = new WeakMap<
 	Request,
 	{ event: RequestEvent; headers: Headers; encoders: Record<string, (v: unknown) => unknown> }
 >();
-/** Facts a page view recorded, with the app's transport encoders that name them. */
 const recorded = new WeakMap<PageFacts, Record<string, (v: unknown) => unknown>>();
 
 /**
@@ -807,8 +800,6 @@ function keep_minted(request: Request): void {
 	KeptFacts.get().keep(facts_address(visitor, event.url, m.version), m.facts, m.weight);
 }
 
-/** The facts this hole request's page view kept for it: only for the islands endpoint's holes
- *  that all carry one version, from the browser that page was rendered for. */
 function kept_for(event: RequestEvent, page: URL): PageFacts | undefined {
 	const version = asked_versions.get(event.request);
 	if (!version || (event as { isRemoteRequest?: boolean }).isRemoteRequest === true) return;
