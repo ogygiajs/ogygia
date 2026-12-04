@@ -808,6 +808,25 @@ describe('pnpm formal', () => {
 		);
 	});
 
+	for (const [what, field, narrowed, guard] of [
+		['one region', 'inside', 'InAppCall /\\ call.r = "r1"', '~(InAppCall /\\ call.r = "r2")'],
+		['first attempts', 'inside', 'InAppCall /\\ call.n <= 1', '~(InAppCall /\\ call.n > 1)'],
+		['one armed region', 'armed', 'wake[r] = "armed" /\\ r = "r1"', '~(InAppCall /\\ r = "r2")']
+	] as const)
+		it(`fails a design that never touches inside app code outside ${what}, though the model says where app code runs narrowed to ${what}, by the move`, () => {
+			const wake = small_wake();
+			const out = check_models(
+				[{ ...wake, app_calls: { ...wake.app_calls!, [field]: narrowed } }],
+				edited('RegionWake', (text) =>
+					text.replace(/^Fires\(r\) ==$/m, `Fires(r) ==\n    /\\ ${guard}`)
+				)
+			);
+			assert.ok(
+				out.failures.some((f) => f.includes('AppMay_touch')),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	it('fails a design that never runs one kind of app code APP_CODE lists, by the kind', () => {
 		const out = check_models(
 			[small_wake()],
