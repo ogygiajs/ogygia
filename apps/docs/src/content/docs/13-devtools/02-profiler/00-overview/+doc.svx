@@ -134,7 +134,7 @@ On a runtime that lacks one of those (an edge runtime such as Cloudflare Workers
 
 On a serverless Node host (AWS Lambda, Amplify, Vercel, Netlify) recording works, but the instance is short-lived. Take the report with you as a file, or give every instance a shared store. [Serverless hosts](/docs/devtools/profiler/production#serverless-and-edge) covers both.
 
-In any build, every route stays closed until you set a secret and log in, and the CPU is sampled only while a recording runs ([Overhead](/docs/devtools/profiler/configuration#cost-and-safety)). Even so, leave devtools out of production builds until [#2307](https://github.com/ogygiajs/ogygia/issues/2307) is fixed. [Production](/docs/devtools/profiler/production) explains the recommended setup and the advanced option of keeping the profiler in.
+In any build, every route stays closed until you set a secret and log in, and the CPU is sampled only while a recording runs ([Overhead](/docs/devtools/profiler/configuration#cost-and-safety)). Even so, the recommended default leaves devtools out of production builds. [Production](/docs/devtools/profiler/production) explains the recommended setup and the advanced option of keeping the profiler in.
 
 ## Next steps {#what-you-get}
 

@@ -10,8 +10,7 @@ related:
 A sign-in form, a comment box or a settings page has to send something back to the server and show what happened. An action handles that post. You list a page's actions under `actions`, keyed by name, and a plain `<form method="POST">` on the page sends to them. The action reads the `FormData` itself, as in Kit, does the work, and says what happens next: return `fail()` to show the form again with a message, throw `redirect()` to move on, or return data for the page to show.
 
 ```ts title=src/lib/router.ts
-import { routes, page, fail } from '@ogygia/router';
-import { redirect } from '@sveltejs/kit';
+import { routes, page, fail, redirect } from '@ogygia/router';
 import Login from '$lib/views/Login.svelte';
 import { auth } from '$lib/server/auth';
 
@@ -34,7 +33,7 @@ export const router = routes({
           path: '/',
           httpOnly: true
         });
-        +++redirect(303, '/');+++ // Kit's redirect, so the cookie goes with it
+        +++redirect(303, '/');+++ // the cookie goes with it
       }
     }
   })
@@ -43,7 +42,7 @@ export const router = routes({
 export type App = typeof router.$infer;
 ```
 
-The `redirect` here is Kit's, from `@sveltejs/kit`, not the router's. Served from the hook, a cookie set or cleared before the router's own `redirect()` is dropped and the sign-in silently fails; Kit's carries it. [Set cookies](/docs/router/context#cookies) explains why. Anywhere no cookie is set, the router's `redirect()` is the one to use.
+A cookie set or cleared before a `redirect()` goes out with the redirect, however the table is served. [Set cookies](/docs/router/context#cookies) has the details.
 
 The component reads what the action returned from its `form` prop. It's `undefined` until the visitor posts, so read it with `?.`.
 
@@ -96,11 +95,10 @@ A page can have several actions. The `default` one answers a post to the page's 
 - A post that names an action the page doesn't have answers `404` through the page's error page. The `default` action doesn't run in its place.
 - A post with no `?/name` to a page with only named actions answers `405`. Its `Allow` header still lists `POST` ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
-`logout` below clears the session cookie, so, like the sign-in above, it ends with Kit's `redirect()` to get the cleared cookie to the browser from the hook.
+`logout` below clears the session cookie and redirects. The cleared cookie goes out with the redirect.
 
 ```ts title=src/lib/router.ts
-import { routes, page } from '@ogygia/router';
-import { redirect } from '@sveltejs/kit';
+import { routes, page, redirect } from '@ogygia/router';
 import Account from '$lib/views/Account.svelte';
 import { auth } from '$lib/server/auth';
 
@@ -117,7 +115,7 @@ export const router = routes({
       },
       logout: async (c) => {
         await auth.logout(c.cookies);
-        redirect(303, '/'); // Kit's redirect: the cleared cookie goes with it
+        redirect(303, '/'); // the cleared cookie goes with it
       }
     }
   })

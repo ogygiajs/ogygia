@@ -25,7 +25,7 @@ export const load: PageServerLoad = (event) => ({
 
 This needs the [`flags()` plugin](/docs/flags/overview#install): without it, nothing reports the read, and a stored page could keep the variant of whoever asked first. The server says [`flags_plugin_not_running`](/e/flags_plugin_not_running) when that happens.
 
-`.value(c)` doesn't count as a read today ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A page whose only flag read is a vendor payload can be stored with the first visitor's payload, so [opt it out](/docs/postrender/choose#opt-out) with `config = { postrender: false }` and send `Cache-Control: private` yourself, since an opted-out route gets no `cache-control` from postrender ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Or call the flag in the same load ([Vendor values](/docs/flags/reading#vendor-values)). The same holds for a cached server island.
+`.value(c)` doesn't count as a read today ([#2310](https://github.com/ogygiajs/ogygia/issues/2310)). A page whose only flag read is a vendor payload can be stored with the first visitor's payload, so [opt it out](/docs/postrender/choose#opt-out) with `config = { postrender: false }` and send `Cache-Control: private` yourself, since an opted-out route gets no `cache-control` from postrender. Or call the flag in the same load ([Vendor values](/docs/flags/reading#vendor-values)). The same holds for a cached server island.
 
 Running a [source](/docs/flags/sources) doesn't count as a read either. The source runs on every request and may read the `og-vid` cookie, but only a flag read marks the page, so a page that reads no flag still stores.
 
@@ -54,7 +54,7 @@ A prerendered page is rendered once, at build time, where there's no visitor, no
 
 ## CDN caching
 
-Flags don't set `Cache-Control` or `Vary` on the response. If your app or your host caches a page publicly and the page reads a flag, the CDN keeps one variant and serves it to everyone. So set `Cache-Control: private` yourself on every page that reads a flag. Postrender, when listed, sends `private, no-store` on most HTML pages it refuses, but not on every response: requests that arrive while the first render of a page is running get none ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). Without postrender, or on a route opted out of it, nothing sends it. For pages that read a flag:
+Flags don't set `Cache-Control` or `Vary` on the response. If your app or your host caches a page publicly and the page reads a flag, the CDN keeps one variant and serves it to everyone. So set `Cache-Control: private` yourself on every page that reads a flag. Postrender, when listed, sends `private, no-store` on the HTML pages it refuses when the app set no `cache-control`, requests that waited on the first render included. Without postrender, or on a route opted out of it, nothing sends it. For pages that read a flag:
 
 - send `Cache-Control: private` or `no-store` yourself, as below;
 - or cache the shell publicly and read the flag in a server island, as above.

@@ -43,9 +43,9 @@ curl -s -o /dev/null -D - -H 'accept-language: fr' http://localhost:4173/welcome
 
 In `vite dev`, nothing is stored and nothing is served from the store, so every edit shows at once. The verdict still runs on every eligible page:
 
-- A page that would be stored gets `x-ogygia-postrender: would-store`. Check it in the network panel. The dev check ignores the request's cookies, and your browser almost always sends some to `localhost`, while a build never stores a render made for a request with a cookie. So read `would-store` as "the render is shareable", and check from a request without cookies (`curl`, a private window), or set the route to `'with-credentials'` ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 9).
+- A page that would be stored gets `x-ogygia-postrender: would-store`. Check it in the network panel. A request with a cookie or an `authorization` header isn't labeled `would-store`, since a build never stores its render. Your browser almost always sends cookies to `localhost`, so check from a request without them (`curl`, a private window), or set the route to `'with-credentials'`.
 - A page that would be refused prints one line in the terminal, once per path, naming the read or the response that refused it ([`postrender_stays_per_request`](/e/postrender_stays_per_request)). For the welcome page it names `/welcome` and `header:accept-language`, since a browser always sends that header.
-- **Pages from an [`@ogygia/router`](/docs/router/overview) table are always reported as refused in dev**, blaming "the app's cache-control (no-store)". The router stamps `no-store` on every page in dev, and the dev check reads that as your choice. A build stores those pages normally, so check them there ([#2299](https://github.com/ogygiajs/ogygia/issues/2299)).
+- Pages from an [`@ogygia/router`](/docs/router/overview) table get the same labels: one a build would store is `would-store`.
 
 To see real hits, build and run the app. `vite preview` runs the built server, with postrender storing as it will in production.
 
@@ -74,11 +74,11 @@ When a visitor still sees content you've changed, find where the old copy lives:
 
 If the store holds it, check the clear:
 
-- **Did the path match the key?** `invalidate()` takes the decoded pathname exactly, with the page's trailing slash ([Clear one page](/docs/postrender/invalidate#url)).
+- **Did the path match the key?** `invalidate()` takes the pathname, decoded or encoded, with the page's trailing slash. `/a%2Fb` and `/a/b` are two pages ([Clear one page](/docs/postrender/invalidate#url)).
 - **Did it reach every instance?** With the memory store, a clear reaches only the instance that ran it. Use a shared store ([Share pages across instances](/docs/postrender/stores#shared)).
 - **Did it run in the server?** A clear from a separate script clears that script's own empty memory store ([Where to call it](/docs/postrender/invalidate#where)).
 - **Did a source clear name the right arguments?** `invalidate(getDoc, ['promo'])` matches only a render that called `getDoc('promo')` with the same arguments ([Match the arguments](/docs/postrender/invalidate#source-args)). With a custom store, check it has `evictByTag`.
-- **Did the write really happen?** A write the store refused still shows `x-ogygia-postrender: stored` for now ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 10), so look for [`postrender_store_failed`](/e/postrender_store_failed) in the log.
+- **Did the write really happen?** A write the store refused doesn't show `x-ogygia-postrender: stored`, and the log has [`postrender_store_failed`](/e/postrender_store_failed).
 - **Is the content itself old?** A hit shows what the loads returned when the page was stored. If a data cache under them still had the old document then, the new render stored old content. Clear the data cache first, then the page.
 
 To clear everything while you look, call `postrender.invalidateWhere({ prefix: '/' })`, and see [Purge a CDN](/docs/postrender/stores#edges) for what that clear reaches at your CDN.

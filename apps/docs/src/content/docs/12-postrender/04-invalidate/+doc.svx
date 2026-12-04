@@ -31,10 +31,10 @@ export const POST: RequestHandler = async ({ request }) => {
 
 ## By URL {#url}
 
-`postrender.invalidate(path)` clears the page stored under `path`. Pass the path exactly as the page is keyed ([One copy per path](/docs/postrender/what-gets-stored#key)):
+`postrender.invalidate(path)` clears the page stored under `path`, on every host. Pass the path as the page is keyed ([One copy per path](/docs/postrender/what-gets-stored#key)):
 
 - the pathname only, with no origin and no query string;
-- decoded: `'/café'`, not `'/caf%C3%A9'` (an encoded slash is decoded too; see [One copy per path](/docs/postrender/what-gets-stored#key));
+- decoded or encoded: `'/café'` and `'/caf%C3%A9'` name the same page, while `'/a%2Fb'` and `'/a/b'` are two pages;
 - with the trailing slash the page has. `invalidate('/docs/intro')` doesn't clear `/docs/intro/`.
 
 It resolves once the store and every edge have answered. A store or an edge that fails doesn't make it reject: each failure is logged ([`postrender_fanout_failed`](/e/postrender_fanout_failed)), and the page may stay at that store or edge until its TTL ends.
@@ -60,7 +60,7 @@ export async function clearBoth(path: string): Promise<void> {
 
 The prefix gets a leading slash and loses any trailing one, so `'blog/'`, `'/blog/'` and `'/blog'` are the same. It clears the page at the prefix and every page below it, and never a sibling that only starts with the same letters: `{ prefix: '/fr' }` clears `/fr`, `/fr/` and `/fr/about`, not `/fresh`.
 
-At the CDN, each edge purges the prefix its own way, and some prefixes, `'/'` among them, don't reach every CDN today. [Purge a CDN](/docs/postrender/stores#edges) has the details.
+At the CDN, each edge purges the prefix its own way. `'/'` reaches every page at each built-in edge, but at Akamai a prefix deeper than three segments isn't purged. [Purge a CDN](/docs/postrender/stores#edges) has the details.
 
 ```ts title=src/routes/api/publish-locale/+server.ts
 import { error } from '@sveltejs/kit';
@@ -166,11 +166,9 @@ export const getProduct = import.meta.og.source(
 
 ## Form posts {#posts}
 
-A request to a page's URL that isn't a `GET` and succeeds (a status under 400) clears that page from the store, as Kit's form actions rerun a page's loads. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway.
+A form action that succeeds clears its page from the store, as Kit's form actions rerun a page's loads. An action that returns `fail()` changed nothing, so its page stays stored. The response waits for it, so the `GET` that follows a form's redirect gets the new page. A store that's down is tried three times within two seconds, and then the response goes out anyway.
 
-Kit gives a [remote function](/docs/data-state/remote-functions) call the URL of the page it was made from, so a `command` or a remote `form` called from a stored page clears that page too. A `command` on a busy page (a like button, say) therefore makes the page render again after every call. A command that fails clears it as well, since Kit answers it with a `200` ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 3).
-
-The rule counts every method but `GET`, so today a `HEAD` or an `OPTIONS` request to a stored page clears it as well. Uptime checkers and link checkers send `HEAD`, so a page they watch renders more often than it should ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 2). Check a stored page with a `GET`, never `curl -I`.
+A [remote function](/docs/data-state/remote-functions) `command` or `form` isn't a request for the page it was called from, so it clears nothing. Call `postrender.invalidate()` in it for the pages it changes. A `HEAD` or an `OPTIONS` request never clears a page either, so uptime and link checkers don't make it render again.
 
 This clears the store only. A copy at your CDN isn't purged and stays until its `s-maxage` ends, so call `postrender.invalidate()` yourself when a post changes what everyone sees.
 
@@ -195,7 +193,7 @@ export const actions: Actions = {
 
 Every stored page records the build that stored it, Kit's `version.name`, and is served only to that build. For any other build it's a miss, and the new build renders and stores its own copy. So a new release never serves the old release's HTML, whose hashed asset files may be gone, even while old instances of a rolling deploy are still storing pages.
 
-On the first request after a server starts with a new build that may use the store ([Which requests use the store](/docs/postrender/what-gets-stored#requests)), postrender also clears the pages the previous build stored, at the store and at every edge, so they stop taking up room and no CDN keeps serving them. It finds the previous build in a record it keeps in the store. The memory store starts empty on every start, so this only matters for a shared store. With a CDN in front, each old page is purged by its own URL, one purge call per page per edge, which adds up on a large site ([#2297](https://github.com/ogygiajs/ogygia/issues/2297), item 5).
+On the first request after a server starts with a new build that may use the store ([Which requests use the store](/docs/postrender/what-gets-stored#requests)), postrender also clears the pages the previous build stored, at the store and at every edge, so they stop taking up room and no CDN keeps serving them. It finds the previous build in a record it keeps in the store. The memory store starts empty on every start, so this only matters for a shared store. With a CDN in front, each old page is purged by its own URL, and the URLs go to each edge in as few calls as its API allows.
 
 You don't write anything for this. To clear everything by hand, call `postrender.invalidateWhere({ prefix: '/' })`.
 

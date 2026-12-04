@@ -69,6 +69,6 @@ A `'query'` remote reads in the site's [read context](/docs/content/sites/site#c
 ## Do and don't
 
 - **Do** create the remotes in a `.remote.ts` file and import only those from pages and layouts. That's what keeps the corpus out of the browser.
-- **Do** pass `base` to `remotes()`, even when the site has one.
+- **Do** give the mount prefix once, in `site({ base })`, so the remotes and `docs.search` use it without being told again.
 - **Do** keep the default `'prerender'` mode unless the content really changes per request. Static answers are faster and cost nothing to serve.
 - **Don't** return a raw `entry.body` from a remote or load of your own. It fails with [`held_region_plain_import`](/e/held_region_plain_import); await it first, as `page` does.

@@ -95,7 +95,7 @@ A check is an object with a `name` and one or both of two functions, each return
 - **`page(slug, cx)`** checks one page. It runs in `load` for each page, and `docs.check()` runs it over every page when the check has no `site`.
 - **`site(cx)`** checks the whole site at once, for `docs.check()` only. Use it for rules about the whole (no two pages with one title, say).
 
-`cx` holds `outline` (to [look up addresses](/docs/content/sites/outline#outline-api)), `base` and `ctx`, the read context to pass on. On a site with dimensions, `outline.tree` takes the coordinate before the context, so read the tree the way [Read the outline yourself](/docs/content/sites/outline#outline-api) shows ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)). Here a house rule requires every page to have a summary:
+`cx` holds `outline` (to [look up addresses](/docs/content/sites/outline#outline-api)), `base` and `ctx`, the read context to pass on. On a site with dimensions, `outline.tree(base, ctx)` gives the default coordinate's tree. Here a house rule requires every page to have a summary:
 
 ```ts title=src/lib/checks.ts
 import type { Check, Finding } from '@ogygia/content';

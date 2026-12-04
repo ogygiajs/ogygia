@@ -58,7 +58,7 @@ export default defineConfig({
 
 The table answers requests through its own Kit handle, placed after ogygia's in `sequence()`. A request the table matches gets the table's answer. Any other request goes on to the rest of your app, Kit's file routes included.
 
-You can serve it from a Kit catch-all route instead, under a prefix. A table that [sets cookies](/docs/router/context#cookies) needs it for now, or has to end with Kit's own `redirect()`. [Serving](/docs/router/serve) covers both ways and every table option.
+You can serve it from a Kit catch-all route instead, under a prefix. [Serving](/docs/router/serve) covers both ways and every table option.
 
 ```ts title=src/hooks.server.ts
 import { sequence } from '@sveltejs/kit/hooks';

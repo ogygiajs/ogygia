@@ -138,10 +138,9 @@ A failure is shared too: if `session` throws, every `await session(c)` in that r
 `routes(table, { load })` runs one load before every route the table matches, pages and endpoints alike. It's Kit's root `+layout.server.ts` load without a component: the place for a sign-in check when there's no shared layout to hang it on. It runs first, once the route has matched and any [`when()`](/docs/router/routes#when) gate has passed, and the branch's own loads start after it ends. A path the table doesn't match never runs it.
 
 - Throw [`redirect()`](/docs/router/errors#redirect) to send the visitor elsewhere. No other load runs.
+- Throw [`error()`](/docs/router/errors#error-pages) to turn the visitor away. No layout or page load starts, and the root error page renders with empty `data`.
 - Return a `Response` to answer with it. No other load runs, and the route never runs.
 - Return data, and it merges into every page's `data`, outermost.
-
-Don't turn a visitor away with `error()` from this load yet. To fill in the error page, the router then runs every load on the page's branch anyway, as the visitor you just refused, and hands their data to the error page. That data reaches the browser if an island on the error page reads `page` ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)). An `error()` from a layout's load or an action does the same. Until that's fixed, a guard should `redirect()` a page request to a sign-in page and return a `Response` to an endpoint call, and the loads behind it shouldn't rely on an `error()` guard to keep secrets out of their data.
 
 Its data isn't in the `App` type yet; see [Where inference stops](/docs/router/types#limits).
 
@@ -212,7 +211,7 @@ export const router = routes({
 
 - On every `GET` and `HEAD` of the page.
 - After an action, on a `POST`: the action runs first, then every load, so the page renders with fresh data and the action's `form`.
-- For the error page, when an `error()` is thrown anywhere on the branch: every load on the branch runs, the ones that hadn't started yet included. See [What data the error page gets](/docs/router/errors#error-data).
+- For the error page, when an `error()` is thrown on the branch: the table-wide load and the loads of the layouts the error page renders inside, never the page's own. See [What data the error page gets](/docs/router/errors#error-data).
 
 The page's and layouts' loads never run for a `params` or `search` schema miss, which answers before they start. The table-wide load has already run by then: it runs before the page checks its schemas.
 
@@ -220,4 +219,4 @@ The page's and layouts' loads never run for a `params` or `search` schema miss, 
 
 There's no `depends()`. On a router page, `invalidate(url)` and `invalidateAll()` from `$app/navigation` both fetch the page again, which runs every load on its branch, and islands that read `page` update. A [remote `form()`](/docs/data-state/remote-functions#forms) does the same after a successful submit. See [Refresh the page's data](/docs/app/spa-router#invalidate).
 
-This needs the SPA router. With `ogygia({ router: false })`, these calls may do nothing ([#2277](https://github.com/ogygiajs/ogygia/issues/2277)).
+With `ogygia({ router: false })` they work the same way: the page is fetched again and `page.data` updates.

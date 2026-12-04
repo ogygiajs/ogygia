@@ -115,14 +115,14 @@ The producer checks every call against the public keys in its `peers`, so a host
 <ts>.<METHOD>.<path and query>.<body hash>.<claims>.<audience>.<nonce>
 ```
 
-| Part             | Value                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------- |
-| `ts`             | The current time in milliseconds. The producer accepts `skewMs` either way, 120 s by default. |
-| `METHOD`         | The HTTP method, upper case.                                                                  |
-| `path and query` | The pathname and search of the URL you call, as sent: `/og/fragment/page?path=%2Fsolar`.      |
-| `body hash`      | The base64 SHA-256 of the body's bytes, or of no bytes for a `GET`.                           |
-| `claims`         | Base64 of the visitor claims as JSON, or empty for an anonymous call.                         |
-| `audience`       | The producer's `audience`, or the host of its `ORIGIN` when it sets none, port included.      |
+| Part             | Value                                                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `ts`             | The current time in milliseconds. The producer accepts `skewMs` either way, 120 s by default.                    |
+| `METHOD`         | The HTTP method, upper case.                                                                                     |
+| `path and query` | The pathname and search of the URL you call, as sent: `/og/fragment/page?path=%2Fsolar`.                         |
+| `body hash`      | The base64 SHA-256 of the body's bytes, or of no bytes for a `GET`.                                              |
+| `claims`         | Base64 of the visitor claims as JSON, or empty for an anonymous call.                                            |
+| `audience`       | The producer's `audience`, or the host of its `ORIGIN` when it sets none, port included.                         |
 | `nonce`          | A random string of up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`), new for every request; any other is a 401. |
 
 The request carries `x-og-ts` (the `ts`), `x-og-n` (the nonce), `x-og-sig` (the base64 signature, standard alphabet with padding) and, when there are claims, `x-og-user` (the same base64 claims). The private key is base64 PKCS#8 DER and the public key base64 SPKI DER, as `mintKeys()` returns them. In Node, with no ogygia dependency:
@@ -167,7 +167,7 @@ export function signHeaders(
 }
 ```
 
-It signs for `url.host`, so it assumes the producer's audience includes the host you call ([Audience](/docs/federation/keys#audience)). An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it. Those headers alone get weaker replay protection: once about 50,000 other calls signed this way (100,000 in the token form) arrive inside one window, a captured call sent with only these headers can be accepted again ([Replay and clocks](/docs/federation/keys#replay-and-clocks), [#2312](https://github.com/ogygiajs/ogygia/issues/2312)).
+It signs for `url.host`, so it assumes the producer's audience includes the host you call ([Audience](/docs/federation/keys#audience)). An ogygia peer also sends `x-og-cap`, one token over the same parts, written `v1.<expiry ms>.<nonce>.<signature>`. A producer checks a call that carries it by that token alone, and still accepts the headers above without it. Both forms share one replay memory, so a captured call is refused inside its window in either form ([Replay and clocks](/docs/federation/keys#replay-and-clocks)). A call with only these headers is refused unless its `x-og-n` nonce is empty or up to 128 URL-safe characters (`A-Z a-z 0-9 _ -`); the hex nonce above fits.
 
 ## Form posts
 

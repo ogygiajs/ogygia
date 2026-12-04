@@ -161,6 +161,6 @@ One `stitch: 'serve'` hole makes the whole page served per visitor from your ser
 ## Limits
 
 - **`stitch` needs `render: 'deferred'`.** On any other import it fails the build ([`region_import_invalid`](/e/region_import_invalid)).
-- **In a preset**, `stitch: true` means `'serve'`. The `OgygiaPreset` type doesn't list `stitch` yet, though the build accepts it ([#2278](https://github.com/ogygiajs/ogygia/issues/2278)).
+- **In a preset**, `stitch: true` means `'serve'`.
 - **Stitching happens only on stored pages.** In dev, on a route that's opted out, or on a request postrender doesn't look up (a query string, a cookie on a page not yet stored), a stitched hole is an ordinary server island: the fallback ships and the browser fetches it.
 - **Every stitched serve renders.** A `serve` hole costs a region render per request, and an `edge` hole costs one per CDN request. Keep the stitched part small, and put the rest in server islands.

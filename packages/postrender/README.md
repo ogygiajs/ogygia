@@ -4,8 +4,6 @@ Kit's prerender, at request time, for [ogygia](https://ogygiajs.dev). A page who
 
 ## Install
 
-`postrender()` needs `dataShake()` listed beside it; without it the build fails with `plugin_needs_plugin`.
-
 ```bash
 pnpm add @ogygia/postrender @ogygia/datashake
 ```
@@ -23,7 +21,7 @@ export default defineConfig({
 });
 ```
 
-`postrender()` needs `datashake()` beside it; without it the build fails, naming the line to add.
+`postrender()` needs `datashake()` beside it; without it the build fails with `plugin_needs_plugin`, naming the line to add.
 
 ```ts
 // src/hooks.server.ts: postrender's handle goes BEFORE ogygia's
@@ -34,7 +32,7 @@ import { REDIS_URL } from '$env/static/private';
 import { postrender, ValkeyStore } from '@ogygia/postrender';
 
 export const handle = sequence(
-	postrender.handle({ store: new ValkeyStore(new Redis(REDIS_URL)) }), // ioredis only, see #2298
+	postrender.handle({ store: new ValkeyStore(new Redis(REDIS_URL)) }), // ioredis or node-redis v4/v5
 	ogygia.handle()
 );
 ```
@@ -43,7 +41,7 @@ With no `store`, pages are kept in an in-process memory store.
 
 ## Use
 
-A route opts out in Kit's own `config` (layouts merge into pages, the page's key wins). Opt out every page whose content depends on who is signed in: reading the session cookie alone doesn't keep it out of the store. Opt out `csr = true` routes too for now: their data requests are answered with the stored HTML (#2299). Behind a CDN, also set `cache-control: private, no-store` on opted-out personal pages, since postrender sets none on an opted-out route (#2300).
+A route opts out in Kit's own `config` (layouts merge into pages, the page's key wins). Opt out every page whose content depends on who is signed in: reading the session cookie alone doesn't keep it out of the store. Behind a CDN, also set `cache-control: private, no-store` on opted-out personal pages, since postrender sets none on an opted-out route.
 
 ```ts
 // src/routes/account/+page.server.ts
@@ -65,6 +63,6 @@ await postrender.invalidate('/blog/hello');             // one URL, exactly as k
 await postrender.invalidateWhere({ prefix: '/blog/' }); // a subtree
 ```
 
-The key is the decoded pathname only: it ignores the host, and an encoded slash (`%2F`) collides with a real one (#2300). A stored page also loses every header your app or Kit set except `content-type`, Kit's CSP included (#2297); it keeps postrender's own `cache-control`, `etag`, `last-modified` and edge headers. Don't combine it with `router: { serverDelta: true }` yet: the partial SPA render is stored as the page (#2300). Read [what gets stored](https://ogygiajs.dev/docs/postrender/what-gets-stored) before turning it on.
+The key is the pathname as the URL carries it, still encoded, so `/a%2Fb` and `/a/b` are two pages; a stored copy is served only on the host that rendered it. A stored page keeps the headers your app set, a hash-based CSP included, and a page whose CSP holds a nonce is never stored. A `cache-control` your app set wins over postrender's own. Kit's `__data.json` requests and `router: { serverDelta: true }` fetches are never served or stored. Read [what gets stored](https://ogygiajs.dev/docs/postrender/what-gets-stored) before turning it on.
 
 Docs: [@ogygia/postrender](https://ogygiajs.dev/docs/postrender/overview), [what gets stored](https://ogygiajs.dev/docs/postrender/what-gets-stored) and [clearing stored pages](https://ogygiajs.dev/docs/postrender/invalidate).

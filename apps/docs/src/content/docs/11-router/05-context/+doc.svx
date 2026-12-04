@@ -41,7 +41,7 @@ export const router = routes({
 | `c.url`, `c.request`                           | The request's URL and the `Request`.                                                                               |
 | `c.route.id`                                   | The matched pattern, like `/posts/[slug]`. `''` in `miss`.                                                         |
 | `c.fetch`                                      | Kit's `fetch`, which forwards cookies and answers same-origin requests in-process. The global `fetch` outside Kit. |
-| `c.cookies`                                    | Kit's cookies. Setting one needs care; see [below](#cookies).                                                      |
+| `c.cookies`                                    | Kit's cookies. See [below](#cookies).                                                                              |
 | `c.locals`, `c.platform`, `c.getClientAddress` | Kit's, from the request event.                                                                                     |
 | `c.setHeaders(headers)`                        | Sets headers on the response. See [below](#headers).                                                               |
 | `c.event`                                      | Kit's whole `RequestEvent`.                                                                                        |
@@ -69,16 +69,20 @@ A [streamed](/docs/router/streaming) page sends its headers with the first yield
 
 ## Cookies
 
-Reading cookies with `c.cookies.get()` works however the table is served. Setting them doesn't yet: from the hook (`router.handle`), a cookie set with `c.cookies.set()` or `c.cookies.delete()` never reaches the browser, because Kit adds `set-cookie` only to responses it builds itself ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)). From a [catch-all route](/docs/router/serve#catch-all), it arrives as usual.
+Read cookies with `c.cookies.get()`, and set them with `c.cookies.set()` and `c.cookies.delete()`, however the table is served. From a [catch-all route](/docs/router/serve#catch-all), Kit adds them to the response as usual. From the hook (`router.handle`), `ogygia.handle()` records every cookie the request sets and adds them to the router's answer:
 
-Until that's fixed, there are two ways to get a cookie out:
+- a cookie set in a load or an action, a sign-in cookie before a `redirect()` included, and the one [`anonymousVisitor()`](#anonymous) sets;
+- a cookie a hook between `ogygia.handle()` and the table sets, such as an auth hook's refreshed session;
+- a cookie Kit copies from a `c.fetch()` sub-request your app answered.
 
-- **Serve the table from a catch-all route.** Every cookie arrives, a sign-in action's and [`anonymousVisitor()`](#anonymous)'s alike.
-- **From the hook, end with Kit's own `redirect()`.** The router leaves a redirect from `@sveltejs/kit` to Kit, and Kit adds the request's cookies to its own redirects. That suits a sign-in action, which redirects anyway. It doesn't help a cookie set on a page that renders, like `anonymousVisitor()`'s.
+Like Kit, it carries none from an answer that came from elsewhere: another origin, or one your `handleFetch` made or proxied itself.
+
+A hook that sets a cookie before `ogygia.handle()` runs can't reach that answer, which is one more reason to keep `ogygia.handle()` first. In dev, the server says so with [`cookie_set_before_handle`](/e/cookie_set_before_handle).
+
+The headers go out with the first part of the answer. A cookie set after that, from a [late region](/docs/router/streaming#late-regions) or a streamed page after its first yield, throws [`cookie_after_answer`](/e/cookie_after_answer), as Kit does for a cookie set after its response.
 
 ```ts title=src/lib/router.ts
-import { routes, page, fail } from '@ogygia/router';
-import { redirect } from '@sveltejs/kit';
+import { routes, page, fail, redirect } from '@ogygia/router';
 import Login from '$lib/views/Login.svelte';
 import { auth } from '$lib/server/auth';
 
@@ -96,7 +100,7 @@ export const router = routes({
           path: '/',
           httpOnly: true
         });
-        +++redirect(303, '/');+++ // Kit's redirect: the cookie goes with it, served either way
+        +++redirect(303, '/');+++ // the cookie goes with it
       }
     }
   })
@@ -131,7 +135,7 @@ export const router = routes(
 
 With no identity, a flag split puts a visitor in the control group. To keep a rollout sticky for visitors who never sign in, use `anonymousVisitor()`. On a visitor's first request it makes a random id, sets it in a cookie and returns `{ vid: id, anonymous: true }`; on later requests it reads the id back from the cookie and returns the same.
 
-It sticks only when the table is served from a catch-all route; from the hook, the cookie [is dropped](#cookies) and every request gets a new id.
+It sticks however the table is served, as long as the cookie can go out with the answer. Read `c.visitor` before the answer leaves (in a load, or the page's first part) when it may be a first visit. If `anonymousVisitor()` first meets a visitor in a part streamed after the answer, the id still serves that render, the next request gets a new one, and dev says so ([`visitor_not_saved`](/e/visitor_not_saved)).
 
 - The id is `vid`, never `sub`: `sub` is a signed-in user's id, and a cookie is whatever the browser sends.
 - `cookie` names the cookie, `og-vid` by default, the same one flags fall back to.

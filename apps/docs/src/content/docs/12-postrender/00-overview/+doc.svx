@@ -91,7 +91,7 @@ curl -s -o /dev/null -D - http://localhost:4173/docs/intro | grep -i x-ogygia-po
 # x-ogygia-postrender: hit
 ```
 
-Use a `GET`, as above, not `curl -I` ([why](/docs/postrender/invalidate#posts)).
+Use a `GET`, as above, not `curl -I`: a `HEAD` is answered from a stored copy but never stores one ([why](/docs/postrender/what-gets-stored#requests)).
 
 ## Comparison {#compare}
 

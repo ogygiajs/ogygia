@@ -65,7 +65,7 @@ export function flagContext(event: RequestEvent): CtxLike {
 
 On the [server router](/docs/router/overview), say once on the table how to find the visitor with `routes(table, { visitor })`, as in the example at the top. That becomes `c.visitor` in every load, handler and `when()` gate, and every flag read through `c` sticks to it. The router works it out once per request, only when something reads it.
 
-For logged-out traffic, [`anonymousVisitor()`](/docs/router/context#anonymous) makes a random `vid` on a visitor's first request, sets it in the `og-vid` cookie and returns `{ vid, anonymous: true }`. It sticks only when the table is served from a catch-all route; served from the hook, the cookie is dropped and every request gets a new id ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)). Set the cookie in a handle of your own, as below, in that case.
+For logged-out traffic, [`anonymousVisitor()`](/docs/router/context#anonymous) makes a random `vid` on a visitor's first request, sets it in the `og-vid` cookie and returns `{ vid, anonymous: true }`. The id sticks across requests, whether the table is served from the hook or from a catch-all route.
 
 ```ts title=src/lib/router.ts
 import { routes, page, anonymousVisitor } from '@ogygia/router';

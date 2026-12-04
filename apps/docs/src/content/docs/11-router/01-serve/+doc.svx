@@ -7,7 +7,7 @@ related:
   - app/spa-router
 ---
 
-A table is a value; something has to hand it requests. There are two places in a Kit app. **The server hook** puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. **A catch-all route** gives the table one subtree, like `/app/…`. It's the way to prerender a table's pages, and, for now, to [set cookies](#modes).
+A table is a value; something has to hand it requests. There are two places in a Kit app. **The server hook** puts the table in front of the whole app: it answers every path it matches, and Kit gets the rest. **A catch-all route** gives the table one subtree, like `/app/…`. It's the way to prerender a table's pages.
 
 Either way, keep `ogygia.handle()` first. The table's pages need its request scope, and it reads the table's [`config`](/docs/router/pages#config) for plugins like postrender before the table runs.
 
@@ -68,9 +68,9 @@ Under a `base`, the table answers every path inside it, matched or not; see [An 
 
 ## Differences {#modes}
 
-Both ways run the same table and render the same pages. Two things differ, because in the hook the router answers without Kit's `resolve()`, and Kit only finishes a response it builds through `resolve()`:
+Both ways run the same table and render the same pages. In the hook the router answers without Kit's `resolve()`, so it finishes the response itself:
 
-- **Cookies.** Served from the hook, a cookie set with `c.cookies.set()` never reaches the browser: Kit adds the `set-cookie` header only to responses it resolves, or to its own redirects. That covers a session cookie set by an action and the cookie [`anonymousVisitor()`](/docs/router/context#anonymous) sets. From a catch-all route, they arrive as usual. Until that's fixed ([#2292](https://github.com/ogygiajs/ogygia/issues/2292)), serve a table that sets cookies from a catch-all route, or end the code that sets one with Kit's own `redirect()`; see [Set cookies](/docs/router/context#cookies). Reading cookies works both ways.
+- **Cookies.** Served either way, a cookie set with `c.cookies.set()` or `delete()` reaches the browser, the cookie [`anonymousVisitor()`](/docs/router/context#anonymous) sets included. From the hook, `ogygia.handle()` collects them and adds them to the router's answer; see [Set cookies](/docs/router/context#cookies).
 - **Headers set with `c.setHeaders()`.** From the hook, the router adds them only where the response has no such header yet, so the `cache-control: no-store` a page carries stays. From a catch-all route, Kit applies them on top, so `c.setHeaders({ 'cache-control': … })` does replace it. See [Set response headers](/docs/router/context#headers) ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).
 
 ## Table options {#options}

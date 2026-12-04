@@ -147,9 +147,9 @@ Every link a page shows stays in the version and language of the page. A `relate
 
 `docs.switcher(slug, { base? })` returns the picker for the coordinate in `slug`: one entry per axis with its `axis` name (what `<Switcher for>` matches), its `label`, its `current` value and its `options`. Each option has a `value`, an `href`, `current`, and `missing`. The `href` is the same page in that value, or the fallback page when the axis falls back. When the page doesn't exist there at all, the `href` is that coordinate's first page and `missing` is `true`, so a link never dead-ends. On a site without dimensions, `switcher()` returns `null`.
 
-You rarely call it yourself. `docs.meta({ slug })`, and the `meta` remote as `meta(slug)`, include it, and `DocsShell` renders it with the `<Switcher>` component: a dropdown per axis that navigates on choice. `DocsShell` places two axes by name: `version` beside the brand, and `locale` with the search and theme toggle. An axis with any other name doesn't appear in `DocsShell`'s header, and the phone bottom bar shows no switcher today ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).
+You rarely call it yourself. `docs.meta({ slug })`, and the `meta` remote as `meta(slug)`, include it, and `DocsShell` renders it with the `<Switcher>` component: a dropdown per axis that navigates on choice. `DocsShell` shows a switcher for every axis: `version` beside the brand, and every other axis with the search and theme toggle. On a phone, the sheet shows the switcher and the top `links` in a row above the nav tree (`.og-sheet-chrome`, the links in `.og-sheet-links`).
 
-In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current slug to the `meta` remote, so the shell gets that coordinate's sidebar and switcher. With an axis named anything other than `version` or `locale`, also render the switcher yourself in the [`tools` region](/docs/content/sites/shell#regions); `for` limits it to the axes you name. Replacing `tools` drops what it held (search, the language switcher, the theme toggle, `actions`), so put back the ones you want:
+In the [shell layout](/docs/content/sites/shell#docs-shell), pass the current slug to the `meta` remote, so the shell gets that coordinate's sidebar and switcher. To place a switcher yourself, render it in the [`tools` region](/docs/content/sites/shell#regions); `for` limits it to the axes you name. Replacing `tools` drops what it held (search, the switchers, the theme toggle, `actions`), so put back the ones you want:
 
 ```svelte title=src/routes/docs/+layout.svelte
 <script lang="ts">
@@ -191,17 +191,17 @@ Each read decides which coordinate it serves:
 
 - **`nav` and `meta`** build the tree for the coordinate in the slug you pass; a bare prefix like `'v1/'` works too. With no slug they serve the default coordinate. As prerendered [remotes](/docs/content/sites/remotes), each distinct slug is one stored answer.
 - **`page`** resolves the coordinate from the slug and falls back where the axis allows.
-- **`entries()`** lists every address at every coordinate, fallback pages included, so a page that exists in one coordinate only still prerenders there. Old addresses from `redirect_from` get their coordinate's prefix. They don't follow fallback: an old address of a page that exists only in the default language is a 404 under another language ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)).
+- **`entries()`** lists every address at every coordinate, fallback pages included, so a page that exists in one coordinate only still prerenders there. Old addresses from `redirect_from` get their coordinate's prefix and follow fallback: when the German page falls back to the English one, `/de/old` redirects to `/de/new`, and `links()` reports a link to it as redirected.
 - **Search** indexes the default coordinate only, so a fallback page is never a second hit for the same text, and every hit links to a default-coordinate page.
 - **The sitemap and `llms.txt`** list the default coordinate's pages. **Raw markdown** serves every coordinate.
-- **Prev and next** stay inside the page's coordinate.
-- **`related` links, the "keep reading" cards and bare prose links** don't. They resolve in the default coordinate, or the first coordinate whose outline holds the collection, so on a fallback page or with a collection shared across coordinates they can take the reader to another version or language ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)).
+- **The sidebar** of a coordinate holds its fallback pages, each beside the page it follows in the default coordinate.
+- **Prev and next, `related` links, the "keep reading" cards and bare prose links** stay inside the page's coordinate ([above](#links)). A related entry that only another version or language holds is left out, and dev warns [`content_related_in_other_coordinate`](/e/content_related_in_other_coordinate).
 
 ## Sources
 
 `resolve` returns a collection, a list of [outline](/docs/content/sites/outline#spec) items, an `outline()` value, or a promise of any of them. It's called once per coordinate, the first time that coordinate is read, and the answer is kept. A `resolve` that throws isn't kept, so the next read of that coordinate tries again.
 
-Where a version's content comes from is up to you. A folder per version works, and so does a tag of a repository whose docs are `.md` files: the [`git` loader](/docs/content/macros/loaders#git) reads the tag at build time, with no copy in your repo. `git()` reads only `.md` files for now, so it can't read a `+doc.svx` corpus, such as this site's own older tags ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)). Here v1 is the `docs` folder of such a repository at its `v1.4.0` tag, with `page` and `meta` set for plain `.md` files as the loaders page shows:
+Where a version's content comes from is up to you. A folder per version works, and so does a tag of a repository whose docs are `.md` files: the [`git` loader](/docs/content/macros/loaders#git) reads the tag at build time, with no copy in your repo. `git()` reads the checkout's `.md` and `.svx` files and `+meta.json` sidecars, and the collection's `page` and `meta` patterns pick from them, so a `+doc.svx` corpus such as this site's own older tags works too. Here v1 is the `docs` folder of such a repository at its `v1.4.0` tag, with `page` and `meta` set for plain `.md` files as the loaders page shows:
 
 ```ts title=src/lib/docs.server.ts
 import { content, dimensions, site } from '@ogygia/content';

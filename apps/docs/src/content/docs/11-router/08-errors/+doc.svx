@@ -79,18 +79,18 @@ The root error page always renders with no layout, even when every layout's load
 
 ### What data the error page gets {#error-data}
 
-To fill in the error page, the router runs every load on the page's branch: the table-wide load, every layout's and the page's own, including loads that hadn't started when the error was thrown. A load that already ran isn't run twice. The error page and its layouts get the merged data of every load that succeeded, from below the error page's layout too. Kit gives an error page only the data of the layouts above it ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)). So a guard shouldn't turn visitors away with `error()` yet; see [Guard every route](/docs/router/loads#table-load) for why, and what to do instead.
+As in Kit, an error page gets only the data of the loads above it: the table-wide load and the layouts it renders inside. A load that already ran isn't run twice. The page's own data, and a deeper layout's, never reach it, even when that load ran beside the one that failed. An `error()` from the [table-wide load](/docs/router/loads#table-load) stops before any layout or page load starts, so its error page gets empty `data`. An `error()` from an action stops before the page's load runs.
 
 ### Write an error page {#error-component}
 
 An error page is a component. It gets these props:
 
-| Prop     | What it holds                                                                         |
-| -------- | ------------------------------------------------------------------------------------- |
-| `status` | The error's status, like `404`.                                                       |
-| `error`  | `{ message }`, the message given to `error()`, `'Error'` if none.                     |
-| `data`   | The merged data of every load on the branch that succeeded. See [above](#error-data). |
-| `params` | The route's params.                                                                   |
+| Prop     | What it holds                                                                |
+| -------- | ---------------------------------------------------------------------------- |
+| `status` | The error's status, like `404`.                                              |
+| `error`  | `{ message }`, the message given to `error()`, `'Error'` if none.            |
+| `data`   | The merged data of the loads above the error page. See [above](#error-data). |
+| `params` | The route's params.                                                          |
 
 `page.status` and `page.error` from `$app/state` hold the same values, so an island on the error page can read them.
 
@@ -118,9 +118,9 @@ An endpoint has no error page. `error(status, message)` there answers JSON, `{ "
 
 Only the router's own `error()` and `redirect()` are caught. Anything else thrown, a plain `Error` or a database failure, leaves the table. Kit then answers as for any failure in a hook: it calls your `handleError` and sends its static error page (`src/error.html`) with status 500, or JSON to a request that asks for it. Your router error pages don't render.
 
-Kit's own `error()` from `@sveltejs/kit` isn't caught either. Kit answers it with its static error page at that error's status, so it skips your router error pages: import `error` from `@ogygia/router` in table code. Kit's own `redirect()` is also left to Kit, which answers it as a redirect; that has one use today, [setting a cookie from the hook](/docs/router/context#cookies).
+Kit's own `error()` from `@sveltejs/kit` isn't caught either. Kit answers it with its static error page at that error's status, so it skips your router error pages: import `error` from `@ogygia/router` in table code. Kit's own `redirect()` is also left to Kit, which answers it as a redirect. Use the router's `redirect()` in table code.
 
-When your code catches errors around a call that may throw one of these, rethrow them. `isRedirect(e)` and `isHttpError(e)` from `@ogygia/router` know only the router's own; rethrow Kit's too, with Kit's `isRedirect`, if your code uses Kit's `redirect()` for cookies.
+When your code catches errors around a call that may throw one of these, rethrow them. `isRedirect(e)` and `isHttpError(e)` from `@ogygia/router` know only the router's own; rethrow Kit's too, with Kit's `isRedirect`, if your code uses Kit's `redirect()`.
 
 ```ts title=src/lib/server/safe.ts
 import { isHttpError, isRedirect } from '@ogygia/router';

@@ -91,12 +91,12 @@ A yielded string is put in the page as it is, so anything from a database or a v
 
 ### Mark the components you yield {#mark}
 
-Mark the import of a component you yield: `with { region: 'raw' }`, or a `wake` if it should run in the browser. A marked component's region brings its stylesheet with it. A plain import still renders to HTML, but its component styles aren't linked, so it shows up unstyled. See [Choose how the component is imported](/docs/regions/held-regions#marks).
+Mark the import of a component you yield: `with { region: 'raw' }`, or a `wake` if it should run in the browser. A marked component's region brings its stylesheet with it. A plain import still renders to HTML, but its component styles aren't linked, so it shows up unstyled. A component from a server-only module has no client side at all, so without a mark its region can't bake: the slot shows its error card with [`region_not_baked`](/e/region_not_baked), and the server logs why. See [Choose how the component is imported](/docs/regions/held-regions#marks).
 
 ### What a stream can't change {#limits}
 
 - **Status and headers go out with the first yield.** A failure later can't turn a 200 into an error, and `c.setHeaders()` after the first yield is lost.
-- **A throw after the first yield** becomes an error card in the slot, "This section failed to load.", followed by the message. The page still ends cleanly. The message is shown to the visitor as thrown, and your `handleError` isn't called, so catch errors that may hold internal details (a database error, say) and throw a plain one ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)).
+- **A throw after the first yield** becomes an error card in the slot, "This section failed to load." The page still ends cleanly. An `error(status, message)` you throw shows its message on the card, as Kit shows an expected error, and ogygia's own failure shows its code (a yield that is neither a region nor HTML is [`stream_yield_invalid`](/e/stream_yield_invalid)). Any other error shows the visitor no detail: the server logs it as [`late_region_failed`](/e/late_region_failed), and your `handleError` isn't called.
 - **A throw before the first yield**, or while the first yield renders, is a normal failure, not a card. An `error()` renders the [error page](/docs/router/errors#error-pages); anything else gets [Kit's 500](/docs/router/errors#uncaught). A generator that ends without yielding anything answers 500 through the error page.
 - **Only `GET` streams.** A `POST` (after an [action](/docs/router/forms)) and a `HEAD` run the generator to the end and render its last yield, since an action's answer has to be complete.
 - **The visitor leaving ends the generator.** The router calls its `return()`, so a `finally` in it runs. A cleanup that throws is logged as [`request_cleanup_failed`](/e/request_cleanup_failed).
@@ -144,7 +144,7 @@ export const router = routes({
 ```
 
 - Late regions stream in the order they finish, not the order they're on the page.
-- A promise that rejects shows an error card in its own slot. The others still come. As with a streamed page, the card shows the rejection's message as it is and `handleError` isn't called, so reject with a plain message ([#2294](https://github.com/ogygiajs/ogygia/issues/2294)).
+- A promise that rejects shows an error card in its own slot. The others still come. As with a streamed page, the card shows the message of an `error(status, message)`, and any other rejection is logged on the server as [`late_region_failed`](/e/late_region_failed) and shows no detail.
 - A late region can hold a `<Region of>` of its own; that one streams too, and the response ends only when every slot is filled.
 - A page with late regions gets the same `cache-control: no-transform` as a streamed page.
 - The promise must resolve to a region or an HTML string. One that resolves to anything else ends the stream: its slot and every slot still waiting keep their placeholders, and on a streamed page the page's own slot is replaced by an error card ([#2293](https://github.com/ogygiajs/ogygia/issues/2293)).

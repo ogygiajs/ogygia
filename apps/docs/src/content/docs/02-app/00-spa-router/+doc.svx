@@ -172,6 +172,8 @@ In the example, a search island sends the visitor to the results page, replacing
 
 `invalidateAll()` is a **soft refresh**, not a navigation. It fetches the current page again, merges its `<head>`, and updates `page.data` and the remote-function data seeded into the page. There's no body swap, no view transition, no island remount, and `beforeNavigate` and `afterNavigate` don't fire. Islands keep their state and read the new `page.data`.
 
+It works the same with `router: false`. An answer it can't merge in place, such as a redirect or a Kit `csr = true` page, reloads the page instead, at most once in ten seconds. When the page can't be fetched, `page.data` keeps its values and the console says [`soft_refresh_failed`](/e/soft_refresh_failed).
+
 A remote `form()` calls it on its own after a successful submit, unless the submit calls `.updates(…)` or the form's handler refreshes queries on the server (see [Submit forms](/docs/data-state/remote-functions#forms)). A query an island holds isn't refreshed by it: call `.refresh()` on the query, as [Remote functions](/docs/data-state/remote-functions#refresh) shows.
 
 ## Page swaps {#swap}
@@ -214,7 +216,7 @@ On a navigation, the browser sends the fingerprint of each hydrated island in an
 
 It's off by default. When it's off, the header is never sent and the server always renders the whole page.
 
-Don't turn it on in an app that uses [postrender](/docs/postrender/what-gets-stored#requests) yet: the partial render is stored as the page, and full page loads then get the skipped islands empty ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)).
+It works beside [postrender](/docs/postrender/what-gets-stored#requests): a partial render is never stored or served from the store.
 
 ## Navigation purpose {#nav-purpose}
 

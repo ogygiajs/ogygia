@@ -135,7 +135,7 @@ The server never shares a store between requests: each render rebuilds it fresh,
 
 A store with its own methods (`add`, `reset`) needs its factory on the other side, since methods are code and never cross. The factory's first parameter is the seed: the store's value, which does cross.
 
-The build finds a factory on its own when it can prove the factory returns a store: an exported `const` arrow function that returns an object with `subscribe`, or calls `writable()` or `readable()` from `svelte/store` directly. For any other factory, such as one that returns a helper's result, mark it with `import.meta.og.store(factory)`. It takes exactly one argument, a function or a function's name ([`macro_store_misuse`](/e/macro_store_misuse)). `ogygia/types` doesn't declare `store` yet, so add its type yourself, as [Add the types](/docs/macros/overview#types) shows.
+The build finds a factory on its own when it can prove the factory returns a store: an exported `const` arrow function that returns an object with `subscribe`, or calls `writable()` or `readable()` from `svelte/store` directly. For any other factory, such as one that returns a helper's result, mark it with `import.meta.og.store(factory)`. It takes exactly one argument, a function or a function's name ([`macro_store_misuse`](/e/macro_store_misuse)). `ogygia/types` declares it ([Types](/docs/macros/overview#types)).
 
 ```ts title=src/lib/stores.ts
 import { writable } from 'svelte/store';

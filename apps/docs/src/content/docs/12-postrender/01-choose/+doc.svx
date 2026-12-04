@@ -21,9 +21,7 @@ Do this for every page whose content depends on who is signed in: an account pag
 
 The only other safe shape is a page that never answers a signed-out visitor with a `200`: redirect them with `303` or `307`, or answer `401`. Those responses are never stored, and a signed-in visitor's render isn't stored either, since it carries a cookie. Never use `301` or `308` here: a permanent redirect is stored, and every signed-in visitor would be sent to the sign-in page until you clear it. Opting out says the same thing plainly, so prefer it.
 
-Opt out every `csr = true` route too, for now: a stored `csr = true` page breaks client-side navigation to it ([Which requests use the store](/docs/postrender/what-gets-stored#requests)).
-
-An opted-out route gets no `cache-control` from postrender at all, not even `private, no-store` ([#2300](https://github.com/ogygiajs/ogygia/issues/2300)). If a CDN sits in front, set it yourself on every personal page, as the example does, or a CDN that caches responses with no `cache-control` may keep it.
+An opted-out route gets no `cache-control` from postrender at all, not even `private, no-store`. If a CDN sits in front, set it yourself on every personal page, as the example does, or a CDN that caches responses with no `cache-control` may keep it.
 
 The example reads the visitor from `locals.user`, which your auth `handle` sets from the session (declare it on `App.Locals`), and passes on only what the page shows. Never put the session cookie itself into page data: it ends up in the HTML.
 

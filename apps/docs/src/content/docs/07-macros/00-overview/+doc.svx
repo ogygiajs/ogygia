@@ -49,21 +49,13 @@ A plugin can claim a name of its own under `import.meta.og` with `b.macro()`; [M
 
 ## Types
 
-TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$` and `source`, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
-
-`ogygia/types` doesn't declare `store` yet. If you use it, declare it yourself in the same file, as the last lines below do. Keep the file free of `import` and `export`, so the declaration merges into the global one.
+TypeScript needs to know the macros exist. `ogygia/types` declares `wire`, `$`, `store` and `source`, and each package declares its own. Add the lines for what you use to a `.d.ts` file in `src`.
 
 ```ts title=src/ogygia.d.ts
 /// <reference types="ogygia/types" />
 /// <reference types="@ogygia/bake/types" />
 /// <reference types="@ogygia/content/types" />
 /// <reference types="@ogygia/image/types" />
-
-interface ImportMetaOg {
-  +++ store<F extends (...args: never[]) => unknown>(
-    factory: F
-  ): F +++;
-}
 ```
 
 ## Design {#why-import-meta}

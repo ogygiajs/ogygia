@@ -109,7 +109,7 @@ A group takes four more options:
 | `base`      | A path in front of every address in the group: `base: 'api'` serves the entry `button` at `/api/button`. Use it when two collections have entries with the same id.                                                                      |
 | `slug`      | `(id) => string`, the address for an entry before `base` is added. `slug: (id) => id.split('/').pop()!` serves `runes/state` at `/state` while the sidebar keeps the `Runes` group. A nested group without its own `slug` uses this one. |
 | `badge`     | A label after the group's name in the sidebar.                                                                                                                                                                                           |
-| `collapsed` | Carried into the [tree](/docs/content/sites/site#nav-tree) as `collapsed: true` for a sidebar you draw yourself. The built-in `Sidebar` shows every group open today ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)).          |
+| `collapsed` | Folds the group in the built-in `Sidebar`: `true` starts it closed (open when it holds the current page), `false` starts it open. Carried into the [tree](/docs/content/sites/site#nav-tree) for a sidebar you draw yourself.            |
 
 ## Placement
 
@@ -117,7 +117,7 @@ Every entry lands in the tree exactly once. The outline reads your list from top
 
 ## Build errors {#errors}
 
-When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem. The error carries no message code yet ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)); its text contains `outline could not be built`:
+When the outline can't be built, every read of it (the sidebar, a page, the prerender list) throws one error that lists each problem, [`content_outline_invalid`](/e/content_outline_invalid). Its text starts `outline could not be built`:
 
 - **`pick id '…' not found`**: a `pick()` names an id the collection doesn't have, or hides with its `filter`.
 - **`pick pattern '…' matched nothing`**: a glob matches no entry.
@@ -169,7 +169,7 @@ redirect_from:
 ---
 ```
 
-To read old addresses from somewhere else, pass `redirects: (entry) => …` returning a string, a list or nothing. Where it goes depends on how you pass the outline. With a collection or a plain list, it's `site({ redirects })`. With an `outline()` value it's `outline(list, { redirects })`, because `site()` doesn't change an outline that's already built and ignores its own `redirects` then ([#2284](https://github.com/ogygiajs/ogygia/issues/2284)). Inside [`dimensions()`](/docs/content/sites/dimensions), return `outline(list, { redirects })` from `resolve`.
+To read old addresses from somewhere else, pass `redirects: (entry) => …` returning a string, a list or nothing. Where it goes depends on how you pass the outline. With a collection or a plain list, it's `site({ redirects })`. With an `outline()` value it's `outline(list, { redirects })`, because `site()` doesn't change an outline that's already built. It ignores its own `redirects` then, and warns [`content_site_redirects_ignored`](/e/content_site_redirects_ignored). Inside [`dimensions()`](/docs/content/sites/dimensions), return `outline(list, { redirects })` from `resolve`.
 
 ```ts title=src/lib/docs.server.ts
 import { content, outline, site } from '@ogygia/content';
@@ -215,17 +215,18 @@ export const docs = site({
 
 `docs.outline` is the built outline. Custom chrome and [custom checks](/docs/content/sites/checks#custom) use it to look up addresses. Each method takes an optional read context, `{}` (the public view) by default: last, except `neighbors`, which takes it third, before `scope` (`'site'` or `'group'`, as [`trail`](#prev-next)):
 
-| Method                     | Returns                                                                                                           |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tree(base?)`              | The sidebar tree, with each `href` built for `base`.                                                              |
-| `resolve(slug)`            | `{ record, collection }` for an address, or `null`. `record` holds `entryId`, `section`, `crumbs` and `filePath`. |
-| `addresses()`              | Every page's address, in reading order.                                                                           |
-| `neighbors(slug, base?)`   | `{ prev?, next? }` for an address.                                                                                |
-| `slug_for(collection, id)` | The address of one collection's entry, or `undefined`. It's how `related` ids become links.                       |
-| `alias(slug)`              | The current address for an old one, or `undefined`.                                                               |
-| `aliases()`                | Every old address mapped to its current one.                                                                      |
+| Method                   | Returns                                                                                                           |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `tree(base?)`            | The sidebar tree, with each `href` built for `base`.                                                              |
+| `resolve(slug)`          | `{ record, collection }` for an address, or `null`. `record` holds `entryId`, `section`, `crumbs` and `filePath`. |
+| `addresses()`            | Every page's address, in reading order.                                                                           |
+| `neighbors(slug, base?)` | `{ prev?, next? }` for an address.                                                                                |
+| `alias(slug)`            | The current address for an old one, or `undefined`.                                                               |
+| `aliases()`              | Every old address mapped to its current one.                                                                      |
 
-On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a `Dimensioned` outline, and its `tree` is different: `tree(base?, coordinate?, context?)` takes the coordinate second. Code written for a plain outline that calls `tree(base, ctx)` there passes the read context as the coordinate and gets the default coordinate's public tree, with no error ([#2286](https://github.com/ogygiajs/ogygia/issues/2286)). It also has five more members:
+A page's related links come from `docs.page(slug)`, in `trail.related`.
+
+On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a `Dimensioned` outline. Its methods answer for the default coordinate: `tree(base, ctx)` is the default coordinate's tree in read context `ctx`. For another coordinate's tree, call `docs.nav({ slug })` with an address in that coordinate. It also has five more members:
 
 | Member                        | What it is                                                                                      |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -235,26 +236,7 @@ On a [site with dimensions](/docs/content/sites/dimensions), `docs.outline` is a
 | `fallbackOf(slug, ctx?)`      | `{ axis, from, to }` when the address is shown through fallback, else `null`.                   |
 | `canonicalAddresses(ctx?)`    | The default coordinate's addresses, the set search indexes.                                     |
 
-`isDimensioned(outline)` tells the two apart, so code that can run on either kind checks first:
-
-```ts title=src/lib/tree.ts
-import {
-  isDimensioned,
-  type NavTree,
-  type Outline,
-  type ReadContext
-} from '@ogygia/content';
-
-export function treeOf(
-  outline: Outline,
-  base: string,
-  ctx: ReadContext
-): Promise<NavTree> {
-  return isDimensioned(outline)
-    ? outline.tree(base, undefined, ctx)
-    : outline.tree(base, ctx);
-}
-```
+`isDimensioned(outline)` tells the two apart, for code that needs the extra members. Code that only calls the `Outline` methods works on either kind as it is.
 
 The outline is built on its first read, once per read context, and kept. Readers at the same moment share one build. It's built again only when a collection it read has changed, which happens with a [live source](/docs/content/collections#live) or an edit in dev.
 
