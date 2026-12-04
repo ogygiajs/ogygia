@@ -50,6 +50,7 @@ export function page_reads(read: (file: string) => string | null = read_file_syn
 		async settle(resolve) {
 			await follow_pending_page_calls(client, resolve, read);
 		},
+		wants: (code) => mentions_page_store(code),
 		keys(id) {
 			if (client.page_pending.has(id)) return 'unknown';
 			const k = client.page_keys.get(id);
