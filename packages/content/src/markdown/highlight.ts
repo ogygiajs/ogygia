@@ -13,14 +13,12 @@ import {
 import { OgygiaError, warn } from '../messages/build.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks } from './markers.ts';
-import { SLOT_TAG } from './document.ts';
+import { escape_braces, SLOT_TAG } from './document.ts';
 import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
 import { HIGHLIGHT_KEYS, HIGHLIGHT_SETTING_KEYS, mdsvex_names, refuse_options } from './options.ts';
 
 const LEADING_LF = /^\n/;
 const TRAILING_LF = /\n$/;
-const BRACE_OPEN_G = /\{/g;
-const BRACE_CLOSE_G = /\}/g;
 
 type Twoslash = PluginHighlightOptions['twoslash'] | HighlightOptions['twoslash'];
 type Camel<S extends string> = S extends `${infer A}_${infer B}`
@@ -296,10 +294,6 @@ export function fence_config_key(
 	];
 }
 
-/** Markup with each `{` and `}` as its character reference, so Svelte reads them as text. */
-export function escape_braces(markup: string): string {
-	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
-}
 
 /** A block as one HTML string. */
 export function block_html(b: HighlightedBlock): string {

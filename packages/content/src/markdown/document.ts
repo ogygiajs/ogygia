@@ -5,24 +5,29 @@ import {
 	type PluginContext
 } from 'mdsvex/compile';
 import { random } from '@ogygia/machine';
-import { fnv1a32 } from '@ogygia/core/plugin/utils';
+import { attr, fnv1a32 } from '@ogygia/core/plugin/utils';
 import type { Heading, LinkRef } from '../index.ts';
 import { OgygiaError } from '../messages/build.ts';
 import { slugify } from './slug.ts';
 
 const EXPLICIT_ID = /^\{#([A-Za-z0-9_:-]+)\}$/;
 const WS_G = /\s+/g;
-const MARKUP_G = /[&<]/g;
-const TEXT_G = /[&<{}"]/g;
+const BRACE_OPEN_G = /\{/g;
+const BRACE_CLOSE_G = /\}/g;
+const AMP_G = /&/g;
+const LT_G = /</g;
 const PERMALINK_LABEL = `og-permalink-${random.uuid()}-`;
 const PERMALINK_LABEL_G = new RegExp(` aria-label="${PERMALINK_LABEL}(\\d+)"`, 'g');
-const ENTITY: Readonly<Record<string, string>> = {
-	'&': '&amp;',
-	'<': '&lt;',
-	'{': '&#123;',
-	'}': '&#125;',
-	'"': '&quot;'
-};
+const OUTLINE_DEPTHS: readonly Heading['depth'][] = [2, 3, 4];
+
+/** Markup with each `{` and `}` as its character reference, so Svelte reads them as text. */
+export function escape_braces(markup: string): string {
+	return markup.replace(BRACE_OPEN_G, '&#123;').replace(BRACE_CLOSE_G, '&#125;');
+}
+
+function escape_markup(text: string): string {
+	return text.replace(AMP_G, '&amp;').replace(LT_G, '&lt;');
+}
 
 /** A code block's id hash (core's `fnv1a32`, base36). The code chrome's client fallback matches
  *  it. */
@@ -71,7 +76,7 @@ const OVERRIDABLE: ReadonlySet<string> = new Set([
 	'pre'
 ]);
 
-export type DocumentOptions = {
+type DocumentOptions = {
 	/** The page, for the errors its headings fail with. */
 	file: string;
 	/** Read an explicit `## Title {#id}`. */
@@ -93,9 +98,7 @@ type DocumentFacts = {
 	finish: (code: string) => string;
 };
 
-type View = NodeView;
-
-function tag_of(node: View, depth: number | undefined): string | null {
+function tag_of(node: NodeView, depth: number | undefined): string | null {
 	for (const [tag, s] of SLOTTED) {
 		if (s.type !== node.type) continue;
 		if (s.depth !== undefined && s.depth !== depth) continue;
@@ -105,35 +108,31 @@ function tag_of(node: View, depth: number | undefined): string | null {
 	return null;
 }
 
-function escaped(text: string, chars: RegExp): string {
-	return text.replace(chars, (c) => ENTITY[c]!);
-}
-
 type Attributes = Record<string, string | boolean>;
 
-function as_html(node: View, tag: string, attributes: Attributes): void {
+function as_html(node: NodeView, tag: string, attributes: Attributes): void {
 	for (const k of Object.keys(node.attrs)) delete node.attrs[k];
 	node.type = 'html';
 	node.attrs.tag = tag;
 	node.attrs.attributes = attributes;
 }
 
-function slot(node: View, tag: string, alt: string | null): void {
+function slot(node: NodeView, tag: string, alt: string | null): void {
 	const attributes: Attributes = { tag };
 	for (const [k, v] of Object.entries(node.attrs)) {
 		if (typeof v === 'string' && k !== 'tag' && k !== 'attributes')
-			attributes[k] = escaped(v, MARKUP_G);
+			attributes[k] = escape_markup(v);
 	}
 	const code = node.type === 'code_span' ? node.text_content : null;
 	if (alt !== null) {
-		attributes.alt = escaped(alt, TEXT_G);
+		attributes.alt = escape_braces(escape_markup(alt));
 		while (node.first_child) node.first_child.remove();
 	}
 	as_html(node, SLOT_TAG, attributes);
 	if (code !== null) node.append('text', code);
 }
 
-function trim_end(node: View, ctx: PluginContext): void {
+function trim_end(node: NodeView, ctx: PluginContext): void {
 	const tail = node.last_child;
 	if (tail?.type !== 'text') return;
 	const text = ctx.text(tail);
@@ -168,12 +167,12 @@ export function document_plugin(
 	let section: string | null = null;
 
 	const later: Array<() => void> = [];
-	const overridden = (node: View, alt: string | null = null): void => {
+	const overridden = (node: NodeView, alt: string | null = null): void => {
 		if (!slotted.size || node.pending) return;
 		const tag = tag_of(node, node.depth);
 		if (tag !== null && slotted.has(tag)) later.push(() => slot(node, tag, alt));
 	};
-	const slug_source = (node: View, ctx: PluginContext): string => {
+	const slug_source = (node: NodeView, ctx: PluginContext): string => {
 		let out = '';
 		for (let c = node.first_child; c; c = c.next) {
 			const at = c.type === 'mustache' ? c.position : undefined;
@@ -200,7 +199,7 @@ export function document_plugin(
 	for (const tag of slotted) {
 		const type = SLOTTED.get(tag)?.type;
 		if (type === undefined || type === 'link' || type === 'image' || type === 'heading') continue;
-		elements[type] = { parse: (node: View) => () => overridden(node) };
+		elements[type] = { parse: (node: NodeView) => () => overridden(node) };
 	}
 
 	const plugin: ParsePlugin = {
@@ -238,8 +237,14 @@ export function document_plugin(
 					node.attrs.id = id;
 					section = id;
 					stack.push({ depth, id });
-					if (o.headings && depth >= o.headings.min && depth <= o.headings.max) {
-						headings.push({ depth: depth as Heading['depth'], id, text });
+					const outlined = OUTLINE_DEPTHS.find((d) => d === depth);
+					if (
+						o.headings &&
+						outlined !== undefined &&
+						outlined >= o.headings.min &&
+						outlined <= o.headings.max
+					) {
+						headings.push({ depth: outlined, id, text });
 					}
 					if (o.anchors && depth >= 2) {
 						node.attrs.class = node.attrs.class ? `${node.attrs.class} og-heading` : 'og-heading';
@@ -307,7 +312,7 @@ export function document_plugin(
 					? code
 					: code.replace(
 							PERMALINK_LABEL_G,
-							(_, i: string) => ` aria-label="${escaped(labels[Number(i)]!, TEXT_G)}"`
+							(_, i: string) => escape_braces(String(attr('aria-label', labels[Number(i)]!)))
 						)
 		}
 	};
@@ -315,11 +320,11 @@ export function document_plugin(
 
 function list_item_handler(
 	later: Array<() => void>,
-	overridden: (node: View) => void
+	overridden: (node: NodeView) => void
 ): ParsePlugin {
 	return {
 		list_item: {
-			parse: (node: View) => () => {
+			parse: (node: NodeView) => () => {
 				const checked: unknown = node.attrs.checked;
 				if (typeof checked === 'boolean' && !node.pending) {
 					later.push(() => {
@@ -343,11 +348,11 @@ function list_item_handler(
 }
 
 function table_handlers(slotted: ReadonlySet<string>, later: Array<() => void>): ParsePlugin {
-	const element = (node: View, tag: string, attributes: Attributes = {}): void =>
+	const element = (node: NodeView, tag: string, attributes: Attributes = {}): void =>
 		slotted.has(tag)
 			? as_html(node, SLOT_TAG, { tag, ...attributes })
 			: as_html(node, tag, attributes);
-	const cells = (row: View, tag: string, align: readonly unknown[]): void => {
+	const cells = (row: NodeView, tag: string, align: readonly unknown[]): void => {
 		let i = 0;
 		for (let c = row.first_child; c; c = c.next) {
 			if (c.type !== 'table_cell') continue;
@@ -357,13 +362,13 @@ function table_handlers(slotted: ReadonlySet<string>, later: Array<() => void>):
 	};
 	return {
 		table_row: {
-			parse: (node: View) => () => {
+			parse: (node: NodeView) => () => {
 				if (node.prev?.type === 'table_header' && !node.pending)
 					node.wrap_from('html', { tag: 'tbody' });
 			}
 		},
 		table: {
-			parse: (table: View) => () => {
+			parse: (table: NodeView) => () => {
 				if (table.pending) return;
 				later.push(() => {
 					const alignments = table.attrs.alignments;
