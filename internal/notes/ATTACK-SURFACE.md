@@ -149,7 +149,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-128 entries.
+127 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -258,7 +258,6 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/image/src/vite/macro.ts` | `options_of_query` | `Buffer.from base64url` | 1 |
 | `packages/image/src/vite/macro.ts` | `options_of_query` | `JSON.parse` | 1 |
 | `packages/image/src/vite/markdown.ts` | `markdown_extension` | `Buffer.from base64url` | 1 |
-| `packages/image/src/vite/markdown.ts` | `markdown_extension` | `JSON.parse` | 1 |
 | `packages/image/src/vite/peers.ts` | `peer_state` | `JSON.parse` | 1 |
 | `packages/image/src/vite/remote.ts` | `read_kept` | `JSON.parse` | 1 |
 | `packages/image/src/vite/vercel-config.ts` | `vercel_config_check` | `JSON.parse` | 1 |
