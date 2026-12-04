@@ -149,7 +149,7 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Decoders: text turned into values (JSON, devalue, base64, URI escapes)
 
-130 entries.
+128 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
@@ -165,8 +165,6 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 | `packages/compiler/src/link/server-manifest.ts` | `server_manifest_module` | `JSON.parse` | 1 |
 | `packages/compiler/src/virtual/core.ts` | `dev_runtime_of` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/core-halves.ts` | `read` | `JSON.parse` | 1 |
-| `packages/compiler/src/vite/index.ts` | `ogygia` | `JSON.parse` | 1 |
-| `packages/compiler/src/vite/index.ts` | `ogygia` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `JSON.parse` | 1 |
 | `packages/compiler/src/vite/package-files.ts` | `read_manifest` | `JSON.parse` | 1 |
 | `packages/core/src/context-bridge.ts` | `parse_ctx` | `devalue parse` | 1 |
@@ -318,12 +316,10 @@ its pull request says why it is safe (or which INVARIANTS.md section covers it).
 
 ## Secrets and keys: environment secrets, MACs, key derivation, signatures
 
-27 entries.
+25 entries.
 
 | file | in | what | n |
 | --- | --- | --- | --- |
-| `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
-| `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
 | `packages/compiler/src/vite/index.ts` | `ogygia` | `env OGYGIA_SECRET` | 4 |
 | `packages/core/src/plugin/testing.ts` | `TEST_KEY_FP` | `createHmac` | 1 |
 | `packages/core/src/plugin/testing.ts` | `TEST_SIGNER` | `createHmac` | 1 |
