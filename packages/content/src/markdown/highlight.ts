@@ -19,7 +19,7 @@ import { OgygiaError, warn } from '../messages/build.ts';
 import { first_cause } from '../messages/cause.ts';
 import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Overlays } from './markers.ts';
-import { escape_braces, SLOT_TAG, TAB_STOP_OK } from './document.ts';
+import { as_html_tag, escape_braces, SLOT_TAG, TAB_STOP_OK } from './document.ts';
 import {
 	default_pipeline,
 	fence_meta_of,
@@ -346,13 +346,17 @@ function tab_stops(b: HighlightedBlock, note: string): HighlightedBlock {
 	return { ...b, body: parts.join('') };
 }
 
-/** Each block a Svelte page shows, with its tab stops. */
+/** Each block a Svelte page shows, with its tab stops, and the code in its `<pre>` as one
+ *  `{@html}` tag unless Svelte reads live expressions in it. */
 export function svelte_blocks(h: HighlightConfig): HighlightConfig {
 	return {
 		...h,
 		block(code, lang, meta, ctx) {
 			const b = h.block(code, lang, meta, ctx);
-			return b === null ? null : tab_stops(b, TAB_STOP_OK);
+			if (b === null) return null;
+			const shown = tab_stops(b, TAB_STOP_OK);
+			if (shown.attributes === null || shown.live !== null) return shown;
+			return { ...shown, body: as_html_tag(shown.body) };
 		}
 	};
 }
