@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { compile } from 'mdsvex/compile';
 import { dedent } from 'ogygia/plugin/utils';
-import { create_highlight, load_default_languages } from 'mdsvex/highlight';
+import { create_highlight, load_default_languages, type HighlightConfig } from 'mdsvex/highlight';
 import { highlight, type Fence } from '@ogygia/content/markdown';
 import { admonitions } from '../src/lib/markdown/admonitions.ts';
 import { twoslash_highlighters, twoslash_meta } from '../src/lib/markdown/twoslash.ts';
@@ -110,15 +110,17 @@ describe('twoslash', () => {
 		expect(mark(fence('bash')).raw_meta).toBe('');
 	});
 
-	const twoslashed = async (lang: string, source: string, twoslash?: Twoslash) => {
+	const twoslashed = async (lang: string, source: string, twoslash?: Twoslash, alias?: string) => {
 		const f = mark({ lang, raw_meta: '', meta: {}, source });
+		const languages = alias === undefined ? {} : { languages: { [alias]: 'typescript' } };
 		return highlight(
 			f.source,
 			f.lang,
-			{ highlight: { twoslash: twoslash ?? (await map) } },
+			{ highlight: { twoslash: twoslash ?? (await map), ...languages } },
 			f.raw_meta
 		);
 	};
+	const own_highlighter = () => `own-${Math.random().toString(36).slice(2)}`;
 
 	it('a fence that does not type-check here renders plain, with no directive or preamble', async () => {
 		const html = await twoslashed(
@@ -145,6 +147,31 @@ describe('twoslash', () => {
 			expect(said).toHaveLength(1);
 			expect(said[0]).toContain('twoslash_unchecked');
 			expect(said[0]).toContain(missing);
+		} finally {
+			warn.mockRestore();
+		}
+	}, 120_000);
+
+	it('the plain render of a fence that does not type-check says what its highlighter warned', async () => {
+		const real = create_highlight({ languages: await load_default_languages() });
+		const plain: HighlightConfig = {
+			block(code, lang, meta, ctx) {
+				ctx.warn('annotation', 'the plain highlighter warned here');
+				return real.block(code, lang, meta, ctx);
+			},
+			inline: (code, lang, ctx) => real.inline(code, lang, ctx)
+		};
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			const missing = `not-installed-${Math.random().toString(36).slice(2)}`;
+			await twoslashed(
+				'ts',
+				`import { z } from "${missing}";\nz();`,
+				twoslash_highlighters(plain),
+				own_highlighter()
+			);
+			const said = warn.mock.calls.map((c) => c.join(' '));
+			expect(said.filter((s) => s.includes('the plain highlighter warned here'))).toHaveLength(1);
 		} finally {
 			warn.mockRestore();
 		}
