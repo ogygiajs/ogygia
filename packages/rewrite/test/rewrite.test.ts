@@ -3,9 +3,9 @@ import type { RequestEvent } from '@sveltejs/kit';
 import {
 	call_render,
 	Outside,
-	RESTORE_CALL,
 	RESTORE_CALL_FULL,
 	RESTORER_SCRIPT,
+	restore_call,
 	rewrite_pass,
 	step_of,
 	type Failure
@@ -293,7 +293,7 @@ describe('element rewrites: the restore', () => {
 		expect(later.head).toBe('');
 		expect(later.body).toBe('');
 		expect(later.html.split('data-og-head="demo-card.shadow"')).toHaveLength(1);
-		expect(later.html.endsWith(RESTORE_CALL)).toBe(true);
+		expect(later.html.endsWith(restore_call(2))).toBe(true);
 		const fresh = chunked([scoped()]);
 		await fresh.chunk(doc('<p>x</p>'), { done: false });
 		const first = await fresh.chunk(island('<demo-card>b</demo-card>'));
@@ -321,7 +321,19 @@ describe('element rewrites: the restore', () => {
 		const none = await flat.chunk(
 			island('<div><template><demo-card>b</demo-card></template></div>')
 		);
-		expect(none.html.endsWith(RESTORE_CALL)).toBe(true);
+		expect(none.html.endsWith(restore_call(1))).toBe(true);
+	});
+
+	it("a later chunk's host in a table gets the short call, fostered or not: the restorer reads the whole page itself when its mark stands in a table", async () => {
+		const call = async (inside: string) => {
+			const s = chunked([scoped()]);
+			await s.chunk(doc(island('<demo-card>a</demo-card>')), { done: false });
+			await s.chunk('<table><tbody><tr><td>x</td></tr>', { done: false });
+			const out = await s.chunk(`${inside}</tbody></table>`);
+			return out.html.endsWith(RESTORE_CALL_FULL) ? 'full' : 'short';
+		};
+		expect(await call(`<div>${island('<demo-card>b</demo-card>')}</div>`)).toBe('short');
+		expect(await call(`<tr><td>${island('<demo-card>b</demo-card>')}</td></tr>`)).toBe('short');
 	});
 
 	it('a chunk that ends inside a region or a tag carries no script: the restore waits for a chunk that ends where one may go', async () => {

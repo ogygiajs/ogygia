@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { bootDev } from '../../src/runtime/full.ts';
 import { _reset } from '../../src/runtime/frame-store.ts';
 import { EARLY_HOLES_KEY, type EarlyHole } from '../../src/early-holes.ts';
+import { read_hole } from '../../src/runtime/hole-fetch.ts';
 
 const ep = (id: string) => `/__ogygia__?id=${id}&props=W3t9XQ&exp=9999999999&sig=stub`;
 const hole = (endpoint: string) =>
@@ -188,4 +189,14 @@ test('a hole refused with sig twice keeps its fallback and says why, after two a
 	await new Promise((r) => setTimeout(r, 3_000));
 	expect(asked, 'one retry, not more').toBe(2);
 	expect(el.querySelector('[data-fallback]')).not.toBeNull();
+});
+
+test('an answer read for a region address on another origin is refused, whatever it holds', async () => {
+	const answer = new Response('<p>theirs</p>', {
+		status: 200,
+		headers: { 'content-type': 'text/html' }
+	});
+	await expect(
+		read_hole('https://example.com/__ogygia__?id=x&sig=s', Promise.resolve(answer))
+	).rejects.toThrow('foreign region endpoint');
 });

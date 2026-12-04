@@ -15,6 +15,7 @@ import {
 	clientBuildWillSkip,
 	kit_shared_server,
 	resolve_kit_paths,
+	running_kit,
 	route_reader
 } from '../../src/kit.ts';
 import {
@@ -148,7 +149,11 @@ function with_public_env(app: KitApp, explicit = app.major >= 3): KitApp {
 	}
 	fs.writeFileSync(
 		path.join(app.dir, 'src/lib/kit-env.js'),
-		kit_public_env_module(app.major, 'canary-build', kit_shared_server(app.dir)?.file ?? null)
+		kit_public_env_module(
+			app.major,
+			'canary-build',
+			kit_shared_server(running_kit(app.dir, []))?.file ?? null
+		)
 	);
 	app.export_from('kit_public_env', './kit-env.js');
 	app.export_from('kit_env_build', './kit-env.js');
@@ -317,7 +322,7 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 		);
 
 		it("a remote file's client module imports the remote functions client the compiler resolves", async () => {
-			const index = resolve_kit_paths(app.dir).kit_remote_index;
+			const index = resolve_kit_paths(app.dir, running_kit(app.dir, [])).kit_remote_index;
 			expect(index, broke(REMOTE, 'Kit has no client remote-functions index')).not.toBeNull();
 			const client = await app.text('/src/lib/greet.remote.ts');
 			const imported = [...client.matchAll(/from\s+"\/@fs(\/[^"?]+)/g)].map((m) =>
@@ -333,7 +338,10 @@ describe.each(Object.entries(KITS))('%s', (_, root) => {
 	describe('served from a build', () => {
 		const app = with_public_env(new KitApp(root, 'build'));
 		beforeAll(async () => {
-			app.export_from('create_remote_key', resolve_kit_paths(app.dir).kit_wire_path!);
+			app.export_from(
+				'create_remote_key',
+				resolve_kit_paths(app.dir, running_kit(app.dir, [])).kit_wire_path!
+			);
 			await app.start();
 		});
 		afterAll(() => app.stop());

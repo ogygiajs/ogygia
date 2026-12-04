@@ -50,7 +50,7 @@ function serve() {
 		if (!page) return new Response('', { status: 404 });
 		await page.gate;
 		const res = new Response(
-			`<!doctype html><html><head><meta name="ogygia-router" content="${page.marker ?? 'plain'}">${page.head ?? ''}</head><body>${page.body}</body></html>`,
+			`<!doctype html><html><head><meta name="ogygia-router" content="${page.marker ?? 'plain'}"><meta name="ogygia-csr" content="false">${page.head ?? ''}</head><body>${page.body}</body></html>`,
 			{ status: 200, headers: { 'content-type': 'text/html' } }
 		);
 		if (page.landed) {
@@ -73,6 +73,8 @@ const TALL = '<div style="height: 6000px"></div>';
 
 let r: SpaRouter;
 let handed: string[];
+/** the soft refreshes that handed the page to the browser */
+let reloads = 0;
 
 beforeEach(async () => {
 	await history_room();
@@ -90,8 +92,11 @@ beforeEach(async () => {
 		handed.push(url.pathname);
 		if (r.nav.now.kind !== 'idle') r.nav.go('idle');
 	});
+	reloads = 0;
+	vi.spyOn(r, 'reload').mockImplementation(() => void reloads++);
 });
 afterEach(() => {
+	sessionStorage.removeItem('ogygia:soft-refresh-reload');
 	window.fetch = real_fetch;
 	window.reportError = real_report;
 	spies.close();
@@ -149,6 +154,60 @@ test('a commit that throws under a view transition skips the transition', async 
 		delete g.__og_restore_adopt;
 	}
 	expect(skipped).toBe(1);
+});
+
+test('a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in', async () => {
+	const g = globalThis as { __og_restore_ready?: PromiseLike<void> };
+	g.__og_restore_ready = new Promise<void>(() => {});
+	pages['/rn-restorer-never'] = { body: '<p>next</p>' };
+	try {
+		void r.navigate(new URL('/rn-restorer-never', location.href));
+		await expect.poll(() => handed, { timeout: 8_000 }).toEqual(['/rn-restorer-never']);
+	} finally {
+		delete g.__og_restore_ready;
+	}
+	expect(document.body.textContent).not.toContain('next');
+});
+
+test('a navigation whose page restorer fails to load gives the visit to the browser at once, without waiting out the restorer wait', async () => {
+	const g = globalThis as { __og_restore_ready?: PromiseLike<void> };
+	const failed = Promise.reject(new Error('the restorer chunk failed'));
+	failed.catch(() => {});
+	g.__og_restore_ready = failed;
+	pages['/rn-restorer-failed'] = { body: '<p>next</p>' };
+	try {
+		void r.navigate(new URL('/rn-restorer-failed', location.href));
+		await expect.poll(() => handed, { timeout: 1_500 }).toEqual(['/rn-restorer-failed']);
+	} finally {
+		delete g.__og_restore_ready;
+	}
+	expect(document.body.textContent).not.toContain('next');
+});
+
+test('a navigation waiting for the page restorer stops waiting when a later one starts: the later one swaps in, the earlier is never handed off', async () => {
+	const g = globalThis as {
+		__og_restore_ready?: PromiseLike<void>;
+		__og_restore?: (root: unknown) => number;
+	};
+	g.__og_restore_ready = new Promise<void>(() => {});
+	pages['/rn-restorer-first'] = { body: '<p>earlier</p>' };
+	pages['/rn-restorer-later'] = { body: '<p>later</p>' };
+	try {
+		const first = r.navigate(new URL('/rn-restorer-first', location.href));
+		await expect.poll(() => fetched).toContain('/rn-restorer-first');
+		await frame();
+		g.__og_restore = () => 0;
+		await go('/rn-restorer-later');
+		let settled = false;
+		void first.then(() => (settled = true));
+		await expect.poll(() => settled, { timeout: 1_000 }).toBe(true);
+	} finally {
+		delete g.__og_restore_ready;
+		delete g.__og_restore;
+	}
+	expect(document.body.textContent).toContain('later');
+	expect(document.body.textContent).not.toContain('earlier');
+	expect(handed).toEqual([]);
 });
 
 test('a navigation that replaces the entry keeps the scroll where it is', async () => {
@@ -338,7 +397,7 @@ test('only the next page’s load-timed holes join the navigation’s batch', as
 	expect(asked).toEqual([[ep('load')]]);
 });
 
-test('a soft refresh that landed at another address reads the head as that page wrote it', async () => {
+test('a soft refresh that landed at another address merges nothing of it and reloads the page', async () => {
 	pages['/rn-soft-r/a/b'] = { body: '<p>b</p>' };
 	await go('/rn-soft-r/a/b');
 	pages['/rn-soft-r/a/b'] = {
@@ -347,9 +406,22 @@ test('a soft refresh that landed at another address reads the head as that page 
 		landed: '/rn-soft-r/z'
 	};
 	await r.invalidateAll();
+	expect(document.head.querySelector('link[rel="preload"]')).toBeNull();
+	expect(reloads).toBe(1);
+});
+
+test('a soft refresh reads the head against the address on screen', async () => {
+	pages['/rn-soft-h/a/b'] = { body: '<p>b</p>' };
+	await go('/rn-soft-h/a/b');
+	pages['/rn-soft-h/a/b'] = {
+		head: '<link rel="preload" as="image" href="x.png">',
+		body: '<p>b</p>'
+	};
+	await r.invalidateAll();
 	expect(document.head.querySelector('link[rel="preload"]')?.getAttribute('href')).toBe(
-		'/rn-soft-r/x.png'
+		'/rn-soft-h/a/x.png'
 	);
+	expect(reloads).toBe(0);
 });
 
 test('a soft refresh lets go of the region head nodes the refreshed page no longer lists', async () => {

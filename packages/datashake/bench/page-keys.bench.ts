@@ -87,7 +87,7 @@ bench(
 			const k = r.keys(id);
 			if (k !== null && k !== 'unknown') n += k.size;
 			if (r.why(id)) n++;
-			if (r.route(id)) n++;
+			if (r.server(id)) n++;
 		}
 		const dev = await r.dev([...files.keys()], async () => ({ id: '/app/src/lib/lang.ts' }));
 		return n + (dev.keys?.length ?? 0);

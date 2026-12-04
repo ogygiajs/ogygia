@@ -11,8 +11,9 @@ const waits = (p: (typeof policies)[keyof typeof policies], random: number) =>
 	Array.from({ length: p.attempts - 1 }, (_, i) => backoffAfter(p, i + 1, random));
 
 describe('named policies keep the old numbers', () => {
-	it('every one is jitter-free, so its waits are exact', () => {
+	it("every one but a hole's fetch is jitter-free, so its waits are exact", () => {
 		for (const p of Object.values(policies)) {
+			if (p === policies.region_fetch) continue;
 			expect(waits(p, 0)).toEqual(waits(p, 1));
 			expect(p.jitter).toBe(0);
 		}
@@ -28,9 +29,16 @@ describe('named policies keep the old numbers', () => {
 		expect(waits(policies.devalue_download, 1)).toEqual([1000, 2000, 4000, 8000]);
 	});
 
-	it("a hole's fetch: three tries, 500 ms × the tries failed so far between them", () => {
+	it("a hole's fetch: three tries, at most 500 ms × the tries failed so far between them", () => {
 		expect(policies.region_fetch.attempts).toBe(3);
-		expect(waits(policies.region_fetch, 1)).toEqual([500 * 1, 500 * 2]);
+		expect(waits(policies.region_fetch, 0)).toEqual([500 * 1, 500 * 2]);
+		expect(waits(policies.region_fetch, 1)).toEqual([250 * 1, 250 * 2]);
+	});
+
+	it("a hole's fetch spreads its waits, so holes that failed together do not ask again together", () => {
+		const fastest = waits(policies.region_fetch, 1);
+		const slowest = waits(policies.region_fetch, 0);
+		for (const [i, wait] of slowest.entries()) expect(fastest[i]).toBeLessThan(wait);
 	});
 
 	it("a rate-limited hole: region_fetch's tries, each wait at most a minute (#959)", () => {

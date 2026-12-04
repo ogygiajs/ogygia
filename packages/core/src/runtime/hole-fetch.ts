@@ -3,6 +3,7 @@ import { KEEP_FALLBACK_HTML } from '../keep-fallback-marker.ts';
 import { warn } from '../messages/core.ts';
 import {
 	capability_expired,
+	capability_gone,
 	deny_of,
 	is_allowed_region_endpoint,
 	is_document_answer,
@@ -28,13 +29,37 @@ export type HoleFetch = {
 	renewed?: (fresh: string) => void;
 };
 
-/** A hole's fetch: its request started ({@link start_hole}), its answer read ({@link read_hole}). */
+const RENEWED_EARLY = 'renew-window';
+
+/** A hole's fetch: its request started ({@link start_hole}), its answer read ({@link read_hole}).
+ *  A capability this clock knows is gone asks for its renewal at once: asked as it is, the server
+ *  could only refuse it. When the server refuses the renewal (`renew-window`: this clock runs ahead
+ *  by more than the capability's life, or it expired too long ago to renew), the hole asks as it
+ *  is, once. */
 export async function fetch_hole(endpoint: string, opts: HoleFetch = {}): Promise<VerifiedHtml> {
 	if (!is_allowed_region_endpoint(endpoint)) {
 		if (import.meta.env.DEV) warn('region_endpoint_foreign', { endpoint });
 		throw new Error('foreign region endpoint');
 	}
+	if (capability_gone(endpoint)) {
+		const res = await renew_hole(endpoint, opts);
+		if (res.status !== 403 || deny_of(res, endpoint) !== RENEWED_EARLY)
+			return answer_of(endpoint, res);
+		// oxlint-disable-next-line ogygia/no-silent-failures -- an answer not read: its cancel failing has nothing to stop
+		void res.body?.cancel().catch(() => {});
+		return answer_of(endpoint, await start_hole(endpoint, opts));
+	}
 	return read_hole(endpoint, start_hole(endpoint, opts), opts);
+}
+
+async function renew_hole(
+	endpoint: string,
+	opts: Pick<HoleFetch, 'signal' | 'renewed'>
+): Promise<Response> {
+	const res = await start_hole(renewal_url(endpoint), { revalidate: true, signal: opts.signal });
+	const fresh = res.ok ? res.headers.get('x-ogygia-capability') : null;
+	if (fresh && is_allowed_region_endpoint(fresh)) opts.renewed?.(fresh);
+	return res;
 }
 
 /** The request for a hole's HTML (the page's head starts a `load` hole's the same way:
@@ -59,11 +84,11 @@ export async function read_hole(
 	opts: Pick<HoleFetch, 'signal' | 'renewed'> = {}
 ): Promise<VerifiedHtml> {
 	let res = await response;
-	if (res.status === 403 && capability_expired(endpoint)) {
-		res = await start_hole(renewal_url(endpoint), { revalidate: true, signal: opts.signal });
-		const fresh = res.ok ? res.headers.get('x-ogygia-capability') : null;
-		if (fresh && is_allowed_region_endpoint(fresh)) opts.renewed?.(fresh);
-	}
+	if (res.status === 403 && capability_expired(endpoint)) res = await renew_hole(endpoint, opts);
+	return answer_of(endpoint, res);
+}
+
+async function answer_of(endpoint: string, res: Response): Promise<VerifiedHtml> {
 	if (is_redirected_answer(res) || !is_same_origin_response(res))
 		throw new RegionAnswerRefused('redirected', res.url);
 	if (res.status === 403)

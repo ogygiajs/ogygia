@@ -120,7 +120,12 @@ import { PageAsk } from './server/seed-shape.ts';
 import { html_has_kit_bootstrap, marks_critical } from './server/html-scan.ts';
 import { RateLimiter, is_shared_address } from './server/rate-limit.ts';
 import { analyze, MeasureMemo, set_measure_memo_reader } from './seed-refs.ts';
-import { OGYGIA_DEV_HMR, OGYGIA_DEVTOOLS_BOOT, OGYGIA_SPECULATE } from './wire-markup.ts';
+import {
+	CSR_FALSE_META,
+	OGYGIA_DEV_HMR,
+	OGYGIA_DEVTOOLS_BOOT,
+	OGYGIA_SPECULATE
+} from './wire-markup.ts';
 import { body_end, head_end, read_head } from './markup-walk.ts';
 import { stream_page_deferred, type Deferred } from './server/page-stream.ts';
 import { escape_amp_quot, escape_script_text } from './escape.ts';
@@ -388,7 +393,6 @@ function decode_pathname(pathname: string): string | null {
 }
 
 const CSR_META = '<meta name="ogygia-csr" content="true">';
-const CSR_FALSE_META = '<meta name="ogygia-csr" content="false">';
 const fnm_script_cache = new WeakMap<object, string>();
 
 function router_fetched(event: RequestEvent): boolean {

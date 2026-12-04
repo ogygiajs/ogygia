@@ -92,10 +92,14 @@ export interface PassOptions {
  *  the document now, and stays as `__og_restore` / `__og_restore_adopt` for later chunks, hole
  *  answers and router swaps. Its text closed-safe like every inline code ogygia writes
  *  (test/restorer-inline-safe.test.ts). */
-export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l){return w(u,k,d,l)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
-/** @internal A later chunk's restore: the hosts not restored yet (`lite`: none inside a declarative
- *  shadow root), or every host in the document when the chunk put one inside such a root. */
-export const RESTORE_CALL: string = `<script ${OG_RESTORE}>__og_restore(document,1)</script>`;
+export const RESTORER_SCRIPT: string = `<script ${OG_RESTORE}>${closeSafe(`(function(){var u=${isScriptUrl.toString()},w=${restore_with.toString()},k=(${restore_roots.toString()})(),r=function(d,l,n){return w(u,k,d,l,n)};window.__og_restore=r;window.__og_restore_adopt=function(){k.adopt()};r(document)})()`)}</script>`;
+/** @internal A later chunk's restore: the hosts that came after the last restore (`lite`: none
+ *  inside a declarative shadow root), told how many the chunk holds; the restorer reads the whole
+ *  page itself when its mark is in a table or it finds fewer than that after the mark (a script
+ *  moved one). `RESTORE_CALL_FULL`: every host in the document, when the chunk put one where the
+ *  short read does not reach. */
+export const restore_call = (hosts: number): string =>
+	`<script ${OG_RESTORE}>__og_restore(document,1,${hosts})</script>`;
 export const RESTORE_CALL_FULL: string = `<script ${OG_RESTORE}>__og_restore(document)</script>`;
 
 const FIRST_LOAD = '<meta name="ogygia-first-load">';
@@ -832,7 +836,9 @@ async function rewrite_chunk(
 	}
 	outside.write(html, pos, html.length, out);
 	const script =
-		restored || stand_ins ? (check ? check_script(check) : '') + restore_script(res, full) : '';
+		restored || stand_ins
+			? (check ? check_script(check) : '') + restore_script(res, full, restored)
+			: '';
 	const body = place(res, script, scanned.safe, page.body, out);
 	return { html: out.join(''), head: head.join(''), body };
 }
@@ -921,12 +927,12 @@ function place(res: Response, script: string, safe: boolean, body: boolean, out:
 	return '';
 }
 
-function restore_script(res: Response, full: boolean): string {
+function restore_script(res: Response, full: boolean, hosts: number): string {
 	if (!res.restorer) {
 		res.restorer = true;
 		return RESTORER_SCRIPT;
 	}
-	return full ? RESTORE_CALL_FULL : RESTORE_CALL;
+	return full ? RESTORE_CALL_FULL : restore_call(hosts);
 }
 
 async function rewrite_whole(

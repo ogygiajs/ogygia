@@ -141,12 +141,16 @@ const DIRECT_FS: Record<string, { calls: number; why: string }> = {
 	'fs.ts': { calls: 3, why: 'the seam itself: the node file system' },
 	'build-cache.ts': { calls: 5, why: "the build cache's own directory, written and read back" },
 	'kit.ts': {
-		calls: 11,
+		calls: 8,
 		why: "Kit's package files, the app's hooks, the keepalive route and stale dirs it writes"
 	},
 	'virtual/core.ts': { calls: 2, why: "ogygia's own package.json (the dev runtime's location)" },
 	'link/build-output.ts': { calls: 7, why: 'the build output it writes and patches' },
 	'link/emit-gate.ts': { calls: 1, why: "the server leg's handoff file in the build output" },
+	'link/external-kit.ts': {
+		calls: 5,
+		why: 'the package.json files of a dependency the server bundle leaves out, not app source'
+	},
 	'link/island-deps.ts': {
 		calls: 1,
 		why: 'generated server code, reading its handoff at run time'

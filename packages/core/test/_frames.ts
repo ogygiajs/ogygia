@@ -6,6 +6,7 @@ import type { VerifiedHtml } from '../src/runtime/html-sink.ts';
 
 export {
 	_reset,
+	fail,
 	hold_refusal,
 	is_idle,
 	peek,

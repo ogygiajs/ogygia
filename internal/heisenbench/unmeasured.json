@@ -97,8 +97,28 @@
 			"reason": "once per load of one Kit env module: a constant template; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
+			"id": "packages/compiler/src/kit.ts > kit_package",
+			"reason": "build time, a few times per build: one read and parse of a Kit folder's package.json, constant work; proven in packages/compiler/test/kit-running.test.ts › an app whose root resolves Kit 3 but runs a Kit 2 copy is on Kit 2, and its server reads that copy's public env"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > running_kit",
+			"reason": "config time, once per Vite config resolve (and once per compile context made without one): a scan of the few aliases and at most one resolve, constant work; proven in packages/compiler/test/kit-running.test.ts › a `$app` alias that names no Kit (a test's mocks) is passed over for the Kit's own, or the root's"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > at",
+			"reason": "config time, once per Vite config resolve: one stat of a Kit runtime file, constant work; proven in packages/compiler/test/kit-running.test.ts › a Kit 3 app running a second Kit copy fills that copy's transport, not the root's"
+		},
+		{
+			"id": "packages/compiler/src/kit.ts > resolve_kit_paths > first",
+			"reason": "config time, once per Vite config resolve: at most two stats for the app's hooks file, constant work; proven in packages/compiler/test/kit-dirs.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > alias_list",
+			"reason": "config time, twice per Vite config resolve: Vite's alias list in one shape, linear in a handful of aliases; proven in packages/compiler/test/vite-hooks.test.ts › an app whose root resolves Kit 3 but runs a second copy on Kit 2 compiles for Kit 2 and its server reads that copy's public env, the one Kit's `$app` alias names"
+		},
+		{
 			"id": "packages/compiler/src/kit.ts > kit_shared_server",
-			"reason": "build time, once per load of the server's kit-env module: one resolve and one stat; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
+			"reason": "build time, once per load of the server's kit-env module: one stat only; proven in packages/compiler/test/canary/kit-build.test.ts (#2211)"
 		},
 		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > reads_env",
@@ -145,6 +165,86 @@
 			"reason": "a message table entry: wording only"
 		},
 		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > constructor",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > declared",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one lookup of a name in a package.json's dependency lists; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > package_name",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: one regex test of a package name; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > dev_kit",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #closure",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > #manifest",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > reaches",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/link/external-kit.ts > installed",
+			"reason": "build time, once per external a server region's tree imports, at the end of the server leg: reads package.json files, kept per build; proven in packages/compiler/test/external-kit.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess",
+			"reason": "build time, once per config: makes the reader of the app's preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b",
+			"reason": "build time, once per .svelte module that reads the page: runs the app's markup and script preprocessors; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > filter:0~e985c0",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > find:0~ce293e",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > <anonymous>~d7308b > map:0~0f205a",
+			"reason": "build time, once per build: the app's preprocessor groups, read once; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess",
+			"reason": "build time, once per config: wraps the seed-shaping plugin's answers; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > keys",
+			"reason": "build time: forwards to the seed-shaping plugin's keys (datashake's own tests measure it)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > module",
+			"reason": "build time, once per module the build compiles: forwards it to the seed-shaping plugin, a .svelte one that reads the page preprocessed first; proven in packages/datashake/test/page-reads-build.test.ts (#2408)"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > page_reads_after_preprocess > server",
+			"reason": "build time: forwards to the seed-shaping plugin's server answer (datashake's own tests measure it)"
+		},
+		{
+			"id": "packages/datashake/src/index.ts > page_reads > wants",
+			"reason": "build time, once per .svelte module: one regex test (mentions_page_store, which datashake's tests measure)"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > kit_app_alias_not_kit > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/compiler/src/messages.ts > WARNED > kit_app_alias_not_kit > details",
+			"reason": "a message table entry: wording only"
+		},
+		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_server_missing > text",
 			"reason": "a message table entry: wording only"
 		},
@@ -157,8 +257,8 @@
 			"reason": "build time, once per build: the lookup is kept on the build state; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
-			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~0b5788",
-			"reason": "build time, once per build: one resolve and one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
+			"id": "packages/compiler/src/driver.ts > Compiler > kit_shared_server > <anonymous>~b64b96",
+			"reason": "build time, once per build: at most one stat, then kept; proven in packages/compiler/test/vite-hooks.test.ts (#2211)"
 		},
 		{
 			"id": "packages/compiler/src/messages.ts > WARNED > kit_env_version_unread > text",
@@ -1025,6 +1125,26 @@
 			"reason": "builds the TimeoutError tries past their deadline fail with, constant work; proven in packages/machine/test/flights.test.ts and packages/machine/test/outbox.test.ts"
 		},
 		{
+			"id": "packages/machine/src/policy.ts > retryBudget",
+			"reason": "makes one budget per owner (a page visit), constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > constructor",
+			"reason": "one field write, once per owner, constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > tried",
+			"reason": "one clock read, the tries older than the window dropped from the front, and one push per first try (a hole's first ask), amortized constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > retry",
+			"reason": "failure path only, once per page try after a failure: forgets the tries older than the window and compares, linear in the tries of one window; proven in packages/machine/test/retry-budget.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > forget_before",
+			"reason": "failure path only: drops the times older than a budget's window from the front of a sorted list, linear in what it drops; proven in packages/machine/test/retry-budget.test.ts (reads the clock port, so it does not replay)"
+		},
+		{
 			"id": "packages/machine/src/policy.ts > under_policy > alive:1~10b94e",
 			"reason": "the retry loop wiring (a timer that keeps the process alive, for the deadline): timing work; proven in packages/machine/test/outbox.test.ts and packages/machine/test/process.node.test.ts"
 		},
@@ -1557,6 +1677,114 @@
 			"reason": "browser only: the reading of a hole's answer (a Response: 204, redirect, document, renewal), linear in the answer's text; proven in packages/core/test/browser/hole-renewal.test.ts, deferred-endpoint.test.ts and early-holes.test.ts"
 		},
 		{
+			"id": "packages/core/src/runtime/hole-fetch.ts > answer_of",
+			"reason": "browser only: the checks on a hole's answer (a Response: 204, redirect, document) that read_hole ran inline before, linear in the answer's text; proven in packages/core/test/browser/hole-renewal.test.ts and deferred-endpoint.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-fetch.ts > renew_hole",
+			"reason": "browser only: one renewal request for an expired capability (one fetch call, one header read), only on a cached document; proven in packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-endpoint-url.ts > capability_gone",
+			"reason": "browser only (reads the page's location and clock): one URL read and a compare, once per hole fetch, constant work; proven in packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/region-endpoint-url.ts > exp_of",
+			"reason": "one URL parse and a number read, constant work, shared by capability_expired and capability_gone; proven in packages/core/test/shared-cache.test.ts and packages/core/test/browser/hole-renewal.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up",
+			"reason": "browser only, failure path: a hole that ran out of tries moves to failed and tells its lakes, constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #gave_up > after_fetch_exhausted:2~8260b4",
+			"reason": "browser only, failure path: the lakes' callback to wake the regions a failed hole holds; proven in packages/core/test/browser/lake-connect.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #said_failed",
+			"reason": "browser only, failure path: says a failed try (a dev warning, the holeFailed hook, a devtools event), constant work per failure; proven in packages/core/test/browser/hole-retry-budget.test.ts and hole-refused.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > constructor",
+			"reason": "once per page visit: three field writes and a cleanup on the visit, constant work; proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > retries_of",
+			"reason": "browser only: once per hole ask, a field read, else makes the page's retries once per page with holes; proven in packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > page_retry_graph",
+			"reason": "tests only: the page retry machine as data, read by packages/core/test/machine-steps.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > tried",
+			"reason": "once per hole's first ask: hands it to the budget (machine policy.ts Retries > tried), constant work; proven in packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered",
+			"reason": "once per hole answer: a field read on a healthy page, else lets the waiting holes ask (linear in them); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait",
+			"reason": "failure path only: a failed hole joins the page's wait (one push, one abort listener, a timer at most), constant work; proven in packages/core/test/hole-retries.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > failed",
+			"reason": "failure path only: a hole's try that failed and does not wait leaves the page's try (a set delete, a timer at most), constant work; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > left",
+			"reason": "a field read, then a no-op unless the hole holds the page's try: failure path only, a set delete and at most one timer, constant work; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #sends_nothing",
+			"reason": "browser only: once per hole that leaves the page or is armed off screen, unclicked or on an unmatched media query: one optional field read and a no-op unless a page try is out; proven in packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > #forget",
+			"reason": "failure path only, or once per first ask of a hole: drops the tries older than the window from the front, amortized constant work; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #wait_for",
+			"reason": "failure path only: one timer per page wait (a random draw, a backoff read, the largest wait a 429 asked for), linear in the holes waiting; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #wait_for > later:0~2a125f",
+			"reason": "failure path only: the wait's timer callback (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try",
+			"reason": "failure path only, once per page try: asks the budget and lets the holes that go ask, linear in the holes waiting; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > filter:0~35505e",
+			"reason": "failure path only: picks the waiting holes that ride a batch (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > filter:0~5b6ff6",
+			"reason": "failure path only: keeps the waiting holes that do not go on this try (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > go:1~ea472f > map:0~f1777a",
+			"reason": "failure path only: the holes that go on the page's try, as a set (see HoleRetries > #try); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #try > later:0~1b7126",
+			"reason": "failure path only: a try out longer than the server may take for one region counts as failed (see HoleRetries > #wait_for); proven in packages/core/test/hole-retries.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/hole-retries.ts > HoleRetries > #give_up",
+			"reason": "failure path only: answers every waiting hole once, linear in them; proven in packages/core/test/hole-retries.test.ts and packages/core/test/sim/page-retries.test.ts"
+		},
+		{
+			"id": "packages/machine/src/policy.ts > Retries > answered",
+			"reason": "failure path only: a retry that got its answer, or was never sent, gives its spend back (found and taken out of the window's few spends), linear in them; proven in packages/machine/test/retry-budget.test.ts"
+		},
+		{
+			"id": "packages/core/src/runtime/frame-store.ts > fail",
+			"reason": "browser only, failure path: a batch the server answered with a 5xx fails each reserved part (one machine move per address), linear in the batch; proven in packages/core/test/frame-store.test.ts and packages/core/test/browser/hole-retry-budget.test.ts"
+		},
+		{
 			"id": "packages/core/src/early-holes.ts > start_early_holes",
 			"reason": "browser only: the head's early start (inline, before the runtime): one fetch per batch or lone load hole, linear in the holes; proven in packages/core/test/browser/early-holes.test.ts and apps/palaestra/e2e/hole-early-start.spec.ts"
 		},
@@ -1639,6 +1867,10 @@
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > navigate > build",
 			"reason": "browser only: the navigation's staged build (its page fetch, the parsed document, live link elements; not recorded), linear in the page; proven in apps/palaestra/e2e/router-ownership.spec.ts, router-race.spec.ts and packages/core/test/browser/nav-sheets-inert.test.ts (#267)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > restorer_in",
+			"reason": "browser only, once per navigation of a page that loads its restorer: one wait on the restorer's chunk, a timer and a cleanup on the visit's scope (live objects, not cloneable), constant work; proven in packages/core/test/browser/router-nav-more.test.ts › a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
 		},
 		{
 			"id": "packages/core/src/runtime/router-nav.ts > navigate > commit",
@@ -2163,6 +2395,30 @@
 		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > hand_off",
 			"reason": "browser only: ends the visit, then one history replace and a document navigation; proven in apps/palaestra/e2e/mixed.spec.ts (#259) and router-document-fetch.spec.ts (#266: a download and a 204 link, clicked twice)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > reload",
+			"reason": "browser only: one location.reload() (a document load), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
+		},
+		{
+			"id": "packages/core/src/runtime/router.ts > SpaRouter > invalidateAll > then:0~a18388 > invalidate_all:1~748a15",
+			"reason": "browser only: the soft refresh's hand-off to the router's reload, one call, constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts (#2277)"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > may_reload",
+			"reason": "browser only: one session storage read and write (the soft refresh's reload mark), constant work; proven in packages/core/test/browser/soft-refresh-foreign-landing.test.ts › two refreshes in a row whose answers cannot merge reload once, and the second says why it kept the page"
+		},
+		{
+			"id": "packages/core/src/runtime/router-nav.ts > invalidate_all > reload",
+			"reason": "browser only: the default hand-off without the router, one location.reload() (a document load), constant work; proven in apps/palaestra/e2e/routerless.spec.ts › a refresh answered with a page that is not ogygia’s reloads the page whole"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > soft_refresh_failed > text",
+			"reason": "a message table entry: wording only"
+		},
+		{
+			"id": "packages/core/src/messages/core.ts > WARNINGS > soft_refresh_failed > details",
+			"reason": "a message table entry: wording only"
 		},
 		{
 			"id": "packages/core/src/runtime/router.ts > SpaRouter > navigate > task:0~1a8181",
@@ -3337,16 +3593,28 @@
 			"reason": "browser only: one dynamic import of the realm's restorer at boot, where the document carried none; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806",
 			"reason": "browser only: the restorer's failed load, said once (packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts)"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f > then:0~b8a5d8",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806 > then:0~b8a5d8",
 			"reason": "browser only: prints the coded error, once"
 		},
 		{
-			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~7cde2f > then:1~01da59",
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:1~c8c806 > then:1~01da59",
 			"reason": "browser only: prints the error alone, once (the wording chunk lost too)"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add",
+			"reason": "constant work: chains one print promise (not cloneable) onto the realm's record of what it is still saying; proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > add > then:0~a1b2d0",
+			"reason": "constant work: the empty step that ends the chain once every print settled (a promise callback, not replayable); proven in packages/rewrite/test/said.test.ts"
+		},
+		{
+			"id": "packages/rewrite/src/said.ts > Saying > settled",
+			"reason": "constant work: hands back the one tracked promise (not cloneable); proven in packages/rewrite/test/said.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/client.ts > defineClient:0~6a9e24 > boot > report",
@@ -3470,19 +3738,19 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > describe",
-			"reason": "off the restorer bench's path (its page restores clean): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): on a found difference, names one node for the restore log's diff text, constant work; the restorer's browser tests (packages/rewrite/test/browser) run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > differ",
-			"reason": "off the restorer bench's path (its page restores clean): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): on a found difference, compares the wanted tree with the one in the page for the restore log, linear in the nodes; the restorer's browser tests run it"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm",
-			"reason": "off the restorer bench's path (its page restores clean): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): one attribute's value normalized for the compare (class tokens sorted, style declarations trimmed), linear in the value"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > norm > map:0~8e09ad",
-			"reason": "off the restorer bench's path (its page restores clean): one style declaration trimmed for the compare, constant work"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): one style declaration trimmed for the compare, constant work"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > unmark",
@@ -3501,7 +3769,7 @@
 			"reason": "off the restorer bench's path (a Kit-hydrated page only): the class watch's callback over the DOM's mutation records (not recorded), linear in them"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1",
+			"id": "packages/rewrite/src/restore.ts > restore_with > data:2~9ea8b1#2",
 			"reason": "off the restorer bench's path (it restores the page itself, so no root waits): makes the list of waiting roots the first time a root restored out of the page is recorded, constant work; test/restore-happy-dom.test.ts runs it"
 		},
 		{
@@ -3510,11 +3778,27 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_with > within",
-			"reason": "off the restorer bench's path (its page restores clean): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
+			"reason": "off the restorer bench's path (its pass runs with dev: false, so no check is sent): whether every wanted class token is in the page's class list, linear in the tokens; the restorer's browser tests run it"
 		},
 		{
-			"id": "packages/rewrite/src/restore.ts > restore_roots > arm > take",
-			"reason": "off the restorer bench's path (no component writes into a root there): an observer's records judged against the restorer's nodes (Set lookups), linear in the added nodes; test/browser/handoff.test.ts runs it"
+			"id": "packages/rewrite/src/restore.ts > restore_roots > unwatch",
+			"reason": "off the restorer bench's path (no component writes into a replace root there, no morph, no record expires): a root leaves the page's one replace observer (a Map delete; a disconnect with the last), constant work; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e",
+			"reason": "off the restorer bench's path (its records are taken at adopt, before any microtask): the replace observer's callback, handing its records to judge (benched in packages/rewrite/bench/restore.bench.ts) and observing the watched roots again once half it observes left the watch; test/browser/handoff.test.ts runs it"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_roots > watch > __og_replace > MutationObserver:0~ebf46e > filter:0~ddea22",
+			"reason": "inside the replace observer's callback (a microtask, off the bench's path): one observe per root still watched, once half the observed roots left the watch; proven in test/browser/handoff.test.ts › a handed-off root is not observed while another replace root still waits"
+		},
+		{
+			"id": "packages/rewrite/src/restore.ts > restore_with > log > data:2~9ea8b1",
+			"reason": "off the restorer bench's path (its hosts all have their sheets and restore without a log entry): makes the restore log the first time one is kept, constant work; test/restore-happy-dom.test.ts and the restorer's browser tests run it"
+		},
+		{
+			"id": "packages/rewrite/src/client.ts > load_restorer > then:0~85dcaf",
+			"reason": "browser only: sets the realm's restorer hooks once its module loaded (the restorer bench calls restore() itself, never loads client.ts), constant work; proven in packages/rewrite/test/browser/client-restorer.test.ts"
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_roots > carry",
@@ -3550,7 +3834,7 @@
 		},
 		{
 			"id": "packages/rewrite/src/restore.ts > restore_adopt",
-			"reason": "moved from packages/core/src/runtime/restore.ts with reshape (#607): never ran here, browser or closure state; the gate on this base does not follow a file across packages, and the moved tests (packages/rewrite/test) prove it"
+			"reason": "off the restorer bench's path (its restores are of the page, which adopt their own records): applies the waiting roots after an answer's insertion or a router swap (restore_roots' adopt, which the bench runs), constant work besides; test/restore-happy-dom.test.ts runs it"
 		},
 		{
 			"id": "packages/rewrite/src/reversible.ts > transformMarkup",
@@ -5777,7 +6061,7 @@
 			"reason": "a message's one line for the build warning: a template over its detail, printed once per unlisted plugin"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > map:0~364fcf#3",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config~1b7dae > handler > map:0~364fcf#3",
 			"reason": "config only, once per Vite config resolve: a map over the listed plugins, a handful"
 		},
 		{
@@ -6733,11 +7017,15 @@
 			"reason": "error path only: one module-graph read per step of the chain a virtual_wrong_realm error names; test/virtual-table.test.ts runs every branch"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~1814ab > via",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > via",
 			"reason": "error path only: called only when a browser load is refused with virtual_wrong_realm; test/virtual-table.test.ts runs it through table.load"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~1814ab > compiled",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > dev_bridge",
+			"reason": "dev only: called once per load of the server module that reads the bridge (region-deps); test/vite-hooks.test.ts loads it per dev server"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > load > emit:1~c69dbe > compiled",
 			"reason": "build only, server leg: called once per load of a module that settles (three per build), handing the bundler's graph to the wait; test/graph-compiled.test.ts runs the wait in a real build"
 		},
 		{
@@ -6811,6 +7099,14 @@
 		{
 			"id": "packages/core/src/server/seed-shape.ts > unshipped_keys > filter:0~f1a081",
 			"reason": "dev and rules builds only: one set lookup per page.data key, constant work per key; proven in packages/core/test/seed-shaping-oracle.test.ts"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~18eb24",
+			"reason": "makes one fixed answer object per side (two at most) for a module with no page read or one that cannot be read; the answer path it feeds is measured in the datashake bench"
+		},
+		{
+			"id": "packages/datashake/src/analysis.ts > answers_of > both:0~f89b06",
+			"reason": "makes one fixed answer object per side (two at most) for a module that did not parse; the answer path it feeds is measured in the datashake bench"
 		},
 		{
 			"id": "packages/datashake/src/vite.ts > datashake",
@@ -9893,7 +10189,7 @@
 			"reason": "browser only, a region scheduled on an arm its build left out (HTML the compiler never saw) or on no trigger: never on a bench path, where every schedule is a keyword its arm holds; two attribute reads and one message, constant work; proven in packages/core/test/browser/schedules-missing.test.ts and wake-unknown-trigger.test.ts"
 		},
 		{
-			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #arm > on_trigger:2~f418cb > media",
+			"id": "packages/core/src/runtime/core.ts > OgygiaRegion > #arm > on_trigger:2~25b0e2 > media",
 			"reason": "browser only: a wake or a hole's fetch on a value no keyword holds goes to the media arm (one media query test, then one matchMedia), constant work; proven in packages/core/test/browser/hole-lifecycle.test.ts and wake-unknown-trigger.test.ts"
 		},
 		{
@@ -10173,35 +10469,15 @@
 			"reason": "OGYGIA_RULES builds only, once per client leg at buildEnd: one set lookup per module that read $app/* outside the island graph; proven in packages/compiler/test/island-closure-packages.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > constructor",
-			"reason": "dev server only, once per app root: keeps the root's Symbol.for slot; proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
+			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge",
+			"reason": "dev server only, once per configureServer: sets one globalThis slot under a fresh key and one cleanup on the server's own scope (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, while a second dev server of the same root keeps its own, in either order"
 		},
 		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > add",
-			"reason": "dev server only, once per configureServer: one registry add and one cleanup on the server's own scope (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, a second dev server of the same root keeps its own, and the root's global goes with the last"
+			"id": "packages/compiler/src/dev-bridge.ts > open_dev_bridge > defer:0~c46ece",
+			"reason": "dev server only, once when a dev server's scope closes: deletes that server's globalThis slot (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, while a second dev server of the same root keeps its own, in either order"
 		},
 		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > add > defer:0~0939cb",
-			"reason": "dev server only, once when a dev server's scope closes: removes the root's global when no server is left open (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › closes with its dev server, a second dev server of the same root keeps its own, and the root's global goes with the last"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > fn_manifest",
-			"reason": "dev server only: forwards to the newest open dev server's bridge reader (a live closure, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > DevServers > newest",
-			"reason": "dev server only, once per bridge read, watched file event and dev transform: a backwards walk of the registry's snapshot of open dev servers (live objects, not cloneable), one or two long; proven in packages/compiler/test/vite-hooks.test.ts › the dev server › closing the newest dev server leaves the older one serving a hook with no environment, as the dev bridge then reads the older one"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > dev_servers",
-			"reason": "dev server only: one globalThis read by the root's Symbol.for key (a live registry, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
-		},
-		{
-			"id": "packages/compiler/src/dev-bridge.ts > serve_dev",
-			"reason": "dev server only, once per configureServer: makes the root's global when none is open and adds the server to its registry (live objects, not cloneable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge › a hook that runs after the root's last dev server closed leaves no global behind"
-		},
-		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > at > bridge > fn_manifest",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configureServer > open_dev_bridge:1~bab102 > fn_manifest",
 			"reason": "dev server only: reads the session's compiler as it is asked (a live object, not replayable); the compiler's fn_manifest does the work; proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
@@ -10233,8 +10509,16 @@
 			"reason": "dev server only, once when its http server closes: closes that server's scope (a live object, not replayable); proven in packages/compiler/test/vite-hooks.test.ts › the dev bridge"
 		},
 		{
-			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~6de41f > CompileCtx:0~fb47ad > flatMap:0~f1f41f",
+			"id": "packages/compiler/src/vite/index.ts > ogygia > configResolved > resolve:1~66c6df > CompileCtx:0~7c9822 > flatMap:0~f1f41f",
 			"reason": "once per config: the markdown formats' extensions; every build runs it"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc",
+			"reason": "once per config, only when Kit's $app alias leads to a folder that is not Kit: says kit_app_alias_not_kit once per folder; proven in packages/compiler/test/kit-running.test.ts"
+		},
+		{
+			"id": "packages/compiler/src/vite/index.ts > ogygia > config > handler > running_kit:2~e8fbbc > once:1~95d275",
+			"reason": "once per folder in a session: the kit_app_alias_not_kit warning itself; proven in packages/compiler/test/kit-running.test.ts"
 		},
 		{
 			"id": "packages/image/src/messages.ts > IMAGE_WARNINGS > image_pages_left > text",

@@ -9,6 +9,13 @@ import { frameAddress } from './frame.ts';
 
 const MAX_BATCH = 32;
 
+/**
+ * How far off a browser's clock may be, in seconds, when it reads a capability's signed `exp`: the
+ * one value the head's early start (./early-holes.ts, passed in: it cannot import) and the runtime
+ * (./runtime/region-endpoint-url.ts) both read.
+ */
+export const CLOCK_SKEW_SEC = 300;
+
 const REGION_CALL_RE = /[?&]id=/;
 
 /** A set of holes as requests: the batches, each a list of endpoints that share one path (it is
