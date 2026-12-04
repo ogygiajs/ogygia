@@ -968,6 +968,21 @@ describe('pnpm formal', () => {
 			);
 		});
 
+	for (const value of ['{<<"a", 1>>}', '{{1, 2}}'])
+		it(`counts ${value} by its elements, not by the commas inside them, by the size`, () => {
+			const lock = model('Lock');
+			const out = check_at(
+				[{ ...lock, constants: { ...lock.constants, Pairs: value } }],
+				lock_with('Pairs', 'HasPairs == Pairs # {}'),
+				undefined,
+				{ ...LEAST, Lock: { ...LEAST.Lock!, Pairs: 2 } }
+			);
+			assert.ok(
+				out.failures.some((f) => f.startsWith('Lock: Pairs has 1, below its least size, 2')),
+				out.failures.join('\n') || 'no failure at all'
+			);
+		});
+
 	it('fails a design that defines a size LEAST holds as its own operator, with the model running without it, by the size', () => {
 		const flights = model('Flights');
 		const { MaxFlights: _max, ...rest } = flights.constants;
