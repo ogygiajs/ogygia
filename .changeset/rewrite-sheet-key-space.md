@@ -2,4 +2,4 @@
 '@ogygia/rewrite': minor
 ---
 
-A sheet whose key has HTML whitespace (space, tab, line feed, form feed or carriage return) now fails its element (`rewrite_element_failed`). This includes a page sheet, which used to work when no `og-shadow` named it.
+A sheet whose key holds HTML whitespace now fails its element with `rewrite_element_failed`, including a page sheet that used to work.

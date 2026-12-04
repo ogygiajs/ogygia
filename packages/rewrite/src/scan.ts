@@ -50,6 +50,8 @@ export interface ScanState {
 	elements: OpenElements;
 	/** where in the page the walk became contested (`''`: it has not) */
 	contested_at: string;
+	/** where in the page the model became unsure of the browser's elements (`''`: it has not) */
+	unsure_at: string;
 	/** per open element, what it is to the scan (`K_*`: a region, an island, a template, a
 	 *  declarative shadow root) */
 	kinds: number[];
@@ -63,7 +65,6 @@ export interface ScanState {
 		name: string;
 		height: number;
 		failed: string | null;
-		closed_apart: string | null;
 	} | null;
 	/** chunks with no match not read yet: read only when a later chunk has one */
 	pending: string[];
@@ -77,12 +78,17 @@ const K_ISLAND = 2;
 const K_TEMPLATE = 4;
 const K_SHADOW = 8;
 
-export function scan_state(region: boolean): ScanState {
+export function scan_state(
+	region: boolean,
+	context: readonly string[] = NO_CONTEXT,
+	form = false
+): ScanState {
 	return {
 		in_body: region,
-		elements: new OpenElements(),
+		elements: new OpenElements(context, form),
 		contested_at: '',
-		kinds: [],
+		unsure_at: '',
+		kinds: context.map(() => 0),
 		regions: 0,
 		templates: 0,
 		shadows: 0,
@@ -150,6 +156,8 @@ export interface Span {
 	owned: boolean;
 	/** the page's open elements around it, outermost first */
 	context: readonly string[];
+	/** the page keeps a form it saw (see `OpenElements.form`) */
+	form: boolean;
 	/** it sits in a declarative shadow root the page opened */
 	shadow: boolean;
 	/** it sits in a `<template>`, by the same count the chunk's free points read */
@@ -241,6 +249,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	let carry_from = -1;
 	let raw_from = -1;
 	let context: readonly string[] = [];
+	let form = false;
 	let shadow = false;
 	let template = false;
 	const frees: number[] = [];
@@ -248,6 +257,8 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 	const elements = state.elements;
 	let shared: readonly string[] = NO_CONTEXT;
 	for (const at = new MarkupCursor(html, elements); at.next();) {
+		if (elements.unsure !== '' && state.unsure_at === '' && at.kind !== 0)
+			state.unsure_at = near(html, at.end);
 		if (elements.contested !== '' && state.contested_at === '')
 			state.contested_at = near(html, at.end);
 		carry_from = -1;
@@ -259,17 +270,18 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		keep(state, elements.cut);
 		if (templates > 0 && state.templates === 0) frees.push(at.end - offset);
 		if (elements.cut < shared.length) shared = NO_CONTEXT;
-		if (open !== null && elements.reopened !== '')
-			open.closed_apart ??= `the browser closes it ${elements.reopened}`;
 		if (open !== null && elements.cut < open.height) {
 			const own = at.kind === 2 && at.name === open.name && elements.cut === open.height - 1;
 			if (start !== -1 && elements.contested !== '')
 				refused.push({
 					name: open.name,
-					failed: `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${elements.contested}`
+					failed: contested_why(state)
 				});
-			else if (start !== -1 && open.closed_apart !== null)
-				refused.push({ name: open.name, failed: open.closed_apart });
+			else if (start !== -1 && elements.unsure !== '')
+				refused.push({
+					name: open.name,
+					failed: `the browser may build the elements around it differently from ogygia, at ${state.unsure_at}: ${elements.unsure}`
+				});
 			else if (start !== -1)
 				spans.push({
 					start,
@@ -277,6 +289,7 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					name: open.name,
 					owned,
 					context,
+					form,
 					shadow,
 					template,
 					failed: own
@@ -289,6 +302,18 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (at.kind === 2) continue;
 		const name = at.name;
 		let kind = 0;
+		if (
+			at.space !== false &&
+			open === null &&
+			elements.contested !== '' &&
+			state.in_body &&
+			custom_name(name) &&
+			test_name(m, name) !== false
+		)
+			refused.push({
+				name,
+				failed: contested_why(state)
+			});
 		if (at.space === false) {
 			if (RAW_TEXT.has(name)) carry_from = raw_from = at.start;
 			if (open === null) {
@@ -301,14 +326,14 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 					open = {
 						name,
 						height: elements.height,
-						failed: taken === true ? null : taken,
-						closed_apart: null
+						failed: taken === true ? null : taken
 					};
 					start = at.start;
 					owned = island_around(state, csr);
 					if (shared.length !== elements.cut)
 						shared = Array.from({ length: elements.cut }, (_, i) => elements.name_at(i));
 					context = shared;
+					form = elements.form;
 					shadow = state.shadows > 0;
 					template = state.templates > 0;
 				}
@@ -331,6 +356,10 @@ function read(chunk: string, m: Matcher, state: ScanState, csr: boolean): Scanne
 		if (s.start >= offset) own.push({ ...s, start: s.start - offset, end: s.end - offset });
 		else split ??= { name: s.name, failed: s.failed };
 	return { spans: own, split, safe, frees, refused };
+}
+
+function contested_why(state: ScanState): string {
+	return `the browser may read the page around it differently from ogygia, at ${state.contested_at}: ${state.elements.contested}`;
 }
 
 function opens_at(html: string, from: number, to: number): number {

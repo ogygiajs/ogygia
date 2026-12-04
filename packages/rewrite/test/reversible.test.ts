@@ -415,6 +415,20 @@ describe('restored_ids', () => {
 		expect(restored_ids('<form></form><form og-h="0" og-shadow="k">')).toEqual(new Set([0]));
 	});
 
+	it('a <frame>, a form the pointer refuses and a select in a select carry no host (review 6 M1)', () => {
+		expect(
+			restored_ids('<x-card og-h="0" og-shadow="k">a<frame og-h="1" og-shadow="k">b</x-card>')
+		).toEqual(new Set([0]));
+		expect(restored_ids('<div><form></div><form og-h="1" og-shadow="k">x</form>')).toEqual(
+			new Set()
+		);
+		expect(
+			restored_ids(
+				'<x-card og-h="0" og-shadow="k"><select><select og-h="1" og-shadow="k"></select></x-card>'
+			)
+		).toEqual(new Set([0]));
+	});
+
 	it('a CDATA at an integration point with a < before its end, which engines read apart, gives no host', () => {
 		for (const contested of [
 			'<svg><foreignObject><![CDATA[ a > <x-z og-h="0" og-shadow="k"> ]]>',

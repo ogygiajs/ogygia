@@ -197,8 +197,8 @@ test.describe('holes outlive a CDN-cached document', () => {
 			.catch(() => false);
 		check('the stale hole fills', filled, hole_statuses.join(', '));
 		check(
-			'it took one 403, then one renewal',
-			hole_statuses.includes('403') && hole_statuses.includes('200 renew'),
+			'it asked for its renewal at once: one renewal, no 403 first',
+			!hole_statuses.includes('403') && hole_statuses.filter((s) => s === '200 renew').length === 1,
 			hole_statuses.join(', ')
 		);
 		const endpoint_now = await page.getAttribute('ogygia-region[endpoint]', 'endpoint');

@@ -18,15 +18,6 @@ export interface RestoreLogEntry {
 	island?: string;
 }
 
-/** The observer of a `replace` root, armed from the moment the root holds the server's tree. */
-export interface RootWatch {
-	mo: MutationObserver;
-	/** Nodes that are never the component's write: the restorer's, and those a listener added. */
-	sent: Set<Node>;
-	/** Judge records of the root: the first node added while the host is defined hands off. */
-	take: (records: MutationRecord[]) => void;
-}
-
 /** What a restored shadow root still waits for until its host is in the page. The restorer's
  *  `__og_carry` moves it to the morph's copy of the host, in its place in `__og_waiting`, and
  *  `__og_restore_adopt` applies it once the host is in. */
@@ -43,8 +34,10 @@ export interface RootWait {
 	/** When the root was restored (`performance.now()`): a record still out of the page 30 s later
 	 *  goes. */
 	out: number;
-	/** A `replace` root's observer, until the handoff. */
-	watch?: RootWatch | null;
+	/** A watched `replace` root's nodes that are never the component's write (the restorer's, and
+	 *  those a listener added), until the handoff; the page's one observer of replace roots
+	 *  (`__og_replace`) judges the records of each root whose record this is. */
+	sent?: Set<Node> | null;
 }
 
 /** A restored shadow root, with its `RootWait` while it has one. */
@@ -53,8 +46,9 @@ export type PendingShadow = ShadowRoot & { __og_pending?: RootWait };
 /** The page-wide hooks, each optional: the bundle that sets it may not be on the page. */
 export interface PageGlobals {
 	/** The rewrite restorer: restores a document, fragment or element; the count it restored. `lite`:
-	 *  skip the walk into declarative shadow roots already in the page. */
-	__og_restore?: (root: ParentNode, lite?: number) => number;
+	 *  skip the walk into declarative shadow roots already in the page. `count`: the hosts a later
+	 *  chunk holds; finding fewer after the last restore, it reads the whole page. */
+	__og_restore?: (root: ParentNode, lite?: number, count?: number) => number;
 	/** Set while the page loads a restorer of its own (its document carried none): settles once
 	 *  `__og_restore` is in, or failed to load. An answer read before then waits for it. */
 	__og_restore_ready?: Promise<void>;

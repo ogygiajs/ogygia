@@ -43,9 +43,155 @@ test('a style in a select is raw text in every engine', () => {
 test('an end tag that only a <search> stands in front of is read apart by the engines, and the walk says it is contested (review 5 H3)', () => {
 	const html = '<x-a><search><svg></x-a><style><x-z og-h="0" og-shadow="k"></style>';
 	const engine = built(html);
-	if (server.browser === 'firefox') expect(engine).toEqual(['x-a', 'search', 'svg']);
+	if (server.browser === 'firefox')
+		expect(engine).toEqual(['x-a', 'search', 'svg', 'style', 'x-z']);
 	else expect(engine).toEqual(['x-a', 'search', 'svg', 'style']);
 	expect(walked(html).contested).toBe(true);
 	expect(walked('<x-card><search></x-card>').contested).toBe(true);
 	expect(walked('<x-card><search></search></x-card>').contested).toBe(false);
+});
+
+/** The marked elements this engine builds for `html` written into a page (scripting on), each as
+ *  its namespace and name. */
+function page_marks(html: string): string {
+	const frame = document.createElement('iframe');
+	document.body.append(frame);
+	const d = frame.contentDocument!;
+	d.open();
+	// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives (DOMParser runs with scripting off)
+	d.write(`<!doctype html><body>${html}`);
+	d.close();
+	const marks: string[] = [];
+	for (const el of Array.from(d.body.querySelectorAll('[og-h]'))) {
+		const ns = el.namespaceURI ?? '';
+		const space = ns.endsWith('svg') ? 'svg:' : ns.endsWith('MathML') ? 'math:' : '';
+		marks.push(space + el.localName.toLowerCase());
+	}
+	frame.remove();
+	return marks.join(' ');
+}
+
+/** The marks the walk reads in `html`, as `page_marks` writes them, or null where it says the walk
+ *  is contested before its last mark. */
+function walked_marks(html: string): string | null {
+	const marks: string[] = [];
+	for (const at = new MarkupCursor(html); at.next();) {
+		if (at.contested) return null;
+		if (at.kind === 1 && !at.open.ignored && html.slice(at.start, at.end).includes('og-h'))
+			marks.push((at.space ? `${at.space}:` : '') + at.name);
+	}
+	return marks.join(' ');
+}
+
+const STYLE_MARK = '<style><x-z og-h="0" og-shadow="k"></style>';
+
+test('a </select> past an open svg or math closes them, so a later style is raw text in every engine (review 6 H1)', () => {
+	for (const html of [
+		`<p><select><div><svg></select>${STYLE_MARK}`,
+		`<select><div><math></select>${STYLE_MARK}`,
+		`<hr><select><h1><p><h1></select><span><math></h1><button>${STYLE_MARK}`
+	])
+		expect(walked_marks(html), html).toBe(page_marks(html));
+});
+
+test('a select is a scope wall that <p> and </div> do not reach past, and <select>, <input>, <option>, <optgroup>, <hr> and </select> close what every engine closes (review 6 H1)', () => {
+	for (const html of [
+		'<x-card og-h="0"><select><input><b og-h="1"></b></x-card>',
+		'<div><select><p og-h="0"></div><svg><style><x-z og-h="1"></style></svg>',
+		'<p><select><div></select><svg></p><style><x-z og-h="0"></style>',
+		'<x-card og-h="0"><select><select og-h="1"></select></x-card>',
+		'<select><option><p><option og-h="0"><svg></p><style><x-z og-h="1"></style>',
+		'<select><optgroup><p><hr><svg></p><style><x-z og-h="0"></style>',
+		'<select><div><svg></select><style><x-z og-h="0"></style>',
+		'<x-card og-h="0">a<frame og-h="1">b</x-card>'
+	])
+		expect(walked_marks(html), html).toBe(page_marks(html));
+});
+
+test('a selectedcontent copies the selected option in some engines, and the walk says it is contested (review 6 M2)', () => {
+	const html =
+		'<select><button><selectedcontent></selectedcontent></button><option selected><x-card og-h="0">a</x-card></option></select>';
+	const copies = page_marks(html).split(' ').length;
+	if (server.browser === 'firefox') expect(copies).toBe(1);
+	else expect(copies).toBe(2);
+	expect(walked(html).contested).toBe(true);
+});
+
+const SELECT_ALPHABET = [
+	'<select>',
+	'</select>',
+	'<option>',
+	'</option>',
+	'<optgroup>',
+	'</optgroup>',
+	'<hr>',
+	'<input>',
+	'<div>',
+	'</div>',
+	'<p>',
+	'</p>',
+	'<svg>',
+	'</svg>',
+	'<desc>',
+	'<foreignObject>',
+	'<math>',
+	'<mi>',
+	'</math>',
+	'<table>',
+	'<td>',
+	'</table>',
+	'<button>',
+	'</button>',
+	'<b>',
+	'</b>',
+	'<li>',
+	'<ul>',
+	'</ul>',
+	'<h1>',
+	'</h1>',
+	'<x-a>',
+	'</x-a>',
+	'<textarea></textarea>',
+	'<keygen>',
+	'<form>',
+	'</form>',
+	'<object>',
+	'</object>',
+	'<span>',
+	'</span>'
+];
+
+test('around a select, the walk reads the marks this engine builds, or says it is contested (seeded, the engine as the oracle)', () => {
+	let seed = 3;
+	const rnd = () => {
+		seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+		return seed / 0x7fffffff;
+	};
+	const bad: string[] = [];
+	for (let r = 0; r < 2000; r++) {
+		let html = '';
+		const len = 2 + Math.floor(rnd() * 9);
+		for (let k = 0; k < len; k++)
+			html += SELECT_ALPHABET[Math.floor(rnd() * SELECT_ALPHABET.length)];
+		if (!html.includes('<select>')) html = `<select>${html}`;
+		html += STYLE_MARK;
+		const walk = walked_marks(html);
+		if (walk !== null && walk !== page_marks(html)) bad.push(html);
+	}
+	expect(bad).toEqual([]);
+});
+
+test('a </p> or </br> at an svg or math integration point is read apart by the engines, and the walk says it is contested', () => {
+	for (const html of [
+		'<x-a><math><mi></p><x-b og-h="2"></x-a>',
+		'<x-a><svg><desc></br><x-b og-h="2"></x-a>',
+		'<x-a><math><mo></p><x-b og-h="2"></x-a>'
+	]) {
+		const t = document.createElement('template');
+		t.innerHTML = html;
+		const foreign = t.content.querySelector('x-b')?.closest('math, svg') != null;
+		expect(foreign, html).toBe(server.browser !== 'firefox');
+		expect(walked(html).contested, html).toBe(true);
+	}
+	expect(walked('<x-a><math><mi><b></p><x-b og-h="2"></x-a>').contested).toBe(false);
 });

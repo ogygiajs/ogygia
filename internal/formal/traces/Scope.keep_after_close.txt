@@ -3,29 +3,29 @@ It breaks NothingLeft.
 
 1. It starts.
      ran = <<0, 0, 0>>
-     snap = [parent |-> <<>>, child |-> <<>>]
-     closed = [parent |-> FALSE, child |-> FALSE]
-     held = [parent |-> <<>>, child |-> <<>>]
-     owed = FALSE
+     snap = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     closed = [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+     held = [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+     owed = [top |-> "none", mid |-> "none", leaf |-> "none"]
      stack = <<>>
      order = <<>>
      owner = <<"none", "none", "none">>
 2. App closes.
-     closed: [parent |-> FALSE, child |-> FALSE]
-       -> [parent |-> FALSE, child |-> TRUE]
+     closed: [top |-> FALSE, mid |-> FALSE, leaf |-> FALSE]
+       -> [top |-> FALSE, mid |-> FALSE, leaf |-> TRUE]
      stack: <<>>
-       -> <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
 3. No child to close.
-     stack: <<[scope |-> "child", phase |-> "children", list |-> <<>>]>>
-       -> <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "children", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
 4. Cleanups taken.
-     stack: <<[scope |-> "child", phase |-> "take", list |-> <<>>]>>
-       -> <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "take", list |-> <<>>]>>
+       -> <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
 5. Close returns.
-     stack: <<[scope |-> "child", phase |-> "cleanups", list |-> <<>>]>>
+     stack: <<[scope |-> "leaf", phase |-> "cleanups", list |-> <<>>]>>
        -> <<>>
 6. App gives.
-     held: [parent |-> <<>>, child |-> <<>>]
-       -> [parent |-> <<>>, child |-> <<1>>]
+     held: [top |-> <<>>, mid |-> <<>>, leaf |-> <<>>]
+       -> [top |-> <<>>, mid |-> <<>>, leaf |-> <<1>>]
      owner: <<"none", "none", "none">>
-       -> <<"child", "none", "none">>
+       -> <<"leaf", "none", "none">>

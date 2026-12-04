@@ -10,6 +10,28 @@ export type Exemption = { id: string; reason: string };
 
 type Inventory = { functions: readonly { id: string }[] };
 
+/** A function as Heisenbench `inventory` lists it. */
+export type SourceFunction = {
+	id: string;
+	module: string;
+	path: string;
+	line: number;
+	end_line: number;
+};
+type SourceInventory = { functions: readonly SourceFunction[] };
+
+/** Heisenbench's gate (coverage/gate.ts `gate`): which functions with no measurement source are
+ *  new on this tree and not exempt. */
+export type GateRule = (
+	head: readonly (SourceFunction & {
+		sources: never[];
+		reason: 'never ran';
+		test_calls: number;
+	})[],
+	base_ids: ReadonlySet<string>,
+	exemptions: readonly Exemption[]
+) => { new_unmeasured: { id: string }[] };
+
 /** Every name a function answers to: its id and its place, for it and each call it sits in (an
  *  exemption of an enclosing call covers it), never the module alone. */
 function names_of(id: string, context_path: (id: string) => string): string[] {
@@ -33,17 +55,19 @@ export function gone_exemptions(
 }
 
 /** The functions of `inventory` whose place `base` does not have and no exemption names: what the
- *  gate fails on unless a bench or a replayable test measures them (`unmeasured.ts --ids-only`). */
+ *  gate fails on unless a bench or a replayable test measures them (`unmeasured.ts --ids-only`),
+ *  decided by that gate's own rule (Heisenbench coverage/gate.ts `gate`), each taken as unmeasured. */
 export function unexempted_new_functions(
-	inventory: Inventory,
+	inventory: SourceInventory,
 	base: Inventory,
 	exempt: readonly Exemption[],
-	context_path: (id: string) => string
+	gate: GateRule
 ): { id: string }[] {
-	const before = new Set(base.functions.map((f) => context_path(f.id)));
-	const excused = new Set(exempt.map((e) => e.id));
-	return inventory.functions.filter(
-		(f) =>
-			!before.has(context_path(f.id)) && !names_of(f.id, context_path).some((n) => excused.has(n))
-	);
+	const unmeasured = inventory.functions.map((f) => ({
+		...f,
+		sources: [],
+		reason: 'never ran' as const,
+		test_calls: 0
+	}));
+	return gate(unmeasured, new Set(base.functions.map((f) => f.id)), exempt).new_unmeasured;
 }

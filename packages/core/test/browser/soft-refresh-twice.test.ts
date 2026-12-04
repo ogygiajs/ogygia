@@ -11,7 +11,7 @@ const real_fetch = window.fetch;
 const home = location.href;
 
 const page = (answer: string) =>
-	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="soft-answer" content="${answer}"><title>page ${answer}</title><script type="application/x-runtime-stand-in" data-ogygia-runtime${TEST_MARK_ATTR}>\x3C/script></head><body><p>${answer}</p><script type="application/ogygia-page" data-og-format="json"${TEST_MARK_ATTR}>${JSON.stringify({ url: home, data: { answer } })}\x3C/script></body></html>`;
+	`<!doctype html><html><head><meta name="ogygia-router" content="plain"><meta name="ogygia-csr" content="false"><meta name="soft-answer" content="${answer}"><title>page ${answer}</title><script type="application/x-runtime-stand-in" data-ogygia-runtime${TEST_MARK_ATTR}>\x3C/script></head><body><p>${answer}</p><script type="application/ogygia-page" data-og-format="json"${TEST_MARK_ATTR}>${JSON.stringify({ url: home, data: { answer } })}\x3C/script></body></html>`;
 
 /** Each page fetch, answered when the test says. */
 const asked: Array<(answer: string) => void> = [];

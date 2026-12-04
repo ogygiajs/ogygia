@@ -244,7 +244,6 @@
 		"file": "packages/core/src/runtime/core.ts",
 		"in": "OgygiaRegion > fetch_failed",
 		"code": "return this.#connect(turn);",
-		"nth": 1,
 		"operator": "statement",
 		"from": "return this.#connect(turn);",
 		"to": "return;"
@@ -252,7 +251,7 @@
 	{
 		"id": "hole-error-answer-swapped-in",
 		"file": "packages/core/src/runtime/hole-fetch.ts",
-		"in": "read_hole",
+		"in": "answer_of",
 		"code": "if (!res.ok) throw new Error(`status ${res.status}`);",
 		"operator": "statement",
 		"from": "if (!res.ok)",
@@ -557,10 +556,10 @@
 		"id": "missed-part-lands-empty",
 		"file": "packages/core/src/runtime/frame-store.ts",
 		"in": "reserve",
-		"code": "const landed = part.wait('landed').then((p) => (p === STALE ? STALE : p.html));",
+		"code": "return STALE;",
 		"operator": "statement",
-		"from": "(p === STALE ? STALE : p.html)",
-		"to": "(p === STALE ? ('' as VerifiedHtml) : p.html)",
+		"from": "return STALE;",
+		"to": "return '' as VerifiedHtml;",
 		"aim": "batch.part-lost"
 	},
 	{

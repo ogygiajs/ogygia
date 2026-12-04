@@ -534,6 +534,51 @@ describe('hold_out of an element the browser closes at the end tag of a formatti
 		expect((got as { error: string }).error).toContain('</b>');
 	});
 
+	it('a held element around a select ends where the browser ends it (review 6 H1)', () => {
+		expect(
+			hold_out(
+				'<x-card><x-held><div><select></div>1</x-held>2</select>3</div>4</x-held>5</x-card>',
+				holds('x-held'),
+				null
+			)
+		).toMatchObject({
+			parts: [{ html: '<x-held><div><select></div>1</x-held>2</select>3</div>4</x-held>' }]
+		});
+	});
+
+	it('a held element reads a <form> as the page around it does: ignored where the page keeps a form, opened where it does not', () => {
+		const html = '<x-card><x-held>1<form>2</x-held></x-card>';
+		expect(hold_out(html, holds('x-held'), null, ['html', 'body'], true)).toMatchObject({
+			parts: [{ html: '<x-held>1<form>2</x-held>' }]
+		});
+		expect(hold_out(html, holds('x-held'), null, ['html', 'body'], false)).toMatchObject({
+			code: 'rewrite_held_unclosed'
+		});
+	});
+
+	it('a held element reads a <select> around it as the page does: an <input> inside closes the select and the element', () => {
+		expect(
+			hold_out('<x-card><x-held>1</x-held></x-card>', holds('x-held'), null, [
+				'html',
+				'body',
+				'select'
+			])
+		).toMatchObject({ parts: [{ html: '<x-held>1</x-held>' }] });
+		expect(
+			hold_out('<x-card><x-held>1<input>2</x-held></x-card>', holds('x-held'), null, [
+				'html',
+				'body',
+				'select'
+			])
+		).toMatchObject({ code: 'rewrite_held_unclosed' });
+	});
+
+	it('a held element a formatting end tag carries out past a block fails the element (review 6 H2)', () => {
+		expect(
+			hold_out('<x-card><b><x-held>1<div>2</b>3</div>4</x-held>5</x-card>', holds('x-held'), null)
+		).toMatchObject({ code: 'rewrite_element_failed' });
+	});
+
 	it('a <b> the page closed itself is not one the browser opens again: the held element is cut at its own end', () => {
 		expect(
 			hold_out(

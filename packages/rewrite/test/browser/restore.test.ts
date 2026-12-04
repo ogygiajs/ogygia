@@ -311,6 +311,29 @@ test('a dev check that does not parse checks nothing: the restore goes on, and t
 	expect(document.querySelector('demo-card')!.innerHTML).toBe(' hi ');
 });
 
+test('an incoming router page’s head assets stay in its own head until the swap: they never style the page on screen, and a navigation called off leaves none', async () => {
+	const s = await transformMarkup(doc(island('<demo-card> hi </demo-card>')), fake_scoped, {
+		kind: 'document'
+	});
+	const incoming = new DOMParser().parseFromString(s.html, 'text/html');
+	incoming.head.insertAdjacentHTML('beforeend', SHEET);
+	incoming.body.insertAdjacentHTML(
+		'afterbegin',
+		'<style data-og-head="page.next">p{color:rgb(0, 0, 255)}</style>'
+	);
+	restore(incoming);
+	expect(document.head.querySelectorAll('[data-og-head]')).toHaveLength(0);
+	expect(
+		Array.from(incoming.head.querySelectorAll('[data-og-head]'), (el) =>
+			el.getAttribute('data-og-head')
+		)
+	).toEqual(['demo-card.shadow', 'page.next']);
+	const host = incoming.querySelector('demo-card')!;
+	document.body.appendChild(host);
+	restore_adopt();
+	expect(host.shadowRoot!.adoptedStyleSheets.length).toBe(1);
+});
+
 test('a router swap: a root the swap left in the parsed page is skipped (it waits, and goes after 30 s), and every root in this one gets its sheets', async () => {
 	// REGRESSION (field report on 4e800c75): after a router navigation every restored header host
 	// lost its sheets — the incoming page's parsed document holds roots the swap did not take (a morph

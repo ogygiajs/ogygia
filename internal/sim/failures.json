@@ -156,13 +156,13 @@
 			"killed_by": "router-page-lost-not-handed-off"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > not-ok:0",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > not-ok:0",
 			"shape": "gen messy",
 			"how": "a hole whose server render throws answers a 500: the read refuses it, and the hole keeps its fallback",
 			"killed_by": "hole-error-answer-swapped-in"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:3",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:3",
 			"shape": "gen messy",
 			"how": "the refusal of that 500 (status N): fetch_failed retries, then the fallback stands",
 			"killed_by": "hole-error-answer-swapped-in"
@@ -228,7 +228,7 @@
 			"killed_by": "router-commit-failed-not-handed-off"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:2",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:2",
 			"point": "hole.answer-later",
 			"how": "the point itself, on the 429's own throw: the answer comes back later, and fetch_failed waits (the Retry-After, else the backoff) and asks again, never gives up as on a refusal. The sim fires it at most twice in a document (CAPPED_POINTS), so a hole on its fallback at rest is a broken retry. Proved aimed (--buggify-aim hole.answer-later, gens 191 and 10: baselines clean; a 429 read as a refusal dies on gen191:1 by fallback-stands)",
 			"killed_by": "hole-answer-later-treated-as-refused"
@@ -253,6 +253,108 @@
 		}
 	],
 	"covered": [
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > timer:0",
+			"reason": "the restorer wait's bound: a restorer that never loads ends the wait after RESTORER_WAIT_MS and the visit goes to the browser; proved by hand: the timer made to close nothing turns the test red (the navigation waits on)",
+			"test": "packages/core/test/browser/router-nav-more.test.ts",
+			"name": "a navigation whose page restorer never loads gives the visit to the browser once the wait for it is over, and swaps nothing in"
+		},
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > restorer_in > reject:0",
+			"reason": "a restorer chunk whose load failed ends the wait at once and the visit goes to the browser; proved by hand: the handler made a no-op turns the test red (the visit waits out the 3 s bound)",
+			"test": "packages/core/test/browser/router-nav-more.test.ts",
+			"name": "a navigation whose page restorer fails to load gives the visit to the browser at once, without waiting out the restorer wait"
+		},
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > may_reload > catch:0",
+			"reason": "a soft refresh whose answer cannot merge, where session storage refuses the reload mark, does not reload (nothing would stop a reload loop): it keeps the page and says soft_refresh_failed with the reason",
+			"test": "packages/core/test/browser/soft-refresh-foreign-landing.test.ts",
+			"name": "a refresh whose answer cannot merge, where session storage refuses the reload mark, keeps the page and says so"
+		},
+		{
+			"site": "packages/core/src/runtime/frame-store.ts > reserve > throw:0",
+			"reason": "a batch part the server failed as a whole (a 5xx or 429 for the batch, #2371): its landed wait throws the part's error, so each joined binder hears its own fetch failing and retries by its policy",
+			"test": "packages/core/test/frame-store.test.ts",
+			"name": "fail() rejects the binders that joined a reservation with its error, and none fetches on its own (#2371)"
+		},
+		{
+			"site": "packages/core/src/runtime/frame-store.ts > fail > refused:0",
+			"reason": "a batch failure for a part whose frame already landed is refused: the binders keep the frame",
+			"test": "packages/core/test/frame-store.test.ts",
+			"name": "fail() is a no-op once the frame has landed: a joined binder gets the frame"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:5",
+			"reason": "an answer read for a region address on another origin (a head's early hole the page did not check): refused, whatever it holds",
+			"test": "packages/core/test/browser/hole-refused.test.ts",
+			"name": "an answer read for a region address on another origin is refused, whatever it holds"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > stale:0",
+			"reason": "a wait on a page that ended settles at once (true: the hole asks under the next page's retries)",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets its waiting holes ask when the page ends, and a wait on an ended page settles at once"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > abort:0",
+			"reason": "a hole that stopped waiting before it asked is let go at once, and the page makes no try for it",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets a hole that stopped waiting before it asked go at once, and makes no try for it"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait > error-event:0",
+			"reason": "a hole that stops waiting leaves the wait, so the page's try never goes to it",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "never gives the page's try to a hole that stopped waiting"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:0",
+			"reason": "the waiting holes that ride a batch are let go at one random moment once the page's try was answered",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets the waiting holes that ride a batch go at one moment once the page hears back, as one batch"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > answered > timer:1",
+			"reason": "the lone waiting holes are let go each at its own random moment once the page's try was answered",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "lets the waiting holes go at random moments within the spread once the page hears back"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > wait_for > timer:0",
+			"reason": "the page's next try waits its backoff after a failed one",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "waits the next backoff once the page's try failed, and gives every waiting hole up once the policy's tries are spent"
+		},
+		{
+			"site": "packages/core/src/runtime/hole-retries.ts > HoleRetries > try > timer:0",
+			"reason": "a try out longer than the server may take for one region counts as failed, so the wait never hangs",
+			"test": "packages/core/test/hole-retries.test.ts",
+			"name": "counts a try out longer than the server may take for one region as failed"
+		},
+		{
+			"site": "packages/core/src/runtime/region-endpoint-url.ts > exp_of > catch:0",
+			"reason": "an address that does not parse has no `exp` to be past: neither expired nor gone",
+			"test": "packages/core/test/shared-cache.test.ts",
+			"name": "an address that does not parse is neither expired nor gone"
+		},
+		{
+			"site": "packages/machine/src/policy.ts > make_policy > throw:4",
+			"reason": "`throw bad('budget.share', …)`: a share outside 0 to 1 is refused where it is written",
+			"test": "packages/machine/test/retry-budget.test.ts",
+			"name": "refuses numbers it cannot mean, where they are written"
+		},
+		{
+			"site": "packages/machine/src/policy.ts > make_policy > throw:5",
+			"reason": "`throw bad('budget.floor', …)`: a floor that is not a whole number of 0 or more is refused where it is written",
+			"test": "packages/machine/test/retry-budget.test.ts",
+			"name": "refuses numbers it cannot mean, where they are written"
+		},
+		{
+			"site": "packages/machine/src/policy.ts > make_policy > throw:6",
+			"reason": "`throw bad('budget.window', …)`: a window of 0 ms or less is refused where it is written",
+			"test": "packages/machine/test/retry-budget.test.ts",
+			"name": "refuses numbers it cannot mean, where they are written"
+		},
 		{
 			"site": "packages/core/src/runtime/live-program.ts > live_hydrate > throw:1",
 			"reason": "a live region whose first effect throws as it hydrates fails that hydrate: taken down, said once, the regionFailed hook told, and never live",
@@ -327,9 +429,9 @@
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > rewrite_chunk > result:2",
-			"reason": "an element the browser may read apart from ogygia (a contested walk, or a formatting element it opened again closing it) is said as rewrite_element_failed with where and why, and goes out unrendered",
+			"reason": "an element open at or after a point where the browser may build the page apart from ogygia (a contested or unsure walk) is said as rewrite_element_failed with where and why, and goes out unrendered",
 			"test": "packages/rewrite/test/rewrite.test.ts",
-			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered: it fails, and the elements after it still render (review 5 H4)"
+			"name": "an element the browser closes at the end tag of a formatting element it opened again is not rendered, and nor is any element after it: the model no longer holds the elements the browser holds (review 5 H4, review 6 H2)"
 		},
 		{
 			"site": "packages/rewrite/src/pass.ts > run_steps > result:0",
@@ -1208,8 +1310,8 @@
 			"name": "a Kit-hydrated page: a watched host that leaves the document leaves the watch, a moved one stays, and the observer goes with the last one"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > observer:0",
-			"reason": "an og-handoff=\"replace\" root's observer: the random app's renders write no og-handoff. It disconnects at the handoff, and a later write into the root changes nothing; proved by hand: the disconnect taken out turns the test red",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > watch > observer:0",
+			"reason": "the page's one observer of og-handoff=\"replace\" roots: the random app's renders write no og-handoff. A root leaves the watch at its handoff (the observer stops with the last one), and a later write into the root changes nothing; proved by hand: the leave taken out turns the test red",
 			"test": "packages/rewrite/test/browser/handoff.test.ts",
 			"name": "replace: the observer goes at the handoff; a server node put back after it is never removed"
 		},
@@ -1286,7 +1388,7 @@
 			"name": "check() of a region restores its host under jsdom"
 		},
 		{
-			"site": "packages/rewrite/src/restore.ts > restore_roots > arm > take > catch:0",
+			"site": "packages/rewrite/src/restore.ts > restore_roots > judge > catch:0",
 			"reason": "an engine whose selector engine throws on `:defined` in a document with no window (jsdom 27 to 30), seen by a replace-handoff root's observer: browsers and happy-dom answer it; proved: the catch removed turns the test red with jsdom's TypeError",
 			"test": "packages/rewrite/test/check-jsdom.test.ts",
 			"name": "a replace-handoff root that changes under jsdom keeps the server tree, with no error from its observer"
@@ -1346,13 +1448,13 @@
 			"name": "that nobody joins, left before its answer lands: cancelled in the network, nothing written, nothing unhandled"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:1",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:1",
 			"reason": "a capability the server refuses (403): the sim's holes are all signed by their own server; proved: the refusal skipped (a 403 retried as an error) turns the test red",
 			"test": "packages/core/test/browser/hole-refused.test.ts",
 			"name": "a hole whose endpoint answers 403 asks once, keeps its fallback, and says the server’s reason"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:4",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:4",
 			"reason": "a whole document answered in place of the region (a handle in front of ogygia's) the sim's apps do not have; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/hole-refused.test.ts",
 			"name": "a hole whose endpoint answers a whole document asks once, keeps its fallback, and says what answered"
@@ -1382,7 +1484,7 @@
 			"name": "is not imported as written: refused with its code, nothing requested"
 		},
 		{
-			"site": "packages/core/src/runtime/hole-fetch.ts > read_hole > throw:0",
+			"site": "packages/core/src/runtime/hole-fetch.ts > answer_of > throw:0",
 			"reason": "a same-origin redirect of a hole (a handle in front of ogygia's) the sim's redirect fault does not make; proved: the refusal skipped turns the test red",
 			"test": "packages/core/test/browser/hole-cross-origin-redirect.test.ts",
 			"name": "a hole answer redirected on its own origin is refused the same way"
@@ -2420,19 +2522,19 @@
 			"name": "`await using` gets the errors of an async disposal; a plain close reports them"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:0",
+			"site": "packages/machine/src/scope.ts > finish > catch:0",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "what a child throws is thrown by the parent’s close, after its own cleanups ran"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:1",
+			"site": "packages/machine/src/scope.ts > finish > catch:1",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "a release that throws does not stop the other releases or the cleanups (#346)"
 		},
 		{
-			"site": "packages/machine/src/scope.ts > Life > close > catch:2",
+			"site": "packages/machine/src/scope.ts > finish > catch:2",
 			"reason": "`catch (error) { (errors ??= []).push(error); }`: proved: the catch made to rethrow turns the test red, twice",
 			"test": "packages/machine/test/scope.test.ts",
 			"name": "a cleanup that throws does not stop the others; close throws it after all have run"
@@ -3047,25 +3149,25 @@
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:0",
 			"reason": "the realm's restorer chunk that does not download: the page says it and the answers waiting go on; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:0",
 			"reason": "the restorer's failed load is handled: said, and the wait settles; proved by hand: the rejection rethrown turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > import:1",
 			"reason": "the wording chunk lost too: the error itself is printed; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/rewrite/src/client.ts > load_restorer > reject:1",
 			"reason": "the wording chunk's failed load prints the error alone; proved by hand: that fallback emptied turns the test red",
 			"test": "packages/rewrite/test/browser-chunk-lost/client-restorer-lost.test.ts",
-			"name": "a restorer that does not load is said, and the answers waiting for it go on"
+			"name": "a restorer that does not load is said, and the answers waiting for it go on without waiting for the saying"
 		},
 		{
 			"site": "packages/core/src/runtime/hook-told.ts > isolated > .catch:0",
@@ -4724,28 +4826,22 @@
 			"name": "a torn or absent entry is a miss"
 		},
 		{
-			"site": "packages/compiler/src/kit.ts > resolve_kit_paths > catch:0",
-			"reason": "`catch { kit_wire_path = null; // ok: no Kit resolves (a standalone co…`: proved: the catch made to rethrow turns the test red, twice",
+			"site": "packages/compiler/src/kit.ts > kit_package > catch:0",
+			"reason": "a Kit folder with no package.json, or one that does not parse, reads as no package (no major); proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-absent.test.ts",
+			"name": "the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws"
+		},
+		{
+			"site": "packages/compiler/src/kit.ts > kit_package > parse:0",
+			"reason": "a package.json that does not parse reads as no package (no major); proved by hand: the catch around the parse made to rethrow turns the test red",
+			"test": "packages/compiler/test/kit-absent.test.ts",
+			"name": "the running Kit's folder whose package.json does not parse, or is not there, has no major version, and nothing throws"
+		},
+		{
+			"site": "packages/compiler/src/kit.ts > running_kit > catch:0",
+			"reason": "no Kit resolves from the app root and no Kit alias: no running Kit, so none of Kit's paths, no shared-server module and no major; proved by hand: the catch made to rethrow turns all three tests red",
 			"test": "packages/compiler/test/kit-absent.test.ts",
 			"name": "a Kit that does not resolve (its manifest not exported) has none of Kit's paths"
-		},
-		{
-			"site": "packages/compiler/src/kit.ts > kit_shared_server > catch:0",
-			"reason": "no Kit resolves from the app root: no shared-server module, so a Kit 2 app's server module reads a null env and writes no channel; proved by hand: the catch made to rethrow turns the test red",
-			"test": "packages/compiler/test/kit-absent.test.ts",
-			"name": "a Kit that does not resolve (its manifest not exported) has no shared-server module, so a Kit 2 app's server reads no public env"
-		},
-		{
-			"site": "packages/compiler/src/kit.ts > kit_major > catch:0",
-			"reason": "`catch { return null; // ok: no Kit resolves from the app root: the do…`: proved: the catch made to rethrow turns the test red, twice",
-			"test": "packages/compiler/test/kit-absent.test.ts",
-			"name": "a Kit whose package.json does not parse has no major version"
-		},
-		{
-			"site": "packages/compiler/src/kit.ts > kit_major > parse:0",
-			"reason": "`catch { return null; // ok: no Kit resolves from the app root: the do…`: proved: the catch around the parse made to rethrow turns the test red, twice",
-			"test": "packages/compiler/test/kit-absent.test.ts",
-			"name": "a Kit whose package.json does not parse has no major version"
 		},
 		{
 			"site": "packages/compiler/src/link/build-output.ts > emit_island_deps_handoff > catch:0",
@@ -6600,9 +6696,27 @@
 			"reason": "a new visitor id that can no longer be stored (the answer left) still serves the render, and dev says visitor_not_saved; proved by hand: the catch made to rethrow turns both tests (hook and catch-all) red, twice",
 			"test": "packages/router/test/router-hook-order.test.ts",
 			"name": "served from the hook, renders with its id and says in dev the id was not saved"
+		},
+		{
+			"site": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > manifest > catch:0",
+			"reason": "an external's package.json that cannot be read counts as reaching Kit, so its region looks its page up; proved by hand: the catch made to rethrow turns the test red",
+			"test": "packages/compiler/test/external-kit.test.ts",
+			"name": "when its package cannot be found or read: the build cannot see into it"
+		},
+		{
+			"site": "packages/compiler/src/link/external-kit.ts > ExternalKitReach > manifest > parse:0",
+			"reason": "a package.json that does not parse counts as reaching Kit; proved by hand: the catch around the parse made to rethrow turns the test red",
+			"test": "packages/compiler/test/external-kit.test.ts",
+			"name": "when its package cannot be found or read: the build cannot see into it"
 		}
 	],
 	"impossible": [
+		{
+			"site": "packages/core/src/runtime/core.ts > OgygiaRegion > said_failed > catch:0",
+			"why": "it parses the endpoint the hole just fetched and a refusal's final URL. The hole fetched only an endpoint is_allowed_region_endpoint took, which parsed it against the page; a refusal's final URL is a Response's url, an absolute URL the browser wrote. Neither throws, so the message never goes without its id.",
+			"by": "packages/core/src/runtime/html-sink.ts",
+			"name": "is_allowed_region_endpoint"
+		},
 		{
 			"site": "packages/content/src/site/search.ts > split_sections > throw:0",
 			"why": "the section-starts rule's report. pair_headings walks the parsed headings with one cursor that only moves forward, so each collected heading pairs with a later parsed heading than the one before, and the starts always rise; the test holds that two collected headings with one text never pair with one parsed heading.",
@@ -6668,9 +6782,23 @@
 			"why": "a flights' get is STALE only when its world moves, a drop or dispose ends its flight, a fresh flight supersedes it, or the caller's signal aborts. deploy_check builds its flights with no world and calls a bare get(): no drop, dispose, fresh or signal reaches it. So no deploy check is ever STALE.",
 			"by": "packages/postrender/src/server.ts",
 			"name": "deploy_check"
+		},
+		{
+			"site": "packages/compiler/src/vite/app-preprocess.ts > app_preprocess > import:0",
+			"why": "the import of svelte/compiler runs only inside the ogygia Vite plugin's build, for a component the app's Svelte plugin compiles, and svelte is a required peer of @ogygia/compiler: a process running the plugin has svelte to import.",
+			"by": "packages/compiler/package.json",
+			"name": "\"svelte\": \"catalog:peers\""
 		}
 	],
 	"equivalent": [
+		{
+			"site": "packages/core/src/runtime/router-nav.ts > navigate > build > abort:3",
+			"why": "an abort that lands while the restorer wait settles true (a later visit ends this one's attempt first, which settles the wait false) is caught again by the check after seeds_ready: between the two, only the incoming document, never attached, is restored, and its deferred regions are batched on the next visit's scope, which the ended attempt closes. The navigation returns null either way and nothing reaches the live page."
+		},
+		{
+			"site": "packages/core/src/runtime/hole-fetch.ts > fetch_hole > .catch:0",
+			"why": "it cancels the body of a renewal the server refused as early (`renew-window`), of which only the status and the reason header were read. A cancel that fails leaves that body to the request's own end: the hole asks as it is either way."
+		},
 		{
 			"site": "packages/devtools/src/profiler/profile-page.ts > profilePage > .catch:0",
 			"why": "it cancels the pre-check's body, of which only the status and Location were read. A cancel that fails leaves that body to the request's own end (the call's scope aborts it when the call ends): the call answers the same either way."
@@ -6918,7 +7046,6 @@
 		"packages/core/src/runtime/core.ts > OgygiaRegion > absorbKeptProps > reject:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > connect > refused:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > prefetch_html > .catch:0",
-		"packages/core/src/runtime/core.ts > OgygiaRegion > fetch_failed > catch:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > fetch_failed > refused:0",
 		"packages/core/src/runtime/core.ts > OgygiaRegion > hydrate > stale:0",
 		"packages/core/src/runtime/core.ts > apply_dev_head_region_css > .catch:0",
@@ -6935,7 +7062,6 @@
 		"packages/core/src/runtime/frame-store.ts > ensure > abort:0",
 		"packages/core/src/runtime/hole-facts.ts > parse_record > parse:0",
 		"packages/core/src/runtime/hole-fetch.ts > start_hole > fetch:0",
-		"packages/core/src/runtime/hole-fetch.ts > read_hole > throw:5",
 		"packages/core/src/runtime/html-sink.ts > is_allowed_region_endpoint > catch:0",
 		"packages/core/src/runtime/html-sink.ts > is_same_origin_response > catch:0",
 		"packages/core/src/runtime/hydrate-core.ts > region_prop_revivers > OgygiaRef > throw:0",
@@ -6958,7 +7084,6 @@
 		"packages/core/src/runtime/morph.ts > carry_shadows > catch:0",
 		"packages/core/src/runtime/nav-handle.ts > (module) > import:0",
 		"packages/core/src/runtime/nav-handle.ts > invalidate_all > stale:0",
-		"packages/core/src/runtime/region-endpoint-url.ts > capability_expired > catch:0",
 		"packages/core/src/runtime/region-endpoint-url.ts > deny_of > catch:0",
 		"packages/core/src/runtime/region-sheets.ts > sheet_of > error-event:0",
 		"packages/core/src/runtime/region-sheets.ts > note_code_sheets > catch:0",
