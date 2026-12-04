@@ -60,6 +60,8 @@ The messages you can meet with a rewrite, and where each is explained. `handle_t
 | [`handle_transform_moved`](/e/handle_transform_moved) | error | `ogygia.handle({ transform })` was passed ([Why not transformPageChunk](/docs/rewrite/overview#transform-page-chunk)). |
 | [`rewrite_element_failed`](/e/rewrite_element_failed) | warning | An element's render still failed alone ([Failures](/docs/rewrite/elements#failures)). |
 | [`rewrite_marks_lost`](/e/rewrite_marks_lost) | warning | A render dropped `og-h` ([Failures](/docs/rewrite/elements#failures)). |
+| [`rewrite_held_unclosed`](/e/rewrite_held_unclosed) | warning | A held element has no end tag of its own ([Hold](/docs/rewrite/elements#hold)). |
+| [`rewrite_host_unplanned`](/e/rewrite_host_unplanned) | warning | The browser may build an element apart from its markup, so it is not restored ([Failures](/docs/rewrite/elements#failures)). |
 | [`rewrite_element_split`](/e/rewrite_element_split) | warning | A matched element spans two chunks of a streamed page ([Streaming](/docs/rewrite/elements#streaming)). |
 | [`rewrite_page_failed`](/e/rewrite_page_failed) | error | A `page` function threw or dropped marks ([Failures](/docs/rewrite/page#failures)). |
 | [`restorer_unloaded`](/e/restorer_unloaded) | error | The restorer chunk failed to download ([Restoration](/docs/rewrite/restored#restoration)). |

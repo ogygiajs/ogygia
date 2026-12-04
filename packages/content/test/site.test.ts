@@ -774,6 +774,20 @@ describe('search — projection', () => {
 		expect(await strip('<!-- a <b>note</b> --> kept')).toBe('kept');
 	});
 
+	it('strip_prose keeps an inline svg’s title and drops its style and script text', async () => {
+		const text = await strip_prose(
+			page('<svg><title>Sales chart</title><style>.a{fill:red}</style><script>go()</script></svg> after')
+		);
+		expect(text).toBe('Sales chart after');
+	});
+
+	it.fails('mdsvex page text: a CDATA in svg or math reads as its words, a CDATA in an <mo> as nothing, and math parts as separate words', async () => {
+		const strip = (src: string) => strip_prose(page(src));
+		expect(await strip('<svg><text><![CDATA[Q1 up]]></text></svg> after')).toBe('Q1 up after');
+		expect(await strip('<math><mi>x</mi><mrow><![CDATA[=]]></mrow><mn>2</mn></math>')).toBe('x = 2');
+		expect(await strip('<math><mo><![CDATA[=]]></mo></math>')).toBe('');
+	});
+
 	it('split_sections chunks by heading, aligned to collected headings', async () => {
 		const source = dedent`
 				# Install

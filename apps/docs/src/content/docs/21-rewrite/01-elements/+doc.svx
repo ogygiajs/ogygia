@@ -117,6 +117,8 @@ After `render`, each held element goes back where its mark is, wherever the rend
 - A mark may not carry an `on…` handler or one of ogygia's marks, and stays empty (whitespace aside; `<og-held og-i="0"/>` with or without its end tag counts as empty). Either one fails the element with [`rewrite_element_failed`](/e/rewrite_element_failed).
 - A mark the render dropped, wrote twice or made up fails the element with [`rewrite_held_lost`](/e/rewrite_held_lost): it goes out as ogygia rendered it. So does an `og-hc` where no content is held.
 - A later rewrite sees the held element back in place.
+- A held element needs an end tag of its own. One the browser closes for you (`<p>a<p>b`), or one closed on itself in HTML (`<my-panel/>`, where `/>` closes nothing), fails its matched element with [`rewrite_held_unclosed`](/e/rewrite_held_unclosed). So does an element of the held name inside a held one that leaves out its end tag: write every end tag. Inside `<svg>` or `<math>`, `/>` does close a tag, except where HTML rules are back (an svg `<foreignObject>`, a math `<mi>` or `<mtext>`).
+- A `match`, `hold` or `holdContent` test that throws fails only the element it was asked about, with [`rewrite_element_failed`](/e/rewrite_element_failed).
 
 `holdContent` takes the same forms and holds an element's children instead, leaving the element itself to `render`. The element keeps an `og-hc="N"` mark of ogygia's (carry it along) and gets one `<og-held og-i="N"></og-held>` as its only child, numbered with `hold`'s marks. After `render` the children go back inside that element: in place of the mark, or at its start when the render moved the mark away.
 
@@ -222,7 +224,8 @@ A failed render never breaks the page:
 - If the batch throws or returns the wrong number of results, each element is tried again on its own.
 - An element that still fails goes out as ogygia rendered it and renders in the browser. Only that element is affected. ogygia warns [`rewrite_element_failed`](/e/rewrite_element_failed) once per response and element name, in every build.
 - A result whose HTML doesn't close what it opens fails too, since it would swallow the rest of the page.
-- A result that drops `og-h` from an element ogygia restores goes out the same way, with [`rewrite_marks_lost`](/e/rewrite_marks_lost). A serializer that keeps only the attributes it knows, or a sanitizer, does this. One that loses a [held](#hold) element's mark goes out with [`rewrite_held_lost`](/e/rewrite_held_lost).
+- A result that drops or spoils a mark of an element ogygia restores (its `og-h`, or the `og-c` or mark comment of one of its children) goes out the same way, with [`rewrite_marks_lost`](/e/rewrite_marks_lost). A serializer that keeps only the attributes it knows, or a sanitizer, does this. One that loses a [held](#hold) element's mark goes out with [`rewrite_held_lost`](/e/rewrite_held_lost), and a held element with no end tag of its own with [`rewrite_held_unclosed`](/e/rewrite_held_unclosed).
+- An element whose children the browser may build apart from the markup (content it moves out of a table, a formatting element it opens again, an end tag that closes nothing) is rendered but not restored, said with [`rewrite_host_unplanned`](/e/rewrite_host_unplanned). Close each element with its own end tag, and keep content in a table's cells and caption.
 - When the request was cancelled, nothing is retried and nothing is said.
 
 [Testing](/docs/rewrite/testing) shows how to catch each of these in a unit test with `.check()`.

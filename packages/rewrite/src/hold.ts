@@ -1,6 +1,6 @@
 import { escapeAttr } from '@ogygia/core/plugin/utils';
-import { MarkupCursor, visit_attrs } from '@ogygia/core/internal/instruments';
-import { decode, HTML_SPACE, tag_name, VOID } from './reversible.ts';
+import { MarkupCursor, OpenElements, visit_attrs } from '@ogygia/core/internal/instruments';
+import { attr_cuts, decode, drop_to, HTML_SPACE, near, VOID, type AttrCut } from './reversible.ts';
 import { matcher, RAW_TEXT } from './scan.ts';
 import type { ElementRewrite } from './types.ts';
 
@@ -62,80 +62,133 @@ const HOLDER = 'og-hc';
 const HOLDER_IN = /og-hc/i;
 const MARK_END = new RegExp(`^</og-held${HTML_SPACE.source}*>`, 'i');
 
+/** Why a matched element's held parts could not be taken out: a `hold` or `holdContent` test threw
+ *  (`rewrite_element_failed`), or a held element never closes, so what it holds has no end
+ *  (`rewrite_held_unclosed`). */
+export interface HoldFailed {
+	code: 'rewrite_element_failed' | 'rewrite_held_unclosed';
+	error: string;
+}
+
+function asked(h: Holds | null, name: string, el: { readonly restored: boolean }): boolean {
+	return h !== null && h.test(name, el);
+}
+
+function threw(test: 'hold' | 'holdContent', name: string, thrown: unknown): HoldFailed {
+	const why = thrown instanceof Error ? thrown.message : String(thrown);
+	return { code: 'rewrite_element_failed', error: `its ${test} test threw on <${name}>: ${why}` };
+}
+
+interface Holding {
+	name: string;
+	start: number;
+	ne: number;
+	end: number;
+	content: number;
+	height: number;
+}
+
+function open_held(at: MarkupCursor, content: number): Holding {
+	return {
+		name: at.name,
+		start: at.start,
+		ne: at.ne,
+		end: at.end,
+		content,
+		height: at.open.height
+	};
+}
+
+function unclosed(held: Holding): HoldFailed {
+	return {
+		code: 'rewrite_held_unclosed',
+		error: `the <${held.name}> it ${held.content === -1 ? 'holds' : 'holds the content of'} has no end tag of its own`
+	};
+}
+
 /** Swap each outermost element `hold` takes inside the element `html` opens with (never that
  *  element itself) for a mark, and the children of each outermost one `content` takes for a mark
- *  inside it (the element named by `og-hc`), numbered from 0 together. `null` when there is none. */
-export function hold_out(html: string, hold: Holds | null, content: Holds | null): Held | null {
+ *  inside it (the element named by `og-hc`), numbered from 0 together. `null` when there is none.
+ *  `context` and `form`: the page around it, as a scan's span has them. */
+export function hold_out(
+	html: string,
+	hold: Holds | null,
+	content: Holds | null,
+	context: readonly string[] = [],
+	form = false
+): Held | HoldFailed | null {
 	const out: string[] = [];
 	const parts: HeldPart[] = [];
 	let pos = 0;
 	let root = true;
-	let foreign = 0;
-	let held: {
-		name: string;
-		start: number;
-		ne: number;
-		end: number;
-		depth: number;
-		content: number;
-	} | null = null;
+	let held: Holding | null = null;
 	const mark = (n: number) => `<${HELD} ${HELD_INDEX}="${n}"></${HELD}>`;
-	for (const at = new MarkupCursor(html); at.next();) {
+	for (const at = new MarkupCursor(html, new OpenElements(context, form)); at.next();) {
+		if (held !== null && at.open.unsure !== '' && at.kind !== 0)
+			return {
+				code: 'rewrite_element_failed',
+				error: `the browser may build the <${held.name}> it holds differently from ogygia, at ${near(html, at.end)}: ${at.open.unsure}`
+			};
 		if (at.kind === 1) {
-			const name = tag_name(html, at.start + 1, at.ne);
-			const self = html.charCodeAt(at.end - 2) === 47;
-			const closed = VOID.has(name) || (self && foreign > 0);
+			const name = at.name;
+			const closed = !at.open.pushed;
 			if (root) {
 				root = false;
-				if ((name === 'svg' || name === 'math') && !self) foreign++;
 				continue;
 			}
 			if (held !== null) {
-				if (name === held.name && !closed) held.depth++;
+				if (at.open.cut < held.height) return unclosed(held);
 				continue;
 			}
 			const el = hold?.asks || content?.asks ? { restored: carries_og_h(html, at.ne) } : NOT_ASKED;
-			if (hold?.test(name, el)) {
+			let takes: 'hold' | 'content' | null = null;
+			try {
+				if (asked(hold, name, el)) takes = 'hold';
+			} catch (thrown) {
+				return threw('hold', name, thrown);
+			}
+			try {
+				if (takes === null && !closed && !RAW_TEXT.has(name) && asked(content, name, el))
+					takes = 'content';
+			} catch (thrown) {
+				return threw('holdContent', name, thrown);
+			}
+			if (takes === 'hold') {
 				if (closed) {
 					out.push(html.slice(pos, at.start), mark(parts.length));
 					parts.push({ content: false, html: html.slice(at.start, at.end) });
 					pos = at.end;
-				} else held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: -1 };
-				continue;
-			}
-			if (!closed && !RAW_TEXT.has(name) && content?.test(name, el)) {
-				held = { name, start: at.start, ne: at.ne, end: at.end, depth: 1, content: parts.length };
+				} else held = open_held(at, -1);
+			} else if (takes === 'content') {
+				held = open_held(at, parts.length);
 				parts.push({ content: true, html: '' });
-				continue;
 			}
-			if ((name === 'svg' || name === 'math') && !self) foreign++;
 		} else if (at.kind === 2) {
-			const name = tag_name(html, at.start + 2, at.ne);
+			const name = at.name;
 			if (held !== null) {
-				if (name === held.name && --held.depth === 0) {
-					if (held.content === -1) {
-						out.push(html.slice(pos, held.start), mark(parts.length));
-						parts.push({ content: false, html: html.slice(held.start, at.end) });
-						pos = at.end;
-					} else {
-						const n = held.content;
-						out.push(
-							html.slice(pos, held.ne),
-							` ${HOLDER}="${n}"`,
-							html.slice(held.ne, held.end),
-							mark(n)
-						);
-						parts[n].html = html.slice(held.end, at.start);
-						pos = at.start;
-					}
-					held = null;
+				const height = at.open.height;
+				if (height >= held.height) continue;
+				if (height !== held.height - 1 || name !== held.name) return unclosed(held);
+				if (held.content === -1) {
+					out.push(html.slice(pos, held.start), mark(parts.length));
+					parts.push({ content: false, html: html.slice(held.start, at.end) });
+					pos = at.end;
+				} else {
+					const n = held.content;
+					out.push(
+						html.slice(pos, held.ne),
+						` ${HOLDER}="${n}"`,
+						html.slice(held.ne, held.end),
+						mark(n)
+					);
+					parts[n].html = html.slice(held.end, at.start);
+					pos = at.start;
 				}
-				continue;
+				held = null;
 			}
-			if ((name === 'svg' || name === 'math') && foreign > 0) foreign--;
 		}
 	}
-	if (held !== null && held.content !== -1) parts.length = held.content;
+	if (held !== null) return unclosed(held);
 	if (!parts.length) return null;
 	out.push(html.slice(pos));
 	return { html: out.join(''), parts };
@@ -161,7 +214,7 @@ const lost = (error: string): PutBack => ({ ok: false, lost: true, error });
 
 function mark_attrs(html: string, ne: number) {
 	let index: string | null = null;
-	let holder: { value: string; from: number; to: number } | null = null;
+	let holder: ({ value: string } & AttrCut) | null = null;
 	const attrs: MarkAttr[] = [];
 	const seen = new Set<string>();
 	visit_attrs(html, ne, (ns, ne_, vs, ve, vq) => {
@@ -172,16 +225,14 @@ function mark_attrs(html: string, ne: number) {
 		const value = vq === -1 ? '' : decode(html.slice(vs, ve));
 		if (lower === HELD_INDEX) index = value;
 		else if (lower === HOLDER) {
-			let from = ns;
-			while (from > ne && HTML_SPACE.test(html[from - 1])) from--;
-			let to = ne_;
-			if (vq !== -1) to = vq === 0 ? ve : ve + 1;
-			holder = { value, from, to };
+			let end = ne_;
+			if (vq !== -1) end = vq === 0 ? ve : ve + 1;
+			holder = { value, ...attr_cuts(html, ne, [{ start: ns, end }])[0] };
 		} else attrs.push({ name, value });
 	});
 	return { index, holder, attrs } as {
 		index: string | null;
-		holder: { value: string; from: number; to: number } | null;
+		holder: ({ value: string } & AttrCut) | null;
 		attrs: MarkAttr[];
 	};
 }
@@ -198,13 +249,13 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 	const placed = new Uint8Array(parts.length);
 	const holders: number[] = Array.from({ length: parts.length }, () => -1);
 	const moved: number[] = [];
-	const stack: { name: string; holds: number }[] = [];
+	const holds_at: number[] = [];
 	const any_content = parts.some((p) => p.content) || HOLDER_IN.test(html);
 	let mark_end = -1;
 	for (const at = new MarkupCursor(html); at.next();) {
 		if (at.kind === 2) {
-			const name = tag_name(html, at.start + 2, at.ne);
-			if (name === HELD) {
+			drop_to(holds_at, at.open.cut);
+			if (at.name === HELD) {
 				if (at.start !== mark_end)
 					return {
 						ok: false,
@@ -212,16 +263,14 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 						error: `the render wrote an </${HELD}> that closes no mark`
 					};
 				edits.push({ from: at.start, to: at.end, text: '' });
-			} else
-				for (let k = stack.length - 1; k >= 0; k--)
-					if (stack[k].name === name) {
-						stack.length = k;
-						break;
-					}
+			}
 			continue;
 		}
 		if (at.kind !== 1) continue;
-		const name = tag_name(html, at.start + 1, at.ne);
+		drop_to(holds_at, at.open.cut);
+		const parent_holds = holds_at.length === 0 ? -1 : holds_at[holds_at.length - 1];
+		const name = at.name;
+		if (at.open.pushed) holds_at.push(name === HELD ? parent_holds : -1);
 		if (name !== HELD) {
 			let holds = -1;
 			const self = html.charCodeAt(at.end - 2) === 47;
@@ -240,10 +289,10 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 							`the render closed the element that holds content ${holds} on itself: its content has no place in it`
 						);
 					holders[holds] = at.end;
-					edits.push({ from: holder.from, to: holder.to, text: '' });
+					edits.push({ from: holder.from, to: holder.to, text: holder.text });
 				}
 			}
-			if (!VOID.has(name) && !self) stack.push({ name, holds });
+			if (at.open.pushed) holds_at[holds_at.length - 1] = holds;
 			continue;
 		}
 		const { index, holder, attrs } = mark_attrs(html, at.ne);
@@ -289,7 +338,7 @@ export function hold_in(html: string, parts: readonly HeldPart[]): PutBack {
 				lost: false,
 				error: `held mark ${n} stands for content, which goes back into its own element: it carries no attributes`
 			};
-		const home = stack[stack.length - 1]?.holds === n;
+		const home = parent_holds === n;
 		edits.push({ from: at.start, to: body, text: home ? part.html : '' });
 		if (!home) moved.push(n);
 	}
@@ -315,7 +364,7 @@ function with_attrs(part: string, attrs: readonly MarkAttr[]): string {
 	if (!at.next() || at.kind !== 1) return part;
 	const names = new Set(attrs.map((a) => a.name.toLowerCase()));
 	const own = new Map<string, string>();
-	const cut: { from: number; to: number }[] = [];
+	const spans: { start: number; end: number }[] = [];
 	let last = at.ne;
 	visit_attrs(part, at.ne, (ns, ne, vs, ve, vq) => {
 		let end = ne;
@@ -324,14 +373,12 @@ function with_attrs(part: string, attrs: readonly MarkAttr[]): string {
 		const lower = part.slice(ns, ne).toLowerCase();
 		if (!names.has(lower)) return;
 		if (!own.has(lower)) own.set(lower, vq === -1 ? '' : decode(part.slice(vs, ve)));
-		let from = ns;
-		while (from > at.ne && HTML_SPACE.test(part[from - 1])) from--;
-		cut.push({ from, to: end });
+		spans.push({ start: ns, end });
 	});
 	const pieces: string[] = [];
 	let pos = 0;
-	for (const c of cut) {
-		pieces.push(part.slice(pos, c.from));
+	for (const c of attr_cuts(part, at.ne, spans)) {
+		pieces.push(part.slice(pos, c.from), c.text);
 		pos = c.to;
 	}
 	pieces.push(part.slice(pos, last));
