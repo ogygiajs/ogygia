@@ -598,7 +598,7 @@ export async function render_code(
  * Highlight a code string. Uses the config from the last `markdown` call, or pass options
  * explicitly. `rawMeta` is the fence's infostring after the language: mdsvex's meta conventions
  * apply (`{1,3-4}` line highlights, `/word/` highlights, `showLineNumbers`, a title).
- * @heisenbench linear in code
+ * @heisenbench n log n in code
  */
 export async function highlight(
 	code: string,
