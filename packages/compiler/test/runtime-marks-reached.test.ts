@@ -146,6 +146,7 @@ async function server_pass(
 	const out = compiler.relocate(code, leg, {
 		graph: () => null,
 		module_ids: () => [],
+		rendered: () => true,
 		chunk_file: 'runtime-url.js',
 		file_name: String,
 		facade_file: () => undefined
