@@ -22,6 +22,7 @@ const BlockThenRead = (await import('./fixtures/BlockThenRead.svelte')).default;
 const ReadThenBlock = (await import('./fixtures/ReadThenBlock.svelte')).default;
 const LakeThenRead = (await import('./fixtures/LakeThenRead.svelte')).default;
 const HoverThenRead = (await import('./fixtures/HoverThenRead.svelte')).default;
+const KeptThenRead = (await import('./fixtures/KeptThenRead.svelte')).default;
 const { lake_state } = await import('../../src/runtime/lakes.ts');
 
 type Mod = { default: Component<Record<string, unknown>> };
@@ -398,4 +399,27 @@ test('an island that catches a failed read and shows a fallback, then meets a mi
 	expect(runs.length, 'the strict run read it, then the recovery').toBeGreaterThan(1);
 	expect(region.querySelector('p')!.textContent).toBe('3');
 	app!.dispose();
+});
+
+const KEPT_THEN_READ = from_b64(inject('kept_then_read_render_b64'));
+
+test('an island whose hydrate failed keeps every part its walk never owned: a kept widget, an answered hole and a typed field (#2437 review 3)', () => {
+	expect(KEPT_THEN_READ).toContain('data-ogygia-keep');
+	const region = document.createElement('ogygia-region');
+	region.innerHTML = KEPT_THEN_READ;
+	document.body.append(region);
+	const keep = region.querySelector('[data-ogygia-keep]')!;
+	keep.append(Object.assign(document.createElement('b'), { textContent: 'widget' }));
+	const hole = region.querySelector('ogygia-region')!;
+	hole.replaceChildren(Object.assign(document.createElement('em'), { textContent: 'answer' }));
+	region.querySelector('input')!.value = 'typed';
+	const { value, error } = given_up_value();
+	const mod = with_props(KeptThenRead, { read: () => String(value.count) });
+	expect(() => hydrate_island(region, '/kept-then-read', mod, KEPT_THEN_READ, true)).toThrow(error);
+	expect(region.querySelector('[data-ogygia-keep]'), 'the widget’s own node').toBe(keep);
+	expect(keep.querySelector('b')?.textContent).toBe('widget');
+	expect(region.querySelector('ogygia-region'), 'the hole that has its answer').toBe(hole);
+	expect(hole.querySelector('em')?.textContent).toBe('answer');
+	expect(region.querySelector('input')!.value, 'what the visitor typed').toBe('typed');
+	expect(region.querySelector('p')!.textContent).toBe('3');
 });
