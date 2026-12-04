@@ -1089,7 +1089,7 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 					if (leg.page_reads?.size) {
 						if (!page_reads)
 							console.log(line('page_reads_by_import', { regions: leg.page_reads.size }));
-						console.log(page_read_report(leg.page_reads, root));
+						console.log(page_read_report(leg.page_reads, root, __P));
 					}
 					await shake_server_bundle(bundle as unknown as ShakeBundle, await bundler_reshake());
 					return;

@@ -202,13 +202,24 @@ export function report_seed_shaping(
 	return why_of;
 }
 
+const REPORT_READERS = 8;
+const REPORT_CHAINS = 3;
+const NODE_MODULES = '/node_modules/';
+const VIRTUAL_ID_RE = /^\0|^ogygia:/;
+
 /**
  * The server leg's page-read report: how many server regions read their page (each request for
- * one looks the page up), then, by the module that made them read, every such region with the
- * first import chain from its component to that module. Paths are root-relative inside the app.
+ * one looks the page up), then, by the module that made them read, the regions it marks with the
+ * first import chain from each one's component to it. Short unless `all` (`OGYGIA_PROFILE=1`): the
+ * modules that mark the most regions, a few chains each, and how many more. Paths are app-relative,
+ * a dependency's from its `node_modules`; ogygia's own virtual modules are left out of a chain.
  */
-export function page_read_report(answers: PageReadAnswers, root: string): string {
-	const rel = (p: string) => (p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
+export function page_read_report(answers: PageReadAnswers, root: string, all = false): string {
+	const rel = (p: string) => {
+		if (p.startsWith(`${root}/`)) return p.slice(root.length + 1);
+		const at = p.lastIndexOf(NODE_MODULES);
+		return at >= 0 ? p.slice(at + 1) : p;
+	};
 	const by_reader = new Map<string, { cause: PageReadCause; chains: string[] }>();
 	let readers = 0;
 	for (const cause of answers.values()) {
@@ -217,19 +228,38 @@ export function page_read_report(answers: PageReadAnswers, root: string): string
 		const reader = cause.chain.at(-1) ?? '';
 		let row = by_reader.get(reader);
 		if (!row) by_reader.set(reader, (row = { cause, chains: [] }));
-		row.chains.push(cause.chain.map(rel).join(' → '));
+		row.chains.push(
+			cause.chain
+				.filter((id) => !VIRTUAL_ID_RE.test(id))
+				.map(rel)
+				.join(' → ')
+		);
 	}
 	const lines = [line('page_read_report', { readers, regions: answers.size })];
 	const rows = [...by_reader].sort(
 		([a, x], [b, y]) => y.chains.length - x.chains.length || Number(a > b) - Number(a < b)
 	);
-	for (const [reader, { cause, chains }] of rows) {
+	const shown = all ? rows : rows.slice(0, REPORT_READERS);
+	let hidden = 0;
+	for (const [reader, { cause, chains }] of shown) {
 		const at = cause.line === null ? '' : `:${cause.line}`;
 		lines.push(
 			`  ${rel(reader) || '(no module)'}${at} — ${cause.why} (${chains.length} region${chains.length === 1 ? '' : 's'})`
 		);
-		for (const chain of chains.sort()) lines.push(`    ${chain}`);
+		const listed = all ? chains.sort() : chains.sort().slice(0, REPORT_CHAINS);
+		hidden += chains.length - listed.length;
+		for (const chain of listed) lines.push(`    ${chain}`);
 	}
+	const more_modules = rows.length - shown.length;
+	if (more_modules || hidden)
+		lines.push(
+			`  … ${[
+				more_modules ? `${more_modules} more module${more_modules === 1 ? '' : 's'}` : '',
+				hidden ? `${hidden} more chain${hidden === 1 ? '' : 's'}` : ''
+			]
+				.filter(Boolean)
+				.join(' and ')}: OGYGIA_PROFILE=1 lists every chain`
+		);
 	return lines.join('\n');
 }
 

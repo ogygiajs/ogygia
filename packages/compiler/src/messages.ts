@@ -1210,7 +1210,9 @@ export const BUILD_REPORTS = {
 	},
 	page_read_report: {
 		text: (a: { readers: number; regions: number }): string =>
-			`page lookups: ${a.readers} of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so each request for one looks its page up`,
+			a.readers === 0
+				? `page lookups: none of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so none looks it up`
+				: `page lookups: ${a.readers} of ${a.regions} server region${a.regions === 1 ? '' : 's'} read their page, so each request for one looks its page up`,
 		details: (): string => prose`
 			A region rendered in its own request (a deferred region, a held region a remote call
 			renders) does not have its page's data. When its code reads \`page.data\`,
@@ -1219,9 +1221,10 @@ export const BUILD_REPORTS = {
 
 			The lines below the report group those regions by the module that made them read, with
 			what it reads, then name each region with the first import chain from its component to
-			that module. A region you expected to read nothing usually imports a shared module that
-			reads the page. Read only the keys you need there, or move the read out of the module
-			the region imports, and the region stops looking its page up.
+			that module: the modules that make the most regions read, a few chains each. Build with
+			\`OGYGIA_PROFILE=1\` to list every chain. A region you expected to read nothing usually
+			imports a shared module that reads the page. Read only the keys you need there, or move
+			the read out of the module the region imports, and the region stops looking its page up.
 		`
 	},
 	page_reads_by_import: {
