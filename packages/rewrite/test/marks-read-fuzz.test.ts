@@ -59,14 +59,14 @@ const host_attrs = fc
 
 /** The start tag `<x-card …>` with `list` written out; `tight`: no separator after a quoted value. */
 function start_tag(list: readonly Attr[], tight: boolean): string {
-	let s = '<x-card';
+	const s = ['<x-card'];
 	let quoted = false;
 	let unquoted = false;
 	for (const a of list) {
-		if (!(tight && quoted)) s += unquoted && a.sep.startsWith('/') ? ` ${a.sep}` : a.sep;
+		if (!(tight && quoted)) s.push(unquoted && a.sep.startsWith('/') ? ` ${a.sep}` : a.sep);
 		unquoted = false;
 		if (a.value === null) {
-			s += a.name;
+			s.push(a.name);
 			quoted = false;
 			continue;
 		}
@@ -75,11 +75,11 @@ function start_tag(list: readonly Attr[], tight: boolean): string {
 			q === ''
 				? a.value
 				: a.value.replaceAll('&', '&amp;').replaceAll(q, q === '"' ? '&quot;' : '&#39;');
-		s += `${a.name}${a.eq}${q}${value}${q}`;
+		s.push(`${a.name}${a.eq}${q}${value}${q}`);
 		quoted = q !== '';
 		unquoted = !quoted;
 	}
-	return `${s}${quoted || list.length === 0 ? '' : ' '}>`;
+	return `${s.join('')}${quoted || list.length === 0 ? '' : ' '}>`;
 }
 
 const host_of = (html: string) => elements(parse_in(html)).find((e) => e.name === 'x-card')!;
