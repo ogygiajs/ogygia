@@ -1,7 +1,7 @@
 import type { PluginHighlightOptions } from 'mdsvex';
 import type { HighlightConfig, HighlightOptions, HtmlHighlighter } from 'mdsvex/highlight';
 import { fence_meta } from 'mdsvex/compile';
-import { cache, flights, STALE } from '@ogygia/machine';
+import { flights, STALE } from '@ogygia/machine';
 import { attr, html, trustedHtml } from '@ogygia/core/plugin/utils';
 import { next_tag } from '@ogygia/core/internal/instruments';
 import {
@@ -177,16 +177,11 @@ type HighlighterStarts = {
 };
 
 const highlighters: HighlighterStarts = flights.keyed<HighlighterAsk>()({
-	name: 'code highlighter',
+	name: 'code highlighters',
 	key: ['key'],
 	ignore: { cfg: 'every config with one key loads the same languages' },
-	keep: 0,
+	max: MAX_HIGHLIGHTERS,
 	run: ({ cfg }) => start_highlighter(cfg)
-});
-
-const kept = cache<string, MarkingHighlighter>({
-	name: 'code highlighters',
-	max: MAX_HIGHLIGHTERS
 });
 
 export function normalize_highlight(
@@ -220,13 +215,8 @@ export function highlight_key(cfg: ResolvedHighlight): string {
 
 /** The highlighter for a config, started once per config key. */
 export async function get_highlighter(cfg: ResolvedHighlight): Promise<MarkingHighlighter> {
-	const key = highlight_key(cfg);
-	const have = kept.get(key);
-	if (have !== undefined) return have;
-	const h = await highlighters.get({ key, cfg });
-	if (h === STALE) return get_highlighter(cfg);
-	if (kept.peek(key) === undefined) kept.set(key, h);
-	return h;
+	const h = await highlighters.get({ key: highlight_key(cfg), cfg });
+	return h === STALE ? get_highlighter(cfg) : h;
 }
 
 /** The config fingerprint that addresses a fence in the cache: everything that shapes output
