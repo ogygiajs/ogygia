@@ -99,8 +99,14 @@ export interface ServerManifestModule {
 	/** Render identity → a server-island id of this build that renders it. */
 	render_region: Record<string, string>;
 	/** Server-island id → its server tree reads what a render for a page looks up (`page.data`,
-	 *  `page.params`, `page.route`); `null` in dev (unknown). */
-	region_reads_page_data: Record<string, boolean> | null;
+	 *  `page.params`, `page.route`): false when it reads none of it, the `page.data` keys it reads
+	 *  when every read is pinned (empty: only `page.params` / `page.route`), true when not; `null`
+	 *  in dev (unknown). */
+	region_reads_page_data: Record<string, boolean | readonly string[]> | null;
+	/** Kit route id → each node of its data request, in Kit's order (`[...layouts, leaf]`): the
+	 *  `page.data` keys its server load can return, true when they are not known, null when it has
+	 *  no server module; `null` in dev or without seed shaping (every lookup runs every load). */
+	route_page_nodes: Record<string, readonly (true | readonly string[] | null)[]> | null;
 }
 
 export interface ServerRegionsModule {

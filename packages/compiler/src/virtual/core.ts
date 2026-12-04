@@ -607,7 +607,8 @@ export const server_manifest: Family<ServerManifestModule> = virtual.family({
 		region_name: 'region_name',
 		region_render: 'region_render',
 		render_region: 'render_region',
-		region_reads_page_data: 'region_reads_page_data'
+		region_reads_page_data: 'region_reads_page_data',
+		route_page_nodes: 'route_page_nodes'
 	},
 	load(app: CoreApp, { ssr }) {
 		const { ctx, program } = app;

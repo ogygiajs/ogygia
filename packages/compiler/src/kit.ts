@@ -453,6 +453,7 @@ interface RouteNode {
 	readonly kind: RouteNodeKind;
 	readonly route: Route;
 	component: string | null;
+	server: string | null;
 	reset: string | undefined;
 	parent: RouteNode | null;
 	layouts: RouteNode[];
@@ -494,6 +495,7 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 		kind,
 		route,
 		component: null,
+		server: null,
 		reset: undefined,
 		parent: null,
 		layouts: [],
@@ -507,7 +509,8 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 		for (const e of entries) {
 			if (!e.is_file) continue;
 			const component = route_component(e.name);
-			const kind = component?.kind ?? ROUTE_MODULE_RE.exec(e.name)?.[1];
+			const module = component ? null : ROUTE_MODULE_RE.exec(e.name);
+			const kind = component?.kind ?? module?.[1];
 			let owner = route.error;
 			if (kind === 'error') owner = route.error ??= node('error', route);
 			else if (kind === 'layout') owner = route.layout ??= node('layout', route);
@@ -516,6 +519,7 @@ function build_route_tree(r: Routes, routesDir: string): RouteTree {
 				owner.component = e.name;
 				owner.reset = component.reset;
 			}
+			if (module?.[2] && owner) owner.server = e.name;
 		}
 		for (const e of entries)
 			if (e.is_dir && e.name !== KEEP_CLIENT_DIR) walk(path.join(dir, e.name), e.name, route);
@@ -580,6 +584,39 @@ function host_node(r: Routes, hostFile: string, routesDir: string): RouteNode | 
 function route_id_of(route: Route, routesDir: string): string {
 	const rel = path.relative(routesDir, route.dir);
 	return normalize_route_id(`/${rel ? rel.split(path.sep).join('/') : ''}`);
+}
+
+/** A page route as Kit's server answers its data request: its id (groups kept, as `event.route.id`
+ *  names it) and, for each node in Kit's order (`[...layouts, leaf]`), the absolute path of the
+ *  node's server module, or null when it has none. */
+export interface RouteServerNodes {
+	readonly id: string;
+	readonly nodes: readonly (string | null)[];
+}
+
+/**
+ * Every page route's server nodes, in the order Kit's data request runs them: from the root down,
+ * one node for each route level that has a layout or an error page (a `@` reset skips the levels it
+ * jumps over), then the page itself. A level with only an error page is a node with no server
+ * module. The order is checked against Kit's own answer at run time (core server/render-page.ts):
+ * a route whose node count differs is looked up whole.
+ */
+export function route_server_nodes(r: Routes, routesDir: string): RouteServerNodes[] {
+	const out: RouteServerNodes[] = [];
+	const file = (route: Route, node: RouteNode | null) =>
+		node?.server ? path.join(route.dir, node.server) : null;
+	for (const leaf of page_leaves(route_tree(r, routesDir))) {
+		const nodes: (string | null)[] = [file(leaf.route, leaf)];
+		let reset = leaf.reset;
+		for (let at: Route | null = leaf.route; at; at = at.parent) {
+			if (reset !== undefined && at.segment !== reset) continue;
+			if (at.layout || at.error) nodes.unshift(file(at, at.layout));
+			reset = at.layout ? at.layout.reset : undefined;
+		}
+		const rel = path.relative(routesDir, leaf.route.dir);
+		out.push({ id: `/${rel ? rel.split(path.sep).join('/') : ''}`, nodes });
+	}
+	return out;
 }
 
 /**

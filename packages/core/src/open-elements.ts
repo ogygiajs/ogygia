@@ -27,6 +27,7 @@ const E_WALL = 2048;
 const E_TABLE_SCOPE = 4096;
 const E_VBODY = 8192;
 const E_VROW = 16384;
+const E_MARKED = 32768;
 
 const IGNORED = -2;
 const THEN_IGNORE = 1;
@@ -529,6 +530,18 @@ function last(list: readonly number[] | undefined): number {
 	return list === undefined || list.length === 0 ? -1 : list[list.length - 1];
 }
 
+/** Is `name` an HTML formatting element (one the browser opens again after a tag cut it)? */
+export function is_formatting(name: string): boolean {
+	return ((NAMES.get(name) ?? 0) & N_FORMATTING) !== 0;
+}
+
+/** `OpenElements.start`'s `attrs`: the tag carries what makes it HTML to svg and math (a `font`'s
+ *  `color`, `face` or `size`, an `annotation-xml`'s HTML `encoding`). */
+export const ATTRS_HTML = 1;
+/** `OpenElements.start`'s `attrs`: the tag carries a mark the browser may copy: an `og-` attribute
+ *  on a `body` or `html`, an `og-h` on a formatting element. */
+export const ATTRS_MARK = 2;
+
 /**
  * The parser's stack of open elements where a walk of HTML text is, innermost last: one model for
  * every reader of the tag walk (./markup-walk.ts). It knows the closes a start tag implies (`<p>`
@@ -569,6 +582,8 @@ export class OpenElements {
 	readonly #aliases: string[] = [];
 	readonly #by_name = new Map<string, number[]>();
 	readonly #foreign = new Map<string, number[]>();
+	#marked = false;
+	#marked_open = 0;
 	readonly #phantoms: string[] = [];
 	readonly #phantom_levels: number[] = [];
 	readonly #phantom_at: number[] = [];
@@ -716,11 +731,11 @@ export class OpenElements {
 	/**
 	 * A start tag: the space it opens in (`false`: HTML). `self`: it ends `/>`. `raw`: a raw-text
 	 * element's name, whose text holds no tag, so one open already as the innermost element is this
-	 * one read again (a chunk's carry), never a second. `html_attrs`: a `font` with `color`, `face` or
-	 * `size` (it breaks out of svg and math), an `annotation-xml` whose `encoding` is HTML (it holds
-	 * HTML). `alias`: the end tag that closes it, when that is not its name (a stand-in).
+	 * one read again (a chunk's carry), never a second. `attrs`: {@link ATTRS_HTML} and
+	 * {@link ATTRS_MARK} bits (a second `body`'s or `html`'s attributes go on the first; a formatting
+	 * element the browser opens again is a copy, attributes and all). `alias`: the end tag that closes it, when that is not its name (a stand-in).
 	 */
-	start(name: string, self: boolean, raw: boolean, html_attrs: boolean, alias = ''): Space {
+	start(name: string, self: boolean, raw: boolean, attrs: number, alias = ''): Space {
 		this.#after_body = false;
 		this.pushed = false;
 		this.ignored = false;
@@ -728,12 +743,17 @@ export class OpenElements {
 		this.#end_tag = false;
 		if ((name === 'a' || name === 'nobr') && this.#phantom_names.has(name)) this.#reopen();
 		const was_foreign = this.#html.length !== this.#names.length;
-		const space = this.#start(name, self, raw, html_attrs, alias);
+		this.#marked = (attrs & ATTRS_MARK) !== 0;
+		const space = this.#start(name, self, raw, (attrs & ATTRS_HTML) !== 0, alias);
 		this.#started = true;
+		if (this.ignored && this.#marked && (name === 'body' || name === 'html'))
+			this.contest(
+				`a second <${name}> with an og- attribute, which the browser copies onto the first`
+			);
 		if (
 			this.unsure !== '' &&
 			this.contested === '' &&
-			(was_foreign || space !== false || (raw && this.#modeless))
+			(was_foreign || space !== false || this.ignored || (raw && this.#modeless))
 		)
 			this.#doubt();
 		return space;
@@ -794,7 +814,13 @@ export class OpenElements {
 			if ((n & N_VOID) !== 0) return false;
 			if (raw && h !== 0 && this.#names[h - 1] === name && (flags[h - 1] & E_HTML) !== 0)
 				return false;
-			this.#push(name, 0, html_flags(name, n), alias);
+			let f = html_flags(name, n);
+			if (this.#marked && (f & E_FORMATTING) !== 0) {
+				f |= E_MARKED;
+				this.#marked_open++;
+				if (this.unsure !== '') this.#copies(this.unsure);
+			}
+			this.#push(name, 0, f, alias);
 		} else {
 			if (self) return SPACE_NAMES[code];
 			this.#push(name, code, foreign_flags(name, code, html_attrs), alias);
@@ -861,6 +887,11 @@ export class OpenElements {
 
 	#unsure(why: string): void {
 		if (this.unsure === '') this.unsure = why;
+		if (this.#marked_open !== 0) this.#copies(why);
+	}
+
+	#copies(why: string): void {
+		this.contest(`${why}, with a formatting element open whose mark the browser may copy`);
 	}
 
 	#reopen(): void {
@@ -969,7 +1000,11 @@ export class OpenElements {
 			const template = this.#open('template') !== -1;
 			const mode = this.#table_mode();
 			if (mode === 'table' || mode === 'tr' || BODIES.has(mode)) {
-				if (template || this.#form) return IGNORED;
+				if (template) {
+					this.#why = 'a <form> in a table inside a <template>, which engines build apart';
+					return IGNORED;
+				}
+				if (this.#form) return IGNORED;
 				this.#then = THEN_FORM;
 				return -1;
 			}
@@ -1225,7 +1260,11 @@ export class OpenElements {
 		const k = this.#closes(name);
 		if (k === -1) return -1;
 		if ((n & N_FORMATTING) !== 0) return this.#adopt(name, k, true);
-		if (k >= last(this.#special)) return k;
+		if (k >= last(this.#special)) {
+			if (last(this.#by_name.get('dialog')) > k)
+				this.contest(`</${name}> that an open <dialog> keeps from closing in some engines`);
+			return k;
+		}
 		if (this.#only_search_above(k))
 			this.contest(`</${name}> that only an open <search> keeps from closing`);
 		return -1;
@@ -1323,12 +1362,17 @@ export class OpenElements {
 		for (let j = names.length - 1; j >= k; j--) {
 			const f = flags.pop()!;
 			const name = names.pop()!;
+			if ((f & E_MARKED) !== 0) this.#marked_open--;
 			const code = this.#codes.pop()!;
 			if ((f & E_MARKER) !== 0) {
 				marker = true;
 				this.#drop_phantoms(this.#phantoms.length - added);
 				added = 0;
 			} else if ((f & E_FORMATTING) !== 0 && j !== own) {
+				if ((f & E_MARKED) !== 0)
+					this.contest(
+						`a <${name}> with a mark the browser may open again as a copy, mark and all`
+					);
 				this.#phantoms.push(name);
 				this.#phantom_levels.push(0);
 				this.#phantom_at.push(-1);

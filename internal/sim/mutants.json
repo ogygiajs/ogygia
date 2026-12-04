@@ -615,9 +615,9 @@
 		"id": "rewrite-unclosed-kept",
 		"file": "packages/rewrite/src/pass.ts",
 		"in": "judge",
-		"code": "if (!closes_all(html))",
+		"code": "if (failure !== null)",
 		"operator": "statement",
-		"from": "if (!closes_all(html))",
+		"from": "if (failure !== null)",
 		"to": "if (html.length < 0)",
 		"aim": "rewrite.render-malformed"
 	},
@@ -635,7 +635,7 @@
 		"id": "rewrite-split-element-rendered",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "if (start !== -1)",
+		"code": "else if (start !== -1)",
 		"operator": "statement",
 		"from": "if (start !== -1)",
 		"to": "if (start !== -2)",
@@ -909,7 +909,7 @@
 		"id": "scan-depth-uncounted",
 		"file": "packages/rewrite/src/scan.ts",
 		"in": "read",
-		"code": "open = { name, height: elements.height, failed: taken === true ? null : taken };",
+		"code": "height: elements.height,",
 		"operator": "statement",
 		"from": "height: elements.height,",
 		"to": "height: elements.height + 1,"
@@ -918,9 +918,9 @@
 		"id": "reversible-closes-all-lenient",
 		"file": "packages/rewrite/src/reversible.ts",
 		"in": "closes_all",
-		"code": "return height === 0;",
+		"code": "return close_failure(html) === null;",
 		"operator": "statement",
-		"from": "return height === 0;",
+		"from": "return close_failure(html) === null;",
 		"to": "return true;",
 		"aim": "rewrite.render-malformed"
 	},
@@ -994,7 +994,7 @@
 		"id": "markup-cdata-in-html",
 		"file": "packages/core/src/open-elements.ts",
 		"in": "OpenElements > cdata",
-		"code": "return h !== 0 && (this.#flags[h - 1] & (E_HTML | E_HTML_POINT | E_TEXT_POINT)) === 0;",
+		"code": "h !== 0 &&",
 		"operator": "statement",
 		"from": "h !== 0 &&",
 		"to": "true ||"
@@ -1003,9 +1003,9 @@
 		"id": "markup-space-at-integration-point",
 		"file": "packages/core/src/open-elements.ts",
 		"in": "foreign_flags",
-		"code": "if (SVG_HTML_POINTS.has(name)) f |= E_HTML_POINT | E_SPECIAL | E_SCOPE;",
+		"code": "if (SVG_HTML_POINTS.has(name)) f |= E_HTML_POINT | E_SPECIAL | E_SCOPE | E_WALL;",
 		"operator": "statement",
-		"from": "f |= E_HTML_POINT | E_SPECIAL | E_SCOPE;",
-		"to": "f |= E_SPECIAL | E_SCOPE;"
+		"from": "f |= E_HTML_POINT | E_SPECIAL | E_SCOPE | E_WALL;",
+		"to": "f |= E_SPECIAL | E_SCOPE | E_WALL;"
 	}
 ]

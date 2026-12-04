@@ -227,3 +227,69 @@ test('a mark comment right after </body> or </html> with an element still open i
 	for (const at = new MarkupCursor(page); at.next();) if (at.contested) after = true;
 	expect(after, 'a page that closed its elements before </body> stays uncontested').toBe(false);
 });
+
+test('an end tag a <dialog> keeps from closing in Chromium and WebKit closes through it in Firefox, and the walk says it is contested (review 10 H1)', () => {
+	const html = `<x-a><dialog><svg></x-a>${STYLE_MARK}`;
+	const forged = page_marks(html) === 'svg:x-z';
+	expect(forged).toBe(server.browser === 'firefox');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<x-a><dialog></dialog></x-a>').contested).toBe(false);
+});
+
+test('a <form> in a table inside a template, and a start tag the parser ignores where the model is unsure, make the walk contested (review 10 M3)', () => {
+	for (const html of [
+		'<template><table><form og-h="2">A</form></table></template>',
+		'<template><x-card og-h="1"><tbody><form og-h="2">A</form></x-card></template>',
+		'<template><x-card og-h="1"><tr><form og-h="2">A</form></x-card></template>',
+		'<form><template><table><form og-h="2">A</form></table></template></form>'
+	])
+		expect(walked(html).contested, html).toBe(true);
+	expect(walked('<table><form og-h="2">A</form></table>').contested).toBe(false);
+});
+
+test('a second <body> or <html> with an og- attribute, which the browser copies onto the first, makes the walk contested (review 10 L4)', () => {
+	for (const html of [
+		'<x-card og-h="1"><body og-h="2">A</x-card>',
+		'<body><body og-h="2">A',
+		'<div>A</div><html og-h="2">'
+	]) {
+		const frame = document.createElement('iframe');
+		document.body.append(frame);
+		const d = frame.contentDocument!;
+		d.open();
+		// oxlint-disable-next-line typescript/no-deprecated -- a page is read by the document parser with scripting on, which only document.write gives
+		d.write(`<!doctype html><body>${html}`);
+		d.close();
+		const copied = d.body.hasAttribute('og-h') || d.documentElement.hasAttribute('og-h');
+		frame.remove();
+		expect(copied, html).toBe(true);
+		expect(walked(html).contested, html).toBe(true);
+	}
+	expect(walked('<body><body class="a">A').contested).toBe(false);
+});
+
+test('a formatting element with an og-h mark that the browser opens again is copied, mark and all, and the walk says it is contested (review 10 sweep)', () => {
+	const html = '<p><i og-h="2">A</p>B';
+	expect(page_marks(html)).toBe('i i');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<p><i>A</p>B').contested).toBe(false);
+	expect(walked('<p><i og-h="2">A</i></p>B').contested).toBe(false);
+});
+
+test('where the model is unsure (a table in a template, an adoption past a block) with a formatting element with an og-h mark open, the browser may copy it, and the walk says it is contested (review 10 sweep)', () => {
+	for (const html of [
+		'<template>B<p><b>C<i og-h="2">D</h2></button>E<table>F</object></template>',
+		'<x-card><object>A<a>B</mi><div>C<i og-h="2"><x-a><a>D</x-card>',
+		'<b>A<div>D<i og-h="4"><td></b>F'
+	])
+		expect(walked(html).contested, html).toBe(true);
+	expect(page_marks('<b>A<div>D<i og-h="4"><td></b>F')).toBe('i i');
+	expect(walked('<b>A<div>D<i><td></b>F').contested).toBe(false);
+});
+
+test('an end tag that closes a formatting element with an og-h mark past a block makes the browser copy it, mark and all, and the walk says it is contested (review 10 sweep)', () => {
+	const html = '<i og-h="2">A<div>B</i>C</div>';
+	expect(page_marks(html)).toBe('i i');
+	expect(walked(html).contested).toBe(true);
+	expect(walked('<i>A<div>B</i>C</div>').contested).toBe(false);
+});

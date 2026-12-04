@@ -334,10 +334,6 @@ export function drop_to(list: unknown[], k: number): void {
 
 const DROP = -2;
 
-function tag_html_attrs(html: string, name: string, name_end: number): boolean {
-	return (name === 'font' || name === 'annotation-xml') && html_attrs(html, name, name_end);
-}
-
 function is_custom(name: string, foreign: Space): boolean {
 	if (foreign || name.indexOf('-') === -1 || !is_alpha(name.charCodeAt(0))) return false;
 	return !name.startsWith('ogygia-') && !name.startsWith('og-');
@@ -550,7 +546,7 @@ export function mark_with(
 			const open = tok.open;
 			if (open.ignored) {
 				const parent = top();
-				if (parent && parent.host !== -1 && in_body) {
+				if (parent && parent.host !== -1 && in_body && name !== 'body' && name !== 'html') {
 					out.push(html.slice(pos, tok.name_end), ` og-c="${parent.host}.-"`);
 					pos = tok.name_end;
 				}
@@ -1028,8 +1024,8 @@ export function settle(
 				if (introduced || trigger?.introduced) stand_in = true;
 			}
 			const self = tok.self;
-			if (stand_in) elements.start('og-as', self, false, false, name);
-			else elements.start(name, self, false, tag_html_attrs(html, name, tok.name_end));
+			if (stand_in) elements.start('og-as', self, false, 0, name);
+			else elements.start(name, self, false, html_attrs(html, name, tok.name_end));
 			if (elements.ignored) {
 				if (og_c) {
 					out.push(html.slice(pos, tok.start), rewrite_start(html, tok, attrs, OG_C, ''));

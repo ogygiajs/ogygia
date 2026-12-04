@@ -245,11 +245,19 @@ const SELECT_CARD = [
 ].join('');
 /** A `</b>` for a `<b>` the browser opened again, and an end tag only a `<search>` blocks. */
 const REOPEN_CARD = '<x-card><p><b>x</p>y</b><x-a><search></x-a></search></x-a></x-card>';
+/** Where the engines read apart: a comment after `</body>` with elements open, an end tag through a
+ *  `<dialog>`, a form in a template's table, a second `<body>` with a mark, a marked `<i>` cut by
+ *  `</p>`. */
+const SPLIT_CARDS = [
+	'<x-card><div>a</body><!--c-->b</x-card>',
+	'<x-card><x-a><dialog>d</x-a></dialog></x-card>',
+	'<x-card><template><table><form>f</form></table></template></x-card>',
+	'<x-card><body og-h="2">b</x-card>',
+	'<x-card><p><i og-h="3">i</p>j</x-card>'
+];
+const CARDS = [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD, SELECT_CARD, REOPEN_CARD, ...SPLIT_CARDS];
 const model_cards = (n: number): string[] =>
-	Array.from(
-		{ length: n },
-		(_, i) => [MODEL_CARD, TEMPLATE_CARD, CDATA_CARD, SELECT_CARD, REOPEN_CARD][i % 5]
-	);
+	Array.from({ length: n }, (_, i) => CARDS[i % CARDS.length]);
 
 bench(
 	'OpenElements: cards of lists, tables, forms, selects, svg and math with CDATA, then unsure and contested markup, each read with what a tag would close',
@@ -260,7 +268,7 @@ bench(
 			for (const at = new MarkupCursor(html, open); at.next();) {
 				if (at.kind === 2) n += open.innermost_special.length;
 				if (at.kind !== 1) continue;
-				n += open.would_close('p') + open.would_close('td') + +open.foreign_open;
+				n += open.would_close('p') + open.would_close('td') + +open.foreign_open + +open.form;
 				if (open.height !== 0) n += open.name_at(open.height - 1).length;
 				if (at.contested) n++;
 			}
