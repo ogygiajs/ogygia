@@ -81,6 +81,25 @@ test("attr_changes() is core's over serialized markup", () => {
 	);
 });
 
+const SERIALIZED_FOREIGN = html_arb({
+	tags: ['div', 'svg', 'math', 'foreignObject', 'mi', 'g', 'style', 'script', 'title', 'p'],
+	attrs: ['class', 'data-x'],
+	values: ['one', 'two'],
+	texts: ['<b class="one">x</b>', 'if(a<b)go()', 'x > y']
+});
+
+test("attr_changes() is core's over serialized markup with svg and math in it", () => {
+	fuzz(
+		SERIALIZED_FOREIGN,
+		(html) => {
+			const a = without_comments(inner_html(html));
+			const b = without_comments(inner_html(html.replaceAll('one', 'two')));
+			expect(page.attr_changes(a, b), `${a}\n${b}`).toEqual(attr_changes(a, b));
+		},
+		{ runs: 500 }
+	);
+});
+
 test("copy_of() is core's hole_copy_of", () => {
 	for (const e of [
 		'/r?id=1&props=eyJhIjoxfQ',
