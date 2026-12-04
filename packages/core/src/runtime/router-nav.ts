@@ -1074,12 +1074,6 @@ function head_slot(node: Element, live: ReadonlyMap<string, Element>): Node | nu
 	return document.head.firstChild;
 }
 
-/**
- * Whether the page's restorer is in for an incoming page: at once when the page has it or loads
- * none, else once its chunk is in. `false` when it is not in within {@link RESTORER_WAIT_MS}, when
- * its chunk failed, or when the visit ended first: the navigation gives the visit to the browser,
- * whose load of the page carries the restorer inline.
- */
 function restorer_in(attempt: Life): boolean | Promise<boolean> {
 	const ready = restore_ready();
 	if (page_hook('__og_restore') || !ready) return true;
