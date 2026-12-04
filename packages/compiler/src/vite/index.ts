@@ -206,16 +206,6 @@ function bundler_resolve(ctx: {
 	};
 }
 
-/**
- * Vite plugin: transforms `with { hydrate | defer | preset }` imports into islands,
- * serves virtual island modules, and wires signed region endpoints for deferred HTML.
- *
- * Place **before** `sveltekit()` in `vite.config`.
- *
- * @param options - Plugin configuration. See {@link OgygiaOptions}.
- * @returns Vite plugins (`ogygia` pre + island sourcemap fix post). Vite flattens the array.
- */
-/** Vite's `resolve.alias`, in either of its shapes, as a list. */
 function alias_list(alias: AliasOptions | undefined): AppAlias[] {
 	if (!alias) return [];
 	return Array.isArray(alias)
@@ -226,6 +216,15 @@ function alias_list(alias: AliasOptions | undefined): AppAlias[] {
 			}));
 }
 
+/**
+ * Vite plugin: transforms `with { hydrate | defer | preset }` imports into islands,
+ * serves virtual island modules, and wires signed region endpoints for deferred HTML.
+ *
+ * Place **before** `sveltekit()` in `vite.config`.
+ *
+ * @param options - Plugin configuration. See {@link OgygiaOptions}.
+ * @returns Vite plugins (`ogygia` pre + island sourcemap fix post). Vite flattens the array.
+ */
 export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 	const standalone = options.standalone === true;
 

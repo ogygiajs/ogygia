@@ -145,7 +145,6 @@ export interface KitPaths {
 	kit_transport_init: string | null;
 }
 
-/** What a Kit folder's package.json says of it, or null when there is none to read. */
 function kit_package(kit: string): { name?: unknown; version?: unknown } | null {
 	try {
 		return JSON.parse(fs.readFileSync(path.join(kit, 'package.json'), 'utf8')) as {
