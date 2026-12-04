@@ -183,7 +183,8 @@ export function restore_with(
 	): { sheet: CSSStyleSheet | null; css: string; media: string | null } | null => {
 		const have = sheets.get(key);
 		if (have) return have;
-		const sel = `:is(template,style)[data-og-head="${esc(key)}"]`;
+		const named = `[data-og-head="${esc(key)}"]`;
+		const sel = `template${named},style${named}`;
 		// (an incoming page carries its sheets in its own head until the swap)
 		const tpl = ((doc !== page && doc.head?.querySelector(sel)) ||
 			head.querySelector(sel) ||
