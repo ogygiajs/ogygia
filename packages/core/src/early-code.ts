@@ -52,7 +52,9 @@ export function start_early_code(id: string, width: number, attr: string, mark: 
 	const observer = new PerformanceObserver((list) => {
 		if (!list.getEntriesByName('first-contentful-paint').length) return;
 		observer.disconnect();
-		if (document.querySelector('[fetchpriority="high" i]')) return;
+		for (const el of document.querySelectorAll('[fetchpriority]'))
+			if (el.getAttribute('fetchpriority')!.replace(/[A-Z]/g, (c) => c.toLowerCase()) === 'high')
+				return;
 		const linked = new Set<string>();
 		for (const l of document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]'))
 			linked.add(l.href);
