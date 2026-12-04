@@ -99,11 +99,11 @@ Module federation shares JavaScript modules between builds at runtime, which tie
 | Page                                                    | What it covers                                                                                                       |
 | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | [Setup](/docs/federation/setup)                         | `federate()`, the peers map, shells and producers, the endpoints it serves, and every option with its default.       |
-| [Keys and signing](/docs/federation/keys)               | `mintKeys()`, what a signature covers, audience, replay and clock checks, key rotation and open endpoints.      |
+| [Keys and signing](/docs/federation/keys)               | `mintKeys()`, what a signature covers, audience, replay and clock checks, key rotation and open endpoints.           |
 | [Remote regions](/docs/federation/remote-regions)       | `peer.page()` and `peer.widget()`, static and deferred, stored pages, server islands inside a fragment, failures.    |
 | [Mounting apps](/docs/federation/mounts)                | `mount()` in a route table, status, head, redirects and forms, streamed mounts, canaries, and `mount.kit()`.         |
 | [Exposing routes](/docs/federation/exposing)            | `federate({ expose, base })`, what the exposed table gets, the fragment document and its limits.                     |
-| [Widgets and catalog](/docs/federation/widgets)         | `federate({ widgets })`, props, the catalog, and typed stubs with `widgetStubs()`.                            |
+| [Widgets and catalog](/docs/federation/widgets)         | `federate({ widgets })`, props, the catalog, and typed stubs with `widgetStubs()`.                                   |
 | [Visitor identity](/docs/federation/identity)           | Which claims each kind of hop carries, `user(c)`, `c.visitor` on the far side, flag decisions and chains.            |
 | [Cross-app thaw](/docs/federation/thaw)                 | How a publish or a deploy on one team clears other teams' stored pages: tags, notices, retries and chains.           |
 | [Caching and failover](/docs/federation/caching)        | The document cache, shared fetches, replicas, timeouts, what each failure shows, and tracing.                        |
