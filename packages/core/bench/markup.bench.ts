@@ -167,10 +167,11 @@ bench(
 	}
 );
 
-const FOREIGN_CARD =
-	'<div class="card"><svg viewBox="0 0 24 24"><title>Icon</title><g><path d="M0 0h24"/><foreignObject><p>label <b>x</b></p></foreignObject></g><style>.a{fill:red}</style></svg>' +
-	'<math><mi>x</mi><mo>=</mo><annotation-xml><svg><circle r="1"/></svg></annotation-xml></math>' +
-	'<svg><g><p>out</p></div>';
+const FOREIGN_CARD = [
+	'<div class="card"><svg viewBox="0 0 24 24"><title>Icon</title><g><path d="M0 0h24"/><foreignObject><p>label <b>x</b></p></foreignObject></g><style>.a{fill:red}</style></svg>',
+	'<math><mi>x</mi><mo>=</mo><annotation-xml><svg><circle r="1"/></svg></annotation-xml></math>',
+	'<svg><g><p>out</p></div>'
+].join('');
 
 bench(
 	'MarkupCursor: cards of inline svg and math, each tag read with its space and how many elements are open',
