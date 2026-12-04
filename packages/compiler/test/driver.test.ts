@@ -266,12 +266,23 @@ describe('the prescan', () => {
 	test('a module that does not parse is said once per file in a session, not on every save that leaves it broken', () => {
 		const out = said_here();
 		const broken = `${ROOT}/src/lib/broken-twice.ts`;
-		const fs = memory_fs({ [broken]: "import 'probe';\nconst = ;\n" });
+		const fs = memory_fs({
+			[broken]: dedent`
+				import 'probe';
+				const = ;
+			`
+		});
 		const prescans = [{ imports: ['probe'], module: () => {} }];
 		const { compiler } = make_compiler(fs, { rules: true, is_build: true, prescans });
 		compiler.start_leg('client', false);
 		compiler.prescan();
-		fs.set(broken, "import 'probe';\nconst = ; // still broken\n");
+		fs.set(
+			broken,
+			dedent`
+				import 'probe';
+				const = ; // still broken
+			`
+		);
 		compiler.start_leg('client', false);
 		compiler.prescan();
 		expect(out.filter((s) => s.includes('broken-twice'))).toHaveLength(1);

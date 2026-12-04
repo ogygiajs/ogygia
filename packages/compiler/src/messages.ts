@@ -883,7 +883,8 @@ const WARNED = {
 			ogygia reads each module's imports to know which modules island code reaches and which
 			components a router page imports. It reads them from the module's parse; a module that
 			does not parse is read from its text instead, which can take a word that only looks like
-			an import, or miss one. Said in dev and in builds made with \`OGYGIA_RULES=1\`.
+			an import, or miss one. Said once per file in a session, in dev and in builds made with
+			\`OGYGIA_RULES=1\`.
 
 			Fix the syntax error in the file. The bundler would fail on it too if it loads it.
 		`

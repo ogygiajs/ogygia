@@ -1079,6 +1079,7 @@ export class Compiler implements CoreApp {
 	 *  `vite.build`, a new plugin, so there it starts empty. An import that did not resolve is not
 	 *  kept, nor one whose importer the last build's walk did not reach. */
 	readonly #package_resolves = new Map<string, { importer: string; id: string }>();
+	readonly #said_from_text = new Set<string>();
 
 	/** How many entries the walk's caches hold: a long watch session keeps them to what its last
 	 *  build read (test/island-closure-packages.test.ts). */
@@ -1150,10 +1151,10 @@ export class Compiler implements CoreApp {
 	 * finished graph (`graph`): every module island code imports, at any depth, that bound Kit's
 	 * own `$app/*` where an island reads a shim is reported too.
 	 */
-	check_island_order(graph: ModuleGraph): void {
+	check_island_order(graph: ModuleGraph, leg?: BuildLeg): void {
 		if (!this.#ctx.rules) return;
 		const { island_graph } = this.program;
-		if (island_graph.size > 0 && !this.#graph_knows_an_island(graph))
+		if (this.#ships_island_code(leg) && !this.#graph_knows_an_island(graph))
 			throw new OgygiaError('island_graph_unmatched', { count: island_graph.size });
 		const late = new Set<string>();
 		for (const id of this.#build.transformed_outside_islands)
@@ -1163,6 +1164,12 @@ export class Compiler implements CoreApp {
 			const modules = [...late].map((id) => prescan_rel(this.#ctx, id)).sort();
 			throw new OgygiaError('island_graph_late', { modules: modules.join(', ') });
 		}
+	}
+
+	#ships_island_code(leg: BuildLeg | undefined): boolean {
+		for (const [rid, kind] of this.program.region_kinds)
+			if (kind === 'hydrate' && (!leg || leg.island_entry_refs.has(rid))) return true;
+		return false;
 	}
 
 	#graph_knows_an_island(graph: ModuleGraph): boolean {
@@ -1316,15 +1323,22 @@ export class Compiler implements CoreApp {
 	}
 
 	/** The imports of `file`, read once per version of its source (link/island-imports.ts). A dev
-	 *  or rules build says a file it could only read as text (`imports_read_from_text`). */
+	 *  or rules build says a file it could only read as text (`imports_read_from_text`), once per
+	 *  file in a session. */
 	#imports_of(file: string, src: string): ModuleImports {
 		const hash = crypto_hash('sha1', src, 'base64');
 		const had = this.#closure_imports.get(file);
 		if (had?.hash === hash) return had.imports;
 		const imports = module_imports(src, file);
 		this.#closure_imports.set(file, { hash, imports });
-		if (imports.from_text && (this.#ctx.is_dev || this.#ctx.rules))
+		if (
+			imports.from_text &&
+			(this.#ctx.is_dev || this.#ctx.rules) &&
+			!this.#said_from_text.has(file)
+		) {
+			this.#said_from_text.add(file);
 			warn('imports_read_from_text', { file: prescan_rel(this.#ctx, file) });
+		}
 		return imports;
 	}
 

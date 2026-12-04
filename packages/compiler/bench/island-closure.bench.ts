@@ -188,6 +188,28 @@ bench(
 );
 
 bench(
+	'island imports: fifty barrels of named re-exports, each read for its imports',
+	({ barrels }) => {
+		let n = 0;
+		for (const [file, src] of barrels) n += module_imports(src, file).all.length;
+		return n;
+	},
+	{
+		setup: () => {
+			const barrels: [string, string][] = [];
+			for (let b = 0; b < 50; b++) {
+				const lines = Array.from(
+					{ length: 20 },
+					(_, i) => `export { v${i}, w${i} as x${i} } from './m${i}.ts';`
+				);
+				barrels.push([`${ROOT}/src/lib/barrel${b}.ts`, `${lines.join('\n')}\n`]);
+			}
+			return { barrels };
+		}
+	}
+);
+
+bench(
 	'island closure: a watch rebuild of the same app by the same compiler',
 	({ files, compiler }) => client_build(compiler, files),
 	{
