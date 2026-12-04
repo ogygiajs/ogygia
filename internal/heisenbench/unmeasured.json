@@ -45,10 +45,6 @@
 			"reason": "build time, once per module walked: does it import Kit's page modules; proven in packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > is_kit_page",
-			"reason": "build time, once per import of a module walked: one Set read; proven in packages/compiler/test/page-reads-build.test.ts"
-		},
-		{
 			"id": "packages/compiler/src/link/page-read-answers.ts > page_read_answers > reads_itself",
 			"reason": "build time, once per module walked: the seed-shaping plugin's answer for it; proven in packages/compiler/test/page-reads-build.test.ts and page-data-reads.test.ts"
 		},
@@ -61,11 +57,11 @@
 			"reason": "build time, once per server build: the report's first line; proven in packages/compiler/test/page-data-reads.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_by_import > details",
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_unshaken > details",
 			"reason": "build time: the message's prose, read once when it prints; proven in packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
-			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_by_import > text",
+			"id": "packages/compiler/src/messages.ts > BUILD_REPORTS > page_reads_unshaken > text",
 			"reason": "build time, at most once per server build with no seed-shaping plugin; proven in packages/compiler/test/page-reads-build.test.ts"
 		},
 		{
@@ -79,10 +75,6 @@
 		{
 			"id": "packages/compiler/src/vite/index.ts > ogygia > renderStart > settle:0~e8e319",
 			"reason": "build time, once per specifier the seed-shaping plugin's settle resolves on the server leg; runs with datashake in the palaestra build (e2e/page-facts-count.spec.ts)"
-		},
-		{
-			"id": "packages/datashake/src/index.ts > page_reads > none",
-			"reason": "build time, once per module the page-read walk asks about; proven in packages/datashake/test/server-answer.test.ts"
 		},
 		{
 			"id": "packages/compiler/src/link/island-deps.ts > collectIslandDepModulepreloads > some:0~0d9b89",
