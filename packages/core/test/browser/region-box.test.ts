@@ -55,7 +55,7 @@ it('a region with a box of its own is read by it', () => {
 	expect((box?.bottom ?? 0) - (box?.top ?? 0)).toBeCloseTo(70, 0);
 });
 
-it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen', () => {
+it('the box agrees with the viewport watch: on screen, it crosses the screen; with no box, it is not on screen, unless it is an element with no size yet, which may grow (#2470 review 9)', () => {
 	for (const inner of [
 		'<div style="height: 40px"></div>',
 		'<span style="display:contents"><div style="height: 30px"></div></span>',
@@ -74,7 +74,7 @@ it('the box agrees with the viewport watch: on screen, it crosses the screen; wi
 		root?.remove();
 		const near = region(inner);
 		const near_box = drawn_box(near);
-		expect(on_screen(near), inner).toBe(near_box !== null);
+		expect(on_screen(near), inner).toBe(near_box !== null || inner.includes('height: 0'));
 		root?.remove();
 	}
 });
@@ -350,3 +350,58 @@ it('a region holding seventeen empty box-less elements then a fixed box, in a cl
 
 it('a region holding a fixed box five regions deep, in a clipping box below the screen, is seen (#2470 review 8)', () =>
 	seen_past_walk(below(`<div style="height: 10px; overflow: hidden">${nest(5, FIXED)}</div>`), 0));
+
+const IMAGE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"></svg>')}`;
+
+async function wakes_when_it_grows(inner: string, grow: (el: Element) => void): Promise<void> {
+	const el = region(inner);
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	grow(el);
+	await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+}
+
+it('a region on screen whose only piece is an image with no size until it loads wakes, by the time it loads (#2470 review 9)', () =>
+	wakes_when_it_grows('<img alt="">', (el) => el.querySelector('img')!.setAttribute('src', IMAGE)));
+
+it('a region on screen whose only piece is an empty element CSS sizes later wakes, by the time it grows (#2470 review 9)', () =>
+	wakes_when_it_grows('<div style="width: 0; height: 0"></div>', (el) =>
+		el.querySelector('div')!.setAttribute('style', 'width: 50px; height: 50px')
+	));
+
+async function asleep_below_until_scrolled(inner: string): Promise<void> {
+	root = document.createElement('div');
+	root.innerHTML = `<div style="height: 5000px"></div>${R(inner)}<div style="height: ${innerHeight}px"></div>`;
+	document.body.prepend(root);
+	const el = root.querySelector('ogygia-region')!;
+	expect(on_screen(el), 'a one-off read').toBe(false);
+	const box = drawn_box(el);
+	expect(box !== null && !box.past && box.top > innerHeight, 'the scroll hold’s box').toBe(true);
+	let fired = 0;
+	once_on_screen(el, '0px', () => fired++);
+	await frame();
+	await frame();
+	expect(fired, 'asleep below the screen').toBe(0);
+	scrollTo(0, 5000);
+	try {
+		await expect.poll(() => fired, { timeout: 2_000 }).toBe(1);
+	} finally {
+		scrollTo(0, 0);
+	}
+}
+
+const DEEP = '<div><div><div><ul><li>deep</li></ul></div></div></div>';
+
+it('a region holding a button and a closed dialog with deep content, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+	asleep_below_until_scrolled(`<button>open</button><dialog>${DEEP}</dialog>`));
+
+it('a region holding a button and a hidden panel with deep content, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+	asleep_below_until_scrolled(`<button>open</button><div hidden>${DEEP}</div>`));
+
+it('a region holding twenty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(20)));
+
+it('a region holding fifty cards at its top level, below the screen, stays asleep until it is scrolled to (#2470 review 9)', () =>
+	asleep_below_until_scrolled('<div style="height: 40px">card</div>'.repeat(50)));
