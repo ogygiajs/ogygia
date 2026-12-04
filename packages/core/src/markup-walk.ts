@@ -851,15 +851,20 @@ export class ForeignStack {
 	readonly #open: ForeignFrame[] = [];
 
 	/** A start tag (`name` in lower case): its space, kept open unless it closed itself. An HTML tag
-	 *  that breaks out of svg or math closes what it breaks out of first. */
-	open(name: string, self: boolean): Space {
+	 *  that breaks out of svg or math closes what it breaks out of first. `raw`: the name is a raw-text
+	 *  element's, whose text holds no tag: one open already as the innermost element is this one read
+	 *  again (a chunk's carry), never a second. */
+	open(name: string, self: boolean, raw = false): Space {
 		const open = this.#open;
 		if (BREAKS_OUT.has(name) && this.inside) this.#break_out();
 		const top = open[open.length - 1];
 		const s = space_of(name, top);
 		if (s) {
 			if (!self) open.push({ name, foreign: s, html: [] });
-		} else if (top !== undefined && !HTML_VOID.has(name)) top.html.push(name);
+		} else if (top !== undefined && !HTML_VOID.has(name)) {
+			const html = top.html;
+			if (!(raw && html[html.length - 1] === name)) html.push(name);
+		}
 		return s;
 	}
 
@@ -968,7 +973,11 @@ export class MarkupCursor {
 				let space: Space = false;
 				if (kind === 1 && ((f !== null && f.open_any) || opens_foreign(html, TOKEN.ns, TOKEN.ne))) {
 					f ??= this.#foreign = new ForeignStack();
-					space = f.open(name_of(html, TOKEN.ns, TOKEN.ne), html.charCodeAt(end - 2) === 47);
+					space = f.open(
+						name_of(html, TOKEN.ns, TOKEN.ne),
+						html.charCodeAt(end - 2) === 47,
+						raw_name(html, TOKEN.ns, TOKEN.ne) !== null
+					);
 				} else if (kind === 2 && f !== null && f.open_any) {
 					const here = f.here;
 					space = f.close(name_of(html, TOKEN.ns, TOKEN.ne)) || here;
