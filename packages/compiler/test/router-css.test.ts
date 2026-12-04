@@ -11,6 +11,7 @@ import {
 	register_router_css,
 	register_router_css_keys,
 	register_router_css_paths,
+	reset_router_css_keys,
 	router_css_of
 } from '../../core/src/router-css.ts';
 
@@ -81,6 +82,26 @@ describe('router_css_roots — the component closure of router modules', () => {
 		});
 		const roots = router_css_roots(new Set(['/app/src/a.ts']), specs, NO_LAZY, SPECS, exists).eager;
 		expect(roots).toEqual(['/app/src/X.svelte']);
+	});
+
+	it('a page a barrel the router module imports loads with import() is a lazy root of that barrel', () => {
+		const { specs, exists } = graph({
+			'/app/src/app.ts': ['ogygia/router', './pages/index.ts'],
+			'/app/src/pages/index.ts': ['./Home.svelte'],
+			'/app/src/pages/Home.svelte': [],
+			'/app/src/pages/Admin.svelte': []
+		});
+		const lazy = new Map([['/app/src/pages/index.ts', ['./Admin.svelte']]]);
+		expect(router_css_roots(new Set(['/app/src/app.ts']), specs, lazy, SPECS, exists)).toEqual({
+			eager: ['/app/src/pages/Home.svelte'],
+			lazy: [
+				{
+					importer: '/app/src/pages/index.ts',
+					spec: './Admin.svelte',
+					abs: '/app/src/pages/Admin.svelte'
+				}
+			]
+		});
 	});
 
 	it('no router modules → no roots', () => {
@@ -228,11 +249,15 @@ describe('runtime registry', () => {
 	it("a page imported with import() registers under its key as it loads, and reads the build's entries for that key", async () => {
 		const Lazy = function Lazy() {};
 		register_router_css_keys((key) => [{ key: `${key}.css`, href: `/${key}.css` }]);
-		expect(router_css_of(Lazy)).toEqual([]);
-		const mod = { default: Lazy };
-		expect(await lazy_router_css(Promise.resolve(mod), 'rcss:src/lib/Lazy.svelte')).toBe(mod);
-		expect(router_css_of(Lazy)).toEqual([
-			{ key: 'rcss:src/lib/Lazy.svelte.css', href: '/rcss:src/lib/Lazy.svelte.css' }
-		]);
+		try {
+			expect(router_css_of(Lazy)).toEqual([]);
+			const mod = { default: Lazy };
+			expect(await lazy_router_css(Promise.resolve(mod), 'rcss:src/lib/Lazy.svelte')).toBe(mod);
+			expect(router_css_of(Lazy)).toEqual([
+				{ key: 'rcss:src/lib/Lazy.svelte.css', href: '/rcss:src/lib/Lazy.svelte.css' }
+			]);
+		} finally {
+			reset_router_css_keys();
+		}
 	});
 });

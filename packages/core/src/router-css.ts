@@ -64,14 +64,20 @@ export function register_router_css(component: unknown, entries: () => RouterCss
 	}
 }
 
-/** The build's stylesheet entries by router CSS key, for the pages a router module imports lazily
- *  (`lazy_router_css`). Set by the generated `ogygia:server/router-css` in a build. */
-let key_entries: ((key: string) => RouterCssEntry[]) | null = null;
+/** KEY registrations, for the pages a router module imports with `import()` (`lazy_router_css`). */
+class KeyRegistrations {
+	/** The build's stylesheet entries by router CSS key: set by the generated
+	 *  `ogygia:server/router-css` in a build. */
+	entries: ((key: string) => RouterCssEntry[]) | null = null;
+	/** The keys of the pages registered as they loaded. */
+	readonly loaded = new Set<string>();
+}
+const keys = new KeyRegistrations();
 
 /** Called by the generated `ogygia:server/router-css` when the app has lazily imported router pages. */
 export function register_router_css_keys(entries: (key: string) => RouterCssEntry[]): void {
 	any_registered = true;
-	key_entries = entries;
+	keys.entries = entries;
 }
 
 /** A router page module's `import()` of a page, as the build rewrites it: the page registers its CSS
@@ -79,9 +85,24 @@ export function register_router_css_keys(entries: (key: string) => RouterCssEntr
 export function lazy_router_css<T>(loading: Promise<T>, key: string): Promise<T> {
 	return loading.then((mod) => {
 		const component = (mod as { default?: unknown } | null)?.default;
-		register_router_css(component, () => key_entries?.(key) ?? []);
+		keys.loaded.add(key);
+		register_router_css(component, () => keys.entries?.(key) ?? []);
 		return mod;
 	});
+}
+
+/** The key of a page that registered as it loaded while the registry gave no key lookup (its CSS
+ *  would never link), or null. */
+export function router_css_unkeyed(): string | null {
+	if (keys.entries !== null) return null;
+	for (const key of keys.loaded) return key;
+	return null;
+}
+
+/** Tests only: forget every key registration. */
+export function reset_router_css_keys(): void {
+	keys.entries = null;
+	keys.loaded.clear();
 }
 
 /** Dev-mode registration: `abs posix source path → entries`, no component identity needed. */
