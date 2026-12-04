@@ -30,7 +30,7 @@ import type {
 import type { ImagePluginOptions } from './options.ts';
 
 /** A node of an mdsvex 1.x parse, as far as the image step reads one. */
-export interface ImageNode {
+interface ImageNode {
 	type: string;
 	attrs: Record<string, unknown>;
 	readonly pending: boolean;
@@ -39,7 +39,7 @@ export interface ImageNode {
 }
 
 /** The mdsvex 1.x parse plugin: a local (or listed remote) markdown image → `<Og__Img>`. */
-export type ImageParse = {
+type ImageParse = {
 	name: string;
 	image: {
 		parse(
