@@ -150,11 +150,11 @@ const PERSONAL_HEADERS: ReadonlySet<string> = new Set([
 	'x-session-id'
 ]);
 const PERSONAL_HEADER_RE =
-	/client-ip|connecting-ip|(?:^|-)ip(?:-|$)|country|city|geo|latitude|longitude|postal|timezone|session|auth|token|user-id/;
+	/client-ip|connecting-ip|(?:^|-)ip(?:-|$)|country|city|geo|latitude|longitude|postal|timezone|session|auth|token|user|email|principal|identity|oidc|jwt|assertion|cert|ssl-client|(?:^|-)(?:s-)?dn(?:-|$)/;
 
 function is_personal_header(name: string): boolean {
 	const n = name.toLowerCase();
-	return PERSONAL_HEADERS.has(n) || PERSONAL_HEADER_RE.test(n);
+	return PERSONAL_HEADERS.has(n) || (!n.startsWith('sec-') && PERSONAL_HEADER_RE.test(n));
 }
 
 const SHARED_PLATFORM: ReadonlySet<string> = new Set(['env', 'caches']);
@@ -176,6 +176,30 @@ function is_default_value(value: unknown): boolean {
 }
 
 const observed = new WeakSet<Request>();
+
+const addresses = new WeakMap<RequestEvent, () => string>();
+
+/** The personal headers `headers` carries, by the same test {@link observe_reads} uses, read past
+ *  its watch (ogygia's own read: a key that names the visitor, never the render's). As the headers
+ *  iterate: lower-case names, in order. */
+export function unwatched_personal_headers(headers: Headers): [name: string, value: string][] {
+	const out: [string, string][] = [];
+	for (const [name, value] of Headers.prototype.entries.call(headers))
+		if (is_personal_header(name)) out.push([name, value]);
+	return out;
+}
+
+/** The client's address as Kit gives it, read past {@link observe_reads}' watch: ogygia's own read
+ *  (a key that names the visitor), never the render's. Null when Kit cannot say. */
+export function unwatched_address(event: RequestEvent): string | null {
+	try {
+		const original = addresses.get(event);
+		return original ? original() : event.getClientAddress();
+		// oxlint-disable-next-line ogygia/no-silent-failures -- no address: the caller names no visitor
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Note the event's personal reads from now on: a cookie, a personal header (by name, by `has`, or
@@ -253,11 +277,13 @@ export function observe_reads(event: RequestEvent, request_reads: Reads): void {
 		}) as typeof fetch;
 
 	const address = event.getClientAddress;
-	if (typeof address === 'function')
+	if (typeof address === 'function') {
+		addresses.set(event, address);
 		(event as { getClientAddress: () => string }).getClientAddress = () => {
 			note('client-address');
 			return address();
 		};
+	}
 
 	const platform = event.platform as Record<string, unknown> | undefined;
 	if (platform && typeof platform === 'object')

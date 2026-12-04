@@ -20,7 +20,10 @@ const { LOCALE, HEAVY, UNKNOWN, ROUTE, nodes, counts } = vi.hoisted(() => ({
 	UNKNOWN: 'abcdef0124a3',
 	ROUTE: '/shop/[slug]',
 	/** The build's answer for each page route's nodes; each test sets it. */
-	nodes: {} as Record<string, readonly (true | readonly string[] | null)[]>,
+	nodes: {} as Record<
+		string,
+		{ nodes: readonly (true | readonly string[] | null)[]; universal: boolean }
+	>,
 	counts: { renders: 0 }
 }));
 
@@ -184,7 +187,7 @@ afterEach(() => {
 
 describe('a page lookup', () => {
 	it('for a hole that reads only a layout key never runs the page load', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		await view_page(kit);
 		const html = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
@@ -194,7 +197,7 @@ describe('a page lookup', () => {
 	});
 
 	it('for a batch whose holes read keys of two nodes brings both, in one data request', async () => {
-		nodes[ROUTE] = [['locale'], ['heavy'], ['big']];
+		nodes[ROUTE] = { nodes: [['locale'], ['heavy'], ['big']], universal: false };
 		const kit = new Kit([layout_locale, () => ({ heavy: 'heavy socks' }), () => ({ big: 1 })]);
 		await view_page(kit);
 		const html = await batch([mint_server_region(LOCALE, {}), mint_server_region(HEAVY, {})], kit);
@@ -205,7 +208,7 @@ describe('a page lookup', () => {
 	});
 
 	it('for a hole whose keys the build does not know runs every load', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		await view_page(kit);
 		const html = await hole(mint_server_region(UNKNOWN, {}), kit);
@@ -214,7 +217,7 @@ describe('a page lookup', () => {
 	});
 
 	it('of a page whose route is not known yet runs every load, and the next one does not', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		await hole(mint_server_region(LOCALE, {}), kit);
 		await hole(mint_server_region(LOCALE, {}), kit);
@@ -223,7 +226,7 @@ describe('a page lookup', () => {
 	});
 
 	it('runs every layout above the loads it needs: a guard that redirects still guards', async () => {
-		nodes[ROUTE] = [[], ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [[], ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([guard, layout_locale, page_heavy]);
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		await view_page(kit);
@@ -239,7 +242,7 @@ describe('a page lookup', () => {
 	});
 
 	it('runs every layout, also one below the layouts its holes read: a guard there still guards', async () => {
-		nodes[ROUTE] = [['locale'], [], ['heavy']];
+		nodes[ROUTE] = { nodes: [['locale'], [], ['heavy']], universal: false };
 		const kit = new Kit([layout_locale, guard, page_heavy]);
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		await view_page(kit);
@@ -249,7 +252,7 @@ describe('a page lookup', () => {
 	});
 
 	it('runs every layout even when the build says it returns none of the keys its holes read', async () => {
-		nodes[ROUTE] = [[], ['heavy']];
+		nodes[ROUTE] = { nodes: [[], ['heavy']], universal: false };
 		const kit = new Kit([layout_locale, page_heavy]);
 		await view_page(kit);
 		const out = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
@@ -258,7 +261,7 @@ describe('a page lookup', () => {
 	});
 
 	it('skips a page load that returns none of the keys its holes read, even one that redirects (Kit answers the layouts alone to anyone who asks)', async () => {
-		nodes[ROUTE] = [['locale'], []];
+		nodes[ROUTE] = { nodes: [['locale'], []], universal: false };
 		const kit = new Kit([layout_locale, guard]);
 		await view_page(kit);
 		const out = await hole(mint_server_region(LOCALE, {}), kit, { 'accept-language': 'fr' });
@@ -267,7 +270,7 @@ describe('a page lookup', () => {
 	});
 
 	it('runs the page load when it returns a key its holes read that a layout returns too (the page’s value wins)', async () => {
-		nodes[ROUTE] = [['locale'], ['locale', 'heavy']];
+		nodes[ROUTE] = { nodes: [['locale'], ['locale', 'heavy']], universal: false };
 		const kit = new Kit([layout_locale, () => ({ locale: 'page', heavy: 'heavy socks' })]);
 		await view_page(kit);
 		const out = await hole(mint_server_region(LOCALE, {}), kit);
@@ -276,7 +279,7 @@ describe('a page lookup', () => {
 	});
 
 	it('of a page whose Referer carries Kit’s own query keys still asks Kit for only the loads it needs, and leaves the route trusted', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		const warned: string[] = [];
 		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
@@ -297,7 +300,7 @@ describe('a page lookup', () => {
 	});
 
 	it('of a path Kit now matches to another route looks it up whole, forgets the path’s route, and leaves the route trusted', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		const warned: string[] = [];
 		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
@@ -317,7 +320,7 @@ describe('a page lookup', () => {
 	});
 
 	it('of a route Kit matches its path elsewhere a second time (a reroute that reads more than the path) is looked up whole from then on, and said once', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		const warned: string[] = [];
 		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
@@ -335,7 +338,7 @@ describe('a page lookup', () => {
 	});
 
 	it('of a route Kit runs more nodes for than the build saw is made again whole, and stays whole', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, () => ({ team: 'blue' }), layout_locale, page_heavy]);
 		const warned: string[] = [];
 		vi.spyOn(console, 'warn').mockImplementation((...a: unknown[]) => {
@@ -354,7 +357,7 @@ describe('a page lookup', () => {
 
 describe('a cached hole whose page lookup ran only some loads', () => {
 	it('is kept under the facts that lookup brought: never served to a visitor whose facts differ, served to one whose facts are the same', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		let heavy = 0;
 		const kit = new Kit([null, layout_locale, () => ({ heavy: `heavy ${++heavy}` })]);
 		await view_page(kit);
@@ -371,7 +374,7 @@ describe('a cached hole whose page lookup ran only some loads', () => {
 	});
 
 	it('is not served from a render whose lookup brought other facts (a batch that ran the page load too)', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		await view_page(kit);
 		const endpoint = mint_server_region(LOCALE, {}, 60);
@@ -386,7 +389,7 @@ describe('a cached hole whose page lookup ran only some loads', () => {
 describe('a page lookup that ran only some loads, in a rules build', () => {
 	it('that lacks a key no load of the page returns breaks no rule', async () => {
 		install_server_rules();
-		nodes[ROUTE] = [['locale'], []];
+		nodes[ROUTE] = { nodes: [['locale'], []], universal: false };
 		const kit = new Kit([layout_locale, () => ({})]);
 		await view_page(kit);
 		await hole(mint_server_region(HEAVY, {}), kit);
@@ -402,7 +405,7 @@ describe('a page lookup that ran only some loads, in a rules build', () => {
 
 	it('that lacks a key its holes read which the whole page has breaks a rule naming the key and the page', async () => {
 		install_server_rules();
-		nodes[ROUTE] = [['locale'], []];
+		nodes[ROUTE] = { nodes: [['locale'], []], universal: false };
 		const kit = new Kit([layout_locale, page_heavy]);
 		vi.spyOn(console, 'warn').mockImplementation(() => {});
 		await view_page(kit);
@@ -428,7 +431,7 @@ describe('a hole whose props carry code', () => {
 	});
 
 	it('is not decoded for a hole whose keys the build does not know: its answer cannot change', async () => {
-		nodes[ROUTE] = [null, ['locale'], ['heavy']];
+		nodes[ROUTE] = { nodes: [null, ['locale'], ['heavy']], universal: false };
 		const kit = new Kit([null, layout_locale, page_heavy]);
 		await view_page(kit);
 		const decode = vi.spyOn(B64Url, 'decode');
