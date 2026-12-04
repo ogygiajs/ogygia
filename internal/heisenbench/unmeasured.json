@@ -102,7 +102,19 @@
 		},
 		{
 			"id": "packages/core/src/class-downloads.ts > failed_value_reads",
-			"reason": "once per hydrate and once more when a strict hydrate throws: one read of the tab's download record, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+			"reason": "once per hydrate: one read of the tab's download record, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/class-downloads.ts > reads_of",
+			"reason": "once per hydrate and per failed read: the record's read counter, made on first use (an older copy's record has none), constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > put_back",
+			"reason": "only after a hydrate failed: one parse of the region's server copy and one swap per held lake, bounded by the region's size; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
+		},
+		{
+			"id": "packages/core/src/runtime/hydrate-core.ts > lake_identity",
+			"reason": "only after a hydrate failed: two attribute reads per held or copied lake, constant work; proven in packages/core/test/browser/hydrate-said.test.ts (#2437)"
 		},
 		{
 			"id": "packages/core/src/runtime/resolved-url.ts > ResolvedUrls > forget",
@@ -1575,10 +1587,6 @@
 		{
 			"id": "packages/core/src/class-downloads.ts > fail_read",
 			"reason": "browser only (#2296): the throw a failed value's every trap makes (an error: not cloneable), constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
-		},
-		{
-			"id": "packages/core/src/class-downloads.ts > fail_read > <anonymous>~4c24f9",
-			"reason": "browser only (#2296): a failed value read: counts it and throws its decode's error, constant work; proven in packages/core/test/browser/class-download-seeds.test.ts"
 		},
 		{
 			"id": "packages/core/src/runtime/remote-seeds.ts > seed_query_responses",

@@ -18,7 +18,6 @@ type Reads = { count: number; last: unknown };
 type Downloads = {
 	failures: Map<string, unknown>;
 	given_up: Map<string, GivenUp[]>;
-	/** Absent from a record an older ogygia copy on the page made (0.17 has no `reads`). */
 	reads?: Reads;
 };
 

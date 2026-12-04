@@ -383,9 +383,6 @@ export function repair_if_drifted(
 const lake_identity = (lake: Element): string =>
 	lake.getAttribute(OG_LAKE) || lake.getAttribute('entry') || '';
 
-/** A failed hydrate puts the region back as the server sent it: its nodes are replaced with fresh
- *  ones parsed from `ssr_html`, so nothing the failed render wrote onto them stays. Each lake it
- *  held takes the place of its copy, its own nodes kept, paired by identity and order. */
 function put_back(region: HTMLElement, ssr_html: string, held: HeldLake[] | null): void {
 	const fresh = region.ownerDocument.adoptNode(parse_own_html(ssr_html));
 	if (held && held.length > 0) {
