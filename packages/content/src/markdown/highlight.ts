@@ -15,12 +15,21 @@ import { app_identity, cache_identity } from './cache-identity.ts';
 import { take_marks, type Marked } from './markers.ts';
 import { SLOT_TAG } from './document.ts';
 import { default_pipeline, run_meta, run_variants, type CodePipeline, type Fence } from './code.ts';
-import type { CodeOptions, MarkdownOptions } from './index.ts';
+import { HIGHLIGHT_KEYS, HIGHLIGHT_SETTING_KEYS, mdsvex_names, refuse_options } from './options.ts';
 
 const LEADING_LF = /^\n/;
 const TRAILING_LF = /\n$/;
 const BRACE_OPEN_G = /\{/g;
 const BRACE_CLOSE_G = /\}/g;
+
+type Twoslash = PluginHighlightOptions['twoslash'] | HighlightOptions['twoslash'];
+type Camel<S extends string> = S extends `${infer A}_${infer B}` ? `${A}${Capitalize<Camel<B>>}` : S;
+type MdsvexHighlight = Omit<PluginHighlightOptions, 'twoslash'> & { twoslash?: Twoslash };
+
+/** mdsvex 1.x's `highlight` options, each under its camelCase name. */
+export type HighlightSettings = {
+	[K in keyof MdsvexHighlight as Camel<K & string>]?: MdsvexHighlight[K];
+};
 
 /** How markdown fences, snippets and remotes are highlighted (mdsvex 1.x's twinkleplop, at build
  *  time only). */
@@ -31,22 +40,20 @@ export type MarkdownHighlightOptions = {
 	 */
 	wrapperClass?: string | false;
 	/**
-	 * mdsvex 1.x's own `highlight` options, passed through as mdsvex takes them: `languages` (more
-	 * languages, or aliases, by fence name), `default_language`, `on_unknown_language`,
-	 * `line_numbers`, `annotations` (mdsvex's default annotations when unset), `render`,
-	 * `parse_meta` and `twoslash`. `twoslash: true` type-checks `ts`, `tsx` and `js` fences marked
-	 * `twoslash` (install `@twinkleplop/twoslash`), `{ svelte: true }` svelte ones too (install
-	 * `@twinkleplop/twoslash-svelte`), and a map of language to highlighter is mdsvex's own, passed
-	 * straight through.
+	 * mdsvex 1.x's own `highlight` options, in camelCase, handed to mdsvex under its names:
+	 * `languages` (more languages, or aliases, by fence name), `defaultLanguage`,
+	 * `onUnknownLanguage`, `lineNumbers`, `annotations` (mdsvex's default annotations when unset),
+	 * `render`, `parseMeta` and `twoslash`. `twoslash: true` type-checks `ts`, `tsx` and `js` fences
+	 * marked `twoslash` (install `@twinkleplop/twoslash`), `{ svelte: true }` svelte ones too
+	 * (install `@twinkleplop/twoslash-svelte`), and a map of language to highlighter is mdsvex's
+	 * own, passed straight through.
 	 */
-	highlight?: Omit<PluginHighlightOptions, 'twoslash'> & {
-		twoslash?: PluginHighlightOptions['twoslash'] | HighlightOptions['twoslash'];
-	};
+	highlight?: HighlightSettings;
 };
 
 export type ResolvedHighlight = {
 	wrapperClass: string | false;
-	highlight: NonNullable<MarkdownHighlightOptions['highlight']>;
+	highlight: MdsvexHighlight;
 };
 
 type Context = Parameters<HighlightConfig['block']>[3];
@@ -178,127 +185,15 @@ const kept = cache<string, MarkingHighlighter>({
 
 export function normalize_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
 	refuse_options(options, 'markdown.', HIGHLIGHT_KEYS);
+	refuse_options(options.highlight, 'markdown.highlight.', HIGHLIGHT_SETTING_KEYS);
 	return {
 		wrapperClass: options.wrapperClass === undefined ? DEFAULT_WRAPPER : options.wrapperClass,
-		highlight: options.highlight ?? {}
+		highlight: mdsvex_names(options.highlight ?? {}) as MdsvexHighlight
 	};
-}
-
-const REMOVED: ReadonlyMap<string, string> = new Map([
-	['themes', 'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'],
-	[
-		'defaultColor',
-		'Colors come from a stylesheet: the ogygia theme, or your own `--twp-*` colors.'
-	],
-	['transformers', 'Use `highlight.annotations`, mdsvex’s annotation plugins.'],
-	['remark', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
-	['rehype', 'Use `parsePlugins`, mdsvex 1.x parse plugins.'],
-	[
-		'layout',
-		'Use `templates`, mdsvex 1.x templates, picked with `defaultTemplate` or `selectTemplate`.'
-	],
-	[
-		'langs',
-		'Every language mdsvex’s highlighter has is loaded; add one, or a name for one, with `highlight.languages`.'
-	]
-]);
-
-const NOT_OFFERED: ReadonlySet<string> = new Set([
-	'plugins',
-	'sourcemap',
-	'components',
-	'directives',
-	'component_mode',
-	'frontmatter',
-	'strict_directives',
-	'footnotes',
-	'import_images',
-	'enhanced_images',
-	'unwrap_images',
-	'wrap_static',
-	'rewrite',
-	'links',
-	'sources',
-	'snippets',
-	'filename',
-	'read',
-	'resolve',
-	'smart_punctuation',
-	'template'
-]);
-
-const MARKDOWN_OPTIONS: Readonly<Record<keyof MarkdownOptions, true>> = {
-	headingIds: true,
-	headings: true,
-	overrides: true,
-	containers: true,
-	tabs: true,
-	headingAnchors: true,
-	codeIds: true,
-	parsePlugins: true,
-	templates: true,
-	defaultTemplate: true,
-	selectTemplate: true,
-	math: true,
-	code: true,
-	extensions: true,
-	region: true,
-	wrapperClass: true,
-	highlight: true
-};
-const CODE_OPTIONS: Readonly<Record<keyof CodeOptions, true>> = {
-	meta: true,
-	variants: true,
-	cacheSalt: true
-};
-const HIGHLIGHT_OPTIONS: Readonly<Record<keyof MarkdownHighlightOptions, true>> = {
-	wrapperClass: true,
-	highlight: true
-};
-
-export const MARKDOWN_KEYS: ReadonlySet<string> = new Set(Object.keys(MARKDOWN_OPTIONS));
-export const CODE_KEYS: ReadonlySet<string> = new Set(Object.keys(CODE_OPTIONS));
-const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set(Object.keys(HIGHLIGHT_OPTIONS));
-
-const SNAKE_G = /_([a-z])/g;
-const CAMEL_G = /[A-Z]/g;
-
-/** Refuse a key `offered` does not hold: one mdsvex 0.x, remark, rehype, Shiki or an earlier ogygia
- *  took, a snake_case spelling, an mdsvex 1.x option not offered, or any other, so a config that sets
- *  one fails loudly, not silently. */
-export function refuse_options(
-	options: object | null | undefined,
-	where: string,
-	offered: ReadonlySet<string>
-): void {
-	if (!options) return;
-	for (const key of Object.keys(options)) {
-		if (offered.has(key)) continue;
-		const option = `${where}${key}`;
-		const instead = REMOVED.get(key);
-		if (instead !== undefined)
-			throw new OgygiaError('content_highlight_option_removed', { option, instead });
-		const camel = key.replace(SNAKE_G, (_, c: string) => c.toUpperCase());
-		if (offered.has(camel))
-			throw new OgygiaError('content_markdown_option_unknown', {
-				option,
-				instead: `Write \`${camel}\`: the options are camelCase.`
-			});
-		if (NOT_OFFERED.has(key.replace(CAMEL_G, (c) => `_${c.toLowerCase()}`)))
-			throw new OgygiaError('content_markdown_option_not_offered', { option });
-		throw new OgygiaError('content_markdown_option_unknown', {
-			option,
-			instead: `The options are ${[...offered].map((k) => `\`${k}\``).join(', ')}.`
-		});
-	}
 }
 
 export function configure_highlight(options: MarkdownHighlightOptions = {}): ResolvedHighlight {
 	active = normalize_highlight(options);
-	return active;
-}
-
-export function get_highlight_config(): ResolvedHighlight | null {
 	return active;
 }
 

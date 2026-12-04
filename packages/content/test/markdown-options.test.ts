@@ -21,7 +21,7 @@ describe('a markdown option the config does not offer fails the build', () => {
 			refused({ [key]: undefined }, 'content_markdown_option_unknown', `\`${camel}\``);
 	});
 
-	it('an mdsvex 1.x option it does not offer is named as one', () => {
+	it('an mdsvex 1.x option it does not offer is unknown', () => {
 		for (const key of [
 			'components',
 			'directives',
@@ -34,7 +34,7 @@ describe('a markdown option the config does not offer fails the build', () => {
 			'sources',
 			'plugins'
 		])
-			refused({ [key]: undefined }, 'content_markdown_option_not_offered', `markdown.${key} is`);
+			refused({ [key]: undefined }, 'content_markdown_option_unknown', `markdown.${key} is not`);
 	});
 
 	it('any other key is unknown, and the message lists the options', () => {
@@ -109,7 +109,16 @@ describe('a markdown option the config does not offer fails the build', () => {
 				extensions: ['.md'],
 				region: false,
 				wrapperClass: false,
-				highlight: {}
+				highlight: {
+					languages: {},
+					defaultLanguage: 'ts',
+					onUnknownLanguage: 'plain',
+					lineNumbers: false,
+					annotations: false,
+					render: {},
+					parseMeta: undefined,
+					twoslash: false
+				}
 			})
 		).not.toThrow();
 	});

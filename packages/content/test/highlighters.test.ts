@@ -49,7 +49,7 @@ it('markdown.langs, which an earlier ogygia took, fails the build and says what 
 
 it('two highlight configs are two highlighters, and two cache keys', async () => {
 	const plain = {};
-	const numbered = { highlight: { line_numbers: true } };
+	const numbered = { highlight: { lineNumbers: true } };
 	expect(await highlight('const x = 1;', 'js', plain)).not.toContain('class="ln"');
 	expect(await highlight('const x = 1;', 'js', numbered)).toContain('class="ln"');
 	const pipe = default_pipeline();
@@ -60,8 +60,8 @@ it('two highlight configs are two highlighters, and two cache keys', async () =>
 
 it('snippets, and highlights that alternate configs, make each highlighter once', async () => {
 	const run = Math.random().toString(36).slice(2);
-	const a = { highlight: { default_language: 'yaml' } };
-	const b = { highlight: { default_language: 'toml' } };
+	const a = { highlight: { defaultLanguage: 'yaml' } };
+	const b = { highlight: { defaultLanguage: 'toml' } };
 	await render_snippet(null, `let warm_${run} = 0;`, 'js');
 	vi.mocked(create_highlight).mockClear();
 	for (let i = 0; i < 12; i++) await render_snippet(null, `let v${i}_${run} = ${i};`, 'js');

@@ -194,7 +194,9 @@ mdsvex 1.x wraps a page in a *template* rather than a layout. Pass `templates` (
 
 `math` turns on `$…$` and `$$…$$` math. Pass temml's options (temml renders it), or your own renderer function. It is off by default.
 
-The other mdsvex 1.x options (`components`, `directives`, `footnotes`, `links`, `import_images`, `smart_punctuation`, `snippets`, `sources` and the rest) are not offered by `markdown()` yet. ogygia sets the ones it needs itself, and passing one fails the build with `content_markdown_option_not_offered`. Option keys are camelCase: a snake_case key (`heading_ids`) fails with `content_markdown_option_unknown`, naming the key to write instead (`headingIds`), and so does any key `markdown()` does not know.
+`highlight` takes mdsvex 1.x's highlight options under camelCase names: `languages`, `defaultLanguage`, `onUnknownLanguage`, `lineNumbers`, `annotations`, `render`, `parseMeta` and `twoslash`. ogygia hands each to mdsvex under its own name (`lineNumbers` is mdsvex's `line_numbers`).
+
+Option keys are camelCase, in `markdown`, `markdown.code` and `markdown.highlight` alike. A snake_case key (`heading_ids`, `line_numbers`) fails the build with `content_markdown_option_unknown`, naming the key to write instead (`headingIds`, `lineNumbers`), and so does any key ogygia does not know. That includes the other mdsvex 1.x options (`components`, `directives`, `footnotes`, `links`, `snippets`, `sources` and the rest): `markdown()` does not offer them, because ogygia sets the ones it needs itself.
 
 ## Heading ids
 

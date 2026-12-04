@@ -72,7 +72,7 @@ beforeEach(() => {
 });
 
 describe('the highlighter never keeps a failed start (#248)', () => {
-	const opts = { highlight: { default_language: 'css' } };
+	const opts = { highlight: { defaultLanguage: 'css' } };
 
 	it('the first start fails: the next highlight starts it again', async () => {
 		fail.highlighter = 1;
@@ -83,7 +83,7 @@ describe('the highlighter never keeps a failed start (#248)', () => {
 	});
 
 	it('once started it is kept: highlights while it starts share the one start', async () => {
-		const langs = { highlight: { default_language: 'json' } };
+		const langs = { highlight: { defaultLanguage: 'json' } };
 		await Promise.all([highlight('1', 'js', langs), highlight('2', 'json', langs)]);
 		await highlight('3', 'js', langs);
 		expect(fail.highlighters).toBe(1);

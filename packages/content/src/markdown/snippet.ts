@@ -1,12 +1,10 @@
 import {
 	configure_highlight,
 	fence_config_key,
-	CODE_KEYS,
-	MARKDOWN_KEYS,
-	refuse_options,
 	render_code,
 	type ResolvedHighlight
 } from './highlight.ts';
+import { CODE_KEYS, MARKDOWN_KEYS, refuse_options } from './options.ts';
 import { default_pipeline, type CodePipeline } from './code.ts';
 import type { MarkdownOptions } from './index.ts';
 import type { SerializedRegion } from '../region-store.ts';

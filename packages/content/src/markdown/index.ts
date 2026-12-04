@@ -42,13 +42,11 @@ import {
 	fence_highlighter,
 	get_highlighter,
 	highlight_key,
-	CODE_KEYS,
-	MARKDOWN_KEYS,
-	refuse_options,
 	slotted_pre,
 	svelte_blocks,
 	type MarkdownHighlightOptions
 } from './highlight.ts';
+import { CODE_KEYS, MARKDOWN_KEYS, refuse_options } from './options.ts';
 import { default_pipeline, type MetaParser, type VariantGenerator } from './code.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { dedent } from '@ogygia/core/plugin/utils';

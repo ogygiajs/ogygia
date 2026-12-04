@@ -98,22 +98,14 @@ export const CONTENT_BUILD_ERRORS = {
 		text: (a: { option: string; instead: string }): string =>
 			`${a.option} is not a markdown option. ${a.instead}`,
 		details: (): string => prose`
-			The \`markdown\` config of \`content()\` (and \`highlight()\`'s options) takes a fixed set
-			of keys, written in camelCase. A key it does not know would do nothing, so it fails the
-			build instead. The message names the key, and the camelCase key it is a spelling of, or
-			the keys there are.
-		`
-	},
-	content_markdown_option_not_offered: {
-		text: (a: { option: string }): string =>
-			`${a.option} is an mdsvex 1.x option that @ogygia/content does not offer.`,
-		details: (): string => prose`
-			\`@ogygia/content\` passes some of mdsvex 1.x's options through (\`parsePlugins\`,
-			\`highlight\`, \`templates\` with \`defaultTemplate\` and \`selectTemplate\`, and \`math\`),
-			and not the others, such as \`components\`, \`directives\`, \`footnotes\`, \`links\`,
-			\`importImages\`, \`smartPunctuation\`, \`snippets\` or \`sources\`: ogygia's own pass does
-			what they would, or they would change what it writes. Remove the key. A parse plugin in
-			\`parsePlugins\` can do most of what one of them does.
+			The \`markdown\` config of \`content()\` (its \`code\` and \`highlight\` too, and
+			\`highlight()\`'s options) takes a fixed set of keys, written in camelCase. A key it does
+			not know would do nothing, so it fails the build instead. The message names the key, and
+			the camelCase key it is a spelling of, or the keys there are. mdsvex 1.x options that
+			are not offered (\`components\`, \`directives\`, \`footnotes\`, \`links\`, \`snippets\`,
+			\`sources\` and the rest) fail this way too: ogygia's own pass does what they would, or
+			they would change what it writes. A parse plugin in \`parsePlugins\` can do most of what
+			one of them does.
 		`
 	},
 	content_markdown_compile_failed: {
