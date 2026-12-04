@@ -259,8 +259,9 @@ export interface PageReadWhy {
 export interface PageReads {
 	/** A module the build compiles, in its source form (before ogygia's own rewrites). Build only. */
 	module(id: string, code: string): void;
-	/** Once in the client leg, before core asks `keys`: settle what needs the bundler (a helper in
-	 *  another module that the page is handed to). */
+	/** In each leg, before core asks `keys` (the server leg's page-read answer, the client leg's
+	 *  seed): settle what needs the bundler (a helper in another module that the page is handed
+	 *  to). A second call settles only what was read since the first. */
 	settle(resolve: PageReadsResolve): Promise<void>;
 	/** The keys a module reads, `'unknown'`, or null (it was never seen reading the page). */
 	keys(id: string): ReadonlySet<string> | 'unknown' | null;

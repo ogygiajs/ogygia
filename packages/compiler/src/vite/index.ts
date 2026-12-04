@@ -1014,6 +1014,11 @@ export function ogygia(options: OgygiaOptions = {}): Plugin[] {
 				return source === code ? null : { code: source, map: null };
 			},
 
+			async renderStart() {
+				if (is_build && leg_of(this).server)
+					await page_reads?.settle((s, importer) => this.resolve(s, importer));
+			},
+
 			renderChunk(code, chunk, _options, meta) {
 				let facades: Map<string, string> | null = null;
 				return compiler_of(session, 'renderChunk').relocate(code, leg_of(this), {

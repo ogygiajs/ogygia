@@ -130,4 +130,20 @@ describe("a server build's answer", () => {
 		});
 		expect(await answer(reads_plugin({}, { 'src/lib/Helped.svelte': new Set() }))).toBe(false);
 	});
+
+	it('a region that hands the page to an imported helper reading a key reads its page', async () => {
+		app('Helped.svelte', {
+			'src/lib/Helped.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+					import { lang } from '$lib/lang';
+				</script>
+				<p>{lang(page)}</p>
+			`,
+			'src/lib/lang.ts': 'export function lang(p) { return p.data.locale; }'
+		});
+		expect(await answer(reads_plugin({}, { 'src/lib/Helped.svelte': new Set(['locale']) }))).toBe(
+			true
+		);
+	});
 });
