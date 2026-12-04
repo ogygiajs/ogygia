@@ -874,10 +874,16 @@ describe('pnpm formal', () => {
 			);
 		});
 
-	/** Lock, with one more constant `name` and a definition of the design that reads it. */
+	/** Lock, with one more constant `name` and a definition of the design that reads it, read by
+	 *  its Init. */
 	const lock_with = (name: string, reads: string) =>
 		edited('Lock', (text) =>
-			before_app(text.replace(/^CONSTANTS Owners, MaxTokens, MaxAsks$/m, `$&, ${name}`), reads)
+			text
+				.replace(/^CONSTANTS Owners, MaxTokens, MaxAsks$/m, `$&, ${name}`)
+				.replace(
+					/^Init ==$/m,
+					`${reads}\n\nInit ==\n    /\\ ${reads.split(' ')[0]!} \\in BOOLEAN`
+				)
 		);
 
 	for (const [what, name, value, least, reads] of [

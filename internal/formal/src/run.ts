@@ -257,6 +257,35 @@ function too_small(
 		else if (Number(text) < held)
 			return `${m.name}: ${k} = ${text} is below its least size, ${held}`;
 	}
+	for (const [k, held] of Object.entries(least[m.name] ?? {}))
+		if (m.constants[k] === undefined)
+			return `${m.name}: its model runs no ${k}, and LEAST holds it to ${typeof held === 'number' ? `at least ${held}` : 'is' in held ? held.is : `at least ${'whole' in held ? held.whole : held.by_name}`}: a size LEAST keeps is a constant the model runs at, never one the design fixes for itself`;
+	return null;
+}
+
+/** The steps of a design, and where it starts: what a constant must be read by to size it. */
+const RUN_BY = 'Init App Owers OwedBy';
+
+/** Why `m`'s sizes are kept in name only, or null: a module its run reads defines a constant
+ *  `least` holds as an operator of its own (so the design runs at a size of its choosing), or the
+ *  design's `Init` and steps read a constant its model runs at through no definition (so the size
+ *  checks nothing). */
+function size_dodged(
+	m: Model,
+	modules: Record<string, string>,
+	least: Readonly<Record<string, Readonly<Record<string, Least>>>>
+): string | null {
+	const held = Object.keys(least[m.name] ?? {});
+	if (held.length > 0)
+		for (const name of read_by(m, modules)) {
+			const defined = defines(plain_text(modules[name]!), held);
+			if (defined !== null)
+				return `${m.name}: ${name}.tla defines ${defined}, a constant LEAST gives a least size: a size is the model's to run at, so no design fixes its own below the floor`;
+		}
+	const read = reached(names_of(m, modules), RUN_BY, new Set(Object.keys(m.constants)));
+	for (const k of Object.keys(m.constants))
+		if (!read.has(k))
+			return `${m.name}: neither Init nor any step of ${m.name}.tla reads ${k}, through any definition: a size its model runs at sizes what the design does, or its least size holds of nothing`;
 	return null;
 }
 
@@ -279,7 +308,7 @@ function read_by(m: Model, modules: Record<string, string>, extended_only = fals
 /** The first of `names` that `text` defines, however it is spaced, or null. */
 function defines(text: string, names: readonly string[]): string | null {
 	const at = new RegExp(
-		String.raw`^[ \t]*(?:LOCAL\s+)?(${names.join('|')})\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==`,
+		String.raw`^[ \t]*(?:(?:LOCAL|LET)\s+)?(${names.join('|')})\s*(?:\([^)]*\)|\[[^\]]*\])?\s*==`,
 		'm'
 	).exec(text);
 	return at === null ? null : at[1]!;
@@ -766,7 +795,7 @@ function reached({ defs }: Names, expr: string, targets: ReadonlySet<string>): S
 	const seen = new Set<string>();
 	const walk = (text: string) => {
 		const plain = text.replace(/"[^"]*"/g, '""').replace(/\\\*.*$/gm, '');
-		for (const at of plain.matchAll(/(?<![.!\w])[A-Za-z_]\w*/g)) {
+		for (const at of plain.matchAll(/(?<![!\w])(?<!(?<!\.)\.)[A-Za-z_]\w*/g)) {
 			const id = at[0];
 			if (targets.has(id)) read.add(id);
 			else if (defs.has(id) && !seen.has(id)) {
@@ -864,7 +893,7 @@ export function check_models(
 		for (const t of m.today)
 			if (!m.bugs.some((b) => b.name === t.bug))
 				failures.push(`${m.name}: today names ${t.bug}, which is not one of its planted bugs`);
-		const why = too_small(m, least) ?? refused(m, modules, least);
+		const why = too_small(m, least) ?? size_dodged(m, modules, least) ?? refused(m, modules, least);
 		if (why !== null) {
 			failures.push(why);
 			continue;
