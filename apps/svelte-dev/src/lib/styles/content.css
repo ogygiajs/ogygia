@@ -151,7 +151,7 @@
 	margin: 0 0 0.5em 0;
 }
 
-/* blockquotes / admonitions (rehypeAdmonitions produces .note / .deprecated / details.legacy) */
+/* blockquotes / admonitions (lib/markdown/admonitions.ts produces .note / .deprecated / details.legacy) */
 .og-body blockquote {
 	position: relative;
 	padding: 0 0 0 4.5rem;

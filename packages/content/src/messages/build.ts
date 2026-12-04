@@ -113,8 +113,8 @@ export const CONTENT_BUILD_ERRORS = {
 			`${a.file}:${a.line}:${a.column}: the markdown does not compile: ${a.message}`,
 		details: (): string => prose`
 			mdsvex could not compile a markdown page: a code fence's meta names a line past the end of
-			the fence, a heading id is given twice, a footnote has no definition, the frontmatter is
-			not valid, or something else its message says. Fix the page at the line it names.
+			the fence, a footnote has no definition, the frontmatter is not valid, or something else
+			its message says. Fix the page at the line it names.
 		`
 	},
 	content_markdown_metadata_unread: {
