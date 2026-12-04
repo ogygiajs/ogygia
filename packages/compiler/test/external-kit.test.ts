@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ExternalKitReach } from '../src/link/external-kit.ts';
 
 let root = '';
@@ -95,6 +96,44 @@ describe('an external reaches Kit', () => {
 			x: { dependencies: { '@sveltejs/kit': '^2' } }
 		});
 		expect(new ExternalKitReach(root).reaches('x')).toBe(true);
+	});
+
+	it('a runtime module named by a scheme (cloudflare:, bun:) reads nothing; a file: URL goes by its path', () => {
+		app({ peer: { peerDependencies: { '@sveltejs/kit': '^2' } }, plain: {} });
+		const reach = new ExternalKitReach(root);
+		const url = (name: string) =>
+			pathToFileURL(path.join(root, 'node_modules', name, 'index.js')).href;
+		expect(
+			['cloudflare:workers', 'bun:sqlite', 'deno:x', url('peer'), url('plain')].map((s) =>
+				reach.reaches(s)
+			)
+		).toEqual([false, false, false, true, false]);
+	});
+
+	it("an external $app/state or $app/stores reaches Kit's page state", () => {
+		app({});
+		const reach = new ExternalKitReach(root);
+		expect(['$app/state', '$app/stores'].map((s) => reach.reaches(s))).toEqual([true, true]);
+	});
+
+	it('an absolute external on a symlinked path is read from the real package, with its pnpm siblings', () => {
+		app({
+			'.pnpm/a@1/node_modules/a': { name: 'a', dependencies: { b: '1' } },
+			'.pnpm/b@1/node_modules/b': { name: 'b', peerDependencies: { '@sveltejs/kit': '^2' } }
+		});
+		const nm = path.join(root, 'node_modules');
+		fs.symlinkSync(
+			path.join(nm, '.pnpm/b@1/node_modules/b'),
+			path.join(nm, '.pnpm/a@1/node_modules/b'),
+			'dir'
+		);
+		fs.symlinkSync(path.join(nm, '.pnpm/a@1/node_modules/a'), path.join(nm, 'a'), 'dir');
+		expect(new ExternalKitReach(root).reaches(path.join(nm, 'a', 'index.js'))).toBe(true);
+	});
+
+	it('an external whose own package lists Kit only as a dev dependency reaches Kit', () => {
+		app({ built: { devDependencies: { '@sveltejs/kit': '^2' } } });
+		expect(new ExternalKitReach(root).reaches('built')).toBe(true);
 	});
 
 	it('an absolute external is read by the package that holds it', () => {

@@ -170,6 +170,18 @@ describe("a page read the region's source does not show (#2408)", () => {
 		expect(await reads({ external: ['reads-page'] })).toEqual({ Hole: true });
 	}, 60_000);
 
+	it('a region that imports cloudflare:workers, left out: reads nothing', async () => {
+		app(
+			dedent`
+				<script>
+					import { env } from 'cloudflare:workers';
+				</script>
+				<p>{env.NAME}</p>
+			`
+		);
+		expect(await reads({ external: ['cloudflare:workers'] })).toEqual({ Hole: false });
+	}, 60_000);
+
 	it('a dependency the server bundle leaves out, which has no Kit to read: reads nothing', async () => {
 		app(
 			dedent`
