@@ -92,30 +92,77 @@ function reads_plugin(
 	});
 }
 
+/** Where an app's install puts Kit, as npm does it. */
+const KIT = 'node_modules/@sveltejs/kit';
+
+/** The rest of Kit's `$app` modules that ogygia's server runtime imports, by path under Kit. */
+const KIT_RUNTIME: Readonly<Record<string, string>> = {
+	'src/runtime/app/paths/index.js': dedent`
+		export const base = '';
+		export const assets = '';
+		export const resolve = (x) => x;
+		export const asset = (x) => x;
+	`,
+	'src/runtime/app/env/index.js':
+		"export const building = false, dev = false, browser = false, version = '';",
+	'src/runtime/app/environment/index.js':
+		"export const building = false, dev = false, browser = false, version = '';",
+	'src/runtime/app/server/index.js': dedent`
+		export const getRequestEvent = () => null;
+		export const read = () => null;
+		export const query = () => null;
+		export const command = () => null;
+		export const form = () => null;
+		export const prerender = () => null;
+	`,
+	'src/runtime/app/navigation/index.js': dedent`
+		export const goto = () => {};
+		export const invalidate = () => {};
+		export const invalidateAll = () => {};
+		export const afterNavigate = () => {};
+		export const beforeNavigate = () => {};
+		export const onNavigate = () => {};
+		export const pushState = () => {};
+		export const replaceState = () => {};
+		export const preloadData = () => {};
+		export const preloadCode = () => {};
+		export const disableScrollHandling = () => {};
+		export const refreshAll = () => {};
+	`
+};
+
 /** The server build's answers for its regions, reads-nothing first (`plugin` null: no seed-shaping
- *  plugin listed), each line it logged pushed to `logged`. `$app/state` is Kit's own module, as a
- *  Kit build resolves it on the server; `alias` maps more of Kit's modules. */
+ *  plugin listed), each line it logged pushed to `logged`. `$app` is Kit's runtime directory under
+ *  `kit`, the prefix alias Kit sets; `alias` maps more modules. */
 async function answers(
 	plugin: ReturnType<typeof reads_plugin> | null,
 	logged: string[] = [],
-	alias: Record<string, string> = {}
+	alias: Record<string, string> = {},
+	kit = KIT
 ): Promise<boolean[]> {
 	vi.spyOn(console, 'log').mockImplementation((...a: unknown[]) => {
 		logged.push(a.map(String).join(' '));
 	});
-	const kit_state = path.join(root, 'node_modules/@sveltejs/kit/src/runtime/app/state/index.js');
 	write(
-		'node_modules/@sveltejs/kit/src/runtime/app/state/index.js',
+		`${kit}/src/runtime/app/state/index.js`,
 		dedent`
 			export const page = globalThis.__page;
 			export const navigating = globalThis.__navigating;
 		`
 	);
+	for (const [rel, text] of Object.entries(KIT_RUNTIME))
+		if (!fs.existsSync(path.join(root, kit, rel))) write(path.join(kit, rel), text);
 	const out = (await build({
 		root,
 		logLevel: 'silent',
 		configFile: false,
-		resolve: { alias: { $lib: path.join(root, 'src', 'lib'), '$app/state': kit_state, ...alias } },
+		resolve: {
+			alias: [
+				...Object.entries(alias).map(([find, replacement]) => ({ find, replacement })),
+				{ find: '$lib', replacement: path.join(root, 'src', 'lib') },
+				{ find: '$app', replacement: path.join(root, kit, 'src/runtime/app') }
+			]
+		},
 		plugins: [...ogygia(), ...(plugin ? [plugin] : []), svelte({ configFile: false })],
 		build: {
 			write: false,
@@ -256,6 +303,63 @@ describe("a server build's answer with no seed-shaping plugin", () => {
 		});
 		expect(await answer(null)).toBe(true);
 	});
+
+	it('a region reading its page reads it with Kit installed outside node_modules/@sveltejs/kit', async () => {
+		app('Loc.svelte', {
+			'src/lib/Loc.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+				</script>
+				<p>{page.data.locale}</p>
+			`
+		});
+		expect(await answers(null, [], {}, 'kit/packages/kit')).toEqual([true]);
+	});
+});
+
+describe("a server build's answer with Kit installed outside node_modules/@sveltejs/kit", () => {
+	it('a region reading its page in a module the seed-shaping plugin never read reads it', async () => {
+		app('Loc.svelte', {
+			'src/lib/Loc.svelte': dedent`
+				<script>
+					import { page } from '$app/state';
+				</script>
+				<p>{page.data.locale}</p>
+			`
+		});
+		expect(await answers(reads_plugin({}), [], {}, 'kit/packages/kit')).toEqual([true]);
+	});
+
+	it("a region importing Kit's runtime reads nothing of what the app's hooks import", async () => {
+		app('Paths.svelte', {
+			'src/lib/Paths.svelte': dedent`
+				<script>
+					import { base } from '$app/paths';
+				</script>
+				<p>{base}</p>
+			`,
+			'kit/packages/kit/src/runtime/app/paths/index.js': dedent`
+				import { hooks } from '../../../../../../../src/hooks.server.ts';
+				export const base = hooks.length ? '' : '/';
+			`,
+			'src/hooks.server.ts': dedent`
+				import { localeOf } from '$lib/reader.ts';
+				export const hooks = [localeOf];
+			`,
+			'src/lib/reader.ts': dedent`
+				import { page } from '$app/state';
+				export const localeOf = () => page.data.locale;
+			`
+		});
+		expect(
+			await answers(
+				reads_plugin({ 'src/lib/reader.ts': new Set(['locale']) }),
+				[],
+				{},
+				'kit/packages/kit'
+			)
+		).toEqual([false]);
+	});
 });
 
 describe("a server build's answer stops where a region's render stops", () => {
@@ -313,5 +417,61 @@ describe("a server build's answer stops where a region's render stops", () => {
 			`
 		});
 		expect(await answers(reads_plugin(reader_keys))).toEqual([false, true]);
+	});
+});
+
+describe("a server build's answer still finds a reader beside or below where the walk stops", () => {
+	const reader = {
+		'src/lib/Loc.svelte': dedent`
+			<script>
+				import { page } from '$app/state';
+			</script>
+			<p>{page.data.locale}</p>
+		`
+	};
+	const reader_keys = { 'src/lib/Loc.svelte': new Set(['locale']) };
+
+	it("a region importing Kit's runtime and a page reader reads its page", async () => {
+		app('Both.svelte', {
+			...reader,
+			'src/lib/Both.svelte': dedent`
+				<script>
+					import { base } from '$app/paths';
+					import Loc from '$lib/Loc.svelte';
+				</script>
+				<p>{base}</p>
+				<Loc />
+			`
+		});
+		expect(await answers(reads_plugin(reader_keys))).toEqual([true]);
+	});
+
+	it("a region whose nested island reads its page reads it, beside Kit's runtime", async () => {
+		app('Outer.svelte', {
+			...reader,
+			'src/lib/Outer.svelte': dedent`
+				<script>
+					import { base } from '$app/paths';
+					import Loc from '$lib/Loc.svelte' with { wake: 'load' };
+				</script>
+				<p>{base}</p>
+				<Loc />
+			`
+		});
+		expect(await answers(reads_plugin(reader_keys))).toEqual([true]);
+	});
+
+	it('a region whose held region reads its page reads it, as the held region does', async () => {
+		app('Holder.svelte', {
+			...reader,
+			'src/lib/Holder.svelte': dedent`
+				<script>
+					import Loc from '$lib/Loc.svelte' with { region: 'raw' };
+					const held = Loc;
+				</script>
+				<p>{typeof held}</p>
+			`
+		});
+		expect(await answers(reads_plugin(reader_keys))).toEqual([true, true]);
 	});
 });
