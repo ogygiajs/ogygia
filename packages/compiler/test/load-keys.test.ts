@@ -53,12 +53,12 @@ describe('the keys a server load returns', () => {
 			'a load that may be reassigned',
 			'export let load = () => ({ a: 1 }); load = () => ({ b: 1 });'
 		],
-		[
-			'a conditional return',
-			'export const load = ({ url }) => (url.search ? { a: 1 } : { b: 2 });'
-		],
-		['code that does not parse', 'export const load = () => ({ a: 1 }']
+		['a conditional return', 'export const load = ({ url }) => (url.search ? { a: 1 } : { b: 2 });']
 	])('%s is not known', (_, code) => {
 		expect(keys(code)).toBeNull();
+	});
+
+	it('code that does not parse is not known', () => {
+		expect(keys('export const load = () => ({ a: 1 }')).toBeNull();
 	});
 });

@@ -97,8 +97,10 @@ const PAGE_DATA_READS: Relocation = {
 		if (!answers) return () => 'null';
 		cx.note_page_reads(answers);
 		const out: Record<string, boolean | string[]> = {};
-		for (const [iid, cause] of answers)
-			out[iid] = cause === null ? false : cause.keys === null ? true : [...cause.keys].sort();
+		for (const [iid, cause] of answers) {
+			if (cause === null) out[iid] = false;
+			else out[iid] = cause.keys === null || [...cause.keys].sort();
+		}
 		const json = JSON.stringify(out);
 		return (quote) => in_literal(json, quote);
 	}

@@ -292,7 +292,8 @@ const hole_reads_page_data = (id: string): boolean =>
 	region_reads_page_data === null || region_reads_page_data[id] !== false;
 const hole_page_keys = (id: string): readonly string[] | null => {
 	const answer = region_reads_page_data === null ? true : (region_reads_page_data[id] ?? true);
-	return answer === false ? [] : answer === true ? null : answer;
+	if (answer === false) return [];
+	return answer === true ? null : answer;
 };
 set_render_page_port({
 	ready(reads_data, region_id, given_code) {

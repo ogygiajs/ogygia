@@ -358,17 +358,16 @@ function load(
 	lookup: { id: string; signal: AbortSignal }
 ): Promise<PageFacts | Missed | Differs> {
 	const plan = plan_lookup(page, need);
-	return look_up_page(page, fetch, decoders, owner, lookup, plan ?? undefined).then(
-		(answer) => {
+	return look_up_page(page, fetch, decoders, owner, lookup, plan ?? undefined)
+		.catch((e: unknown): Missed => ({
+			miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
+		}))
+		.then((answer) => {
 			if (!('differs' in answer) || !plan) return answer;
 			if (PageRoutes.get().newly_differs(plan.route))
 				warn('outside_page_nodes_differ', { path: page.pathname, why: answer.differs });
 			return answer;
-		},
-		(e: unknown): Missed => ({
-			miss: `the lookup failed (${String((e as Error)?.message ?? e)})`
-		})
-	);
+		});
 }
 
 /**

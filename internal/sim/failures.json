@@ -1586,6 +1586,12 @@
 			"name": "gives its lookup's place back when the page's answer fails"
 		},
 		{
+			"site": "packages/compiler/src/link/load-keys.ts > load_keys > not-ok:0",
+			"reason": "a server load module that does not parse has unknown keys, so its load always runs: proved: reading it as no keys turns the test red",
+			"test": "packages/compiler/test/load-keys.test.ts",
+			"name": "code that does not parse is not known"
+		},
+		{
 			"site": "packages/core/src/server/render-page.ts > load > .catch:0",
 			"reason": "a page load that rejects becomes a miss said with its reason, and its place goes back: proved: without the catch the test turns red",
 			"test": "packages/core/test/render-page-bounded.test.ts",
@@ -1652,13 +1658,19 @@
 			"name": "a streamed promise nobody awaits, rejected at the answer’s end, leaves nothing unhandled"
 		},
 		{
-			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:2",
+			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:3",
 			"reason": "a node an app's transport decoder throws on: proved: the failure thrown instead of a miss turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",
 			"name": "a node that does not decode is a miss that says why"
 		},
 		{
 			"site": "packages/core/src/server/page-facts.ts > look_up_page > .catch:2",
+			"reason": "a masked answer Kit ran on another route, whose source cancel throws: proved: that rejection left uncaught turns the test red (unhandled)",
+			"test": "packages/core/test/page-facts-failures.test.ts",
+			"name": "a masked answer Kit ran on another route is let go, and a failed cancel leaves nothing unhandled"
+		},
+		{
+			"site": "packages/core/src/server/page-facts.ts > look_up_page > .catch:3",
 			"reason": "a whole answer with no promise, whose source cancel throws: proved: that rejection left uncaught turns the test red (unhandled)",
 			"test": "packages/core/test/page-facts-failures.test.ts",
 			"name": "a whole answer with no promise is let go, and a failed cancel leaves nothing unhandled"
@@ -1670,7 +1682,7 @@
 			"name": "a mangled route header leaves the page with no route, and its data"
 		},
 		{
-			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:3",
+			"site": "packages/core/src/server/page-facts.ts > look_up_page > catch:2",
 			"reason": "a route header that is not JSON: proved: the failure thrown turns the test red",
 			"test": "packages/core/test/page-facts-failures.test.ts",
 			"name": "a mangled route header leaves the page with no route, and its data"
