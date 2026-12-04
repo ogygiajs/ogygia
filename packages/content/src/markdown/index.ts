@@ -38,7 +38,6 @@ import { markdown_extensions, type MarkdownExtension } from './extensions.ts';
 import { DEFAULT_OVERRIDE_TAGS, document_plugin, SLOT_TAG } from './document.ts';
 import { fold_sections, type PageSection } from './sections.ts';
 import {
-	configure_highlight,
 	fence_config_key,
 	fence_highlighter,
 	get_highlighter,
@@ -47,8 +46,8 @@ import {
 	svelte_blocks,
 	type MarkdownHighlightOptions
 } from './highlight.ts';
-import { CODE_KEYS, MARKDOWN_KEYS, refuse_options } from './options.ts';
-import { default_pipeline, type MetaParser, type VariantGenerator } from './code.ts';
+import { markdown_env } from './snippet.ts';
+import type { MetaParser, VariantGenerator } from './code.ts';
 import { OgygiaError, warn } from '../messages/build.ts';
 import { dedent } from '@ogygia/core/plugin/utils';
 export { infostring, slash_meta } from './code.ts';
@@ -336,8 +335,7 @@ type Kept = { code: string; deps?: string[]; stamps?: number[] };
  */
 export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 	const given = options ?? (bridge.markdownConfig as MarkdownOptions | null) ?? {};
-	refuse_options(given, 'markdown.', MARKDOWN_KEYS);
-	refuse_options(given.code, 'markdown.code.', CODE_KEYS);
+	const { cfg, pipe: pipeline } = markdown_env(given);
 	const {
 		headingIds = true,
 		headings = true,
@@ -353,20 +351,13 @@ export function ogygiaPreprocess(options?: MarkdownOptions): PreprocessorGroup {
 		math = false,
 		code,
 		extensions: exts = [...extensions],
-		region: region_mode = false,
-		wrapperClass,
-		highlight
+		region: region_mode = false
 	} = given;
 
 	let override_tags: readonly string[] = [];
 	if (overrides === true) override_tags = DEFAULT_OVERRIDE_TAGS;
 	else if (overrides) override_tags = overrides.tags ?? DEFAULT_OVERRIDE_TAGS;
 
-	const cfg = configure_highlight({ wrapperClass, highlight });
-	const pipeline = {
-		meta: code?.meta ?? default_pipeline().meta,
-		variants: code?.variants ?? []
-	};
 	const outline = headings
 		? {
 				min: (typeof headings === 'object' ? headings.minDepth : undefined) ?? 2,

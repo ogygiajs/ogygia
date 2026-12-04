@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ogygiaPreprocess } from '../src/markdown/index.ts';
 import { highlight } from '../src/markdown/highlight.ts';
+import { render_snippet } from '../src/markdown/snippet.ts';
 
 const refused = (options: object, code: string, says: string) =>
 	expect(() => ogygiaPreprocess(options as never)).toThrow(
@@ -49,6 +50,22 @@ describe('a markdown option the config does not offer fails the build', () => {
 		await expect(highlight('x', 'js', { wrapper_class: false } as never)).rejects.toMatchObject({
 			code: 'content_markdown_option_unknown',
 			message: expect.stringContaining('`wrapperClass`')
+		});
+	});
+
+	it('an og.code snippet refuses an option, as a markdown page does', async () => {
+		await expect(render_snippet({ heading_ids: true } as never, 'x', 'js')).rejects.toMatchObject({
+			code: 'content_markdown_option_unknown',
+			message: expect.stringContaining('`headingIds`')
+		});
+		await expect(
+			render_snippet({ code: { cache_salt: 'x' } } as never, 'x', 'js')
+		).rejects.toMatchObject({
+			code: 'content_markdown_option_unknown',
+			message: expect.stringContaining('`cacheSalt`')
+		});
+		await expect(render_snippet({ layout: {} } as never, 'x', 'js')).rejects.toMatchObject({
+			code: 'content_markdown_option_removed'
 		});
 	});
 

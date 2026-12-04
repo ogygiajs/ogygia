@@ -12,7 +12,12 @@ import type { SerializedRegion } from '../region-store.ts';
 /** What rendering a snippet needs from a markdown config: built once per config by its owner. */
 export type CodeEnv = { cfg: ResolvedHighlight; pipe: CodePipeline; config_key: string[] };
 
-export function code_env(options: MarkdownOptions | null | undefined): CodeEnv {
+/** A markdown config, its keys checked, as the highlighter config and fence pipeline every entry
+ *  point (a markdown page, a snippet) renders code with. */
+export function markdown_env(options: MarkdownOptions | null | undefined): {
+	cfg: ResolvedHighlight;
+	pipe: CodePipeline;
+} {
 	const { code, wrapperClass, highlight } = options ?? {};
 	refuse_options(options, 'markdown.', MARKDOWN_KEYS);
 	refuse_options(code, 'markdown.code.', CODE_KEYS);
@@ -21,7 +26,12 @@ export function code_env(options: MarkdownOptions | null | undefined): CodeEnv {
 		meta: code?.meta ?? default_pipeline().meta,
 		variants: code?.variants ?? []
 	};
-	return { cfg, pipe, config_key: fence_config_key(cfg, pipe, code?.cacheSalt ?? '') };
+	return { cfg, pipe };
+}
+
+export function code_env(options: MarkdownOptions | null | undefined): CodeEnv {
+	const { cfg, pipe } = markdown_env(options);
+	return { cfg, pipe, config_key: fence_config_key(cfg, pipe, options?.code?.cacheSalt ?? '') };
 }
 
 /**
