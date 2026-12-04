@@ -318,11 +318,11 @@ function load_of_text(src: string | null, file: string): boolean {
 }
 
 function may_export(program: AstNode, name: string): boolean {
-	const named = (n: AstNode | null | undefined) => n?.name === name || n?.value === name;
 	for (const statement of program.body ?? []) {
 		const type: string = statement.type;
 		if (type === 'ExportAllDeclaration') {
-			if (!statement.exported || named(statement.exported)) return true;
+			const as = statement.exported;
+			if (!as || as.name === name || as.value === name) return true;
 			continue;
 		}
 		if (type === 'ExportDefaultDeclaration') continue;
@@ -333,7 +333,8 @@ function may_export(program: AstNode, name: string): boolean {
 		if (statement.exportKind === 'type') continue;
 		if (statement.declaration && declares(statement.declaration, name)) return true;
 		for (const s of statement.specifiers ?? [])
-			if (s.exportKind !== 'type' && named(s.exported)) return true;
+			if (s.exportKind !== 'type' && (s.exported?.name === name || s.exported?.value === name))
+				return true;
 	}
 	return false;
 }

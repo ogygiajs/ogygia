@@ -864,7 +864,7 @@ function kept_for(
 	if (plan !== null) drop = plan.route === kept.route.id ? left_out(plan) : null;
 	if (drop === null) return;
 	const nodes = server_ports()?.render_page_nodes?.[kept.route.id ?? '']?.nodes;
-	const listed = nodes !== undefined && nodes.every((node) => node !== true);
+	const listed = nodes !== undefined && !nodes.includes(true);
 	try {
 		const data = (
 			kept.kind === 'plain'
